@@ -610,4 +610,10 @@ urlpatterns = [
     path('dashboard/manage-grades/<int:grade_id>/delete/', delete_grade_definition_view, name='delete_grade_definition'),
     path('dashboard/manage-streams/add/', add_stream_view, name='add_stream'),
     path('dashboard/manage-streams/<int:stream_id>/delete/', delete_stream_view, name='delete_stream'),
+    # Grade Stream Management
+    path('grades/<int:grade_id>/streams/modal/', grade_streams_modal, name='grade_streams_modal'),
+    path('grades/<int:grade_id>/streams/add/', add_grade_stream, name='add_grade_stream'),
+    path('grades/<int:grade_id>/streams/<int:stream_id>/remove/', remove_grade_stream, name='remove_grade_stream'),
+    path('school/stream-mode/update/', update_stream_mode, name='update_stream_mode'),
+
 ]

@@ -37,6 +37,13 @@ class School(models.Model):
     address = models.TextField(blank=True)
     principal_name = models.CharField(max_length=255, blank=True)
     principal_title = models.CharField(max_length=100, default='Head of Institution')
+    stream_mode = models.CharField(
+        max_length=20,
+        choices=[('per_grade', 'Per-grade streams'), ('global', 'Same streams for all grades'), ('none', 'No streams')],
+        default='per_grade',
+    ), ('global', 'Same streams for all grades'), ('none', 'No streams')],
+    default='per_grade',
+    )
     admin_user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,
