@@ -76,14 +76,14 @@ def dashboard_view(request):
         grade_breakdown = [{'grade': grade, 'count': count} for grade, count in class_counts.items()]
         context['grade_breakdown'] = grade_breakdown
         # Count grades from GradeDefinition model
-        context['grades_defined'] = GradeDefinition.objects.filter(school=school).count()
-        context['streams_defined'] = Stream.objects.filter(school=school).count()
+        context['grades_defined'] = list(GradeDefinition.objects.filter(school=school))
+        context['streams_defined'] = list(Stream.objects.filter(school=school))
+        context['assessment_types'] = 3  # Default assessment types (Formative, Summative, Mock)
     else:
         context['grade_breakdown'] = []
-        context['grades_defined'] = 0
-        context['streams_defined'] = 0
-
-    context['assessment_types'] = 0  # placeholder
+        context['grades_defined'] = []
+        context['streams_defined'] = []
+        context['assessment_types'] = 0
 
     if user.role == user.Role.TEACHER:
         return render(request, 'portal/dashboards/dashboard_admin.html', context)
