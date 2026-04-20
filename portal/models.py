@@ -41,8 +41,6 @@ class School(models.Model):
         max_length=20,
         choices=[('per_grade', 'Per-grade streams'), ('global', 'Same streams for all grades'), ('none', 'No streams')],
         default='per_grade',
-    ), ('global', 'Same streams for all grades'), ('none', 'No streams')],
-    default='per_grade',
     )
     admin_user = models.OneToOneField(
         User,
