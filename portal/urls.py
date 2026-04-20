@@ -15,7 +15,7 @@ from .views import (
     edit_teacher_view, update_teacher_view,
     grade_cell_view, grade_edit_view, update_grade,
     manage_grades_modal_view, add_grade_definition_view, delete_grade_definition_view,
-    add_stream_view, delete_stream_view,
+    add_stream_view, delete_stream_view, get_streams_by_grade,
 )
 
 
@@ -577,6 +577,9 @@ urlpatterns = [
     # Dashboard
     path('dashboard/', dashboard_view, name='dashboard'),
     path('dashboard/section/<str:section>/', dashboard_section_view, name='dashboard_section'),
+    
+    # API endpoints
+    path('api/streams/', get_streams_by_grade, name='get_streams_by_grade'),
     
     # Onboarding
     path('setup/school/modal/', setup_school_modal_view, name='setup_school_modal'),
