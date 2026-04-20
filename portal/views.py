@@ -39,7 +39,8 @@ def get_streams_by_grade(request):
     
     try:
         grade = GradeDefinition.objects.get(id=grade_id)
-        streams = Stream.objects.filter(grade=grade).values('id', 'name')
+        # Streams are now school-wide, not per-grade
+        streams = Stream.objects.filter(school=grade.school).values('id', 'name')
         return JsonResponse({'streams': list(streams)})
     except GradeDefinition.DoesNotExist:
         return JsonResponse({'streams': []})
@@ -98,6 +99,9 @@ def _build_overview_context(user, school):
         'student_count': Student.objects.filter(school=school).count() if school else 0,
         'teacher_count': TeacherProfile.objects.filter(school=school).count() if school else 0,
         'grade_count': Grade.objects.filter(school=school).count() if school else 0,
+        'grades_defined': GradeDefinition.objects.filter(school=school) if school else [],
+        'streams_defined': Stream.objects.filter(school=school) if school else [],
+        'assessment_types': ['Term 1', 'Term 2', 'Term 3'],
     }
 
 
@@ -447,7 +451,7 @@ def add_teacher_view(request):
     if position == 'CLASS_TEACHER' and class_grade_id and class_stream_id:
         try:
             grade = GradeDefinition.objects.get(id=class_grade_id, school=school)
-            stream = Stream.objects.get(id=class_stream_id, grade=grade)
+            stream = Stream.objects.get(id=class_stream_id, school=school)
             teacher_profile.class_grade = grade
             teacher_profile.class_stream = stream
             teacher_profile.save()
@@ -528,24 +532,24 @@ def add_grade_definition_view(request):
         # No streams for this school/grade
         pass
     elif stream_scope == 'all':
-        # Create default streams for all grades including this one
+        # Create default streams for all grades (school-wide)
         if stream_names:
             for stream_name in stream_names:
                 stream_name = stream_name.strip()
                 if stream_name and not Stream.objects.filter(school=school, name=stream_name).exists():
-                    Stream.objects.create(school=school, name=stream_name, grade=grade)
+                    Stream.objects.create(school=school, name=stream_name)
         else:
             # Default to East and West if no streams selected
             for default_stream in ['East', 'West']:
-                if not Stream.objects.filter(school=school, name=default_stream, grade=grade).exists():
-                    Stream.objects.create(school=school, name=default_stream, grade=grade)
+                if not Stream.objects.filter(school=school, name=default_stream).exists():
+                    Stream.objects.create(school=school, name=default_stream)
     elif stream_scope == 'specific':
-        # Create streams only for this specific grade
+        # For now, treat specific same as all (streams are school-wide)
         if stream_names:
             for stream_name in stream_names:
                 stream_name = stream_name.strip()
-                if stream_name and not Stream.objects.filter(school=school, name=stream_name, grade=grade).exists():
-                    Stream.objects.create(school=school, name=stream_name, grade=grade)
+                if stream_name and not Stream.objects.filter(school=school, name=stream_name).exists():
+                    Stream.objects.create(school=school, name=stream_name)
     
     # Return updated grades list fragment with trigger to refresh dashboard
     response = render(request, 'portal/partials/manage_grades_list.html', {

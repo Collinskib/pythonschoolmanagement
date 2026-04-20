@@ -43,6 +43,17 @@ class School(models.Model):
         related_name='owned_school',
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    
+    STREAM_MODE_CHOICES = [
+        ('per_grade', 'Different streams per grade'),
+        ('global', 'Same streams for all grades'),
+        ('none', 'No streams'),
+    ]
+    stream_mode = models.CharField(
+        max_length=20,
+        choices=STREAM_MODE_CHOICES,
+        default='per_grade'
+    )
 
     def __str__(self):
         return f"{self.name} ({self.code})"
