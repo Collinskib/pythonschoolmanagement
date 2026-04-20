@@ -74,6 +74,20 @@ class TeacherProfile(models.Model):
         choices=PositionChoices.choices,
         default=PositionChoices.TEACHER,
     )
+    class_grade = models.ForeignKey(
+        'GradeDefinition',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='class_teachers',
+    )
+    class_stream = models.ForeignKey(
+        'Stream',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='class_teachers',
+    )
     hired_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
