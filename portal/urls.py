@@ -7,7 +7,7 @@ from collections import Counter
 import random
 import string
 
-from .models import Attendance, Grade, School, Student, TeacherProfile, User
+from .models import Attendance, Grade, GradeDefinition, School, Stream, Student, TeacherProfile, User
 
 
 # ── Auth Views ────────────────────────────────────────────────────────────────
@@ -66,12 +66,14 @@ def dashboard_view(request):
         class_counts = Counter(s.class_name for s in students if s.class_name)
         grade_breakdown = [{'grade': grade, 'count': count} for grade, count in class_counts.items()]
         context['grade_breakdown'] = grade_breakdown
-        context['grades_defined'] = len(set(s.class_name for s in students if s.class_name))
+        # Count grades from GradeDefinition model
+        context['grades_defined'] = GradeDefinition.objects.filter(school=school).count()
+        context['streams_defined'] = Stream.objects.filter(school=school).count()
     else:
         context['grade_breakdown'] = []
         context['grades_defined'] = 0
+        context['streams_defined'] = 0
 
-    context['streams_defined'] = 0   # placeholder – can be expanded later
     context['assessment_types'] = 0  # placeholder
 
     if user.role == user.Role.TEACHER:
@@ -434,6 +436,124 @@ def _get_user_school(user):
             school = None
     return school
 
+
+# ── Manage Grades & Streams ────────────────────────────────────────────────────
+
+@login_required(login_url='portal:login')
+def manage_grades_modal_view(request):
+    """GET: Render the manage grades/streams modal."""
+    school = _get_user_school(request.user)
+    if not school:
+        return redirect('portal:dashboard')
+    
+    grades = GradeDefinition.objects.filter(school=school)
+    streams = Stream.objects.filter(school=school)
+    
+    return render(request, 'portal/partials/manage_grades_modal.html', {
+        'school': school,
+        'grades': grades,
+        'streams': streams,
+    })
+
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def add_grade_definition_view(request):
+    """POST: Add a new grade definition."""
+    school = _get_user_school(request.user)
+    if not school:
+        return redirect('portal:dashboard')
+    
+    name = request.POST.get('name', '').strip()
+    curriculum = request.POST.get('curriculum', 'CUSTOM').strip()
+    
+    if not name:
+        messages.error(request, 'Grade name is required.')
+        return manage_grades_modal_view(request)
+    
+    # Check for duplicates
+    if GradeDefinition.objects.filter(school=school, name=name).exists():
+        messages.error(request, f'Grade "{name}" already exists.')
+        return manage_grades_modal_view(request)
+    
+    grade = GradeDefinition.objects.create(
+        school=school,
+        name=name,
+        curriculum=curriculum,
+    )
+    
+    # Return updated grades list fragment
+    grades = GradeDefinition.objects.filter(school=school)
+    return render(request, 'portal/partials/manage_grades_list.html', {
+        'grades': grades,
+        'item_type': 'grade',
+    })
+
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def delete_grade_definition_view(request, grade_id):
+    """POST: Delete a grade definition."""
+    school = _get_user_school(request.user)
+    if not school:
+        return redirect('portal:dashboard')
+    
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+    grade.delete()
+    
+    # Return updated grades list fragment
+    grades = GradeDefinition.objects.filter(school=school)
+    return render(request, 'portal/partials/manage_grades_list.html', {
+        'grades': grades,
+        'item_type': 'grade',
+    })
+
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def add_stream_view(request):
+    """POST: Add a new stream."""
+    school = _get_user_school(request.user)
+    if not school:
+        return redirect('portal:dashboard')
+    
+    name = request.POST.get('name', '').strip()
+    
+    if not name:
+        messages.error(request, 'Stream name is required.')
+        return manage_grades_modal_view(request)
+    
+    # Check for duplicates
+    if Stream.objects.filter(school=school, name=name).exists():
+        messages.error(request, f'Stream "{name}" already exists.')
+        return manage_grades_modal_view(request)
+    
+    stream = Stream.objects.create(school=school, name=name)
+    
+    # Return updated streams list fragment
+    streams = Stream.objects.filter(school=school)
+    return render(request, 'portal/partials/manage_streams_list.html', {
+        'streams': streams,
+    })
+
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def delete_stream_view(request, stream_id):
+    """POST: Delete a stream."""
+    school = _get_user_school(request.user)
+    if not school:
+        return redirect('portal:dashboard')
+    
+    stream = get_object_or_404(Stream, id=stream_id, school=school)
+    stream.delete()
+    
+    # Return updated streams list fragment
+    streams = Stream.objects.filter(school=school)
+    return render(request, 'portal/partials/manage_streams_list.html', {
+        'streams': streams,
+    })
+
 # ── URL Patterns ───────────────────────────────────────────────────────────────
 
 from django.urls import path
@@ -469,4 +589,11 @@ urlpatterns = [
     # School editing
     path('dashboard/edit-school/modal/', edit_school_modal, name='edit_school_modal'),
     path('dashboard/update-school/', update_school, name='update_school'),
+    
+    # Manage Grades & Streams
+    path('dashboard/manage-grades/modal/', manage_grades_modal_view, name='manage_grades_modal'),
+    path('dashboard/manage-grades/add/', add_grade_definition_view, name='add_grade_definition'),
+    path('dashboard/manage-grades/<int:grade_id>/delete/', delete_grade_definition_view, name='delete_grade_definition'),
+    path('dashboard/manage-streams/add/', add_stream_view, name='add_stream'),
+    path('dashboard/manage-streams/<int:stream_id>/delete/', delete_stream_view, name='delete_stream'),
 ]
