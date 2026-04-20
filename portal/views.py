@@ -691,7 +691,9 @@ def add_grade_stream(request, grade_id):
     grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
     name = request.POST.get('name', '').strip()
     if name:
-        Stream.objects.get_or_create(school=school, grade=grade, name=name)
+        # Check for duplicate within this grade
+        if not Stream.objects.filter(school=school, grade=grade, name=name).exists():
+            Stream.objects.create(school=school, grade=grade, name=name)
     return render(request, 'portal/partials/grade_streams_list.html', {
         'grade': grade,
         'streams': grade.streams.all(),
@@ -712,6 +714,41 @@ def remove_grade_stream(request, grade_id, stream_id):
 
 @login_required(login_url='portal:login')
 @require_http_methods(['POST'])
+def sync_streams_to_all_grades(request):
+    """POST – sync global streams to all grades (when switching to 'global' mode)."""
+    school = _get_user_school(request.user)
+    if not school:
+        return redirect('portal:dashboard')
+    
+    # Get all global streams (grade=None)
+    global_streams = Stream.objects.filter(school=school, grade=None)
+    if not global_streams.exists():
+        # Create default global streams if none exist
+        default_names = ['East', 'West']
+        for name in default_names:
+            Stream.objects.get_or_create(school=school, grade=None, name=name)
+        global_streams = Stream.objects.filter(school=school, grade=None)
+    
+    # Get all grades for this school
+    grades = GradeDefinition.objects.filter(school=school)
+    
+    # For each grade, ensure it has the same streams as global
+    for grade in grades:
+        global_stream_names = set(global_streams.values_list('name', flat=True))
+        grade_stream_names = set(grade.streams.values_list('name', flat=True))
+        
+        # Add missing streams to this grade
+        for name in global_stream_names - grade_stream_names:
+            Stream.objects.create(school=school, grade=grade, name=name)
+        
+        # Remove extra streams from this grade
+        for name in grade_stream_names - global_stream_names:
+            grade.streams.filter(name=name).delete()
+    
+    return redirect('portal:manage_grades_modal')
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
 def update_stream_mode(request):
     """POST – update school stream mode."""
     school = _get_user_school(request.user)
@@ -720,11 +757,13 @@ def update_stream_mode(request):
         school.stream_mode = mode
         school.save()
         if mode == 'none':
+            # Delete all streams for this school
             Stream.objects.filter(school=school).delete()
         elif mode == 'global':
-            # Ensure global streams exist (grade=None)
+            # Ensure global streams exist (grade=None), then sync to all grades
             default_streams = ['East', 'West']
             for name in default_streams:
                 Stream.objects.get_or_create(school=school, grade=None, name=name)
-        # Trigger refresh of modal content
+            # Sync global streams to all grades
+            sync_streams_to_all_grades(request)
     return redirect('portal:manage_grades_modal')
