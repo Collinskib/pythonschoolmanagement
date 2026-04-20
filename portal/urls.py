@@ -14,7 +14,6 @@ from .views import (
     add_student_modal_view, add_teacher_modal_view, add_teacher_view,
     edit_teacher_view, update_teacher_view,
     grade_cell_view, grade_edit_view, update_grade,
-    edit_school_modal, update_school,
     manage_grades_modal_view, add_grade_definition_view, delete_grade_definition_view,
     add_stream_view, delete_stream_view,
 )
