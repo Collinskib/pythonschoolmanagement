@@ -1,7 +1,9 @@
 <!-- Manage Grades & Streams Modal -->
 <div id="manage-grades-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
-     hx-on::close="this.remove()">
-    <div class="glass-card w-full max-w-4xl mx-4 max-h-[90vh] overflow-hidden flex flex-col">
+     hx-on::close="this.remove()"
+     hx-on:htmx:after-request="if(event.detail.successful) { /* Keep modal open */ }">
+    <div class="glass-card w-full max-w-4xl mx-4 max-h-[90vh] overflow-hidden flex flex-col"
+         onclick="event.stopPropagation()">
         <!-- Header -->
         <div class="flex items-center justify-between p-6 border-b border-white/20">
             <h2 class="text-xl font-semibold text-gray-800">Manage Grades & Streams</h2>
@@ -150,12 +152,8 @@ function addGrade(name) {
     const select = document.getElementById('curriculum-select');
     input.value = name;
     
-    // Auto-submit the form
+    // Auto-submit the form using HTMX
     const form = input.closest('form');
-    const submitEvent = new SubmitEvent('submit', {
-        cancelable: true,
-        bubbles: true
-    });
-    form.dispatchEvent(submitEvent);
+    htmx.trigger(form, 'submit');
 }
 </script>
