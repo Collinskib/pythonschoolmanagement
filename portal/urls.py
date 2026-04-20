@@ -415,9 +415,8 @@ def update_school(request):
     school.phone = request.POST.get('phone', school.phone)
     school.email = request.POST.get('email', school.email)
     school.address = request.POST.get('address', school.address)
-    # If you added principal fields later:
-    # school.principal_name = request.POST.get('principal_name', school.principal_name)
-    # school.principal_title = request.POST.get('principal_title', school.principal_title)
+    school.principal_name = request.POST.get('principal_name', school.principal_name)
+    school.principal_title = request.POST.get('principal_title', school.principal_title)
     school.save()
 
     return render(request, 'portal/partials/school_info_card.html', {'school': school, 'editing': False})
