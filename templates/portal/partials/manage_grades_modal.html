@@ -1,0 +1,161 @@
+<!-- Manage Grades & Streams Modal -->
+<div id="manage-grades-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
+     hx-on::close="this.remove()">
+    <div class="glass-card w-full max-w-4xl mx-4 max-h-[90vh] overflow-hidden flex flex-col">
+        <!-- Header -->
+        <div class="flex items-center justify-between p-6 border-b border-white/20">
+            <h2 class="text-xl font-semibold text-gray-800">Manage Grades & Streams</h2>
+            <button onclick="document.getElementById('manage-grades-modal').remove()"
+                    class="text-gray-400 hover:text-gray-600 transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Content -->
+        <div class="flex-1 overflow-y-auto p-6">
+            <div class="grid md:grid-cols-2 gap-6">
+                <!-- Grades Column -->
+                <div>
+                    <h3 class="text-lg font-medium text-gray-700 mb-4">Grades</h3>
+                    
+                    <!-- Add Grade Form -->
+                    <div class="mb-4 p-4 bg-white/50 rounded-lg">
+                        <form hx-post="{% url 'portal:add_grade_definition' %}"
+                              hx-target="#grades-list"
+                              hx-swap="innerHTML"
+                              class="space-y-3">
+                            {% csrf_token %}
+                            
+                            <!-- Curriculum Selector -->
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Curriculum</label>
+                                <select name="curriculum" id="curriculum-select"
+                                        class="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        onchange="toggleGradeOptions()">
+                                    <option value="CUSTOM">Custom</option>
+                                    <option value="CBC">CBC (Competency-Based)</option>
+                                    <option value="8-4-4">8-4-4 System</option>
+                                </select>
+                            </div>
+
+                            <!-- Quick Add Buttons for CBC -->
+                            <div id="cbc-options" class="hidden">
+                                <p class="text-xs text-gray-500 mb-2">Quick add CBC grades:</p>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" onclick="addGrade('Grade 7')"
+                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 7</button>
+                                    <button type="button" onclick="addGrade('Grade 8')"
+                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 8</button>
+                                    <button type="button" onclick="addGrade('Grade 9')"
+                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 9</button>
+                                </div>
+                            </div>
+
+                            <!-- Quick Add Buttons for 8-4-4 -->
+                            <div id="844-options" class="hidden">
+                                <p class="text-xs text-gray-500 mb-2">Quick add 8-4-4 grades:</p>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" onclick="addGrade('Form 3')"
+                                            class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full hover:bg-emerald-200 transition-colors">Form 3</button>
+                                    <button type="button" onclick="addGrade('Form 4')"
+                                            class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full hover:bg-emerald-200 transition-colors">Form 4</button>
+                                </div>
+                            </div>
+
+                            <!-- Custom Grade Input -->
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Grade Name</label>
+                                <input type="text" name="name" id="grade-name-input"
+                                       placeholder="Enter grade name or select from above"
+                                       class="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+                            </div>
+
+                            <button type="submit"
+                                    class="w-full px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2">
+                                <span>Add Grade</span>
+                                <svg class="w-4 h-4 htmx-indicator" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10" stroke-opacity="0.25"/>
+                                    <path stroke-linecap="round" d="M12 2a10 10 0 0 1 10 10" stroke-opacity="0.75"/>
+                                </svg>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Grades List -->
+                    <div id="grades-list" class="space-y-2">
+                        {% include 'portal/partials/manage_grades_list.html' with grades=grades item_type='grade' %}
+                    </div>
+                </div>
+
+                <!-- Streams Column -->
+                <div>
+                    <h3 class="text-lg font-medium text-gray-700 mb-4">Streams</h3>
+                    
+                    <!-- Add Stream Form -->
+                    <div class="mb-4 p-4 bg-white/50 rounded-lg">
+                        <form hx-post="{% url 'portal:add_stream' %}"
+                              hx-target="#streams-list"
+                              hx-swap="innerHTML"
+                              class="space-y-3">
+                            {% csrf_token %}
+                            
+                            <div>
+                                <label class="block text-xs font-medium text-gray-600 mb-1">Stream Name</label>
+                                <input type="text" name="name"
+                                       placeholder="Enter stream name (e.g., North, A)"
+                                       class="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
+                            </div>
+
+                            <button type="submit"
+                                    class="w-full px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-md hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2">
+                                <span>Add Stream</span>
+                                <svg class="w-4 h-4 htmx-indicator" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="10" stroke-opacity="0.25"/>
+                                    <path stroke-linecap="round" d="M12 2a10 10 0 0 1 10 10" stroke-opacity="0.75"/>
+                                </svg>
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Streams List -->
+                    <div id="streams-list" class="space-y-2">
+                        {% include 'portal/partials/manage_streams_list.html' with streams=streams %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleGradeOptions() {
+    const curriculum = document.getElementById('curriculum-select').value;
+    const cbcOptions = document.getElementById('cbc-options');
+    const options844 = document.getElementById('844-options');
+    
+    cbcOptions.classList.add('hidden');
+    options844.classList.add('hidden');
+    
+    if (curriculum === 'CBC') {
+        cbcOptions.classList.remove('hidden');
+    } else if (curriculum === '8-4-4') {
+        options844.classList.remove('hidden');
+    }
+}
+
+function addGrade(name) {
+    const input = document.getElementById('grade-name-input');
+    const select = document.getElementById('curriculum-select');
+    input.value = name;
+    
+    // Auto-submit the form
+    const form = input.closest('form');
+    const submitEvent = new SubmitEvent('submit', {
+        cancelable: true,
+        bubbles: true
+    });
+    form.dispatchEvent(submitEvent);
+}
+</script>
