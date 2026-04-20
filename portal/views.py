@@ -498,21 +498,18 @@ def manage_grades_modal_view(request):
 @login_required(login_url='portal:login')
 @require_http_methods(['POST'])
 def add_grade_definition_view(request):
-    """POST: Add a new grade definition."""
+    """POST: Add a new grade definition (no streams created)."""
     school = _get_user_school(request.user)
     if not school:
         return redirect('portal:dashboard')
     
     name = request.POST.get('name', '').strip()
     curriculum = request.POST.get('curriculum', 'CBC').strip()
-    stream_scope = request.POST.get('stream_scope', 'all').strip()
-    stream_names = request.POST.getlist('streams')
     
     if not name:
         messages.error(request, 'Grade name is required.')
         return manage_grades_modal_view(request)
     
-    # Check for duplicates
     if GradeDefinition.objects.filter(school=school, name=name).exists():
         messages.error(request, f'Grade "{name}" already exists.')
         return manage_grades_modal_view(request)
@@ -523,40 +520,13 @@ def add_grade_definition_view(request):
         curriculum=curriculum,
     )
     
-    # Handle stream assignment based on scope
-    if stream_scope == 'none':
-        # No streams for this school/grade
-        pass
-    elif stream_scope == 'all':
-        # Create default streams for all grades including this one
-        if stream_names:
-            for stream_name in stream_names:
-                stream_name = stream_name.strip()
-                if stream_name and not Stream.objects.filter(school=school, name=stream_name).exists():
-                    Stream.objects.create(school=school, name=stream_name, grade=grade)
-        else:
-            # Default to East and West if no streams selected
-            for default_stream in ['East', 'West']:
-                if not Stream.objects.filter(school=school, name=default_stream, grade=grade).exists():
-                    Stream.objects.create(school=school, name=default_stream, grade=grade)
-    elif stream_scope == 'specific':
-        # Create streams only for this specific grade
-        if stream_names:
-            for stream_name in stream_names:
-                stream_name = stream_name.strip()
-                if stream_name and not Stream.objects.filter(school=school, name=stream_name, grade=grade).exists():
-                    Stream.objects.create(school=school, name=stream_name, grade=grade)
-    
-    # Return updated grades list fragment with trigger to refresh dashboard
+    # Return updated grades list fragment
     response = render(request, 'portal/partials/manage_grades_list.html', {
         'grades': GradeDefinition.objects.filter(school=school),
         'item_type': 'grade',
     })
-    # Trigger HTMX event to refresh dashboard data
     response['HX-Trigger'] = 'gradesUpdated'
     return response
-
-
 @login_required(login_url='portal:login')
 @require_http_methods(['POST'])
 def delete_grade_definition_view(request, grade_id):
@@ -698,3 +668,63 @@ def update_teacher_view(request, teacher_id):
     ctx = {'school': school, 'user': request.user}
     ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('-hired_at')
     return render(request, 'portal/partials/teachers.html', ctx)
+
+
+# ── Grade Stream Management ────────────────────────────────────────────────────
+
+@login_required(login_url='portal:login')
+def grade_streams_modal(request, grade_id):
+    """GET – modal to manage streams for a specific grade."""
+    school = _get_user_school(request.user)
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+    streams = grade.streams.all()
+    return render(request, 'portal/partials/grade_streams_modal.html', {
+        'grade': grade,
+        'streams': streams,
+    })
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def add_grade_stream(request, grade_id):
+    """POST – add a stream to a specific grade."""
+    school = _get_user_school(request.user)
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+    name = request.POST.get('name', '').strip()
+    if name:
+        Stream.objects.get_or_create(school=school, grade=grade, name=name)
+    return render(request, 'portal/partials/grade_streams_list.html', {
+        'grade': grade,
+        'streams': grade.streams.all(),
+    })
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def remove_grade_stream(request, grade_id, stream_id):
+    """POST – remove a stream from a specific grade."""
+    school = _get_user_school(request.user)
+    stream = get_object_or_404(Stream, id=stream_id, school=school, grade_id=grade_id)
+    stream.delete()
+    grade = GradeDefinition.objects.get(id=grade_id)
+    return render(request, 'portal/partials/grade_streams_list.html', {
+        'grade': grade,
+        'streams': grade.streams.all(),
+    })
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def update_stream_mode(request):
+    """POST – update school stream mode."""
+    school = _get_user_school(request.user)
+    mode = request.POST.get('mode')
+    if mode in ['per_grade', 'global', 'none']:
+        school.stream_mode = mode
+        school.save()
+        if mode == 'none':
+            Stream.objects.filter(school=school).delete()
+        elif mode == 'global':
+            # Ensure global streams exist (grade=None)
+            default_streams = ['East', 'West']
+            for name in default_streams:
+                Stream.objects.get_or_create(school=school, grade=None, name=name)
+        # Trigger refresh of modal content
+    return redirect('portal:manage_grades_modal')

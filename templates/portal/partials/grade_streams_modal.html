@@ -1,0 +1,32 @@
+<!-- Grade Streams Modal -->
+<div class="modal-overlay">
+    <div class="modal-content max-w-md">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-bold text-gray-800">Manage Streams for {{ grade.name }}</h2>
+            <button onclick="document.getElementById('modal-container').innerHTML=''" class="text-gray-400 hover:text-gray-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        
+        <form hx-post="{% url 'add_grade_stream' grade.id %}"
+              hx-target="#grade-streams-list"
+              hx-swap="innerHTML"
+              class="mb-4">
+            <div class="flex gap-2">
+                <input type="text" name="name" placeholder="Stream name (e.g., East)" 
+                       class="flex-1 rounded-lg border border-gray-300 p-2 text-sm" required>
+                <button type="submit" class="btn-primary px-4 py-2">Add</button>
+            </div>
+        </form>
+        
+        <div id="grade-streams-list">
+            {% include 'portal/partials/grade_streams_list.html' %}
+        </div>
+        
+        <div class="mt-4 flex justify-end">
+            <button onclick="document.getElementById('modal-container').innerHTML=''" class="btn-secondary">Close</button>
+        </div>
+    </div>
+</div>
