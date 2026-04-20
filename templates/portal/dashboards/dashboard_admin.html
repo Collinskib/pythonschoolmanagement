@@ -7,7 +7,7 @@
 <div class="container mx-auto px-4 py-6 sm:px-8 lg:px-10">
     <!-- Header with greeting and logout -->
     <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div class="flex items-center gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
             <div class="flex h-12 w-12 items-center justify-center rounded-full glass-card-dark">
                 <span id="greeting-icon" class="text-2xl">☀️</span>
             </div>
@@ -15,8 +15,21 @@
                 <h1 class="text-2xl font-bold text-white drop-shadow-lg">
                     <span id="greeting-text">Good morning</span>, {{ user.first_name|default:user.username }} 👋
                 </h1>
-                <p class="text-sm text-white/80 drop-shadow">
+                <p class="text-sm text-white/80 drop-shadow flex items-center gap-2">
                     {{ school.name|default:"School Management System" }}
+                    {% if user.role == 'ADMIN' %}
+                    <button hx-get="{% url 'portal:edit_school_modal' %}" 
+                            hx-target="#modal-container" 
+                            hx-swap="innerHTML"
+                            class="inline-flex items-center justify-center rounded-full p-1.5 text-white/70 hover:text-white hover:bg-white/20 transition"
+                            title="Edit School Information">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                        </svg>
+                    </button>
+                    {% endif %}
+                    <span class="mx-1">·</span>
+                    <span class="font-mono">{{ school.code|default:"—" }}</span>
                 </p>
             </div>
         </div>
@@ -25,17 +38,6 @@
             Logout
         </a>
     </div>
-
-    {% if user.role == 'ADMIN' %}
-    <!-- School Details Card (Admin Only) -->
-    {% include 'portal/partials/school_info_card.html' %}
-    {% else %}
-    <!-- Non-admin school info -->
-    <div class="mb-8 glass-card p-5">
-        <h2 class="text-lg font-semibold text-gray-800">{{ school.name|default:"School Management System" }}</h2>
-        <p class="text-sm text-gray-600">Code: {{ school.code|default:"—" }}</p>
-    </div>
-    {% endif %}
 
     <!-- Stat Cards -->
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
