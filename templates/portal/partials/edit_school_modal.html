@@ -1,0 +1,45 @@
+<div class="modal-overlay">
+    <div class="modal-content">
+        <h2 class="text-xl font-bold text-gray-900 mb-4">Edit School Details</h2>
+        <form hx-post="{% url 'portal:update_school' %}" hx-target="#school-info-card" hx-swap="outerHTML">
+            {% csrf_token %}
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Name</label>
+                    <input name="name" value="{{ school.name }}" class="mt-1 w-full rounded-lg border-gray-300" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Code</label>
+                    <input name="code" value="{{ school.code }}" class="mt-1 w-full rounded-lg border-gray-300" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Phone</label>
+                    <input name="phone" value="{{ school.phone }}" class="mt-1 w-full rounded-lg border-gray-300">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Email</label>
+                    <input name="email" type="email" value="{{ school.email }}" class="mt-1 w-full rounded-lg border-gray-300">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Address</label>
+                    <textarea name="address" rows="2" class="mt-1 w-full rounded-lg border-gray-300">{{ school.address }}</textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Principal Name</label>
+                    <input name="principal_name" value="{{ school.principal_name }}" class="mt-1 w-full rounded-lg border-gray-300">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Principal Title</label>
+                    <select name="principal_title" class="mt-1 w-full rounded-lg border-gray-300">
+                        <option value="Principal" {% if school.principal_title == 'Principal' %}selected{% endif %}>Principal</option>
+                        <option value="Head of Institution" {% if school.principal_title == 'Head of Institution' %}selected{% endif %}>Head of Institution</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="document.getElementById('modal-container').innerHTML=''" class="btn-secondary">Cancel</button>
+                    <button type="submit" class="btn-primary">Save Changes</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>

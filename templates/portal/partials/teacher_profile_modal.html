@@ -1,0 +1,87 @@
+<div class="modal-overlay">
+    <div class="modal-content">
+        <div class="mb-6">
+            <p class="text-sm uppercase tracking-[0.25em] text-indigo-600">Step 2 of 2</p>
+            <h2 class="text-3xl font-extrabold text-gray-900">Complete Your Teacher Profile</h2>
+            <p class="mt-2 text-gray-600">Set up your personal details and teaching information.</p>
+        </div>
+        {% if errors %}
+            <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                <ul class="space-y-2">
+                    {% for error in errors %}
+                        <li>• {{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+        <form hx-post="{% url 'portal:setup_teacher_profile' %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5">
+            {% csrf_token %}
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="text-sm font-semibold text-gray-700">First Name *</label>
+                    <input name="first_name" value="{{ form_data.first_name|default:user.first_name|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="John" required />
+                </div>
+                <div>
+                    <label class="text-sm font-semibold text-gray-700">Last Name *</label>
+                    <input name="last_name" value="{{ form_data.last_name|default:user.last_name|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="Doe" required />
+                </div>
+            </div>
+            <div>
+                <label class="text-sm font-semibold text-gray-700">Username</label>
+                <div class="mt-2 flex gap-2">
+                    <input name="username" id="teacher-username" value="{{ form_data.username|default:'' }}" class="flex-1 rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="e.g., john.doe@SCH001" />
+                    <button type="button" onclick="generateTeacherUsername()" class="rounded-2xl border border-gray-300 bg-gray-100 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-200 transition-colors">Suggest</button>
+                </div>
+                <p class="mt-1 text-xs text-gray-500">Format: firstname.lastname@schoolcode</p>
+            </div>
+            <div>
+                <label class="text-sm font-semibold text-gray-700">Password</label>
+                <div class="mt-2 flex gap-2">
+                    <input name="password" id="teacher-password" value="{{ form_data.password|default:'' }}" type="text" class="flex-1 rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="Leave blank to keep current" />
+                    <button type="button" onclick="generateTeacherPassword()" class="rounded-2xl border border-gray-300 bg-gray-100 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-200 transition-colors">Generate</button>
+                </div>
+                <p class="mt-1 text-xs text-gray-500">Default: first name + 3 random characters (e.g., johnX7K)</p>
+            </div>
+            <div>
+                <label class="text-sm font-semibold text-gray-700">Subject (optional)</label>
+                <input name="subject" value="{{ form_data.subject|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="Mathematics" />
+            </div>
+            <div>
+                <label class="text-sm font-semibold text-gray-700">TSC Number (optional)</label>
+                <input name="tsc_number" value="{{ form_data.tsc_number|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="TSC123456" />
+            </div>
+            <div class="flex justify-end">
+                <button type="submit" class="btn-primary">Complete Setup</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function generateTeacherUsername() {
+    const firstName = document.querySelector('input[name="first_name"]')?.value.trim().toLowerCase() || '';
+    const lastName = document.querySelector('input[name="last_name"]')?.value.trim().toLowerCase() || '';
+    const schoolCode = '{{ school.code }}'.toLowerCase();
+    if (firstName && lastName) {
+        const username = `${firstName}.${lastName}@${schoolCode}`;
+        document.getElementById('teacher-username').value = username;
+    } else {
+        alert('Please enter first and last name first.');
+    }
+}
+
+function generateTeacherPassword() {
+    const firstName = document.querySelector('input[name="first_name"]')?.value.trim() || '';
+    if (!firstName) {
+        alert('Please enter first name first.');
+        return;
+    }
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    let random = '';
+    for (let i = 0; i < 3; i++) {
+        random += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    const password = firstName + random;
+    document.getElementById('teacher-password').value = password;
+}
+</script>

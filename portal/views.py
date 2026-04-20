@@ -1,55 +1,390 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
-from django.urls import reverse_lazy
-from django.views.generic import TemplateView
+from django.views.decorators.http import require_http_methods
+from django.contrib import messages
+import random
+import string
 
+from .models import Attendance, Grade, School, Student, TeacherProfile, User
+
+
+# ── Auth Views ────────────────────────────────────────────────────────────────
 
 class CustomLoginView(LoginView):
-    """
-    Custom login view using Django's built-in LoginView.
-    Redirects authenticated users to dashboard.
-    """
     template_name = 'portal/login.html'
     redirect_authenticated_user = True
     next_page = 'portal:dashboard'
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['page_title'] = 'School Management System - Login'
+        context['page_title'] = 'Login — School Management System'
         return context
 
 
 class CustomLogoutView(LogoutView):
-    """
-    Custom logout view using Django's built-in LogoutView.
-    Redirects to login page after logout.
-    """
     next_page = 'portal:login'
 
 
+# ── Dashboard ─────────────────────────────────────────────────────────────────
+
 @login_required(login_url='portal:login')
 def dashboard_view(request):
-    """
-    Role-based dashboard router.
-    Directs users to their respective dashboards based on role.
-    SQL optimized: Uses select_related/prefetch_related where needed.
-    """
     user = request.user
-    context = {
-        'user': user,
-        'page_title': f'Dashboard - {user.get_role_display()}',
-    }
-    
-    # Role-based template rendering
+
+    # Determine if user has a school
+    school = user.school
+    if not school:
+        try:
+            school = user.owned_school
+        except School.DoesNotExist:
+            school = None
+
+    if not school:
+        return render(request, 'portal/dashboards/dashboard_admin.html', {
+            'user': user,
+            'school': None,
+            'show_modal': False,
+            'modal_content': None,
+        })
+
+    # Onboarding: has school but admin has no teacher profile
+    if user.role == user.Role.ADMIN and not hasattr(user, 'teacher_profile'):
+        return render(request, 'portal/dashboards/dashboard_admin.html', {
+            'user': user,
+            'school': school,
+            'show_modal': True,
+            'modal_content': 'teacher_profile',
+        })
+
+    context = _build_overview_context(user, school)
+
     if user.role == user.Role.TEACHER:
-        return render(request, 'portal/dashboards/dashboard_teacher.html', context)
-    elif user.role == user.Role.STUDENT:
-        return render(request, 'portal/dashboards/dashboard_student.html', context)
-    elif user.role == user.Role.PARENT:
-        return render(request, 'portal/dashboards/dashboard_parent.html', context)
-    elif user.role == user.Role.ADMIN:
         return render(request, 'portal/dashboards/dashboard_admin.html', context)
-    
-    # Fallback (shouldn't reach here)
+    if user.role == user.Role.STUDENT:
+        return render(request, 'portal/dashboards/dashboard_admin.html', context)
+    if user.role == user.Role.PARENT:
+        return render(request, 'portal/dashboards/dashboard_admin.html', context)
+
+    # Admin (default)
     return render(request, 'portal/dashboards/dashboard_admin.html', context)
+
+
+def _build_overview_context(user, school):
+    """Shared context for the dashboard shell."""
+    return {
+        'user': user,
+        'school': school,
+        'show_modal': False,
+        'student_count': Student.objects.filter(school=school).count() if school else 0,
+        'teacher_count': TeacherProfile.objects.filter(school=school).count() if school else 0,
+        'grade_count': Grade.objects.filter(school=school).count() if school else 0,
+    }
+
+
+# ── HTMX Section Loader ───────────────────────────────────────────────────────
+
+@login_required(login_url='portal:login')
+def dashboard_section_view(request, section):
+    user = request.user
+    school = user.school
+    if not school:
+        try:
+            school = user.owned_school
+        except School.DoesNotExist:
+            school = None
+
+    if not school:
+        return redirect('portal:dashboard')
+
+    ctx = {'school': school, 'user': user}
+
+    if section == 'overview':
+        ctx.update({
+            'student_count': Student.objects.filter(school=school).count(),
+            'teacher_count': TeacherProfile.objects.filter(school=school).count(),
+            'grade_count': Grade.objects.filter(school=school).count(),
+        })
+        return render(request, 'portal/partials/overview.html', ctx)
+
+    if section == 'students':
+        ctx['students'] = Student.objects.filter(school=school).select_related('user').order_by('-enrolled_at')
+        return render(request, 'portal/partials/students.html', ctx)
+
+    if section == 'teachers':
+        ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('-hired_at')
+        return render(request, 'portal/partials/teachers.html', ctx)
+
+    if section == 'grades':
+        ctx['grades'] = Grade.objects.filter(school=school).select_related('student__user').order_by('-updated_at')
+        return render(request, 'portal/partials/grades.html', ctx)
+
+    if section == 'attendance':
+        ctx['attendance_records'] = (
+            Attendance.objects.filter(school=school)
+            .select_related('student__user')
+            .order_by('-date')[:50]
+        )
+        return render(request, 'portal/partials/attendance.html', ctx)
+
+    # Fallback
+    ctx.update({
+        'student_count': Student.objects.filter(school=school).count(),
+        'teacher_count': TeacherProfile.objects.filter(school=school).count(),
+        'grade_count': Grade.objects.filter(school=school).count(),
+    })
+    return render(request, 'portal/partials/overview.html', ctx)
+
+
+# ── Onboarding: Setup School ──────────────────────────────────────────────────
+
+@login_required(login_url='portal:login')
+def setup_school_modal_view(request):
+    """GET: render the setup school modal."""
+    return render(request, 'portal/partials/setup_school_modal.html', {
+        'errors': [],
+        'form_data': {},
+    })
+
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def setup_school_view(request):
+    user = request.user
+
+    # Prevent duplicate school creation
+    existing_school = user.school
+    if not existing_school:
+        try:
+            existing_school = user.owned_school
+        except School.DoesNotExist:
+            existing_school = None
+    if existing_school:
+        return redirect('portal:dashboard')
+
+    form_data = {
+        'name': request.POST.get('name', '').strip(),
+        'code': request.POST.get('code', '').strip().upper(),
+        'phone': request.POST.get('phone', '').strip(),
+        'email': request.POST.get('email', '').strip(),
+        'address': request.POST.get('address', '').strip(),
+    }
+
+    errors = []
+    if not form_data['name']:
+        errors.append('School name is required.')
+    if not form_data['code']:
+        errors.append('School code is required.')
+    elif School.objects.filter(code=form_data['code']).exists():
+        errors.append('This school code is already taken. Please choose another or generate a new one.')
+
+    if errors:
+        return render(request, 'portal/partials/setup_school_modal.html', {
+            'errors': errors,
+            'form_data': form_data,
+        })
+
+    school = School.objects.create(
+        admin_user=user,
+        name=form_data['name'],
+        code=form_data['code'],
+        phone=form_data['phone'],
+        email=form_data['email'],
+        address=form_data['address'],
+        logo=request.FILES.get('logo'),
+    )
+    user.school = school
+    user.save()
+
+    return render(request, 'portal/partials/teacher_profile_modal.html', {
+        'user': user,
+        'school': school,
+        'errors': [],
+        'form_data': {},
+    })
+
+
+# ── Onboarding: Teacher Profile ───────────────────────────────────────────────
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def setup_teacher_profile_view(request):
+    user = request.user
+    school = _get_user_school(user)
+
+    if not school or hasattr(user, 'teacher_profile'):
+        return redirect('portal:dashboard')
+
+    form_data = {
+        'first_name': request.POST.get('first_name', '').strip(),
+        'last_name': request.POST.get('last_name', '').strip(),
+        'username': request.POST.get('username', '').strip(),
+        'password': request.POST.get('password', '').strip(),
+        'subject': request.POST.get('subject', '').strip(),
+        'tsc_number': request.POST.get('tsc_number', '').strip(),
+    }
+    errors = []
+    if not form_data['first_name']:
+        errors.append('First name is required.')
+    if not form_data['last_name']:
+        errors.append('Last name is required.')
+    if form_data['username']:
+        # Check if username is already taken (excluding current user)
+        if User.objects.filter(username=form_data['username']).exclude(id=user.id).exists():
+            errors.append('This username is already taken.')
+
+    if errors:
+        return render(request, 'portal/partials/teacher_profile_modal.html', {
+            'user': user,
+            'school': school,
+            'errors': errors,
+            'form_data': form_data,
+        })
+
+    # Update user details
+    user.first_name = form_data['first_name']
+    user.last_name = form_data['last_name']
+    if form_data['username']:
+        user.username = form_data['username']
+    if form_data['password']:
+        user.set_password(form_data['password'])
+    user.save()
+
+    # Create teacher profile
+    TeacherProfile.objects.create(
+        user=user,
+        school=school,
+        subject=form_data['subject'],
+        tsc_number=form_data['tsc_number'],
+    )
+
+    return render(request, 'portal/partials/dashboard_redirect.html')
+
+# ── Students: Add Modal ───────────────────────────────────────────────────────
+
+@login_required(login_url='portal:login')
+def add_student_modal_view(request):
+    user = request.user
+    school = user.school
+    if not school:
+        try:
+            school = user.owned_school
+        except School.DoesNotExist:
+            school = None
+    if not school:
+        return redirect('portal:dashboard')
+    return render(request, 'portal/partials/add_student_modal.html', {
+        'school': school,
+        'errors': [],
+        'form_data': {},
+    })
+
+
+# ── Grades: Inline Editing ────────────────────────────────────────────────────
+
+@login_required(login_url='portal:login')
+def grade_cell_view(request, grade_id):
+    school = _get_user_school(request.user)
+    grade = get_object_or_404(Grade.objects.select_related('student__user'), id=grade_id, school=school)
+    return render(request, 'portal/partials/grade_cell.html', {'grade': grade})
+
+
+@login_required(login_url='portal:login')
+def grade_edit_view(request, grade_id):
+    school = _get_user_school(request.user)
+    grade = get_object_or_404(Grade.objects.select_related('student__user'), id=grade_id, school=school)
+    return render(request, 'portal/partials/grade_edit_cell.html', {'grade': grade})
+
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def update_grade(request, grade_id):
+    school = _get_user_school(request.user)
+    grade = get_object_or_404(Grade.objects.select_related('student__user'), id=grade_id, school=school)
+
+    try:
+        marks = int(request.POST.get('marks', grade.marks))
+        if not 0 <= marks <= 100:
+            raise ValueError
+    except (TypeError, ValueError):
+        return render(request, 'portal/partials/grade_edit_cell.html', {'grade': grade})
+
+    grade.marks = marks
+    grade.save(update_fields=['marks', 'updated_at'])
+    return render(request, 'portal/partials/grade_cell.html', {'grade': grade})
+
+
+# ── Teachers: Add ─────────────────────────────────────────────────────────────
+
+@login_required(login_url='portal:login')
+def add_teacher_modal_view(request):
+    user = request.user
+    school = _get_user_school(user)
+    if not school:
+        return redirect('portal:dashboard')
+    return render(request, 'portal/partials/add_teacher_modal.html', {
+        'school': school,
+        'errors': [],
+        'form_data': {},
+    })
+
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def add_teacher_view(request):
+    user = request.user
+    school = _get_user_school(user)
+    if not school:
+        return redirect('portal:dashboard')
+
+    form_data = {
+        'username': request.POST.get('username', '').strip(),
+        'email': request.POST.get('email', '').strip(),
+        'first_name': request.POST.get('first_name', '').strip(),
+        'last_name': request.POST.get('last_name', '').strip(),
+        'subject': request.POST.get('subject', '').strip(),
+    }
+    errors = []
+    if not form_data['username']:
+        errors.append('Username is required.')
+    if not form_data['email']:
+        errors.append('Email is required.')
+    if not form_data['subject']:
+        errors.append('Subject is required.')
+    if form_data['username'] and User.objects.filter(username=form_data['username']).exists():
+        errors.append('That username is already taken.')
+
+    if errors:
+        return render(request, 'portal/partials/add_teacher_modal.html', {
+            'school': school,
+            'errors': errors,
+            'form_data': form_data,
+        })
+
+    teacher_user = User.objects.create_user(
+        username=form_data['username'],
+        email=form_data['email'],
+        first_name=form_data['first_name'],
+        last_name=form_data['last_name'],
+        role=User.Role.TEACHER,
+        school=school,
+    )
+    TeacherProfile.objects.create(
+        user=teacher_user,
+        school=school,
+        subject=form_data['subject'],
+    )
+
+    return render(request, 'portal/partials/add_teacher_success.html')
+
+
+# ── Helper ────────────────────────────────────────────────────────────────────
+
+def _get_user_school(user):
+    """Return the school associated with the user, or None."""
+    school = user.school
+    if not school:
+        try:
+            school = user.owned_school
+        except School.DoesNotExist:
+            school = None
+    return school
