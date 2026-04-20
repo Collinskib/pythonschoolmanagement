@@ -16,14 +16,14 @@
 
         <!-- Stream Mode Selector -->
         <div class="p-6 border-b border-white/20 bg-white/30">
-            <label class="block text-sm font-medium text-gray-700 mb-2">Stream Mode</label>
-            <select name="stream_mode" id="stream-mode-select"
+            <label class="block text-sm font-medium text-gray-700 mb-2">Stream Configuration</label>
+            <select name="mode" id="stream-mode-select"
                     hx-post="{% url 'portal:update_stream_mode' %}"
                     hx-trigger="change"
                     hx-target="#manage-grades-modal"
                     hx-swap="outerHTML"
                     class="w-full md:w-64 px-3 py-2 bg-white border border-gray-300 rounded-md text-sm">
-                <option value="per_grade" {% if school.stream_mode == 'per_grade' %}selected{% endif %}>Per-grade streams</option>
+                <option value="per_grade" {% if school.stream_mode == 'per_grade' %}selected{% endif %}>Per-grade streams (each grade has its own)</option>
                 <option value="global" {% if school.stream_mode == 'global' %}selected{% endif %}>Same streams for all grades</option>
                 <option value="none" {% if school.stream_mode == 'none' %}selected{% endif %}>No streams</option>
             </select>
@@ -115,6 +115,7 @@
                 <div id="streams-column">
                     {% if school.stream_mode == 'global' %}
                         <h3 class="text-lg font-medium text-gray-700 mb-4">Global Streams</h3>
+                        <p class="text-sm text-gray-500 mb-3">These streams will be applied to all grades.</p>
                         <div class="mb-4 p-4 bg-white/50 rounded-lg">
                             <form hx-post="{% url 'add_stream' %}"
                                   hx-target="#global-streams-list"
@@ -137,10 +138,18 @@
                         </div>
                     {% elif school.stream_mode == 'per_grade' %}
                         <h3 class="text-lg font-medium text-gray-700 mb-4">Per-Grade Streams</h3>
-                        <p class="text-sm text-gray-500">Click "Manage Streams" next to a grade to add streams.</p>
-                        <!-- No global streams list -->
+                        <p class="text-sm text-gray-500">Click "Manage Streams" next to a grade to add or remove streams for that specific grade.</p>
+                        <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                            <h4 class="text-sm font-medium text-blue-800 mb-2">How it works:</h4>
+                            <ul class="text-xs text-blue-700 space-y-1 list-disc list-inside">
+                                <li>Each grade can have different streams</li>
+                                <li>Click "Manage Streams" button next to any grade</li>
+                                <li>Add or remove streams independently per grade</li>
+                            </ul>
+                        </div>
                     {% else %}
-                        <p class="text-sm text-gray-500 italic">Streams are disabled for this school.</p>
+                        <h3 class="text-lg font-medium text-gray-700 mb-4">Streams Disabled</h3>
+                        <p class="text-sm text-gray-500 italic">This school does not use streams. All students in a grade belong to the same group.</p>
                     {% endif %}
                 </div>
             </div>
