@@ -345,6 +345,7 @@ def add_teacher_view(request):
     subject = request.POST.get('subject', '').strip()
     tsc_number = request.POST.get('tsc_number', '').strip()
     role = request.POST.get('role', 'teacher').strip().lower()
+    position = request.POST.get('position', 'TEACHER').strip()
     
     errors = []
     
@@ -386,6 +387,7 @@ def add_teacher_view(request):
                 'email': email,
                 'subject': subject,
                 'tsc_number': tsc_number,
+                'position': position,
             },
         })
 
@@ -405,12 +407,13 @@ def add_teacher_view(request):
         password=password,  # create_user handles hashing
     )
     
-    # Create teacher profile
+    # Create teacher profile with position
     TeacherProfile.objects.create(
         user=teacher_user,
         school=school,
         subject=subject,
         tsc_number=tsc_number,
+        position=position,
     )
 
     # Return success template with credentials
@@ -551,3 +554,82 @@ def delete_stream_view(request, stream_id):
     return render(request, 'portal/partials/manage_streams_list.html', {
         'streams': streams,
     })
+
+# ── Teachers: Edit ─────────────────────────────────────────────────────────────
+
+@login_required(login_url='portal:login')
+def edit_teacher_view(request, teacher_id):
+    """GET: Render the edit teacher modal."""
+    school = _get_user_school(request.user)
+    if not school:
+        return redirect('portal:dashboard')
+    
+    teacher = get_object_or_404(TeacherProfile.objects.select_related('user'), id=teacher_id, school=school)
+    
+    return render(request, 'portal/partials/edit_teacher_modal.html', {
+        'teacher': teacher,
+        'errors': [],
+        'form_data': {},
+    })
+
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def update_teacher_view(request, teacher_id):
+    """POST: Update teacher details."""
+    school = _get_user_school(request.user)
+    if not school:
+        return redirect('portal:dashboard')
+    
+    teacher = get_object_or_404(TeacherProfile.objects.select_related('user'), id=teacher_id, school=school)
+    
+    first_name = request.POST.get('first_name', '').strip()
+    last_name = request.POST.get('last_name', '').strip()
+    email = request.POST.get('email', '').strip()
+    password = request.POST.get('password', '').strip()
+    subject = request.POST.get('subject', '').strip()
+    tsc_number = request.POST.get('tsc_number', '').strip()
+    position = request.POST.get('position', 'TEACHER').strip()
+    
+    errors = []
+    
+    if not first_name:
+        errors.append('First name is required.')
+    if not last_name:
+        errors.append('Last name is required.')
+    if not email:
+        errors.append('Email is required.')
+    
+    if errors:
+        return render(request, 'portal/partials/edit_teacher_modal.html', {
+            'teacher': teacher,
+            'errors': errors,
+            'form_data': {
+                'first_name': first_name,
+                'last_name': last_name,
+                'email': email,
+                'subject': subject,
+                'tsc_number': tsc_number,
+                'position': position,
+            },
+        })
+    
+    # Update user details
+    teacher.user.first_name = first_name
+    teacher.user.last_name = last_name
+    teacher.user.email = email
+    if password:
+        teacher.user.set_password(password)
+    teacher.user.save()
+    
+    # Update teacher profile
+    teacher.subject = subject
+    teacher.tsc_number = tsc_number
+    teacher.position = position
+    teacher.save()
+    
+    # Return success message and reload teachers list
+    messages.success(request, f'{teacher.user.get_full_name()} updated successfully!')
+    ctx = {'school': school, 'user': request.user}
+    ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('-hired_at')
+    return render(request, 'portal/partials/teachers.html', ctx)
