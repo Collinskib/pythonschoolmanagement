@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.views.decorators.http import require_http_methods
 from django.contrib import messages
+from django.http import JsonResponse
 import random
 import re
 import string
@@ -25,6 +26,23 @@ class CustomLoginView(LoginView):
 
 class CustomLogoutView(LogoutView):
     next_page = 'portal:login'
+
+
+# ── API Endpoints ─────────────────────────────────────────────────────────────
+
+@login_required
+def get_streams_by_grade(request):
+    """API endpoint to get streams for a given grade ID"""
+    grade_id = request.GET.get('grade_id')
+    if not grade_id:
+        return JsonResponse({'streams': []})
+    
+    try:
+        grade = GradeDefinition.objects.get(id=grade_id)
+        streams = Stream.objects.filter(grade=grade).values('id', 'name')
+        return JsonResponse({'streams': list(streams)})
+    except GradeDefinition.DoesNotExist:
+        return JsonResponse({'streams': []})
 
 
 # ── Dashboard ─────────────────────────────────────────────────────────────────
@@ -326,6 +344,7 @@ def add_teacher_modal_view(request):
         'school': school,
         'errors': [],
         'form_data': {},
+        'grades': GradeDefinition.objects.filter(school=school),
     })
 
 
@@ -342,10 +361,11 @@ def add_teacher_view(request):
     username = request.POST.get('username', '').strip()
     email = request.POST.get('email', '').strip()
     password = request.POST.get('password', '').strip()
-    subject = request.POST.get('subject', '').strip()
     tsc_number = request.POST.get('tsc_number', '').strip()
     role = request.POST.get('role', 'teacher').strip().lower()
     position = request.POST.get('position', 'TEACHER').strip()
+    class_grade_id = request.POST.get('class_grade', '').strip()
+    class_stream_id = request.POST.get('class_stream', '').strip()
     
     errors = []
     
@@ -356,6 +376,13 @@ def add_teacher_view(request):
         errors.append('Last name is required.')
     if not email:
         errors.append('Email is required.')
+    
+    # Validate Class Teacher requirements
+    if position == 'CLASS_TEACHER':
+        if not class_grade_id:
+            errors.append('Grade is required for Class Teacher.')
+        if not class_stream_id:
+            errors.append('Stream is required for Class Teacher.')
     
     # Auto-generate username if not provided
     if not username and first_name:
@@ -385,10 +412,12 @@ def add_teacher_view(request):
                 'last_name': last_name,
                 'username': username,
                 'email': email,
-                'subject': subject,
                 'tsc_number': tsc_number,
                 'position': position,
+                'class_grade': class_grade_id,
+                'class_stream': class_stream_id,
             },
+            'grades': GradeDefinition.objects.filter(school=school),
         })
 
     # Determine user role
@@ -408,13 +437,23 @@ def add_teacher_view(request):
     )
     
     # Create teacher profile with position
-    TeacherProfile.objects.create(
+    teacher_profile = TeacherProfile.objects.create(
         user=teacher_user,
         school=school,
-        subject=subject,
         tsc_number=tsc_number,
         position=position,
     )
+    
+    # Set class assignment if Class Teacher
+    if position == 'CLASS_TEACHER' and class_grade_id and class_stream_id:
+        try:
+            grade = GradeDefinition.objects.get(id=class_grade_id, school=school)
+            stream = Stream.objects.get(id=class_stream_id, grade=grade)
+            teacher_profile.class_grade = grade
+            teacher_profile.class_stream = stream
+            teacher_profile.save()
+        except (GradeDefinition.DoesNotExist, Stream.DoesNotExist):
+            pass  # Handle gracefully if grade/stream not found
 
     # Return success template with credentials
     return render(request, 'portal/partials/add_teacher_success.html', {
