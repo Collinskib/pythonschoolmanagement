@@ -374,8 +374,7 @@ def add_teacher_view(request):
         errors.append('First name is required.')
     if not last_name:
         errors.append('Last name is required.')
-    if not email:
-        errors.append('Email is required.')
+    # Email is now optional
     
     # Validate Class Teacher requirements
     if position == 'CLASS_TEACHER':
@@ -505,7 +504,9 @@ def add_grade_definition_view(request):
         return redirect('portal:dashboard')
     
     name = request.POST.get('name', '').strip()
-    curriculum = request.POST.get('curriculum', 'CUSTOM').strip()
+    curriculum = request.POST.get('curriculum', 'CBC').strip()
+    stream_scope = request.POST.get('stream_scope', 'all').strip()
+    stream_names = request.POST.getlist('streams')
     
     if not name:
         messages.error(request, 'Grade name is required.')
@@ -522,12 +523,38 @@ def add_grade_definition_view(request):
         curriculum=curriculum,
     )
     
-    # Return updated grades list fragment
-    grades = GradeDefinition.objects.filter(school=school)
-    return render(request, 'portal/partials/manage_grades_list.html', {
-        'grades': grades,
+    # Handle stream assignment based on scope
+    if stream_scope == 'none':
+        # No streams for this school/grade
+        pass
+    elif stream_scope == 'all':
+        # Create default streams for all grades including this one
+        if stream_names:
+            for stream_name in stream_names:
+                stream_name = stream_name.strip()
+                if stream_name and not Stream.objects.filter(school=school, name=stream_name).exists():
+                    Stream.objects.create(school=school, name=stream_name, grade=grade)
+        else:
+            # Default to East and West if no streams selected
+            for default_stream in ['East', 'West']:
+                if not Stream.objects.filter(school=school, name=default_stream, grade=grade).exists():
+                    Stream.objects.create(school=school, name=default_stream, grade=grade)
+    elif stream_scope == 'specific':
+        # Create streams only for this specific grade
+        if stream_names:
+            for stream_name in stream_names:
+                stream_name = stream_name.strip()
+                if stream_name and not Stream.objects.filter(school=school, name=stream_name, grade=grade).exists():
+                    Stream.objects.create(school=school, name=stream_name, grade=grade)
+    
+    # Return updated grades list fragment with trigger to refresh dashboard
+    response = render(request, 'portal/partials/manage_grades_list.html', {
+        'grades': GradeDefinition.objects.filter(school=school),
         'item_type': 'grade',
     })
+    # Trigger HTMX event to refresh dashboard data
+    response['HX-Trigger'] = 'gradesUpdated'
+    return response
 
 
 @login_required(login_url='portal:login')
@@ -636,8 +663,7 @@ def update_teacher_view(request, teacher_id):
         errors.append('First name is required.')
     if not last_name:
         errors.append('Last name is required.')
-    if not email:
-        errors.append('Email is required.')
+    # Email is now optional
     
     if errors:
         return render(request, 'portal/partials/edit_teacher_modal.html', {

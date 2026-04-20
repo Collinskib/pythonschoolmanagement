@@ -27,6 +27,8 @@
                         <form hx-post="{% url 'portal:add_grade_definition' %}"
                               hx-target="#grades-list"
                               hx-swap="innerHTML"
+                              hx-trigger="submit"
+                              hx-on::after-request="if(event.detail.successful) { htmx.trigger(document.body, 'gradesUpdated'); }"
                               class="space-y-3">
                             {% csrf_token %}
                             
