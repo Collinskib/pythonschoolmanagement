@@ -47,24 +47,47 @@
             
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">Subject <span class="text-gray-500">(optional)</span></label>
-                    <input name="subject" value="{{ form_data.subject|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Mathematics" />
-                </div>
-                <div>
                     <label class="text-sm font-semibold text-gray-700">TSC Number <span class="text-gray-500">(optional)</span></label>
                     <input name="tsc_number" value="{{ form_data.tsc_number|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="1234567890" />
                 </div>
+                <div>
+                    <label class="text-sm font-semibold text-gray-700">Position <span class="text-red-500">*</span></label>
+                    <select name="position" id="id_position" onchange="toggleClassTeacherFields()" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none">
+                        <option value="TEACHER" {% if form_data.position == 'TEACHER' or not form_data.position %}selected{% endif %}>Teacher</option>
+                        <option value="CLASS_TEACHER" {% if form_data.position == 'CLASS_TEACHER' %}selected{% endif %}>Class Teacher</option>
+                        <option value="HEAD_OF_INSTITUTION" {% if form_data.position == 'HEAD_OF_INSTITUTION' %}selected{% endif %}>Head of Institution</option>
+                        <option value="PRINCIPAL" {% if form_data.position == 'PRINCIPAL' %}selected{% endif %}>Principal</option>
+                        <option value="TEACHING_ASSISTANT" {% if form_data.position == 'TEACHING_ASSISTANT' %}selected{% endif %}>Teaching Assistant</option>
+                    </select>
+                </div>
             </div>
             
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Position</label>
-                <select name="position" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none">
-                    <option value="TEACHER" {% if form_data.position == 'TEACHER' or not form_data.position %}selected{% endif %}>Teacher</option>
-                    <option value="CLASS_TEACHER" {% if form_data.position == 'CLASS_TEACHER' %}selected{% endif %}>Class Teacher</option>
-                    <option value="HEAD_OF_INSTITUTION" {% if form_data.position == 'HEAD_OF_INSTITUTION' %}selected{% endif %}>Head of Institution</option>
-                    <option value="PRINCIPAL" {% if form_data.position == 'PRINCIPAL' %}selected{% endif %}>Principal</option>
-                    <option value="TEACHING_ASSISTANT" {% if form_data.position == 'TEACHING_ASSISTANT' %}selected{% endif %}>Teaching Assistant</option>
-                </select>
+            <!-- Class Assignment (Hidden by default) -->
+            <div id="class_assignment_div" class="hidden space-y-4 p-4 bg-indigo-50/50 rounded-2xl border border-indigo-100">
+                <h4 class="text-sm font-semibold text-indigo-800 flex items-center gap-2">
+                    <i class="fas fa-chalkboard-teacher"></i> Class Assignment
+                </h4>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Grade <span class="text-red-500">*</span></label>
+                        <select name="class_grade" id="id_class_grade" onchange="updateStreamDropdown()" 
+                                class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none">
+                            <option value="">Select Grade</option>
+                            {% for grade in grades %}
+                            <option value="{{ grade.id }}">{{ grade.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Stream <span class="text-red-500">*</span></label>
+                        <select name="class_stream" id="id_class_stream" disabled
+                                class="w-full rounded-xl border border-gray-300 bg-gray-100 px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50">
+                            <option value="">Select Grade First</option>
+                        </select>
+                    </div>
+                </div>
             </div>
             
             <div>
@@ -137,4 +160,64 @@
             toggleIcon.classList.add('fa-eye');
         }
     }
+    
+    // Toggle Class Teacher fields visibility
+    function toggleClassTeacherFields() {
+        const positionSelect = document.getElementById('id_position');
+        const classAssignmentDiv = document.getElementById('class_assignment_div');
+        const gradeSelect = document.getElementById('id_class_grade');
+        const streamSelect = document.getElementById('id_class_stream');
+        
+        if (positionSelect.value === 'CLASS_TEACHER') {
+            classAssignmentDiv.classList.remove('hidden');
+            gradeSelect.required = true;
+            streamSelect.required = true;
+        } else {
+            classAssignmentDiv.classList.add('hidden');
+            gradeSelect.required = false;
+            streamSelect.required = false;
+            gradeSelect.value = '';
+            streamSelect.value = '';
+            streamSelect.disabled = true;
+            streamSelect.innerHTML = '<option value="">Select Grade First</option>';
+        }
+    }
+    
+    // Update stream dropdown based on selected grade
+    function updateStreamDropdown() {
+        const gradeSelect = document.getElementById('id_class_grade');
+        const streamSelect = document.getElementById('id_class_stream');
+        const selectedGradeId = gradeSelect.value;
+        
+        if (!selectedGradeId) {
+            streamSelect.disabled = true;
+            streamSelect.innerHTML = '<option value="">Select Grade First</option>';
+            return;
+        }
+        
+        // Fetch streams for the selected grade using HTMX or fetch API
+        fetch(`/api/streams/?grade_id=${selectedGradeId}`)
+            .then(response => response.json())
+            .then(data => {
+                streamSelect.innerHTML = '<option value="">Select Stream</option>';
+                data.streams.forEach(stream => {
+                    const option = document.createElement('option');
+                    option.value = stream.id;
+                    option.textContent = stream.name;
+                    streamSelect.appendChild(option);
+                });
+                streamSelect.disabled = false;
+                streamSelect.classList.remove('bg-gray-100');
+                streamSelect.classList.add('bg-white');
+            })
+            .catch(error => {
+                console.error('Error fetching streams:', error);
+                streamSelect.innerHTML = '<option value="">Error loading streams</option>';
+            });
+    }
+    
+    // Initialize on page load in case of form errors
+    document.addEventListener('DOMContentLoaded', function() {
+        toggleClassTeacherFields();
+    });
 </script>
