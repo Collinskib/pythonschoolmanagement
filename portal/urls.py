@@ -434,3 +434,40 @@ def _get_user_school(user):
         except School.DoesNotExist:
             school = None
     return school
+
+# ── URL Patterns ───────────────────────────────────────────────────────────────
+
+from django.urls import path
+
+app_name = 'portal'
+
+urlpatterns = [
+    # Auth
+    path('login/', CustomLoginView.as_view(), name='login'),
+    path('logout/', CustomLogoutView.as_view(), name='logout'),
+    
+    # Dashboard
+    path('dashboard/', dashboard_view, name='dashboard'),
+    path('dashboard/section/<str:section>/', dashboard_section_view, name='dashboard_section'),
+    
+    # Onboarding
+    path('setup/school/modal/', setup_school_modal_view, name='setup_school_modal'),
+    path('setup/school/', setup_school_view, name='setup_school'),
+    path('setup/teacher/profile/', setup_teacher_profile_view, name='setup_teacher_profile'),
+    
+    # Students
+    path('students/add/modal/', add_student_modal_view, name='add_student_modal'),
+    
+    # Teachers
+    path('teachers/add/modal/', add_teacher_modal_view, name='add_teacher_modal'),
+    path('teachers/add/', add_teacher_view, name='add_teacher'),
+    
+    # Grades
+    path('grades/<int:grade_id>/', grade_cell_view, name='grade_cell'),
+    path('grades/<int:grade_id>/edit/', grade_edit_view, name='grade_edit'),
+    path('grades/<int:grade_id>/update/', update_grade, name='update_grade'),
+    
+    # School editing
+    path('dashboard/edit-school/modal/', edit_school_modal, name='edit_school_modal'),
+    path('dashboard/update-school/', update_school, name='update_school'),
+]
