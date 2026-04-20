@@ -137,3 +137,44 @@ class Attendance(models.Model):
 
     def __str__(self):
         return f"{self.student} - {self.get_status_display()} on {self.date}"
+
+
+class GradeDefinition(models.Model):
+    """Defines available grades/classes for a school (e.g., Grade 7, Form 3)."""
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        related_name='grade_definitions',
+    )
+    name = models.CharField(max_length=100, help_text="Grade name (e.g., Grade 7, Form 3)")
+    curriculum = models.CharField(
+        max_length=20,
+        choices=[('CBC', 'CBC'), ('8-4-4', '8-4-4'), ('CUSTOM', 'Custom')],
+        default='CUSTOM',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        unique_together = ['school', 'name']
+
+    def __str__(self):
+        return f"{self.name} ({self.get_curriculum_display()})"
+
+
+class Stream(models.Model):
+    """Defines streams/divisions within a grade (e.g., North, South, A, B)."""
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        related_name='streams',
+    )
+    name = models.CharField(max_length=100, help_text="Stream name (e.g., North, A)")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        unique_together = ['school', 'name']
+
+    def __str__(self):
+        return self.name

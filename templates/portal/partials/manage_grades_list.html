@@ -1,0 +1,21 @@
+<!-- Grades List Partial -->
+{% if grades %}
+    <div class="flex flex-wrap gap-2">
+        {% for grade in grades %}
+            <span class="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-100 text-indigo-700 text-sm rounded-full">
+                {{ grade.name }}
+                <button hx-post="{% url 'portal:delete_grade_definition' grade.id %}"
+                        hx-target="#grades-list"
+                        hx-swap="innerHTML"
+                        class="hover:text-indigo-900 transition-colors"
+                        title="Remove {{ grade.name }}">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </span>
+        {% endfor %}
+    </div>
+{% else %}
+    <p class="text-sm text-gray-500 italic">No grades defined yet. Add your first grade above.</p>
+{% endif %}

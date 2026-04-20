@@ -1,0 +1,21 @@
+<!-- Streams List Partial -->
+{% if streams %}
+    <div class="flex flex-wrap gap-2">
+        {% for stream in streams %}
+            <span class="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-100 text-emerald-700 text-sm rounded-full">
+                {{ stream.name }}
+                <button hx-post="{% url 'portal:delete_stream' stream.id %}"
+                        hx-target="#streams-list"
+                        hx-swap="innerHTML"
+                        class="hover:text-emerald-900 transition-colors"
+                        title="Remove {{ stream.name }}">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </span>
+        {% endfor %}
+    </div>
+{% else %}
+    <p class="text-sm text-gray-500 italic">No streams defined yet. Add your first stream above.</p>
+{% endif %}
