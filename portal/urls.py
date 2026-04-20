@@ -17,6 +17,7 @@ from .views import (
     manage_grades_modal_view, add_grade_definition_view, delete_grade_definition_view,
     add_stream_view, delete_stream_view, get_streams_by_grade,
     grade_streams_modal, add_grade_stream, remove_grade_stream, update_stream_mode,
+    sync_streams_to_all_grades,
 )
 
 
@@ -616,5 +617,6 @@ urlpatterns = [
     path('grades/<int:grade_id>/streams/add/', add_grade_stream, name='add_grade_stream'),
     path('grades/<int:grade_id>/streams/<int:stream_id>/remove/', remove_grade_stream, name='remove_grade_stream'),
     path('school/stream-mode/update/', update_stream_mode, name='update_stream_mode'),
+    path('school/streams/sync/', sync_streams_to_all_grades, name='sync_streams_to_all_grades'),
 
 ]

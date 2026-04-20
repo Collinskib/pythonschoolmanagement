@@ -200,12 +200,22 @@ class Stream(models.Model):
         on_delete=models.CASCADE,
         related_name='streams',
     )
+    grade = models.ForeignKey(
+        GradeDefinition,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='streams',
+        help_text="Leave blank for global streams (applies to all grades)",
+    )
     name = models.CharField(max_length=100, help_text="Stream name (e.g., North, A)")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['name']
-        unique_together = ['school', 'name']
+        unique_together = ['school', 'name', 'grade']
 
     def __str__(self):
+        if self.grade:
+            return f"{self.name} ({self.grade.name})"
         return self.name
