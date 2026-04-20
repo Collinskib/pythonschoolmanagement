@@ -16,6 +16,7 @@ from .views import (
     grade_cell_view, grade_edit_view, update_grade,
     manage_grades_modal_view, add_grade_definition_view, delete_grade_definition_view,
     add_stream_view, delete_stream_view, get_streams_by_grade,
+    grade_streams_modal, add_grade_stream, remove_grade_stream, update_stream_mode,
 )
 
 
