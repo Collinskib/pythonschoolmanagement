@@ -97,7 +97,8 @@ def _build_overview_context(user, school):
         'show_modal': False,
         'student_count': Student.objects.filter(school=school).count() if school else 0,
         'teacher_count': TeacherProfile.objects.filter(school=school).count() if school else 0,
-        'grade_count': Grade.objects.filter(school=school).count() if school else 0,
+        'grade_count': GradeDefinition.objects.filter(school=school).count() if school else 0,
+        'stream_count': Stream.objects.filter(school=school).count() if school else 0,
     }
 
 
@@ -122,7 +123,8 @@ def dashboard_section_view(request, section):
         ctx.update({
             'student_count': Student.objects.filter(school=school).count(),
             'teacher_count': TeacherProfile.objects.filter(school=school).count(),
-            'grade_count': Grade.objects.filter(school=school).count(),
+            'grade_count': GradeDefinition.objects.filter(school=school).count(),
+            'stream_count': Stream.objects.filter(school=school).count(),
         })
         return render(request, 'portal/partials/overview.html', ctx)
 
@@ -150,7 +152,8 @@ def dashboard_section_view(request, section):
     ctx.update({
         'student_count': Student.objects.filter(school=school).count(),
         'teacher_count': TeacherProfile.objects.filter(school=school).count(),
-        'grade_count': Grade.objects.filter(school=school).count(),
+        'grade_count': GradeDefinition.objects.filter(school=school).count(),
+        'stream_count': Stream.objects.filter(school=school).count(),
     })
     return render(request, 'portal/partials/overview.html', ctx)
 
