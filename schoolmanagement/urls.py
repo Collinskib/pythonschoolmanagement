@@ -1,19 +1,7 @@
 """
 URL configuration for schoolmanagement project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/5.2/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from django import views
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -23,8 +11,10 @@ from django.views.generic import RedirectView
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('portal.urls')),
-    # Redirect root to dashboard
-    path('', RedirectView.as_view(url='/dashboard/', permanent=True), name='root'),
+    # Redirect root to dashboard (this will be overridden by the include above if not careful)
+    path('', RedirectView.as_view(url='/dashboard/', permanent=False), name='root'),
+    path('dashboard/edit-school/modal/', views.edit_school_modal, name='edit_school_modal'),
+    path('dashboard/update-school/', views.update_school, name='update_school'),
 ]
 
 # Serve media files in development

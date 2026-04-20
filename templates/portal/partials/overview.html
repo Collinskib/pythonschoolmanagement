@@ -1,0 +1,116 @@
+<!-- Overview Section -->
+<div class="space-y-8">
+
+    <!-- Greeting -->
+    <div>
+        <h2 class="text-2xl font-bold text-white">
+            <span id="greeting-text">Good day</span>, {{ user.first_name|default:user.username }} 👋
+        </h2>
+        <p class="text-sm text-slate-400">School Management System</p>
+    </div>
+
+    <!-- School Information Card -->
+    <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-4">
+        <h3 class="text-sm font-semibold text-white">School Information</h3>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3 text-sm">
+            <div>
+                <p class="text-xs text-slate-500">School Name</p>
+                <p class="font-medium text-white">{{ school.name }}</p>
+            </div>
+            <div>
+                <p class="text-xs text-slate-500">Phone</p>
+                <p class="font-medium text-white">(______)</p>
+            </div>
+            <div>
+                <p class="text-xs text-slate-500">Address</p>
+                <p class="font-medium text-white">{{ school.address }}</p>
+            </div>
+        </div>
+        <!-- Optional: Edit button could open a modal later -->
+    </div>
+
+    <!-- Stat Cards Grid -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+
+        <!-- Total Students -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <div class="space-y-1">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Students</p>
+                <p class="text-4xl font-extrabold text-white">{{ student_count }}</p>
+                <p class="text-xs text-slate-400">Across all grades</p>
+            </div>
+            <button
+                hx-get="{% url 'portal:add_student_modal' %}"
+                hx-target="#modal-container"
+                hx-swap="innerHTML"
+                class="mt-4 w-full rounded-xl border border-indigo-700/40 bg-indigo-600/10 px-4 py-2 text-sm font-medium text-indigo-300 hover:bg-indigo-600/20 transition-colors">
+                + Add Student
+            </button>
+        </div>
+
+        <!-- Total Teachers -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <div class="space-y-1">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Teachers</p>
+                <p class="text-4xl font-extrabold text-white">{{ teacher_count }}</p>
+                <p class="text-xs text-slate-400">Active staff members</p>
+            </div>
+            <button
+                hx-get="{% url 'portal:add_teacher_modal' %}"
+                hx-target="#modal-container"
+                hx-swap="innerHTML"
+                class="mt-4 w-full rounded-xl border border-indigo-700/40 bg-indigo-600/10 px-4 py-2 text-sm font-medium text-indigo-300 hover:bg-indigo-600/20 transition-colors">
+                + Add Teacher
+            </button>
+        </div>
+
+        <!-- Grades Active -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <div class="space-y-1">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Grades Active</p>
+                <p class="text-4xl font-extrabold text-white">{{ grade_count }}</p>
+                <p class="text-xs text-slate-400">With enrolled students</p>
+            </div>
+            <button
+                hx-get="{% url 'portal:dashboard_section' 'grades' %}"
+                hx-target="#dash-content"
+                hx-swap="innerHTML"
+                onclick="setActive(document.querySelectorAll('.nav-link')[3])"
+                class="mt-4 w-full rounded-xl border border-indigo-700/40 bg-indigo-600/10 px-4 py-2 text-sm font-medium text-indigo-300 hover:bg-indigo-600/20 transition-colors">
+                + Add Grade
+            </button>
+        </div>
+
+        <!-- Avg per Grade -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <div class="space-y-1">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Avg per Grade</p>
+                <p class="text-4xl font-extrabold text-white">
+                    {% if student_count > 0 %}
+                        {{ grade_count|floatformat:1 }}
+                    {% else %}
+                        0
+                    {% endif %}
+                </p>
+                <p class="text-xs text-slate-400">Students per grade</p>
+            </div>
+            <button
+                hx-get="{% url 'portal:dashboard_section' 'grades' %}"
+                hx-target="#dash-content"
+                hx-swap="innerHTML"
+                onclick="setActive(document.querySelectorAll('.nav-link')[3])"
+                class="mt-4 w-full rounded-xl border border-indigo-700/40 bg-indigo-600/10 px-4 py-2 text-sm font-medium text-indigo-300 hover:bg-indigo-600/20 transition-colors">
+                Edit
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const h = new Date().getHours();
+    const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    const el = document.getElementById('greeting-text');
+    if (el) el.textContent = greet;
+})();
+</script>
