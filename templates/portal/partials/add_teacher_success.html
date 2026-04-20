@@ -1,12 +1,70 @@
 <div class="modal-overlay">
-    <div class="modal-content">
-        <div class="text-center">
-            <div class="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i class="fas fa-check text-2xl text-green-400"></i>
+    <div class="modal-content max-w-xl">
+        <div class="text-center mb-6">
+            <div class="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-check text-3xl text-green-400"></i>
             </div>
-            <h2 class="text-2xl font-bold text-white mb-2">Teacher Added Successfully</h2>
-            <p class="text-slate-400 mb-6">The teacher has been invited to your school.</p>
-            <button onclick="document.getElementById('modal-container').innerHTML=''" class="btn-primary">Continue</button>
+            <h2 class="text-2xl font-bold text-white mb-2">Teacher Added Successfully!</h2>
+            <p class="text-slate-400">The teacher has been created with the following credentials:</p>
+        </div>
+        
+        <!-- Credentials Card -->
+        <div class="rounded-2xl border border-green-500/30 bg-green-500/10 p-6 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-green-300">Login Credentials</h3>
+                <button onclick="copyAllCredentials()" class="text-xs bg-green-500/20 hover:bg-green-500/30 text-green-300 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-2">
+                    <i class="fas fa-copy"></i>
+                    <span>Copy All</span>
+                </button>
+            </div>
+            
+            <div class="space-y-3 text-left">
+                <div class="flex justify-between items-center py-2 border-b border-green-500/20">
+                    <span class="text-slate-400 text-sm">School Code:</span>
+                    <span class="text-white font-mono">{{ school_code }}</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-green-500/20">
+                    <span class="text-slate-400 text-sm">Username:</span>
+                    <span class="text-white font-mono">{{ username }}</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-green-500/20">
+                    <span class="text-slate-400 text-sm">Password:</span>
+                    <span class="text-white font-mono">{{ password }}</span>
+                </div>
+                <div class="flex justify-between items-center py-2">
+                    <span class="text-slate-400 text-sm">Email:</span>
+                    <span class="text-white font-mono">{{ email }}</span>
+                </div>
+            </div>
+            
+            <div id="copySuccess" class="hidden mt-4 text-center text-green-400 text-sm">
+                <i class="fas fa-check-circle"></i> Copied to clipboard!
+            </div>
+        </div>
+        
+        <!-- Action Buttons -->
+        <div class="flex justify-center gap-3">
+            <button hx-get="{% url 'portal:add_teacher_modal' %}" hx-target="#modal-container" hx-swap="innerHTML" class="btn-secondary">
+                <i class="fas fa-plus mr-2"></i>Add Another
+            </button>
+            <button onclick="document.getElementById('modal-container').innerHTML=''" class="btn-primary">
+                Done
+            </button>
         </div>
     </div>
 </div>
+
+<script>
+    function copyAllCredentials() {
+        const credentials = `School Code: {{ school_code }}\nUsername: {{ username }}\nPassword: {{ password }}\nEmail: {{ email }}`;
+        navigator.clipboard.writeText(credentials).then(() => {
+            const successDiv = document.getElementById('copySuccess');
+            successDiv.classList.remove('hidden');
+            setTimeout(() => {
+                successDiv.classList.add('hidden');
+            }, 2000);
+        }).catch(err => {
+            console.error('Failed to copy:', err);
+        });
+    }
+</script>

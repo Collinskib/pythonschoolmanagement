@@ -4,6 +4,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.views.decorators.http import require_http_methods
 from django.contrib import messages
 import random
+import re
 import string
 
 from .models import Attendance, Grade, GradeDefinition, School, Stream, Student, TeacherProfile, User
@@ -336,45 +337,89 @@ def add_teacher_view(request):
     if not school:
         return redirect('portal:dashboard')
 
-    form_data = {
-        'username': request.POST.get('username', '').strip(),
-        'email': request.POST.get('email', '').strip(),
-        'first_name': request.POST.get('first_name', '').strip(),
-        'last_name': request.POST.get('last_name', '').strip(),
-        'subject': request.POST.get('subject', '').strip(),
-    }
+    first_name = request.POST.get('first_name', '').strip()
+    last_name = request.POST.get('last_name', '').strip()
+    username = request.POST.get('username', '').strip()
+    email = request.POST.get('email', '').strip()
+    password = request.POST.get('password', '').strip()
+    subject = request.POST.get('subject', '').strip()
+    tsc_number = request.POST.get('tsc_number', '').strip()
+    role = request.POST.get('role', 'teacher').strip().lower()
+    
     errors = []
-    if not form_data['username']:
-        errors.append('Username is required.')
-    if not form_data['email']:
+    
+    # Validate required fields
+    if not first_name:
+        errors.append('First name is required.')
+    if not last_name:
+        errors.append('Last name is required.')
+    if not email:
         errors.append('Email is required.')
-    if not form_data['subject']:
-        errors.append('Subject is required.')
-    if form_data['username'] and User.objects.filter(username=form_data['username']).exists():
+    
+    # Auto-generate username if not provided
+    if not username and first_name:
+        base_username = re.sub(r'[^a-z0-9]', '', first_name.lower())
+        school_part = re.sub(r'[^a-z0-9]', '', school.code.lower()) if school.code else 'school'
+        username = f"{base_username}@{school_part}.internal"
+    elif not username:
+        errors.append('Username is required (or provide first name to auto-generate).')
+    
+    # Check for duplicate username
+    if username and User.objects.filter(username=username).exists():
         errors.append('That username is already taken.')
-
+    
+    # Auto-generate password if not provided
+    if not password and first_name:
+        random_digits = random.randint(100, 999)
+        password = first_name.capitalize() + str(random_digits)
+    elif not password:
+        errors.append('Password is required (or provide first name to auto-generate).')
+    
     if errors:
         return render(request, 'portal/partials/add_teacher_modal.html', {
             'school': school,
             'errors': errors,
-            'form_data': form_data,
+            'form_data': {
+                'first_name': first_name,
+                'last_name': last_name,
+                'username': username,
+                'email': email,
+                'subject': subject,
+                'tsc_number': tsc_number,
+            },
         })
 
+    # Determine user role
+    user_role = User.Role.TEACHER
+    if role == 'admin':
+        user_role = User.Role.ADMIN
+
+    # Create the user
     teacher_user = User.objects.create_user(
-        username=form_data['username'],
-        email=form_data['email'],
-        first_name=form_data['first_name'],
-        last_name=form_data['last_name'],
-        role=User.Role.TEACHER,
+        username=username,
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        role=user_role,
         school=school,
+        password=password,  # create_user handles hashing
     )
+    
+    # Create teacher profile
     TeacherProfile.objects.create(
         user=teacher_user,
         school=school,
-        subject=form_data['subject'],
+        subject=subject,
+        tsc_number=tsc_number,
     )
 
-    return render(request, 'portal/partials/add_teacher_success.html')
+    # Return success template with credentials
+    return render(request, 'portal/partials/add_teacher_success.html', {
+        'school_code': school.code,
+        'username': username,
+        'password': password,
+        'email': email,
+    })
 
 
 # ── Helper ────────────────────────────────────────────────────────────────────
