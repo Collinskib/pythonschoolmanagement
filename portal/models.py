@@ -49,6 +49,13 @@ class School(models.Model):
 
 
 class TeacherProfile(models.Model):
+    class PositionChoices(models.TextChoices):
+        CLASS_TEACHER = 'CLASS_TEACHER', 'Class Teacher'
+        TEACHER = 'TEACHER', 'Teacher'
+        HEAD_OF_INSTITUTION = 'HEAD_OF_INSTITUTION', 'Head of Institution'
+        PRINCIPAL = 'PRINCIPAL', 'Principal'
+        TEACHING_ASSISTANT = 'TEACHING_ASSISTANT', 'Teaching Assistant'
+
     user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,
@@ -62,10 +69,15 @@ class TeacherProfile(models.Model):
     )
     subject = models.CharField(max_length=120, blank=True)
     tsc_number = models.CharField(max_length=50, blank=True)
+    position = models.CharField(
+        max_length=30,
+        choices=PositionChoices.choices,
+        default=PositionChoices.TEACHER,
+    )
     hired_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"{self.user.get_full_name() or self.user.username} - {self.subject}"
+        return f"{self.user.get_full_name() or self.user.username} - {self.get_position_display()}"
 
 
 class Student(models.Model):

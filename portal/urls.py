@@ -8,6 +8,16 @@ import random
 import string
 
 from .models import Attendance, Grade, GradeDefinition, School, Stream, Student, TeacherProfile, User
+from .views import (
+    CustomLoginView, CustomLogoutView, dashboard_view, dashboard_section_view,
+    setup_school_modal_view, setup_school_view, setup_teacher_profile_view,
+    add_student_modal_view, add_teacher_modal_view, add_teacher_view,
+    edit_teacher_view, update_teacher_view,
+    grade_cell_view, grade_edit_view, update_grade,
+    edit_school_modal, update_school,
+    manage_grades_modal_view, add_grade_definition_view, delete_grade_definition_view,
+    add_stream_view, delete_stream_view,
+)
 
 
 # ── Auth Views ────────────────────────────────────────────────────────────────
@@ -580,6 +590,8 @@ urlpatterns = [
     # Teachers
     path('teachers/add/modal/', add_teacher_modal_view, name='add_teacher_modal'),
     path('teachers/add/', add_teacher_view, name='add_teacher'),
+    path('teachers/<int:teacher_id>/edit/', edit_teacher_view, name='edit_teacher'),
+    path('teachers/<int:teacher_id>/update/', update_teacher_view, name='update_teacher'),
     
     # Grades
     path('grades/<int:grade_id>/', grade_cell_view, name='grade_cell'),
