@@ -77,14 +77,14 @@ def dashboard_view(request):
         class_counts = Counter(s.class_name for s in students if s.class_name)
         grade_breakdown = [{'grade': grade, 'count': count} for grade, count in class_counts.items()]
         context['grade_breakdown'] = grade_breakdown
-        # Count grades from GradeDefinition model
-        context['grades_defined'] = list(GradeDefinition.objects.filter(school=school))
-        context['streams_defined'] = list(Stream.objects.filter(school=school))
+        # Count grades from GradeDefinition model (as integer for template display)
+        context['grades_defined'] = GradeDefinition.objects.filter(school=school).count()
+        context['streams_defined'] = Stream.objects.filter(school=school).count()
         context['assessment_types'] = 3  # Default assessment types (Formative, Summative, Mock)
     else:
         context['grade_breakdown'] = []
-        context['grades_defined'] = []
-        context['streams_defined'] = []
+        context['grades_defined'] = 0
+        context['streams_defined'] = 0
         context['assessment_types'] = 0
 
     if user.role == user.Role.TEACHER:
@@ -106,7 +106,8 @@ def _build_overview_context(user, school):
         'show_modal': False,
         'student_count': Student.objects.filter(school=school).count() if school else 0,
         'teacher_count': TeacherProfile.objects.filter(school=school).count() if school else 0,
-        'grade_count': Grade.objects.filter(school=school).count() if school else 0,
+        'grade_count': GradeDefinition.objects.filter(school=school).count() if school else 0,
+        'stream_count': Stream.objects.filter(school=school).count() if school else 0,
     }
 
 
@@ -131,15 +132,16 @@ def dashboard_section_view(request, section):
         ctx.update({
             'student_count': Student.objects.filter(school=school).count(),
             'teacher_count': TeacherProfile.objects.filter(school=school).count(),
-            'grade_count': Grade.objects.filter(school=school).count(),
+            'grade_count': GradeDefinition.objects.filter(school=school).count(),
+            'stream_count': Stream.objects.filter(school=school).count(),
         })
         # Add grade breakdown for the partial as well
         students = Student.objects.filter(school=school)
         class_counts = Counter(s.class_name for s in students if s.class_name)
         ctx['grade_breakdown'] = [{'grade': g, 'count': c} for g, c in class_counts.items()]
-        ctx['grades_defined'] = len(ctx['grade_breakdown'])
-        ctx['streams_defined'] = 0
-        ctx['assessment_types'] = 0
+        ctx['grades_defined'] = GradeDefinition.objects.filter(school=school).count()
+        ctx['streams_defined'] = Stream.objects.filter(school=school).count()
+        ctx['assessment_types'] = 3
         return render(request, 'portal/partials/overview.html', ctx)
 
     if section == 'students':
