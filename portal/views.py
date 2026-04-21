@@ -3,13 +3,17 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.views.decorators.http import require_http_methods
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from collections import Counter
+from django.db import transaction
 import random
 import re
 import string
+import csv
+import io
 
 from .models import Attendance, Grade, GradeDefinition, School, Stream, Student, TeacherProfile, User
+from django.contrib.auth.models import Group
 
 
 # ── Auth Views ────────────────────────────────────────────────────────────────
@@ -326,6 +330,192 @@ def add_student_modal_view(request):
         'errors': [],
         'form_data': {},
     })
+
+
+@login_required(login_url='portal:login')
+def add_student_view(request):
+    """Handle manual student addition with auto-admission number generation."""
+    if not hasattr(request.user, 'school') or request.user.school is None:
+        messages.error(request, "You are not associated with any school.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    
+    if request.method == 'POST':
+        try:
+            name = request.POST.get('name')
+            gender = request.POST.get('gender')
+            grade_id = request.POST.get('grade')
+            stream_id = request.POST.get('stream')
+            adm_no = request.POST.get('admission_number', '').strip()
+            
+            if not name:
+                messages.error(request, "Student name is required.")
+                return redirect('add_student')
+
+            # Fetch related objects
+            grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+            stream = get_object_or_404(Stream, id=stream_id, school=school) if stream_id else None
+
+            with transaction.atomic():
+                # Create Student Instance (don't save yet to assign school explicitly)
+                student = Student(
+                    name=name,
+                    gender=gender,
+                    class_name=grade.name if grade else '',
+                    school=school,
+                    admission_number=adm_no if adm_no else None  # Let model generate if empty
+                )
+                student.save()  # Triggers auto-admission logic if needed
+
+                # Create User Account
+                username = f"{student.admission_number}_{school.id}"
+                # Ensure username uniqueness if collision occurs
+                if User.objects.filter(username=username).exists():
+                    username = f"{username}_{student.id}"
+                
+                default_password = "student123"  # In production, force change on login
+                
+                user_account = User.objects.create_user(
+                    username=username,
+                    password=default_password,
+                    first_name=name.split()[0],
+                    last_name=' '.join(name.split()[1:]) if len(name.split()) > 1 else '',
+                    email=request.POST.get('email', '')
+                )
+                
+                # Link user to student
+                student.user = user_account
+                student.save()
+
+                # Assign Role
+                student_group, created = Group.objects.get_or_create(name='Student')
+                user_account.groups.add(student_group)
+
+            messages.success(request, f"Student {name} added successfully! Admission No: {student.admission_number}")
+            return redirect('portal:dashboard')  # Redirect to dashboard or list view
+
+        except Exception as e:
+            messages.error(request, f"Error adding student: {str(e)}")
+            return redirect('add_student')
+
+    # GET request: Render form
+    grades = GradeDefinition.objects.filter(school=school)
+    streams = Stream.objects.filter(school=school)
+    
+    context = {
+        'grades': grades,
+        'streams': streams,
+        'school': school
+    }
+    return render(request, 'portal/students/add_student.html', context)
+
+
+@login_required
+def download_student_template(request):
+    """Download CSV template for bulk student upload."""
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="student_upload_template.csv"'
+
+    writer = csv.writer(response)
+    writer.writerow(['name', 'admission_number', 'gender', 'grade_name', 'stream_name'])
+    # Example row
+    writer.writerow(['John Doe', '', 'Male', 'Form 1', 'North'])
+    
+    return response
+
+
+@login_required
+def bulk_upload_students(request):
+    """Process bulk student upload from CSV file."""
+    if not hasattr(request.user, 'school') or request.user.school is None:
+        messages.error(request, "No school associated with this account.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+
+    if request.method == 'POST':
+        file = request.FILES.get('csv_file')
+        
+        if not file:
+            messages.error(request, "No file uploaded.")
+            return redirect('add_student')
+
+        try:
+            decoded_file = file.read().decode('utf-8')
+            io_string = io.StringIO(decoded_file)
+            reader = csv.DictReader(io_string)
+            
+            success_count = 0
+            error_count = 0
+            
+            # Pre-fetch grades/streams for mapping
+            grades_map = {g.name.lower(): g for g in GradeDefinition.objects.filter(school=school)}
+            streams_map = {s.name.lower(): s for s in Stream.objects.filter(school=school)}
+
+            with transaction.atomic():
+                for row in reader:
+                    try:
+                        name = row.get('name', '').strip()
+                        if not name:
+                            error_count += 1
+                            continue
+
+                        adm_no = row.get('admission_number', '').strip()
+                        gender = row.get('gender', 'Male').strip()
+                        grade_name = row.get('grade_name', '').strip().lower()
+                        stream_name = row.get('stream_name', '').strip().lower()
+
+                        # Validate Grade
+                        grade = grades_map.get(grade_name)
+                        if not grade:
+                            # Fallback: try ID if name fails, or skip
+                            error_count += 1
+                            continue
+
+                        # Validate Stream (Optional)
+                        stream = streams_map.get(stream_name) if stream_name else None
+
+                        # Create Student
+                        student = Student(
+                            name=name,
+                            gender=gender,
+                            class_name=grade.name if grade else '',
+                            stream=stream,
+                            school=school,
+                            admission_number=adm_no if adm_no else None
+                        )
+                        student.save()  # Auto-generates ADM if empty
+
+                        # Create User
+                        username = f"{student.admission_number}_{school.id}"
+                        if User.objects.filter(username=username).exists():
+                            username = f"{username}_{student.id}"
+                        
+                        user_account = User.objects.create_user(
+                            username=username,
+                            password="student123",
+                            first_name=name.split()[0]
+                        )
+                        student.user = user_account
+                        student.save()
+
+                        # Assign Role
+                        student_group, created = Group.objects.get_or_create(name='Student')
+                        user_account.groups.add(student_group)
+
+                        success_count += 1
+
+                    except Exception:
+                        error_count += 1
+                        continue
+
+            messages.success(request, f"Bulk upload complete: {success_count} succeeded, {error_count} failed.")
+            
+        except Exception as e:
+            messages.error(request, f"File processing error: {str(e)}")
+
+    return redirect('add_student')
 
 
 # ── Grades: Inline Editing ────────────────────────────────────────────────────

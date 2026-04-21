@@ -11,13 +11,13 @@ from .models import Attendance, Grade, GradeDefinition, School, Stream, Student,
 from .views import (
     CustomLoginView, CustomLogoutView, dashboard_view, dashboard_section_view,
     setup_school_modal_view, setup_school_view, setup_teacher_profile_view,
-    add_student_modal_view, add_teacher_modal_view, add_teacher_view,
+    add_student_modal_view, add_student_view, add_teacher_modal_view, add_teacher_view,
     edit_teacher_view, update_teacher_view,
     grade_cell_view, grade_edit_view, update_grade,
     manage_grades_modal_view, add_grade_definition_view, delete_grade_definition_view,
     add_stream_view, delete_stream_view, get_streams_by_grade,
     grade_streams_modal, add_grade_stream, remove_grade_stream, update_stream_mode,
-    sync_streams_to_all_grades,
+    sync_streams_to_all_grades, download_student_template, bulk_upload_students,
 )
 
 
@@ -592,6 +592,9 @@ urlpatterns = [
     
     # Students
     path('students/add/modal/', add_student_modal_view, name='add_student_modal'),
+    path('students/add/', add_student_view, name='add_student'),
+    path('students/bulk-upload/', bulk_upload_students, name='bulk_upload_students'),
+    path('students/download-template/', download_student_template, name='download_student_template'),
     
     # Teachers
     path('teachers/add/modal/', add_teacher_modal_view, name='add_teacher_modal'),
