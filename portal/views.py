@@ -4,6 +4,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.views.decorators.http import require_http_methods
 from django.contrib import messages
 from django.http import JsonResponse
+from collections import Counter
 import random
 import re
 import string
@@ -65,6 +66,14 @@ def dashboard_view(request):
             'school': None,
             'show_modal': False,
             'modal_content': None,
+            'student_count': 0,
+            'teacher_count': 0,
+            'grade_count': 0,
+            'stream_count': 0,
+            'grade_breakdown': [],
+            'grades_defined': 0,
+            'streams_defined': 0,
+            'assessment_types': 0,
         })
 
     # Onboarding: has school but admin has no teacher profile
@@ -74,9 +83,27 @@ def dashboard_view(request):
             'school': school,
             'show_modal': True,
             'modal_content': 'teacher_profile',
+            'student_count': 0,
+            'teacher_count': 0,
+            'grade_count': 0,
+            'stream_count': 0,
+            'grade_breakdown': [],
+            'grades_defined': 0,
+            'streams_defined': 0,
+            'assessment_types': 0,
         })
 
     context = _build_overview_context(user, school)
+
+    # Add grade breakdown for dashboard
+    students = Student.objects.filter(school=school)
+    class_counts = Counter(s.class_name for s in students if s.class_name)
+    grade_breakdown = [{'grade': grade, 'count': count} for grade, count in class_counts.items()]
+    context['grade_breakdown'] = grade_breakdown
+    # Count grades from GradeDefinition model (as integer for template display)
+    context['grades_defined'] = GradeDefinition.objects.filter(school=school).count()
+    context['streams_defined'] = Stream.objects.filter(school=school).count()
+    context['assessment_types'] = 3  # Default assessment types (Formative, Summative, Mock)
 
     if user.role == user.Role.TEACHER:
         return render(request, 'portal/dashboards/dashboard_admin.html', context)
