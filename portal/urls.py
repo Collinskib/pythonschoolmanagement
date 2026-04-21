@@ -18,6 +18,7 @@ from .views import (
     add_stream_view, delete_stream_view, get_streams_by_grade,
     grade_streams_modal, add_grade_stream, remove_grade_stream, update_stream_mode,
     sync_streams_to_all_grades, download_student_template, bulk_upload_students,
+    grade_count_fragment,
 )
 
 
@@ -615,6 +616,7 @@ urlpatterns = [
     path('dashboard/manage-grades/modal/', manage_grades_modal_view, name='manage_grades_modal'),
     path('dashboard/manage-grades/add/', add_grade_definition_view, name='add_grade_definition'),
     path('dashboard/manage-grades/<int:grade_id>/delete/', delete_grade_definition_view, name='delete_grade_definition'),
+    path('dashboard/grade-count/', grade_count_fragment, name='grade_count_fragment'),
     path('dashboard/manage-streams/add/', add_stream_view, name='add_stream'),
     path('dashboard/manage-streams/<int:stream_id>/delete/', delete_stream_view, name='delete_stream'),
     # Grade Stream Management
