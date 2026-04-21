@@ -11,6 +11,7 @@ import re
 import string
 import csv
 import io
+import json
 
 from .models import Attendance, Grade, GradeDefinition, School, Stream, Student, TeacherProfile, User
 from django.contrib.auth.models import Group
@@ -1000,3 +1001,61 @@ def update_stream_mode(request):
             # Sync global streams to all grades
             sync_streams_to_all_grades(request)
     return redirect('portal:manage_grades_modal')
+
+
+@login_required
+def configure_school_structure(request):
+    """School Structure Configuration Wizard"""
+    if not hasattr(request.user, 'school') or request.user.school is None:
+        messages.error(request, "No school associated with this account.")
+        return redirect('dashboard')
+
+    school = request.user.school
+
+    if request.method == 'POST':
+        try:
+            config_data = json.loads(request.POST.get('structure_config', '{}'))
+
+            if not config_data:
+                messages.warning(request, "No grades selected for configuration.")
+                return redirect('dashboard')
+
+            with transaction.atomic():
+                # Delete old configurations for this school
+                GradeDefinition.objects.filter(school=school).delete()
+                
+                for grade_name, stream_string in config_data.items():
+                    if not grade_name:
+                        continue
+
+                    # Determine curriculum based on grade name
+                    curriculum = '8-4-4'
+                    if 'Grade' in grade_name or 'PP' in grade_name or 'JSS' in grade_name:
+                        curriculum = 'CBC'
+                    elif 'Form' in grade_name:
+                        curriculum = '8-4-4'
+                    
+                    grade, created = GradeDefinition.objects.get_or_create(
+                        school=school,
+                        name=grade_name,
+                        defaults={'curriculum': curriculum}
+                    )
+
+                    # Create streams if provided
+                    if stream_string and stream_string.strip():
+                        stream_names = [s.strip() for s in stream_string.split(',') if s.strip()]
+                        for s_name in stream_names:
+                            Stream.objects.get_or_create(
+                                school=school,
+                                grade=grade,
+                                name=s_name
+                            )
+
+            messages.success(request, f"School structure updated successfully! Configured {len(config_data)} grades.")
+            return redirect('dashboard')
+
+        except Exception as e:
+            messages.error(request, f"Error updating structure: {str(e)}")
+            return redirect('dashboard')
+
+    return render(request, 'portal/modals/school_structure_config.html', {'school': school})
