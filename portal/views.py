@@ -716,6 +716,15 @@ def manage_grades_modal_view(request):
 
 
 @login_required(login_url='portal:login')
+@require_http_methods(['GET'])
+def grade_count_fragment(request):
+    """GET: Return the count of GradeDefinitions for the user's school as plain text."""
+    school = _get_user_school(request.user)
+    count = GradeDefinition.objects.filter(school=school).count() if school else 0
+    return HttpResponse(str(count))
+
+
+@login_required(login_url='portal:login')
 @require_http_methods(['POST'])
 def add_grade_definition_view(request):
     """POST: Add a new grade definition (no streams created)."""
@@ -760,10 +769,12 @@ def delete_grade_definition_view(request, grade_id):
     
     # Return updated grades list fragment
     grades = GradeDefinition.objects.filter(school=school)
-    return render(request, 'portal/partials/manage_grades_list.html', {
+    response = render(request, 'portal/partials/manage_grades_list.html', {
         'grades': grades,
         'item_type': 'grade',
     })
+    response['HX-Trigger'] = 'gradesUpdated'
+    return response
 
 
 @login_required(login_url='portal:login')
@@ -807,9 +818,11 @@ def delete_stream_view(request, stream_id):
     
     # Return updated streams list fragment
     streams = Stream.objects.filter(school=school)
-    return render(request, 'portal/partials/manage_streams_list.html', {
+    response = render(request, 'portal/partials/manage_streams_list.html', {
         'streams': streams,
     })
+    response['HX-Trigger'] = 'gradesUpdated'
+    return response
 
 # ── Teachers: Edit ─────────────────────────────────────────────────────────────
 
