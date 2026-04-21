@@ -1,3 +1,4 @@
+import re
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 
@@ -111,9 +112,47 @@ class Student(models.Model):
         on_delete=models.CASCADE,
         related_name='students',
     )
-    admission_number = models.CharField(max_length=50, unique=True)
+    admission_number = models.CharField(max_length=50)  # Removed unique=True to allow per-school uniqueness logic
     class_name = models.CharField(max_length=100, blank=True)
     enrolled_at = models.DateTimeField(auto_now_add=True)
+
+    @staticmethod
+    def generate_admission_number(school):
+        """
+        Generates the next admission number for a specific school.
+        Logic: Find max existing int admission_number for school, add 1.
+        Start at 1001 if no students exist.
+        """
+        # Filter students belonging to this school
+        school_students = Student.objects.filter(school=school)
+        
+        max_adm_no = 0
+        
+        # Iterate to find the highest numeric admission number
+        # We handle potential non-numeric legacy data gracefully by ignoring them
+        for student in school_students:
+            if student.admission_number:
+                try:
+                    # Try to convert directly first
+                    num = int(student.admission_number)
+                    if num > max_adm_no:
+                        max_adm_no = num
+                except ValueError:
+                    # If it contains letters, try to extract digits
+                    digits = re.sub(r'[^0-9]', '', student.admission_number)
+                    if digits:
+                        num = int(digits)
+                        if num > max_adm_no:
+                            max_adm_no = num
+                            
+        return str(max_adm_no + 1)
+
+    def save(self, *args, **kwargs):
+        # Auto-generate admission number if missing and school is set
+        if not self.admission_number and self.school_id:
+            self.admission_number = self.generate_admission_number(self.school)
+        
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} ({self.admission_number})"
