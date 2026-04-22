@@ -1,223 +1,114 @@
 <div class="modal-overlay">
-    <div class="modal-content max-w-2xl">
-        <div class="mb-6">
-            <h2 class="text-3xl font-extrabold text-gray-900">Add New Teacher</h2>
-            <p class="mt-2 text-gray-600">Invite a teacher to join your school with auto-generated credentials.</p>
+    <div class="modal-content max-w-2xl bg-white/90 backdrop-blur-md rounded-2xl shadow-2xl border border-white/30 p-6 relative">
+        <!-- Close button (X) at top right -->
+        <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+        </button>
+
+        <div class="mb-6 pr-6">
+            <h2 class="text-3xl font-extrabold text-gray-800">Add New Teacher</h2>
+            <p class="mt-2 text-gray-600">Password auto‑fills based on first name. You can edit it manually.</p>
         </div>
+
         {% if errors %}
             <div class="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700">
-                <ul class="space-y-2">
-                    {% for error in errors %}
-                        <li>• {{ error }}</li>
-                    {% endfor %}
-                </ul>
+                <ul class="space-y-2">{% for error in errors %}<li>• {{ error }}</li>{% endfor %}</ul>
             </div>
         {% endif %}
-        <form hx-post="{% url 'portal:add_teacher' %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5" id="addTeacherForm">
+
+        <form hx-post="{% url 'portal:add_teacher' %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5">
+            {% csrf_token %}
+
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">First Name <span class="text-red-500">*</span></label>
-                    <input name="first_name" id="id_first_name" value="{{ form_data.first_name|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="John" required />
+                    <label class="block text-sm font-semibold text-gray-700">First Name *</label>
+                    <input type="text" name="first_name" id="first_name" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900 focus:border-blue-500 focus:outline-none">
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">Last Name <span class="text-red-500">*</span></label>
-                    <input name="last_name" id="id_last_name" value="{{ form_data.last_name|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Doe" required />
+                    <label class="block text-sm font-semibold text-gray-700">Last Name *</label>
+                    <input type="text" name="last_name" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900 focus:border-blue-500 focus:outline-none">
                 </div>
             </div>
-            
+
             <div>
-                <label class="text-sm font-semibold text-gray-700">Username <span class="text-gray-500">(auto-generated, editable)</span></label>
-                <input name="username" id="id_username" value="{{ form_data.username|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="john@SCHOOL123" />
+                <label class="block text-sm font-semibold text-gray-700">Email (optional)</label>
+                <input type="email" name="email"
+                       class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900 focus:border-blue-500 focus:outline-none">
             </div>
-            
+
             <div>
-                <label class="text-sm font-semibold text-gray-700">Email <span class="text-gray-500">(optional)</span></label>
-                <input type="email" name="email" id="id_email" value="{{ form_data.email|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="john@example.com" />
-            </div>
-            
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Password <span class="text-gray-500">(auto-generated, editable)</span></label>
-                <div class="relative mt-2">
-                    <input type="password" name="password" id="id_password" value="{{ form_data.password|default:'' }}" class="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 pr-12 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Password" />
-                    <button type="button" onclick="togglePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                        <i class="fas fa-eye" id="passwordToggleIcon"></i>
-                    </button>
-                </div>
-            </div>
-            
+                <label class="block text-sm font-semibold text-gray-700">Password</label>
+                <input type="text" name="password" id="teacher-password"
+                       class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900 focus:border-blue-500 focus:outline-none"
+                       placeholder="Auto‑generated from first name">
+<p class="mt-1 text-xs text-gray-500">
+        Auto‑updates when you type the first name (format: firstname@schoolcode).<br>
+        
+    </p>            </div>
+
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">TSC Number <span class="text-gray-500">(optional)</span></label>
-                    <input name="tsc_number" value="{{ form_data.tsc_number|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="1234567890" />
+                    <label class="block text-sm font-semibold text-gray-700">Site Role</label>
+                    <select name="site_role"
+                            class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                        <option value="teacher">Teacher</option>
+                        <option value="admin">Admin</option>
+                    </select>
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">Position <span class="text-red-500">*</span></label>
-                    <select name="position" id="id_position" onchange="toggleClassTeacherFields()" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none">
-                        <option value="TEACHER" {% if form_data.position == 'TEACHER' or not form_data.position %}selected{% endif %}>Teacher</option>
-                        <option value="CLASS_TEACHER" {% if form_data.position == 'CLASS_TEACHER' %}selected{% endif %}>Class Teacher</option>
-                        <option value="HEAD_OF_INSTITUTION" {% if form_data.position == 'HEAD_OF_INSTITUTION' %}selected{% endif %}>Head of Institution</option>
-                        <option value="PRINCIPAL" {% if form_data.position == 'PRINCIPAL' %}selected{% endif %}>Principal</option>
-                        <option value="TEACHING_ASSISTANT" {% if form_data.position == 'TEACHING_ASSISTANT' %}selected{% endif %}>Teaching Assistant</option>
+                    <label class="block text-sm font-semibold text-gray-700">Position *</label>
+                    <select name="position" required
+                            class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                        <option value="PRINCIPAL">Principal/HOI</option>
+                        <option value="DEPUTY_PRINCIPAL">Deputy Principal/DHOI</option>
+                        <option value="DIRECTOR_OF_STUDIES">Director of Studies</option>
+                        <option value="SENIOR_TEACHER">Senior Teacher</option>
+                        <option value="TEACHER" selected>Teacher</option>
+                        <option value="TEACHING_ASSISTANT">Teaching Assistant</option>
                     </select>
                 </div>
             </div>
-            
-            <!-- Class Assignment (Hidden by default) -->
-            <div id="class_assignment_div" class="hidden space-y-4 p-4 bg-indigo-50/50 rounded-2xl border border-indigo-100">
-                <h4 class="text-sm font-semibold text-indigo-800 flex items-center gap-2">
-                    <i class="fas fa-chalkboard-teacher"></i> Class Assignment
-                </h4>
-                
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Grade <span class="text-red-500">*</span></label>
-                        <select name="class_grade" id="id_class_grade" onchange="updateStreamDropdown()" 
-                                class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none">
-                            <option value="">Select Grade</option>
-                            {% for grade in grades %}
-                            <option value="{{ grade.id }}">{{ grade.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Stream <span class="text-red-500">*</span></label>
-                        <select name="class_stream" id="id_class_stream" disabled
-                                class="w-full rounded-xl border border-gray-300 bg-gray-100 px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50">
-                            <option value="">Select Grade First</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-            
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Role</label>
-                <div class="mt-2 flex gap-4">
-                    <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" name="role" value="teacher" checked class="text-blue-500 focus:ring-blue-500" />
-                        <span class="text-gray-700">Teacher</span>
-                    </label>
-                    <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" name="role" value="admin" class="text-blue-500 focus:ring-blue-500" />
-                        <span class="text-gray-700">Admin</span>
-                    </label>
-                </div>
-            </div>
-            
             <div class="flex justify-end gap-3 pt-4">
-                <button type="button" onclick="document.getElementById('modal-container').innerHTML=''" class="px-4 py-2 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-100 transition">Cancel</button>
-                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition">Add Teacher</button>
+                <button type="button" onclick="closeModal()"
+                        class="rounded-xl border border-gray-300 bg-white/80 px-4 py-2 text-gray-700 hover:bg-gray-100 transition">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-xl bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 transition">
+                    Add Teacher
+                </button>
             </div>
         </form>
     </div>
 </div>
 
 <script>
-    // Auto-generate username and password based on first name and school code
-    const schoolCode = '{{ school.code|default:"" }}';
-    const firstNameInput = document.getElementById('id_first_name');
-    const lastNameInput = document.getElementById('id_last_name');
-    const usernameInput = document.getElementById('id_username');
-    const passwordInput = document.getElementById('id_password');
-    
-    function generateCredentials() {
-        const firstName = firstNameInput.value.trim();
-        const lastName = lastNameInput.value.trim();
-        
-        if (firstName) {
-            // Generate username: firstname@schoolcode.internal (full first name)
-            const baseUsername = firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
-            const schoolPart = schoolCode ? schoolCode.toLowerCase().replace(/[^a-z0-9]/g, '') : 'school';
-            if (!usernameInput.value || usernameInput.value.startsWith(baseUsername)) {
-                usernameInput.value = `${baseUsername}@${schoolPart}.internal`;
-            }
-            
-            // Generate password: Firstname + 3 random digits
-            const randomDigits = Math.floor(100 + Math.random() * 900);
-            const suggestedPassword = firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase() + randomDigits;
-            if (!passwordInput.value) {
-                passwordInput.value = suggestedPassword;
-            }
+    // Get school code from Django context (escaped for JS)
+    const schoolCode = '{{ school.code|default:"" }}'.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    function updatePasswordFromFirstName() {
+        const firstName = document.getElementById('first_name').value.trim();
+        if (firstName && schoolCode) {
+            const base = firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const generated = `${base}@${schoolCode}`;
+            document.getElementById('teacher-password').value = generated;
+        } else if (!firstName) {
+            document.getElementById('teacher-password').value = '';
         }
     }
-    
-    firstNameInput.addEventListener('input', generateCredentials);
-    lastNameInput.addEventListener('input', () => {
-        // Optionally regenerate if needed
-    });
-    
-    function togglePassword() {
-        const passwordField = document.getElementById('id_password');
-        const toggleIcon = document.getElementById('passwordToggleIcon');
-        
-        if (passwordField.type === 'password') {
-            passwordField.type = 'text';
-            toggleIcon.classList.remove('fa-eye');
-            toggleIcon.classList.add('fa-eye-slash');
-        } else {
-            passwordField.type = 'password';
-            toggleIcon.classList.remove('fa-eye-slash');
-            toggleIcon.classList.add('fa-eye');
-        }
+
+    // Listen to input event on first name field
+    const firstNameInput = document.getElementById('first_name');
+    if (firstNameInput) {
+        firstNameInput.addEventListener('input', updatePasswordFromFirstName);
     }
-    
-    // Toggle Class Teacher fields visibility
-    function toggleClassTeacherFields() {
-        const positionSelect = document.getElementById('id_position');
-        const classAssignmentDiv = document.getElementById('class_assignment_div');
-        const gradeSelect = document.getElementById('id_class_grade');
-        const streamSelect = document.getElementById('id_class_stream');
-        
-        if (positionSelect.value === 'CLASS_TEACHER') {
-            classAssignmentDiv.classList.remove('hidden');
-            gradeSelect.required = true;
-            streamSelect.required = true;
-        } else {
-            classAssignmentDiv.classList.add('hidden');
-            gradeSelect.required = false;
-            streamSelect.required = false;
-            gradeSelect.value = '';
-            streamSelect.value = '';
-            streamSelect.disabled = true;
-            streamSelect.innerHTML = '<option value="">Select Grade First</option>';
-        }
+
+    function closeModal() {
+        document.getElementById('modal-container').innerHTML = '';
     }
-    
-    // Update stream dropdown based on selected grade
-    function updateStreamDropdown() {
-        const gradeSelect = document.getElementById('id_class_grade');
-        const streamSelect = document.getElementById('id_class_stream');
-        const selectedGradeId = gradeSelect.value;
-        
-        if (!selectedGradeId) {
-            streamSelect.disabled = true;
-            streamSelect.innerHTML = '<option value="">Select Grade First</option>';
-            return;
-        }
-        
-        // Fetch streams for the selected grade using HTMX or fetch API
-        fetch(`/api/streams/?grade_id=${selectedGradeId}`)
-            .then(response => response.json())
-            .then(data => {
-                streamSelect.innerHTML = '<option value="">Select Stream</option>';
-                data.streams.forEach(stream => {
-                    const option = document.createElement('option');
-                    option.value = stream.id;
-                    option.textContent = stream.name;
-                    streamSelect.appendChild(option);
-                });
-                streamSelect.disabled = false;
-                streamSelect.classList.remove('bg-gray-100');
-                streamSelect.classList.add('bg-white');
-            })
-            .catch(error => {
-                console.error('Error fetching streams:', error);
-                streamSelect.innerHTML = '<option value="">Error loading streams</option>';
-            });
-    }
-    
-    // Initialize on page load in case of form errors
-    document.addEventListener('DOMContentLoaded', function() {
-        toggleClassTeacherFields();
-    });
 </script>

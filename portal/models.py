@@ -1,5 +1,6 @@
 import re
 from django.db import models
+from django.db.models import Max
 from django.contrib.auth.models import AbstractUser
 
 
@@ -56,10 +57,11 @@ class School(models.Model):
 
 class TeacherProfile(models.Model):
     class PositionChoices(models.TextChoices):
-        CLASS_TEACHER = 'CLASS_TEACHER', 'Class Teacher'
+        PRINCIPAL = 'PRINCIPAL', 'Principal/HOI'
+        DEPUTY_PRINCIPAL = 'DEPUTY_PRINCIPAL', 'Deputy Principal/DHOI'
+        DIRECTOR_OF_STUDIES = 'DIRECTOR_OF_STUDIES', 'Director of Studies'
+        SENIOR_TEACHER = 'SENIOR_TEACHER', 'Senior Teacher'
         TEACHER = 'TEACHER', 'Teacher'
-        HEAD_OF_INSTITUTION = 'HEAD_OF_INSTITUTION', 'Head of Institution'
-        PRINCIPAL = 'PRINCIPAL', 'Principal'
         TEACHING_ASSISTANT = 'TEACHING_ASSISTANT', 'Teaching Assistant'
 
     user = models.OneToOneField(
@@ -96,64 +98,46 @@ class TeacherProfile(models.Model):
     )
     hired_at = models.DateTimeField(auto_now_add=True)
 
+    # Seniority order for sorting (auto‑set on save)
+    seniority_order = models.PositiveSmallIntegerField(default=0, editable=False)
+
+    def save(self, *args, **kwargs):
+        seniority_map = {
+            'PRINCIPAL': 1,
+            'DEPUTY_PRINCIPAL': 2,
+            'DIRECTOR_OF_STUDIES': 3,
+            'SENIOR_TEACHER': 4,
+            'TEACHER': 5,
+            'TEACHING_ASSISTANT': 6,
+        }
+        self.seniority_order = seniority_map.get(self.position, 99)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} - {self.get_position_display()}"
 
 
+# portal/models.py (relevant parts)
 class Student(models.Model):
-    user = models.OneToOneField(
-        User,
-        on_delete=models.CASCADE,
-        related_name='student_profile',
-        limit_choices_to={'role': User.Role.STUDENT},
-    )
-    school = models.ForeignKey(
-        School,
-        on_delete=models.CASCADE,
-        related_name='students',
-    )
-    admission_number = models.CharField(max_length=50)  # Removed unique=True to allow per-school uniqueness logic
-    class_name = models.CharField(max_length=100, blank=True)
-    enrolled_at = models.DateTimeField(auto_now_add=True)
+    admission_number = models.CharField(max_length=50)   # per‑school numeric (stored as string)
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    # portal/models.py – add to Student class
+    indiscipline_notes = models.TextField(blank=True, help_text="Record any behavioural issues")
 
     @staticmethod
     def generate_admission_number(school):
-        """
-        Generates the next admission number for a specific school.
-        Logic: Find max existing int admission_number for school, add 1.
-        Start at 1001 if no students exist.
-        """
-        # Filter students belonging to this school
-        school_students = Student.objects.filter(school=school)
-        
-        max_adm_no = 0
-        
-        # Iterate to find the highest numeric admission number
-        # We handle potential non-numeric legacy data gracefully by ignoring them
-        for student in school_students:
-            if student.admission_number:
-                try:
-                    # Try to convert directly first
-                    num = int(student.admission_number)
-                    if num > max_adm_no:
-                        max_adm_no = num
-                except ValueError:
-                    # If it contains letters, try to extract digits
-                    digits = re.sub(r'[^0-9]', '', student.admission_number)
-                    if digits:
-                        num = int(digits)
-                        if num > max_adm_no:
-                            max_adm_no = num
-                            
-        return str(max_adm_no + 1)
+        # Find highest numeric admission number for this school
+        max_adm = Student.objects.filter(school=school).aggregate(Max('admission_number'))['admission_number__max']
+        if max_adm is None:
+            return "1001"
+        # Extract numeric part (in case there are letters)
+        digits = re.sub(r'[^0-9]', '', max_adm)
+        return str(int(digits) + 1) if digits else "1001"
 
     def save(self, *args, **kwargs):
-        # Auto-generate admission number if missing and school is set
         if not self.admission_number and self.school_id:
             self.admission_number = self.generate_admission_number(self.school)
-        
         super().save(*args, **kwargs)
-
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} ({self.admission_number})"
 

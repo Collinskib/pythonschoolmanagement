@@ -1,86 +1,95 @@
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm" id="structure-modal">
+{% load static %}
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" id="structure-modal">
     <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
-        
+        <!-- Header -->
         <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
             <div>
                 <h3 class="text-lg font-bold text-gray-800">School Structure Configuration</h3>
                 <p class="text-xs text-gray-500">Define grades and their specific streams.</p>
             </div>
-            <button onclick="document.getElementById('structure-modal').remove()" class="text-gray-400 hover:text-red-500 transition">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-red-500 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
             </button>
         </div>
 
+        <!-- Tabs -->
         <div class="flex border-b border-gray-200 bg-white">
-            <button onclick="switchTab('cbc')" id="tab-cbc" class="flex-1 py-3 text-sm font-medium text-indigo-600 border-b-2 border-indigo-600 focus:outline-none">
-                CBC System
+            <button onclick="switchTab('cbc')" id="tab-cbc"
+                    class="flex-1 py-3 text-sm font-medium text-indigo-600 border-b-2 border-indigo-600 focus:outline-none">
+                CBC System (PP1 – Grade 12)
             </button>
-            <button onclick="switchTab('844')" id="tab-844" class="flex-1 py-3 text-sm font-medium text-gray-500 hover:text-gray-700 focus:outline-none">
-                8-4-4 System
+            <button onclick="switchTab('844')" id="tab-844"
+                    class="flex-1 py-3 text-sm font-medium text-gray-500 hover:text-gray-700 focus:outline-none">
+                8-4-4 System (Form 3–4)
             </button>
         </div>
 
+        <!-- Form -->
         <form method="POST" action="{% url 'portal:configure_school_structure' %}" class="flex-1 overflow-y-auto p-6 bg-gray-50">
             {% csrf_token %}
-            
+
+            <!-- CBC Section -->
             <div id="section-cbc" class="tab-content block">
-                <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Pre-Primary & Primary / JSS</h4>
+                <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Pre‑Primary & Primary / JSS</h4>
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="cbc-grid">
-                    {% for g in "PP1,PP2,PP3".split(',') %}
+                    {% for grade in cbc_grades %}
                     <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm flex flex-col gap-2">
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" name="grades" value="{{ g }}" class="grade-checkbox rounded text-indigo-600 focus:ring-indigo-500" onchange="toggleStreamInput(this)">
-                            <span class="text-sm font-semibold text-gray-700">{{ g }}</span>
+                            <input type="checkbox" name="grades" value="{{ grade.name }}"
+                                   class="grade-checkbox rounded text-indigo-600 focus:ring-indigo-500"
+                                   onchange="toggleStreamInput(this)"
+                                   {% if grade.checked %}checked{% endif %}>
+                            <span class="text-sm font-semibold text-gray-700">{{ grade.name }}</span>
                         </label>
-                        <div class="stream-input-wrapper hidden ml-6">
-                            <input type="text" name="streams_{{ g }}" placeholder="e.g. Sun, Moon" class="w-full text-xs border-gray-300 rounded focus:border-indigo-500 focus:ring-indigo-500 py-1 px-2 bg-gray-50">
-                            <p class="text-[10px] text-gray-400 mt-1">Leave blank for single class</p>
-                        </div>
-                    </div>
-                    {% endfor %}
-                    
-                    {% for i in "1,2,3,4,5,6,7,8,9,10,11,12".split(',') %}
-                    <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm flex flex-col gap-2">
-                        <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" name="grades" value="Grade {{ i }}" class="grade-checkbox rounded text-indigo-600 focus:ring-indigo-500" onchange="toggleStreamInput(this)">
-                            <span class="text-sm font-semibold text-gray-700">Grade {{ i }}</span>
-                        </label>
-                        <div class="stream-input-wrapper hidden ml-6">
-                            <input type="text" name="streams_Grade {{ i }}" placeholder="e.g. Red, Blue" class="w-full text-xs border-gray-300 rounded focus:border-indigo-500 focus:ring-indigo-500 py-1 px-2 bg-gray-50">
+                        <div class="stream-input-wrapper {% if not grade.checked %}hidden{% endif %} ml-6">
+                            <input type="text" name="streams_{{ grade.name }}"
+                                   value="{{ grade.streams }}"
+                                   placeholder="e.g. East, West, North"
+                                   class="w-full text-xs border-gray-300 rounded focus:border-indigo-500 focus:ring-indigo-500 py-1 px-2 bg-gray-50">
+                            <p class="text-[10px] text-gray-400 mt-1">Comma‑separated, leave blank for no streams</p>
                         </div>
                     </div>
                     {% endfor %}
                 </div>
             </div>
 
+            <!-- 8-4-4 Section -->
             <div id="section-844" class="tab-content hidden">
-                <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Senior Secondary</h4>
+                <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Senior Secondary (8‑4‑4)</h4>
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="844-grid">
-                    {% for i in "3,4".split(',') %}
+                    {% for grade in eight_four_four_grades %}
                     <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm flex flex-col gap-2">
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" name="grades" value="Form {{ i }}" class="grade-checkbox rounded text-indigo-600 focus:ring-indigo-500" onchange="toggleStreamInput(this)">
-                            <span class="text-sm font-semibold text-gray-700">Form {{ i }}</span>
+                            <input type="checkbox" name="grades" value="{{ grade.name }}"
+                                   class="grade-checkbox rounded text-indigo-600 focus:ring-indigo-500"
+                                   onchange="toggleStreamInput(this)"
+                                   {% if grade.checked %}checked{% endif %}>
+                            <span class="text-sm font-semibold text-gray-700">{{ grade.name }}</span>
                         </label>
-                        <div class="stream-input-wrapper hidden ml-6">
-                            <input type="text" name="streams_Form {{ i }}" placeholder="e.g. Alpha, Beta" class="w-full text-xs border-gray-300 rounded focus:border-indigo-500 focus:ring-indigo-500 py-1 px-2 bg-gray-50">
+                        <div class="stream-input-wrapper {% if not grade.checked %}hidden{% endif %} ml-6">
+                            <input type="text" name="streams_{{ grade.name }}"
+                                   value="{{ grade.streams }}"
+                                   placeholder="e.g. Science, Arts"
+                                   class="w-full text-xs border-gray-300 rounded focus:border-indigo-500 focus:ring-indigo-500 py-1 px-2 bg-gray-50">
                         </div>
                     </div>
                     {% endfor %}
-                    
                     <div class="col-span-full mt-4 p-3 bg-blue-50 text-blue-700 text-xs rounded border border-blue-100">
-                        <strong>Note:</strong> This section is for Senior Secondary (Form 3-4). Ensure Primary grades are configured under CBC if migrating.
+                        <strong>Note:</strong> Forms 1–2 can be added later using the “Manage Grades” section.
                     </div>
                 </div>
             </div>
 
+            <!-- Buttons -->
             <div class="mt-6 pt-4 border-t border-gray-200 flex justify-end gap-3">
-                <button type="button" onclick="document.getElementById('structure-modal').remove()" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 font-medium">Cancel</button>
+                <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 font-medium">Cancel</button>
                 <button type="button" onclick="prepareAndSubmit()" class="px-6 py-2 text-sm text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-md font-medium transition">
                     Save Structure
                 </button>
             </div>
-            
+
             <input type="hidden" name="structure_config" id="structure_config_json">
         </form>
     </div>
@@ -88,20 +97,23 @@
 
 <script>
     function switchTab(system) {
-        document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-        document.getElementById(`section-${system === '844' ? '844' : 'cbc'}`).classList.remove('hidden');
-        
+        const cbc = document.getElementById('section-cbc');
+        const eightFour = document.getElementById('section-844');
         const cbcTab = document.getElementById('tab-cbc');
-        const oldTab = document.getElementById('tab-844');
-        
+        const eightTab = document.getElementById('tab-844');
+
         if (system === 'cbc') {
+            cbc.classList.remove('hidden');
+            eightFour.classList.add('hidden');
             cbcTab.classList.add('text-indigo-600', 'border-b-2', 'border-indigo-600');
             cbcTab.classList.remove('text-gray-500');
-            oldTab.classList.remove('text-indigo-600', 'border-b-2', 'border-indigo-600');
-            oldTab.classList.add('text-gray-500');
+            eightTab.classList.remove('text-indigo-600', 'border-b-2', 'border-indigo-600');
+            eightTab.classList.add('text-gray-500');
         } else {
-            oldTab.classList.add('text-indigo-600', 'border-b-2', 'border-indigo-600');
-            oldTab.classList.remove('text-gray-500');
+            eightFour.classList.remove('hidden');
+            cbc.classList.add('hidden');
+            eightTab.classList.add('text-indigo-600', 'border-b-2', 'border-indigo-600');
+            eightTab.classList.remove('text-gray-500');
             cbcTab.classList.remove('text-indigo-600', 'border-b-2', 'border-indigo-600');
             cbcTab.classList.add('text-gray-500');
         }
@@ -109,21 +121,19 @@
 
     function toggleStreamInput(checkbox) {
         const wrapper = checkbox.closest('.bg-white').querySelector('.stream-input-wrapper');
-        const input = wrapper.querySelector('input');
-        
         if (checkbox.checked) {
             wrapper.classList.remove('hidden');
-            input.focus();
+            wrapper.querySelector('input')?.focus();
         } else {
             wrapper.classList.add('hidden');
-            input.value = '';
+            wrapper.querySelector('input').value = '';
         }
     }
 
     function prepareAndSubmit() {
         const config = {};
         const checkboxes = document.querySelectorAll('.grade-checkbox:checked');
-        
+
         if (checkboxes.length === 0) {
             alert("Please select at least one grade.");
             return;
@@ -132,15 +142,21 @@
         checkboxes.forEach(cb => {
             const gradeName = cb.value;
             const input = document.querySelector(`input[name="streams_${gradeName}"]`);
-            
-            if (input) {
-                config[gradeName] = input.value;
-            } else {
-                config[gradeName] = "";
-            }
+            const streamValue = input ? input.value.trim() : "";
+            config[gradeName] = streamValue;
         });
 
         document.getElementById('structure_config_json').value = JSON.stringify(config);
         document.querySelector('form').submit();
     }
+
+    function closeModal() {
+        const modal = document.getElementById('structure-modal');
+        if (modal) modal.remove();
+    }
+
+    // Close modal on ESC key
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeModal();
+    });
 </script>

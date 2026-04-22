@@ -9,16 +9,16 @@ import string
 
 from .models import Attendance, Grade, GradeDefinition, School, Stream, Student, TeacherProfile, User
 from .views import (
-    CustomLoginView, CustomLogoutView, dashboard_view, dashboard_section_view,
-    setup_school_modal_view, setup_school_view, setup_teacher_profile_view,
+    CustomLoginView, CustomLogoutView, bulk_upload_modal_view, dashboard_view, dashboard_section_view, enter_marks_modal, get_streams_for_grade, save_grade_inline,
+    setup_school_modal_view, setup_school_view,
     add_student_modal_view, add_student_view, add_teacher_modal_view, add_teacher_view,
-    edit_teacher_view, update_teacher_view,
+    edit_teacher_view, update_student, update_student, update_teacher_view,
     grade_cell_view, grade_edit_view, update_grade,
     manage_grades_modal_view, add_grade_definition_view, delete_grade_definition_view,
     add_stream_view, delete_stream_view, get_streams_by_grade,
     grade_streams_modal, add_grade_stream, remove_grade_stream, update_stream_mode,
     sync_streams_to_all_grades, download_student_template, bulk_upload_students,
-    grade_count_fragment, configure_school_structure,
+    grade_count_fragment, configure_school_structure, view_students_modal,
 )
 
 
@@ -360,54 +360,6 @@ def add_teacher_modal_view(request):
     })
 
 
-@login_required(login_url='portal:login')
-@require_http_methods(['POST'])
-def add_teacher_view(request):
-    user = request.user
-    school = _get_user_school(user)
-    if not school:
-        return redirect('portal:dashboard')
-
-    form_data = {
-        'username': request.POST.get('username', '').strip(),
-        'email': request.POST.get('email', '').strip(),
-        'first_name': request.POST.get('first_name', '').strip(),
-        'last_name': request.POST.get('last_name', '').strip(),
-        'subject': request.POST.get('subject', '').strip(),
-    }
-    errors = []
-    if not form_data['username']:
-        errors.append('Username is required.')
-    if not form_data['email']:
-        errors.append('Email is required.')
-    if not form_data['subject']:
-        errors.append('Subject is required.')
-    if form_data['username'] and User.objects.filter(username=form_data['username']).exists():
-        errors.append('That username is already taken.')
-
-    if errors:
-        return render(request, 'portal/partials/add_teacher_modal.html', {
-            'school': school,
-            'errors': errors,
-            'form_data': form_data,
-        })
-
-    teacher_user = User.objects.create_user(
-        username=form_data['username'],
-        email=form_data['email'],
-        first_name=form_data['first_name'],
-        last_name=form_data['last_name'],
-        role=User.Role.TEACHER,
-        school=school,
-    )
-    TeacherProfile.objects.create(
-        user=teacher_user,
-        school=school,
-        subject=form_data['subject'],
-    )
-
-    return render(request, 'portal/partials/add_teacher_success.html')
-
 
 # ── School Editing (Admin) ────────────────────────────────────────────────────
 
@@ -589,7 +541,7 @@ urlpatterns = [
     # Onboarding
     path('setup/school/modal/', setup_school_modal_view, name='setup_school_modal'),
     path('setup/school/', setup_school_view, name='setup_school'),
-    path('setup/teacher/profile/', setup_teacher_profile_view, name='setup_teacher_profile'),
+  
     
     # Students
     path('students/add/modal/', add_student_modal_view, name='add_student_modal'),
@@ -626,6 +578,13 @@ urlpatterns = [
     path('school/stream-mode/update/', update_stream_mode, name='update_stream_mode'),
     path('school/streams/sync/', sync_streams_to_all_grades, name='sync_streams_to_all_grades'),
     # School Structure Configuration
+    path('api/grade-streams/', get_streams_for_grade, name='get_streams_for_grade'),
+    path('students/bulk-upload-modal/', bulk_upload_modal_view, name='bulk_upload_modal'),
+    path('students/view-modal/', view_students_modal, name='view_students_modal'),
+    path('students/<int:student_id>/edit/', update_student, name='edit_student'),
+    path('students/<int:student_id>/update/', update_student, name='update_student'),
+    path('marks/entry/', enter_marks_modal, name='enter_marks_modal'),
+    path('marks/save/', save_grade_inline, name='save_grade_inline'),
+   
     path('school/configure-structure/', configure_school_structure, name='configure_school_structure'),
-
 ]

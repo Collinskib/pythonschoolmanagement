@@ -1,3 +1,5 @@
+from multiprocessing import context
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
@@ -99,6 +101,8 @@ def dashboard_view(request):
         })
 
     context = _build_overview_context(user, school)
+    # Inside dashboard_view or _build_overview_context
+    context['recent_grades'] = Grade.objects.filter(school=school).select_related('student__user').order_by('-updated_at')[:5]
 
     # Add grade breakdown for dashboard
     students = Student.objects.filter(school=school)
@@ -116,6 +120,12 @@ def dashboard_view(request):
         return render(request, 'portal/dashboards/dashboard_admin.html', context)
     if user.role == user.Role.PARENT:
         return render(request, 'portal/dashboards/dashboard_admin.html', context)
+    
+
+    # Admin (default)
+    teacher_count = TeacherProfile.objects.filter(school=school).count() if school else 0
+    show_first_teacher_modal = (teacher_count == 0 and user.role == user.Role.ADMIN and school is not None)
+    context['show_first_teacher_modal'] = show_first_teacher_modal
 
     # Admin (default)
     return render(request, 'portal/dashboards/dashboard_admin.html', context)
@@ -159,13 +169,24 @@ def dashboard_section_view(request, section):
             'stream_count': Stream.objects.filter(school=school).count(),
         })
         return render(request, 'portal/partials/overview.html', ctx)
+    # In dashboard_section_view, under section == 'overview'
+    if section == 'overview':
+        ctx.update({
+            'student_count': Student.objects.filter(school=school).count(),
+            'teacher_count': TeacherProfile.objects.filter(school=school).count(),
+            'grade_count': GradeDefinition.objects.filter(school=school).count(),
+            'stream_count': Stream.objects.filter(school=school).count(),
+            'total_marks_entered': Grade.objects.filter(school=school).count(),
+            'latest_subjects': Grade.objects.filter(school=school).values_list('subject', flat=True).distinct()[:5],
+        })
+        return render(request, 'portal/partials/overview.html', ctx)
 
     if section == 'students':
-        ctx['students'] = Student.objects.filter(school=school).select_related('user').order_by('-enrolled_at')
+        ctx['students'] = Student.objects.filter(school=school).select_related('user').order_by('-id')  # or '-admission_number'
         return render(request, 'portal/partials/students.html', ctx)
 
     if section == 'teachers':
-        ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('-hired_at')
+        ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('seniority_order', 'user__first_name')
         return render(request, 'portal/partials/teachers.html', ctx)
 
     if section == 'grades':
@@ -250,68 +271,11 @@ def setup_school_view(request):
     user.school = school
     user.save()
 
-    return render(request, 'portal/partials/teacher_profile_modal.html', {
-        'user': user,
-        'school': school,
-        'errors': [],
-        'form_data': {},
-    })
+   # In portal/views.py – inside setup_school_view, after saving school and user
+    return redirect('portal:dashboard?first_teacher=1')
 
 
 # ── Onboarding: Teacher Profile ───────────────────────────────────────────────
-@login_required(login_url='portal:login')
-@require_http_methods(['POST'])
-def setup_teacher_profile_view(request):
-    user = request.user
-    school = _get_user_school(user)
-
-    if not school or hasattr(user, 'teacher_profile'):
-        return redirect('portal:dashboard')
-
-    form_data = {
-        'first_name': request.POST.get('first_name', '').strip(),
-        'last_name': request.POST.get('last_name', '').strip(),
-        'username': request.POST.get('username', '').strip(),
-        'password': request.POST.get('password', '').strip(),
-        'subject': request.POST.get('subject', '').strip(),
-        'tsc_number': request.POST.get('tsc_number', '').strip(),
-    }
-    errors = []
-    if not form_data['first_name']:
-        errors.append('First name is required.')
-    if not form_data['last_name']:
-        errors.append('Last name is required.')
-    if form_data['username']:
-        # Check if username is already taken (excluding current user)
-        if User.objects.filter(username=form_data['username']).exclude(id=user.id).exists():
-            errors.append('This username is already taken.')
-
-    if errors:
-        return render(request, 'portal/partials/teacher_profile_modal.html', {
-            'user': user,
-            'school': school,
-            'errors': errors,
-            'form_data': form_data,
-        })
-
-    # Update user details
-    user.first_name = form_data['first_name']
-    user.last_name = form_data['last_name']
-    if form_data['username']:
-        user.username = form_data['username']
-    if form_data['password']:
-        user.set_password(form_data['password'])
-    user.save()
-
-    # Create teacher profile
-    TeacherProfile.objects.create(
-        user=user,
-        school=school,
-        subject=form_data['subject'],
-        tsc_number=form_data['tsc_number'],
-    )
-
-    return render(request, 'portal/partials/dashboard_redirect.html')
 
 # ── Students: Add Modal ───────────────────────────────────────────────────────
 
@@ -332,86 +296,54 @@ def add_student_modal_view(request):
         'form_data': {},
     })
 
-
-@login_required(login_url='portal:login')
+@login_required
 def add_student_view(request):
-    """Handle manual student addition with auto-admission number generation."""
-    if not hasattr(request.user, 'school') or request.user.school is None:
-        messages.error(request, "You are not associated with any school.")
+    if request.method == 'POST':
+        school = request.user.school
+        name = request.POST.get('name')
+        grade_id = request.POST.get('grade')
+        stream_id = request.POST.get('stream')
+        adm_no = request.POST.get('admission_number', '').strip()
+
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        stream = get_object_or_404(Stream, id=stream_id, school=school) if stream_id else None
+
+        with transaction.atomic():
+            # Student will auto‑generate admission number if adm_no is blank
+            student = Student(
+                name=name,
+                school=school,
+                class_name=grade.name,          # store grade name for quick display
+                admission_number=adm_no or None
+            )
+            student.save()   # ← auto‑generates admission number if needed
+
+            # Create associated User (role = STUDENT)
+            username = f"{student.admission_number}_{school.id}"
+            if User.objects.filter(username=username).exists():
+                username = f"{username}_{student.id}"
+            user_account = User.objects.create_user(
+                username=username,
+                password="student123",   # default password
+                first_name=name.split()[0],
+                last_name=' '.join(name.split()[1:]) if len(name.split()) > 1 else '',
+                role=User.Role.STUDENT,
+                school=school
+            )
+            student.user = user_account
+            student.save()
+
+        messages.success(request, f"Student {name} added. Admission No: {student.admission_number}")
         return redirect('portal:dashboard')
 
-    school = request.user.school
-    
-    if request.method == 'POST':
-        try:
-            name = request.POST.get('name')
-            gender = request.POST.get('gender')
-            grade_id = request.POST.get('grade')
-            stream_id = request.POST.get('stream')
-            adm_no = request.POST.get('admission_number', '').strip()
-            
-            if not name:
-                messages.error(request, "Student name is required.")
-                return redirect('add_student')
-
-            # Fetch related objects
-            grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
-            stream = get_object_or_404(Stream, id=stream_id, school=school) if stream_id else None
-
-            with transaction.atomic():
-                # Create Student Instance (don't save yet to assign school explicitly)
-                student = Student(
-                    name=name,
-                    gender=gender,
-                    class_name=grade.name if grade else '',
-                    school=school,
-                    admission_number=adm_no if adm_no else None  # Let model generate if empty
-                )
-                student.save()  # Triggers auto-admission logic if needed
-
-                # Create User Account
-                username = f"{student.admission_number}_{school.id}"
-                # Ensure username uniqueness if collision occurs
-                if User.objects.filter(username=username).exists():
-                    username = f"{username}_{student.id}"
-                
-                default_password = "student123"  # In production, force change on login
-                
-                user_account = User.objects.create_user(
-                    username=username,
-                    password=default_password,
-                    first_name=name.split()[0],
-                    last_name=' '.join(name.split()[1:]) if len(name.split()) > 1 else '',
-                    email=request.POST.get('email', '')
-                )
-                
-                # Link user to student
-                student.user = user_account
-                student.save()
-
-                # Assign Role
-                student_group, created = Group.objects.get_or_create(name='Student')
-                user_account.groups.add(student_group)
-
-            messages.success(request, f"Student {name} added successfully! Admission No: {student.admission_number}")
-            return redirect('portal:dashboard')  # Redirect to dashboard or list view
-
-        except Exception as e:
-            messages.error(request, f"Error adding student: {str(e)}")
-            return redirect('add_student')
-
-    # GET request: Render form
-    grades = GradeDefinition.objects.filter(school=school)
-    streams = Stream.objects.filter(school=school)
-    
-    context = {
+    # GET: render form (modal)
+    grades = GradeDefinition.objects.filter(school=request.user.school)
+    streams = Stream.objects.filter(school=request.user.school)
+    return render(request, 'portal/partials/add_student_modal.html', {
         'grades': grades,
         'streams': streams,
-        'school': school
-    }
-    return render(request, 'portal/students/add_student.html', context)
-
-
+        'school': request.user.school
+    })
 @login_required
 def download_student_template(request):
     """Download CSV template for bulk student upload."""
@@ -425,99 +357,184 @@ def download_student_template(request):
     
     return response
 
-
 @login_required
 def bulk_upload_students(request):
-    """Process bulk student upload from CSV file."""
+    """Process bulk student upload from CSV file with grade‑stream validation."""
     if not hasattr(request.user, 'school') or request.user.school is None:
         messages.error(request, "No school associated with this account.")
         return redirect('portal:dashboard')
 
     school = request.user.school
-
     if request.method == 'POST':
         file = request.FILES.get('csv_file')
-        
         if not file:
             messages.error(request, "No file uploaded.")
-            return redirect('add_student')
+            return redirect('portal:dashboard')
 
+        errors = []
+        success_count = 0
         try:
-            decoded_file = file.read().decode('utf-8')
-            io_string = io.StringIO(decoded_file)
+            decoded = file.read().decode('utf-8')
+            io_string = io.StringIO(decoded)
             reader = csv.DictReader(io_string)
-            
-            success_count = 0
-            error_count = 0
-            
-            # Pre-fetch grades/streams for mapping
-            grades_map = {g.name.lower(): g for g in GradeDefinition.objects.filter(school=school)}
-            streams_map = {s.name.lower(): s for s in Stream.objects.filter(school=school)}
+
+            # Pre‑fetch grades and streams
+            grades = {g.name.lower(): g for g in GradeDefinition.objects.filter(school=school)}
+            streams_map = {}
+            for s in Stream.objects.filter(school=school).select_related('grade'):
+                key = f"{s.grade.id}|{s.name.lower()}" if s.grade else f"None|{s.name.lower()}"
+                streams_map[key] = s
 
             with transaction.atomic():
-                for row in reader:
-                    try:
-                        name = row.get('name', '').strip()
-                        if not name:
-                            error_count += 1
-                            continue
-
-                        adm_no = row.get('admission_number', '').strip()
-                        gender = row.get('gender', 'Male').strip()
-                        grade_name = row.get('grade_name', '').strip().lower()
-                        stream_name = row.get('stream_name', '').strip().lower()
-
-                        # Validate Grade
-                        grade = grades_map.get(grade_name)
-                        if not grade:
-                            # Fallback: try ID if name fails, or skip
-                            error_count += 1
-                            continue
-
-                        # Validate Stream (Optional)
-                        stream = streams_map.get(stream_name) if stream_name else None
-
-                        # Create Student
-                        student = Student(
-                            name=name,
-                            gender=gender,
-                            class_name=grade.name if grade else '',
-                            stream=stream,
-                            school=school,
-                            admission_number=adm_no if adm_no else None
-                        )
-                        student.save()  # Auto-generates ADM if empty
-
-                        # Create User
-                        username = f"{student.admission_number}_{school.id}"
-                        if User.objects.filter(username=username).exists():
-                            username = f"{username}_{student.id}"
-                        
-                        user_account = User.objects.create_user(
-                            username=username,
-                            password="student123",
-                            first_name=name.split()[0]
-                        )
-                        student.user = user_account
-                        student.save()
-
-                        # Assign Role
-                        student_group, created = Group.objects.get_or_create(name='Student')
-                        user_account.groups.add(student_group)
-
-                        success_count += 1
-
-                    except Exception:
-                        error_count += 1
+                for row_num, row in enumerate(reader, start=2):
+                    name = row.get('name', '').strip()
+                    if not name:
+                        errors.append(f"Row {row_num}: Name is required. Skipped.")
                         continue
 
-            messages.success(request, f"Bulk upload complete: {success_count} succeeded, {error_count} failed.")
-            
+                    adm_no = row.get('admission_number', '').strip()
+                    gender = row.get('gender', 'Male').strip()
+                    grade_name = row.get('grade_name', '').strip().lower()
+                    stream_name = row.get('stream_name', '').strip().lower()
+
+                    # Validate grade
+                    grade = grades.get(grade_name)
+                    if not grade:
+                        errors.append(f"Row {row_num}: Grade '{grade_name}' not found. Skipped.")
+                        continue
+
+                    # Handle stream
+                    stream = None
+                    if stream_name:
+                        key = f"{grade.id}|{stream_name}"
+                        stream = streams_map.get(key)
+                        if not stream:
+                            errors.append(f"Row {row_num}: Stream '{stream_name}' does not exist for grade '{grade.name}'. Skipped.")
+                            continue
+                    else:
+                        # If grade has streams but CSV didn't provide one, reject
+                        if grade.streams.exists():
+                            errors.append(f"Row {row_num}: Grade '{grade.name}' requires a stream, but none provided. Skipped.")
+                            continue
+
+                    # Create student (admission number auto‑generated if empty)
+                    student = Student(
+                        name=name,
+                        gender=gender,
+                        class_name=grade.name,
+                        stream=stream,
+                        school=school,
+                        admission_number=adm_no or None
+                    )
+                    student.save()  # auto‑generates admission number
+
+                    # Create associated User (role = STUDENT)
+                    username = f"{student.admission_number}_{school.id}"
+                    if User.objects.filter(username=username).exists():
+                        username = f"{username}_{student.id}"
+                    user_account = User.objects.create_user(
+                        username=username,
+                        password="student123",
+                        first_name=name.split()[0],
+                        last_name=' '.join(name.split()[1:]) if len(name.split()) > 1 else '',
+                        role=User.Role.STUDENT,
+                        school=school
+                    )
+                    student.user = user_account
+                    student.save()
+                    success_count += 1
+
+            if errors:
+                messages.error(request, f"Completed with errors: {len(errors)} issues. {success_count} students added.")
+                # Optionally store errors in session to display in modal
+            else:
+                messages.success(request, f"Bulk upload complete: {success_count} students added.")
+
         except Exception as e:
             messages.error(request, f"File processing error: {str(e)}")
 
-    return redirect('add_student')
+        return redirect('portal:dashboard')
 
+    return redirect('portal:dashboard')
+from django.db.models import Q
+
+@login_required
+def view_students_modal(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    streams = Stream.objects.filter(school=school)
+
+    selected_grade = request.GET.get('grade', '')
+    selected_stream = request.GET.get('stream', '')
+    search = request.GET.get('search', '')
+
+    students = Student.objects.filter(school=school).select_related('user', 'stream')
+    if selected_grade:
+        students = students.filter(class_name=selected_grade)
+    if selected_stream:
+        students = students.filter(stream_id=selected_stream)
+    if search:
+        students = students.filter(
+            Q(user__first_name__icontains=search) |
+            Q(user__last_name__icontains=search) |
+            Q(admission_number__icontains=search)
+        )
+
+    return render(request, 'portal/partials/view_students_modal.html', {
+        'students': students,
+        'grades': grades,
+        'streams': streams,
+        'selected_grade': selected_grade,
+        'selected_stream': selected_stream,
+        'search': search,
+    })
+@login_required
+def update_student(request, student_id):
+    student = get_object_or_404(Student, id=student_id, school=request.user.school)
+    if request.method == 'POST':
+        # Update user fields
+        student.user.first_name = request.POST.get('first_name', student.user.first_name)
+        student.user.last_name = request.POST.get('last_name', student.user.last_name)
+        student.user.save()
+        # Update student fields
+        student.admission_number = request.POST.get('admission_number', student.admission_number)
+        student.class_name = request.POST.get('class_name', student.class_name)
+        student.indiscipline_notes = request.POST.get('indiscipline_notes', '')
+        # If stream is provided, assign it
+        stream_id = request.POST.get('stream')
+        if stream_id:
+            student.stream = get_object_or_404(Stream, id=stream_id, school=request.user.school)
+        else:
+            student.stream = None
+        student.save()
+        return render(request, 'portal/partials/student_row.html', {'student': student})
+    # GET – render edit form
+    return render(request, 'portal/partials/edit_student_row.html', {'student': student})
+
+
+@login_required
+def get_streams_for_grade(request):
+    """HTMX endpoint – returns a <select> element with streams for the given grade."""
+    grade_id = request.GET.get('grade')
+    if not grade_id:
+        html = '<option value="">Select a grade first</option>'
+        return HttpResponse(html)
+
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
+    streams = grade.streams.all()
+    options = ['<option value="">No Stream</option>']
+    for s in streams:
+        options.append(f'<option value="{s.id}">{s.name}</option>')
+    if not streams:
+        options = ['<option value="" selected>No streams available for this grade</option>']
+    return HttpResponse('\n'.join(options))
+
+
+
+@login_required
+def bulk_upload_modal_view(request):
+    """Render the bulk upload modal (HTMX)."""
+    return render(request, 'portal/partials/bulk_upload_modal.html')
 
 # ── Grades: Inline Editing ────────────────────────────────────────────────────
 
@@ -567,123 +584,80 @@ def add_teacher_modal_view(request):
         'form_data': {},
         'grades': GradeDefinition.objects.filter(school=school),
     })
-
-
-@login_required(login_url='portal:login')
+@login_required
 @require_http_methods(['POST'])
 def add_teacher_view(request):
-    user = request.user
-    school = _get_user_school(user)
+    school = _get_user_school(request.user)
     if not school:
         return redirect('portal:dashboard')
 
     first_name = request.POST.get('first_name', '').strip()
     last_name = request.POST.get('last_name', '').strip()
-    username = request.POST.get('username', '').strip()
     email = request.POST.get('email', '').strip()
-    password = request.POST.get('password', '').strip()
-    tsc_number = request.POST.get('tsc_number', '').strip()
-    role = request.POST.get('role', 'teacher').strip().lower()
     position = request.POST.get('position', 'TEACHER').strip()
-    class_grade_id = request.POST.get('class_grade', '').strip()
-    class_stream_id = request.POST.get('class_stream', '').strip()
-    
+    site_role = request.POST.get('site_role', 'teacher').strip().lower()
+    provided_password = request.POST.get('password', '').strip()
+    subject = request.POST.get('subject', '').strip()  # optional, keep for future
+
     errors = []
-    
-    # Validate required fields
     if not first_name:
         errors.append('First name is required.')
     if not last_name:
         errors.append('Last name is required.')
-    # Email is now optional
-    
-    # Validate Class Teacher requirements
-    if position == 'CLASS_TEACHER':
-        if not class_grade_id:
-            errors.append('Grade is required for Class Teacher.')
-        if not class_stream_id:
-            errors.append('Stream is required for Class Teacher.')
-    
-    # Auto-generate username if not provided
-    if not username and first_name:
-        base_username = re.sub(r'[^a-z0-9]', '', first_name.lower())
-        school_part = re.sub(r'[^a-z0-9]', '', school.code.lower()) if school.code else 'school'
-        username = f"{base_username}@{school_part}.internal"
-    elif not username:
-        errors.append('Username is required (or provide first name to auto-generate).')
-    
-    # Check for duplicate username
-    if username and User.objects.filter(username=username).exists():
-        errors.append('That username is already taken.')
-    
-    # Auto-generate password if not provided
-    if not password and first_name:
-        random_digits = random.randint(100, 999)
-        password = first_name.capitalize() + str(random_digits)
-    elif not password:
-        errors.append('Password is required (or provide first name to auto-generate).')
-    
+    if not position:
+        errors.append('Position is required.')
+
+    # Username = first name (lowercase, no spaces)
+    username = first_name.lower().replace(' ', '')
+    # Ensure uniqueness
+    original_username = username
+    counter = 1
+    while User.objects.filter(username=username).exists():
+        username = f"{original_username}_{counter}"
+        counter += 1
+
+    # Password: use provided or auto‑generate
+    if not provided_password:
+        provided_password = f"{first_name.lower()}@{school.code.lower()}"
+    password = provided_password
+
     if errors:
         return render(request, 'portal/partials/add_teacher_modal.html', {
             'school': school,
             'errors': errors,
-            'form_data': {
-                'first_name': first_name,
-                'last_name': last_name,
-                'username': username,
-                'email': email,
-                'tsc_number': tsc_number,
-                'position': position,
-                'class_grade': class_grade_id,
-                'class_stream': class_stream_id,
-            },
+            'form_data': request.POST,
             'grades': GradeDefinition.objects.filter(school=school),
         })
 
-    # Determine user role
-    user_role = User.Role.TEACHER
-    if role == 'admin':
-        user_role = User.Role.ADMIN
+    # Determine Django user role
+    user_role = User.Role.ADMIN if site_role == 'admin' else User.Role.TEACHER
 
-    # Create the user
+    # Create the user (email optional)
     teacher_user = User.objects.create_user(
         username=username,
-        email=email,
+        email=email if email else '',  # allow blank
         first_name=first_name,
         last_name=last_name,
         role=user_role,
         school=school,
-        password=password,  # create_user handles hashing
+        password=password,
     )
-    
-    # Create teacher profile with position
-    teacher_profile = TeacherProfile.objects.create(
+
+    # Create teacher profile
+    TeacherProfile.objects.create(
         user=teacher_user,
         school=school,
-        tsc_number=tsc_number,
         position=position,
+        subject=subject,  # optional
     )
-    
-    # Set class assignment if Class Teacher
-    if position == 'CLASS_TEACHER' and class_grade_id and class_stream_id:
-        try:
-            grade = GradeDefinition.objects.get(id=class_grade_id, school=school)
-            stream = Stream.objects.get(id=class_stream_id, grade=grade)
-            teacher_profile.class_grade = grade
-            teacher_profile.class_stream = stream
-            teacher_profile.save()
-        except (GradeDefinition.DoesNotExist, Stream.DoesNotExist):
-            pass  # Handle gracefully if grade/stream not found
 
-    # Return success template with credentials
+    # Return success with credentials
     return render(request, 'portal/partials/add_teacher_success.html', {
         'school_code': school.code,
         'username': username,
         'password': password,
-        'email': email,
+        'email': email if email else '—',
     })
-
-
 # ── Helper ────────────────────────────────────────────────────────────────────
 
 def _get_user_school(user):
@@ -827,82 +801,64 @@ def delete_stream_view(request, stream_id):
 
 # ── Teachers: Edit ─────────────────────────────────────────────────────────────
 
-@login_required(login_url='portal:login')
+@login_required
 def edit_teacher_view(request, teacher_id):
-    """GET: Render the edit teacher modal."""
     school = _get_user_school(request.user)
-    if not school:
-        return redirect('portal:dashboard')
-    
     teacher = get_object_or_404(TeacherProfile.objects.select_related('user'), id=teacher_id, school=school)
-    
     return render(request, 'portal/partials/edit_teacher_modal.html', {
         'teacher': teacher,
         'errors': [],
         'form_data': {},
     })
 
-
-@login_required(login_url='portal:login')
+@login_required
 @require_http_methods(['POST'])
 def update_teacher_view(request, teacher_id):
-    """POST: Update teacher details."""
     school = _get_user_school(request.user)
-    if not school:
-        return redirect('portal:dashboard')
-    
     teacher = get_object_or_404(TeacherProfile.objects.select_related('user'), id=teacher_id, school=school)
-    
+
     first_name = request.POST.get('first_name', '').strip()
     last_name = request.POST.get('last_name', '').strip()
     email = request.POST.get('email', '').strip()
-    password = request.POST.get('password', '').strip()
-    subject = request.POST.get('subject', '').strip()
-    tsc_number = request.POST.get('tsc_number', '').strip()
-    position = request.POST.get('position', 'TEACHER').strip()
-    
+    position = request.POST.get('position', teacher.position).strip()
+    site_role = request.POST.get('site_role', 'teacher').strip().lower()
+    new_password = request.POST.get('password', '').strip()
+    if new_password:
+        teacher.user.set_password(new_password)
+        teacher.user.save()
+
     errors = []
-    
     if not first_name:
         errors.append('First name is required.')
     if not last_name:
         errors.append('Last name is required.')
-    # Email is now optional
-    
+
     if errors:
         return render(request, 'portal/partials/edit_teacher_modal.html', {
             'teacher': teacher,
             'errors': errors,
-            'form_data': {
-                'first_name': first_name,
-                'last_name': last_name,
-                'email': email,
-                'subject': subject,
-                'tsc_number': tsc_number,
-                'position': position,
-            },
+            'form_data': request.POST,
         })
-    
-    # Update user details
+
+    # Update user
     teacher.user.first_name = first_name
     teacher.user.last_name = last_name
     teacher.user.email = email
-    if password:
-        teacher.user.set_password(password)
+    if site_role == 'admin':
+        teacher.user.role = User.Role.ADMIN
+    else:
+        teacher.user.role = User.Role.TEACHER
     teacher.user.save()
-    
+
     # Update teacher profile
-    teacher.subject = subject
-    teacher.tsc_number = tsc_number
     teacher.position = position
     teacher.save()
-    
-    # Return success message and reload teachers list
-    messages.success(request, f'{teacher.user.get_full_name()} updated successfully!')
-    ctx = {'school': school, 'user': request.user}
-    ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('-hired_at')
-    return render(request, 'portal/partials/teachers.html', ctx)
 
+    messages.success(request, f'{teacher.user.get_full_name()} updated successfully!')
+    # Reload the teachers list partial
+    ctx = {'school': school, 'user': request.user}
+    ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('seniority_order', 'user__first_name')
+    return render(request, 'portal/partials/teachers.html', ctx)
 
 # ── Grade Stream Management ────────────────────────────────────────────────────
 
@@ -1002,60 +958,209 @@ def update_stream_mode(request):
             sync_streams_to_all_grades(request)
     return redirect('portal:manage_grades_modal')
 
-
 @login_required
 def configure_school_structure(request):
-    """School Structure Configuration Wizard"""
-    if not hasattr(request.user, 'school') or request.user.school is None:
-        messages.error(request, "No school associated with this account.")
-        return redirect('dashboard')
-
+    """School Structure Configuration Wizard - pre‑fills existing grades/streams"""
+    # Get the user's school
     school = request.user.school
+    if not school:
+        try:
+            school = request.user.owned_school
+        except School.DoesNotExist:
+            school = None
 
+    if not school:
+        messages.error(request, "No school associated with this account.")
+        return redirect('portal:dashboard')
+
+    # --- POST: save configuration ---
     if request.method == 'POST':
         try:
             config_data = json.loads(request.POST.get('structure_config', '{}'))
-
             if not config_data:
                 messages.warning(request, "No grades selected for configuration.")
-                return redirect('dashboard')
+                return redirect('portal:dashboard')
 
             with transaction.atomic():
-                # Delete old configurations for this school
+                # Delete all existing grades & streams for this school
                 GradeDefinition.objects.filter(school=school).delete()
-                
+
                 for grade_name, stream_string in config_data.items():
                     if not grade_name:
                         continue
 
                     # Determine curriculum based on grade name
-                    curriculum = '8-4-4'
-                    if 'Grade' in grade_name or 'PP' in grade_name or 'JSS' in grade_name:
+                    if 'PP' in grade_name or 'Grade' in grade_name:
                         curriculum = 'CBC'
-                    elif 'Form' in grade_name:
-                        curriculum = '8-4-4'
-                    
-                    grade, created = GradeDefinition.objects.get_or_create(
+                    else:
+                        curriculum = '8-4-4'  # Forms 3 & 4
+
+                    # Create the grade definition
+                    grade = GradeDefinition.objects.create(
                         school=school,
                         name=grade_name,
-                        defaults={'curriculum': curriculum}
+                        curriculum=curriculum
                     )
 
-                    # Create streams if provided
-                    if stream_string and stream_string.strip():
+                    # Create streams if any were provided
+                    if stream_string.strip():
                         stream_names = [s.strip() for s in stream_string.split(',') if s.strip()]
                         for s_name in stream_names:
-                            Stream.objects.get_or_create(
+                            Stream.objects.create(
                                 school=school,
                                 grade=grade,
                                 name=s_name
                             )
 
-            messages.success(request, f"School structure updated successfully! Configured {len(config_data)} grades.")
-            return redirect('dashboard')
+            messages.success(request, f"School structure updated! Configured {len(config_data)} grade(s).")
+            return redirect('portal:dashboard')
 
+        except json.JSONDecodeError:
+            messages.error(request, "Invalid configuration data.")
         except Exception as e:
             messages.error(request, f"Error updating structure: {str(e)}")
-            return redirect('dashboard')
 
-    return render(request, 'portal/modals/school_structure_config.html', {'school': school})
+        return redirect('portal:dashboard')
+
+    # --- GET: pre‑fill modal with existing data ---
+    existing_grades = GradeDefinition.objects.filter(school=school)
+    existing_config = {}
+    for grade in existing_grades:
+        streams = grade.streams.all()
+        stream_names = [s.name for s in streams]
+        existing_config[grade.name] = ', '.join(stream_names)   # comma‑separated string
+
+    # All possible grade names for CBC and 8-4-4
+    cbc_grade_names = [
+        'PP1', 'PP2', 'PP3',
+        'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6',
+        'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'
+    ]
+    eight_four_four_grade_names = ['Form 3', 'Form 4']
+
+    # Build list of dicts for CBC section
+    cbc_grades = []
+    for name in cbc_grade_names:
+        cbc_grades.append({
+            'name': name,
+            'checked': name in existing_config,
+            'streams': existing_config.get(name, '')
+        })
+
+    # Build list of dicts for 8-4-4 section
+    eight_four_four_grades = []
+    for name in eight_four_four_grade_names:
+        eight_four_four_grades.append({
+            'name': name,
+            'checked': name in existing_config,
+            'streams': existing_config.get(name, '')
+        })
+
+    return render(request, 'portal/modals/school_structure_config.html', {
+        'school': school,
+        'cbc_grades': cbc_grades,
+        'eight_four_four_grades': eight_four_four_grades,
+    })
+
+    # portal/views.py (add these imports if missing)
+from django.views.decorators.http import require_http_methods
+from .models import Grade, GradeDefinition, Student, Stream
+
+@login_required
+def enter_marks_modal(request):
+    """Render the spreadsheet-style marks entry modal."""
+    school = _get_user_school(request.user)
+    if not school:
+        return HttpResponse("No school associated.", status=400)
+
+    grades = GradeDefinition.objects.filter(school=school)
+    streams = Stream.objects.filter(school=school)
+    subjects = Grade.objects.filter(school=school).values_list('subject', flat=True).distinct()
+    terms = ['Term 1', 'Term 2', 'Term 3']
+
+    context = {
+        'school': school,
+        'grades': grades,
+        'streams': streams,
+        'subjects': subjects,
+        'terms': terms,
+        'selected_grade': request.GET.get('grade', ''),
+        'selected_stream': request.GET.get('stream', ''),
+        'selected_subject': request.GET.get('subject', ''),
+        'selected_term': request.GET.get('term', 'Term 1'),
+    }
+
+    # If filters are applied, load students and existing marks
+    if context['selected_grade'] and context['selected_subject']:
+        try:
+            grade_obj = GradeDefinition.objects.get(id=context['selected_grade'], school=school)
+            students = Student.objects.filter(school=school, class_name=grade_obj.name)
+            if context['selected_stream']:
+                stream_obj = Stream.objects.get(id=context['selected_stream'], school=school)
+                students = students.filter(stream=stream_obj)
+            # Prefetch existing grades
+            existing_grades = {
+                (g.student_id, g.subject, g.term): g
+                for g in Grade.objects.filter(
+                    school=school,
+                    subject=context['selected_subject'],
+                    term=context['selected_term'],
+                    student__in=students
+                )
+            }
+            context['students'] = students
+            context['existing_grades'] = existing_grades
+        except (GradeDefinition.DoesNotExist, Stream.DoesNotExist):
+            pass
+
+    return render(request, 'portal/partials/partial_marks_entry.html', context)
+
+
+@login_required
+@require_http_methods(['POST'])
+def save_grade_inline(request):
+    """HTMX endpoint to save a single grade and return success indicator."""
+    school = _get_user_school(request.user)
+    if not school:
+        return HttpResponse("Unauthorized", status=403)
+
+    student_id = request.POST.get('student_id')
+    subject = request.POST.get('subject')
+    term = request.POST.get('term')
+    marks = request.POST.get('marks')
+
+    if not all([student_id, subject, term, marks]):
+        return HttpResponse("Missing data", status=400)
+
+    try:
+        marks_int = int(marks)
+        if not 0 <= marks_int <= 100:
+            raise ValueError
+    except ValueError:
+        return HttpResponse('<span class="text-red-500 text-xs">Invalid marks</span>')
+
+    try:
+        student = Student.objects.get(id=student_id, school=school)
+        grade, created = Grade.objects.update_or_create(
+            student=student,
+            school=school,
+            subject=subject,
+            term=term,
+            defaults={'marks': marks_int}
+        )
+        # Return a green checkmark that fades out
+        return HttpResponse('''
+            <span class="inline-flex items-center gap-1 text-green-600 text-sm success-check">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                Saved
+            </span>
+            <script>
+                setTimeout(() => {
+                    const el = document.querySelector('.success-check');
+                    if(el) el.style.opacity = '0';
+                    setTimeout(() => el?.remove(), 500);
+                }, 1500);
+            </script>
+        ''')
+    except Exception:
+        return HttpResponse('<span class="text-red-500 text-xs">Error</span>', status=500)

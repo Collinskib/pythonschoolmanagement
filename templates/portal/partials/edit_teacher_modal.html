@@ -1,88 +1,101 @@
 <div class="modal-overlay">
-    <div class="modal-content max-w-2xl">
+    <div class="modal-content max-w-2xl bg-white/90 backdrop-blur-md rounded-2xl shadow-2xl border border-white/30 p-6">
         <div class="mb-6">
-            <h2 class="text-3xl font-extrabold text-gray-900">Edit Teacher</h2>
-            <p class="mt-2 text-gray-600">Update teacher information and credentials.</p>
+            <h2 class="text-3xl font-extrabold text-gray-800">Edit Teacher</h2>
+            <p class="mt-2 text-gray-600">Update teacher details. Leave password blank to keep current.</p>
         </div>
+
         {% if errors %}
             <div class="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700">
-                <ul class="space-y-2">
-                    {% for error in errors %}
-                        <li>• {{ error }}</li>
-                    {% endfor %}
-                </ul>
+                <ul class="space-y-2">{% for error in errors %}<li>• {{ error }}</li>{% endfor %}</ul>
             </div>
         {% endif %}
-        <form hx-post="{% url 'portal:update_teacher' teacher.id %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5" id="editTeacherForm">
+
+        <form hx-post="{% url 'portal:update_teacher' teacher.id %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5">
+            {% csrf_token %}
+
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">First Name <span class="text-red-500">*</span></label>
-                    <input name="first_name" id="id_first_name" value="{{ form_data.first_name|default:teacher.user.first_name }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="John" required />
+                    <label class="block text-sm font-semibold text-gray-700">First Name *</label>
+                    <input type="text" name="first_name" value="{{ teacher.user.first_name }}" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">Last Name <span class="text-red-500">*</span></label>
-                    <input name="last_name" id="id_last_name" value="{{ form_data.last_name|default:teacher.user.last_name }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Doe" required />
+                    <label class="block text-sm font-semibold text-gray-700">Last Name *</label>
+                    <input type="text" name="last_name" value="{{ teacher.user.last_name }}" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
                 </div>
             </div>
-            
+
             <div>
-                <label class="text-sm font-semibold text-gray-700">Email <span class="text-gray-500">(optional)</span></label>
-                <input type="email" name="email" id="id_email" value="{{ form_data.email|default:teacher.user.email }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="john@example.com" />
+                <label class="block text-sm font-semibold text-gray-700">Email</label>
+                <input type="email" name="email" value="{{ teacher.user.email }}"
+                       class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
             </div>
-            
+
             <div>
-                <label class="text-sm font-semibold text-gray-700">New Password <span class="text-gray-500">(leave blank to keep current)</span></label>
-                <div class="relative mt-2">
-                    <input type="password" name="password" id="id_password" value="" class="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 pr-12 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Enter new password" />
-                    <button type="button" onclick="togglePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                        <i class="fas fa-eye" id="passwordToggleIcon"></i>
+                <label class="block text-sm font-semibold text-gray-700">New Password (optional)</label>
+                <div class="mt-1 flex gap-2">
+                    <input type="text" name="password" id="edit-teacher-password"
+                           class="flex-1 rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900"
+                           placeholder="Leave blank to keep current password">
+                    <button type="button" onclick="generateEditPassword()"
+                            class="rounded-xl border border-gray-300 bg-gray-100/80 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-200 transition">
+                        Generate
                     </button>
                 </div>
             </div>
-            
+
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">Subject <span class="text-gray-500">(optional)</span></label>
-                    <input name="subject" value="{{ form_data.subject|default:teacher.subject }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Mathematics" />
+                    <label class="block text-sm font-semibold text-gray-700">Site Role</label>
+                    <select name="site_role" class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                        <option value="teacher" {% if teacher.user.role == 'TEACHER' %}selected{% endif %}>Teacher</option>
+                        <option value="admin" {% if teacher.user.role == 'ADMIN' %}selected{% endif %}>Admin</option>
+                    </select>
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">TSC Number <span class="text-gray-500">(optional)</span></label>
-                    <input name="tsc_number" value="{{ form_data.tsc_number|default:teacher.tsc_number }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="1234567890" />
+                    <label class="block text-sm font-semibold text-gray-700">Position</label>
+                    <select name="position" class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                        <option value="PRINCIPAL" {% if teacher.position == 'PRINCIPAL' %}selected{% endif %}>Principal/HOI</option>
+                        <option value="DEPUTY_PRINCIPAL" {% if teacher.position == 'DEPUTY_PRINCIPAL' %}selected{% endif %}>Deputy Principal/DHOI</option>
+                        <option value="DIRECTOR_OF_STUDIES" {% if teacher.position == 'DIRECTOR_OF_STUDIES' %}selected{% endif %}>Director of Studies</option>
+                        <option value="SENIOR_TEACHER" {% if teacher.position == 'SENIOR_TEACHER' %}selected{% endif %}>Senior Teacher</option>
+                        <option value="TEACHER" {% if teacher.position == 'TEACHER' %}selected{% endif %}>Teacher</option>
+                        <option value="TEACHING_ASSISTANT" {% if teacher.position == 'TEACHING_ASSISTANT' %}selected{% endif %}>Teaching Assistant</option>
+                    </select>
                 </div>
             </div>
-            
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Position</label>
-                <select name="position" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none">
-                    <option value="TEACHER" {% if form_data.position == 'TEACHER' or not form_data.position and teacher.position == 'TEACHER' %}selected{% endif %}>Teacher</option>
-                    <option value="CLASS_TEACHER" {% if form_data.position == 'CLASS_TEACHER' or not form_data.position and teacher.position == 'CLASS_TEACHER' %}selected{% endif %}>Class Teacher</option>
-                    <option value="HEAD_OF_INSTITUTION" {% if form_data.position == 'HEAD_OF_INSTITUTION' or not form_data.position and teacher.position == 'HEAD_OF_INSTITUTION' %}selected{% endif %}>Head of Institution</option>
-                    <option value="PRINCIPAL" {% if form_data.position == 'PRINCIPAL' or not form_data.position and teacher.position == 'PRINCIPAL' %}selected{% endif %}>Principal</option>
-                    <option value="TEACHING_ASSISTANT" {% if form_data.position == 'TEACHING_ASSISTANT' or not form_data.position and teacher.position == 'TEACHING_ASSISTANT' %}selected{% endif %}>Teaching Assistant</option>
-                </select>
-            </div>
-            
+
             <div class="flex justify-end gap-3 pt-4">
-                <button type="button" onclick="document.getElementById('modal-container').innerHTML=''" class="px-4 py-2 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-100 transition">Cancel</button>
-                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition">Save Changes</button>
+                <button type="button" onclick="closeModal()"
+                        class="rounded-xl border border-gray-300 bg-white/80 px-4 py-2 text-gray-700 hover:bg-gray-100 transition">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-xl bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 transition">
+                    Save Changes
+                </button>
             </div>
         </form>
     </div>
 </div>
 
 <script>
-    function togglePassword() {
-        const passwordField = document.getElementById('id_password');
-        const toggleIcon = document.getElementById('passwordToggleIcon');
-        
-        if (passwordField.type === 'password') {
-            passwordField.type = 'text';
-            toggleIcon.classList.remove('fa-eye');
-            toggleIcon.classList.add('fa-eye-slash');
-        } else {
-            passwordField.type = 'password';
-            toggleIcon.classList.remove('fa-eye-slash');
-            toggleIcon.classList.add('fa-eye');
+    function generateEditPassword() {
+        const firstName = document.querySelector('input[name="first_name"]').value.trim();
+        const schoolCode = '{{ teacher.school.code|default:"" }}';
+        if (!firstName) {
+            alert("First name is required.");
+            return;
         }
+        const base = firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const schoolPart = schoolCode.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const generated = `${base}@${schoolPart}`;
+        document.getElementById('edit-teacher-password').value = generated;
+    }
+
+    function closeModal() {
+        document.getElementById('modal-container').innerHTML = '';
     }
 </script>

@@ -1,0 +1,26 @@
+<div class="modal-overlay">
+    <div class="modal-content max-w-2xl">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-2xl font-bold text-gray-800">Bulk Upload Students</h2>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">✕</button>
+        </div>
+        <form action="{% url 'portal:bulk_upload_students' %}" method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700">CSV File</label>
+                <input type="file" name="csv_file" accept=".csv" required class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+            </div>
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="closeModal()" class="btn-secondary">Cancel</button>
+                <button type="submit" class="btn-primary">Upload</button>
+            </div>
+        </form>
+        <div class="mt-4 text-xs text-gray-500">
+            <p>Headers: <strong>name, admission_number, gender, grade_name, stream_name</strong></p>
+            <p>Stream is optional, but if the grade has streams, you must provide one. Admission number auto‑generated if empty.</p>
+        </div>
+    </div>
+</div>
+<script>
+    function closeModal() { document.getElementById('modal-container').innerHTML = ''; }
+</script>

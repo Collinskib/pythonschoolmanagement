@@ -1,3 +1,4 @@
+<!-- templates/portal/base.html -->
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth">
 <head>
@@ -37,13 +38,11 @@
             border-radius: 1rem;
             box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.1);
         }
-        .glass-card-dark {
+        .glass-nav {
             background: rgba(255, 255, 255, 0.1);
             backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
         }
-
-        /* Modal overlay */
         .modal-overlay {
             position: fixed;
             inset: 0;
@@ -67,7 +66,6 @@
             overflow-y: auto;
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
         }
-
         .btn-primary {
             background-color: #4f46e5;
             color: white;
@@ -91,32 +89,144 @@
         .btn-secondary:hover {
             background-color: #e5e7eb;
         }
-
-        /* Icon backgrounds */
-        .icon-bg-teal { background: #ccfbf1; box-shadow: 0 4px 6px -2px rgba(20, 184, 166, 0.3); }
-        .icon-bg-green { background: #dcfce7; box-shadow: 0 4px 6px -2px rgba(34, 197, 94, 0.3); }
-        .icon-bg-amber { background: #fef3c7; box-shadow: 0 4px 6px -2px rgba(245, 158, 11, 0.3); }
-        .icon-bg-orange { background: #ffedd5; box-shadow: 0 4px 6px -2px rgba(249, 115, 22, 0.3); }
-        .icon-bg-purple { background: #f3e8ff; box-shadow: 0 4px 6px -2px rgba(168, 85, 247, 0.3); }
-        .icon-bg-rose { background: #ffe4e6; box-shadow: 0 4px 6px -2px rgba(244, 63, 94, 0.3); }
-        .icon-bg-blue { background: #dbeafe; box-shadow: 0 4px 6px -2px rgba(59, 130, 246, 0.3); }
-        .icon-bg-indigo { background: #e0e7ff; box-shadow: 0 4px 6px -2px rgba(99, 102, 241, 0.3); }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
-<body class="text-gray-900 antialiased min-h-screen">
+<body class="text-gray-900 antialiased min-h-screen pt-16">
 
-{% block body %}
-<div class="min-h-screen">
-    {% block content %}{% endblock %}
-</div>
-{% endblock %}
+<!-- Glassmorphic Fixed Top Navigation -->
+<!-- templates/portal/base.html - updated top nav -->
+<nav class="glass-nav fixed top-0 left-0 right-0 z-40 px-4 py-2">
+    <div class="flex items-center justify-between">
+        <!-- Logo + title -->
+        <div class="flex items-center gap-2">
+            <svg class="h-7 w-7 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 14l9-5-9-5-9 5 9 5z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/>
+            </svg>
+            <span class="font-bold text-white text-base sm:text-lg">Admin Dashboard</span>
+        </div>
+
+        <!-- Desktop Navigation -->
+        <div class="hidden md:flex gap-2">
+            <button hx-get="{% url 'portal:dashboard_section' 'overview' %}"
+                    hx-target="#main-content"
+                    hx-swap="innerHTML"
+                    class="nav-link px-3 py-1.5 rounded-full text-sm font-medium text-white/80 hover:text-white hover:bg-white/20 transition">
+                Overview
+            </button>
+            {% if user.role == 'ADMIN' or user.role == 'TEACHER' %}
+            <button hx-get="{% url 'portal:dashboard_section' 'students' %}"
+                    hx-target="#main-content"
+                    hx-swap="innerHTML"
+                    class="nav-link px-3 py-1.5 rounded-full text-sm font-medium text-white/80 hover:text-white hover:bg-white/20 transition">
+                Students
+            </button>
+            <button hx-get="{% url 'portal:dashboard_section' 'teachers' %}"
+                    hx-target="#main-content"
+                    hx-swap="innerHTML"
+                    class="nav-link px-3 py-1.5 rounded-full text-sm font-medium text-white/80 hover:text-white hover:bg-white/20 transition">
+                Teachers
+            </button>
+            {% endif %}
+            {% if user.is_staff or user.role == 'TEACHER' %}
+            <button hx-get="{% url 'portal:enter_marks_modal' %}"
+                    hx-target="#modal-container"
+                    hx-swap="innerHTML"
+                    class="nav-link px-3 py-1.5 rounded-full text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-md">
+                ✏️ Academic Marks
+            </button>
+            {% endif %}
+        </div>
+
+        <!-- Right side: user + logout (desktop) -->
+        <div class="hidden md:flex items-center gap-3">
+            <span class="text-sm text-white/80">{{ user.get_full_name|default:user.username }}</span>
+            <a href="{% url 'portal:logout' %}" class="text-white/70 hover:text-white text-sm">Logout</a>
+        </div>
+
+        <!-- Mobile hamburger button -->
+        <button id="mobile-menu-btn" class="md:hidden text-white p-2">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+        </button>
+    </div>
+
+    <!-- Mobile dropdown menu (hidden by default) -->
+    <div id="mobile-menu" class="hidden md:hidden mt-3 pt-3 border-t border-white/20 space-y-2">
+        <button hx-get="{% url 'portal:dashboard_section' 'overview' %}"
+                hx-target="#main-content"
+                hx-swap="innerHTML"
+                class="block w-full text-left px-3 py-2 rounded-lg text-white/80 hover:bg-white/20 transition">
+            Overview
+        </button>
+        {% if user.role == 'ADMIN' or user.role == 'TEACHER' %}
+        <button hx-get="{% url 'portal:dashboard_section' 'students' %}"
+                hx-target="#main-content"
+                hx-swap="innerHTML"
+                class="block w-full text-left px-3 py-2 rounded-lg text-white/80 hover:bg-white/20 transition">
+            Students
+        </button>
+        <button hx-get="{% url 'portal:dashboard_section' 'teachers' %}"
+                hx-target="#main-content"
+                hx-swap="innerHTML"
+                class="block w-full text-left px-3 py-2 rounded-lg text-white/80 hover:bg-white/20 transition">
+            Teachers
+        </button>
+        {% endif %}
+        {% if user.is_staff or user.role == 'TEACHER' %}
+        <button hx-get="{% url 'portal:enter_marks_modal' %}"
+                hx-target="#modal-container"
+                hx-swap="innerHTML"
+                class="block w-full text-left px-3 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition">
+            ✏️ Academic Marks
+        </button>
+        {% endif %}
+        <div class="pt-2 border-t border-white/20">
+            <span class="block px-3 py-1 text-sm text-white/60">{{ user.get_full_name|default:user.username }}</span>
+            <a href="{% url 'portal:logout' %}" class="block px-3 py-2 text-white/70 hover:text-white">Logout</a>
+        </div>
+    </div>
+</nav>
+
+<script>
+    // Mobile menu toggle
+    document.getElementById('mobile-menu-btn').addEventListener('click', function() {
+        const menu = document.getElementById('mobile-menu');
+        menu.classList.toggle('hidden');
+    });
+    // Close mobile menu when a link is clicked
+    document.querySelectorAll('#mobile-menu button, #mobile-menu a').forEach(el => {
+        el.addEventListener('click', () => {
+            document.getElementById('mobile-menu').classList.add('hidden');
+        });
+    });
+    // Set active nav link based on current section (optional)
+    function setActiveNav(activeText) {
+        document.querySelectorAll('.nav-link').forEach(link => {
+            if (link.innerText.trim() === activeText) {
+                link.classList.add('bg-white/20');
+            } else {
+                link.classList.remove('bg-white/20');
+            }
+        });
+    }
+    // Initially set Overview as active when page loads
+    window.addEventListener('load', () => {
+        setActiveNav('Overview');
+    });
+</script>
 
 <div id="modal-container"></div>
 
-<!-- Toast notifications -->
+<main id="main-content" class="container mx-auto px-4 py-6">
+    {% block content %}{% endblock %}
+</main>
+
+<!-- Toast messages (unchanged) -->
 {% if messages %}
-<div id="toast-container" class="fixed top-4 right-4 z-[100] space-y-2">
+<div id="toast-container" class="fixed top-20 right-4 z-[100] space-y-2">
     {% for message in messages %}
     <div class="flex items-center gap-3 rounded-2xl border px-5 py-3 text-sm font-medium shadow-lg glass-card
         {% if message.tags == 'error' %}border-red-300 bg-red-50/90 text-red-800

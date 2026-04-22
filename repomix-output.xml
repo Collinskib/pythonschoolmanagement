@@ -8,6 +8,8 @@ Repository Structure and Content
 - PROJECT_DELIVERY.md
 - QUICKSTART.md
 - README.md
+- cookies.txt
+- editor.py
 - manage.py
 - packrepo.py
 - portal/
@@ -21,8 +23,16 @@ Repository Structure and Content
     - 0004_gradedefinition_stream.py
     - 0005_teacherprofile_position.py
     - 0006_teacherprofile_class_grade_and_more.py
+    - 0007_school_stream_mode.py
+    - 0008_add_grade_to_stream.py
+    - 0009_teacherprofile_seniority_order_and_more.py
+    - 0010_remove_student_class_name_remove_student_enrolled_at_and_more.py
+    - 0011_student_indiscipline_notes.py
     - __init__.py
   - models.py
+  - templatetags/
+    - __init__.py
+    - custom_filters.py
   - tests.py
   - urls.py
   - views.py
@@ -42,27 +52,41 @@ Repository Structure and Content
       - dashboard_student.html
       - dashboard_teacher.html
     - login.html
+    - modals/
+      - school_structure_config.html
+      - student_upload_template.csv
+      - view_student_modal.html
     - partials/
       - add_student_modal.html
       - add_teacher_modal.html
       - add_teacher_success.html
       - attendance.html
+      - bulk_upload_modal.html
       - dashboard_redirect.html
       - edit_school_modal.html
+      - edit_student_row.html
       - edit_teacher_modal.html
+      - first_teacher_modal.html
       - grade_cell.html
       - grade_edit_cell.html
+      - grade_streams_list.html
+      - grade_streams_modal.html
       - grades.html
       - manage_grades_list.html
+      - manage_grades_list.html.bak
       - manage_grades_modal.html
+      - manage_grades_modal.html.bak
       - manage_streams_list.html
+      - manage_streams_list.html.bak
       - overview.html
       - school_info_card.html
       - setup_school.html
       - setup_school_modal.html
+      - student_row.html
       - students.html
-      - teacher_profile_modal.html
       - teachers.html
+    - students/
+      - add_student.html
 - verify.py
 
 ### FILE CONTENTS ###
@@ -1844,6 +1868,76 @@ For detailed help, see:
 **Last Updated:** April 19, 2026
 </file>
 
+<file path="editor.py">
+#!/usr/bin/env python3
+import re
+from pathlib import Path
+
+# Fix models.py
+models_path = Path("portal/models.py")
+if models_path.exists():
+    content = models_path.read_text()
+    # Replace the broken stream_mode line
+    content = re.sub(
+        r"stream_mode = models\.CharField\(.*?\)",
+        '''stream_mode = models.CharField(
+        max_length=20,
+        choices=[('per_grade', 'Per-grade streams'), ('global', 'Same streams for all grades'), ('none', 'No streams')],
+        default='per_grade',
+    )''',
+        content,
+        flags=re.DOTALL
+    )
+    # Fix Stream model unique_together
+    content = re.sub(
+        r"unique_together = \[\(['\"]school['\"], ['\"]grade['\"], ['\"]name['\"]\)\]",
+        "unique_together = [('school', 'grade', 'name')]",
+        content
+    )
+    models_path.write_text(content)
+    print("✅ Fixed models.py")
+
+# Fix views.py - ensure Stream is imported and new views are added correctly
+views_path = Path("portal/views.py")
+if views_path.exists():
+    content = views_path.read_text()
+    # Add Stream to imports if missing
+    if "from .models import" in content and "Stream" not in content:
+        content = content.replace(
+            "from .models import Attendance, Grade, GradeDefinition, School, Student, TeacherProfile, User",
+            "from .models import Attendance, Grade, GradeDefinition, School, Stream, Student, TeacherProfile, User"
+        )
+    # Remove any backslash-escaped quotes in the newly added functions
+    content = content.replace("\\'", "'")
+    views_path.write_text(content)
+    print("✅ Fixed views.py")
+
+# Fix urls.py - remove duplicate patterns if any
+urls_path = Path("portal/urls.py")
+if urls_path.exists():
+    content = urls_path.read_text()
+    # Remove any duplicate lines (simple deduplication)
+    lines = content.splitlines()
+    seen = set()
+    new_lines = []
+    for line in lines:
+        if "grade_streams_modal" in line and line in seen:
+            continue
+        if "add_grade_stream" in line and line in seen:
+            continue
+        if "remove_grade_stream" in line and line in seen:
+            continue
+        if "update_stream_mode" in line and line in seen:
+            continue
+        seen.add(line)
+        new_lines.append(line)
+    urls_path.write_text("\n".join(new_lines))
+    print("✅ Fixed urls.py")
+
+print("Done! Now run: python manage.py makemigrations")
+
+</file>
+
 <file path="manage.py">
 #!/usr/bin/env python
 """Django's command-line utility for administrative tasks."""
@@ -1935,8 +2029,10 @@ if __name__ == "__main__":
 <file path="portal/admin.py">
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from .models import Attendance, Grade, School, Student, TeacherProfile, User
-
+from .models import (
+    Attendance, Grade, GradeDefinition, School, Stream,
+    Student, TeacherProfile, User
+)
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
@@ -1948,12 +2044,10 @@ class UserAdmin(BaseUserAdmin):
         ('Role & Profile', {'fields': ('role', 'profile_picture', 'school')}),
     )
 
-
 @admin.register(School)
 class SchoolAdmin(admin.ModelAdmin):
     list_display = ('name', 'admin_user', 'address', 'created_at')
     search_fields = ('name', 'admin_user__username', 'address')
-
 
 @admin.register(TeacherProfile)
 class TeacherProfileAdmin(admin.ModelAdmin):
@@ -1961,25 +2055,41 @@ class TeacherProfileAdmin(admin.ModelAdmin):
     list_filter = ('school',)
     search_fields = ('user__username', 'subject')
 
-
 @admin.register(Student)
 class StudentAdmin(admin.ModelAdmin):
-    list_display = ('admission_number', 'user', 'school', 'class_name')
+    list_display = ('admission_number', 'get_user_name', 'school', 'get_class_name')
     list_filter = ('school',)
     search_fields = ('admission_number', 'user__username', 'user__first_name', 'user__last_name')
 
+    def get_user_name(self, obj):
+        return obj.user.get_full_name() or obj.user.username
+    get_user_name.short_description = 'Student Name'
+
+    def get_class_name(self, obj):
+        return obj.class_name if obj.class_name else '—'
+    get_class_name.short_description = 'Class'
 
 @admin.register(Grade)
 class GradeAdmin(admin.ModelAdmin):
     list_display = ('student', 'subject', 'marks', 'term', 'updated_at')
     list_filter = ('school', 'subject', 'term')
 
-
 @admin.register(Attendance)
 class AttendanceAdmin(admin.ModelAdmin):
     list_display = ('student', 'date', 'status', 'school')
     list_filter = ('school', 'status', 'date')
 
+@admin.register(GradeDefinition)
+class GradeDefinitionAdmin(admin.ModelAdmin):
+    list_display = ('name', 'school', 'curriculum', 'created_at')
+    list_filter = ('school', 'curriculum')
+    search_fields = ('name', 'school__name')
+
+@admin.register(Stream)
+class StreamAdmin(admin.ModelAdmin):
+    list_display = ('name', 'school', 'grade', 'created_at')
+    list_filter = ('school', 'grade')
+    search_fields = ('name', 'school__name', 'grade__name')
 </file>
 
 <file path="portal/apps.py">
@@ -2259,12 +2369,156 @@ class Migration(migrations.Migration):
 
 </file>
 
+<file path="portal/migrations/0007_school_stream_mode.py">
+# Generated by Django 5.2.13 on 2026-04-20 16:56
+
+from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ('portal', '0006_teacherprofile_class_grade_and_more'),
+    ]
+
+    operations = [
+        migrations.AddField(
+            model_name='school',
+            name='stream_mode',
+            field=models.CharField(choices=[('per_grade', 'Per-grade streams'), ('global', 'Same streams for all grades'), ('none', 'No streams')], default='per_grade', max_length=20),
+        ),
+    ]
+
+</file>
+
+<file path="portal/migrations/0008_add_grade_to_stream.py">
+# Generated by Django 5.2.13 on 2026-04-20 17:10
+
+import django.db.models.deletion
+from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ('portal', '0007_school_stream_mode'),
+    ]
+
+    operations = [
+        migrations.AlterUniqueTogether(
+            name='stream',
+            unique_together=set(),
+        ),
+        migrations.AddField(
+            model_name='stream',
+            name='grade',
+            field=models.ForeignKey(blank=True, help_text='Leave blank for global streams (applies to all grades)', null=True, on_delete=django.db.models.deletion.CASCADE, related_name='streams', to='portal.gradedefinition'),
+        ),
+        migrations.AlterUniqueTogether(
+            name='stream',
+            unique_together={('school', 'name', 'grade')},
+        ),
+    ]
+
+</file>
+
+<file path="portal/migrations/0009_teacherprofile_seniority_order_and_more.py">
+# Generated by Django 5.2.13 on 2026-04-21 16:53
+
+from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ('portal', '0008_add_grade_to_stream'),
+    ]
+
+    operations = [
+        migrations.AddField(
+            model_name='teacherprofile',
+            name='seniority_order',
+            field=models.PositiveSmallIntegerField(default=0, editable=False),
+        ),
+        migrations.AlterField(
+            model_name='student',
+            name='admission_number',
+            field=models.CharField(max_length=50),
+        ),
+        migrations.AlterField(
+            model_name='teacherprofile',
+            name='position',
+            field=models.CharField(choices=[('PRINCIPAL', 'Principal/HOI'), ('DEPUTY_PRINCIPAL', 'Deputy Principal/DHOI'), ('DIRECTOR_OF_STUDIES', 'Director of Studies'), ('SENIOR_TEACHER', 'Senior Teacher'), ('TEACHER', 'Teacher'), ('TEACHING_ASSISTANT', 'Teaching Assistant')], default='TEACHER', max_length=30),
+        ),
+    ]
+
+</file>
+
+<file path="portal/migrations/0010_remove_student_class_name_remove_student_enrolled_at_and_more.py">
+# Generated by Django 5.2.13 on 2026-04-22 08:16
+
+import django.db.models.deletion
+from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ('portal', '0009_teacherprofile_seniority_order_and_more'),
+    ]
+
+    operations = [
+        migrations.RemoveField(
+            model_name='student',
+            name='class_name',
+        ),
+        migrations.RemoveField(
+            model_name='student',
+            name='enrolled_at',
+        ),
+        migrations.RemoveField(
+            model_name='student',
+            name='user',
+        ),
+        migrations.AlterField(
+            model_name='student',
+            name='school',
+            field=models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='portal.school'),
+        ),
+    ]
+
+</file>
+
+<file path="portal/migrations/0011_student_indiscipline_notes.py">
+# Generated by Django 5.2.13 on 2026-04-22 08:59
+
+from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ('portal', '0010_remove_student_class_name_remove_student_enrolled_at_and_more'),
+    ]
+
+    operations = [
+        migrations.AddField(
+            model_name='student',
+            name='indiscipline_notes',
+            field=models.TextField(blank=True, help_text='Record any behavioural issues'),
+        ),
+    ]
+
+</file>
+
 <file path="portal/migrations/__init__.py">
 
 </file>
 
 <file path="portal/models.py">
+import re
 from django.db import models
+from django.db.models import Max
 from django.contrib.auth.models import AbstractUser
 
 
@@ -2303,6 +2557,11 @@ class School(models.Model):
     address = models.TextField(blank=True)
     principal_name = models.CharField(max_length=255, blank=True)
     principal_title = models.CharField(max_length=100, default='Head of Institution')
+    stream_mode = models.CharField(
+        max_length=20,
+        choices=[('per_grade', 'Per-grade streams'), ('global', 'Same streams for all grades'), ('none', 'No streams')],
+        default='per_grade',
+    )
     admin_user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,
@@ -2316,10 +2575,11 @@ class School(models.Model):
 
 class TeacherProfile(models.Model):
     class PositionChoices(models.TextChoices):
-        CLASS_TEACHER = 'CLASS_TEACHER', 'Class Teacher'
+        PRINCIPAL = 'PRINCIPAL', 'Principal/HOI'
+        DEPUTY_PRINCIPAL = 'DEPUTY_PRINCIPAL', 'Deputy Principal/DHOI'
+        DIRECTOR_OF_STUDIES = 'DIRECTOR_OF_STUDIES', 'Director of Studies'
+        SENIOR_TEACHER = 'SENIOR_TEACHER', 'Senior Teacher'
         TEACHER = 'TEACHER', 'Teacher'
-        HEAD_OF_INSTITUTION = 'HEAD_OF_INSTITUTION', 'Head of Institution'
-        PRINCIPAL = 'PRINCIPAL', 'Principal'
         TEACHING_ASSISTANT = 'TEACHING_ASSISTANT', 'Teaching Assistant'
 
     user = models.OneToOneField(
@@ -2356,26 +2616,46 @@ class TeacherProfile(models.Model):
     )
     hired_at = models.DateTimeField(auto_now_add=True)
 
+    # Seniority order for sorting (auto‑set on save)
+    seniority_order = models.PositiveSmallIntegerField(default=0, editable=False)
+
+    def save(self, *args, **kwargs):
+        seniority_map = {
+            'PRINCIPAL': 1,
+            'DEPUTY_PRINCIPAL': 2,
+            'DIRECTOR_OF_STUDIES': 3,
+            'SENIOR_TEACHER': 4,
+            'TEACHER': 5,
+            'TEACHING_ASSISTANT': 6,
+        }
+        self.seniority_order = seniority_map.get(self.position, 99)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} - {self.get_position_display()}"
 
 
+# portal/models.py (relevant parts)
 class Student(models.Model):
-    user = models.OneToOneField(
-        User,
-        on_delete=models.CASCADE,
-        related_name='student_profile',
-        limit_choices_to={'role': User.Role.STUDENT},
-    )
-    school = models.ForeignKey(
-        School,
-        on_delete=models.CASCADE,
-        related_name='students',
-    )
-    admission_number = models.CharField(max_length=50, unique=True)
-    class_name = models.CharField(max_length=100, blank=True)
-    enrolled_at = models.DateTimeField(auto_now_add=True)
+    admission_number = models.CharField(max_length=50)   # per‑school numeric (stored as string)
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    # portal/models.py – add to Student class
+    indiscipline_notes = models.TextField(blank=True, help_text="Record any behavioural issues")
 
+    @staticmethod
+    def generate_admission_number(school):
+        # Find highest numeric admission number for this school
+        max_adm = Student.objects.filter(school=school).aggregate(Max('admission_number'))['admission_number__max']
+        if max_adm is None:
+            return "1001"
+        # Extract numeric part (in case there are letters)
+        digits = re.sub(r'[^0-9]', '', max_adm)
+        return str(int(digits) + 1) if digits else "1001"
+
+    def save(self, *args, **kwargs):
+        if not self.admission_number and self.school_id:
+            self.admission_number = self.generate_admission_number(self.school)
+        super().save(*args, **kwargs)
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} ({self.admission_number})"
 
@@ -2461,16 +2741,39 @@ class Stream(models.Model):
         on_delete=models.CASCADE,
         related_name='streams',
     )
+    grade = models.ForeignKey(
+        GradeDefinition,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='streams',
+        help_text="Leave blank for global streams (applies to all grades)",
+    )
     name = models.CharField(max_length=100, help_text="Stream name (e.g., North, A)")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['name']
-        unique_together = ['school', 'name']
+        unique_together = ['school', 'name', 'grade']
 
     def __str__(self):
+        if self.grade:
+            return f"{self.name} ({self.grade.name})"
         return self.name
+</file>
 
+<file path="portal/templatetags/__init__.py">
+
+</file>
+
+<file path="portal/templatetags/custom_filters.py">
+from django import template
+
+register = template.Library()
+
+@register.filter
+def get_item(dictionary, key):
+    return dictionary.get(key)
 </file>
 
 <file path="portal/tests.py">
@@ -2492,13 +2795,16 @@ import string
 
 from .models import Attendance, Grade, GradeDefinition, School, Stream, Student, TeacherProfile, User
 from .views import (
-    CustomLoginView, CustomLogoutView, dashboard_view, dashboard_section_view,
-    setup_school_modal_view, setup_school_view, setup_teacher_profile_view,
-    add_student_modal_view, add_teacher_modal_view, add_teacher_view,
-    edit_teacher_view, update_teacher_view,
+    CustomLoginView, CustomLogoutView, bulk_upload_modal_view, dashboard_view, dashboard_section_view, get_streams_for_grade,
+    setup_school_modal_view, setup_school_view,
+    add_student_modal_view, add_student_view, add_teacher_modal_view, add_teacher_view,
+    edit_teacher_view, update_student, update_student, update_teacher_view,
     grade_cell_view, grade_edit_view, update_grade,
     manage_grades_modal_view, add_grade_definition_view, delete_grade_definition_view,
     add_stream_view, delete_stream_view, get_streams_by_grade,
+    grade_streams_modal, add_grade_stream, remove_grade_stream, update_stream_mode,
+    sync_streams_to_all_grades, download_student_template, bulk_upload_students,
+    grade_count_fragment, configure_school_structure, view_students_modal,
 )
 
 
@@ -2558,14 +2864,14 @@ def dashboard_view(request):
         class_counts = Counter(s.class_name for s in students if s.class_name)
         grade_breakdown = [{'grade': grade, 'count': count} for grade, count in class_counts.items()]
         context['grade_breakdown'] = grade_breakdown
-        # Count grades from GradeDefinition model
-        context['grades_defined'] = list(GradeDefinition.objects.filter(school=school))
-        context['streams_defined'] = list(Stream.objects.filter(school=school))
+        # Count grades from GradeDefinition model (as integer for template display)
+        context['grades_defined'] = GradeDefinition.objects.filter(school=school).count()
+        context['streams_defined'] = Stream.objects.filter(school=school).count()
         context['assessment_types'] = 3  # Default assessment types (Formative, Summative, Mock)
     else:
         context['grade_breakdown'] = []
-        context['grades_defined'] = []
-        context['streams_defined'] = []
+        context['grades_defined'] = 0
+        context['streams_defined'] = 0
         context['assessment_types'] = 0
 
     if user.role == user.Role.TEACHER:
@@ -2587,7 +2893,8 @@ def _build_overview_context(user, school):
         'show_modal': False,
         'student_count': Student.objects.filter(school=school).count() if school else 0,
         'teacher_count': TeacherProfile.objects.filter(school=school).count() if school else 0,
-        'grade_count': Grade.objects.filter(school=school).count() if school else 0,
+        'grade_count': GradeDefinition.objects.filter(school=school).count() if school else 0,
+        'stream_count': Stream.objects.filter(school=school).count() if school else 0,
     }
 
 
@@ -2612,15 +2919,16 @@ def dashboard_section_view(request, section):
         ctx.update({
             'student_count': Student.objects.filter(school=school).count(),
             'teacher_count': TeacherProfile.objects.filter(school=school).count(),
-            'grade_count': Grade.objects.filter(school=school).count(),
+            'grade_count': GradeDefinition.objects.filter(school=school).count(),
+            'stream_count': Stream.objects.filter(school=school).count(),
         })
         # Add grade breakdown for the partial as well
         students = Student.objects.filter(school=school)
         class_counts = Counter(s.class_name for s in students if s.class_name)
         ctx['grade_breakdown'] = [{'grade': g, 'count': c} for g, c in class_counts.items()]
-        ctx['grades_defined'] = len(ctx['grade_breakdown'])
-        ctx['streams_defined'] = 0
-        ctx['assessment_types'] = 0
+        ctx['grades_defined'] = GradeDefinition.objects.filter(school=school).count()
+        ctx['streams_defined'] = Stream.objects.filter(school=school).count()
+        ctx['assessment_types'] = 3
         return render(request, 'portal/partials/overview.html', ctx)
 
     if section == 'students':
@@ -2837,54 +3145,6 @@ def add_teacher_modal_view(request):
         'form_data': {},
     })
 
-
-@login_required(login_url='portal:login')
-@require_http_methods(['POST'])
-def add_teacher_view(request):
-    user = request.user
-    school = _get_user_school(user)
-    if not school:
-        return redirect('portal:dashboard')
-
-    form_data = {
-        'username': request.POST.get('username', '').strip(),
-        'email': request.POST.get('email', '').strip(),
-        'first_name': request.POST.get('first_name', '').strip(),
-        'last_name': request.POST.get('last_name', '').strip(),
-        'subject': request.POST.get('subject', '').strip(),
-    }
-    errors = []
-    if not form_data['username']:
-        errors.append('Username is required.')
-    if not form_data['email']:
-        errors.append('Email is required.')
-    if not form_data['subject']:
-        errors.append('Subject is required.')
-    if form_data['username'] and User.objects.filter(username=form_data['username']).exists():
-        errors.append('That username is already taken.')
-
-    if errors:
-        return render(request, 'portal/partials/add_teacher_modal.html', {
-            'school': school,
-            'errors': errors,
-            'form_data': form_data,
-        })
-
-    teacher_user = User.objects.create_user(
-        username=form_data['username'],
-        email=form_data['email'],
-        first_name=form_data['first_name'],
-        last_name=form_data['last_name'],
-        role=User.Role.TEACHER,
-        school=school,
-    )
-    TeacherProfile.objects.create(
-        user=teacher_user,
-        school=school,
-        subject=form_data['subject'],
-    )
-
-    return render(request, 'portal/partials/add_teacher_success.html')
 
 
 # ── School Editing (Admin) ────────────────────────────────────────────────────
@@ -3067,10 +3327,13 @@ urlpatterns = [
     # Onboarding
     path('setup/school/modal/', setup_school_modal_view, name='setup_school_modal'),
     path('setup/school/', setup_school_view, name='setup_school'),
-    path('setup/teacher/profile/', setup_teacher_profile_view, name='setup_teacher_profile'),
+  
     
     # Students
     path('students/add/modal/', add_student_modal_view, name='add_student_modal'),
+    path('students/add/', add_student_view, name='add_student'),
+    path('students/bulk-upload/', bulk_upload_students, name='bulk_upload_students'),
+    path('students/download-template/', download_student_template, name='download_student_template'),
     
     # Teachers
     path('teachers/add/modal/', add_teacher_modal_view, name='add_teacher_modal'),
@@ -3091,24 +3354,46 @@ urlpatterns = [
     path('dashboard/manage-grades/modal/', manage_grades_modal_view, name='manage_grades_modal'),
     path('dashboard/manage-grades/add/', add_grade_definition_view, name='add_grade_definition'),
     path('dashboard/manage-grades/<int:grade_id>/delete/', delete_grade_definition_view, name='delete_grade_definition'),
+    path('dashboard/grade-count/', grade_count_fragment, name='grade_count_fragment'),
     path('dashboard/manage-streams/add/', add_stream_view, name='add_stream'),
     path('dashboard/manage-streams/<int:stream_id>/delete/', delete_stream_view, name='delete_stream'),
+    # Grade Stream Management
+    path('grades/<int:grade_id>/streams/modal/', grade_streams_modal, name='grade_streams_modal'),
+    path('grades/<int:grade_id>/streams/add/', add_grade_stream, name='add_grade_stream'),
+    path('grades/<int:grade_id>/streams/<int:stream_id>/remove/', remove_grade_stream, name='remove_grade_stream'),
+    path('school/stream-mode/update/', update_stream_mode, name='update_stream_mode'),
+    path('school/streams/sync/', sync_streams_to_all_grades, name='sync_streams_to_all_grades'),
+    # School Structure Configuration
+    path('api/grade-streams/', get_streams_for_grade, name='get_streams_for_grade'),
+    path('students/bulk-upload-modal/', bulk_upload_modal_view, name='bulk_upload_modal'),
+    path('students/view-modal/', view_students_modal, name='view_students_modal'),
+    path('students/<int:student_id>/edit/', update_student, name='edit_student'),
+    path('students/<int:student_id>/update/', update_student, name='update_student'),
+   
+    path('school/configure-structure/', configure_school_structure, name='configure_school_structure'),
 ]
-
 </file>
 
 <file path="portal/views.py">
+from multiprocessing import context
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.views.decorators.http import require_http_methods
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
+from collections import Counter
+from django.db import transaction
 import random
 import re
 import string
+import csv
+import io
+import json
 
 from .models import Attendance, Grade, GradeDefinition, School, Stream, Student, TeacherProfile, User
+from django.contrib.auth.models import Group
 
 
 # ── Auth Views ────────────────────────────────────────────────────────────────
@@ -3165,6 +3450,14 @@ def dashboard_view(request):
             'school': None,
             'show_modal': False,
             'modal_content': None,
+            'student_count': 0,
+            'teacher_count': 0,
+            'grade_count': 0,
+            'stream_count': 0,
+            'grade_breakdown': [],
+            'grades_defined': 0,
+            'streams_defined': 0,
+            'assessment_types': 0,
         })
 
     # Onboarding: has school but admin has no teacher profile
@@ -3174,9 +3467,27 @@ def dashboard_view(request):
             'school': school,
             'show_modal': True,
             'modal_content': 'teacher_profile',
+            'student_count': 0,
+            'teacher_count': 0,
+            'grade_count': 0,
+            'stream_count': 0,
+            'grade_breakdown': [],
+            'grades_defined': 0,
+            'streams_defined': 0,
+            'assessment_types': 0,
         })
 
     context = _build_overview_context(user, school)
+
+    # Add grade breakdown for dashboard
+    students = Student.objects.filter(school=school)
+    class_counts = Counter(s.class_name for s in students if s.class_name)
+    grade_breakdown = [{'grade': grade, 'count': count} for grade, count in class_counts.items()]
+    context['grade_breakdown'] = grade_breakdown
+    # Count grades from GradeDefinition model (as integer for template display)
+    context['grades_defined'] = GradeDefinition.objects.filter(school=school).count()
+    context['streams_defined'] = Stream.objects.filter(school=school).count()
+    context['assessment_types'] = 3  # Default assessment types (Formative, Summative, Mock)
 
     if user.role == user.Role.TEACHER:
         return render(request, 'portal/dashboards/dashboard_admin.html', context)
@@ -3184,6 +3495,12 @@ def dashboard_view(request):
         return render(request, 'portal/dashboards/dashboard_admin.html', context)
     if user.role == user.Role.PARENT:
         return render(request, 'portal/dashboards/dashboard_admin.html', context)
+    
+
+    # Admin (default)
+    teacher_count = TeacherProfile.objects.filter(school=school).count() if school else 0
+    show_first_teacher_modal = (teacher_count == 0 and user.role == user.Role.ADMIN and school is not None)
+    context['show_first_teacher_modal'] = show_first_teacher_modal
 
     # Admin (default)
     return render(request, 'portal/dashboards/dashboard_admin.html', context)
@@ -3197,7 +3514,8 @@ def _build_overview_context(user, school):
         'show_modal': False,
         'student_count': Student.objects.filter(school=school).count() if school else 0,
         'teacher_count': TeacherProfile.objects.filter(school=school).count() if school else 0,
-        'grade_count': Grade.objects.filter(school=school).count() if school else 0,
+        'grade_count': GradeDefinition.objects.filter(school=school).count() if school else 0,
+        'stream_count': Stream.objects.filter(school=school).count() if school else 0,
     }
 
 
@@ -3222,7 +3540,8 @@ def dashboard_section_view(request, section):
         ctx.update({
             'student_count': Student.objects.filter(school=school).count(),
             'teacher_count': TeacherProfile.objects.filter(school=school).count(),
-            'grade_count': Grade.objects.filter(school=school).count(),
+            'grade_count': GradeDefinition.objects.filter(school=school).count(),
+            'stream_count': Stream.objects.filter(school=school).count(),
         })
         return render(request, 'portal/partials/overview.html', ctx)
 
@@ -3231,7 +3550,7 @@ def dashboard_section_view(request, section):
         return render(request, 'portal/partials/students.html', ctx)
 
     if section == 'teachers':
-        ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('-hired_at')
+        ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('seniority_order', 'user__first_name')
         return render(request, 'portal/partials/teachers.html', ctx)
 
     if section == 'grades':
@@ -3250,7 +3569,8 @@ def dashboard_section_view(request, section):
     ctx.update({
         'student_count': Student.objects.filter(school=school).count(),
         'teacher_count': TeacherProfile.objects.filter(school=school).count(),
-        'grade_count': Grade.objects.filter(school=school).count(),
+        'grade_count': GradeDefinition.objects.filter(school=school).count(),
+        'stream_count': Stream.objects.filter(school=school).count(),
     })
     return render(request, 'portal/partials/overview.html', ctx)
 
@@ -3315,68 +3635,11 @@ def setup_school_view(request):
     user.school = school
     user.save()
 
-    return render(request, 'portal/partials/teacher_profile_modal.html', {
-        'user': user,
-        'school': school,
-        'errors': [],
-        'form_data': {},
-    })
+   # In portal/views.py – inside setup_school_view, after saving school and user
+    return redirect('portal:dashboard?first_teacher=1')
 
 
 # ── Onboarding: Teacher Profile ───────────────────────────────────────────────
-@login_required(login_url='portal:login')
-@require_http_methods(['POST'])
-def setup_teacher_profile_view(request):
-    user = request.user
-    school = _get_user_school(user)
-
-    if not school or hasattr(user, 'teacher_profile'):
-        return redirect('portal:dashboard')
-
-    form_data = {
-        'first_name': request.POST.get('first_name', '').strip(),
-        'last_name': request.POST.get('last_name', '').strip(),
-        'username': request.POST.get('username', '').strip(),
-        'password': request.POST.get('password', '').strip(),
-        'subject': request.POST.get('subject', '').strip(),
-        'tsc_number': request.POST.get('tsc_number', '').strip(),
-    }
-    errors = []
-    if not form_data['first_name']:
-        errors.append('First name is required.')
-    if not form_data['last_name']:
-        errors.append('Last name is required.')
-    if form_data['username']:
-        # Check if username is already taken (excluding current user)
-        if User.objects.filter(username=form_data['username']).exclude(id=user.id).exists():
-            errors.append('This username is already taken.')
-
-    if errors:
-        return render(request, 'portal/partials/teacher_profile_modal.html', {
-            'user': user,
-            'school': school,
-            'errors': errors,
-            'form_data': form_data,
-        })
-
-    # Update user details
-    user.first_name = form_data['first_name']
-    user.last_name = form_data['last_name']
-    if form_data['username']:
-        user.username = form_data['username']
-    if form_data['password']:
-        user.set_password(form_data['password'])
-    user.save()
-
-    # Create teacher profile
-    TeacherProfile.objects.create(
-        user=user,
-        school=school,
-        subject=form_data['subject'],
-        tsc_number=form_data['tsc_number'],
-    )
-
-    return render(request, 'portal/partials/dashboard_redirect.html')
 
 # ── Students: Add Modal ───────────────────────────────────────────────────────
 
@@ -3397,6 +3660,245 @@ def add_student_modal_view(request):
         'form_data': {},
     })
 
+@login_required
+def add_student_view(request):
+    if request.method == 'POST':
+        school = request.user.school
+        name = request.POST.get('name')
+        grade_id = request.POST.get('grade')
+        stream_id = request.POST.get('stream')
+        adm_no = request.POST.get('admission_number', '').strip()
+
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        stream = get_object_or_404(Stream, id=stream_id, school=school) if stream_id else None
+
+        with transaction.atomic():
+            # Student will auto‑generate admission number if adm_no is blank
+            student = Student(
+                name=name,
+                school=school,
+                class_name=grade.name,          # store grade name for quick display
+                admission_number=adm_no or None
+            )
+            student.save()   # ← auto‑generates admission number if needed
+
+            # Create associated User (role = STUDENT)
+            username = f"{student.admission_number}_{school.id}"
+            if User.objects.filter(username=username).exists():
+                username = f"{username}_{student.id}"
+            user_account = User.objects.create_user(
+                username=username,
+                password="student123",   # default password
+                first_name=name.split()[0],
+                last_name=' '.join(name.split()[1:]) if len(name.split()) > 1 else '',
+                role=User.Role.STUDENT,
+                school=school
+            )
+            student.user = user_account
+            student.save()
+
+        messages.success(request, f"Student {name} added. Admission No: {student.admission_number}")
+        return redirect('portal:dashboard')
+
+    # GET: render form (modal)
+    grades = GradeDefinition.objects.filter(school=request.user.school)
+    streams = Stream.objects.filter(school=request.user.school)
+    return render(request, 'portal/partials/add_student_modal.html', {
+        'grades': grades,
+        'streams': streams,
+        'school': request.user.school
+    })
+@login_required
+def download_student_template(request):
+    """Download CSV template for bulk student upload."""
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="student_upload_template.csv"'
+
+    writer = csv.writer(response)
+    writer.writerow(['name', 'admission_number', 'gender', 'grade_name', 'stream_name'])
+    # Example row
+    writer.writerow(['John Doe', '', 'Male', 'Form 1', 'North'])
+    
+    return response
+
+@login_required
+def bulk_upload_students(request):
+    """Process bulk student upload from CSV file with grade‑stream validation."""
+    if not hasattr(request.user, 'school') or request.user.school is None:
+        messages.error(request, "No school associated with this account.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    if request.method == 'POST':
+        file = request.FILES.get('csv_file')
+        if not file:
+            messages.error(request, "No file uploaded.")
+            return redirect('portal:dashboard')
+
+        errors = []
+        success_count = 0
+        try:
+            decoded = file.read().decode('utf-8')
+            io_string = io.StringIO(decoded)
+            reader = csv.DictReader(io_string)
+
+            # Pre‑fetch grades and streams
+            grades = {g.name.lower(): g for g in GradeDefinition.objects.filter(school=school)}
+            streams_map = {}
+            for s in Stream.objects.filter(school=school).select_related('grade'):
+                key = f"{s.grade.id}|{s.name.lower()}" if s.grade else f"None|{s.name.lower()}"
+                streams_map[key] = s
+
+            with transaction.atomic():
+                for row_num, row in enumerate(reader, start=2):
+                    name = row.get('name', '').strip()
+                    if not name:
+                        errors.append(f"Row {row_num}: Name is required. Skipped.")
+                        continue
+
+                    adm_no = row.get('admission_number', '').strip()
+                    gender = row.get('gender', 'Male').strip()
+                    grade_name = row.get('grade_name', '').strip().lower()
+                    stream_name = row.get('stream_name', '').strip().lower()
+
+                    # Validate grade
+                    grade = grades.get(grade_name)
+                    if not grade:
+                        errors.append(f"Row {row_num}: Grade '{grade_name}' not found. Skipped.")
+                        continue
+
+                    # Handle stream
+                    stream = None
+                    if stream_name:
+                        key = f"{grade.id}|{stream_name}"
+                        stream = streams_map.get(key)
+                        if not stream:
+                            errors.append(f"Row {row_num}: Stream '{stream_name}' does not exist for grade '{grade.name}'. Skipped.")
+                            continue
+                    else:
+                        # If grade has streams but CSV didn't provide one, reject
+                        if grade.streams.exists():
+                            errors.append(f"Row {row_num}: Grade '{grade.name}' requires a stream, but none provided. Skipped.")
+                            continue
+
+                    # Create student (admission number auto‑generated if empty)
+                    student = Student(
+                        name=name,
+                        gender=gender,
+                        class_name=grade.name,
+                        stream=stream,
+                        school=school,
+                        admission_number=adm_no or None
+                    )
+                    student.save()  # auto‑generates admission number
+
+                    # Create associated User (role = STUDENT)
+                    username = f"{student.admission_number}_{school.id}"
+                    if User.objects.filter(username=username).exists():
+                        username = f"{username}_{student.id}"
+                    user_account = User.objects.create_user(
+                        username=username,
+                        password="student123",
+                        first_name=name.split()[0],
+                        last_name=' '.join(name.split()[1:]) if len(name.split()) > 1 else '',
+                        role=User.Role.STUDENT,
+                        school=school
+                    )
+                    student.user = user_account
+                    student.save()
+                    success_count += 1
+
+            if errors:
+                messages.error(request, f"Completed with errors: {len(errors)} issues. {success_count} students added.")
+                # Optionally store errors in session to display in modal
+            else:
+                messages.success(request, f"Bulk upload complete: {success_count} students added.")
+
+        except Exception as e:
+            messages.error(request, f"File processing error: {str(e)}")
+
+        return redirect('portal:dashboard')
+
+    return redirect('portal:dashboard')
+from django.db.models import Q
+
+@login_required
+def view_students_modal(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    streams = Stream.objects.filter(school=school)
+
+    selected_grade = request.GET.get('grade', '')
+    selected_stream = request.GET.get('stream', '')
+    search = request.GET.get('search', '')
+
+    students = Student.objects.filter(school=school).select_related('user', 'stream')
+    if selected_grade:
+        students = students.filter(class_name=selected_grade)
+    if selected_stream:
+        students = students.filter(stream_id=selected_stream)
+    if search:
+        students = students.filter(
+            Q(user__first_name__icontains=search) |
+            Q(user__last_name__icontains=search) |
+            Q(admission_number__icontains=search)
+        )
+
+    return render(request, 'portal/partials/view_students_modal.html', {
+        'students': students,
+        'grades': grades,
+        'streams': streams,
+        'selected_grade': selected_grade,
+        'selected_stream': selected_stream,
+        'search': search,
+    })
+@login_required
+def update_student(request, student_id):
+    student = get_object_or_404(Student, id=student_id, school=request.user.school)
+    if request.method == 'POST':
+        # Update user fields
+        student.user.first_name = request.POST.get('first_name', student.user.first_name)
+        student.user.last_name = request.POST.get('last_name', student.user.last_name)
+        student.user.save()
+        # Update student fields
+        student.admission_number = request.POST.get('admission_number', student.admission_number)
+        student.class_name = request.POST.get('class_name', student.class_name)
+        student.indiscipline_notes = request.POST.get('indiscipline_notes', '')
+        # If stream is provided, assign it
+        stream_id = request.POST.get('stream')
+        if stream_id:
+            student.stream = get_object_or_404(Stream, id=stream_id, school=request.user.school)
+        else:
+            student.stream = None
+        student.save()
+        return render(request, 'portal/partials/student_row.html', {'student': student})
+    # GET – render edit form
+    return render(request, 'portal/partials/edit_student_row.html', {'student': student})
+
+
+@login_required
+def get_streams_for_grade(request):
+    """HTMX endpoint – returns a <select> element with streams for the given grade."""
+    grade_id = request.GET.get('grade')
+    if not grade_id:
+        html = '<option value="">Select a grade first</option>'
+        return HttpResponse(html)
+
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
+    streams = grade.streams.all()
+    options = ['<option value="">No Stream</option>']
+    for s in streams:
+        options.append(f'<option value="{s.id}">{s.name}</option>')
+    if not streams:
+        options = ['<option value="" selected>No streams available for this grade</option>']
+    return HttpResponse('\n'.join(options))
+
+
+
+@login_required
+def bulk_upload_modal_view(request):
+    """Render the bulk upload modal (HTMX)."""
+    return render(request, 'portal/partials/bulk_upload_modal.html')
 
 # ── Grades: Inline Editing ────────────────────────────────────────────────────
 
@@ -3446,123 +3948,80 @@ def add_teacher_modal_view(request):
         'form_data': {},
         'grades': GradeDefinition.objects.filter(school=school),
     })
-
-
-@login_required(login_url='portal:login')
+@login_required
 @require_http_methods(['POST'])
 def add_teacher_view(request):
-    user = request.user
-    school = _get_user_school(user)
+    school = _get_user_school(request.user)
     if not school:
         return redirect('portal:dashboard')
 
     first_name = request.POST.get('first_name', '').strip()
     last_name = request.POST.get('last_name', '').strip()
-    username = request.POST.get('username', '').strip()
     email = request.POST.get('email', '').strip()
-    password = request.POST.get('password', '').strip()
-    tsc_number = request.POST.get('tsc_number', '').strip()
-    role = request.POST.get('role', 'teacher').strip().lower()
     position = request.POST.get('position', 'TEACHER').strip()
-    class_grade_id = request.POST.get('class_grade', '').strip()
-    class_stream_id = request.POST.get('class_stream', '').strip()
-    
+    site_role = request.POST.get('site_role', 'teacher').strip().lower()
+    provided_password = request.POST.get('password', '').strip()
+    subject = request.POST.get('subject', '').strip()  # optional, keep for future
+
     errors = []
-    
-    # Validate required fields
     if not first_name:
         errors.append('First name is required.')
     if not last_name:
         errors.append('Last name is required.')
-    # Email is now optional
-    
-    # Validate Class Teacher requirements
-    if position == 'CLASS_TEACHER':
-        if not class_grade_id:
-            errors.append('Grade is required for Class Teacher.')
-        if not class_stream_id:
-            errors.append('Stream is required for Class Teacher.')
-    
-    # Auto-generate username if not provided
-    if not username and first_name:
-        base_username = re.sub(r'[^a-z0-9]', '', first_name.lower())
-        school_part = re.sub(r'[^a-z0-9]', '', school.code.lower()) if school.code else 'school'
-        username = f"{base_username}@{school_part}.internal"
-    elif not username:
-        errors.append('Username is required (or provide first name to auto-generate).')
-    
-    # Check for duplicate username
-    if username and User.objects.filter(username=username).exists():
-        errors.append('That username is already taken.')
-    
-    # Auto-generate password if not provided
-    if not password and first_name:
-        random_digits = random.randint(100, 999)
-        password = first_name.capitalize() + str(random_digits)
-    elif not password:
-        errors.append('Password is required (or provide first name to auto-generate).')
-    
+    if not position:
+        errors.append('Position is required.')
+
+    # Username = first name (lowercase, no spaces)
+    username = first_name.lower().replace(' ', '')
+    # Ensure uniqueness
+    original_username = username
+    counter = 1
+    while User.objects.filter(username=username).exists():
+        username = f"{original_username}_{counter}"
+        counter += 1
+
+    # Password: use provided or auto‑generate
+    if not provided_password:
+        provided_password = f"{first_name.lower()}@{school.code.lower()}"
+    password = provided_password
+
     if errors:
         return render(request, 'portal/partials/add_teacher_modal.html', {
             'school': school,
             'errors': errors,
-            'form_data': {
-                'first_name': first_name,
-                'last_name': last_name,
-                'username': username,
-                'email': email,
-                'tsc_number': tsc_number,
-                'position': position,
-                'class_grade': class_grade_id,
-                'class_stream': class_stream_id,
-            },
+            'form_data': request.POST,
             'grades': GradeDefinition.objects.filter(school=school),
         })
 
-    # Determine user role
-    user_role = User.Role.TEACHER
-    if role == 'admin':
-        user_role = User.Role.ADMIN
+    # Determine Django user role
+    user_role = User.Role.ADMIN if site_role == 'admin' else User.Role.TEACHER
 
-    # Create the user
+    # Create the user (email optional)
     teacher_user = User.objects.create_user(
         username=username,
-        email=email,
+        email=email if email else '',  # allow blank
         first_name=first_name,
         last_name=last_name,
         role=user_role,
         school=school,
-        password=password,  # create_user handles hashing
+        password=password,
     )
-    
-    # Create teacher profile with position
-    teacher_profile = TeacherProfile.objects.create(
+
+    # Create teacher profile
+    TeacherProfile.objects.create(
         user=teacher_user,
         school=school,
-        tsc_number=tsc_number,
         position=position,
+        subject=subject,  # optional
     )
-    
-    # Set class assignment if Class Teacher
-    if position == 'CLASS_TEACHER' and class_grade_id and class_stream_id:
-        try:
-            grade = GradeDefinition.objects.get(id=class_grade_id, school=school)
-            stream = Stream.objects.get(id=class_stream_id, grade=grade)
-            teacher_profile.class_grade = grade
-            teacher_profile.class_stream = stream
-            teacher_profile.save()
-        except (GradeDefinition.DoesNotExist, Stream.DoesNotExist):
-            pass  # Handle gracefully if grade/stream not found
 
-    # Return success template with credentials
+    # Return success with credentials
     return render(request, 'portal/partials/add_teacher_success.html', {
         'school_code': school.code,
         'username': username,
         'password': password,
-        'email': email,
+        'email': email if email else '—',
     })
-
-
 # ── Helper ────────────────────────────────────────────────────────────────────
 
 def _get_user_school(user):
@@ -3596,23 +4055,29 @@ def manage_grades_modal_view(request):
 
 
 @login_required(login_url='portal:login')
+@require_http_methods(['GET'])
+def grade_count_fragment(request):
+    """GET: Return the count of GradeDefinitions for the user's school as plain text."""
+    school = _get_user_school(request.user)
+    count = GradeDefinition.objects.filter(school=school).count() if school else 0
+    return HttpResponse(str(count))
+
+
+@login_required(login_url='portal:login')
 @require_http_methods(['POST'])
 def add_grade_definition_view(request):
-    """POST: Add a new grade definition."""
+    """POST: Add a new grade definition (no streams created)."""
     school = _get_user_school(request.user)
     if not school:
         return redirect('portal:dashboard')
     
     name = request.POST.get('name', '').strip()
     curriculum = request.POST.get('curriculum', 'CBC').strip()
-    stream_scope = request.POST.get('stream_scope', 'all').strip()
-    stream_names = request.POST.getlist('streams')
     
     if not name:
         messages.error(request, 'Grade name is required.')
         return manage_grades_modal_view(request)
     
-    # Check for duplicates
     if GradeDefinition.objects.filter(school=school, name=name).exists():
         messages.error(request, f'Grade "{name}" already exists.')
         return manage_grades_modal_view(request)
@@ -3623,40 +4088,13 @@ def add_grade_definition_view(request):
         curriculum=curriculum,
     )
     
-    # Handle stream assignment based on scope
-    if stream_scope == 'none':
-        # No streams for this school/grade
-        pass
-    elif stream_scope == 'all':
-        # Create default streams for all grades including this one
-        if stream_names:
-            for stream_name in stream_names:
-                stream_name = stream_name.strip()
-                if stream_name and not Stream.objects.filter(school=school, name=stream_name).exists():
-                    Stream.objects.create(school=school, name=stream_name, grade=grade)
-        else:
-            # Default to East and West if no streams selected
-            for default_stream in ['East', 'West']:
-                if not Stream.objects.filter(school=school, name=default_stream, grade=grade).exists():
-                    Stream.objects.create(school=school, name=default_stream, grade=grade)
-    elif stream_scope == 'specific':
-        # Create streams only for this specific grade
-        if stream_names:
-            for stream_name in stream_names:
-                stream_name = stream_name.strip()
-                if stream_name and not Stream.objects.filter(school=school, name=stream_name, grade=grade).exists():
-                    Stream.objects.create(school=school, name=stream_name, grade=grade)
-    
-    # Return updated grades list fragment with trigger to refresh dashboard
+    # Return updated grades list fragment
     response = render(request, 'portal/partials/manage_grades_list.html', {
         'grades': GradeDefinition.objects.filter(school=school),
         'item_type': 'grade',
     })
-    # Trigger HTMX event to refresh dashboard data
     response['HX-Trigger'] = 'gradesUpdated'
     return response
-
-
 @login_required(login_url='portal:login')
 @require_http_methods(['POST'])
 def delete_grade_definition_view(request, grade_id):
@@ -3670,10 +4108,12 @@ def delete_grade_definition_view(request, grade_id):
     
     # Return updated grades list fragment
     grades = GradeDefinition.objects.filter(school=school)
-    return render(request, 'portal/partials/manage_grades_list.html', {
+    response = render(request, 'portal/partials/manage_grades_list.html', {
         'grades': grades,
         'item_type': 'grade',
     })
+    response['HX-Trigger'] = 'gradesUpdated'
+    return response
 
 
 @login_required(login_url='portal:login')
@@ -3717,88 +4157,274 @@ def delete_stream_view(request, stream_id):
     
     # Return updated streams list fragment
     streams = Stream.objects.filter(school=school)
-    return render(request, 'portal/partials/manage_streams_list.html', {
+    response = render(request, 'portal/partials/manage_streams_list.html', {
         'streams': streams,
     })
+    response['HX-Trigger'] = 'gradesUpdated'
+    return response
 
 # ── Teachers: Edit ─────────────────────────────────────────────────────────────
 
-@login_required(login_url='portal:login')
+@login_required
 def edit_teacher_view(request, teacher_id):
-    """GET: Render the edit teacher modal."""
     school = _get_user_school(request.user)
-    if not school:
-        return redirect('portal:dashboard')
-    
     teacher = get_object_or_404(TeacherProfile.objects.select_related('user'), id=teacher_id, school=school)
-    
     return render(request, 'portal/partials/edit_teacher_modal.html', {
         'teacher': teacher,
         'errors': [],
         'form_data': {},
     })
 
-
-@login_required(login_url='portal:login')
+@login_required
 @require_http_methods(['POST'])
 def update_teacher_view(request, teacher_id):
-    """POST: Update teacher details."""
     school = _get_user_school(request.user)
-    if not school:
-        return redirect('portal:dashboard')
-    
     teacher = get_object_or_404(TeacherProfile.objects.select_related('user'), id=teacher_id, school=school)
-    
+
     first_name = request.POST.get('first_name', '').strip()
     last_name = request.POST.get('last_name', '').strip()
     email = request.POST.get('email', '').strip()
-    password = request.POST.get('password', '').strip()
-    subject = request.POST.get('subject', '').strip()
-    tsc_number = request.POST.get('tsc_number', '').strip()
-    position = request.POST.get('position', 'TEACHER').strip()
-    
+    position = request.POST.get('position', teacher.position).strip()
+    site_role = request.POST.get('site_role', 'teacher').strip().lower()
+    new_password = request.POST.get('password', '').strip()
+    if new_password:
+        teacher.user.set_password(new_password)
+        teacher.user.save()
+
     errors = []
-    
     if not first_name:
         errors.append('First name is required.')
     if not last_name:
         errors.append('Last name is required.')
-    # Email is now optional
-    
+
     if errors:
         return render(request, 'portal/partials/edit_teacher_modal.html', {
             'teacher': teacher,
             'errors': errors,
-            'form_data': {
-                'first_name': first_name,
-                'last_name': last_name,
-                'email': email,
-                'subject': subject,
-                'tsc_number': tsc_number,
-                'position': position,
-            },
+            'form_data': request.POST,
         })
-    
-    # Update user details
+
+    # Update user
     teacher.user.first_name = first_name
     teacher.user.last_name = last_name
     teacher.user.email = email
-    if password:
-        teacher.user.set_password(password)
+    if site_role == 'admin':
+        teacher.user.role = User.Role.ADMIN
+    else:
+        teacher.user.role = User.Role.TEACHER
     teacher.user.save()
-    
+
     # Update teacher profile
-    teacher.subject = subject
-    teacher.tsc_number = tsc_number
     teacher.position = position
     teacher.save()
-    
-    # Return success message and reload teachers list
+
     messages.success(request, f'{teacher.user.get_full_name()} updated successfully!')
+    # Reload the teachers list partial
     ctx = {'school': school, 'user': request.user}
-    ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('-hired_at')
+    ctx['teachers'] = TeacherProfile.objects.filter(school=school).select_related('user').order_by('seniority_order', 'user__first_name')
     return render(request, 'portal/partials/teachers.html', ctx)
 
+# ── Grade Stream Management ────────────────────────────────────────────────────
+
+@login_required(login_url='portal:login')
+def grade_streams_modal(request, grade_id):
+    """GET – modal to manage streams for a specific grade."""
+    school = _get_user_school(request.user)
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+    streams = grade.streams.all()
+    return render(request, 'portal/partials/grade_streams_modal.html', {
+        'grade': grade,
+        'streams': streams,
+    })
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def add_grade_stream(request, grade_id):
+    """POST – add a stream to a specific grade."""
+    school = _get_user_school(request.user)
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+    name = request.POST.get('name', '').strip()
+    if name:
+        # Check for duplicate within this grade
+        if not Stream.objects.filter(school=school, grade=grade, name=name).exists():
+            Stream.objects.create(school=school, grade=grade, name=name)
+    return render(request, 'portal/partials/grade_streams_list.html', {
+        'grade': grade,
+        'streams': grade.streams.all(),
+    })
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def remove_grade_stream(request, grade_id, stream_id):
+    """POST – remove a stream from a specific grade."""
+    school = _get_user_school(request.user)
+    stream = get_object_or_404(Stream, id=stream_id, school=school, grade_id=grade_id)
+    stream.delete()
+    grade = GradeDefinition.objects.get(id=grade_id)
+    return render(request, 'portal/partials/grade_streams_list.html', {
+        'grade': grade,
+        'streams': grade.streams.all(),
+    })
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def sync_streams_to_all_grades(request):
+    """POST – sync global streams to all grades (when switching to 'global' mode)."""
+    school = _get_user_school(request.user)
+    if not school:
+        return redirect('portal:dashboard')
+    
+    # Get all global streams (grade=None)
+    global_streams = Stream.objects.filter(school=school, grade=None)
+    if not global_streams.exists():
+        # Create default global streams if none exist
+        default_names = ['East', 'West']
+        for name in default_names:
+            Stream.objects.get_or_create(school=school, grade=None, name=name)
+        global_streams = Stream.objects.filter(school=school, grade=None)
+    
+    # Get all grades for this school
+    grades = GradeDefinition.objects.filter(school=school)
+    
+    # For each grade, ensure it has the same streams as global
+    for grade in grades:
+        global_stream_names = set(global_streams.values_list('name', flat=True))
+        grade_stream_names = set(grade.streams.values_list('name', flat=True))
+        
+        # Add missing streams to this grade
+        for name in global_stream_names - grade_stream_names:
+            Stream.objects.create(school=school, grade=grade, name=name)
+        
+        # Remove extra streams from this grade
+        for name in grade_stream_names - global_stream_names:
+            grade.streams.filter(name=name).delete()
+    
+    return redirect('portal:manage_grades_modal')
+
+@login_required(login_url='portal:login')
+@require_http_methods(['POST'])
+def update_stream_mode(request):
+    """POST – update school stream mode."""
+    school = _get_user_school(request.user)
+    mode = request.POST.get('mode')
+    if mode in ['per_grade', 'global', 'none']:
+        school.stream_mode = mode
+        school.save()
+        if mode == 'none':
+            # Delete all streams for this school
+            Stream.objects.filter(school=school).delete()
+        elif mode == 'global':
+            # Ensure global streams exist (grade=None), then sync to all grades
+            default_streams = ['East', 'West']
+            for name in default_streams:
+                Stream.objects.get_or_create(school=school, grade=None, name=name)
+            # Sync global streams to all grades
+            sync_streams_to_all_grades(request)
+    return redirect('portal:manage_grades_modal')
+
+@login_required
+def configure_school_structure(request):
+    """School Structure Configuration Wizard - pre‑fills existing grades/streams"""
+    # Get the user's school
+    school = request.user.school
+    if not school:
+        try:
+            school = request.user.owned_school
+        except School.DoesNotExist:
+            school = None
+
+    if not school:
+        messages.error(request, "No school associated with this account.")
+        return redirect('portal:dashboard')
+
+    # --- POST: save configuration ---
+    if request.method == 'POST':
+        try:
+            config_data = json.loads(request.POST.get('structure_config', '{}'))
+            if not config_data:
+                messages.warning(request, "No grades selected for configuration.")
+                return redirect('portal:dashboard')
+
+            with transaction.atomic():
+                # Delete all existing grades & streams for this school
+                GradeDefinition.objects.filter(school=school).delete()
+
+                for grade_name, stream_string in config_data.items():
+                    if not grade_name:
+                        continue
+
+                    # Determine curriculum based on grade name
+                    if 'PP' in grade_name or 'Grade' in grade_name:
+                        curriculum = 'CBC'
+                    else:
+                        curriculum = '8-4-4'  # Forms 3 & 4
+
+                    # Create the grade definition
+                    grade = GradeDefinition.objects.create(
+                        school=school,
+                        name=grade_name,
+                        curriculum=curriculum
+                    )
+
+                    # Create streams if any were provided
+                    if stream_string.strip():
+                        stream_names = [s.strip() for s in stream_string.split(',') if s.strip()]
+                        for s_name in stream_names:
+                            Stream.objects.create(
+                                school=school,
+                                grade=grade,
+                                name=s_name
+                            )
+
+            messages.success(request, f"School structure updated! Configured {len(config_data)} grade(s).")
+            return redirect('portal:dashboard')
+
+        except json.JSONDecodeError:
+            messages.error(request, "Invalid configuration data.")
+        except Exception as e:
+            messages.error(request, f"Error updating structure: {str(e)}")
+
+        return redirect('portal:dashboard')
+
+    # --- GET: pre‑fill modal with existing data ---
+    existing_grades = GradeDefinition.objects.filter(school=school)
+    existing_config = {}
+    for grade in existing_grades:
+        streams = grade.streams.all()
+        stream_names = [s.name for s in streams]
+        existing_config[grade.name] = ', '.join(stream_names)   # comma‑separated string
+
+    # All possible grade names for CBC and 8-4-4
+    cbc_grade_names = [
+        'PP1', 'PP2', 'PP3',
+        'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6',
+        'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'
+    ]
+    eight_four_four_grade_names = ['Form 3', 'Form 4']
+
+    # Build list of dicts for CBC section
+    cbc_grades = []
+    for name in cbc_grade_names:
+        cbc_grades.append({
+            'name': name,
+            'checked': name in existing_config,
+            'streams': existing_config.get(name, '')
+        })
+
+    # Build list of dicts for 8-4-4 section
+    eight_four_four_grades = []
+    for name in eight_four_four_grade_names:
+        eight_four_four_grades.append({
+            'name': name,
+            'checked': name in existing_config,
+            'streams': existing_config.get(name, '')
+        })
+
+    return render(request, 'portal/modals/school_structure_config.html', {
+        'school': school,
+        'cbc_grades': cbc_grades,
+        'eight_four_four_grades': eight_four_four_grades,
+    })
 </file>
 
 <file path="schoolmanagement/__init__.py">
@@ -4203,27 +4829,48 @@ document.addEventListener('keydown', function(e) {
     </div>
 
     <!-- Stat Cards -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <!-- Students -->
-        <div class="glass-card p-6 relative overflow-hidden">
-            <div class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl icon-bg-teal">
-                <svg class="h-5 w-5 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0"/></svg>
-            </div>
-            <p class="text-sm font-medium text-gray-600">Total Students</p>
-            <p class="mt-2 text-3xl font-bold tracking-tight text-gray-900">{{ student_count }}</p>
-            <p class="mt-1 text-xs text-gray-500">Across all grades</p>
-            {% if user.role == 'ADMIN' %}
-            <button hx-get="{% url 'portal:add_student_modal' %}" hx-target="#modal-container" hx-swap="innerHTML" class="mt-4 inline-flex items-center gap-1 rounded-full bg-teal-400 px-3 py-1.5 text-xs font-medium text-gray-900 hover:bg-teal-500 transition">
-                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+   <div class="glass-card p-6">
+    <div class="flex items-center justify-between flex-wrap gap-3 mb-4">
+        <h2 class="text-lg font-semibold text-gray-900">👥 Manage Students</h2>
+        <div class="flex gap-2">
+            <button hx-get="{% url 'portal:add_student_modal' %}"
+                    hx-target="#modal-container"
+                    hx-swap="innerHTML"
+                    class="inline-flex items-center gap-2 rounded-full bg-teal-500 px-4 py-2 text-sm font-medium text-white hover:bg-teal-600">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 Add Student
             </button>
-            {% else %}
-            <button class="mt-4 inline-flex items-center gap-1 rounded-full bg-gray-200 px-3 py-1.5 text-xs font-medium text-gray-400 cursor-not-allowed" disabled>
-                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                View Only
+            <button hx-get="{% url 'portal:bulk_upload_modal' %}"
+                    hx-target="#modal-container"
+                    hx-swap="innerHTML"
+                    class="inline-flex items-center gap-2 rounded-full bg-indigo-500 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-600">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                Bulk Upload
             </button>
-            {% endif %}
+            <button hx-get="{% url 'portal:view_students_modal' %}"
+                    hx-target="#modal-container"
+                    hx-swap="innerHTML"
+                    class="inline-flex items-center gap-2 rounded-full bg-purple-500 px-4 py-2 text-sm font-medium text-white hover:bg-purple-600">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                View All
+            </button>
         </div>
+    </div>
+    <div class="grid grid-cols-3 gap-4 text-center">
+        <div class="rounded-xl bg-white/50 p-3">
+            <p class="text-2xl font-bold text-gray-800">{{ student_count }}</p>
+            <p class="text-xs text-gray-500">Total Students</p>
+        </div>
+        <div class="rounded-xl bg-white/50 p-3">
+            <p class="text-2xl font-bold text-gray-800">{{ grades_defined|default:0 }}</p>
+            <p class="text-xs text-gray-500">Active Grades</p>
+        </div>
+        <div class="rounded-xl bg-white/50 p-3">
+            <p class="text-2xl font-bold text-gray-800">{{ streams_defined|default:0 }}</p>
+            <p class="text-xs text-gray-500">Streams</p>
+        </div>
+    </div>
+</div>
         <!-- Teachers -->
         <div class="glass-card p-6 relative overflow-hidden">
             <div class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl icon-bg-green">
@@ -4244,29 +4891,23 @@ document.addEventListener('keydown', function(e) {
             </button>
             {% endif %}
         </div>
-        <!-- Grades Active -->
+        <!-- Configured Grades -->
         <div class="glass-card p-6 relative overflow-hidden">
             <div class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl icon-bg-amber">
                 <svg class="h-5 w-5 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
-            <p class="text-sm font-medium text-gray-600">Grades Active</p>
-            <p class="mt-2 text-3xl font-bold tracking-tight text-gray-900">{{ grade_breakdown|length }}</p>
-            <p class="mt-1 text-xs text-gray-500">With enrolled students</p>
+            <p class="text-sm font-medium text-gray-600">Configured Grades</p>
+            <p class="mt-2 text-3xl font-bold tracking-tight text-gray-900">{{ grade_count }}</p>
+            <p class="mt-1 text-xs text-gray-500">Grade definitions set up</p>
         </div>
-        <!-- Avg per Grade -->
+        <!-- Streams -->
         <div class="glass-card p-6 relative overflow-hidden">
             <div class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl icon-bg-orange">
                 <svg class="h-5 w-5 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
             </div>
-            <p class="text-sm font-medium text-gray-600">Avg per Grade</p>
-            <p class="mt-2 text-3xl font-bold tracking-tight text-gray-900">
-                {% if grade_breakdown|length > 0 %}
-                    {{ student_count|divisibleby:grade_breakdown|length }}
-                {% else %}
-                    0
-                {% endif %}
-            </p>
-            <p class="mt-1 text-xs text-gray-500">Students per grade</p>
+            <p class="text-sm font-medium text-gray-600">Total Streams</p>
+            <p class="mt-2 text-3xl font-bold tracking-tight text-gray-900">{{ stream_count }}</p>
+            <p class="mt-1 text-xs text-gray-500">Stream configurations</p>
         </div>
     </div>
 
@@ -4278,17 +4919,21 @@ document.addEventListener('keydown', function(e) {
             </div>
             <div class="flex-1">
                 <p class="text-xs font-medium uppercase tracking-wider text-gray-500">Grades Defined</p>
-                <p class="text-2xl font-bold text-gray-900">{{ grades_defined|default:0 }}</p>
+                <p class="text-2xl font-bold text-gray-900">
+                    <span id="grades-defined-count"
+                          hx-get="{% url 'portal:grade_count_fragment' %}"
+                          hx-trigger="gradesUpdated from:body, load"
+                          hx-swap="innerHTML">0</span>
+                </p>
             </div>
             {% if user.role == 'ADMIN' %}
-            <button hx-get="{% url 'portal:manage_grades_modal' %}"
-                    hx-target="#modal-container"
-                    hx-swap="innerHTML"
-                    hx-trigger="click"
-                    class="inline-flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-md transition hover:bg-indigo-700">
-                Manage Grades
-                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-            </button>
+         <button hx-get="{% url 'portal:configure_school_structure' %}"
+        hx-target="#modal-container"
+        hx-swap="innerHTML"
+        class="inline-flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-md transition hover:bg-indigo-700">
+    Manage Grades
+    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+</button>
             {% endif %}
         </div>
         <div class="glass-card p-5 flex items-center gap-4">
@@ -4320,6 +4965,7 @@ document.addEventListener('keydown', function(e) {
             {% endif %}
         </div>
     </div>
+ 
 
     <!-- Students by Grade + Quick Actions -->
     <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -4409,7 +5055,11 @@ document.addEventListener('keydown', function(e) {
 </div>
 
 <!-- Modal Container for HTMX -->
-<div id="modal-container"></div>
+<div id="modal-container">
+    {% if show_first_teacher_modal %}
+    {% include 'portal/partials/first_teacher_modal.html' with school=school %}
+{% endif %}
+</div>
 
 <script>
 // Set greeting based on time
@@ -4817,310 +5467,518 @@ document.addEventListener('keydown', function(e) {
 {% endblock %}
 </file>
 
-<file path="templates/portal/partials/add_student_modal.html">
-<div class="modal-overlay">
-    <div class="modal-content">
-        <div class="mb-6">
-            <h2 class="text-3xl font-extrabold text-white">Add New Student</h2>
-            <p class="mt-2 text-slate-400">Enroll a student in your school.</p>
+<file path="templates/portal/modals/school_structure_config.html">
+{% load static %}
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm" id="structure-modal">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
+        <!-- Header -->
+        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+            <div>
+                <h3 class="text-lg font-bold text-gray-800">School Structure Configuration</h3>
+                <p class="text-xs text-gray-500">Define grades and their specific streams.</p>
+            </div>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-red-500 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
         </div>
-        <!-- Placeholder form – replace with actual fields -->
-        <form hx-post="#" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5">
-            <div>
-                <label class="text-sm font-semibold text-slate-200">Full Name</label>
-                <input name="full_name" class="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-slate-100 focus:border-blue-500 focus:outline-none" placeholder="John Doe" />
+
+        <!-- Tabs -->
+        <div class="flex border-b border-gray-200 bg-white">
+            <button onclick="switchTab('cbc')" id="tab-cbc"
+                    class="flex-1 py-3 text-sm font-medium text-indigo-600 border-b-2 border-indigo-600 focus:outline-none">
+                CBC System (PP1 – Grade 12)
+            </button>
+            <button onclick="switchTab('844')" id="tab-844"
+                    class="flex-1 py-3 text-sm font-medium text-gray-500 hover:text-gray-700 focus:outline-none">
+                8-4-4 System (Form 3–4)
+            </button>
+        </div>
+
+        <!-- Form -->
+        <form method="POST" action="{% url 'portal:configure_school_structure' %}" class="flex-1 overflow-y-auto p-6 bg-gray-50">
+            {% csrf_token %}
+
+            <!-- CBC Section -->
+            <div id="section-cbc" class="tab-content block">
+                <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Pre‑Primary & Primary / JSS</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="cbc-grid">
+                    {% for grade in cbc_grades %}
+                    <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm flex flex-col gap-2">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" name="grades" value="{{ grade.name }}"
+                                   class="grade-checkbox rounded text-indigo-600 focus:ring-indigo-500"
+                                   onchange="toggleStreamInput(this)"
+                                   {% if grade.checked %}checked{% endif %}>
+                            <span class="text-sm font-semibold text-gray-700">{{ grade.name }}</span>
+                        </label>
+                        <div class="stream-input-wrapper {% if not grade.checked %}hidden{% endif %} ml-6">
+                            <input type="text" name="streams_{{ grade.name }}"
+                                   value="{{ grade.streams }}"
+                                   placeholder="e.g. East, West, North"
+                                   class="w-full text-xs border-gray-300 rounded focus:border-indigo-500 focus:ring-indigo-500 py-1 px-2 bg-gray-50">
+                            <p class="text-[10px] text-gray-400 mt-1">Comma‑separated, leave blank for no streams</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
             </div>
-            <div>
-                <label class="text-sm font-semibold text-slate-200">Admission Number</label>
-                <input name="admission_number" class="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950/80 px-4 py-3 text-slate-100 focus:border-blue-500 focus:outline-none" placeholder="ADM/2026/001" />
+
+            <!-- 8-4-4 Section -->
+            <div id="section-844" class="tab-content hidden">
+                <h4 class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Senior Secondary (8‑4‑4)</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="844-grid">
+                    {% for grade in eight_four_four_grades %}
+                    <div class="bg-white p-3 rounded-lg border border-gray-200 shadow-sm flex flex-col gap-2">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" name="grades" value="{{ grade.name }}"
+                                   class="grade-checkbox rounded text-indigo-600 focus:ring-indigo-500"
+                                   onchange="toggleStreamInput(this)"
+                                   {% if grade.checked %}checked{% endif %}>
+                            <span class="text-sm font-semibold text-gray-700">{{ grade.name }}</span>
+                        </label>
+                        <div class="stream-input-wrapper {% if not grade.checked %}hidden{% endif %} ml-6">
+                            <input type="text" name="streams_{{ grade.name }}"
+                                   value="{{ grade.streams }}"
+                                   placeholder="e.g. Science, Arts"
+                                   class="w-full text-xs border-gray-300 rounded focus:border-indigo-500 focus:ring-indigo-500 py-1 px-2 bg-gray-50">
+                        </div>
+                    </div>
+                    {% endfor %}
+                    <div class="col-span-full mt-4 p-3 bg-blue-50 text-blue-700 text-xs rounded border border-blue-100">
+                        <strong>Note:</strong> Forms 1–2 can be added later using the “Manage Grades” section.
+                    </div>
+                </div>
             </div>
-            <div class="flex justify-end gap-3">
-                <button type="button" onclick="document.getElementById('modal-container').innerHTML=''" class="btn-secondary">Cancel</button>
-                <button type="submit" class="btn-primary">Add Student</button>
+
+            <!-- Buttons -->
+            <div class="mt-6 pt-4 border-t border-gray-200 flex justify-end gap-3">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 font-medium">Cancel</button>
+                <button type="button" onclick="prepareAndSubmit()" class="px-6 py-2 text-sm text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-md font-medium transition">
+                    Save Structure
+                </button>
             </div>
+
+            <input type="hidden" name="structure_config" id="structure_config_json">
         </form>
     </div>
 </div>
+
+<script>
+    function switchTab(system) {
+        const cbc = document.getElementById('section-cbc');
+        const eightFour = document.getElementById('section-844');
+        const cbcTab = document.getElementById('tab-cbc');
+        const eightTab = document.getElementById('tab-844');
+
+        if (system === 'cbc') {
+            cbc.classList.remove('hidden');
+            eightFour.classList.add('hidden');
+            cbcTab.classList.add('text-indigo-600', 'border-b-2', 'border-indigo-600');
+            cbcTab.classList.remove('text-gray-500');
+            eightTab.classList.remove('text-indigo-600', 'border-b-2', 'border-indigo-600');
+            eightTab.classList.add('text-gray-500');
+        } else {
+            eightFour.classList.remove('hidden');
+            cbc.classList.add('hidden');
+            eightTab.classList.add('text-indigo-600', 'border-b-2', 'border-indigo-600');
+            eightTab.classList.remove('text-gray-500');
+            cbcTab.classList.remove('text-indigo-600', 'border-b-2', 'border-indigo-600');
+            cbcTab.classList.add('text-gray-500');
+        }
+    }
+
+    function toggleStreamInput(checkbox) {
+        const wrapper = checkbox.closest('.bg-white').querySelector('.stream-input-wrapper');
+        if (checkbox.checked) {
+            wrapper.classList.remove('hidden');
+            wrapper.querySelector('input')?.focus();
+        } else {
+            wrapper.classList.add('hidden');
+            wrapper.querySelector('input').value = '';
+        }
+    }
+
+    function prepareAndSubmit() {
+        const config = {};
+        const checkboxes = document.querySelectorAll('.grade-checkbox:checked');
+
+        if (checkboxes.length === 0) {
+            alert("Please select at least one grade.");
+            return;
+        }
+
+        checkboxes.forEach(cb => {
+            const gradeName = cb.value;
+            const input = document.querySelector(`input[name="streams_${gradeName}"]`);
+            const streamValue = input ? input.value.trim() : "";
+            config[gradeName] = streamValue;
+        });
+
+        document.getElementById('structure_config_json').value = JSON.stringify(config);
+        document.querySelector('form').submit();
+    }
+
+    function closeModal() {
+        const modal = document.getElementById('structure-modal');
+        if (modal) modal.remove();
+    }
+
+    // Close modal on ESC key
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeModal();
+    });
+</script>
 </file>
 
-<file path="templates/portal/partials/add_teacher_modal.html">
+<file path="templates/portal/modals/view_student_modal.html">
 <div class="modal-overlay">
-    <div class="modal-content max-w-2xl">
-        <div class="mb-6">
-            <h2 class="text-3xl font-extrabold text-gray-900">Add New Teacher</h2>
-            <p class="mt-2 text-gray-600">Invite a teacher to join your school with auto-generated credentials.</p>
+    <div class="modal-content max-w-5xl">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-2xl font-bold text-gray-800">View All Students</h2>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">✕</button>
         </div>
-        {% if errors %}
-            <div class="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700">
-                <ul class="space-y-2">
-                    {% for error in errors %}
-                        <li>• {{ error }}</li>
+        <!-- Filters -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
+            <select name="grade" id="filter-grade" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                <option value="">All Grades</option>
+                {% for g in grades %}
+                    <option value="{{ g.name }}" {% if selected_grade == g.name %}selected{% endif %}>{{ g.name }}</option>
+                {% endfor %}
+            </select>
+            <select name="stream" id="filter-stream" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+                <option value="">All Streams</option>
+                {% for s in streams %}
+                    <option value="{{ s.id }}" {% if selected_stream == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+            </select>
+            <input type="text" id="search-input" placeholder="Search by name or admission..." value="{{ search }}" class="rounded-lg border border-gray-300 px-3 py-2 text-sm">
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Adm No</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Grade</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stream</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="student-table-body" class="divide-y divide-gray-200">
+                    {% for student in students %}
+                        {% include 'portal/partials/student_row.html' with student=student %}
+                    {% empty %}
+                        <tr><td colspan="5" class="px-4 py-8 text-center text-gray-500">No students found.</td></tr>
                     {% endfor %}
-                </ul>
-            </div>
-        {% endif %}
-        <form hx-post="{% url 'portal:add_teacher' %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5" id="addTeacherForm">
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-4 flex justify-end">
+            <button onclick="closeModal()" class="btn-secondary">Close</button>
+        </div>
+    </div>
+</div>
+<script>
+    function closeModal() { document.getElementById('modal-container').innerHTML = ''; }
+    // HTMX triggers on filter change
+    document.getElementById('filter-grade').addEventListener('change', function() {
+        const grade = this.value;
+        const stream = document.getElementById('filter-stream').value;
+        const search = document.getElementById('search-input').value;
+        htmx.ajax('GET', `/students/view-modal/?grade=${grade}&stream=${stream}&search=${search}`, {target: '#modal-container', swap: 'innerHTML'});
+    });
+    document.getElementById('filter-stream').addEventListener('change', function() {
+        const grade = document.getElementById('filter-grade').value;
+        const stream = this.value;
+        const search = document.getElementById('search-input').value;
+        htmx.ajax('GET', `/students/view-modal/?grade=${grade}&stream=${stream}&search=${search}`, {target: '#modal-container', swap: 'innerHTML'});
+    });
+    let searchTimeout;
+    document.getElementById('search-input').addEventListener('input', function() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            const grade = document.getElementById('filter-grade').value;
+            const stream = document.getElementById('filter-stream').value;
+            const search = this.value;
+            htmx.ajax('GET', `/students/view-modal/?grade=${grade}&stream=${stream}&search=${search}`, {target: '#modal-container', swap: 'innerHTML'});
+        }, 300);
+    });
+</script>
+</file>
+
+<file path="templates/portal/partials/add_student_modal.html">
+<div class="modal-overlay">
+    <div class="modal-content max-w-2xl bg-white/90 backdrop-blur-md rounded-2xl shadow-2xl border border-white/30 p-6 relative">
+        <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+        </button>
+
+        <div class="mb-6 pr-6">
+            <h2 class="text-3xl font-extrabold text-gray-800">Add New Student</h2>
+            <p class="mt-2 text-gray-600">Admission number auto‑generated if left blank. Default password: <code>student123</code>.</p>
+        </div>
+
+        <form hx-post="{% url 'portal:add_student' %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5">
+            {% csrf_token %}
+
             <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="text-sm font-semibold text-gray-700">First Name <span class="text-red-500">*</span></label>
-                    <input name="first_name" id="id_first_name" value="{{ form_data.first_name|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="John" required />
+                <div class="col-span-2">
+                    <label class="block text-sm font-semibold text-gray-700">Full Name *</label>
+                    <input type="text" name="name" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">Last Name <span class="text-red-500">*</span></label>
-                    <input name="last_name" id="id_last_name" value="{{ form_data.last_name|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Doe" required />
-                </div>
-            </div>
-            
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Username <span class="text-gray-500">(auto-generated, editable)</span></label>
-                <input name="username" id="id_username" value="{{ form_data.username|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="john@SCHOOL123" />
-            </div>
-            
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Email <span class="text-gray-500">(optional)</span></label>
-                <input type="email" name="email" id="id_email" value="{{ form_data.email|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="john@example.com" />
-            </div>
-            
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Password <span class="text-gray-500">(auto-generated, editable)</span></label>
-                <div class="relative mt-2">
-                    <input type="password" name="password" id="id_password" value="{{ form_data.password|default:'' }}" class="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 pr-12 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Password" />
-                    <button type="button" onclick="togglePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                        <i class="fas fa-eye" id="passwordToggleIcon"></i>
-                    </button>
-                </div>
-            </div>
-            
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="text-sm font-semibold text-gray-700">TSC Number <span class="text-gray-500">(optional)</span></label>
-                    <input name="tsc_number" value="{{ form_data.tsc_number|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="1234567890" />
+                    <label class="block text-sm font-semibold text-gray-700">Admission Number</label>
+                    <input type="text" name="admission_number" placeholder="Leave empty for auto"
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">Position <span class="text-red-500">*</span></label>
-                    <select name="position" id="id_position" onchange="toggleClassTeacherFields()" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none">
-                        <option value="TEACHER" {% if form_data.position == 'TEACHER' or not form_data.position %}selected{% endif %}>Teacher</option>
-                        <option value="CLASS_TEACHER" {% if form_data.position == 'CLASS_TEACHER' %}selected{% endif %}>Class Teacher</option>
-                        <option value="HEAD_OF_INSTITUTION" {% if form_data.position == 'HEAD_OF_INSTITUTION' %}selected{% endif %}>Head of Institution</option>
-                        <option value="PRINCIPAL" {% if form_data.position == 'PRINCIPAL' %}selected{% endif %}>Principal</option>
-                        <option value="TEACHING_ASSISTANT" {% if form_data.position == 'TEACHING_ASSISTANT' %}selected{% endif %}>Teaching Assistant</option>
+                    <label class="block text-sm font-semibold text-gray-700">Gender</label>
+                    <select name="gender" class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5">
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Prefer not to say">Prefer not to say</option>
                     </select>
                 </div>
-            </div>
-            
-            <!-- Class Assignment (Hidden by default) -->
-            <div id="class_assignment_div" class="hidden space-y-4 p-4 bg-indigo-50/50 rounded-2xl border border-indigo-100">
-                <h4 class="text-sm font-semibold text-indigo-800 flex items-center gap-2">
-                    <i class="fas fa-chalkboard-teacher"></i> Class Assignment
-                </h4>
-                
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Grade <span class="text-red-500">*</span></label>
-                        <select name="class_grade" id="id_class_grade" onchange="updateStreamDropdown()" 
-                                class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none">
-                            <option value="">Select Grade</option>
-                            {% for grade in grades %}
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">Grade *</label>
+                    <select name="grade" id="grade-select" required
+                            class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5">
+                        <option value="">Select Grade</option>
+                        {% for grade in grades %}
                             <option value="{{ grade.id }}">{{ grade.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">Stream</label>
+                 <select name="stream" id="stream-select"
+        hx-get="{% url 'portal:get_streams_for_grade' %}"
+        hx-trigger="change from:#grade-select"
+        hx-target="#stream-select"
+        hx-swap="outerHTML"
+        hx-include="#grade-select"
+        class="...">
+    <option value="">Select grade first</option>
+</select>
+                </div>
+            </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-600 mb-1">Stream <span class="text-red-500">*</span></label>
-                        <select name="class_stream" id="id_class_stream" disabled
-                                class="w-full rounded-xl border border-gray-300 bg-gray-100 px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50">
-                            <option value="">Select Grade First</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-            
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Role</label>
-                <div class="mt-2 flex gap-4">
-                    <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" name="role" value="teacher" checked class="text-blue-500 focus:ring-blue-500" />
-                        <span class="text-gray-700">Teacher</span>
-                    </label>
-                    <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="radio" name="role" value="admin" class="text-blue-500 focus:ring-blue-500" />
-                        <span class="text-gray-700">Admin</span>
-                    </label>
-                </div>
-            </div>
-            
             <div class="flex justify-end gap-3 pt-4">
-                <button type="button" onclick="document.getElementById('modal-container').innerHTML=''" class="px-4 py-2 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-100 transition">Cancel</button>
-                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition">Add Teacher</button>
+                <button type="button" onclick="closeModal()"
+                        class="rounded-xl border border-gray-300 bg-white/80 px-4 py-2 text-gray-700 hover:bg-gray-100">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-xl bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
+                    Add Student
+                </button>
             </div>
         </form>
     </div>
 </div>
 
 <script>
-    // Auto-generate username and password based on first name and school code
-    const schoolCode = '{{ school.code|default:"" }}';
-    const firstNameInput = document.getElementById('id_first_name');
-    const lastNameInput = document.getElementById('id_last_name');
-    const usernameInput = document.getElementById('id_username');
-    const passwordInput = document.getElementById('id_password');
-    
-    function generateCredentials() {
-        const firstName = firstNameInput.value.trim();
-        const lastName = lastNameInput.value.trim();
-        
-        if (firstName) {
-            // Generate username: firstname@schoolcode.internal (full first name)
-            const baseUsername = firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
-            const schoolPart = schoolCode ? schoolCode.toLowerCase().replace(/[^a-z0-9]/g, '') : 'school';
-            if (!usernameInput.value || usernameInput.value.startsWith(baseUsername)) {
-                usernameInput.value = `${baseUsername}@${schoolPart}.internal`;
+    function filterStreams() {
+        const gradeId = document.getElementById('grade-select').value;
+        const streamSelect = document.getElementById('stream-select');
+        const options = streamSelect.querySelectorAll('option');
+        let firstVisible = null;
+        options.forEach(opt => {
+            const gradeAttr = opt.getAttribute('data-grade');
+            if (opt.value === "" || (gradeAttr && gradeAttr === gradeId)) {
+                opt.style.display = '';
+                if (!firstVisible && opt.value !== "") firstVisible = opt;
+            } else {
+                opt.style.display = 'none';
             }
-            
-            // Generate password: Firstname + 3 random digits
-            const randomDigits = Math.floor(100 + Math.random() * 900);
-            const suggestedPassword = firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase() + randomDigits;
-            if (!passwordInput.value) {
-                passwordInput.value = suggestedPassword;
-            }
-        }
+        });
+        // Reset selection to first visible or "No Stream"
+        if (firstVisible) streamSelect.value = firstVisible.value;
+        else streamSelect.value = "";
     }
-    
-    firstNameInput.addEventListener('input', generateCredentials);
-    lastNameInput.addEventListener('input', () => {
-        // Optionally regenerate if needed
-    });
-    
-    function togglePassword() {
-        const passwordField = document.getElementById('id_password');
-        const toggleIcon = document.getElementById('passwordToggleIcon');
-        
-        if (passwordField.type === 'password') {
-            passwordField.type = 'text';
-            toggleIcon.classList.remove('fa-eye');
-            toggleIcon.classList.add('fa-eye-slash');
-        } else {
-            passwordField.type = 'password';
-            toggleIcon.classList.remove('fa-eye-slash');
-            toggleIcon.classList.add('fa-eye');
-        }
-    }
-    
-    // Toggle Class Teacher fields visibility
-    function toggleClassTeacherFields() {
-        const positionSelect = document.getElementById('id_position');
-        const classAssignmentDiv = document.getElementById('class_assignment_div');
-        const gradeSelect = document.getElementById('id_class_grade');
-        const streamSelect = document.getElementById('id_class_stream');
-        
-        if (positionSelect.value === 'CLASS_TEACHER') {
-            classAssignmentDiv.classList.remove('hidden');
-            gradeSelect.required = true;
-            streamSelect.required = true;
-        } else {
-            classAssignmentDiv.classList.add('hidden');
-            gradeSelect.required = false;
-            streamSelect.required = false;
-            gradeSelect.value = '';
-            streamSelect.value = '';
-            streamSelect.disabled = true;
-            streamSelect.innerHTML = '<option value="">Select Grade First</option>';
-        }
-    }
-    
-    // Update stream dropdown based on selected grade
-    function updateStreamDropdown() {
-        const gradeSelect = document.getElementById('id_class_grade');
-        const streamSelect = document.getElementById('id_class_stream');
-        const selectedGradeId = gradeSelect.value;
-        
-        if (!selectedGradeId) {
-            streamSelect.disabled = true;
-            streamSelect.innerHTML = '<option value="">Select Grade First</option>';
-            return;
-        }
-        
-        // Fetch streams for the selected grade using HTMX or fetch API
-        fetch(`/api/streams/?grade_id=${selectedGradeId}`)
-            .then(response => response.json())
-            .then(data => {
-                streamSelect.innerHTML = '<option value="">Select Stream</option>';
-                data.streams.forEach(stream => {
-                    const option = document.createElement('option');
-                    option.value = stream.id;
-                    option.textContent = stream.name;
-                    streamSelect.appendChild(option);
-                });
-                streamSelect.disabled = false;
-                streamSelect.classList.remove('bg-gray-100');
-                streamSelect.classList.add('bg-white');
-            })
-            .catch(error => {
-                console.error('Error fetching streams:', error);
-                streamSelect.innerHTML = '<option value="">Error loading streams</option>';
-            });
-    }
-    
-    // Initialize on page load in case of form errors
-    document.addEventListener('DOMContentLoaded', function() {
-        toggleClassTeacherFields();
-    });
-</script>
 
+    document.getElementById('grade-select').addEventListener('change', filterStreams);
+    filterStreams(); // initial filter
+
+    function closeModal() {
+        document.getElementById('modal-container').innerHTML = '';
+    }
+</script>
+</file>
+
+<file path="templates/portal/partials/add_teacher_modal.html">
+<div class="modal-overlay">
+    <div class="modal-content max-w-2xl bg-white/90 backdrop-blur-md rounded-2xl shadow-2xl border border-white/30 p-6 relative">
+        <!-- Close button (X) at top right -->
+        <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+        </button>
+
+        <div class="mb-6 pr-6">
+            <h2 class="text-3xl font-extrabold text-gray-800">Add New Teacher</h2>
+            <p class="mt-2 text-gray-600">Password auto‑fills based on first name. You can edit it manually.</p>
+        </div>
+
+        {% if errors %}
+            <div class="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700">
+                <ul class="space-y-2">{% for error in errors %}<li>• {{ error }}</li>{% endfor %}</ul>
+            </div>
+        {% endif %}
+
+        <form hx-post="{% url 'portal:add_teacher' %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5">
+            {% csrf_token %}
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">First Name *</label>
+                    <input type="text" name="first_name" id="first_name" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900 focus:border-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">Last Name *</label>
+                    <input type="text" name="last_name" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900 focus:border-blue-500 focus:outline-none">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700">Email (optional)</label>
+                <input type="email" name="email"
+                       class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900 focus:border-blue-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700">Password</label>
+                <input type="text" name="password" id="teacher-password"
+                       class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900 focus:border-blue-500 focus:outline-none"
+                       placeholder="Auto‑generated from first name">
+<p class="mt-1 text-xs text-gray-500">
+        Auto‑updates when you type the first name (format: firstname@schoolcode).<br>
+        
+    </p>            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">Site Role</label>
+                    <select name="site_role"
+                            class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                        <option value="teacher">Teacher</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">Position *</label>
+                    <select name="position" required
+                            class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                        <option value="PRINCIPAL">Principal/HOI</option>
+                        <option value="DEPUTY_PRINCIPAL">Deputy Principal/DHOI</option>
+                        <option value="DIRECTOR_OF_STUDIES">Director of Studies</option>
+                        <option value="SENIOR_TEACHER">Senior Teacher</option>
+                        <option value="TEACHER" selected>Teacher</option>
+                        <option value="TEACHING_ASSISTANT">Teaching Assistant</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-4">
+                <button type="button" onclick="closeModal()"
+                        class="rounded-xl border border-gray-300 bg-white/80 px-4 py-2 text-gray-700 hover:bg-gray-100 transition">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-xl bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 transition">
+                    Add Teacher
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Get school code from Django context (escaped for JS)
+    const schoolCode = '{{ school.code|default:"" }}'.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    function updatePasswordFromFirstName() {
+        const firstName = document.getElementById('first_name').value.trim();
+        if (firstName && schoolCode) {
+            const base = firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const generated = `${base}@${schoolCode}`;
+            document.getElementById('teacher-password').value = generated;
+        } else if (!firstName) {
+            document.getElementById('teacher-password').value = '';
+        }
+    }
+
+    // Listen to input event on first name field
+    const firstNameInput = document.getElementById('first_name');
+    if (firstNameInput) {
+        firstNameInput.addEventListener('input', updatePasswordFromFirstName);
+    }
+
+    function closeModal() {
+        document.getElementById('modal-container').innerHTML = '';
+    }
+</script>
 </file>
 
 <file path="templates/portal/partials/add_teacher_success.html">
 <div class="modal-overlay">
-    <div class="modal-content max-w-xl">
+    <div class="modal-content max-w-xl bg-white/90 backdrop-blur-md rounded-2xl shadow-2xl border border-white/30 p-6">
         <div class="text-center mb-6">
             <div class="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i class="fas fa-check text-3xl text-green-400"></i>
+                <svg class="h-10 w-10 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                </svg>
             </div>
-            <h2 class="text-2xl font-bold text-white mb-2">Teacher Added Successfully!</h2>
-            <p class="text-slate-400">The teacher has been created with the following credentials:</p>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">Teacher Added Successfully!</h2>
+            <p class="text-gray-600">The teacher has been created with the following credentials:</p>
         </div>
-        
-        <!-- Credentials Card -->
-        <div class="rounded-2xl border border-green-500/30 bg-green-500/10 p-6 mb-6">
+
+        <div class="rounded-2xl border border-green-500/30 bg-green-50/80 p-6 mb-6">
             <div class="flex items-center justify-between mb-4">
-                <h3 class="text-lg font-semibold text-green-300">Login Credentials</h3>
-                <button onclick="copyAllCredentials()" class="text-xs bg-green-500/20 hover:bg-green-500/30 text-green-300 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-2">
-                    <i class="fas fa-copy"></i>
-                    <span>Copy All</span>
+                <h3 class="text-lg font-semibold text-green-800">Login Credentials</h3>
+                <button onclick="copyAllCredentials()"
+                        class="text-xs bg-green-500/20 hover:bg-green-500/30 text-green-700 px-3 py-1.5 rounded-lg transition">
+                    Copy All
                 </button>
             </div>
-            
             <div class="space-y-3 text-left">
-                <div class="flex justify-between items-center py-2 border-b border-green-500/20">
-                    <span class="text-slate-400 text-sm">School Code:</span>
-                    <span class="text-white font-mono">{{ school_code }}</span>
+                <div class="flex justify-between items-center py-2 border-b border-green-200">
+                    <span class="text-gray-600 text-sm">School Code:</span>
+                    <span class="text-gray-800 font-mono">{{ school_code }}</span>
                 </div>
-                <div class="flex justify-between items-center py-2 border-b border-green-500/20">
-                    <span class="text-slate-400 text-sm">Username:</span>
-                    <span class="text-white font-mono">{{ username }}</span>
+                <div class="flex justify-between items-center py-2 border-b border-green-200">
+                    <span class="text-gray-600 text-sm">Username:</span>
+                    <span class="text-gray-800 font-mono">{{ username }}</span>
                 </div>
-                <div class="flex justify-between items-center py-2 border-b border-green-500/20">
-                    <span class="text-slate-400 text-sm">Password:</span>
-                    <span class="text-white font-mono">{{ password }}</span>
+                <div class="flex justify-between items-center py-2 border-b border-green-200">
+                    <span class="text-gray-600 text-sm">Password:</span>
+                    <span class="text-gray-800 font-mono">{{ password }}</span>
                 </div>
                 <div class="flex justify-between items-center py-2">
-                    <span class="text-slate-400 text-sm">Email:</span>
-                    <span class="text-white font-mono">{{ email }}</span>
+                    <span class="text-gray-600 text-sm">Email:</span>
+                    <span class="text-gray-800 font-mono">{{ email|default:"—" }}</span>
                 </div>
             </div>
-            
-            <div id="copySuccess" class="hidden mt-4 text-center text-green-400 text-sm">
-                <i class="fas fa-check-circle"></i> Copied to clipboard!
+            <div id="copySuccess" class="hidden mt-4 text-center text-green-600 text-sm">
+                ✓ Copied to clipboard!
             </div>
         </div>
-        
-        <!-- Action Buttons -->
+
         <div class="flex justify-center gap-3">
-            <button hx-get="{% url 'portal:add_teacher_modal' %}" hx-target="#modal-container" hx-swap="innerHTML" class="btn-secondary">
-                <i class="fas fa-plus mr-2"></i>Add Another
+            <button hx-get="{% url 'portal:add_teacher_modal' %}" hx-target="#modal-container" hx-swap="innerHTML"
+                    class="rounded-xl border border-gray-300 bg-white/80 px-4 py-2 text-gray-700 hover:bg-gray-100 transition">
+                Add Another
             </button>
-            <button onclick="document.getElementById('modal-container').innerHTML=''" class="btn-primary">
+            <button onclick="closeModal()"
+                    class="rounded-xl bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 transition">
                 Done
             </button>
         </div>
@@ -5129,19 +5987,18 @@ document.addEventListener('keydown', function(e) {
 
 <script>
     function copyAllCredentials() {
-        const credentials = `School Code: {{ school_code }}\nUsername: {{ username }}\nPassword: {{ password }}\nEmail: {{ email }}`;
+        const credentials = `School Code: {{ school_code }}\nUsername: {{ username }}\nPassword: {{ password }}\nEmail: {{ email|default:"—" }}`;
         navigator.clipboard.writeText(credentials).then(() => {
-            const successDiv = document.getElementById('copySuccess');
-            successDiv.classList.remove('hidden');
-            setTimeout(() => {
-                successDiv.classList.add('hidden');
-            }, 2000);
-        }).catch(err => {
-            console.error('Failed to copy:', err);
-        });
+            const div = document.getElementById('copySuccess');
+            div.classList.remove('hidden');
+            setTimeout(() => div.classList.add('hidden'), 2000);
+        }).catch(err => console.error('Copy failed:', err));
+    }
+
+    function closeModal() {
+        document.getElementById('modal-container').innerHTML = '';
     }
 </script>
-
 </file>
 
 <file path="templates/portal/partials/attendance.html">
@@ -5170,6 +6027,35 @@ document.addEventListener('keydown', function(e) {
     </div>
 </div>
 
+</file>
+
+<file path="templates/portal/partials/bulk_upload_modal.html">
+<div class="modal-overlay">
+    <div class="modal-content max-w-2xl">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-2xl font-bold text-gray-800">Bulk Upload Students</h2>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">✕</button>
+        </div>
+        <form action="{% url 'portal:bulk_upload_students' %}" method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700">CSV File</label>
+                <input type="file" name="csv_file" accept=".csv" required class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+            </div>
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="closeModal()" class="btn-secondary">Cancel</button>
+                <button type="submit" class="btn-primary">Upload</button>
+            </div>
+        </form>
+        <div class="mt-4 text-xs text-gray-500">
+            <p>Headers: <strong>name, admission_number, gender, grade_name, stream_name</strong></p>
+            <p>Stream is optional, but if the grade has streams, you must provide one. Admission number auto‑generated if empty.</p>
+        </div>
+    </div>
+</div>
+<script>
+    function closeModal() { document.getElementById('modal-container').innerHTML = ''; }
+</script>
 </file>
 
 <file path="templates/portal/partials/dashboard_redirect.html">
@@ -5227,96 +6113,239 @@ document.addEventListener('keydown', function(e) {
 </div>
 </file>
 
+<file path="templates/portal/partials/edit_student_row.html">
+<tr id="student-row-{{ student.id }}">
+    <form hx-post="{% url 'portal:update_student' student.id %}" hx-target="#student-row-{{ student.id }}" hx-swap="outerHTML">
+        {% csrf_token %}
+        <td class="px-4 py-2"><input type="text" name="admission_number" value="{{ student.admission_number }}" class="w-24 rounded border p-1 text-sm"></td>
+        <td class="px-4 py-2"><input type="text" name="first_name" value="{{ student.user.first_name }}" class="w-32 rounded border p-1 text-sm" placeholder="First"> <input type="text" name="last_name" value="{{ student.user.last_name }}" class="w-32 rounded border p-1 text-sm" placeholder="Last"></td>
+        <td class="px-4 py-2"><input type="text" name="class_name" value="{{ student.class_name }}" class="w-28 rounded border p-1 text-sm"></td>
+        <td class="px-4 py-2">
+            <select name="stream" class="rounded border p-1 text-sm">
+                <option value="">No Stream</option>
+                {% for stream in student.school.streams.all %}
+                    <option value="{{ stream.id }}" {% if student.stream and student.stream.id == stream.id %}selected{% endif %}>{{ stream.name }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td class="px-4 py-2">
+            <button type="submit" class="text-green-600 hover:text-green-800 mr-2">Save</button>
+            <button hx-get="{% url 'portal:view_students_modal' %}" hx-target="#modal-container" hx-swap="innerHTML" class="text-gray-500 hover:text-gray-700">Cancel</button>
+        </td>
+    </form>
+</tr>
+</file>
+
 <file path="templates/portal/partials/edit_teacher_modal.html">
 <div class="modal-overlay">
-    <div class="modal-content max-w-2xl">
+    <div class="modal-content max-w-2xl bg-white/90 backdrop-blur-md rounded-2xl shadow-2xl border border-white/30 p-6">
         <div class="mb-6">
-            <h2 class="text-3xl font-extrabold text-gray-900">Edit Teacher</h2>
-            <p class="mt-2 text-gray-600">Update teacher information and credentials.</p>
+            <h2 class="text-3xl font-extrabold text-gray-800">Edit Teacher</h2>
+            <p class="mt-2 text-gray-600">Update teacher details. Leave password blank to keep current.</p>
         </div>
+
         {% if errors %}
             <div class="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700">
-                <ul class="space-y-2">
-                    {% for error in errors %}
-                        <li>• {{ error }}</li>
-                    {% endfor %}
-                </ul>
+                <ul class="space-y-2">{% for error in errors %}<li>• {{ error }}</li>{% endfor %}</ul>
             </div>
         {% endif %}
-        <form hx-post="{% url 'portal:update_teacher' teacher.id %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5" id="editTeacherForm">
+
+        <form hx-post="{% url 'portal:update_teacher' teacher.id %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5">
+            {% csrf_token %}
+
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">First Name <span class="text-red-500">*</span></label>
-                    <input name="first_name" id="id_first_name" value="{{ form_data.first_name|default:teacher.user.first_name }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="John" required />
+                    <label class="block text-sm font-semibold text-gray-700">First Name *</label>
+                    <input type="text" name="first_name" value="{{ teacher.user.first_name }}" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">Last Name <span class="text-red-500">*</span></label>
-                    <input name="last_name" id="id_last_name" value="{{ form_data.last_name|default:teacher.user.last_name }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Doe" required />
+                    <label class="block text-sm font-semibold text-gray-700">Last Name *</label>
+                    <input type="text" name="last_name" value="{{ teacher.user.last_name }}" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
                 </div>
             </div>
-            
+
             <div>
-                <label class="text-sm font-semibold text-gray-700">Email <span class="text-gray-500">(optional)</span></label>
-                <input type="email" name="email" id="id_email" value="{{ form_data.email|default:teacher.user.email }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="john@example.com" />
+                <label class="block text-sm font-semibold text-gray-700">Email</label>
+                <input type="email" name="email" value="{{ teacher.user.email }}"
+                       class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
             </div>
-            
+
             <div>
-                <label class="text-sm font-semibold text-gray-700">New Password <span class="text-gray-500">(leave blank to keep current)</span></label>
-                <div class="relative mt-2">
-                    <input type="password" name="password" id="id_password" value="" class="w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 pr-12 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Enter new password" />
-                    <button type="button" onclick="togglePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                        <i class="fas fa-eye" id="passwordToggleIcon"></i>
+                <label class="block text-sm font-semibold text-gray-700">New Password (optional)</label>
+                <div class="mt-1 flex gap-2">
+                    <input type="text" name="password" id="edit-teacher-password"
+                           class="flex-1 rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900"
+                           placeholder="Leave blank to keep current password">
+                    <button type="button" onclick="generateEditPassword()"
+                            class="rounded-xl border border-gray-300 bg-gray-100/80 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-200 transition">
+                        Generate
                     </button>
                 </div>
             </div>
-            
+
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">Subject <span class="text-gray-500">(optional)</span></label>
-                    <input name="subject" value="{{ form_data.subject|default:teacher.subject }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="Mathematics" />
+                    <label class="block text-sm font-semibold text-gray-700">Site Role</label>
+                    <select name="site_role" class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                        <option value="teacher" {% if teacher.user.role == 'TEACHER' %}selected{% endif %}>Teacher</option>
+                        <option value="admin" {% if teacher.user.role == 'ADMIN' %}selected{% endif %}>Admin</option>
+                    </select>
                 </div>
                 <div>
-                    <label class="text-sm font-semibold text-gray-700">TSC Number <span class="text-gray-500">(optional)</span></label>
-                    <input name="tsc_number" value="{{ form_data.tsc_number|default:teacher.tsc_number }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none" placeholder="1234567890" />
+                    <label class="block text-sm font-semibold text-gray-700">Position</label>
+                    <select name="position" class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                        <option value="PRINCIPAL" {% if teacher.position == 'PRINCIPAL' %}selected{% endif %}>Principal/HOI</option>
+                        <option value="DEPUTY_PRINCIPAL" {% if teacher.position == 'DEPUTY_PRINCIPAL' %}selected{% endif %}>Deputy Principal/DHOI</option>
+                        <option value="DIRECTOR_OF_STUDIES" {% if teacher.position == 'DIRECTOR_OF_STUDIES' %}selected{% endif %}>Director of Studies</option>
+                        <option value="SENIOR_TEACHER" {% if teacher.position == 'SENIOR_TEACHER' %}selected{% endif %}>Senior Teacher</option>
+                        <option value="TEACHER" {% if teacher.position == 'TEACHER' %}selected{% endif %}>Teacher</option>
+                        <option value="TEACHING_ASSISTANT" {% if teacher.position == 'TEACHING_ASSISTANT' %}selected{% endif %}>Teaching Assistant</option>
+                    </select>
                 </div>
             </div>
-            
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Position</label>
-                <select name="position" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-blue-500 focus:outline-none">
-                    <option value="TEACHER" {% if form_data.position == 'TEACHER' or not form_data.position and teacher.position == 'TEACHER' %}selected{% endif %}>Teacher</option>
-                    <option value="CLASS_TEACHER" {% if form_data.position == 'CLASS_TEACHER' or not form_data.position and teacher.position == 'CLASS_TEACHER' %}selected{% endif %}>Class Teacher</option>
-                    <option value="HEAD_OF_INSTITUTION" {% if form_data.position == 'HEAD_OF_INSTITUTION' or not form_data.position and teacher.position == 'HEAD_OF_INSTITUTION' %}selected{% endif %}>Head of Institution</option>
-                    <option value="PRINCIPAL" {% if form_data.position == 'PRINCIPAL' or not form_data.position and teacher.position == 'PRINCIPAL' %}selected{% endif %}>Principal</option>
-                    <option value="TEACHING_ASSISTANT" {% if form_data.position == 'TEACHING_ASSISTANT' or not form_data.position and teacher.position == 'TEACHING_ASSISTANT' %}selected{% endif %}>Teaching Assistant</option>
-                </select>
-            </div>
-            
+
             <div class="flex justify-end gap-3 pt-4">
-                <button type="button" onclick="document.getElementById('modal-container').innerHTML=''" class="px-4 py-2 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-100 transition">Cancel</button>
-                <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition">Save Changes</button>
+                <button type="button" onclick="closeModal()"
+                        class="rounded-xl border border-gray-300 bg-white/80 px-4 py-2 text-gray-700 hover:bg-gray-100 transition">
+                    Cancel
+                </button>
+                <button type="submit"
+                        class="rounded-xl bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 transition">
+                    Save Changes
+                </button>
             </div>
         </form>
     </div>
 </div>
 
 <script>
-    function togglePassword() {
-        const passwordField = document.getElementById('id_password');
-        const toggleIcon = document.getElementById('passwordToggleIcon');
-        
-        if (passwordField.type === 'password') {
-            passwordField.type = 'text';
-            toggleIcon.classList.remove('fa-eye');
-            toggleIcon.classList.add('fa-eye-slash');
-        } else {
-            passwordField.type = 'password';
-            toggleIcon.classList.remove('fa-eye-slash');
-            toggleIcon.classList.add('fa-eye');
+    function generateEditPassword() {
+        const firstName = document.querySelector('input[name="first_name"]').value.trim();
+        const schoolCode = '{{ teacher.school.code|default:"" }}';
+        if (!firstName) {
+            alert("First name is required.");
+            return;
         }
+        const base = firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const schoolPart = schoolCode.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const generated = `${base}@${schoolPart}`;
+        document.getElementById('edit-teacher-password').value = generated;
+    }
+
+    function closeModal() {
+        document.getElementById('modal-container').innerHTML = '';
     }
 </script>
+</file>
 
+<file path="templates/portal/partials/first_teacher_modal.html">
+<div class="modal-overlay" id="first-teacher-modal">
+    <div class="modal-content max-w-2xl bg-white/90 backdrop-blur-md rounded-2xl shadow-2xl border border-white/30 p-6 relative">
+        <button onclick="closeModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+        </button>
+
+        <div class="mb-6 pr-6">
+            <h2 class="text-3xl font-extrabold text-gray-800">Welcome! Add Yourself as the First Teacher</h2>
+            <p class="mt-2 text-gray-600">You are the school administrator. Your role will be set to <strong>Admin</strong> (non‑editable).</p>
+        </div>
+
+        {% if errors %}
+            <div class="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700">
+                <ul class="space-y-2">{% for error in errors %}<li>• {{ error }}</li>{% endfor %}</ul>
+            </div>
+        {% endif %}
+
+        <form hx-post="{% url 'portal:add_teacher' %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5">
+            {% csrf_token %}
+            <input type="hidden" name="site_role" value="admin">
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">First Name *</label>
+                    <input type="text" name="first_name" id="first_name" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">Last Name *</label>
+                    <input type="text" name="last_name" required
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700">Email (optional)</label>
+                <input type="email" name="email"
+                       class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700">Password</label>
+                <input type="text" name="password" id="teacher-password"
+                       class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900"
+                       placeholder="Auto‑generated from first name">
+                <p class="mt-1 text-xs text-gray-500">Auto‑updates when you type the first name (format: firstname@schoolcode).</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">Position *</label>
+                    <select name="position" required
+                            class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+                        <option value="PRINCIPAL">Principal/HOI</option>
+                        <option value="DEPUTY_PRINCIPAL">Deputy Principal/DHOI</option>
+                        <option value="DIRECTOR_OF_STUDIES">Director of Studies</option>
+                        <option value="SENIOR_TEACHER">Senior Teacher</option>
+                        <option value="TEACHER" selected>Teacher</option>
+                        <option value="TEACHING_ASSISTANT">Teaching Assistant</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700">Site Role</label>
+                    <input type="text" value="Admin" disabled
+                           class="mt-1 w-full rounded-xl border border-gray-300 bg-gray-100 px-4 py-2.5 text-gray-500">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-4">
+                <button type="button" onclick="closeModal()"
+                        class="rounded-xl border border-gray-300 bg-white/80 px-4 py-2 text-gray-700 hover:bg-gray-100 transition">
+                    Cancel (skip for now)
+                </button>
+                <button type="submit"
+                        class="rounded-xl bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 transition">
+                    Add Teacher (Admin)
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const schoolCode = '{{ school.code|default:"" }}'.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    function updatePasswordFromFirstName() {
+        const firstName = document.getElementById('first_name').value.trim();
+        if (firstName && schoolCode) {
+            const base = firstName.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const generated = `${base}@${schoolCode}`;
+            document.getElementById('teacher-password').value = generated;
+        } else {
+            document.getElementById('teacher-password').value = '';
+        }
+    }
+
+    const firstNameInput = document.getElementById('first_name');
+    if (firstNameInput) firstNameInput.addEventListener('input', updatePasswordFromFirstName);
+
+    function closeModal() {
+        document.getElementById('modal-container').innerHTML = '';
+    }
+</script>
 </file>
 
 <file path="templates/portal/partials/grade_cell.html">
@@ -5344,6 +6373,62 @@ document.addEventListener('keydown', function(e) {
         autofocus
     />
 </td>
+
+</file>
+
+<file path="templates/portal/partials/grade_streams_list.html">
+<!-- List of streams for a specific grade -->
+<div class="space-y-2">
+    {% for stream in streams %}
+        <div class="flex justify-between items-center p-2 border border-gray-200 rounded-lg">
+            <span class="text-gray-700">{{ stream.name }}</span>
+            <button hx-post="{% url 'portal:remove_grade_stream' grade.id stream.id %}"
+                    hx-target="#grade-streams-list"
+                    hx-swap="innerHTML"
+                    class="text-red-500 hover:text-red-700 text-sm">
+                Remove
+            </button>
+        </div>
+    {% empty %}
+        <p class="text-gray-500 text-sm italic">No streams yet. Add one above.</p>
+    {% endfor %}
+</div>
+
+</file>
+
+<file path="templates/portal/partials/grade_streams_modal.html">
+<!-- Grade Streams Modal -->
+<div class="modal-overlay">
+    <div class="modal-content max-w-md">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-bold text-gray-800">Manage Streams for {{ grade.name }}</h2>
+            <button onclick="document.getElementById('modal-container').innerHTML=''" class="text-gray-400 hover:text-gray-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        
+        <form hx-post="{% url 'portal:add_grade_stream' grade.id %}"
+              hx-target="#grade-streams-list"
+              hx-swap="innerHTML"
+              class="mb-4">
+            <div class="flex gap-2">
+                <input type="text" name="name" placeholder="Stream name (e.g., East)" 
+                       class="flex-1 rounded-lg border border-gray-300 p-2 text-sm" required>
+                <button type="submit" class="btn-primary px-4 py-2">Add</button>
+            </div>
+        </form>
+        
+        <div id="grade-streams-list">
+            {% include 'portal/partials/grade_streams_list.html' %}
+        </div>
+        
+        <div class="mt-4 flex justify-end">
+            <button onclick="document.getElementById('modal-container').innerHTML=''" class="btn-secondary">Close</button>
+        </div>
+    </div>
+</div>
 
 </file>
 
@@ -5390,20 +6475,28 @@ document.addEventListener('keydown', function(e) {
 <file path="templates/portal/partials/manage_grades_list.html">
 <!-- Grades List Partial -->
 {% if grades %}
-    <div class="flex flex-wrap gap-2">
+    <div class="space-y-2">
         {% for grade in grades %}
-            <span class="inline-flex items-center gap-1 px-3 py-1.5 bg-indigo-100 text-indigo-700 text-sm rounded-full">
-                {{ grade.name }}
-                <button hx-post="{% url 'portal:delete_grade_definition' grade.id %}"
-                        hx-target="#grades-list"
-                        hx-swap="innerHTML"
-                        class="hover:text-indigo-900 transition-colors"
-                        title="Remove {{ grade.name }}">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </button>
-            </span>
+            <div class="flex justify-between items-center p-3 bg-white/50 rounded-lg border border-gray-200">
+                <span class="font-medium text-gray-800">{{ grade.name }}</span>
+                <div class="flex gap-2">
+                    {% if school.stream_mode == 'per_grade' %}
+                    <button hx-get="{% url 'portal:grade_streams_modal' grade.id %}"
+                            hx-target="#modal-container"
+                            hx-swap="innerHTML"
+                            class="text-xs bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full hover:bg-indigo-200">
+                        Manage Streams
+                    </button>
+                    {% endif %}
+                    <button hx-post="{% url 'portal:delete_grade_definition' grade.id %}"
+                            hx-target="#grades-list"
+                            hx-swap="innerHTML"
+                            class="text-xs bg-red-100 text-red-700 px-3 py-1 rounded-full hover:bg-red-200"
+                            title="Remove {{ grade.name }}">
+                        Delete
+                    </button>
+                </div>
+            </div>
         {% endfor %}
     </div>
 {% else %}
@@ -5415,8 +6508,7 @@ document.addEventListener('keydown', function(e) {
 <file path="templates/portal/partials/manage_grades_modal.html">
 <!-- Manage Grades & Streams Modal -->
 <div id="manage-grades-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm"
-     hx-on::close="this.remove()"
-     hx-on:htmx:after-request="if(event.detail.successful) { /* Keep modal open */ }">
+     hx-on::close="this.remove()">
     <div class="glass-card w-full max-w-4xl mx-4 max-h-[90vh] overflow-hidden flex flex-col"
          onclick="event.stopPropagation()">
         <!-- Header -->
@@ -5428,6 +6520,21 @@ document.addEventListener('keydown', function(e) {
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
             </button>
+        </div>
+
+        <!-- Stream Mode Selector -->
+        <div class="p-6 border-b border-white/20 bg-white/30">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Stream Configuration</label>
+            <select name="mode" id="stream-mode-select"
+                    hx-post="{% url 'portal:update_stream_mode' %}"
+                    hx-trigger="change"
+                    hx-target="#manage-grades-modal"
+                    hx-swap="outerHTML"
+                    class="w-full md:w-64 px-3 py-2 bg-white border border-gray-300 rounded-md text-sm">
+                <option value="per_grade" {% if school.stream_mode == 'per_grade' %}selected{% endif %}>Per-grade streams (each grade has its own)</option>
+                <option value="global" {% if school.stream_mode == 'global' %}selected{% endif %}>Same streams for all grades</option>
+                <option value="none" {% if school.stream_mode == 'none' %}selected{% endif %}>No streams</option>
+            </select>
         </div>
 
         <!-- Content -->
@@ -5442,8 +6549,7 @@ document.addEventListener('keydown', function(e) {
                         <form hx-post="{% url 'portal:add_grade_definition' %}"
                               hx-target="#grades-list"
                               hx-swap="innerHTML"
-                              hx-trigger="submit"
-                              hx-on::after-request="if(event.detail.successful) { htmx.trigger(document.body, 'gradesUpdated'); }"
+                              hx-on::after-request="if(event.detail.successful) { this.reset(); }"
                               class="space-y-3">
                             {% csrf_token %}
                             
@@ -5451,7 +6557,7 @@ document.addEventListener('keydown', function(e) {
                             <div>
                                 <label class="block text-xs font-medium text-gray-600 mb-1">Curriculum</label>
                                 <select name="curriculum" id="curriculum-select"
-                                        class="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        class="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm"
                                         onchange="toggleGradeOptions()">
                                     <option value="CBC" selected>CBC (Competency-Based Education)</option>
                                     <option value="8-4-4">8-4-4 System</option>
@@ -5463,32 +6569,21 @@ document.addEventListener('keydown', function(e) {
                             <div id="cbc-options">
                                 <p class="text-xs text-gray-500 mb-2">Quick add CBC grades:</p>
                                 <div class="flex flex-wrap gap-2">
-                                    <button type="button" onclick="setGradeName('PP1')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">PP1</button>
-                                    <button type="button" onclick="setGradeName('PP2')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">PP2</button>
-                                    <button type="button" onclick="setGradeName('PP3')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">PP3</button>
-                                    <button type="button" onclick="setGradeName('Grade 1')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 1</button>
-                                    <button type="button" onclick="setGradeName('Grade 2')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 2</button>
-                                    <button type="button" onclick="setGradeName('Grade 3')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 3</button>
-                                    <button type="button" onclick="setGradeName('Grade 4')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 4</button>
-                                    <button type="button" onclick="setGradeName('Grade 5')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 5</button>
-                                    <button type="button" onclick="setGradeName('Grade 6')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 6</button>
-                                    <button type="button" onclick="setGradeName('Grade 7')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 7</button>
-                                    <button type="button" onclick="setGradeName('Grade 8')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 8</button>
-                                    <button type="button" onclick="setGradeName('Grade 9')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 9</button>
-                                    <button type="button" onclick="setGradeName('Grade 10')"
-                                            class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full hover:bg-indigo-200 transition-colors">Grade 10</button>
+                                    <button type="button" onclick="setGradeName('PP1')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">PP1</button>
+                                    <button type="button" onclick="setGradeName('PP2')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">PP2</button>
+                                    <button type="button" onclick="setGradeName('PP3')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">PP3</button>
+                                    <button type="button" onclick="setGradeName('Grade 1')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 1</button>
+                                    <button type="button" onclick="setGradeName('Grade 2')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 2</button>
+                                    <button type="button" onclick="setGradeName('Grade 3')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 3</button>
+                                    <button type="button" onclick="setGradeName('Grade 4')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 4</button>
+                                    <button type="button" onclick="setGradeName('Grade 5')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 5</button>
+                                    <button type="button" onclick="setGradeName('Grade 6')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 6</button>
+                                    <button type="button" onclick="setGradeName('Grade 7')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 7</button>
+                                    <button type="button" onclick="setGradeName('Grade 8')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 8</button>
+                                    <button type="button" onclick="setGradeName('Grade 9')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 9</button>
+                                    <button type="button" onclick="setGradeName('Grade 10')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 10</button>
+                                    <button type="button" onclick="setGradeName('Grade 11')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 11</button>
+                                    <button type="button" onclick="setGradeName('Grade 12')" class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs rounded-full">Grade 12</button>
                                 </div>
                             </div>
 
@@ -5496,14 +6591,10 @@ document.addEventListener('keydown', function(e) {
                             <div id="844-options" class="hidden">
                                 <p class="text-xs text-gray-500 mb-2">Quick add 8-4-4 grades:</p>
                                 <div class="flex flex-wrap gap-2">
-                                    <button type="button" onclick="setGradeName('Form 1')"
-                                            class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full hover:bg-emerald-200 transition-colors">Form 1</button>
-                                    <button type="button" onclick="setGradeName('Form 2')"
-                                            class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full hover:bg-emerald-200 transition-colors">Form 2</button>
-                                    <button type="button" onclick="setGradeName('Form 3')"
-                                            class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full hover:bg-emerald-200 transition-colors">Form 3</button>
-                                    <button type="button" onclick="setGradeName('Form 4')"
-                                            class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full hover:bg-emerald-200 transition-colors">Form 4</button>
+                                    <button type="button" onclick="setGradeName('Form 1')" class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full">Form 1</button>
+                                    <button type="button" onclick="setGradeName('Form 2')" class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full">Form 2</button>
+                                    <button type="button" onclick="setGradeName('Form 3')" class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full">Form 3</button>
+                                    <button type="button" onclick="setGradeName('Form 4')" class="px-3 py-1 bg-emerald-100 text-emerald-700 text-xs rounded-full">Form 4</button>
                                 </div>
                             </div>
 
@@ -5511,53 +6602,13 @@ document.addEventListener('keydown', function(e) {
                             <div>
                                 <label class="block text-xs font-medium text-gray-600 mb-1">Grade Name</label>
                                 <input type="text" name="name" id="grade-name-input"
-                                       placeholder="Enter grade name or select from above"
-                                       class="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
-                            </div>
-
-                            <!-- Stream Assignment -->
-                            <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">Stream Assignment</label>
-                                <select name="stream_scope" id="stream-scope"
-                                        class="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-2"
-                                        onchange="toggleStreamOptions()">
-                                    <option value="all" selected>Apply Default Streams to All Grades</option>
-                                    <option value="specific">Assign Streams to Specific Grades</option>
-                                    <option value="none">This School Has No Streams</option>
-                                </select>
-                                
-                                <div id="stream-selection">
-                                    <label class="block text-xs font-medium text-gray-500 mb-1">Default Streams:</label>
-                                    <div class="flex flex-wrap gap-2">
-                                        <label class="inline-flex items-center px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded-full cursor-pointer transition-colors">
-                                            <input type="checkbox" name="streams" value="East" class="mr-2" checked> East
-                                        </label>
-                                        <label class="inline-flex items-center px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded-full cursor-pointer transition-colors">
-                                            <input type="checkbox" name="streams" value="West" class="mr-2" checked> West
-                                        </label>
-                                        <div class="relative">
-                                            <input type="text" id="custom-stream-input" placeholder="Add stream"
-                                                   class="pl-3 pr-8 py-1 border border-gray-300 rounded-full text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                                   onkeypress="if(event.key==='Enter'){addCustomStream();return false;}">
-                                            <button type="button" onclick="addCustomStream()"
-                                                    class="absolute right-2 top-1/2 transform -translate-y-1/2 text-indigo-600 hover:text-indigo-800">
-                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <div id="custom-streams-container" class="flex flex-wrap gap-2 mt-2"></div>
-                                </div>
+                                       placeholder="Enter grade name"
+                                       class="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm"/>
                             </div>
 
                             <button type="submit"
-                                    class="w-full px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2">
-                                <span>Save Grade</span>
-                                <svg class="w-4 h-4 htmx-indicator" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10" stroke-opacity="0.25"/>
-                                    <path stroke-linecap="round" d="M12 2a10 10 0 0 1 10 10" stroke-opacity="0.75"/>
-                                </svg>
+                                    class="w-full px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition">
+                                Add Grade
                             </button>
                         </form>
                     </div>
@@ -5568,42 +6619,62 @@ document.addEventListener('keydown', function(e) {
                     </div>
                 </div>
 
-                <!-- Streams Column -->
-                <div>
-                    <h3 class="text-lg font-medium text-gray-700 mb-4">Streams</h3>
-                    
-                    <!-- Add Stream Form -->
-                    <div class="mb-4 p-4 bg-white/50 rounded-lg">
-                        <form hx-post="{% url 'portal:add_stream' %}"
-                              hx-target="#streams-list"
-                              hx-swap="innerHTML"
-                              class="space-y-3">
-                            {% csrf_token %}
-                            
-                            <div>
-                                <label class="block text-xs font-medium text-gray-600 mb-1">Stream Name</label>
-                                <input type="text" name="name"
-                                       placeholder="Enter stream name (e.g., North, A)"
-                                       class="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"/>
-                            </div>
-
-                            <button type="submit"
-                                    class="w-full px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-md hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2">
-                                <span>Add Stream</span>
-                                <svg class="w-4 h-4 htmx-indicator" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10" stroke-opacity="0.25"/>
-                                    <path stroke-linecap="round" d="M12 2a10 10 0 0 1 10 10" stroke-opacity="0.75"/>
-                                </svg>
-                            </button>
-                        </form>
-                    </div>
-
-                    <!-- Streams List -->
-                    <div id="streams-list" class="space-y-2">
-                        {% include 'portal/partials/manage_streams_list.html' with streams=streams %}
-                    </div>
+                <!-- Streams Column (conditional) -->
+                <div id="streams-column">
+                    {% if school.stream_mode == 'global' %}
+                        <h3 class="text-lg font-medium text-gray-700 mb-4">Global Streams</h3>
+                        <p class="text-sm text-gray-500 mb-3">These streams will be applied to all grades.</p>
+                        <div class="mb-4 p-4 bg-white/50 rounded-lg">
+                            <form hx-post="{% url 'portal:add_stream' %}"
+                                  hx-target="#global-streams-list"
+                                  hx-swap="innerHTML"
+                                  class="space-y-3">
+                                {% csrf_token %}
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-600 mb-1">Stream Name</label>
+                                    <input type="text" name="name" placeholder="e.g., East"
+                                           class="w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm"/>
+                                </div>
+                                <button type="submit"
+                                        class="w-full px-4 py-2 bg-emerald-600 text-white text-sm font-medium rounded-md hover:bg-emerald-700 transition">
+                                    Add Global Stream
+                                </button>
+                            </form>
+                        </div>
+                        <div id="global-streams-list">
+                            {% include 'portal/partials/manage_streams_list.html' with streams=streams %}
+                        </div>
+                    {% elif school.stream_mode == 'per_grade' %}
+                        <h3 class="text-lg font-medium text-gray-700 mb-4">Per-Grade Streams</h3>
+                        <p class="text-sm text-gray-500">Click "Manage Streams" next to a grade to add or remove streams for that specific grade.</p>
+                        <div class="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                            <h4 class="text-sm font-medium text-blue-800 mb-2">How it works:</h4>
+                            <ul class="text-xs text-blue-700 space-y-1 list-disc list-inside">
+                                <li>Each grade can have different streams</li>
+                                <li>Click "Manage Streams" button next to any grade</li>
+                                <li>Add or remove streams independently per grade</li>
+                            </ul>
+                        </div>
+                    {% else %}
+                        <h3 class="text-lg font-medium text-gray-700 mb-4">Streams Disabled</h3>
+                        <p class="text-sm text-gray-500 italic">This school does not use streams. All students in a grade belong to the same group.</p>
+                    {% endif %}
                 </div>
             </div>
+        </div>
+
+        <!-- Footer with Save & Close buttons -->
+        <div class="border-t border-white/20 p-4 bg-white/30 flex justify-end gap-3">
+            <button type="button" 
+                    onclick="document.getElementById('manage-grades-modal').remove()"
+                    class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition">
+                Close
+            </button>
+            <button type="button" 
+                    onclick="document.getElementById('manage-grades-modal').remove(); document.body.dispatchEvent(new Event('gradesUpdated'));"
+                    class="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-md hover:bg-indigo-700 transition">
+                Save & Close
+            </button>
         </div>
     </div>
 </div>
@@ -5611,66 +6682,25 @@ document.addEventListener('keydown', function(e) {
 <script>
 function toggleGradeOptions() {
     const curriculum = document.getElementById('curriculum-select').value;
-    const cbcOptions = document.getElementById('cbc-options');
-    const options844 = document.getElementById('844-options');
-    
-    cbcOptions.classList.add('hidden');
-    options844.classList.add('hidden');
-    
-    if (curriculum === 'CBC') {
-        cbcOptions.classList.remove('hidden');
-    } else if (curriculum === '8-4-4') {
-        options844.classList.remove('hidden');
-    }
+    document.getElementById('cbc-options').classList.toggle('hidden', curriculum !== 'CBC');
+    document.getElementById('844-options').classList.toggle('hidden', curriculum !== '8-4-4');
 }
-
 function setGradeName(name) {
     document.getElementById('grade-name-input').value = name;
 }
-
-function toggleStreamOptions() {
-    const scope = document.getElementById('stream-scope').value;
-    const streamSelection = document.getElementById('stream-selection');
-    
-    if (scope === 'none') {
-        streamSelection.classList.add('hidden');
-    } else {
-        streamSelection.classList.remove('hidden');
-    }
-}
-
-function addCustomStream() {
-    const input = document.getElementById('custom-stream-input');
-    const name = input.value.trim();
-    if (name) {
-        const container = document.getElementById('custom-streams-container');
-        const label = document.createElement('label');
-        label.className = 'inline-flex items-center px-3 py-1 bg-purple-100 hover:bg-purple-200 rounded-full cursor-pointer transition-colors';
-        label.innerHTML = `
-            <input type="checkbox" name="streams" value="${name}" class="mr-2" checked> ${name}
-            <button type="button" onclick="this.parentElement.remove()" class="ml-2 text-purple-600 hover:text-purple-800">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        `;
-        container.appendChild(label);
-        input.value = '';
-    }
-}
 </script>
-
 </file>
 
 <file path="templates/portal/partials/manage_streams_list.html">
-<!-- Streams List Partial -->
+<!-- Streams List Partial (for global streams) -->
 {% if streams %}
     <div class="flex flex-wrap gap-2">
         {% for stream in streams %}
+            {% if not stream.grade %}  {# Only show global streams (grade is None) #}
             <span class="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-100 text-emerald-700 text-sm rounded-full">
                 {{ stream.name }}
                 <button hx-post="{% url 'portal:delete_stream' stream.id %}"
-                        hx-target="#streams-list"
+                        hx-target="#global-streams-list"
                         hx-swap="innerHTML"
                         class="hover:text-emerald-900 transition-colors"
                         title="Remove {{ stream.name }}">
@@ -5679,10 +6709,11 @@ function addCustomStream() {
                     </svg>
                 </button>
             </span>
+            {% endif %}
         {% endfor %}
     </div>
 {% else %}
-    <p class="text-sm text-gray-500 italic">No streams defined yet. Add your first stream above.</p>
+    <p class="text-sm text-gray-500 italic">No global streams defined. Add one above.</p>
 {% endif %}
 
 </file>
@@ -5759,7 +6790,7 @@ function addCustomStream() {
             <div class="space-y-1">
                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Grades Active</p>
                 <p class="text-4xl font-extrabold text-white">{{ grade_count }}</p>
-                <p class="text-xs text-slate-400">With enrolled students</p>
+                <p class="text-xs text-slate-400">Grade definitions available</p>
             </div>
             <button
                 hx-get="{% url 'portal:dashboard_section' 'grades' %}"
@@ -5771,26 +6802,19 @@ function addCustomStream() {
             </button>
         </div>
 
-        <!-- Avg per Grade -->
+        <!-- Streams -->
         <div class="rounded-2xl border border-slate-800 bg-slate-900 p-6">
             <div class="space-y-1">
-                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Avg per Grade</p>
-                <p class="text-4xl font-extrabold text-white">
-                    {% if student_count > 0 %}
-                        {{ grade_count|floatformat:1 }}
-                    {% else %}
-                        0
-                    {% endif %}
-                </p>
-                <p class="text-xs text-slate-400">Students per grade</p>
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Streams</p>
+                <p class="text-4xl font-extrabold text-white">{{ stream_count }}</p>
+                <p class="text-xs text-slate-400">Available streams</p>
             </div>
             <button
-                hx-get="{% url 'portal:dashboard_section' 'grades' %}"
-                hx-target="#dash-content"
+                hx-get="{% url 'portal:manage_grades_modal' %}"
+                hx-target="#modal-container"
                 hx-swap="innerHTML"
-                onclick="setActive(document.querySelectorAll('.nav-link')[3])"
                 class="mt-4 w-full rounded-xl border border-indigo-700/40 bg-indigo-600/10 px-4 py-2 text-sm font-medium text-indigo-300 hover:bg-indigo-600/20 transition-colors">
-                Edit
+                Manage
             </button>
         </div>
     </div>
@@ -5973,6 +6997,23 @@ function generateSchoolCode() {
 </script>
 </file>
 
+<file path="templates/portal/partials/student_row.html">
+<tr id="student-row-{{ student.id }}" class="hover:bg-gray-50">
+    <td class="px-4 py-2 text-sm text-gray-900">{{ student.admission_number }}</td>
+    <td class="px-4 py-2 text-sm text-gray-900">{{ student.user.get_full_name }}</td>
+    <td class="px-4 py-2 text-sm text-gray-900">{{ student.class_name|default:"—" }}</td>
+    <td class="px-4 py-2 text-sm text-gray-900">{{ student.stream.name|default:"—" }}</td>
+    <td class="px-4 py-2 text-sm">
+        <button hx-get="{% url 'portal:edit_student' student.id %}"
+                hx-target="#student-row-{{ student.id }}"
+                hx-swap="outerHTML"
+                class="text-indigo-600 hover:text-indigo-800">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+        </button>
+    </td>
+</tr>
+</file>
+
 <file path="templates/portal/partials/students.html">
 <div class="space-y-6">
     <div class="flex items-start justify-between gap-4">
@@ -6013,106 +7054,26 @@ function generateSchoolCode() {
 
 </file>
 
-<file path="templates/portal/partials/teacher_profile_modal.html">
-<div class="modal-overlay">
-    <div class="modal-content">
-        <div class="mb-6">
-            <p class="text-sm uppercase tracking-[0.25em] text-indigo-600">Step 2 of 2</p>
-            <h2 class="text-3xl font-extrabold text-gray-900">Complete Your Teacher Profile</h2>
-            <p class="mt-2 text-gray-600">Set up your personal details and teaching information.</p>
-        </div>
-        {% if errors %}
-            <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                <ul class="space-y-2">
-                    {% for error in errors %}
-                        <li>• {{ error }}</li>
-                    {% endfor %}
-                </ul>
-            </div>
-        {% endif %}
-        <form hx-post="{% url 'portal:setup_teacher_profile' %}" hx-target="#modal-container" hx-swap="innerHTML" class="space-y-5">
-            {% csrf_token %}
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label class="text-sm font-semibold text-gray-700">First Name *</label>
-                    <input name="first_name" value="{{ form_data.first_name|default:user.first_name|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="John" required />
-                </div>
-                <div>
-                    <label class="text-sm font-semibold text-gray-700">Last Name *</label>
-                    <input name="last_name" value="{{ form_data.last_name|default:user.last_name|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="Doe" required />
-                </div>
-            </div>
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Username</label>
-                <div class="mt-2 flex gap-2">
-                    <input name="username" id="teacher-username" value="{{ form_data.username|default:'' }}" class="flex-1 rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="e.g., john.doe@SCH001" />
-                    <button type="button" onclick="generateTeacherUsername()" class="rounded-2xl border border-gray-300 bg-gray-100 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-200 transition-colors">Suggest</button>
-                </div>
-                <p class="mt-1 text-xs text-gray-500">Format: firstname.lastname@schoolcode</p>
-            </div>
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Password</label>
-                <div class="mt-2 flex gap-2">
-                    <input name="password" id="teacher-password" value="{{ form_data.password|default:'' }}" type="text" class="flex-1 rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="Leave blank to keep current" />
-                    <button type="button" onclick="generateTeacherPassword()" class="rounded-2xl border border-gray-300 bg-gray-100 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-200 transition-colors">Generate</button>
-                </div>
-                <p class="mt-1 text-xs text-gray-500">Default: first name + 3 random characters (e.g., johnX7K)</p>
-            </div>
-            <div>
-                <label class="text-sm font-semibold text-gray-700">Subject (optional)</label>
-                <input name="subject" value="{{ form_data.subject|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="Mathematics" />
-            </div>
-            <div>
-                <label class="text-sm font-semibold text-gray-700">TSC Number (optional)</label>
-                <input name="tsc_number" value="{{ form_data.tsc_number|default:'' }}" class="mt-2 w-full rounded-2xl border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-indigo-500 focus:outline-none" placeholder="TSC123456" />
-            </div>
-            <div class="flex justify-end">
-                <button type="submit" class="btn-primary">Complete Setup</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<script>
-function generateTeacherUsername() {
-    const firstName = document.querySelector('input[name="first_name"]')?.value.trim().toLowerCase() || '';
-    const lastName = document.querySelector('input[name="last_name"]')?.value.trim().toLowerCase() || '';
-    const schoolCode = '{{ school.code }}'.toLowerCase();
-    if (firstName && lastName) {
-        const username = `${firstName}.${lastName}@${schoolCode}`;
-        document.getElementById('teacher-username').value = username;
-    } else {
-        alert('Please enter first and last name first.');
-    }
-}
-
-function generateTeacherPassword() {
-    const firstName = document.querySelector('input[name="first_name"]')?.value.trim() || '';
-    if (!firstName) {
-        alert('Please enter first name first.');
-        return;
-    }
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-    let random = '';
-    for (let i = 0; i < 3; i++) {
-        random += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    const password = firstName + random;
-    document.getElementById('teacher-password').value = password;
-}
-</script>
-</file>
-
 <file path="templates/portal/partials/teachers.html">
 <div class="glass-card p-6">
+    <div class="mb-4">
+        <h2 class="text-lg font-semibold text-gray-900">👥 Teacher Management</h2>
+        <p class="text-sm text-gray-600 mt-1">
+            Add, edit, and manage teaching staff. Teachers will receive auto‑generated login credentials.
+            Positions are ordered by seniority (Principal → Deputy Principal → DOS → Senior Teacher → Teacher → Assistant).
+        </p>
+    </div>
     <div class="flex items-center justify-between mb-6">
-        <h2 class="text-lg font-semibold text-gray-900">Teachers List</h2>
-        <button hx-get="{% url 'portal:add_teacher_modal' %}" hx-target="#modal-container" hx-swap="innerHTML" class="inline-flex items-center gap-2 rounded-full bg-green-500 px-4 py-2 text-sm font-medium text-white hover:bg-green-600 transition">
+        <div></div>
+        <button hx-get="{% url 'portal:add_teacher_modal' %}"
+                hx-target="#modal-container"
+                hx-swap="innerHTML"
+                class="inline-flex items-center gap-2 rounded-full bg-green-500 px-4 py-2 text-sm font-medium text-white hover:bg-green-600 transition">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             Add Teacher
         </button>
     </div>
-    
+
     {% if teachers %}
     <div class="overflow-x-auto">
         <table class="w-full">
@@ -6120,8 +7081,7 @@ function generateTeacherPassword() {
                 <tr class="border-b border-gray-200">
                     <th class="pb-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Name</th>
                     <th class="pb-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Position</th>
-                    <th class="pb-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Subject</th>
-                    <th class="pb-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">TSC No.</th>
+                    <th class="pb-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Site Role</th>
                     <th class="pb-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Email</th>
                     <th class="pb-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-600">Actions</th>
                 </tr>
@@ -6142,11 +7102,20 @@ function generateTeacherPassword() {
                             {{ teacher.get_position_display }}
                         </span>
                     </td>
-                    <td class="py-3 pr-4 text-sm text-gray-600">{{ teacher.subject|default:"—" }}</td>
-                    <td class="py-3 pr-4 text-sm text-gray-600">{{ teacher.tsc_number|default:"—" }}</td>
-                    <td class="py-3 pr-4 text-sm text-gray-600">{{ teacher.user.email }}</td>
+                    <td class="py-3 pr-4 text-sm text-gray-600">
+                        {% if teacher.user.role == 'ADMIN' %}
+                            <span class="bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full text-xs">Admin</span>
+                        {% else %}
+                            <span class="bg-gray-100 text-gray-800 px-2 py-0.5 rounded-full text-xs">Teacher</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 pr-4 text-sm text-gray-600">{{ teacher.user.email|default:"—" }}</td>
                     <td class="py-3 text-right">
-                        <button hx-get="{% url 'portal:edit_teacher' teacher.id %}" hx-target="#modal-container" hx-swap="innerHTML" class="inline-flex items-center justify-center h-8 w-8 rounded-full bg-indigo-100 text-indigo-600 hover:bg-indigo-200 transition" title="Edit Teacher">
+                        <button hx-get="{% url 'portal:edit_teacher' teacher.id %}"
+                                hx-target="#modal-container"
+                                hx-swap="innerHTML"
+                                class="inline-flex items-center justify-center h-8 w-8 rounded-full bg-indigo-100 text-indigo-600 hover:bg-indigo-200 transition"
+                                title="Edit Teacher">
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
                             </svg>
@@ -6173,6 +7142,129 @@ function generateTeacherPassword() {
     </div>
     {% endif %}
 </div>
+</file>
+
+<file path="templates/portal/students/add_student.html">
+{% extends 'portal/base.html' %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto py-8 px-4">
+    <h1 class="text-3xl font-bold text-gray-800 mb-6">Manage Students</h1>
+
+    <!-- Tabs -->
+    <div class="mb-6 border-b border-gray-200">
+        <ul class="flex flex-wrap -mb-px text-sm font-medium text-center" id="myTab" role="tablist">
+            <li class="mr-2" role="presentation">
+                <button class="inline-block p-4 border-b-2 border-indigo-600 text-indigo-600 rounded-t-lg active" type="button">Manual Entry</button>
+            </li>
+            <li class="mr-2" role="presentation">
+                <button class="inline-block p-4 border-b-2 border-transparent rounded-t-lg hover:text-gray-600 hover:border-gray-300" type="button" onclick="document.getElementById('bulk-upload-section').classList.toggle('hidden')">Bulk Upload</button>
+            </li>
+        </ul>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        
+        <!-- Manual Add Form Card -->
+        <div class="lg:col-span-2 bg-white rounded-xl shadow-md p-6 border border-gray-100">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">Add New Student</h2>
+            <form action="{% url 'portal:add_student' %}" method="POST">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    
+                    <!-- Name -->
+                    <div class="col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                        <input type="text" name="name" required class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 border p-2" placeholder="e.g. John Kamau">
+                    </div>
+
+                    <!-- Admission Number (Optional) -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Admission Number <span class="text-xs text-gray-500">(Leave empty for auto)</span></label>
+                        <input type="text" name="admission_number" class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 border p-2" placeholder="Auto-generated if empty">
+                    </div>
+
+                    <!-- Gender -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Gender</label>
+                        <select name="gender" class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 border p-2">
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                        </select>
+                    </div>
+
+                    <!-- Grade -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Grade</label>
+                        <select name="grade" required class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 border p-2">
+                            <option value="">Select Grade</option>
+                            {% for grade in grades %}
+                                <option value="{{ grade.id }}">{{ grade.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Stream -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Stream</label>
+                        <select name="stream" class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 border p-2">
+                            <option value="">No Stream</option>
+                            {% for stream in streams %}
+                                <option value="{{ stream.id }}">{{ stream.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mt-6">
+                    <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700 transition duration-200">Save Student</button>
+                    <a href="{% url 'portal:dashboard' %}" class="ml-2 text-gray-600 hover:text-gray-800">Cancel</a>
+                </div>
+            </form>
+        </div>
+
+        <!-- Bulk Upload Card -->
+        <div id="bulk-upload-section" class="bg-gray-50 rounded-xl shadow-md p-6 border border-gray-200 h-fit hidden">
+            <h2 class="text-xl font-semibold text-gray-700 mb-2">Bulk Upload</h2>
+            <p class="text-sm text-gray-600 mb-4">Upload a CSV file to add multiple students at once.</p>
+            
+            <a href="{% url 'portal:download_student_template' %}" class="block w-full text-center bg-white border border-gray-300 text-gray-700 font-medium py-2 rounded-md hover:bg-gray-50 mb-4 text-sm">
+                📥 Download CSV Template
+            </a>
+
+            <form action="{% url 'portal:bulk_upload_students' %}" method="POST" enctype="multipart/form-data" class="border-t border-gray-200 pt-4">
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">CSV File</label>
+                    <input type="file" name="csv_file" accept=".csv" required class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"/>
+                </div>
+                <button type="submit" class="w-full bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition duration-200 text-sm">Upload & Process</button>
+            </form>
+            
+            <div class="mt-4 text-xs text-gray-500">
+                <p><strong>Note:</strong> Admission numbers will be auto-generated if left blank in the CSV. Default password: <code>student123</code>.</p>
+                <p class="mt-1"><strong>CSV Headers:</strong> name, admission_number, gender, grade_name, stream_name</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Simple tab toggle functionality
+    document.querySelectorAll('#myTab button').forEach(button => {
+        button.addEventListener('click', function() {
+            // Remove active styles from all buttons
+            document.querySelectorAll('#myTab button').forEach(btn => {
+                btn.classList.remove('border-indigo-600', 'text-indigo-600');
+                btn.classList.add('border-transparent');
+            });
+            // Add active styles to clicked button
+            this.classList.remove('border-transparent');
+            this.classList.add('border-indigo-600', 'text-indigo-600');
+        });
+    });
+</script>
+{% endblock %}
 
 </file>
 
