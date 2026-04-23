@@ -1,0 +1,71 @@
+<!-- templates/cotton/add_student_modal.html -->
+<c-modal title="Add New Student"
+         subtitle="Admission number auto‑generated if left blank. Default password: student123."
+         size="2xl">
+
+    <form hx-post="{% url 'portal:add_student' %}"
+          hx-target="#modal-container"
+          hx-swap="innerHTML"
+          @submit="setTimeout(() => $dispatch('close-modal'), 500)"
+          class="space-y-5">
+        {% csrf_token %}
+
+        <div class="grid grid-cols-2 gap-4">
+            <div class="col-span-2">
+                <label class="block text-sm font-semibold text-gray-700">Full Name *</label>
+                <input type="text" name="name" required
+                       class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700">Admission Number</label>
+                <input type="text" name="admission_number" placeholder="Leave empty for auto"
+                       class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700">Gender</label>
+                <select name="gender" class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5">
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Prefer not to say">Prefer not to say</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700">Grade *</label>
+                <select name="grade" id="grade-select" required
+                        class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5">
+                    <option value="">Select Grade</option>
+                    {% for grade in grades %}
+                        <option value="{{ grade.id }}">{{ grade.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-gray-700">Stream</label>
+                <select name="stream" id="stream-select"
+                        hx-get="{% url 'portal:get_streams_for_grade' %}"
+                        hx-trigger="change from:#grade-select"
+                        hx-target="#stream-select"
+                        hx-swap="outerHTML"
+                        hx-include="#grade-select"
+                        class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5">
+                    <option value="">Select grade first</option>
+                </select>
+            </div>
+        </div>
+
+        <c-slot name="footer">
+            <button type="button" @click="$dispatch('close-modal')"
+                    class="rounded-xl border border-gray-300 bg-white px-4 py-2 text-gray-700 hover:bg-gray-50">
+                Cancel
+            </button>
+            <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">
+                Add Student
+            </button>
+        </c-slot>
+    </form>
+
+</c-modal>

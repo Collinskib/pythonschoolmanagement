@@ -1,0 +1,89 @@
+<!-- templates/portal/partials/first_teacher_modal.html -->
+<c-modal title="Welcome! Add Yourself as the First Teacher"
+         subtitle="You are the school administrator. Your role will be set to Admin (non‑editable)."
+         size="2xl">
+
+  {% if errors %}
+    <div class="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700">
+      <ul class="space-y-2">{% for error in errors %}<li>• {{ error }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+
+  <form hx-post="{% url 'portal:add_teacher' %}"
+        hx-target="#modal-container"
+        hx-swap="innerHTML"
+        class="space-y-5">
+    {% csrf_token %}
+    <input type="hidden" name="site_role" value="admin">
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-semibold text-gray-700">First Name *</label>
+        <input type="text" name="first_name" id="first_name" required
+               class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+      </div>
+      <div>
+        <label class="block text-sm font-semibold text-gray-700">Last Name *</label>
+        <input type="text" name="last_name" required
+               class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-sm font-semibold text-gray-700">Email (optional)</label>
+      <input type="email" name="email"
+             class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+    </div>
+
+    <div>
+      <label class="block text-sm font-semibold text-gray-700">Password</label>
+      <input type="text" name="password" id="teacher-password"
+             class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900"
+             placeholder="Auto‑generated from first name">
+      <p class="mt-1 text-xs text-gray-500">Auto‑updates when you type the first name (format: firstname@schoolcode).</p>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-semibold text-gray-700">Position *</label>
+        <select name="position" required
+                class="mt-1 w-full rounded-xl border border-gray-300 bg-white/70 px-4 py-2.5 text-gray-900">
+          <option value="PRINCIPAL">Principal/HOI</option>
+          <option value="DEPUTY_PRINCIPAL">Deputy Principal/DHOI</option>
+          <option value="DIRECTOR_OF_STUDIES">Director of Studies</option>
+          <option value="SENIOR_TEACHER">Senior Teacher</option>
+          <option value="TEACHER" selected>Teacher</option>
+          <option value="TEACHING_ASSISTANT">Teaching Assistant</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-semibold text-gray-700">Site Role</label>
+        <input type="text" value="Admin" disabled
+               class="mt-1 w-full rounded-xl border border-gray-300 bg-gray-100 px-4 py-2.5 text-gray-500">
+      </div>
+    </div>
+
+    <c-slot name="footer">
+      <button type="button" onclick="document.getElementById('modal-container').innerHTML=''"
+              class="btn-secondary">Cancel (skip for now)</button>
+      <button type="submit" class="btn-primary">Add Teacher (Admin)</button>
+    </c-slot>
+  </form>
+
+</c-modal>
+
+<script>
+  const schoolCode = '{{ school.code|default:"" }}'.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+  function updatePasswordFromFirstName() {
+    const firstName = document.getElementById('first_name').value.trim();
+    const pwField   = document.getElementById('teacher-password');
+    if (firstName && schoolCode) {
+      pwField.value = firstName.toLowerCase().replace(/[^a-z0-9]/g, '') + '@' + schoolCode;
+    } else {
+      pwField.value = '';
+    }
+  }
+
+  document.getElementById('first_name')?.addEventListener('input', updatePasswordFromFirstName);
+</script>

@@ -1,0 +1,57 @@
+<!-- templates/portal/partials/edit_school_modal.html -->
+<c-modal title="Edit School Details" size="md">
+
+  <form hx-post="{% url 'portal:update_school' %}"
+        hx-target="#school-info-card-content"
+        hx-swap="outerHTML"
+        hx-on::after-request="document.getElementById('modal-container').innerHTML=''">
+    {% csrf_token %}
+
+    <div class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Name</label>
+        <input name="name" value="{{ school.name }}" required
+               class="mt-1 w-full rounded-lg border-gray-300">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Code</label>
+        <input name="code" value="{{ school.code }}" required
+               class="mt-1 w-full rounded-lg border-gray-300">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Phone</label>
+        <input name="phone" value="{{ school.phone }}"
+               class="mt-1 w-full rounded-lg border-gray-300">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Email</label>
+        <input type="email" name="email" value="{{ school.email }}"
+               class="mt-1 w-full rounded-lg border-gray-300">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Address</label>
+        <textarea name="address" rows="2"
+                  class="mt-1 w-full rounded-lg border-gray-300">{{ school.address }}</textarea>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Principal Name</label>
+        <input name="principal_name" value="{{ school.principal_name }}"
+               class="mt-1 w-full rounded-lg border-gray-300">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-700">Principal Title</label>
+        <select name="principal_title" class="mt-1 w-full rounded-lg border-gray-300">
+          <option value="Principal"          {% if school.principal_title == 'Principal'          %}selected{% endif %}>Principal</option>
+          <option value="Head of Institution"{% if school.principal_title == 'Head of Institution'%}selected{% endif %}>Head of Institution</option>
+        </select>
+      </div>
+    </div>
+
+    <c-slot name="footer">
+      <button type="button" onclick="document.getElementById('modal-container').innerHTML=''"
+              class="btn-secondary">Cancel</button>
+      <button type="submit" class="btn-primary">Save Changes</button>
+    </c-slot>
+  </form>
+
+</c-modal>

@@ -1,0 +1,75 @@
+<!-- templates/cotton/modal.html -->
+<!--
+  Reusable modal shell. Eliminates the repeated modal-overlay + close-button
+  boilerplate across all partials.
+
+  Attrs:
+    title     – heading text (required)
+    subtitle  – small paragraph below heading (optional)
+    size      – sm | md | lg | xl | 2xl | 6xl  (default: 2xl)
+    close_fn  – JS expression run on ✕ / overlay click
+                (default: "document.getElementById('modal-container').innerHTML=''")
+
+  Slots:
+    (default) – the modal body
+    footer    – row of buttons shown below a divider (optional)
+
+  Example:
+    <c-modal title="Add Student" subtitle="Fill in the details below." size="2xl">
+      <form hx-post="..." ...>...</form>
+      <c-slot name="footer">
+        <button onclick="closeModal()" class="btn-secondary">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </c-slot>
+    </c-modal>
+-->
+
+<c-vars
+  title=""
+  subtitle=""
+  size="2xl"
+  close_fn="document.getElementById('modal-container').innerHTML=''"
+/>
+
+<div class="modal-overlay" onclick="if(event.target===this){  {{ close_fn }}  }">
+  <div class="modal-content
+    {% if size == 'sm'  %}max-w-sm
+    {% elif size == 'md' %}max-w-md
+    {% elif size == 'lg' %}max-w-lg
+    {% elif size == 'xl' %}max-w-xl
+    {% elif size == '6xl' %}max-w-6xl w-full
+    {% else %}max-w-2xl
+    {% endif %}
+    relative">
+
+    <!-- Close ✕ button -->
+    <button type="button"
+            onclick="{{ close_fn }}"
+            class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition"
+            aria-label="Close">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M6 18L18 6M6 6l12 12"/>
+      </svg>
+    </button>
+
+    <!-- Header -->
+    <div class="mb-6 pr-8">
+      <h2 class="text-2xl font-extrabold text-gray-800">{{ title }}</h2>
+      {% if subtitle %}
+        <p class="mt-2 text-sm text-gray-600">{{ subtitle }}</p>
+      {% endif %}
+    </div>
+
+    <!-- Body (default slot) -->
+    {{ slot }}
+
+    <!-- Footer slot (optional – renders below a divider) -->
+    {% if slots.footer %}
+      <div class="flex justify-end gap-3 pt-4 mt-2 border-t border-gray-100">
+        {{ slots.footer }}
+      </div>
+    {% endif %}
+
+  </div>
+</div>

@@ -1,9 +1,13 @@
+# portal/models.py
 import re
 from django.db import models
 from django.db.models import Max
 from django.contrib.auth.models import AbstractUser
 
 
+# ----------------------------------------------------------------------
+# Custom User Model (no change, except adding school FK)
+# ----------------------------------------------------------------------
 class User(AbstractUser):
     class Role(models.TextChoices):
         ADMIN = "ADMIN", "Admin"
@@ -29,6 +33,9 @@ class User(AbstractUser):
         return f"{self.username} ({self.get_role_display()})"
 
 
+# ----------------------------------------------------------------------
+# School model (tenant) – unchanged
+# ----------------------------------------------------------------------
 class School(models.Model):
     name = models.CharField(max_length=255)
     code = models.CharField(max_length=20, unique=True, help_text="Unique code used for login (e.g., SCH001)")
@@ -55,7 +62,44 @@ class School(models.Model):
         return f"{self.name} ({self.code})"
 
 
-class TeacherProfile(models.Model):
+# ----------------------------------------------------------------------
+# Abstract Base Class + Custom Manager for school‑owned models
+# ----------------------------------------------------------------------
+class SchoolOwnedQuerySet(models.QuerySet):
+    """Automatically filter by school when using .for_school()"""
+    def for_school(self, school):
+        return self.filter(school=school)
+
+
+class SchoolOwnedManager(models.Manager):
+    """Manager that returns a SchoolOwnedQuerySet"""
+    def get_queryset(self):
+        return SchoolOwnedQuerySet(self.model, using=self._db)
+
+    def for_school(self, school):
+        return self.get_queryset().for_school(school)
+
+
+class SchoolOwnedModel(models.Model):
+    """
+    Abstract base class for all models that belong to a specific school.
+    Provides school FK, created_at, updated_at, and a custom manager
+    with a .for_school() method to avoid repeating school filtering.
+    """
+    school = models.ForeignKey(School, on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = SchoolOwnedManager()
+
+    class Meta:
+        abstract = True
+
+
+# ----------------------------------------------------------------------
+# TeacherProfile – inherits SchoolOwnedModel
+# ----------------------------------------------------------------------
+class TeacherProfile(SchoolOwnedModel):
     class PositionChoices(models.TextChoices):
         PRINCIPAL = 'PRINCIPAL', 'Principal/HOI'
         DEPUTY_PRINCIPAL = 'DEPUTY_PRINCIPAL', 'Deputy Principal/DHOI'
@@ -70,11 +114,7 @@ class TeacherProfile(models.Model):
         related_name='teacher_profile',
         limit_choices_to={'role': User.Role.TEACHER},
     )
-    school = models.ForeignKey(
-        School,
-        on_delete=models.CASCADE,
-        related_name='teacher_profiles',
-    )
+    # school is inherited from SchoolOwnedModel
     subject = models.CharField(max_length=120, blank=True)
     tsc_number = models.CharField(max_length=50, blank=True)
     position = models.CharField(
@@ -97,8 +137,6 @@ class TeacherProfile(models.Model):
         related_name='class_teachers',
     )
     hired_at = models.DateTimeField(auto_now_add=True)
-
-    # Seniority order for sorting (auto‑set on save)
     seniority_order = models.PositiveSmallIntegerField(default=0, editable=False)
 
     def save(self, *args, **kwargs):
@@ -117,20 +155,27 @@ class TeacherProfile(models.Model):
         return f"{self.user.get_full_name() or self.user.username} - {self.get_position_display()}"
 
 
-# portal/models.py (relevant parts)
-class Student(models.Model):
-    admission_number = models.CharField(max_length=50)   # per‑school numeric (stored as string)
-    school = models.ForeignKey(School, on_delete=models.CASCADE)
-    # portal/models.py – add to Student class
-    indiscipline_notes = models.TextField(blank=True, help_text="Record any behavioural issues")
+# ----------------------------------------------------------------------
+# Student – inherits SchoolOwnedModel
+# ----------------------------------------------------------------------
+class Student(SchoolOwnedModel):
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='student_profile',
+        limit_choices_to={'role': User.Role.STUDENT},
+        null=True,          # allow temporary creation before user is created?
+        blank=True,
+    )
+    admission_number = models.CharField(max_length=50)
+    # school is inherited
+    indiscipline_notes = models.TextField(blank=True)
 
     @staticmethod
     def generate_admission_number(school):
-        # Find highest numeric admission number for this school
-        max_adm = Student.objects.filter(school=school).aggregate(Max('admission_number'))['admission_number__max']
+        max_adm = Student.objects.for_school(school).aggregate(Max('admission_number'))['admission_number__max']
         if max_adm is None:
             return "1001"
-        # Extract numeric part (in case there are letters)
         digits = re.sub(r'[^0-9]', '', max_adm)
         return str(int(digits) + 1) if digits else "1001"
 
@@ -138,25 +183,45 @@ class Student(models.Model):
         if not self.admission_number and self.school_id:
             self.admission_number = self.generate_admission_number(self.school)
         super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} ({self.admission_number})"
 
 
-class Grade(models.Model):
+# ----------------------------------------------------------------------
+# Assessment – inherits SchoolOwnedModel
+# ----------------------------------------------------------------------
+class Assessment(SchoolOwnedModel):
+    TERM_CHOICES = [
+        ('Term 1', 'Term 1'),
+        ('Term 2', 'Term 2'),
+        ('Term 3', 'Term 3'),
+    ]
+
+    term = models.CharField(max_length=10, choices=TERM_CHOICES)
+    name = models.CharField(max_length=100, help_text="e.g., CAT 1, End Term Exam")
+    weight = models.PositiveSmallIntegerField(default=100, help_text="Weight percentage (0-100)")
+
+    class Meta:
+        ordering = ['term', 'name']
+        unique_together = ['school', 'term', 'name']
+
+    def __str__(self):
+        return f"{self.term} - {self.name}"
+
+
+# ----------------------------------------------------------------------
+# Grade – inherits SchoolOwnedModel
+# ----------------------------------------------------------------------
+class Grade(SchoolOwnedModel):
     student = models.ForeignKey(
         Student,
-        on_delete=models.CASCADE,
-        related_name='grades',
-    )
-    school = models.ForeignKey(
-        School,
         on_delete=models.CASCADE,
         related_name='grades',
     )
     subject = models.CharField(max_length=120)
     marks = models.PositiveSmallIntegerField()
     term = models.CharField(max_length=50, default='Term 1')
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-updated_at', 'subject']
@@ -165,7 +230,10 @@ class Grade(models.Model):
         return f"{self.student} - {self.subject}: {self.marks}"
 
 
-class Attendance(models.Model):
+# ----------------------------------------------------------------------
+# Attendance – inherits SchoolOwnedModel
+# ----------------------------------------------------------------------
+class Attendance(SchoolOwnedModel):
     STATUS_CHOICES = [
         ('P', 'Present'),
         ('A', 'Absent'),
@@ -174,11 +242,6 @@ class Attendance(models.Model):
 
     student = models.ForeignKey(
         Student,
-        on_delete=models.CASCADE,
-        related_name='attendance_records',
-    )
-    school = models.ForeignKey(
-        School,
         on_delete=models.CASCADE,
         related_name='attendance_records',
     )
@@ -193,20 +256,16 @@ class Attendance(models.Model):
         return f"{self.student} - {self.get_status_display()} on {self.date}"
 
 
-class GradeDefinition(models.Model):
-    """Defines available grades/classes for a school (e.g., Grade 7, Form 3)."""
-    school = models.ForeignKey(
-        School,
-        on_delete=models.CASCADE,
-        related_name='grade_definitions',
-    )
+# ----------------------------------------------------------------------
+# GradeDefinition – inherits SchoolOwnedModel
+# ----------------------------------------------------------------------
+class GradeDefinition(SchoolOwnedModel):
     name = models.CharField(max_length=100, help_text="Grade name (e.g., Grade 7, Form 3)")
     curriculum = models.CharField(
         max_length=20,
         choices=[('CBC', 'CBC'), ('8-4-4', '8-4-4'), ('CUSTOM', 'Custom')],
         default='CUSTOM',
     )
-    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['name']
@@ -216,13 +275,10 @@ class GradeDefinition(models.Model):
         return f"{self.name} ({self.get_curriculum_display()})"
 
 
-class Stream(models.Model):
-    """Defines streams/divisions within a grade (e.g., North, South, A, B)."""
-    school = models.ForeignKey(
-        School,
-        on_delete=models.CASCADE,
-        related_name='streams',
-    )
+# ----------------------------------------------------------------------
+# Stream – inherits SchoolOwnedModel
+# ----------------------------------------------------------------------
+class Stream(SchoolOwnedModel):
     grade = models.ForeignKey(
         GradeDefinition,
         on_delete=models.CASCADE,
@@ -232,7 +288,6 @@ class Stream(models.Model):
         help_text="Leave blank for global streams (applies to all grades)",
     )
     name = models.CharField(max_length=100, help_text="Stream name (e.g., North, A)")
-    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['name']
