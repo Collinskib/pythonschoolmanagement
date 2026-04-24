@@ -1,262 +1,79 @@
-<!-- templates/portal/base.html -->
-
 <!DOCTYPE html>
-<html lang="en" class="scroll-smooth">
+<html lang="en" class="h-full">
 <head>
-     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}School Management System{% endblock %}</title>
+    <title>{% block title %}SmartSchool | Management System{% endblock %}</title>
+    
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@800;900&display=swap" rel="stylesheet">
+    
     <style>
-        [x-cloak] { display: none !important; }
-        .htmx-indicator { opacity: 0; transition: opacity 200ms ease-in; }
-        .htmx-request .htmx-indicator { opacity: 1; }
-        .htmx-request.htmx-indicator { opacity: 1; }
-        .htmx-swapping { opacity: 0; transition: opacity 100ms ease-out; }
-        .htmx-settling { opacity: 1; transition: opacity 200ms ease-in; }
+        body { font-family: 'Inter', sans-serif; }
+        h1, h2, h3, .font-black { font-family: 'Outfit', sans-serif; }
         
-        /* Background image */
-        body {
-            background-image: url('/static/bg/classroom.jpg');
-            background-size: cover;
-            background-position: center;
-            background-attachment: fixed;
+        /* Custom scrollbar for a cleaner look */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { 
+            background: rgba(99, 102, 241, 0.2); 
+            border-radius: 10px; 
         }
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.4);
-            z-index: -1;
-        }
-
-        /* Glassmorphism */
-        .glass-card {
-            background: rgba(255, 255, 255, 0.8);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 1rem;
-            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.1);
-        }
-        .glass-nav {
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(12px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-        }
-        .modal-overlay {
-            position: fixed;
-            inset: 0;
-            background-color: rgba(0, 0, 0, 0.3);
-            backdrop-filter: blur(4px);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 50;
-        }
-        .modal-content {
-            background: rgba(255, 255, 255, 0.95);
-            backdrop-filter: blur(12px);
-            border-radius: 1.5rem;
-            border: 1px solid rgba(255, 255, 255, 0.5);
-            padding: 2rem;
-            max-width: 32rem;
-            width: 100%;
-            margin: 0 1rem;
-            max-height: 90vh;
-            overflow-y: auto;
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-        }
-        .btn-primary {
-            background-color: #4f46e5;
-            color: white;
-            padding: 0.5rem 1rem;
-            border-radius: 0.75rem;
-            font-weight: 500;
-            transition: background-color 0.2s;
-        }
-        .btn-primary:hover {
-            background-color: #4338ca;
-        }
-        .btn-secondary {
-            background-color: #f3f4f6;
-            color: #1f2937;
-            padding: 0.5rem 1rem;
-            border-radius: 0.75rem;
-            font-weight: 500;
-            border: 1px solid #e5e7eb;
-            transition: background-color 0.2s;
-        }
-        .btn-secondary:hover {
-            background-color: #e5e7eb;
-        }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.4); }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
-<body class="text-gray-900 antialiased min-h-screen pt-16">
+<body class="h-full bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
 
-<!-- Glassmorphic Fixed Top Navigation -->
-<!-- templates/portal/base.html - updated top nav -->
-<nav class="glass-nav fixed top-0 left-0 right-0 z-40 px-4 py-2">
-    <div class="flex items-center justify-between">
-        <!-- Logo + title -->
-        <div class="flex items-center gap-2">
-            <svg class="h-7 w-7 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 14l9-5-9-5-9 5 9 5z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/>
-            </svg>
-            <span class="font-bold text-white text-base sm:text-lg">Admin Dashboard</span>
+    {% block navbar %}
+    <nav class="bg-white border-b border-slate-200 px-4 py-2.5 dark:bg-slate-900 dark:border-slate-800">
+        <div class="flex flex-wrap justify-between items-center mx-auto max-w-screen-xl">
+            <a href="{% url 'portal:dashboard' %}" class="flex items-center">
+                <span class="self-center text-xl font-bold whitespace-nowrap dark:text-white">SmartSchool Old</span>
+            </a>
+            <div class="flex items-center lg:order-2">
+                <a href="{% url 'portal:logout' %}" class="text-gray-800 dark:text-white hover:bg-gray-50 font-medium rounded-lg text-sm px-4 py-2 lg:px-5 lg:py-2.5 mr-2 dark:hover:bg-gray-700 focus:outline-none">Log out</a>
+            </div>
         </div>
+    </nav>
+    {% endblock navbar %}
 
-        <!-- Desktop Navigation -->
-        <div class="hidden md:flex gap-2">
-            <button hx-get="{% url 'portal:dashboard_section' 'overview' %}"
-                    hx-target="#main-content"
-                    hx-swap="innerHTML"
-                    class="nav-link px-3 py-1.5 rounded-full text-sm font-medium text-white/80 hover:text-white hover:bg-white/20 transition">
-                Overview
-            </button>
-            {% if user.role == 'ADMIN' or user.role == 'TEACHER' %}
-            <button hx-get="{% url 'portal:dashboard_section' 'students' %}"
-                    hx-target="#main-content"
-                    hx-swap="innerHTML"
-                    class="nav-link px-3 py-1.5 rounded-full text-sm font-medium text-white/80 hover:text-white hover:bg-white/20 transition">
-                Students
-            </button>
-            <button hx-get="{% url 'portal:dashboard_section' 'teachers' %}"
-                    hx-target="#main-content"
-                    hx-swap="innerHTML"
-                    class="nav-link px-3 py-1.5 rounded-full text-sm font-medium text-white/80 hover:text-white hover:bg-white/20 transition">
-                Teachers
-            </button>
-            {% endif %}
-            {% if user.is_staff or user.role == 'TEACHER' %}
-            <button hx-get="{% url 'portal:enter_marks_modal' %}"
-                    hx-target="#modal-container"
-                    hx-swap="innerHTML"
-                    class="nav-link px-3 py-1.5 rounded-full text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-md">
-                ✏️ Academic Marks
-            </button>
-            {% endif %}
+    {% if messages %}
+    <div class="fixed top-20 right-4 z-[200] space-y-2">
+        {% for message in messages %}
+        <div class="p-4 rounded-2xl shadow-lg border {% if message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800{% else %}bg-red-50 border-red-200 text-red-800{% endif %} animate-slideIn">
+            {{ message }}
         </div>
-
-        <!-- Right side: user + logout (desktop) -->
-        <div class="hidden md:flex items-center gap-3">
-            <span class="text-sm text-white/80">{{ user.get_full_name|default:user.username }}</span>
-            <a href="{% url 'portal:logout' %}" class="text-white/70 hover:text-white text-sm">Logout</a>
-        </div>
-
-        <!-- Mobile hamburger button -->
-        <button id="mobile-menu-btn" class="md:hidden text-white p-2">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-            </svg>
-        </button>
+        {% endfor %}
     </div>
+    {% endif %}
 
-    <!-- Mobile dropdown menu (hidden by default) -->
-    <div id="mobile-menu" class="hidden md:hidden mt-3 pt-3 border-t border-white/20 space-y-2">
-        <button hx-get="{% url 'portal:dashboard_section' 'overview' %}"
-                hx-target="#main-content"
-                hx-swap="innerHTML"
-                class="block w-full text-left px-3 py-2 rounded-lg text-white/80 hover:bg-white/20 transition">
-            Overview
-        </button>
-        {% if user.role == 'ADMIN' or user.role == 'TEACHER' %}
-        <button hx-get="{% url 'portal:dashboard_section' 'students' %}"
-                hx-target="#main-content"
-                hx-swap="innerHTML"
-                class="block w-full text-left px-3 py-2 rounded-lg text-white/80 hover:bg-white/20 transition">
-            Students
-        </button>
-        <button hx-get="{% url 'portal:dashboard_section' 'teachers' %}"
-                hx-target="#main-content"
-                hx-swap="innerHTML"
-                class="block w-full text-left px-3 py-2 rounded-lg text-white/80 hover:bg-white/20 transition">
-            Teachers
-        </button>
-        {% endif %}
-        {% if user.is_staff or user.role == 'TEACHER' %}
-        <button hx-get="{% url 'portal:enter_marks_modal' %}"
-                hx-target="#modal-container"
-                hx-swap="innerHTML"
-                class="block w-full text-left px-3 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition">
-            ✏️ Academic Marks
-        </button>
-        {% endif %}
-        <div class="pt-2 border-t border-white/20">
-            <span class="block px-3 py-1 text-sm text-white/60">{{ user.get_full_name|default:user.username }}</span>
-            <a href="{% url 'portal:logout' %}" class="block px-3 py-2 text-white/70 hover:text-white">Logout</a>
+    <main>
+        {% block content %}
+        {% endblock content %}
+    </main>
+
+    {% block footer %}
+    <footer class="p-4 bg-transparent md:p-8 lg:p-10">
+        <div class="mx-auto max-w-screen-xl text-center">
+            <span class="text-sm text-slate-400 sm:text-center">© 2026 SmartSchool. Built for Kenyan Excellence.</span>
         </div>
-    </div>
-</nav>
+    </footer>
+    {% endblock footer %}
 
-<script>
-    // Mobile menu toggle
-    document.getElementById('mobile-menu-btn').addEventListener('click', function() {
-        const menu = document.getElementById('mobile-menu');
-        menu.classList.toggle('hidden');
-    });
-    // Close mobile menu when a link is clicked
-    document.querySelectorAll('#mobile-menu button, #mobile-menu a').forEach(el => {
-        el.addEventListener('click', () => {
-            document.getElementById('mobile-menu').classList.add('hidden');
-        });
-    });
-    // Set active nav link based on current section (optional)
-    function setActiveNav(activeText) {
-        document.querySelectorAll('.nav-link').forEach(link => {
-            if (link.innerText.trim() === activeText) {
-                link.classList.add('bg-white/20');
-            } else {
-                link.classList.remove('bg-white/20');
-            }
-        });
-    }
-    // Initially set Overview as active when page loads
-    window.addEventListener('load', () => {
-        setActiveNav('Overview');
-    });
-</script>
-
-<div id="modal-container"></div>
-
-<main id="main-content" class="container mx-auto px-4 py-6">
-    {% block content %}{% endblock %}
-</main>
-
-<!-- Toast messages (unchanged) -->
-{% if messages %}
-<div id="toast-container" class="fixed top-20 right-4 z-[100] space-y-2">
-    {% for message in messages %}
-    <div class="flex items-center gap-3 rounded-2xl border px-5 py-3 text-sm font-medium shadow-lg glass-card
-        {% if message.tags == 'error' %}border-red-300 bg-red-50/90 text-red-800
-        {% else %}border-green-300 bg-green-50/90 text-green-800{% endif %}">
-        {% if message.tags == 'error' %}
-        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        {% else %}
-        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-        {% endif %}
-        {{ message }}
-        <button onclick="this.closest('[id]').remove()" class="ml-auto opacity-60 hover:opacity-100">✕</button>
-    </div>
-    {% endfor %}
-</div>
-<script>setTimeout(()=>{const c=document.getElementById('toast-container');if(c)c.remove();},4000);</script>
-{% endif %}
-
-<script>
-document.addEventListener('click', function(e) {
-    if (e.target.classList.contains('modal-overlay')) {
-        document.getElementById('modal-container').innerHTML = '';
-    }
-});
-document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-        document.getElementById('modal-container').innerHTML = '';
-    }
-});
-</script>
+    <script>
+        // Global message timeout logic
+        setTimeout(() => {
+            const messages = document.querySelectorAll('.animate-slideIn');
+            messages.forEach(msg => {
+                msg.style.opacity = '0';
+                msg.style.transform = 'translateX(20px)';
+                msg.style.transition = 'all 0.5s ease';
+                setTimeout(() => msg.remove(), 500);
+            });
+        }, 4000);
+    </script>
+    {% block extra_js %}{% endblock %}
 </body>
 </html>

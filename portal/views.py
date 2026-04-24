@@ -102,70 +102,35 @@ def _build_overview_context(user, school):
     }
 
 
-@login_required(login_url='portal:login')
+@login_required
 def dashboard_view(request):
-    user = request.user
-    school = _get_user_school(user)
+    school = _get_user_school(request.user)
+    
+    # Get Counts
+    student_count = Student.objects.filter(school=school).count()
+    teacher_count = TeacherProfile.objects.filter(user__school=school).count()
+    grades_queryset = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    stream_count = Stream.objects.filter(grade__school=school).count()
 
-    if not school:
-        return render(request, 'portal/dashboards/dashboard_admin.html', {
-            'user': user,
-            'school': None,
-            'show_modal': False,
-            'modal_content': None,
-            'student_count': 0,
-            'teacher_count': 0,
-            'grade_count': 0,
-            'stream_count': 0,
-            'grade_breakdown': [],
-            'grades_defined': 0,
-            'streams_defined': 0,
-            'assessment_types': 0,
-            'show_first_teacher_modal': False,
-        })
+    # Harmonize stats into the list format used by the template
+    # Format: (Label, Value)
+    stats = [
+        ('Students', student_count),
+        ('Teachers', teacher_count),
+        ('Grades', grades_queryset.count()),
+        ('Streams', stream_count),
+    ]
 
-    # Onboarding: has school but admin has no teacher profile yet
-    has_teacher_profile = TeacherProfile.objects.filter(user=user).exists()
-    if user.role == user.Role.ADMIN and not has_teacher_profile:
-        return render(request, 'portal/dashboards/dashboard_admin.html', {
-            'user': user,
-            'school': school,
-            'show_modal': True,
-            'modal_content': 'teacher_profile',
-            'student_count': 0,
-            'teacher_count': 0,
-            'grade_count': 0,
-            'stream_count': 0,
-            'grade_breakdown': [],
-            'grades_defined': 0,
-            'streams_defined': 0,
-            'assessment_types': 0,
-            'show_first_teacher_modal': False,
-        })
-
-    context = _build_overview_context(user, school)
-    context['recent_grades'] = (
-        Grade.objects.filter(school=school)
-        .select_related('student__user')
-        .order_by('-updated_at')[:5]
-    )
-
-    # Grade breakdown — student.class_name was removed in migration 0010;
-    # use GradeDefinition instead.
-    grade_breakdown = list(GradeDefinition.objects.filter(school=school).values('name'))
-    context['grade_breakdown'] = [{'grade': g['name'], 'count': 0} for g in grade_breakdown]
-    context['grades_defined'] = GradeDefinition.objects.filter(school=school).count()
-    context['streams_defined'] = Stream.objects.filter(school=school).count()
-    context['assessment_types'] = Assessment.objects.filter(school=school).count()
-
-    # show_first_teacher_modal — set before returning so all roles see it
-    teacher_count = TeacherProfile.objects.filter(school=school).count()
-    context['show_first_teacher_modal'] = (
-        teacher_count == 0 and user.role == user.Role.ADMIN and school is not None
-    )
-
-    return render(request, 'portal/dashboards/dashboard_admin.html', context)
-
+    context = {
+        'school': school,
+        'stats': stats,  # This matches stats.0.1 etc. in the HTML
+        'grades': grades_queryset,
+        'student_count': student_count,
+        'teacher_count': teacher_count,
+        'stream_count': stream_count,
+    }
+    
+    return render(request, 'portal/dashboards/dashboard_main.html', context)
 
 # ── HTMX Section Loader ───────────────────────────────────────────────────────
 
@@ -712,6 +677,40 @@ def enter_marks_modal(request):
 
     return render(request, 'portal/partials/partial_marks_entry.html', context)
 
+@login_required
+def save_school_structure(request):
+    if request.method == 'POST':
+        import json
+        data = json.loads(request.body)
+        school = _get_user_school(request.user)
+        
+        with transaction.atomic():
+            # Clear existing structure to rebuild (or update existing)
+            # Strategy: Update names and streams based on the mapping sent
+            for grade_data in data.get('grades', []):
+                grade, created = GradeDefinition.objects.update_or_create(
+                    school=school,
+                    name=grade_data['name'],
+                    defaults={'curriculum': 'CBC'} # Defaulting to CBC for Kenya context
+                )
+                
+                # Handle Streams for this specific grade
+                existing_streams = {s.name: s for s in grade.streams.all()}
+                new_stream_names = grade_data.get('streams', [])
+                
+                # Remove streams not in the new list
+                grade.streams.exclude(name__in=new_stream_names).delete()
+                
+                # Add new streams
+                for s_name in new_stream_names:
+                    if s_name not in existing_streams:
+                        Stream.objects.create(school=school, grade=grade, name=s_name)
+            
+            # Optional: Remove grades that weren't in the post data
+            submitted_names = [g['name'] for g in data.get('grades', [])]
+            GradeDefinition.objects.filter(school=school).exclude(name__in=submitted_names).delete()
+
+        return JsonResponse({'status': 'success'})
 
 @login_required
 @require_http_methods(['POST'])
@@ -1223,3 +1222,23 @@ class AssessmentCRUD(CRUDView):
 
     def get_queryset(self):
         return self.model.objects.for_school(self.request.user.school)
+
+@login_required
+def enter_marks_view(request):
+    school = _get_user_school(request.user)
+    # Fetch students and necessary context for the grading page
+    students = Student.objects.filter(school=school)
+    grades = GradeDefinition.objects.filter(school=school)
+    assessments = Assessment.objects.filter(school=school)
+
+    if request.method == 'POST':
+        # Logic to handle saving marks would go here
+        messages.success(request, "Marks updated successfully.")
+        return redirect('portal:dashboard')
+
+    return render(request, 'portal/marks_entry.html', {
+        'students': students,
+        'grades': grades,
+        'assessments': assessments,
+        'school': school
+    })

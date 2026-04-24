@@ -1,0 +1,81 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block navbar %}{% endblock %}
+
+{% block content %}
+<div id="page-root" class="relative">
+    <div id="dashboard-viewport" class="block">
+        {% include 'portal/partials/navbar.html' %}
+        <div class="min-h-screen bg-slate-100/50 dark:bg-slate-950/50 p-4 sm:p-8 animate-fadeIn -mt-4">
+            <div class="max-w-7xl mx-auto">
+                <header class="mb-10">
+                    <h1 class="text-3xl font-black text-slate-800 dark:text-white tracking-tight">
+                        School <span class="text-indigo-600">Analytics</span>
+                    </h1>
+                </header>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+                    {% for label, value in stats %}
+                    <div class="backdrop-blur-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-6 rounded-[2rem] shadow-xl relative">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-indigo-600 mb-2">{{ label }}</p>
+                        <p class="text-4xl font-black text-slate-900 dark:text-white">{{ value }}</p>
+                        
+                        {% if forloop.counter == 3 %}
+                        <button onclick="openStructureStudio()" class="absolute top-6 right-6 p-2 bg-amber-500 text-white rounded-xl shadow-lg hover:rotate-90 transition-all duration-500">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% include 'portal/partials/academic_structure.html' %}
+            </div>
+        </div>
+    </div>
+
+    <div id="studio-viewport" class="hidden fixed inset-0 z-[100] overflow-y-auto"></div>
+</div>
+
+<script>
+    function openStructureStudio() {
+        const studio = document.getElementById('studio-viewport');
+        document.getElementById('dashboard-viewport').classList.add('hidden');
+        studio.classList.remove('hidden');
+        
+fetch("{% url 'portal:configure_school_structure' %}?v=" + new Date().getTime(), {
+    cache: 'no-store', // Forces the browser to bypass any cache
+    headers: {
+        'Pragma': 'no-cache',
+        'Cache-Control': 'no-cache'
+    }
+})
+.then(res => res.text())
+.then(html => {
+    studio.innerHTML = html;
+    
+    // Debug: Check if the new HTML actually arrived
+    console.log("Studio HTML loaded at: " + new Date().toLocaleTimeString());
+
+    const data = [
+        {% for grade in grades %}
+        { 
+            name: "{{ grade.name|escapejs }}", 
+            streams: [{% for s in grade.streams.all %}"{{ s.name|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}] 
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+    
+    if (window.initStudio) {
+        window.initStudio(data);
+    } else {
+        console.error("initStudio function not found in the loaded HTML! This means the old version is still loading.");
+    }
+});
+    }
+    function closeStudio() {
+        document.getElementById('dashboard-viewport').classList.remove('hidden');
+        document.getElementById('studio-viewport').classList.add('hidden');
+    }
+</script>
+{% endblock %}

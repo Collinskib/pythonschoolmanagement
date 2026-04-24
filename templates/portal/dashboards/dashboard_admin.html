@@ -1,19 +1,80 @@
 {% extends 'portal/base.html' %}
+{% load static %}
 
-{% block title %}Admin Dashboard — {{ school.name|default:"School Management" }}{% endblock %}
+{% block title %}Admin Dashboard - {{ school.name }}{% endblock %}
 
 {% block content %}
-<div id="dashboard-content" class="space-y-8">
-    <!-- This will be replaced by HTMX on load, but we can keep a placeholder -->
-    <div class="text-center text-white/50 py-12">Loading dashboard...</div>
-</div>
+<div class="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
+    <div class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 mb-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Admin Dashboard</h1>
+                    <p class="text-slate-500 dark:text-slate-400">{{ school.name }} • Academic Year 2026</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="px-3 py-1 bg-green-100 text-green-700 text-xs font-medium rounded-full">System Online</span>
+                </div>
+            </div>
+        </div>
+    </div>
 
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const container = document.getElementById('dashboard-content');
-        if (container) {
-            htmx.ajax('GET', "{% url 'portal:dashboard_section' 'overview' %}", {target: '#dashboard-content', swap: 'innerHTML'});
-        }
-    });
-</script>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
+                <p class="text-sm font-medium text-slate-500">Total Students</p>
+                <p class="text-3xl font-bold text-slate-900 dark:text-white">{{ student_count|default:"0" }}</p>
+            </div>
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
+                <p class="text-sm font-medium text-slate-500">Teachers</p>
+                <p class="text-3xl font-bold text-slate-900 dark:text-white">{{ teacher_count|default:"0" }}</p>
+            </div>
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
+                <p class="text-sm font-medium text-slate-500">Active Streams</p>
+                <p class="text-3xl font-bold text-slate-900 dark:text-white">{{ stream_count|default:"0" }}</p>
+            </div>
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
+                <p class="text-sm font-medium text-slate-500">Today's Attendance</p>
+                <p class="text-3xl font-bold text-indigo-600">--</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2 space-y-8">
+                <section>
+                    <h2 class="text-lg font-bold text-slate-800 dark:text-white mb-4">Quick Actions</h2>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                        <a href="{% url 'portal:enter_marks_manage' %}" class="flex flex-col items-center p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 hover:border-indigo-500 transition-all group">
+                            <div class="p-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-600 mb-3 group-hover:scale-110 transition-transform">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            </div>
+                            <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">Enter Marks</span>
+                        </a>
+
+                        <a href="#" class="flex flex-col items-center p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 hover:border-indigo-500 transition-all group">
+                            <div class="p-3 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg text-emerald-600 mb-3 group-hover:scale-110 transition-transform">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                            </div>
+                            <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">Add Student</span>
+                        </a>
+
+                        <a href="#" class="flex flex-col items-center p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 hover:border-indigo-500 transition-all group">
+                            <div class="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg text-blue-600 mb-3 group-hover:scale-110 transition-transform">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                            </div>
+                            <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">Reports</span>
+                        </a>
+                    </div>
+                </section>
+            </div>
+
+            <div class="space-y-6">
+                <div class="bg-indigo-600 rounded-2xl p-6 text-white shadow-lg">
+                    <h3 class="font-bold text-lg mb-2">School Management</h3>
+                    <p class="text-indigo-100 text-sm mb-4">Manage student records, teachers, and academic grading from one central hub.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}

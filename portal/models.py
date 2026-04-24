@@ -297,3 +297,36 @@ class Stream(SchoolOwnedModel):
         if self.grade:
             return f"{self.name} ({self.grade.name})"
         return self.name
+class Mark(SchoolOwnedModel):
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='academic_marks')
+    teacher = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
+    term = models.CharField(max_length=10, choices=[('Term 1', 'Term 1'), ('Term 2', 'Term 2'), ('Term 3', 'Term 3')])
+    assessment_type = models.ForeignKey(Assessment, on_delete=models.CASCADE)
+    subject = models.CharField(max_length=100)
+    score = models.FloatField()
+    max_score = models.FloatField(default=100)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('student', 'subject', 'term', 'assessment_type')
+
+    def get_grade(self):
+        perc = (self.score / self.max_score) * 100
+        if perc >= 75: return 'EE'
+        if perc >= 50: return 'ME'
+        if perc >= 25: return 'AE'
+        return 'BE'
+
+
+class Mark(SchoolOwnedModel):
+    student = models.ForeignKey('Student', on_delete=models.CASCADE, related_name='academic_marks')
+    teacher = models.ForeignKey('User', on_delete=models.SET_NULL, null=True)
+    term = models.CharField(max_length=20)
+    assessment_type = models.ForeignKey('Assessment', on_delete=models.CASCADE)
+    subject = models.CharField(max_length=100)
+    score = models.FloatField()
+    max_score = models.FloatField(default=100)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('student', 'subject', 'term', 'assessment_type')

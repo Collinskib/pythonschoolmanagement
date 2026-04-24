@@ -1,3 +1,4 @@
+from . import views
 from django.urls import include, path
 
 from .views import (
@@ -50,6 +51,7 @@ from .views import (
 app_name = 'portal'
 
 urlpatterns = [
+    path('marks/manage/', views.enter_marks_view, name='enter_marks_manage'),
     # Auth
     path('login/', CustomLoginView.as_view(), name='login'),
     path('logout/', CustomLogoutView.as_view(), name='logout'),
@@ -115,6 +117,17 @@ urlpatterns = [
     path('assessments/modal/', manage_assessments_modal, name='manage_assessments_modal'),
     path('assessments/add/', add_assessment, name='add_assessment'),
     path('assessments/<int:assessment_id>/delete/', delete_assessment, name='delete_assessment'),
+    path('marks/manage/', views.enter_marks_view, name='enter_marks_manage'),
+    path('teachers/add/modal/', views.add_teacher_modal_view, name='add_teacher_modal_view'),
+    path('grades/manage/modal/', views.manage_grades_modal_view, name='manage_grades_modal_view'),
+    path('teachers/add/modal/', views.add_teacher_modal_view, name='add_teacher_modal_view'),
+    path('students/view/modal/', view_students_modal, name='view_students_modal'),
+    path('students/bulk-upload/modal/', bulk_upload_modal_view, name='bulk_upload_modal_view'),
+    path('students/add/modal/', views.add_student_modal_view, name='add_student_modal_view'),
+    
+    # Ensure these are correctly named and present
+    path('teachers/add/modal/', add_teacher_modal_view, name='add_teacher_modal_view'),
+    path('grades/manage/modal/', manage_grades_modal_view, name='manage_grades_modal_view'),
 
     # Neapolitan CRUD routes
     path('grades/', include(GradeDefinitionCRUD.get_urls())),

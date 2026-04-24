@@ -1,104 +1,74 @@
 {% extends 'portal/base.html' %}
+{% load static %}
 
-{% block title %}Teacher Dashboard - School Management System{% endblock %}
+{% block title %}Teacher Dashboard - {{ school.name }}{% endblock %}
 
 {% block content %}
-<div class="py-8">
-    <!-- Page Header -->
-    <div class="mb-8">
-        <h1 class="text-4xl font-bold text-slate-900 dark:text-white mb-2">
-            Teacher Dashboard
-        </h1>
-        <p class="text-slate-600 dark:text-slate-400">Manage classes, assignments, and student progress</p>
-    </div>
-
-    <!-- Quick Stats -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div class="card">
-            <div class="flex items-center justify-between">
+<div class="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
+    <div class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 mb-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
-                    <p class="text-slate-500 dark:text-slate-400 text-sm">My Classes</p>
-                    <p class="text-3xl font-bold text-blue-600">--</p>
+                    <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Teacher Dashboard</h1>
+                    <p class="text-slate-500 dark:text-slate-400">Welcome back, {{ request.user.get_full_name|default:request.user.username }}</p>
                 </div>
-                <svg class="w-12 h-12 text-blue-600 opacity-20" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M20 13H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-6c0-.55-.45-1-1-1zM7 19c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM20 3H4c-.55 0-1 .45-1 1v6c0 .55.45 1 1 1h16c.55 0 1-.45 1-1V4c0-.55-.45-1-1-1zM7 11c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/>
-                </svg>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-slate-500 dark:text-slate-400 text-sm">Total Students</p>
-                    <p class="text-3xl font-bold text-purple-600">--</p>
+                <div class="flex items-center gap-3">
+                    <span class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-medium rounded-full">Active Session</span>
                 </div>
-                <svg class="w-12 h-12 text-purple-600 opacity-20" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                </svg>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="flex items-center justify-between">
-                <div>
-                    <p class="text-slate-500 dark:text-slate-400 text-sm">Pending Grading</p>
-                    <p class="text-3xl font-bold text-orange-600">--</p>
-                </div>
-                <svg class="w-12 h-12 text-orange-600 opacity-20" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6z"/>
-                </svg>
             </div>
         </div>
     </div>
 
-    <!-- Teacher Actions -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-        <!-- Class Management -->
-        <div class="card">
-            <h2 class="text-2xl font-bold mb-4 text-slate-900 dark:text-white">Class Management</h2>
-            <div class="space-y-3">
-                <button class="w-full btn-primary text-left">
-                    📚 View My Classes
-                </button>
-                <button class="w-full btn-secondary text-left">
-                    ➕ Create Assignment
-                </button>
-                <button class="w-full btn-secondary text-left">
-                    ✏️ Grade Submissions
-                </button>
-                <button class="w-full btn-secondary text-left">
-                    🔔 Send Announcements
-                </button>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
+                <p class="text-sm font-medium text-slate-500">My Students</p>
+                <p class="text-3xl font-bold text-slate-900 dark:text-white">{{ student_count|default:"0" }}</p>
+            </div>
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
+                <p class="text-sm font-medium text-slate-500">Assigned Subjects</p>
+                <p class="text-3xl font-bold text-slate-900 dark:text-white">{{ subject_count|default:"0" }}</p>
+            </div>
+            <div class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700">
+                <p class="text-sm font-medium text-slate-500">Class Attendance</p>
+                <p class="text-3xl font-bold text-emerald-600">--</p>
             </div>
         </div>
 
-        <!-- Student Performance -->
-        <div class="card">
-            <h2 class="text-2xl font-bold mb-4 text-slate-900 dark:text-white">Student Records</h2>
-            <div class="space-y-3">
-                <button class="w-full btn-secondary text-left">
-                    📊 View Progress
-                </button>
-                <button class="w-full btn-secondary text-left">
-                    💬 Send Messages to Student
-                </button>
-                <button class="w-full btn-secondary text-left">
-                    📝 Mark Attendance
-                </button>
-                <button class="w-full btn-secondary text-left">
-                    🎓 Generate Report Cards
-                </button>
-            </div>
-        </div>
-    </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2 space-y-8">
+                <section>
+                    <h2 class="text-lg font-bold text-slate-800 dark:text-white mb-4">Teaching Tools</h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        
+                        <a href="{% url 'portal:enter_marks_manage' %}" class="flex items-center p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 hover:border-indigo-500 transition-all group">
+                            <div class="p-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-indigo-600 mr-4 group-hover:scale-110 transition-transform">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            </div>
+                            <div>
+                                <span class="block text-sm font-bold text-slate-800 dark:text-white">Enter Marks</span>
+                                <span class="text-xs text-slate-500">Record assessments and grading</span>
+                            </div>
+                        </a>
 
-    <!-- Recent Assignments -->
-    <div class="card">
-        <h2 class="text-2xl font-bold mb-4 text-slate-900 dark:text-white">Recent Assignments</h2>
-        <div class="bg-slate-50 dark:bg-slate-900 rounded-lg p-4">
-            <p class="text-slate-600 dark:text-slate-400 text-center py-8">
-                No assignments yet. Create one to get started!
-            </p>
+                        <a href="#" class="flex items-center p-4 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 hover:border-indigo-500 transition-all group">
+                            <div class="p-3 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg text-emerald-600 mr-4 group-hover:scale-110 transition-transform">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                            </div>
+                            <div>
+                                <span class="block text-sm font-bold text-slate-800 dark:text-white">Class List</span>
+                                <span class="text-xs text-slate-500">View student profiles</span>
+                            </div>
+                        </a>
+
+                    </div>
+                </section>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-100 dark:border-slate-700 shadow-sm">
+                <h3 class="font-bold text-slate-800 dark:text-white mb-4">Academic Calendar</h3>
+                <p class="text-sm text-slate-500 italic">No upcoming events scheduled for this week.</p>
+            </div>
         </div>
     </div>
 </div>
