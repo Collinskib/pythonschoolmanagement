@@ -29,17 +29,28 @@ ALLOWED_HOSTS = []
 
 
 # Application definition
-
 INSTALLED_APPS = [
-    'django_cotton',                     # ← add this line
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.sites', # Required by allauth
+
+    # Allauth modules
+    'allauth',
+    'allauth.account',
+    'allauth.socialaccount',
+    'allauth.socialaccount.providers.google',
+
+    # Your app
     'portal',
 ]
+
+# Required for allauth
+SITE_ID = 1
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -48,8 +59,10 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-]
 
+    # Add this line specifically:
+    'allauth.account.middleware.AccountMiddleware',
+]
 ROOT_URLCONF = 'schoolmanagement.urls'
 
 TEMPLATES = [
@@ -59,7 +72,6 @@ TEMPLATES = [
         'APP_DIRS': False,  # ← must be False
         'OPTIONS': {
             'loaders': [
-                'cotton.loader.CottonLoader',  # ← add this first
                 'django.template.loaders.filesystem.Loader',
                 'django.template.loaders.app_directories.Loader',
             ],
@@ -86,6 +98,10 @@ DATABASES = {
     }
 }
 
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend', # Standard Django auth
+    'allauth.account.auth_backends.AuthenticationBackend', # allauth specific auth
+]
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
@@ -105,6 +121,23 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# settings.py
+SOCIALACCOUNT_PROVIDERS = {
+    'google': {
+        'APP': {
+            'client_id': '417411145329-uqp6pu4io1i2s3af9duprn5n6s0vvmc8.apps.googleusercontent.com',
+            'secret': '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',
+            'key': ''
+        },
+        'SCOPE': [
+            'profile',
+            'email',
+        ],
+        'AUTH_PARAMS': {
+            'access_type': 'online',
+        }
+    }
+}
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/

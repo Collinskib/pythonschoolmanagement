@@ -6,14 +6,16 @@
     <title>{% block title %}SmartSchool | Management System{% endblock %}</title>
     
     <script src="https://cdn.tailwindcss.com"></script>
-    
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@800;900&display=swap" rel="stylesheet">
     
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+
     <style>
         body { font-family: 'Inter', sans-serif; }
         h1, h2, h3, .font-black { font-family: 'Outfit', sans-serif; }
         
-        /* Custom scrollbar for a cleaner look */
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { 
@@ -21,26 +23,18 @@
             border-radius: 10px; 
         }
         ::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.4); }
+
+        /* Smooth page transitions */
+        .htmx-indicator { opacity: 0; transition: opacity 200ms ease-in; }
+        .htmx-request .htmx-indicator { opacity: 1; }
+        .htmx-request.htmx-indicator { opacity: 1; }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
 <body class="h-full bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
-
-    {% block navbar %}
-    <nav class="bg-white border-b border-slate-200 px-4 py-2.5 dark:bg-slate-900 dark:border-slate-800">
-        <div class="flex flex-wrap justify-between items-center mx-auto max-w-screen-xl">
-            <a href="{% url 'portal:dashboard' %}" class="flex items-center">
-                <span class="self-center text-xl font-bold whitespace-nowrap dark:text-white">SmartSchool Old</span>
-            </a>
-            <div class="flex items-center lg:order-2">
-                <a href="{% url 'portal:logout' %}" class="text-gray-800 dark:text-white hover:bg-gray-50 font-medium rounded-lg text-sm px-4 py-2 lg:px-5 lg:py-2.5 mr-2 dark:hover:bg-gray-700 focus:outline-none">Log out</a>
-            </div>
-        </div>
-    </nav>
-    {% endblock navbar %}
-
+    
     {% if messages %}
-    <div class="fixed top-20 right-4 z-[200] space-y-2">
+    <div id="toast-container" class="fixed top-5 right-5 z-[200] space-y-2">
         {% for message in messages %}
         <div class="p-4 rounded-2xl shadow-lg border {% if message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800{% else %}bg-red-50 border-red-200 text-red-800{% endif %} animate-slideIn">
             {{ message }}
@@ -54,6 +48,8 @@
         {% endblock content %}
     </main>
 
+    <div id="modal-container"></div>
+
     {% block footer %}
     <footer class="p-4 bg-transparent md:p-8 lg:p-10">
         <div class="mx-auto max-w-screen-xl text-center">
@@ -63,7 +59,7 @@
     {% endblock footer %}
 
     <script>
-        // Global message timeout logic
+        // 1. Global message timeout logic
         setTimeout(() => {
             const messages = document.querySelectorAll('.animate-slideIn');
             messages.forEach(msg => {
@@ -73,7 +69,23 @@
                 setTimeout(() => msg.remove(), 500);
             });
         }, 4000);
+
+        // 2. THE BRIDGE: HTMX + ALPINE HYDRATION
+        // This is the "secret sauce" that makes Alpine components work 
+        // every time they are swapped in by HTMX.
+        document.body.addEventListener('htmx:afterSwap', function(evt) {
+            if (window.Alpine) {
+                // Tells Alpine to search for x-data tags in the new HTML
+                window.Alpine.discoverUninitializedComponents((el) => {
+                    window.Alpine.initializeComponent(el);
+                });
+            }
+        });
+
+        // 3. CSRF Security for HTMX (Essential for POST requests)
+        document.body.addEventListener('htmx:configRequest', (event) => {
+            event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';
+        });
     </script>
-    {% block extra_js %}{% endblock %}
 </body>
 </html>

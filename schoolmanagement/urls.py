@@ -9,9 +9,8 @@ from django.views.generic import RedirectView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', include('portal.urls')),
-    # Redirect root to dashboard (this will be overridden by the include above if not careful)
-    path('', RedirectView.as_view(url='/dashboard/', permanent=False), name='root'),
+    path('', include('portal.urls')), # Or path('portal/', ...)
+    path('accounts/', include('allauth.urls')),
 ]
 
 # Serve media files in development

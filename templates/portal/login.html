@@ -1,63 +1,104 @@
-{% extends 'portal/base.html' %}
-{% block title %}Login — School Management System{% endblock %}
+{% extends "portal/base.html" %}
 
 {% block content %}
-<div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-purple-50 px-4">
-
-    <div class="relative w-full max-w-md">
-        <div class="bg-white rounded-3xl border border-gray-200 shadow-xl p-8 space-y-7">
-
-            <div class="text-center space-y-1">
-                <div class="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-indigo-100 border border-indigo-200 mb-3">
-                    <svg class="h-7 w-7 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 14l9-5-9-5-9 5 9 5z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/>
-                    </svg>
+<div class="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-4xl w-full flex bg-white rounded-2xl shadow-xl overflow-hidden">
+        
+        <div class="hidden md:flex md:w-1/2 bg-blue-600 p-12 text-white flex-col justify-center">
+            <h2 class="text-4xl font-bold mb-6">Get your free time back.</h2>
+            <p class="text-blue-100 text-lg mb-8">
+                We handle the manual stuff so you can focus on what matters: **Teaching.**
+            </p>
+            <div class="space-y-4">
+                <div class="flex items-center space-x-3">
+                    <span class="p-2 bg-blue-500 rounded-lg">✅</span>
+                    <span>Automated Grading</span>
                 </div>
-                <h1 class="text-2xl font-bold text-gray-900">School Management System</h1>
-                <p class="text-sm text-gray-600">Sign in to your account</p>
+                <div class="flex items-center space-x-3">
+                    <span class="p-2 bg-blue-500 rounded-lg">✅</span>
+                    <span>Instant Report Cards</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-full md:w-1/2 p-8 sm:p-12">
+            <div class="text-center mb-10">
+                <h2 class="text-3xl font-bold text-gray-900">Welcome Back</h2>
+                <p class="text-gray-500 mt-2">Enter your credentials to access your portal</p>
             </div>
 
-            {% if form.non_field_errors %}
-            <div class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                <svg class="mt-0.5 h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>{% for e in form.non_field_errors %}{{ e }}{% endfor %}</span>
-            </div>
-            {% endif %}
-
-            <form method="post" class="space-y-5">
+            <form method="POST" class="space-y-6">
                 {% csrf_token %}
+                
+                {% if form.errors %}
+                <div class="bg-red-50 text-red-600 p-3 rounded-lg text-sm">
+                    Invalid username, school code, or password.
+                </div>
+                {% endif %}
 
-                <div class="space-y-1.5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">School Code</label>
+                    <input type="text" name="school_code" required 
+                        class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="e.g. KISSAWAI-001">
+                </div>
+
+                <div>
                     <label class="block text-sm font-medium text-gray-700">Username</label>
-                    <input type="text" name="{{ form.username.html_name }}"
-                           placeholder="Enter your username"
-                           class="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
-                           required autocomplete="username">
-                    {% if form.username.errors %}
-                    <p class="text-xs text-red-600">{{ form.username.errors.0 }}</p>
-                    {% endif %}
+                    <input type="text" name="username" required 
+                        class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="teacher@school">
                 </div>
 
-                <div class="space-y-1.5">
+                <div>
                     <label class="block text-sm font-medium text-gray-700">Password</label>
-                    <input type="password" name="{{ form.password.html_name }}"
-                           placeholder="Enter your password"
-                           class="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 placeholder-gray-400 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"
-                           required autocomplete="current-password">
-                    {% if form.password.errors %}
-                    <p class="text-xs text-red-600">{{ form.password.errors.0 }}</p>
-                    {% endif %}
+                    <input type="password" name="password" required 
+                        class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                        placeholder="••••••••">
                 </div>
+                <div class="flex items-center justify-between mt-2">
+    <<div class="mt-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
+    <p class="text-xs text-gray-500 text-center">
+        <strong>Forgot your password?</strong><br>
+        Please contact your School Administrator or the Deputy's office to have your password reset.
+    </p>
+</div>
+</div>
 
-                <button type="submit"
-                        class="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 active:scale-[0.98] transition-all duration-150">
-                    Sign in
+                <button type="submit" 
+                    class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition duration-200">
+                    Sign In
                 </button>
             </form>
 
-            <p class="text-center text-xs text-gray-500">Only school administrators and teachers can log in.</p>
+            <div class="mt-8">
+                <div class="relative">
+                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-gray-300"></div></div>
+                    <div class="relative flex justify-center text-sm"><span class="px-2 bg-white text-gray-500">Or continue with</span></div>
+                </div>
+
+                <div class="mt-6">
+                    <a href="{% url 'socialaccount_signup' %}" 
+                        class="w-full flex items-center justify-center py-3 px-4 border border-gray-300 rounded-lg hover:bg-gray-50 transition duration-200">
+                        <img src="https://www.svgrepo.com/show/355037/google.svg" class="h-5 w-5 mr-2" alt="Google">
+                        <span>Sign in with Google</span>
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 {% endblock %}
+<script>
+    const phrases = ["Get your free time back.", "One-click Report Cards.", "Fast Marks Entry."];
+    let i = 0, j = 0, current = "", isDeleting = false;
+    function type() {
+        current = phrases[i];
+        if (isDeleting) j--; else j++;
+        document.getElementById("typewriter").innerHTML = current.substring(0, j);
+        if (!isDeleting && j === current.length) { setTimeout(() => isDeleting = true, 2000); }
+        else if (isDeleting && j === 0) { isDeleting = false; i = (i + 1) % phrases.length; }
+        setTimeout(type, isDeleting ? 50 : 100);
+    }
+    document.addEventListener('DOMContentLoaded', type);
+</script>

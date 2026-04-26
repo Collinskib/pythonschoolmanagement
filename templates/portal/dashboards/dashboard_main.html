@@ -1,81 +1,153 @@
-{% extends 'portal/base.html' %}
-{% load static %}
-
-{% block navbar %}{% endblock %}
+{% extends "portal/base.html" %}
 
 {% block content %}
-<div id="page-root" class="relative">
-    <div id="dashboard-viewport" class="block">
-        {% include 'portal/partials/navbar.html' %}
-        <div class="min-h-screen bg-slate-100/50 dark:bg-slate-950/50 p-4 sm:p-8 animate-fadeIn -mt-4">
-            <div class="max-w-7xl mx-auto">
-                <header class="mb-10">
-                    <h1 class="text-3xl font-black text-slate-800 dark:text-white tracking-tight">
-                        School <span class="text-indigo-600">Analytics</span>
-                    </h1>
-                </header>
+<div class="min-h-screen bg-gray-50 flex">
+    
+    <aside class="hidden lg:flex flex-col w-64 bg-white border-r border-gray-200">
+        <div class="p-6">
+            <h1 class="text-xl font-bold text-blue-600">{{ school.name }}</h1>
+            <p class="text-xs text-gray-400 font-mono uppercase tracking-widest">{{ school.code }}</p>
+        </div>
+        <nav class="flex-1 px-4 space-y-2">
+            <a href="#" class="flex items-center px-4 py-3 bg-blue-50 text-blue-700 rounded-lg font-medium">
+                <span class="mr-3">📊</span> Dashboard
+            </a>
+            <a href="{% url 'portal:student_list' %}" class="flex items-center px-4 py-3 text-gray-600 hover:bg-gray-100 rounded-lg transition">
+                <span class="mr-3">🎓</span> Students
+            </a>
+            <a href="{% url 'portal:teacher_list' %}" class="flex items-center px-4 py-3 text-gray-600 hover:bg-gray-100 rounded-lg transition">
+                <span class="mr-3">👩‍🏫</span> Teachers
+            </a>
+            <a href="{% url 'portal:structure' %}" class="flex items-center px-4 py-3 text-gray-600 hover:bg-gray-100 rounded-lg transition">
+                <span class="mr-3">🏫</span> Classes/Grades
+            </a>
+        </nav>
+    </aside>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-                    {% for label, value in stats %}
-                    <div class="backdrop-blur-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-6 rounded-[2rem] shadow-xl relative">
-                        <p class="text-[10px] font-black uppercase tracking-widest text-indigo-600 mb-2">{{ label }}</p>
-                        <p class="text-4xl font-black text-slate-900 dark:text-white">{{ value }}</p>
-                        
-                        {% if forloop.counter == 3 %}
-                        <button onclick="openStructureStudio()" class="absolute top-6 right-6 p-2 bg-amber-500 text-white rounded-xl shadow-lg hover:rotate-90 transition-all duration-500">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                        </button>
-                        {% endif %}
-                    </div>
-                    {% endfor %}
+    <main class="flex-1 p-8">
+        <header class="flex justify-between items-center mb-10">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-800">Welcome back, {{ request.user.first_name }}!</h2>
+                <p class="text-gray-500">Here is what is happening at your school today.</p>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="text-right">
+                    <p class="text-sm font-bold text-gray-700">{{ request.user.get_role_display }}</p>
+                    <a href="{% url 'portal:logout' %}" class="text-xs text-red-500 hover:underline">Sign Out</a>
                 </div>
-                {% include 'portal/partials/academic_structure.html' %}
+                <div class="h-10 w-10 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold">
+                    {{ request.user.first_name|first }}
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">Total Students</p>
+                        <h3 class="text-3xl font-bold text-gray-900">{{ student_count }}</h3>
+                    </div>
+                    <div class="p-3 bg-blue-50 text-blue-600 rounded-xl">👥</div>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">Active Staff</p>
+                        <h3 class="text-3xl font-bold text-gray-900">{{ teacher_count }}</h3>
+                    </div>
+                    <div class="p-3 bg-green-50 text-green-600 rounded-xl">📝</div>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm text-gray-500 font-medium">Classes/Grades</p>
+                        <h3 class="text-3xl font-bold text-gray-900">{{ grade_count }}</h3>
+                    </div>
+                    <div class="p-3 bg-purple-50 text-purple-600 rounded-xl">🏫</div>
+                </div>
             </div>
         </div>
-    </div>
 
-    <div id="studio-viewport" class="hidden fixed inset-0 z-[100] overflow-y-auto"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2 space-y-8">
+                {% if is_admin %}
+                <div class="bg-blue-600 rounded-2xl p-8 text-white flex justify-between items-center shadow-lg shadow-blue-200">
+                    <div>
+                        <h3 class="text-xl font-bold">Registration Hub</h3>
+                        <p class="text-blue-100 text-sm mt-1">Ready to expand your school's data?</p>
+                    </div>
+                    <div class="flex space-x-3">
+                        <a href="{% url 'portal:add_teacher' %}" class="px-4 py-2 bg-white text-blue-600 rounded-lg text-sm font-bold hover:bg-blue-50 transition">
+                            + Add Teacher
+                        </a>
+                        <a href="{% url 'portal:add_student' %}" class="px-4 py-2 bg-blue-500 text-white rounded-lg text-sm font-bold border border-blue-400 hover:bg-blue-400 transition">
+                            + Add Student
+                        </a>
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="p-6 border-b border-gray-50 flex justify-between items-center">
+                        <h3 class="font-bold text-gray-800">Recently Enrolled Students</h3>
+                        <a href="{% url 'portal:student_list' %}" class="text-sm text-blue-600 font-medium hover:underline">View All</a>
+                    </div>
+                    <table class="w-full text-left">
+                        <thead class="bg-gray-50 text-xs text-gray-400 uppercase font-bold">
+                            <tr>
+                                <th class="px-6 py-4">Name</th>
+                                <th class="px-6 py-4">Adm No.</th>
+                                <th class="px-6 py-4">Grade</th>
+                                <th class="px-6 py-4">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-50">
+                            {% for student in recent_students %}
+                            <tr class="hover:bg-gray-50 transition">
+                                <td class="px-6 py-4 font-medium text-gray-700">{{ student.first_name }} {{ student.last_name }}</td>
+                                <td class="px-6 py-4 text-sm text-gray-500">{{ student.admission_number }}</td>
+                                <td class="px-6 py-4 text-sm text-gray-500">{{ student.grade.name }}</td>
+                                <td class="px-6 py-4">
+                                    <span class="px-2 py-1 bg-green-100 text-green-700 text-xs font-bold rounded-full">Active</span>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="px-6 py-10 text-center text-gray-400 italic">No students registered yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="space-y-8">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                    <h3 class="font-bold text-gray-800 mb-4">School Details</h3>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-500">Motto</span>
+                            <span class="text-sm font-medium text-gray-700 italic">"{{ school.motto }}"</span>
+                        </div>
+                        <div class="flex items-center justify-between border-t border-gray-50 pt-4">
+                            <span class="text-sm text-gray-500">School Code</span>
+                            <span class="text-sm font-mono font-bold bg-gray-100 px-2 py-1 rounded">{{ school.code }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-gradient-to-br from-yellow-400 to-orange-500 p-6 rounded-2xl text-white">
+                    <span class="text-3xl">💡</span>
+                    <h4 class="font-bold mt-4">Teacher Tip</h4>
+                    <p class="text-sm text-orange-50) mt-2 leading-relaxed">
+                        Setting up your Grades and Streams correctly now makes generating end-term reports much faster later!
+                    </p>
+                </div>
+            </div>
+        </div>
+    </main>
 </div>
-
-<script>
-    function openStructureStudio() {
-        const studio = document.getElementById('studio-viewport');
-        document.getElementById('dashboard-viewport').classList.add('hidden');
-        studio.classList.remove('hidden');
-        
-fetch("{% url 'portal:configure_school_structure' %}?v=" + new Date().getTime(), {
-    cache: 'no-store', // Forces the browser to bypass any cache
-    headers: {
-        'Pragma': 'no-cache',
-        'Cache-Control': 'no-cache'
-    }
-})
-.then(res => res.text())
-.then(html => {
-    studio.innerHTML = html;
-    
-    // Debug: Check if the new HTML actually arrived
-    console.log("Studio HTML loaded at: " + new Date().toLocaleTimeString());
-
-    const data = [
-        {% for grade in grades %}
-        { 
-            name: "{{ grade.name|escapejs }}", 
-            streams: [{% for s in grade.streams.all %}"{{ s.name|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}] 
-        }{% if not forloop.last %},{% endif %}
-        {% endfor %}
-    ];
-    
-    if (window.initStudio) {
-        window.initStudio(data);
-    } else {
-        console.error("initStudio function not found in the loaded HTML! This means the old version is still loading.");
-    }
-});
-    }
-    function closeStudio() {
-        document.getElementById('dashboard-viewport').classList.remove('hidden');
-        document.getElementById('studio-viewport').classList.add('hidden');
-    }
-</script>
 {% endblock %}

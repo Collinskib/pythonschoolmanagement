@@ -1,63 +1,53 @@
 from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.contrib.auth.admin import UserAdmin
 from .models import (
-    Attendance, Grade, GradeDefinition, School, Stream,
-    Student, TeacherProfile, User
+    User, School, GradeDefinition, StreamDefinition, 
+    TeacherProfile, Student
 )
 
+# 1. User Admin
 @admin.register(User)
-class UserAdmin(BaseUserAdmin):
-    list_display = ('username', 'email', 'first_name', 'last_name', 'role', 'school', 'is_staff')
-    list_filter = ('role', 'school', 'is_staff', 'is_superuser', 'date_joined')
-    search_fields = ('username', 'email', 'first_name', 'last_name')
-    ordering = ('-date_joined',)
-    fieldsets = BaseUserAdmin.fieldsets + (
-        ('Role & Profile', {'fields': ('role', 'profile_picture', 'school')}),
+class CustomUserAdmin(UserAdmin):
+    list_display = ('username', 'school', 'role', 'is_staff')
+    fieldsets = UserAdmin.fieldsets + (
+        ('School Context', {'fields': ('school', 'role')}),
     )
 
+# 2. School Admin (FIXED E108: Removed 'motto' if it doesn't exist in model)
 @admin.register(School)
 class SchoolAdmin(admin.ModelAdmin):
-    list_display = ('name', 'admin_user', 'address', 'created_at')
-    search_fields = ('name', 'admin_user__username', 'address')
+    list_display = ('name', 'code') # Removed 'motto' to stop the error
+    search_fields = ('name', 'code')
 
-@admin.register(TeacherProfile)
-class TeacherProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'school', 'subject', 'tsc_number')
-    list_filter = ('school',)
-    search_fields = ('user__username', 'subject')
-
-@admin.register(Student)
-class StudentAdmin(admin.ModelAdmin):
-    list_display = ('admission_number', 'get_user_name', 'school', 'get_class_name')
-    list_filter = ('school',)
-    search_fields = ('admission_number', 'user__username', 'user__first_name', 'user__last_name')
-
-    def get_user_name(self, obj):
-        return obj.user.get_full_name() or obj.user.username
-    get_user_name.short_description = 'Student Name'
-
-    def get_class_name(self, obj):
-        return obj.class_name if obj.class_name else '—'
-    get_class_name.short_description = 'Class'
-
-@admin.register(Grade)
-class GradeAdmin(admin.ModelAdmin):
-    list_display = ('student', 'subject', 'marks', 'term', 'updated_at')
-    list_filter = ('school', 'subject', 'term')
-
-@admin.register(Attendance)
-class AttendanceAdmin(admin.ModelAdmin):
-    list_display = ('student', 'date', 'status', 'school')
-    list_filter = ('school', 'status', 'date')
+# 3. Grade Admin (FIXED E040: Added search_fields for autocomplete)
+class StreamInline(admin.TabularInline):
+    model = StreamDefinition
+    extra = 1
 
 @admin.register(GradeDefinition)
 class GradeDefinitionAdmin(admin.ModelAdmin):
-    list_display = ('name', 'school', 'curriculum', 'created_at')
-    list_filter = ('school', 'curriculum')
-    search_fields = ('name', 'school__name')
+    list_display = ('name', 'school')
+    search_fields = ('name',) # REQUIRED for StudentAdmin.autocomplete_fields
+    inlines = [StreamInline]
 
-@admin.register(Stream)
-class StreamAdmin(admin.ModelAdmin):
-    list_display = ('name', 'school', 'grade', 'created_at')
-    list_filter = ('school', 'grade')
-    search_fields = ('name', 'school__name', 'grade__name')
+# 4. Stream Admin (FIXED E040: Added search_fields for autocomplete)
+@admin.register(StreamDefinition)
+class StreamDefinitionAdmin(admin.ModelAdmin):
+    list_display = ('name', 'grade', 'school')
+    search_fields = ('name',) # REQUIRED for StudentAdmin.autocomplete_fields
+    list_filter = ('grade', 'school')
+
+# 5. Teacher Admin
+@admin.register(TeacherProfile)
+class TeacherProfileAdmin(admin.ModelAdmin):
+    list_display = ('first_name', 'last_name', 'school')
+    search_fields = ('first_name', 'last_name')
+
+# 6. Student Admin
+@admin.register(Student)
+class StudentAdmin(admin.ModelAdmin):
+    list_display = ('admission_number', 'first_name', 'last_name', 'grade', 'stream')
+    search_fields = ('first_name', 'last_name', 'admission_number')
+    
+    # These two lines require search_fields in GradeDefinitionAdmin and StreamDefinitionAdmin
+    autocomplete_fields = ['grade', 'stream']
