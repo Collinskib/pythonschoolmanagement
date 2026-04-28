@@ -1,9 +1,13 @@
 from django.urls import include, path
+from django.views.generic import RedirectView
 from . import views
 
 app_name = 'portal'
 
 urlpatterns = [
+    # Root redirect
+    path('', RedirectView.as_view(pattern_name='portal:login', permanent=False)),
+
     # Auth & Setup
     path('login/', views.CustomLoginView.as_view(), name='login'),
     path('logout/', views.CustomLogoutView.as_view(), name='logout'),
@@ -21,5 +25,5 @@ urlpatterns = [
     # Structure (Grades/Streams)
     path('structure/', views.structure_view, name='structure'),
 
-    path('accounts/', include('allauth.urls')),
+    # REMOVED: path('accounts/', include('allauth.urls')),  ← DELETE THIS LINE
 ]

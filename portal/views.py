@@ -1,10 +1,11 @@
 import random
+import string
 
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse_lazy
-from .models import School, GradeDefinition, Student, TeacherProfile, User
+from .models import School, GradeDefinition, StreamDefinition, Student, TeacherProfile, User
 
 # --- AUTHENTICATION VIEWS ---
 
@@ -36,57 +37,53 @@ class CustomLoginView(LoginView):
 class CustomLogoutView(LogoutView):
     next_page = 'portal:login'
 
-# --- ONBOARDING & REGISTRATION ---
+def generate_temp_password(length=10):
+    """Generates a secure-ish random temporary password."""
+    characters = string.ascii_letters + string.digits + "@#$%"
+    return ''.join(random.choice(characters) for i in range(length))
 @login_required
 def school_setup(request):
-    if request.user.school:
+    # 1. Prevent duplicate school setups for the same Google account
+    if request.user.role == 'ADMIN' and request.user.school is not None:
         return redirect('portal:dashboard')
 
     if request.method == 'POST':
         school_name = request.POST.get('school_name')
-        school_code = request.POST.get('school_code').upper().replace(" ", "")
-        admin_first_name = request.POST.get('admin_first_name')
-        admin_last_name = request.POST.get('admin_last_name')
-        
-        # 1. Validation
-        if School.objects.filter(code=school_code).exists():
-            messages.error(request, "School code already exists. Please choose a unique one.")
-            return render(request, 'portal/registration/setup_school.html')
+        school_code = request.POST.get('school_code')
 
         # 2. Create the School
-        new_school = School.objects.create(name=school_name, code=school_code)
-
-        # 3. Update the Admin User details
-        user = request.user
-        user.school = new_school
-        user.first_name = admin_first_name
-        user.last_name = admin_last_name
-        user.role = User.Role.ADMIN
-        
-        # Generate the admin's professional username (e.g. collins@kissawai)
-        user.username = f"{admin_first_name.lower()}@{school_code.lower()}"
-        
-        # Set a temporary password so they can use the manual login form
-        # They can change this later in settings
-        temp_password = f"{admin_first_name}123" 
-        user.set_password(temp_password)
-        user.save()
-
-        # 4. Create the Teacher Profile for the Admin
-        # This ensures the Admin appears in staff lists and can be a class teacher
-        TeacherProfile.objects.create(
-            user=user,
-            school=new_school,
-            first_name=admin_first_name,
-            last_name=admin_last_name,
-            is_class_teacher=True, # Admins are usually senior teachers
-            must_change_password=False # They just set it
+        new_school = School.objects.create(
+            name=school_name,
+            code=school_code
         )
 
-        messages.success(request, f"Success! You can now log in as {user.username} with password {temp_password}")
-        return redirect('portal:dashboard')
+        # 3. Generate Credentials
+        prefix = "".join([word[0] for word in school_name.split()]).upper()
+        generated_username = f"{prefix}{random.randint(1000, 9999)}"
+        temp_password = generate_temp_password()
+
+        # 4. Create the User with EXPLICIT Role
+        # We use create_user but follow it with an explicit save to be safe
+        new_admin = User.objects.create_user(
+            username=generated_username,
+            password=temp_password,
+            email=request.user.email,
+            school=new_school
+        )
         
-    return render(request, 'portal/registration/setup_school.html')
+        # FORCE the role and staff status
+        new_admin.role = 'ADMIN'
+        new_admin.is_staff = True  # Allows them to access /admin if needed
+        new_admin.save()
+
+        # 5. Render Success Page with "One-Click" Login form
+        return render(request, 'portal/setup_success.html', {
+            'username': generated_username,
+            'password': temp_password,
+            'school_name': school_name
+        })
+
+    return render(request, 'portal/school_setup_form.html')
 
 @login_required
 def reset_teacher_password(request, teacher_id):

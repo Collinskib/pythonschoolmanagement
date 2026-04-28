@@ -9,9 +9,11 @@ from django.views.generic import RedirectView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('', include('portal.urls')), # Or path('portal/', ...)
-    path('accounts/', include('allauth.urls')),
-]
+    path('', include('portal.urls')), 
+    path('accounts/', include('allauth.urls')),  # ← allauth handles Google callback
+ # or however you're including portal
+    path('', RedirectView.as_view(url='/login/', permanent=False)),  # ← add this
+] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 # Serve media files in development
 if settings.DEBUG:
