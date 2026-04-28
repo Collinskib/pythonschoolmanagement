@@ -1,104 +1,121 @@
 {% extends "portal/base.html" %}
 
 {% block content %}
-<div class="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-4xl w-full flex bg-white rounded-2xl shadow-xl overflow-hidden">
+<div class="relative min-h-screen w-full flex items-center justify-center p-6 overflow-hidden">
+    <!-- Background -->
+    <div class="fixed inset-0 z-0">
+        <img src="/static/bg/classroom.jpg" class="w-full h-full object-cover brightness-[0.2]" />
+        <div class="absolute inset-0 bg-gradient-to-br from-blue-900/30 via-transparent to-black/80"></div>
+    </div>
+
+    <div class="relative z-10 w-full max-w-5xl flex flex-col md:flex-row backdrop-blur-2xl bg-white/5 border border-white/10 rounded-[2.5rem] shadow-2xl overflow-hidden">
         
-        <div class="hidden md:flex md:w-1/2 bg-blue-600 p-12 text-white flex-col justify-center">
-            <h2 class="text-4xl font-bold mb-6">Get your free time back.</h2>
-            <p class="text-blue-100 text-lg mb-8">
-                We handle the manual stuff so you can focus on what matters: **Teaching.**
+        <!-- Left Branding Panel -->
+        <div class="hidden md:flex md:w-5/12 bg-blue-600/10 p-12 flex-col justify-center border-r border-white/5">
+            <div class="w-16 h-16 bg-blue-600 rounded-2xl flex items-center justify-center mb-8 shadow-2xl shadow-blue-500/20">
+                <span class="text-3xl text-white">🚀</span>
+            </div>
+            <h2 id="typewriter" class="text-4xl font-black text-white mb-6 leading-tight min-h-[8rem]"></h2>
+            <p class="text-blue-100/60 text-lg mb-8 leading-relaxed">
+                Empowering Kenyan educators with the most advanced JSS management tool.
             </p>
             <div class="space-y-4">
-                <div class="flex items-center space-x-3">
-                    <span class="p-2 bg-blue-500 rounded-lg">✅</span>
-                    <span>Automated Grading</span>
+                <div class="flex items-center space-x-4 bg-white/5 p-4 rounded-2xl border border-white/5">
+                    <span class="text-xl">✅</span>
+                    <span class="text-white/80 font-bold uppercase tracking-widest text-[10px]">Automated Grading</span>
                 </div>
-                <div class="flex items-center space-x-3">
-                    <span class="p-2 bg-blue-500 rounded-lg">✅</span>
-                    <span>Instant Report Cards</span>
+                <div class="flex items-center space-x-4 bg-white/5 p-4 rounded-2xl border border-white/5">
+                    <span class="text-xl">✅</span>
+                    <span class="text-white/80 font-bold uppercase tracking-widest text-[10px]">Instant Analytics</span>
                 </div>
             </div>
         </div>
 
-        <div class="w-full md:w-1/2 p-8 sm:p-12">
-            <div class="text-center mb-10">
-                <h2 class="text-3xl font-bold text-gray-900">Welcome Back</h2>
-                <p class="text-gray-500 mt-2">Enter your credentials to access your portal</p>
+        <!-- Right Login Panel -->
+        <div class="w-full md:w-7/12 p-8 sm:p-14">
+            <div class="mb-10 text-center md:text-left">
+                <h2 class="text-3xl font-black text-white tracking-tight">Portal Access</h2>
+                <p class="text-blue-200/50 mt-2">Enter your designated credentials below</p>
             </div>
 
             <form method="POST" class="space-y-6">
                 {% csrf_token %}
                 
                 {% if form.errors %}
-                <div class="bg-red-50 text-red-600 p-3 rounded-lg text-sm">
-                    Invalid username, school code, or password.
+                <div class="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest mb-6">
+                    Identity Verification Failed. Check credentials.
                 </div>
                 {% endif %}
 
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">School Code</label>
-                    <input type="text" name="school_code" required 
-                        class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
-                        placeholder="e.g. KISSAWAI-001">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="space-y-2">
+                        <label class="text-[10px] uppercase tracking-widest text-blue-300 font-black ml-1">School Code</label>
+                        <input type="text" name="school_code" required 
+                            class="w-full px-5 py-4 bg-black/40 border border-white/10 rounded-2xl text-white placeholder-white/20 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all font-mono"
+                            placeholder="KIS-001">
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-[10px] uppercase tracking-widest text-blue-300 font-black ml-1">Username</label>
+                        <input type="text" name="username" required 
+                            class="w-full px-5 py-4 bg-black/40 border border-white/10 rounded-2xl text-white placeholder-white/20 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
+                            placeholder="admin@school">
+                    </div>
                 </div>
 
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Username</label>
-                    <input type="text" name="username" required 
-                        class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
-                        placeholder="teacher@school">
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Password</label>
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-widest text-blue-300 font-black ml-1">Secure Password</label>
                     <input type="password" name="password" required 
-                        class="mt-1 block w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                        class="w-full px-5 py-4 bg-black/40 border border-white/10 rounded-2xl text-white placeholder-white/20 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all"
                         placeholder="••••••••">
                 </div>
-                <div class="flex items-center justify-between mt-2">
-    <<div class="mt-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
-    <p class="text-xs text-gray-500 text-center">
-        <strong>Forgot your password?</strong><br>
-        Please contact your School Administrator or the Deputy's office to have your password reset.
-    </p>
-</div>
-</div>
+
+                <div class="flex items-center justify-between px-1">
+                    <div class="text-[10px] text-white/30 font-bold uppercase tracking-widest">
+                        Powering Education 2026
+                    </div>
+                    <a href="{% url 'portal:school_setup' %}" class="text-[10px] text-blue-400 font-black uppercase tracking-widest hover:text-white transition-colors underline decoration-dotted">
+                        New School? Start Here
+                    </a>
+                </div>
 
                 <button type="submit" 
-                    class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition duration-200">
-                    Sign In
+                    class="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl hover:shadow-blue-500/40 active:scale-95">
+                    Authenticate Session
                 </button>
             </form>
 
-            <div class="mt-8">
-                <div class="relative">
-                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-gray-300"></div></div>
-                    <div class="relative flex justify-center text-sm"><span class="px-2 bg-white text-gray-500">Or continue with</span></div>
+            <div class="mt-12">
+                <div class="relative flex items-center justify-center">
+                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-white/5"></div></div>
+                    <span class="relative px-6 bg-transparent text-[10px] font-black text-white/20 uppercase tracking-[0.3em]">Cloud Identity</span>
                 </div>
 
-                <div class="mt-6">
+                <div class="mt-8">
                     <a href="{% url 'socialaccount_signup' %}" 
-                        class="w-full flex items-center justify-center py-3 px-4 border border-gray-300 rounded-lg hover:bg-gray-50 transition duration-200">
-                        <img src="https://www.svgrepo.com/show/355037/google.svg" class="h-5 w-5 mr-2" alt="Google">
-                        <span>Sign in with Google</span>
+                        class="w-full flex items-center justify-center py-5 bg-white/5 border border-white/10 rounded-2xl hover:bg-white/10 transition-all group active:scale-95">
+                        <img src="https://www.svgrepo.com/show/355037/google.svg" class="h-5 w-5 mr-3 group-hover:scale-110 transition-transform" alt="Google">
+                        <span class="text-xs font-black text-white uppercase tracking-widest">Sign in with Google</span>
                     </a>
                 </div>
             </div>
         </div>
     </div>
 </div>
-{% endblock %}
+
 <script>
-    const phrases = ["Get your free time back.", "One-click Report Cards.", "Fast Marks Entry."];
+    const phrases = ["Focus on Teaching.", "Automated Grading.", "Instant Analytics.", "Smart Management."];
     let i = 0, j = 0, current = "", isDeleting = false;
     function type() {
         current = phrases[i];
         if (isDeleting) j--; else j++;
-        document.getElementById("typewriter").innerHTML = current.substring(0, j);
-        if (!isDeleting && j === current.length) { setTimeout(() => isDeleting = true, 2000); }
-        else if (isDeleting && j === 0) { isDeleting = false; i = (i + 1) % phrases.length; }
-        setTimeout(type, isDeleting ? 50 : 100);
+        const el = document.getElementById("typewriter");
+        if (el) {
+            el.innerHTML = current.substring(0, j) + '<span class="animate-pulse">|</span>';
+            if (!isDeleting && j === current.length) { setTimeout(() => isDeleting = true, 2000); }
+            else if (isDeleting && j === 0) { isDeleting = false; i = (i + 1) % phrases.length; }
+            setTimeout(type, isDeleting ? 40 : 80);
+        }
     }
     document.addEventListener('DOMContentLoaded', type);
 </script>
+{% endblock %}

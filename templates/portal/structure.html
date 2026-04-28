@@ -1,0 +1,163 @@
+{% extends "portal/base.html" %}
+
+{% block content %}
+<div class="relative min-h-screen w-full p-6 overflow-x-hidden" x-data="{ viewMode: 'overview', showBulk: false }">
+    <!-- Background -->
+    <div class="fixed inset-0 z-0">
+        <img src="/static/bg/classroom.jpg" class="w-full h-full object-cover brightness-[0.15]" />
+        <div class="absolute inset-0 bg-gradient-to-br from-indigo-900/30 via-transparent to-black/80"></div>
+    </div>
+
+    <div class="relative z-10 max-w-6xl mx-auto pt-8">
+        
+        <!-- Human-Friendly Header -->
+        <div class="mb-12 text-center">
+            <h1 class="text-4xl font-black text-white tracking-tight mb-3">Academic Structure Studio</h1>
+            <p class="text-indigo-200/60 text-lg max-w-2xl mx-auto">A simple two-step process to organize your school's grades and classrooms.</p>
+        </div>
+
+        <!-- Step Indicator / Navigation -->
+        <div class="flex flex-col md:flex-row gap-6 mb-12">
+            <!-- Step 1 Card -->
+            <a href="{% url 'portal:init_structure' %}" class="flex-1 backdrop-blur-2xl bg-white/5 border border-white/10 rounded-[2.5rem] p-8 hover:bg-white/10 transition-all group relative overflow-hidden">
+                <div class="relative z-10">
+                    <div class="flex items-center gap-4 mb-4">
+                        <span class="w-10 h-10 bg-indigo-600 rounded-full flex items-center justify-center text-white font-black">1</span>
+                        <h3 class="text-xl font-black text-white uppercase tracking-widest text-[10px]">Define Your Levels</h3>
+                    </div>
+                    <p class="text-indigo-100/40 text-sm leading-relaxed">Tell the system which grades (like Grade 7 or Form 4) exist in your school.</p>
+                </div>
+                <div class="absolute -right-4 -bottom-4 text-6xl opacity-5 group-hover:scale-110 transition-transform">📐</div>
+            </a>
+
+            <!-- Step 2 Card (Active View Switcher) -->
+            <button @click="viewMode = 'grid'" class="flex-1 backdrop-blur-2xl bg-white/5 border border-white/10 rounded-[2.5rem] p-8 hover:bg-white/10 transition-all group relative overflow-hidden text-left" :class="viewMode === 'grid' ? 'ring-2 ring-indigo-500 bg-indigo-500/5' : ''">
+                <div class="relative z-10">
+                    <div class="flex items-center gap-4 mb-4">
+                        <span class="w-10 h-10 bg-indigo-600 rounded-full flex items-center justify-center text-white font-black">2</span>
+                        <h3 class="text-xl font-black text-white uppercase tracking-widest text-[10px]">Manage Classrooms</h3>
+                    </div>
+                    <p class="text-indigo-100/40 text-sm leading-relaxed">Add individual streams (like 'North' or 'East') to your defined grades.</p>
+                </div>
+                <div class="absolute -right-4 -bottom-4 text-6xl opacity-5 group-hover:scale-110 transition-transform">🏛️</div>
+            </button>
+        </div>
+
+        <!-- QUICK ACTION: VIEW ALL -->
+        <div class="mb-8 flex justify-between items-center px-4">
+            <h2 class="text-xs font-black text-indigo-400 uppercase tracking-[0.3em]">Current Configuration</h2>
+            <div class="flex gap-4">
+                <button @click="showBulk = !showBulk" class="text-[10px] font-black text-white/40 hover:text-white uppercase tracking-widest transition-colors">
+                    Bulk Setup Tool
+                </button>
+                <button @click="viewMode = 'grid'" class="text-[10px] font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-widest transition-colors flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+                    Refresh View
+                </button>
+            </div>
+        </div>
+
+        <!-- Bulk Setup (Collapsible for Cleanliness) -->
+        <div x-show="showBulk" x-collapse class="mb-12 backdrop-blur-3xl bg-indigo-600/10 border border-indigo-500/20 rounded-[2.5rem] p-8 shadow-2xl">
+             <div class="flex items-start justify-between mb-8">
+                <div>
+                    <h3 class="text-white font-black uppercase tracking-widest text-[10px]">Quick-Add Classrooms to Multiple Grades</h3>
+                    <p class="text-indigo-200/40 text-xs mt-1">Saves time if all your grades have the same streams (e.g. all have East and West).</p>
+                </div>
+                <button @click="showBulk = false" class="text-white/20 hover:text-white">✕</button>
+             </div>
+             
+             <form action="{% url 'portal:bulk_streams' %}" method="POST" class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                {% csrf_token %}
+                <div class="space-y-4">
+                    <p class="text-[10px] text-indigo-300 font-bold uppercase">Tick the grades to update:</p>
+                    <div class="flex flex-wrap gap-2">
+                        {% for grade in grades %}
+                        <label class="px-3 py-2 bg-black/40 border border-white/5 rounded-xl cursor-pointer hover:bg-indigo-600/20 transition-all flex items-center gap-2">
+                            <input type="checkbox" name="selected_grades" value="{{ grade.id }}" class="w-3 h-3 rounded bg-white/10">
+                            <span class="text-xs text-white/60 font-bold">{{ grade.name }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="space-y-4">
+                    <p class="text-[10px] text-indigo-300 font-bold uppercase">Type stream names (comma separated):</p>
+                    <input type="text" name="stream_pattern" placeholder="East, West, North" class="w-full bg-black/40 border border-white/10 rounded-2xl px-5 py-4 text-white focus:ring-2 focus:ring-indigo-500/50 outline-none">
+                    <button type="submit" class="w-full py-4 bg-white text-indigo-900 font-black text-[10px] uppercase tracking-widest rounded-2xl hover:bg-indigo-50 transition-all">Apply to Selected Grades</button>
+                </div>
+             </form>
+        </div>
+
+        <!-- MAIN VIEW: The Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {% for grade in grades %}
+            <div class="backdrop-blur-xl bg-white/5 border border-white/10 rounded-[2.5rem] p-8 shadow-2xl flex flex-col relative group">
+                <!-- Delete Grade Action -->
+                <a href="{% url 'portal:delete_grade' grade.id %}" 
+                   onclick="return confirm('WARNING: This will delete {{ grade.name }} and ALL its classrooms/students. Proceed?')"
+                   class="absolute top-6 right-6 text-white/5 hover:text-red-500 transition-colors z-20">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </a>
+
+                <div class="flex items-center gap-4 mb-8">
+                    <div class="w-12 h-12 bg-white/5 rounded-2xl flex items-center justify-center border border-white/10 text-2xl">🏛️</div>
+                    <div>
+                        <h3 class="text-2xl font-black text-white tracking-tight">{{ grade.name }}</h3>
+                        <p class="text-[10px] text-indigo-400 font-black uppercase tracking-widest">{{ grade.streams.count }} Classrooms</p>
+                    </div>
+                </div>
+
+                <div class="flex-1 space-y-3">
+                    {% for stream in grade.streams.all %}
+                    <div class="flex items-center justify-between bg-black/40 px-5 py-4 rounded-2xl border border-white/5 group/row hover:border-indigo-500/30 transition-all">
+                        <span class="text-sm text-white/80 font-bold">{{ stream.name }}</span>
+                        <a href="{% url 'portal:delete_stream' stream.id %}" class="text-white/10 hover:text-red-400 transition-colors opacity-0 group-hover/row:opacity-100" onclick="return confirm('Remove this classroom?')">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </a>
+                    </div>
+                    {% empty %}
+                    <div class="py-10 text-center border-2 border-dashed border-white/5 rounded-3xl">
+                        <p class="text-[10px] text-white/20 font-black uppercase tracking-widest">No Classrooms Yet</p>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Inline Add Stream -->
+                <form action="{% url 'portal:add_stream' %}" method="POST" class="mt-8 pt-6 border-t border-white/5">
+                    {% csrf_token %}
+                    <input type="hidden" name="grade_id" value="{{ grade.id }}">
+                    <div class="flex gap-2">
+                        <input type="text" name="stream_name" placeholder="New Classroom Name..." class="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-xs text-white focus:ring-1 focus:ring-indigo-500/50 outline-none">
+                        <button type="submit" class="px-4 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl transition-colors">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                        </button>
+                    </div>
+                </form>
+            </div>
+            {% empty %}
+            <div class="col-span-full py-20 text-center">
+                <div class="inline-flex items-center justify-center w-24 h-24 bg-white/5 rounded-[2.5rem] mb-6 border border-white/10">
+                    <span class="text-4xl opacity-20">📂</span>
+                </div>
+                <h3 class="text-white font-black uppercase tracking-widest text-xs">Your structure is empty</h3>
+                <p class="text-indigo-200/30 text-sm mt-2">Click "Step 1: Define Your Levels" above to begin.</p>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Footer -->
+        <div class="mt-20 text-center pb-12">
+            <a href="{% url 'portal:dashboard' %}" class="px-10 py-5 backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl text-[10px] font-black text-white/30 uppercase tracking-widest hover:text-white transition-all inline-flex items-center gap-4">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                Return to Command Center
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+    [x-cloak] { display: none !important; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 10px; }
+</style>
+{% endblock %}

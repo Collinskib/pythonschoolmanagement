@@ -21,7 +21,10 @@ class School(models.Model):
     name = models.CharField(max_length=255)
     code = models.CharField(max_length=20, unique=True)
     address = models.TextField(blank=True)
-    # Add other existing fields here...
+    
+    # Temporary storage for setup credentials (cleared after first successful dashboard entry)
+    temp_admin_username = models.CharField(max_length=100, null=True, blank=True)
+    temp_admin_password = models.CharField(max_length=100, null=True, blank=True)
 
     def __str__(self):
         return self.name
@@ -34,6 +37,7 @@ class User(AbstractUser):
 
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.ADMIN)
     school = models.ForeignKey(School, on_delete=models.CASCADE, null=True, blank=True)
+    has_completed_setup = models.BooleanField(default=False)
 
 # ----------------------------------------------------------------------
 # 3. Academic Structure
@@ -41,6 +45,10 @@ class User(AbstractUser):
 class GradeDefinition(SchoolOwnedModel):
     name = models.CharField(max_length=50) # e.g., "Grade 7"
     school = models.ForeignKey(School, on_delete=models.CASCADE)
+    sequence = models.IntegerField(default=0) # For ordering PP1 -> Grade 12
+
+    class Meta:
+        ordering = ['sequence']
 
     def __str__(self):
         return self.name

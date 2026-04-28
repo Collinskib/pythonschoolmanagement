@@ -41,67 +41,157 @@ def generate_temp_password(length=10):
     """Generates a secure-ish random temporary password."""
     characters = string.ascii_letters + string.digits + "@#$%"
     return ''.join(random.choice(characters) for i in range(length))
+from django.http import HttpResponse
+from reportlab.lib.pagesizes import letter
+from reportlab.pdfgen import canvas
+from reportlab.lib import colors
+from reportlab.lib.units import inch
+
+def download_credentials(request):
+    username = request.GET.get('u')
+    password = request.GET.get('p')
+    school_name = request.GET.get('s')
+    school_code = request.GET.get('c')
+
+    if not all([username, password, school_name, school_code]):
+        return HttpResponse("Missing information", status=400)
+
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{school_code}_credentials.pdf"'
+
+    p = canvas.Canvas(response, pagesize=letter)
+    width, height = letter
+
+    # Header
+    p.setFont("Helvetica-Bold", 24)
+    p.drawCentredString(width / 2, height - 1 * inch, "SmartSchool Management System")
+    
+    p.setFont("Helvetica", 12)
+    p.drawCentredString(width / 2, height - 1.3 * inch, "Official Administrative Credentials")
+    
+    p.line(1 * inch, height - 1.5 * inch, width - 1 * inch, height - 1.5 * inch)
+
+    # Content Box
+    p.setFont("Helvetica-Bold", 14)
+    p.drawString(1.2 * inch, height - 2.2 * inch, f"School Name: {school_name}")
+    p.drawString(1.2 * inch, height - 2.5 * inch, f"School Code: {school_code}")
+    
+    p.setStrokeColor(colors.lightgrey)
+    p.rect(1 * inch, height - 4 * inch, width - 2 * inch, 1.2 * inch)
+    
+    p.setFont("Helvetica-Bold", 12)
+    p.drawString(1.5 * inch, height - 3.2 * inch, "ADMINISTRATOR LOGIN DETAILS")
+    
+    p.setFont("Helvetica", 11)
+    p.drawString(1.5 * inch, height - 3.5 * inch, f"Username: {username}")
+    p.drawString(1.5 * inch, height - 3.7 * inch, f"Temporary Password: {password}")
+
+    # Instructions
+    p.setFont("Helvetica-Oblique", 10)
+    p.drawString(1 * inch, height - 4.5 * inch, "IMPORTANT INSTRUCTIONS:")
+    
+    instructions = [
+        "1. Go to the login page of the SmartSchool portal.",
+        f"2. Enter your School Code: {school_code}",
+        "3. Enter the Username and Password provided above.",
+        "4. After logging in, we recommend changing your password in the profile settings.",
+        "5. Keep this document safe. It contains sensitive access information."
+    ]
+    
+    y = height - 4.8 * inch
+    for line in instructions:
+        p.drawString(1.2 * inch, y, line)
+        y -= 0.2 * inch
+
+    # Footer
+    p.setFont("Helvetica", 8)
+    p.drawCentredString(width / 2, 0.5 * inch, "© 2026 SmartSchool Management System - Kenyan Excellence in Education")
+
+    p.showPage()
+    p.save()
+    return response
+
 @login_required
 def school_setup(request):
-    # 1. Prevent duplicate school setups for the same Google account
-    if request.user.role == 'ADMIN' and request.user.school is not None:
+    # 1. If setup is already fully complete, go to dashboard
+    if request.user.school and request.user.has_completed_setup:
         return redirect('portal:dashboard')
+    
+    # 2. If they have a school but haven't 'completed' setup (power outage case)
+    if request.user.school and not request.user.has_completed_setup:
+        school = request.user.school
+        if school.temp_admin_username and school.temp_admin_password:
+            return render(request, 'portal/setup_success.html', {
+                'username': school.temp_admin_username,
+                'password': school.temp_admin_password,
+                'school_name': school.name,
+                'school_code': school.code
+            })
 
     if request.method == 'POST':
         school_name = request.POST.get('school_name')
-        school_code = request.POST.get('school_code')
+        school_code = request.POST.get('school_code').upper()
 
-        # 2. Create the School
+        # 3. Create the School
         new_school = School.objects.create(
             name=school_name,
             code=school_code
         )
 
-        # 3. Generate Credentials
+        # 4. Generate Credentials
         prefix = "".join([word[0] for word in school_name.split()]).upper()
         generated_username = f"{prefix}{random.randint(1000, 9999)}"
         temp_password = generate_temp_password()
+        
+        # Store them temporarily in the school object
+        new_school.temp_admin_username = generated_username
+        new_school.temp_admin_password = temp_password
+        new_school.save()
 
-        # 4. Create the User with EXPLICIT Role
-        # We use create_user but follow it with an explicit save to be safe
+        # 5. Create the Local Admin User
         new_admin = User.objects.create_user(
             username=generated_username,
             password=temp_password,
             email=request.user.email,
             school=new_school
         )
-        
-        # FORCE the role and staff status
         new_admin.role = 'ADMIN'
-        new_admin.is_staff = True  # Allows them to access /admin if needed
+        new_admin.is_staff = True
         new_admin.save()
+        
+        # 6. Link CURRENT Google user to the school as an admin too
+        # This allows them to resume/see the success page if interrupted
+        request.user.school = new_school
+        request.user.role = 'ADMIN'
+        request.user.has_completed_setup = False # Explicitly false until they click 'Enter'
+        request.user.save()
 
-        # 5. Render Success Page with "One-Click" Login form
         return render(request, 'portal/setup_success.html', {
             'username': generated_username,
             'password': temp_password,
-            'school_name': school_name
+            'school_name': school_name,
+            'school_code': school_code
         })
 
-    return render(request, 'portal/school_setup_form.html')
+    return render(request, 'portal/setup_school.html')
 
 @login_required
-def reset_teacher_password(request, teacher_id):
-    # Only allow Admins to reset passwords
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:dashboard')
+def complete_setup(request):
+    """Finalizes setup, clears temp credentials, and moves to dashboard."""
+    if request.user.school:
+        user = request.user
+        school = user.school
         
-    teacher = get_object_or_404(TeacherProfile, id=teacher_id, school=request.user.school)
-    
-    # Reset to a predictable default
-    default_pw = f"{teacher.first_name}@{teacher.school.code}"
-    teacher.user.set_password(default_pw)
-    teacher.must_change_password = True
-    teacher.user.save()
-    teacher.save()
-    
-    messages.success(request, f"Password for {teacher.first_name} reset to: {default_pw}")
-    return redirect('portal:teacher_list')
+        # Mark setup as complete for this user
+        user.has_completed_setup = True
+        user.save()
+        
+        # Clear sensitive temp info from school
+        school.temp_admin_username = None
+        school.temp_admin_password = None
+        school.save()
+        
+    return redirect('portal:dashboard')
 
 @login_required
 def dashboard_view(request):
@@ -110,6 +200,10 @@ def dashboard_view(request):
 
     # Safety check: if no school is linked, force setup
     if not school:
+        return redirect('portal:school_setup')
+    
+    # If setup not finished (never clicked 'Enter Dashboard'), send them back to credentials
+    if not user.has_completed_setup:
         return redirect('portal:school_setup')
 
     # Data for the Summary Cards
@@ -217,13 +311,109 @@ def student_list(request):
 
 @login_required
 def structure_view(request):
-    grades = GradeDefinition.objects.filter(school=request.user.school)
+    grades = GradeDefinition.objects.filter(school=request.user.school).prefetch_related('streams')
     return render(request, 'portal/structure.html', {'grades': grades})
 
+@login_required
+def initialize_standard_structure(request):
+    """Selective initialization of standard Kenyan grades."""
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+        
+    standard_grades = [
+        "PP1", "PP2", 
+        "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6",
+        "Grade 7", "Grade 8", "Grade 9", "Grade 10", "Grade 11", "Grade 12",
+        "Form 3", "Form 4"
+    ]
+    
+    if request.method == 'POST':
+        selected_names = request.POST.getlist('selected_grades')
+        school = request.user.school
+        
+        created_count = 0
+        for index, name in enumerate(standard_grades):
+            if name in selected_names:
+                obj, created = GradeDefinition.objects.get_or_create(
+                    name=name, 
+                    school=school,
+                    defaults={'sequence': index}
+                )
+                if created: created_count += 1
+        
+        messages.success(request, f"Successfully initialized {created_count} grades for your school.")
+        return redirect('portal:structure')
+
+    # For GET: show which ones already exist
+    existing_grades = GradeDefinition.objects.filter(school=request.user.school).values_list('name', flat=True)
+    
+    return render(request, 'portal/init_structure.html', {
+        'standard_grades': standard_grades,
+        'existing_grades': existing_grades
+    })
+
+@login_required
+def add_stream(request):
+    if request.method == 'POST' and request.user.role == User.Role.ADMIN:
+        grade_id = request.POST.get('grade_id')
+        stream_name = request.POST.get('stream_name')
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
+        
+        if stream_name:
+            StreamDefinition.objects.get_or_create(
+                name=stream_name,
+                grade=grade,
+                school=request.user.school
+            )
+            messages.success(request, f"Stream '{stream_name}' added to {grade.name}")
+            
+    return redirect('portal:structure')
+
+@login_required
+def bulk_manage_streams(request):
+    """Genius bulk stream creation: apply pattern to multiple grades."""
+    if request.method == 'POST' and request.user.role == User.Role.ADMIN:
+        grade_ids = request.POST.getlist('selected_grades')
+        stream_pattern = request.POST.get('stream_pattern') # e.g., "East, West, North"
+        
+        if not grade_ids or not stream_pattern:
+            messages.error(request, "Select grades and provide a stream pattern (comma separated).")
+            return redirect('portal:structure')
+            
+        streams = [s.strip() for s in stream_pattern.split(',') if s.strip()]
+        
+        for g_id in grade_ids:
+            grade = GradeDefinition.objects.get(id=g_id, school=request.user.school)
+            for s_name in streams:
+                StreamDefinition.objects.get_or_create(
+                    name=s_name,
+                    grade=grade,
+                    school=request.user.school
+                )
+        
+        messages.success(request, f"Applied pattern '{stream_pattern}' to {len(grade_ids)} grades.")
+    
+    return redirect('portal:structure')
+
+@login_required
+def delete_stream(request, stream_id):
+    if request.user.role == User.Role.ADMIN:
+        stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
+        grade_name = stream.grade.name
+        stream.delete()
+        messages.success(request, f"Stream removed from {grade_name}.")
+    return redirect('portal:structure')
+
+@login_required
+def delete_grade(request, grade_id):
+    if request.user.role == User.Role.ADMIN:
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
+        name = grade.name
+        grade.delete()
+        messages.success(request, f"Grade '{name}' and all its streams have been removed.")
+    return redirect('portal:structure')
+
 # Add empty functions for the rest to avoid errors
-def add_grade_definition(request): return redirect('portal:dashboard')
-def add_student(request): return redirect('portal:dashboard')
-def add_teacher(request): return redirect('portal:dashboard')
 def marks_entry(request): return redirect('portal:dashboard')
 def generate_reports(request): return redirect('portal:dashboard')
 def branding_setup(request): return redirect('portal:dashboard')

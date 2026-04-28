@@ -1,0 +1,92 @@
+{% extends "portal/base.html" %}
+
+{% block content %}
+<div class="relative min-h-screen w-full p-6 overflow-x-hidden">
+    <!-- Background -->
+    <div class="fixed inset-0 z-0">
+        <img src="/static/bg/classroom.jpg" class="w-full h-full object-cover brightness-[0.2]" />
+        <div class="absolute inset-0 bg-gradient-to-br from-blue-900/20 via-transparent to-black/60"></div>
+    </div>
+
+    <div class="relative z-10 max-w-6xl mx-auto pt-8">
+        <!-- Header Section -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 backdrop-blur-md bg-white/5 p-6 rounded-3xl border border-white/10 shadow-2xl">
+            <div>
+                <h1 class="text-3xl font-black text-white tracking-tight">Staff Registry</h1>
+                <p class="text-blue-200/60 text-sm">Manage and monitor all educators at {{ request.user.school.name }}</p>
+            </div>
+            <a href="{% url 'portal:add_teacher' %}" class="inline-flex items-center justify-center px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-2xl transition-all shadow-lg hover:shadow-blue-500/40 active:scale-95 gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                </svg>
+                Add New Teacher
+            </a>
+        </div>
+
+        <!-- Teachers Table/Grid -->
+        <div class="backdrop-blur-xl bg-white/5 border border-white/10 rounded-3xl shadow-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-white/5 border-b border-white/10">
+                            <th class="px-6 py-4 text-[10px] uppercase tracking-widest text-blue-300 font-black">Teacher Name</th>
+                            <th class="px-6 py-4 text-[10px] uppercase tracking-widest text-blue-300 font-black">Login Identifier</th>
+                            <th class="px-6 py-4 text-[10px] uppercase tracking-widest text-blue-300 font-black">Role / Status</th>
+                            <th class="px-6 py-4 text-[10px] uppercase tracking-widest text-blue-300 font-black text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+                        {% for teacher in teachers %}
+                        <tr class="hover:bg-white/5 transition-colors group">
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold">
+                                        {{ teacher.first_name|slice:":1" }}{{ teacher.last_name|slice:":1" }}
+                                    </div>
+                                    <span class="text-white font-medium group-hover:text-blue-300 transition-colors">{{ teacher.first_name }} {{ teacher.last_name }}</span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="text-blue-100/60 font-mono text-sm">{{ teacher.user.username }}</span>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="px-3 py-1 bg-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-widest rounded-full border border-emerald-500/30">
+                                    Active Educator
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-right">
+                                <button class="text-white/40 hover:text-white transition-colors p-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                                    </svg>
+                                </button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="px-6 py-20 text-center">
+                                <div class="inline-flex items-center justify-center w-16 h-16 bg-white/5 rounded-2xl mb-4 border border-white/10">
+                                    <span class="text-3xl text-white/20">👨‍🏫</span>
+                                </div>
+                                <p class="text-white/40 font-medium">No teachers registered yet.</p>
+                                <p class="text-white/20 text-xs mt-1">Start by adding your first faculty member.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Back to Dashboard -->
+        <div class="mt-8 text-center">
+            <a href="{% url 'portal:dashboard' %}" class="text-xs text-white/30 hover:text-white transition-colors flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Back to Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
