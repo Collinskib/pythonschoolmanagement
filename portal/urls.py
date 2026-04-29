@@ -32,5 +32,10 @@ urlpatterns = [
     path('structure/delete-stream/<int:stream_id>/', views.delete_stream, name='delete_stream'),
     path('structure/delete-grade/<int:grade_id>/', views.delete_grade, name='delete_grade'),
 
-    # REMOVED: path('accounts/', include('allauth.urls')),  ← DELETE THIS LINE
+    # Assessment Settings
+    path('assessments/', views.assessment_settings, name='assessment_settings'),
+    path('assessments/delete/<int:assessment_id>/', views.delete_assessment, name='delete_assessment'),
+
+    # Admin Profile & Credentials
+    path('profile/', views.admin_profile, name='admin_profile'),
 ]

@@ -37,7 +37,7 @@ class User(AbstractUser):
 
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.ADMIN)
     school = models.ForeignKey(School, on_delete=models.CASCADE, null=True, blank=True)
-    has_completed_setup = models.BooleanField(default=False)
+    has_completed_setup = models.BooleanField(default=True)
 
 # ----------------------------------------------------------------------
 # 3. Academic Structure
@@ -87,30 +87,35 @@ class TeacherProfile(SchoolOwnedModel):
     assigned_stream = models.CharField(max_length=50, blank=True)
     
     signature = models.ImageField(upload_to='signatures/', null=True, blank=True)
-# portal/models.py
-def save(self, *args, **kwargs):
-    if not self.user.username:
-        # 1. Create a clean username: firstname.lastname@schoolcode
-        clean_name = f"{self.first_name.lower()}.{self.last_name.lower()}"
-        base_username = f"{clean_name}@{self.school.code.lower()}"
-        
-        # 2. Handle collisions (if two teachers have the same name)
-        unique_username = base_username
-        while User.objects.filter(username=unique_username).exists():
-            unique_username = f"{clean_name}{random.randint(10, 99)}@{self.school.code.lower()}"
-        
-        self.user.username = unique_username
-        
-        # 3. Set the "First Name + 3 Digits" password
-        initial_password = f"{self.first_name}{random.randint(100, 999)}"
-        self.user.set_password(initial_password)
-        
-        # 4. Save the user first
-        self.user.role = User.Role.TEACHER
-        self.user.school = self.school
-        self.user.save()
-        
-    super().save(*args, **kwargs)
+
+    def save(self, *args, **kwargs):
+        if not self.user_id or not self.user.username:
+            # 1. Create a clean username: firstname.lastname@schoolcode
+            clean_name = f"{self.first_name.lower()}.{self.last_name.lower()}"
+            base_username = f"{clean_name}@{self.school.code.lower()}"
+            
+            # 2. Handle collisions (if two teachers have the same name)
+            unique_username = base_username
+            counter = 1
+            while User.objects.filter(username=unique_username).exists():
+                unique_username = f"{clean_name}{counter}@{self.school.code.lower()}"
+                counter += 1
+            
+            # Create user if it doesn't exist
+            if not self.user_id:
+                initial_password = f"{self.first_name}{random.randint(100, 999)}"
+                user = User.objects.create_user(
+                    username=unique_username,
+                    password=initial_password,
+                    role=User.Role.TEACHER,
+                    school=self.school
+                )
+                self.user = user
+            else:
+                self.user.username = unique_username
+                self.user.save()
+            
+        super().save(*args, **kwargs)
 
 # ----------------------------------------------------------------------
 # 6. Academics (Marks)
@@ -127,7 +132,24 @@ class Mark(SchoolOwnedModel):
         return f"{self.student.last_name} - {self.assessment_type}"
 
 # ----------------------------------------------------------------------
-# 7. School Branding
+# 7. Assessment Settings
+# ----------------------------------------------------------------------
+class Assessment(SchoolOwnedModel):
+    class Type(models.TextChoices):
+        ALL_CLASSES = "ALL", "All Classes"
+        SPECIFIC_CLASSES = "SPECIFIC", "Specific Classes"
+
+    name = models.CharField(max_length=100) # e.g. "Term 1 CAT 1"
+    type = models.CharField(max_length=10, choices=Type.choices, default=Type.ALL_CLASSES)
+    applicable_grades = models.ManyToManyField(GradeDefinition, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+# ----------------------------------------------------------------------
+# 8. School Branding
 # ----------------------------------------------------------------------
 class SchoolBranding(SchoolOwnedModel):
     logo = models.ImageField(upload_to='logos/')

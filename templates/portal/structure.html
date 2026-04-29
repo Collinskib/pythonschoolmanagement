@@ -1,14 +1,19 @@
 {% extends "portal/base.html" %}
 
 {% block content %}
-<div class="relative min-h-screen w-full p-6 overflow-x-hidden" x-data="{ viewMode: 'overview', showBulk: false }">
+<div class="relative min-h-screen w-full flex overflow-hidden" x-data="{ viewMode: 'overview', showBulk: false }">
     <!-- Background -->
     <div class="fixed inset-0 z-0">
         <img src="/static/bg/classroom.jpg" class="w-full h-full object-cover brightness-[0.15]" />
         <div class="absolute inset-0 bg-gradient-to-br from-indigo-900/30 via-transparent to-black/80"></div>
     </div>
 
-    <div class="relative z-10 max-w-6xl mx-auto pt-8">
+    <!-- Sidebar (Glass) -->
+    {% include "portal/partials/sidebar.html" with active='structure' %}
+
+    <!-- Main Content -->
+    <main class="relative z-10 flex-1 h-screen overflow-y-auto p-6 md:p-10 lg:p-12 custom-scrollbar">
+        <div class="max-w-6xl mx-auto">
         
         <!-- Human-Friendly Header -->
         <div class="mb-12 text-center">
@@ -153,11 +158,17 @@
             </a>
         </div>
     </div>
+    </main>
 </div>
 
 <style>
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { 
+        background: rgba(255, 255, 255, 0.1); 
+        border-radius: 10px; 
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
     [x-cloak] { display: none !important; }
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 10px; }
 </style>
 {% endblock %}

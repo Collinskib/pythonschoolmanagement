@@ -1,0 +1,179 @@
+{% extends "portal/base.html" %}
+
+{% block content %}
+<div class="relative min-h-screen w-full flex overflow-hidden">
+    <!-- Background -->
+    <div class="fixed inset-0 z-0">
+        <img src="/static/bg/classroom.jpg" class="w-full h-full object-cover brightness-[0.15]" />
+        <div class="absolute inset-0 bg-gradient-to-br from-purple-900/40 via-transparent to-black/80"></div>
+    </div>
+
+    <!-- Sidebar (Glass) -->
+    {% include "portal/partials/sidebar.html" with active='assessments' %}
+
+    <!-- Main Content -->
+    <main class="relative z-10 flex-1 h-screen overflow-y-auto p-6 md:p-10 lg:p-12 custom-scrollbar">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
+            <div>
+                <h2 class="text-3xl font-black text-white tracking-tight">Assessment Configuration</h2>
+                <p class="text-purple-200/50 text-sm">Define and manage academic evaluation cycles</p>
+            </div>
+            <div class="flex items-center gap-4 backdrop-blur-xl bg-white/5 p-2 pr-6 rounded-full border border-white/10">
+                <div class="h-12 w-12 rounded-full bg-gradient-to-tr from-purple-600 to-pink-600 flex items-center justify-center text-white font-black shadow-lg">
+                    A
+                </div>
+                <div>
+                    <p class="text-xs font-black text-white uppercase tracking-widest">Settings</p>
+                    <p class="text-[10px] text-purple-300 font-bold uppercase tracking-tighter">Academic Year 2026</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+            <!-- Creation Form (Glass Card) -->
+            <div class="lg:col-span-1">
+                <div class="backdrop-blur-2xl bg-white/5 border border-white/10 p-8 rounded-[2.5rem] shadow-2xl sticky top-0">
+                    <h3 class="text-xl font-black text-white mb-6 flex items-center">
+                        <span class="mr-3 p-2 bg-purple-500/20 rounded-xl text-lg">📝</span>
+                        New Assessment
+                    </h3>
+                    
+                    <form method="POST" class="space-y-6">
+                        {% csrf_token %}
+                        <div>
+                            <label class="block text-[10px] font-black text-purple-300 uppercase tracking-widest mb-2">Assessment Name</label>
+                            <input type="text" name="name" required placeholder="e.g. End Term 1 CAT" 
+                                   class="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 text-white focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all placeholder:text-white/20">
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-black text-purple-300 uppercase tracking-widest mb-2">Scope of Assessment</label>
+                            <div class="grid grid-cols-2 gap-4">
+                                {% for val, label in types %}
+                                <label class="relative cursor-pointer group">
+                                    <input type="radio" name="type" value="{{ val }}" class="peer hidden" {% if val == 'ALL' %}checked{% endif %} onchange="toggleGrades(this.value)">
+                                    <div class="bg-white/5 border border-white/10 rounded-2xl p-4 text-center transition-all peer-checked:bg-purple-600/30 peer-checked:border-purple-500 group-hover:bg-white/10">
+                                        <span class="text-xs font-bold text-white/70 peer-checked:text-white">{{ label }}</span>
+                                    </div>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div id="grade-selection" class="hidden animate-in fade-in slide-in-from-top-4 duration-300">
+                            <label class="block text-[10px] font-black text-purple-300 uppercase tracking-widest mb-3">Select Applicable Grades</label>
+                            <div class="grid grid-cols-2 gap-3 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+                                {% for grade in grades %}
+                                <label class="flex items-center gap-3 bg-white/5 border border-white/10 rounded-xl px-4 py-3 cursor-pointer hover:bg-white/10 transition-all group">
+                                    <input type="checkbox" name="grades" value="{{ grade.id }}" class="w-4 h-4 rounded border-white/20 bg-transparent text-purple-600 focus:ring-purple-500/50">
+                                    <span class="text-xs text-white/60 font-bold group-hover:text-white transition-colors">{{ grade.name }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-5 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-[2rem] font-black text-xs uppercase tracking-[0.2em] shadow-xl hover:shadow-purple-500/20 active:scale-95 transition-all">
+                            Initialize Assessment
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- List of Assessments -->
+            <div class="lg:col-span-2">
+                <div class="backdrop-blur-xl bg-white/5 border border-white/10 rounded-[2.5rem] shadow-2xl overflow-hidden">
+                    <div class="p-8 border-b border-white/5 bg-white/5">
+                        <h3 class="font-black text-white text-xs uppercase tracking-[0.2em]">Configured Assessments</h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr class="text-[10px] text-purple-300 uppercase tracking-widest font-black">
+                                    <th class="px-8 py-6">Assessment</th>
+                                    <th class="px-8 py-6">Scope</th>
+                                    <th class="px-8 py-6">Target Classes</th>
+                                    <th class="px-8 py-6">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5">
+                                {% for assessment in assessments %}
+                                <tr class="hover:bg-white/5 transition-all group">
+                                    <td class="px-8 py-6">
+                                        <div class="flex flex-col">
+                                            <span class="text-white font-bold group-hover:text-purple-300 transition-colors">{{ assessment.name }}</span>
+                                            <span class="text-[10px] text-white/20 uppercase tracking-tighter">Created {{ assessment.created_at|date:"M d, Y" }}</span>
+                                        </div>
+                                    </td>
+                                    <td class="px-8 py-6">
+                                        {% if assessment.type == 'ALL' %}
+                                        <span class="px-3 py-1 bg-blue-500/20 text-blue-400 text-[10px] font-black uppercase tracking-widest rounded-full border border-blue-500/30">Universal</span>
+                                        {% else %}
+                                        <span class="px-3 py-1 bg-amber-500/20 text-amber-400 text-[10px] font-black uppercase tracking-widest rounded-full border border-amber-500/30">Targeted</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-8 py-6">
+                                        <div class="flex flex-wrap gap-1 max-w-[200px]">
+                                            {% if assessment.type == 'ALL' %}
+                                            <span class="text-white/40 text-[10px] font-medium italic">All school classes</span>
+                                            {% else %}
+                                                {% for grade in assessment.applicable_grades.all %}
+                                                <span class="px-2 py-0.5 bg-white/5 border border-white/10 rounded text-[9px] text-white/60">{{ grade.name }}</span>
+                                                {% endfor %}
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                    <td class="px-8 py-6 text-right">
+                                        <a href="{% url 'portal:delete_assessment' assessment.id %}" 
+                                           class="p-2 text-white/20 hover:text-red-400 transition-colors"
+                                           onclick="return confirm('Archive this assessment cycle?')">
+                                            🗑️
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="px-8 py-20 text-center">
+                                        <div class="flex flex-col items-center">
+                                            <span class="text-4xl mb-4 opacity-20">📭</span>
+                                            <p class="text-white/20 italic font-medium">No assessment cycles configured yet.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    function toggleGrades(val) {
+        const div = document.getElementById('grade-selection');
+        if (val === 'SPECIFIC') {
+            div.classList.remove('hidden');
+        } else {
+            div.classList.add('hidden');
+        }
+    }
+
+    // Run on load if needed
+    window.onload = () => {
+        const checked = document.querySelector('input[name="type"]:checked');
+        if (checked) toggleGrades(checked.value);
+    }
+</script>
+
+<style>
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { 
+        background: rgba(255, 255, 255, 0.1); 
+        border-radius: 10px; 
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
+</style>
+{% endblock %}

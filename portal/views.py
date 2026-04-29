@@ -47,14 +47,49 @@ from reportlab.pdfgen import canvas
 from reportlab.lib import colors
 from reportlab.lib.units import inch
 
-def download_credentials(request):
-    username = request.GET.get('u')
-    password = request.GET.get('p')
-    school_name = request.GET.get('s')
-    school_code = request.GET.get('c')
+from django.contrib.auth import update_session_auth_hash
 
-    if not all([username, password, school_name, school_code]):
-        return HttpResponse("Missing information", status=400)
+@login_required
+def admin_profile(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+    
+    context = {
+        'school': request.user.school,
+        'user': request.user
+    }
+
+    if request.method == 'POST':
+        new_username = request.POST.get('username')
+        new_password = request.POST.get('password')
+        
+        if new_username:
+            request.user.username = new_username
+        
+        if new_password:
+            request.user.set_password(new_password)
+            request.user.save()
+            update_session_auth_hash(request, request.user)
+        else:
+            request.user.save()
+            
+        messages.success(request, "Credentials updated successfully!")
+        
+        # Pass the plain password to context just for this once to allow PDF download/copy
+        context['new_password'] = new_password
+        context['updated'] = True
+        return render(request, 'portal/admin_profile.html', context)
+
+    return render(request, 'portal/admin_profile.html', context)
+
+@login_required
+def download_credentials(request):
+    # If parameters are provided, use them (fallback for setup success)
+    # Otherwise use current user info
+    username = request.GET.get('u') or request.user.username
+    password = request.GET.get('p') or "********"
+    school_name = request.GET.get('s') or (request.user.school.name if request.user.school else "SmartSchool")
+    school_code = request.GET.get('c') or (request.user.school.code if request.user.school else "N/A")
 
     response = HttpResponse(content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="{school_code}_credentials.pdf"'
@@ -113,13 +148,22 @@ def download_credentials(request):
 
 @login_required
 def school_setup(request):
+    user = request.user
     # 1. If setup is already fully complete, go to dashboard
-    if request.user.school and request.user.has_completed_setup:
+    if user.school and user.has_completed_setup:
         return redirect('portal:dashboard')
     
-    # 2. If they have a school but haven't 'completed' setup (power outage case)
-    if request.user.school and not request.user.has_completed_setup:
-        school = request.user.school
+    # 2. If they have a school but haven't 'completed' setup (the PDF/Success page phase)
+    if user.school and not user.has_completed_setup:
+        school = user.school
+        
+        # If the user logging in IS the generated local admin, they clearly have their credentials
+        if user.username == school.temp_admin_username:
+            user.has_completed_setup = True
+            user.save()
+            return redirect('portal:dashboard')
+
+        # Otherwise (e.g. Google user who just finished the form), show the success page
         if school.temp_admin_username and school.temp_admin_password:
             return render(request, 'portal/setup_success.html', {
                 'username': school.temp_admin_username,
@@ -127,6 +171,12 @@ def school_setup(request):
                 'school_name': school.name,
                 'school_code': school.code
             })
+        
+        # Fallback: If they have a school but no temp credentials exist, 
+        # it means setup was already finished by someone.
+        user.has_completed_setup = True
+        user.save()
+        return redirect('portal:dashboard')
 
     if request.method == 'POST':
         school_name = request.POST.get('school_name')
@@ -157,6 +207,7 @@ def school_setup(request):
         )
         new_admin.role = 'ADMIN'
         new_admin.is_staff = True
+        new_admin.has_completed_setup = True  # This user is ready to go!
         new_admin.save()
         
         # 6. Link CURRENT Google user to the school as an admin too
@@ -200,11 +251,27 @@ def dashboard_view(request):
 
     # Safety check: if no school is linked, force setup
     if not school:
-        return redirect('portal:school_setup')
+        if user.role == User.Role.ADMIN:
+            return redirect('portal:school_setup')
+        else:
+            messages.error(request, "Access Denied: Your account is not linked to any school.")
+            return redirect('portal:login')
     
     # If setup not finished (never clicked 'Enter Dashboard'), send them back to credentials
     if not user.has_completed_setup:
-        return redirect('portal:school_setup')
+        # Only redirect to setup if they are an admin AND there are credentials still to be shown
+        if user.role == User.Role.ADMIN and school.temp_admin_username:
+            return redirect('portal:school_setup')
+        else:
+            # For everyone else (teachers, or if admin setup is cleared), mark as complete
+            user.has_completed_setup = True
+            user.save()
+
+    # If the school is an empty shell (no grades), send Admin to Step 1
+    if user.role == User.Role.ADMIN:
+        if not GradeDefinition.objects.filter(school=school).exists():
+            messages.info(request, "Welcome! Let's start by defining which grades are in your school.")
+            return redirect('portal:structure')
 
     # Data for the Summary Cards
     student_count = Student.objects.filter(school=school).count()
@@ -331,17 +398,23 @@ def initialize_standard_structure(request):
         selected_names = request.POST.getlist('selected_grades')
         school = request.user.school
         
-        created_count = 0
+        # 1. Create/Ensure selected ones exist
         for index, name in enumerate(standard_grades):
             if name in selected_names:
-                obj, created = GradeDefinition.objects.get_or_create(
+                GradeDefinition.objects.get_or_create(
                     name=name, 
                     school=school,
                     defaults={'sequence': index}
                 )
-                if created: created_count += 1
         
-        messages.success(request, f"Successfully initialized {created_count} grades for your school.")
+        # 2. Remove ones that were deselected (Sync)
+        # We only delete if it was a standard grade that is now unselected
+        GradeDefinition.objects.filter(
+            school=school, 
+            name__in=standard_grades
+        ).exclude(name__in=selected_names).delete()
+        
+        messages.success(request, "School structure updated successfully.")
         return redirect('portal:structure')
 
     # For GET: show which ones already exist
@@ -412,6 +485,46 @@ def delete_grade(request, grade_id):
         grade.delete()
         messages.success(request, f"Grade '{name}' and all its streams have been removed.")
     return redirect('portal:structure')
+
+from .models import Assessment
+
+@login_required
+def assessment_settings(request):
+    school = request.user.school
+    assessments = Assessment.objects.filter(school=school).order_by('-created_at')
+    grades = GradeDefinition.objects.filter(school=school)
+
+    if request.method == 'POST' and request.user.role == User.Role.ADMIN:
+        name = request.POST.get('name')
+        eval_type = request.POST.get('type') # ALL or SPECIFIC
+        selected_grades = request.POST.getlist('grades')
+
+        assessment = Assessment.objects.create(
+            name=name,
+            type=eval_type,
+            school=school
+        )
+
+        if eval_type == Assessment.Type.SPECIFIC_CLASSES:
+            assessment.applicable_grades.set(selected_grades)
+        
+        messages.success(request, f"Assessment '{name}' has been configured.")
+        return redirect('portal:assessment_settings')
+
+    return render(request, 'portal/assessment_settings.html', {
+        'assessments': assessments,
+        'grades': grades,
+        'types': Assessment.Type.choices
+    })
+
+@login_required
+def delete_assessment(request, assessment_id):
+    if request.user.role == User.Role.ADMIN:
+        assessment = get_object_or_404(Assessment, id=assessment_id, school=request.user.school)
+        name = assessment.name
+        assessment.delete()
+        messages.success(request, f"Assessment '{name}' deleted.")
+    return redirect('portal:assessment_settings')
 
 # Add empty functions for the rest to avoid errors
 def marks_entry(request): return redirect('portal:dashboard')
