@@ -25,7 +25,7 @@ SECRET_KEY = 'django-insecure-mk(&r&+_*-$pf^13x4fhfmbex8&d++ycbutf(xeqg%q&)morqo
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '10.11.179.25']
 
 
 INSTALLED_APPS = [
@@ -47,6 +47,8 @@ INSTALLED_APPS = [
 
 SITE_ID = 1
 SOCIALACCOUNT_STORE_TOKENS = True
+# Add this anywhere in settings.py (near your other SOCIALACCOUNT_ settings)
+SOCIALACCOUNT_ADAPTER = 'portal.adapters.SafeSocialAccountAdapter'
 SOCIALACCOUNT_LOGIN_ON_GET = True
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

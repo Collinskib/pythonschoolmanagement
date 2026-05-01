@@ -13,25 +13,90 @@
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 
     <style>
-        body { font-family: 'Inter', sans-serif; }
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background: #0f172a;
+            overflow-x: hidden;
+        }
         h1, h2, h3, .font-black { font-family: 'Outfit', sans-serif; }
+
+        /* Background with Balanced Overlay */
+        .mesh-gradient {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: linear-gradient(rgba(15, 23, 42, 0.6), rgba(15, 23, 42, 0.6)), url('/static/bg/classroom.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+
+        /* VIBRANT MULTI-COLOR GLASS SYSTEM */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(16px) saturate(200%);
+            -webkit-backdrop-filter: blur(16px) saturate(200%);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        .glass-indigo { background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(165, 180, 252, 0.4); }
+        .glass-emerald { background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(110, 231, 183, 0.4); }
+        .glass-amber { background: rgba(245, 158, 11, 0.25); border: 1px solid rgba(253, 230, 138, 0.4); }
+        .glass-rose { background: rgba(244, 63, 94, 0.25); border: 1px solid rgba(fda4af, 0.4); }
+        .glass-purple { background: rgba(168, 85, 247, 0.25); border: 1px solid rgba(216, 180, 254, 0.4); }
+        .glass-sidebar { background: linear-gradient(135deg, rgba(79, 70, 229, 0.3), rgba(168, 85, 247, 0.3)); border-right: 1px solid rgba(255, 255, 255, 0.15); }
+        
+        .glass-input {
+            background: rgba(255, 255, 255, 0.1) !important;
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.2) !important;
+            color: white !important;
+            transition: all 0.3s ease;
+        }
+        .glass-input::placeholder { color: rgba(255, 255, 255, 0.6); }
+        .glass-input:focus {
+            background: rgba(255, 255, 255, 0.2) !important;
+            border-color: white !important;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        }
+
+        /* Typography Shadowing for Color backgrounds */
+        .text-shadow-sm { text-shadow: 0 1px 2px rgba(0,0,0,0.4); }
+        .text-shadow-md { text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .text-shadow-lg { text-shadow: 0 4px 8px rgba(0,0,0,0.7); }
+
+        h1, h2, h3, h4, .font-black { color: #ffffff; text-shadow: 0 2px 4px rgba(0,0,0,0.4); }
+        p { color: #f1f5f9; text-shadow: 0 1px 2px rgba(0,0,0,0.3); }
+        .text-indigo-300 { color: #a5b4fc !important; } /* Brighten for visibility */
+        .text-slate-400 { color: #cbd5e1 !important; } /* Brighten muted text */
         
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { 
-            background: rgba(99, 102, 241, 0.2); 
+            background: rgba(255, 255, 255, 0.1); 
             border-radius: 10px; 
         }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.4); }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
 
         /* Smooth page transitions */
         .htmx-indicator { opacity: 0; transition: opacity 200ms ease-in; }
         .htmx-request .htmx-indicator { opacity: 1; }
         .htmx-request.htmx-indicator { opacity: 1; }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .animate-slideIn { animation: slideIn 0.3s ease forwards; }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
-<body class="h-full bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
+<body class="h-full text-slate-200">
+    <div class="mesh-gradient"></div>
     
     {% if messages %}
     <div id="toast-container" class="fixed top-5 right-5 z-[200] space-y-2">
@@ -47,6 +112,17 @@
         {% block content %}
         {% endblock content %}
     </main>
+
+    <!-- Mobile Floating Home Button -->
+    {% if request.user.is_authenticated %}
+    <a href="{% url 'portal:dashboard' %}" 
+       class="lg:hidden fixed bottom-6 right-6 z-[100] w-14 h-14 bg-gradient-to-tr from-indigo-600 to-purple-600 rounded-full flex items-center justify-center text-white shadow-2xl border border-white/30 active:scale-90 transition-all hover:scale-110"
+       title="Return to Dashboard">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+    </a>
+    {% endif %}
 
     <div id="modal-container"></div>
 

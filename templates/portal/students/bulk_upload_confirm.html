@@ -1,0 +1,110 @@
+{% extends "portal/base.html" %}
+
+{% block content %}
+<div class="relative min-h-screen w-full p-6 lg:p-12 overflow-x-hidden">
+    <div class="relative z-10 max-w-7xl mx-auto">
+        <div class="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div>
+                <h1 class="text-4xl font-black text-white tracking-tight">Review Uploaded Students</h1>
+                <p class="text-blue-200/60 mt-2">Please verify the details below. Rows with <span class="text-red-400 font-bold">errors</span> cannot be saved.</p>
+            </div>
+            <div class="flex gap-4">
+                <a href="{% url 'portal:bulk_upload' %}" class="px-6 py-4 glass-card hover:bg-white/10 text-white text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all">
+                    Re-upload File
+                </a>
+            </div>
+        </div>
+
+        <form method="POST" action="{% url 'portal:bulk_upload' %}">
+            {% csrf_token %}
+            <input type="hidden" name="confirm_save" value="1">
+            
+            <div class="glass-card rounded-3xl overflow-hidden shadow-2xl">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-white/10 bg-white/5">
+                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-300">#</th>
+                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-300">First Name</th>
+                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-300">Last Name</th>
+                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-300">ADM No.</th>
+                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-300">ASM No.</th>
+                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-300">Class (Grade Stream)</th>
+                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-300 text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/5">
+                            {% for s in students %}
+                            <tr class="hover:bg-white/5 transition-colors {% if s.error %}bg-red-500/10{% endif %}">
+                                <td class="px-6 py-4 text-white/40 font-mono text-xs">{{ s.row_idx }}</td>
+                                <td class="px-6 py-4">
+                                    <input type="text" name="first_name" value="{{ s.first_name }}" 
+                                        class="w-full glass-input rounded-lg px-3 py-2 text-white text-sm outline-none">
+                                </td>
+                                <td class="px-6 py-4">
+                                    <input type="text" name="last_name" value="{{ s.last_name }}" 
+                                        class="w-full glass-input rounded-lg px-3 py-2 text-white text-sm outline-none">
+                                </td>
+                                <td class="px-6 py-4">
+                                    <input type="text" name="admission_number" value="{{ s.admission_number }}" 
+                                        class="w-full glass-input rounded-lg px-3 py-2 text-white text-sm outline-none font-mono">
+                                </td>
+                                <td class="px-6 py-4">
+                                    <input type="text" name="assessment_number" value="{{ s.assessment_number }}" 
+                                        class="w-full glass-input rounded-lg px-3 py-2 text-white text-sm outline-none font-mono">
+                                </td>
+                                <td class="px-6 py-4">
+                                    <input type="hidden" name="stream_id" value="{{ s.stream_id|default:'' }}">
+                                    <div class="text-white text-sm">
+                                        {{ s.grade_name }} {{ s.stream_name }}
+                                        {% if not s.stream_id %}
+                                        <span class="block text-[10px] text-red-400 font-bold uppercase tracking-tighter">Unknown Stream</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 text-center">
+                                    {% if s.error %}
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-red-500/20 text-red-400" title="{{ s.error }}">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                        </span>
+                                        <p class="text-[10px] text-red-400 mt-1 max-w-[150px] mx-auto leading-tight">{{ s.error }}</p>
+                                    {% else %}
+                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-green-500/20 text-green-400">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                        </span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="p-8 bg-black/20 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-6">
+                    <div class="text-sm">
+                        <span class="text-white/60">Total Students:</span> 
+                        <span class="text-white font-black ml-2">{{ students|length }}</span>
+                        {% if has_errors %}
+                        <span class="ml-6 text-red-400 font-bold">⚠️ Fix errors before saving</span>
+                        {% endif %}
+                    </div>
+                    <button type="submit" {% if has_errors %}disabled{% endif %}
+                        class="w-full md:w-auto px-12 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:from-slate-700 disabled:to-slate-800 disabled:text-white/20 disabled:cursor-not-allowed text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl hover:shadow-indigo-500/40 transform active:scale-[0.98]">
+                        Save to Registry
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Navigation -->
+        <div class="mt-12 flex justify-center pb-12">
+            <a href="{% url 'portal:dashboard' %}" class="px-8 py-4 glass-card rounded-2xl text-[10px] font-black text-white hover:brightness-110 uppercase tracking-widest transition-all flex items-center gap-3 shadow-lg border border-white/20 active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Return to Command Center
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,85 +1,400 @@
-{% extends 'portal/base.html' %}
-
-{% block title %}Enter Marks - {{ school.name }}{% endblock %}
+{% extends "portal/base.html" %}
 
 {% block content %}
-<div class="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
-    <div class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 mb-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-            <div class="flex items-center gap-4">
-                <a href="{% url 'portal:dashboard' %}" class="text-slate-500 hover:text-slate-700">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                </a>
-                <h1 class="text-2xl font-bold text-slate-900 dark:text-white">Academic Marks Entry</h1>
+<div class="relative min-h-screen w-full p-6 lg:p-12 overflow-x-hidden">
+    <div class="relative z-10 max-w-7xl mx-auto">
+        <div class="mb-10 flex justify-between items-end">
+            <div>
+                <h1 class="text-4xl font-black text-white tracking-tight text-shadow-md">Marks Entry Portal</h1>
+                <p class="text-white font-bold mt-2 text-shadow-sm">Record and manage student academic performance with precision.</p>
+            </div>
+            <div id="autosaveStatus" class="hidden flex items-center gap-2 px-4 py-2 bg-emerald-500/20 border border-emerald-400/40 rounded-xl text-white text-[10px] font-black uppercase tracking-widest animate-pulse shadow-lg backdrop-blur-md">
+                <span class="w-2 h-2 bg-emerald-400 rounded-full"></span>
+                Auto-saving...
             </div>
         </div>
-    </div>
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <form method="GET" class="bg-white dark:bg-slate-800 p-6 rounded-xl shadow-sm border border-slate-200 mb-8 grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-                <label class="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">Grade</label>
-                <select name="grade" class="w-full rounded-lg border-slate-300 dark:bg-slate-700 dark:border-slate-600 dark:text-white">
-                    <option value="">Select Grade</option>
-                    {% for g in grades %}
-                    <option value="{{ g.id }}" {% if request.GET.grade == g.id|stringformat:"i" %}selected{% endif %}>{{ g.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">Assessment</label>
-                <select name="assessment" class="w-full rounded-lg border-slate-300 dark:bg-slate-700 dark:border-slate-600 dark:text-white">
-                    {% for a in assessments %}
-                    <option value="{{ a.id }}" {% if request.GET.assessment == a.id|stringformat:"i" %}selected{% endif %}>{{ a.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-medium mb-1 text-slate-700 dark:text-slate-300">Subject</label>
-                <input type="text" name="subject" value="{{ subject|default:'' }}" class="w-full rounded-lg border-slate-300 dark:bg-slate-700 dark:border-slate-600 dark:text-white" placeholder="e.g. Science">
-            </div>
-            <div class="flex items-end">
-                <button type="submit" class="w-full bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 font-semibold transition-colors">Filter Students</button>
-            </div>
-        </form>
-
-        <form method="POST" class="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <form method="POST" id="marksForm">
             {% csrf_token %}
-            <input type="hidden" name="subject" value="{{ subject }}">
-            <input type="hidden" name="assessment" value="{{ request.GET.assessment }}">
-            <input type="hidden" name="term" value="{{ term }}">
-
-            <table class="w-full text-left border-collapse">
-                <thead class="bg-slate-50 dark:bg-slate-700/50">
-                    <tr>
-                        <th class="px-6 py-4 text-sm font-semibold text-slate-700 dark:text-slate-200">Student Name</th>
-                        <th class="px-6 py-4 text-sm font-semibold text-slate-700 dark:text-slate-200">Adm No</th>
-                        <th class="px-6 py-4 text-sm font-semibold text-slate-700 dark:text-slate-200 text-center">Score</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
-                    {% for student in students %}
-                    <tr>
-                        <td class="px-6 py-4 text-sm text-slate-800 dark:text-slate-300 font-medium">{{ student.name }}</td>
-                        <td class="px-6 py-4 text-sm text-slate-500">{{ student.admission_no }}</td>
-                        <td class="px-6 py-4 text-center">
-                            <input type="number" name="score_{{ student.id }}" step="0.1" class="w-24 rounded-md border-slate-300 dark:bg-slate-900 dark:border-slate-600 focus:ring-indigo-500 focus:border-indigo-500 text-sm text-center">
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="3" class="px-6 py-12 text-center text-slate-500 italic">No students found. Please filter by grade above.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
             
-            {% if students %}
-            <div class="p-6 bg-slate-50 dark:bg-slate-700/30 border-t border-slate-100 dark:border-slate-700 flex justify-end">
-                <button type="submit" class="bg-indigo-600 text-white px-8 py-2 rounded-lg font-bold hover:bg-indigo-700 transition-colors shadow-sm">Save All Marks</button>
+            <!-- Filters Section -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-widest text-white font-black ml-1 text-shadow-sm">Grade</label>
+                    <select id="gradeSelect" class="w-full px-5 py-4 glass-input rounded-2xl text-white outline-none transition-all cursor-pointer shadow-lg">
+                        <option value="" class="bg-indigo-900">-- Select Grade --</option>
+                        {% for grade in grades %}
+                        <option value="{{ grade.id }}" class="bg-indigo-900">{{ grade.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-widest text-white font-black ml-1 text-shadow-sm">Stream</label>
+                    <select id="streamSelect" name="stream" class="w-full px-5 py-4 glass-input rounded-2xl text-white outline-none transition-all cursor-pointer shadow-lg">
+                        <option value="" class="bg-indigo-900">-- Select Stream --</option>
+                    </select>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-widest text-white font-black ml-1 text-shadow-sm">Assessment</label>
+                    <select id="assessmentSelect" name="assessment" required class="w-full px-5 py-4 glass-input rounded-2xl text-white outline-none transition-all cursor-pointer shadow-lg">
+                        <option value="" class="bg-indigo-900">-- Select Assessment --</option>
+                        {% for assessment in assessments %}
+                        <option value="{{ assessment.id }}" class="bg-indigo-900">{{ assessment.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-widest text-white font-black ml-1 text-shadow-sm">Out Of</label>
+                    <input type="number" name="max_score" value="100" class="w-full px-5 py-4 glass-input rounded-2xl text-white outline-none transition-all font-black shadow-lg">
+                </div>
             </div>
-            {% endif %}
+
+            <!-- Subject Selection -->
+            <div class="mb-8">
+                <label class="text-[10px] uppercase tracking-widest text-white font-black ml-1 mb-2 block text-shadow-sm">Subject Search</label>
+                <div class="relative">
+                    <input type="text" id="subjectSearch" placeholder="Search subjects (e.g. Mathematics CBC)..." class="w-full px-5 py-4 glass-input rounded-2xl text-white outline-none transition-all shadow-xl font-bold">
+                    <!-- Visual Search Results -->
+                    <div id="subjectResults" class="absolute z-20 w-full mt-2 max-h-60 overflow-y-auto glass-card glass-purple rounded-2xl hidden shadow-2xl border-white/20">
+                        {% for subject in subjects %}
+                        <div class="subject-option px-6 py-4 hover:bg-white/20 cursor-pointer text-white flex justify-between items-center transition-colors border-b border-white/10 last:border-0" data-id="{{ subject.id }}" data-text="{{ subject.name }} ({{ subject.system }})">
+                            <span class="font-black text-shadow-sm">{{ subject.name }}</span>
+                            <span class="text-[10px] font-black uppercase tracking-widest px-3 py-1 bg-white/20 rounded-full border border-white/30">{{ subject.system }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Student Marks Table -->
+            <div class="glass-card rounded-3xl overflow-hidden shadow-2xl mb-12 border-white/20">
+                <div class="p-6 border-b border-white/10 flex flex-col sm:flex-row justify-between items-center gap-4 bg-white/5">
+                    <h3 class="text-white font-black uppercase tracking-widest text-xs text-shadow-sm">Student Registry & Marks</h3>
+                    <input type="text" id="studentSearch" placeholder="Filter students..." class="glass-input rounded-xl px-4 py-2 text-xs text-white outline-none w-full sm:w-auto shadow-md">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse" id="marksTable">
+                        <thead>
+                            <tr class="bg-white/5">
+                                <th class="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-white text-shadow-sm">Admission No.</th>
+                                <th class="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-white text-shadow-sm">Student Name</th>
+                                <th class="px-8 py-5 text-[10px] font-black uppercase tracking-widest text-white text-shadow-sm text-right">Score</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/10" id="studentBody">
+                            <tr>
+                                <td colspan="3" class="px-8 py-12 text-center text-white/60 italic font-bold">Select a stream and subject to load students.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="p-8 bg-white/5 border-t border-white/10 text-right">
+                    <button type="submit" class="px-12 py-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl hover:shadow-emerald-500/40 transform active:scale-[0.98] text-shadow-sm border border-white/20">
+                        Save All Marks
+                    </button>
+                </div>
+            </div>
         </form>
+
+        <!-- Analytics Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+            <div class="lg:col-span-2 glass-card glass-purple rounded-3xl p-8 shadow-2xl border-white/20">
+                <div class="flex flex-col sm:flex-row items-center justify-between mb-8 gap-4">
+                    <h3 class="text-xl font-black text-white uppercase tracking-tight text-shadow-md">Performance Summary</h3>
+                    <div class="flex bg-white/10 p-1 rounded-xl border border-white/20 backdrop-blur-md shadow-lg">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="system_toggle" value="CBC" checked class="hidden peer">
+                            <span class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest text-white/60 peer-checked:bg-white/20 peer-checked:text-white transition-all block">CBC</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="system_toggle" value="844" class="hidden peer">
+                            <span class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest text-white/60 peer-checked:bg-white/20 peer-checked:text-white transition-all block">8-4-4</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="h-64 relative">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+            <div class="glass-card glass-amber rounded-3xl p-8 shadow-2xl flex flex-col justify-center border-white/20">
+                <div class="space-y-6">
+                    <div>
+                        <p class="text-[10px] uppercase tracking-widest text-white font-black mb-1 text-shadow-sm opacity-80">Class Average</p>
+                        <h2 class="text-5xl font-black text-white tracking-tighter text-shadow-md" id="classAvg">0%</h2>
+                    </div>
+                    <div class="pt-6 border-t border-white/10">
+                        <p class="text-[10px] uppercase tracking-widest text-white font-black mb-1 text-shadow-sm opacity-80">Highest Score</p>
+                        <h2 class="text-3xl font-black text-white tracking-tighter text-shadow-md" id="highestScore">0</h2>
+                    </div>
+                    <div class="pt-6 border-t border-white/10">
+                        <p class="text-[10px] uppercase tracking-widest text-white font-black mb-1 text-shadow-sm opacity-80">Lowest Score</p>
+                        <h2 class="text-3xl font-black text-white tracking-tighter text-shadow-md" id="lowestScore">0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Navigation -->
+        <div class="mt-12 flex justify-center pb-12">
+            <a href="{% url 'portal:dashboard' %}" class="px-8 py-4 glass-card rounded-2xl text-[10px] font-black text-white hover:brightness-110 uppercase tracking-widest transition-all flex items-center gap-3 shadow-lg border border-white/20 active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Return to Command Center
+            </a>
+        </div>
     </div>
 </div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    const gradeSelect = document.getElementById('gradeSelect');
+    const streamSelect = document.getElementById('streamSelect');
+    const assessmentSelect = document.getElementById('assessmentSelect');
+    const subjectSearch = document.getElementById('subjectSearch');
+    const subjectResults = document.getElementById('subjectResults');
+    const subjectSelect = document.getElementById('subjectSelect');
+    const studentBody = document.getElementById('studentBody');
+    const studentSearch = document.getElementById('studentSearch');
+
+    // Grade to Stream Mapping (Inject from Django)
+    const gradeStreams = {
+        {% for grade in grades %}
+        "{{ grade.id }}": [
+            {% for stream in grade.streams.all %}
+            {id: "{{ stream.id }}", name: "{{ stream.name }}"},
+            {% endfor %}
+        ],
+        {% endfor %}
+    };
+
+    gradeSelect.addEventListener('change', function() {
+        const streams = gradeStreams[this.value] || [];
+        streamSelect.innerHTML = '<option value="" class="bg-slate-900">-- Select Stream --</option>';
+        streams.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.name;
+            opt.className = 'bg-slate-900';
+            streamSelect.appendChild(opt);
+        });
+        loadStudents();
+    });
+
+    streamSelect.addEventListener('change', loadStudents);
+    assessmentSelect.addEventListener('change', loadStudents);
+
+    // Subject Search Logic
+    subjectSearch.addEventListener('focus', () => subjectResults.classList.remove('hidden'));
+    document.addEventListener('click', (e) => {
+        if (!subjectSearch.contains(e.target) && !subjectResults.contains(e.target)) {
+            subjectResults.classList.add('hidden');
+        }
+    });
+
+    subjectSearch.addEventListener('input', function() {
+        const term = this.value.toLowerCase();
+        const options = subjectResults.querySelectorAll('.subject-option');
+        options.forEach(opt => {
+            const text = opt.dataset.text.toLowerCase();
+            opt.classList.toggle('hidden', !text.includes(term));
+        });
+    });
+
+    subjectResults.querySelectorAll('.subject-option').forEach(opt => {
+        opt.addEventListener('click', function() {
+            subjectSelect.value = this.dataset.id;
+            subjectSearch.value = this.dataset.text;
+            subjectResults.classList.add('hidden');
+            loadStudents();
+        });
+    });
+
+    function loadStudents() {
+        const streamId = streamSelect.value;
+        const assessmentId = assessmentSelect.value;
+        const subjectId = subjectSelect.value;
+
+        if (!streamId || !assessmentId || !subjectId) return;
+
+        studentBody.innerHTML = '<tr><td colspan="3" class="px-8 py-12 text-center text-white/40 italic">Loading students...</td></tr>';
+
+        fetch(`{% url "portal:get_students_for_marks" %}?stream_id=${streamId}&assessment_id=${assessmentId}&subject_id=${subjectId}`)
+            .then(res => res.json())
+            .then(data => {
+                studentBody.innerHTML = '';
+                if (data.students.length === 0) {
+                    studentBody.innerHTML = '<tr><td colspan="3" class="px-8 py-12 text-center text-white/40 italic">No students found in this stream.</td></tr>';
+                    return;
+                }
+                data.students.forEach(s => {
+                    const cacheKey = `marks_cache_${assessmentId}_${subjectId}_${s.id}`;
+                    const cachedValue = localStorage.getItem(cacheKey);
+                    const finalScore = cachedValue !== null ? cachedValue : s.score;
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-white/5 transition-colors student-row';
+                    tr.dataset.name = s.name.toLowerCase();
+                    tr.dataset.adm = s.adm.toLowerCase();
+                    tr.innerHTML = `
+                        <td class="px-8 py-5 text-white/60 font-mono text-sm">${s.adm}</td>
+                        <td class="px-8 py-5">
+                            <div class="text-white font-bold">${s.name}</div>
+                            <input type="hidden" name="student_id" value="${s.id}">
+                        </td>
+                        <td class="px-8 py-5 text-right">
+                            <input type="number" step="0.5" name="score" value="${finalScore}" 
+                                data-student-id="${s.id}"
+                                class="score-input bg-black/40 border border-white/10 rounded-xl px-4 py-2 text-white text-right w-24 outline-none focus:ring-2 focus:ring-indigo-500/50">
+                        </td>
+                    `;
+                    studentBody.appendChild(tr);
+                });
+                updateAnalytics();
+            });
+    }
+
+    // Auto-save to LocalStorage
+    let hasUnsavedChanges = false;
+    studentBody.addEventListener('input', (e) => {
+        if (e.target.classList.contains('score-input')) {
+            hasUnsavedChanges = true;
+            const assessmentId = assessmentSelect.value;
+            const subjectId = subjectSelect.value;
+            const studentId = e.target.dataset.studentId;
+            const score = e.target.value;
+
+            if (assessmentId && subjectId && studentId) {
+                const cacheKey = `marks_cache_${assessmentId}_${subjectId}_${studentId}`;
+                localStorage.setItem(cacheKey, score);
+            }
+            updateAnalytics();
+        }
+    });
+
+    // Background Auto-Push to DB (Every 10 minutes)
+    setInterval(() => {
+        if (hasUnsavedChanges) {
+            performAutoSave();
+        }
+    }, 600000); // 10 minutes
+
+    function performAutoSave() {
+        const statusEl = document.getElementById('autosaveStatus');
+        statusEl.classList.remove('hidden');
+        statusEl.innerHTML = '<span class="w-2 h-2 bg-emerald-500 rounded-full animate-ping"></span> Auto-saving...';
+
+        const formData = new FormData(document.getElementById('marksForm'));
+        
+        fetch(window.location.href, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                hasUnsavedChanges = false;
+                statusEl.innerHTML = '<span class="w-2 h-2 bg-emerald-500 rounded-full"></span> Last auto-saved: ' + new Date().toLocaleTimeString();
+                setTimeout(() => statusEl.classList.add('hidden'), 5000);
+            }
+        })
+        .catch(err => {
+            console.error('Auto-save failed:', err);
+            statusEl.innerHTML = '<span class="w-2 h-2 bg-red-500 rounded-full"></span> Auto-save failed';
+        });
+    }
+
+    // Clear Cache on Successful Submit
+    document.getElementById('marksForm').addEventListener('submit', function() {
+        const assessmentId = assessmentSelect.value;
+        const subjectId = subjectSelect.value;
+        const studentIds = Array.from(document.querySelectorAll('input[name="student_id"]')).map(i => i.value);
+
+        studentIds.forEach(sid => {
+            localStorage.removeItem(`marks_cache_${assessmentId}_${subjectId}_${sid}`);
+        });
+    });
+
+    // Analytics Logic
+    let chart;
+    function initChart() {
+        const ctx = document.getElementById('performanceChart').getContext('2d');
+        chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Exceeding', 'Meeting', 'Approaching', 'Below'],
+                datasets: [{
+                    label: 'Students Count',
+                    data: [0, 0, 0, 0],
+                    backgroundColor: [
+                        'rgba(99, 102, 241, 0.5)',
+                        'rgba(34, 197, 94, 0.5)',
+                        'rgba(168, 85, 247, 0.5)',
+                        'rgba(239, 68, 68, 0.5)'
+                    ],
+                    borderColor: ['#6366f1', '#22c55e', '#a855f7', '#ef4444'],
+                    borderWidth: 2,
+                    borderRadius: 10
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: 'rgba(255,255,255,0.4)' } },
+                    x: { grid: { display: false }, ticks: { color: 'rgba(255,255,255,0.4)' } }
+                }
+            }
+        });
+    }
+
+    function updateAnalytics() {
+        const scores = Array.from(document.querySelectorAll('.score-input'))
+            .map(i => parseFloat(i.value))
+            .filter(v => !isNaN(v));
+
+        if (scores.length === 0) return;
+
+        const maxScore = parseFloat(document.querySelector('input[name="max_score"]').value) || 100;
+        const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+        const highest = Math.max(...scores);
+        const lowest = Math.min(...scores);
+
+        document.getElementById('classAvg').textContent = Math.round((avg / maxScore) * 100) + '%';
+        document.getElementById('highestScore').textContent = highest;
+        document.getElementById('lowestScore').textContent = lowest;
+
+        // Mock distribution based on toggle
+        const sys = document.querySelector('input[name="system_toggle"]:checked').value;
+        let distribution = [0, 0, 0, 0];
+        
+        scores.forEach(s => {
+            const pct = (s / maxScore) * 100;
+            if (pct >= 80) distribution[0]++;
+            else if (pct >= 60) distribution[1]++;
+            else if (pct >= 40) distribution[2]++;
+            else distribution[3]++;
+        });
+
+        chart.data.datasets[0].data = distribution;
+        chart.update();
+    }
+
+    document.querySelectorAll('input[name="system_toggle"]').forEach(r => {
+        r.addEventListener('change', updateAnalytics);
+    });
+
+    document.querySelector('input[name="max_score"]').addEventListener('input', updateAnalytics);
+    studentBody.addEventListener('input', (e) => {
+        if (e.target.classList.contains('score-input')) updateAnalytics();
+    });
+
+    initChart();
+</script>
 {% endblock %}

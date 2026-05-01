@@ -5,7 +5,56 @@ from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse_lazy
-from .models import School, GradeDefinition, StreamDefinition, Student, TeacherProfile, User
+from .models import (
+    School, GradeDefinition, StreamDefinition, Student, 
+    TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
+    SubjectAssignment
+)
+
+@login_required
+def subject_teachers_setup(request):
+    school = request.user.school
+    teachers = TeacherProfile.objects.filter(school=school)
+    subjects = Subject.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    assignments = SubjectAssignment.objects.filter(school=school).select_related('teacher', 'subject', 'stream__grade')
+    
+    if request.method == 'POST':
+        teacher_id = request.POST.get('teacher_id')
+        subject_id = request.POST.get('subject_id')
+        stream_id = request.POST.get('stream_id')
+        
+        teacher = get_object_or_404(TeacherProfile, id=teacher_id, school=school)
+        subject = get_object_or_404(Subject, id=subject_id, school=school)
+        stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+        
+        SubjectAssignment.objects.update_or_create(
+            subject=subject,
+            stream=stream,
+            school=school,
+            defaults={'teacher': teacher}
+        )
+        messages.success(request, f"Assigned {teacher.first_name} to {subject.name} in {stream.grade.name} {stream.name}")
+        return redirect('portal:subject_teachers_setup')
+        
+    return render(request, 'portal/reports/subject_teachers.html', {
+        'teachers': teachers,
+        'subjects': subjects,
+        'streams': streams,
+        'assignments': assignments
+    })
+
+@login_required
+def delete_subject_teacher(request, assignment_id):
+    if request.method == 'POST':
+        assignment = get_object_or_404(SubjectAssignment, id=assignment_id, school=request.user.school)
+        assignment.delete()
+        messages.success(request, "Subject assignment removed.")
+    return redirect('portal:subject_teachers_setup')
+
+import openpyxl
+from io import BytesIO
+from openpyxl.utils import get_column_letter
 
 # --- AUTHENTICATION VIEWS ---
 
@@ -17,6 +66,14 @@ class CustomLoginView(LoginView):
     template_name = 'portal/login.html'
 
     def form_valid(self, form):
+        remember_me = self.request.POST.get('remember_me')
+        if not remember_me:
+            # Session expires when browser is closed
+            self.request.session.set_expiry(0)
+        else:
+            # Session lasts for 2 weeks
+            self.request.session.set_expiry(1209600)
+
         school_code = self.request.POST.get('school_code', '').upper()
         username = form.cleaned_data.get('username')
         password = form.cleaned_data.get('password')
@@ -36,6 +93,14 @@ class CustomLoginView(LoginView):
 
 class CustomLogoutView(LogoutView):
     next_page = 'portal:login'
+
+    def dispatch(self, request, *args, **kwargs):
+        # Support logout via GET for mobile links
+        if request.method == 'GET':
+            from django.contrib.auth import logout
+            logout(request)
+            return redirect(self.next_page)
+        return super().dispatch(request, *args, **kwargs)
 
 def generate_temp_password(length=10):
     """Generates a secure-ish random temporary password."""
@@ -145,35 +210,67 @@ def download_credentials(request):
     p.showPage()
     p.save()
     return response
-
 @login_required
 def school_setup(request):
     user = request.user
+
     # 1. If setup is already fully complete, go to dashboard
     if user.school and user.has_completed_setup:
         return redirect('portal:dashboard')
-    
-    # 2. If they have a school but haven't 'completed' setup (the PDF/Success page phase)
+
+    # 2. They have a school but setup isn't "complete" for this user
     if user.school and not user.has_completed_setup:
         school = user.school
-        
-        # If the user logging in IS the generated local admin, they clearly have their credentials
+
+        # Check if this is a Google/social user (not a local credential user)
+        from allauth.socialaccount.models import SocialAccount
+        is_social_user = SocialAccount.objects.filter(user=user).exists()
+
+        if is_social_user:
+            # Find the real local admin account for this school
+            local_admin = User.objects.filter(
+                school=school,
+                role='ADMIN',
+                has_completed_setup=True,
+            ).exclude(pk=user.pk).first()
+
+            if local_admin:
+                # Instead of programmatically logging them in as a different user (which causes confusion),
+                # just mark the current social user as done and move on.
+                user.has_completed_setup = True
+                user.save(update_fields=['has_completed_setup'])
+                return redirect('portal:dashboard')
+            else:
+                # Local admin doesn't exist yet OR setup never fully completed.
+                # Show the success/credentials page if credentials still exist.
+                if school.temp_admin_username and school.temp_admin_password:
+                    return render(request, 'portal/setup_success.html', {
+                        'username': school.temp_admin_username,
+                        'password': school.temp_admin_password,
+                        'school_name': school.name,
+                        'school_code': school.code,
+                    })
+                # No credentials to show — just mark done and go
+                user.has_completed_setup = True
+                user.save(update_fields=['has_completed_setup'])
+                return redirect('portal:dashboard')
+
+        # For the generated local admin account itself
         if user.username == school.temp_admin_username:
             user.has_completed_setup = True
             user.save()
             return redirect('portal:dashboard')
 
-        # Otherwise (e.g. Google user who just finished the form), show the success page
+        # For any other case where credentials still exist, show success page
         if school.temp_admin_username and school.temp_admin_password:
             return render(request, 'portal/setup_success.html', {
                 'username': school.temp_admin_username,
                 'password': school.temp_admin_password,
                 'school_name': school.name,
-                'school_code': school.code
+                'school_code': school.code,
             })
-        
-        # Fallback: If they have a school but no temp credentials exist, 
-        # it means setup was already finished by someone.
+
+        # Fallback
         user.has_completed_setup = True
         user.save()
         return redirect('portal:dashboard')
@@ -199,10 +296,18 @@ def school_setup(request):
         new_school.save()
 
         # 5. Create the Local Admin User
+        # Ensure we have an email even if request.user.email is empty (source from social extra data if needed)
+        user_email = user.email
+        if not user_email:
+            from allauth.socialaccount.models import SocialAccount
+            social_acc = SocialAccount.objects.filter(user=user).first()
+            if social_acc:
+                user_email = social_acc.extra_data.get('email', '')
+
         new_admin = User.objects.create_user(
             username=generated_username,
             password=temp_password,
-            email=request.user.email,
+            email=user_email,
             school=new_school
         )
         new_admin.role = 'ADMIN'
@@ -211,11 +316,12 @@ def school_setup(request):
         new_admin.save()
         
         # 6. Link CURRENT Google user to the school as an admin too
-        # This allows them to resume/see the success page if interrupted
-        request.user.school = new_school
-        request.user.role = 'ADMIN'
-        request.user.has_completed_setup = False # Explicitly false until they click 'Enter'
-        request.user.save()
+        user.school = new_school
+        user.role = 'ADMIN'
+        user.has_completed_setup = False # Explicitly false until they click 'Enter'
+        if user_email and not user.email:
+            user.email = user_email
+        user.save()
 
         return render(request, 'portal/setup_success.html', {
             'username': generated_username,
@@ -249,7 +355,31 @@ def dashboard_view(request):
     user = request.user
     school = user.school
 
-    # Safety check: if no school is linked, force setup
+    # Safety check: if no school is linked, try to find one by email fallback
+    if not school:
+        # Source email from user model OR social account extra data
+        user_email = user.email
+        if not user_email:
+            from allauth.socialaccount.models import SocialAccount
+            social_acc = SocialAccount.objects.filter(user=user).first()
+            if social_acc:
+                user_email = social_acc.extra_data.get('email', '')
+        
+        if user_email:
+            linked_user = User.objects.filter(email__iexact=user_email, school__isnull=False).first()
+            if linked_user:
+                user.school = linked_user.school
+                user.role = 'ADMIN'
+                user.has_completed_setup = True
+                user.save(update_fields=['school', 'role', 'has_completed_setup'])
+                school = user.school
+                
+                # Also ensure primary email is set if it was missing
+                if not user.email:
+                    user.email = user_email
+                    user.save(update_fields=['email'])
+
+    # If STILL no school, force setup
     if not school:
         if user.role == User.Role.ADMIN:
             return redirect('portal:school_setup')
@@ -257,15 +387,19 @@ def dashboard_view(request):
             messages.error(request, "Access Denied: Your account is not linked to any school.")
             return redirect('portal:login')
     
-    # If setup not finished (never clicked 'Enter Dashboard'), send them back to credentials
+    # If setup not finished, handle appropriately
     if not user.has_completed_setup:
-        # Only redirect to setup if they are an admin AND there are credentials still to be shown
-        if user.role == User.Role.ADMIN and school.temp_admin_username:
+        # If this is a Google/social user who has a school, they're done — mark complete and proceed
+        from allauth.socialaccount.models import SocialAccount
+        if SocialAccount.objects.filter(user=user).exists():
+            user.has_completed_setup = True
+            user.save(update_fields=['has_completed_setup'])
+        # Only redirect local admin users who still have credentials to be shown
+        elif user.role == User.Role.ADMIN and school.temp_admin_username:
             return redirect('portal:school_setup')
         else:
-            # For everyone else (teachers, or if admin setup is cleared), mark as complete
             user.has_completed_setup = True
-            user.save()
+            user.save(update_fields=['has_completed_setup'])
 
     # If the school is an empty shell (no grades), send Admin to Step 1
     if user.role == User.Role.ADMIN:
@@ -292,22 +426,146 @@ def dashboard_view(request):
     return render(request, 'portal/dashboards/dashboard_main.html', context)
 
 @login_required
-def student_list(request):
-    students = Student.objects.filter(school=request.user.school)
-    return render(request, 'portal/students/student_list.html', {'students': students})
-# portal/views.py
+def download_student_template(request):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Students Template"
+    
+    headers = ["First Name", "Last Name", "Admission Number", "Assessment Number", "Grade", "Stream"]
+    ws.append(headers)
+    
+    # Add an example
+    ws.append(["John", "Doe", "ADM/001", "123456789", "Grade 1", "East"])
+    
+    # Freeze header
+    ws.freeze_panes = "A2"
+    
+    # Adjust widths
+    for i, width in enumerate([15, 15, 20, 20, 15, 15], 1):
+        ws.column_dimensions[get_column_letter(i)].width = width
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = 'attachment; filename="student_upload_template.xlsx"'
+    return response
+
+@login_required
+def bulk_upload_students(request):
+    school = request.user.school
+    
+    if request.method == 'POST':
+        if 'confirm_save' in request.POST:
+            first_names = request.POST.getlist('first_name')
+            last_names = request.POST.getlist('last_name')
+            admission_numbers = request.POST.getlist('admission_number')
+            assessment_numbers = request.POST.getlist('assessment_number')
+            stream_ids = request.POST.getlist('stream_id')
+            
+            created_count = 0
+            for i in range(len(first_names)):
+                if not first_names[i] or not last_names[i] or not admission_numbers[i] or not stream_ids[i]:
+                    continue
+                
+                try:
+                    stream = StreamDefinition.objects.get(id=stream_ids[i], school=school)
+                    Student.objects.create(
+                        first_name=first_names[i],
+                        last_name=last_names[i],
+                        admission_number=admission_numbers[i],
+                        assessment_number=assessment_numbers[i],
+                        grade=stream.grade,
+                        stream=stream,
+                        school=school
+                    )
+                    created_count += 1
+                except Exception:
+                    pass
+            
+            messages.success(request, f"Successfully uploaded {created_count} students.")
+            return redirect('portal:student_list')
+            
+        excel_file = request.FILES.get('file')
+        if not excel_file:
+            messages.error(request, "No file uploaded.")
+            return redirect('portal:bulk_upload')
+            
+        try:
+            wb = openpyxl.load_workbook(excel_file)
+            ws = wb.active
+            
+            students_data = []
+            has_errors = False
+            
+            for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=1):
+                if not any(row): continue
+                
+                # Unpack safely
+                data = (list(row) + [None]*6)[:6]
+                f_name, l_name, adm_no, asm_no, g_name, s_name = data
+                
+                error = None
+                stream_id = None
+                
+                if not f_name or not l_name or not adm_no:
+                    error = "Missing required fields (Name/ADM)."
+                elif Student.objects.filter(admission_number=adm_no).exists():
+                    error = f"ADM {adm_no} exists."
+                else:
+                    grade = GradeDefinition.objects.filter(school=school, name__iexact=g_name).first()
+                    if grade:
+                        stream = StreamDefinition.objects.filter(school=school, grade=grade, name__iexact=s_name).first()
+                        if stream:
+                            stream_id = stream.id
+                        else:
+                            error = f"Stream '{s_name}' not found."
+                    else:
+                        error = f"Grade '{g_name}' not found."
+
+                if error: has_errors = True
+                
+                students_data.append({
+                    'row_idx': row_idx,
+                    'first_name': f_name or "",
+                    'last_name': l_name or "",
+                    'admission_number': adm_no or "",
+                    'assessment_number': asm_no or "",
+                    'grade_name': g_name or "",
+                    'stream_name': s_name or "",
+                    'stream_id': stream_id,
+                    'error': error
+                })
+                
+            return render(request, 'portal/students/bulk_upload_confirm.html', {
+                'students': students_data,
+                'has_errors': has_errors
+            })
+            
+        except Exception as e:
+            messages.error(request, f"File error: {str(e)}")
+            return redirect('portal:bulk_upload')
+
+    return render(request, 'portal/students/bulk_upload_form.html')
+
 @login_required
 def add_teacher(request):
     if request.user.role != User.Role.ADMIN:
         return redirect('portal:dashboard')
 
+    school = request.user.school
+    default_password = f"{school.name.replace(' ', '')}2026"
+
     if request.method == 'POST':
         f_name = request.POST.get('first_name')
         l_name = request.POST.get('last_name')
-        school = request.user.school
+        role = request.POST.get('role', User.Role.TEACHER)
         
         # 1. Create the base User
-        # Format: firstname.lastname@schoolcode
         username = f"{f_name.lower()}.{l_name.lower()}@{school.code.lower()}"
         
         # 2. Check for username collisions
@@ -319,29 +577,80 @@ def add_teacher(request):
             first_name=f_name,
             last_name=l_name,
             school=school,
-            role=User.Role.TEACHER
+            role=role
         )
         
-        # 3. SET THE DEFAULT PASSWORD: SchoolName2026
-        # We strip spaces from the school name to keep it simple
-        clean_school_name = school.name.replace(" ", "")
-        default_password = f"{clean_school_name}2026"
         new_user.set_password(default_password)
         new_user.save()
         
-        # 4. Create the Profile
         TeacherProfile.objects.create(
             user=new_user,
             school=school,
             first_name=f_name,
             last_name=l_name,
-            must_change_password=True # Forces them to set a private one on first login
+            must_change_password=True
         )
         
-        messages.success(request, f"Teacher {f_name} added! Login: {username} | Password: {default_password}")
+        messages.success(request, f"Teacher {f_name} added!")
+        return render(request, 'portal/teachers/add_teacher.html', {
+            'created': True,
+            'username': username,
+            'password': default_password,
+            'name': f"{f_name} {l_name}",
+            'role': new_user.get_role_display(),
+            'school_name': school.name
+        })
+
+    return render(request, 'portal/teachers/add_teacher.html', {
+        'school_code': school.code.lower(),
+        'default_password': default_password,
+        'roles': User.Role.choices
+    })
+
+@login_required
+def edit_teacher(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+
+    teacher = get_object_or_404(TeacherProfile, id=pk, school=request.user.school)
+    user = teacher.user
+
+    if request.method == 'POST':
+        teacher.first_name = request.POST.get('first_name')
+        teacher.last_name = request.POST.get('last_name')
+        
+        user.first_name = teacher.first_name
+        user.last_name = teacher.last_name
+        user.role = request.POST.get('role', User.Role.TEACHER)
+        
+        new_password = request.POST.get('password')
+        if new_password:
+            user.set_password(new_password)
+        
+        teacher.save()
+        user.save()
+        
+        messages.success(request, f"Profile for {teacher.first_name} updated successfully.")
         return redirect('portal:teacher_list')
 
-    return render(request, 'portal/teachers/add_teacher.html')
+    return render(request, 'portal/teachers/edit_teacher.html', {
+        'teacher': teacher,
+        'roles': User.Role.choices
+    })
+
+@login_required
+def delete_teacher(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+
+    teacher = get_object_or_404(TeacherProfile, id=pk, school=request.user.school)
+    user = teacher.user
+    
+    name = f"{teacher.first_name} {teacher.last_name}"
+    user.delete() # This will also delete the profile via CASCADE
+    
+    messages.success(request, f"Teacher {name} has been removed from the system.")
+    return redirect('portal:teacher_list')
 
 def add_student(request):
     school = request.user.school
@@ -372,9 +681,130 @@ def teacher_list(request):
 
 @login_required
 def student_list(request):
-    # Only show students from the current user's school
-    students = Student.objects.filter(school=request.user.school)
-    return render(request, 'portal/students/student_list.html', {'students': students})
+    school = request.user.school
+    students = Student.objects.filter(school=school).select_related('grade', 'stream')
+    
+    # 1. Search Logic
+    search_query = request.GET.get('search', '')
+    if search_query:
+        from django.db.models import Q
+        students = students.filter(
+            Q(first_name__icontains=search_query) |
+            Q(last_name__icontains=search_query) |
+            Q(admission_number__icontains=search_query)
+        )
+    
+    # 2. Filter Logic
+    grade_id = request.GET.get('grade')
+    stream_id = request.GET.get('stream')
+    
+    if grade_id:
+        students = students.filter(grade_id=grade_id)
+    if stream_id:
+        students = students.filter(stream_id=stream_id)
+        
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    
+    return render(request, 'portal/students/student_list.html', {
+        'students': students,
+        'grades': grades,
+        'search_query': search_query,
+        'selected_grade': grade_id,
+        'selected_stream': stream_id,
+    })
+
+@login_required
+def print_student_registry(request):
+    school = request.user.school
+    students = Student.objects.filter(school=school).select_related('grade', 'stream')
+    
+    # Apply same filters as main list
+    search_query = request.GET.get('search', '')
+    if search_query:
+        from django.db.models import Q
+        students = students.filter(
+            Q(first_name__icontains=search_query) |
+            Q(last_name__icontains=search_query) |
+            Q(admission_number__icontains=search_query)
+        )
+    
+    grade_id = request.GET.get('grade')
+    stream_id = request.GET.get('stream')
+    if grade_id:
+        students = students.filter(grade_id=grade_id)
+    if stream_id:
+        students = students.filter(stream_id=stream_id)
+
+    # PDF Generation
+    from django.http import HttpResponse
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.units import inch
+
+    response = HttpResponse(content_type='application/pdf')
+    filename = f"Student_Registry_{school.code}.pdf"
+    
+    if stream_id:
+        stream = StreamDefinition.objects.get(id=stream_id, school=school)
+        filename = f"Registry_{stream.grade.name}_{stream.name}.pdf"
+    elif grade_id:
+        grade = GradeDefinition.objects.get(id=grade_id, school=school)
+        filename = f"Registry_{grade.name}.pdf"
+        
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+
+    c = canvas.Canvas(response, pagesize=letter)
+    width, height = letter
+    
+    # Header
+    c.setFont("Helvetica-Bold", 16)
+    c.drawCentredString(width/2, height - 0.5 * inch, school.name.upper())
+    c.setFont("Helvetica", 10)
+    c.drawCentredString(width/2, height - 0.7 * inch, "OFFICIAL STUDENT REGISTRY")
+    
+    y = height - 1.2 * inch
+    
+    # Filter info
+    filter_text = "All Students"
+    if grade_id and stream_id:
+        stream = StreamDefinition.objects.get(id=stream_id, school=school)
+        filter_text = f"Grade: {stream.grade.name} | Stream: {stream.name}"
+    elif grade_id:
+        grade = GradeDefinition.objects.get(id=grade_id, school=school)
+        filter_text = f"Grade: {grade.name}"
+    
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(0.75 * inch, y, filter_text)
+    c.drawRightString(width - 0.75 * inch, y, f"Total: {students.count()}")
+    
+    y -= 0.3 * inch
+    c.line(0.75 * inch, y + 0.05 * inch, width - 0.75 * inch, y + 0.05 * inch)
+    
+    # Table Header
+    headers = ["#", "Admission No", "Student Name", "Grade", "Stream"]
+    cols = [0.75, 1.2, 2.5, 5.0, 6.5]
+    c.setFont("Helvetica-Bold", 9)
+    for i, h in enumerate(headers):
+        c.drawString(cols[i] * inch, y, h)
+    
+    y -= 0.25 * inch
+    c.setFont("Helvetica", 9)
+    
+    for idx, s in enumerate(students, 1):
+        if y < 1 * inch:
+            c.showPage()
+            y = height - 0.8 * inch
+            c.setFont("Helvetica", 9)
+            
+        c.drawString(cols[0] * inch, y, str(idx))
+        c.drawString(cols[1] * inch, y, s.admission_number)
+        c.drawString(cols[2] * inch, y, f"{s.first_name} {s.last_name}")
+        c.drawString(cols[3] * inch, y, s.grade.name)
+        c.drawString(cols[4] * inch, y, s.stream.name)
+        y -= 0.2 * inch
+
+    c.save()
+    return response
 
 @login_required
 def structure_view(request):
@@ -526,7 +956,573 @@ def delete_assessment(request, assessment_id):
         messages.success(request, f"Assessment '{name}' deleted.")
     return redirect('portal:assessment_settings')
 
-# Add empty functions for the rest to avoid errors
-def marks_entry(request): return redirect('portal:dashboard')
-def generate_reports(request): return redirect('portal:dashboard')
-def branding_setup(request): return redirect('portal:dashboard')
+from django.http import JsonResponse
+
+@login_required
+def get_students_for_marks(request):
+    stream_id = request.GET.get('stream_id')
+    assessment_id = request.GET.get('assessment_id')
+    subject_id = request.GET.get('subject_id')
+
+    if not all([stream_id, assessment_id, subject_id]):
+        return JsonResponse({'students': []})
+
+    school = request.user.school
+    students = Student.objects.filter(stream_id=stream_id, school=school)
+
+    data = []
+    for student in students:
+        mark = Mark.objects.filter(
+            student=student,
+            assessment_id=assessment_id,
+            subject_id=subject_id
+        ).first()
+
+        data.append({
+            'id': student.id,
+            'name': f"{student.first_name} {student.last_name}",
+            'adm': student.admission_number,
+            'score': mark.score if mark else ""
+        })
+
+    return JsonResponse({'students': data})
+
+@login_required
+def marks_completion_view(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    assessments = Assessment.objects.filter(school=school)
+    
+    grade_id = request.GET.get('grade_id')
+    assessment_id = request.GET.get('assessment_id')
+    
+    completion_data = []
+    if assessment_id:
+        active_grades = grades
+        if grade_id:
+            active_grades = grades.filter(id=grade_id)
+            
+        for grade in active_grades:
+            streams = StreamDefinition.objects.filter(grade=grade, school=school)
+            subjects = Subject.objects.filter(school=school)
+            
+            grade_info = {
+                'grade_name': grade.name,
+                'student_count': Student.objects.filter(grade=grade, school=school).count(),
+                'streams': [{'id': s.id, 'name': s.name, 'count': Student.objects.filter(stream=s).count()} for s in streams],
+                'subjects': []
+            }
+            
+            for subject in subjects:
+                # Find assignment
+                subject_completion = {}
+                for stream in streams:
+                    student_count = Student.objects.filter(stream=stream).count()
+                    marks_count = Mark.objects.filter(
+                        student__stream=stream,
+                        subject=subject,
+                        assessment_id=assessment_id,
+                        school=school
+                    ).count()
+                    
+                    percent = (marks_count / student_count * 100) if student_count > 0 else 0
+                    subject_completion[stream.id] = {
+                        'entered': marks_count,
+                        'percent': percent
+                    }
+                
+                # Get teacher for this subject/grade
+                # Note: assignment is per stream, we'll just pick one or show multiple if different
+                assignment = SubjectAssignment.objects.filter(subject=subject, stream__grade=grade, school=school).first()
+                teacher_name = f"{assignment.teacher.first_name} {assignment.teacher.last_name}" if assignment else "Unassigned"
+                
+                grade_info['subjects'].append({
+                    'name': subject.name,
+                    'teacher': teacher_name,
+                    'completion': subject_completion
+                })
+            
+            completion_data.append(grade_info)
+
+    return render(request, 'portal/reports/completion.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'completion_data': completion_data
+    })
+@login_required
+def marks_entry(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    assessments = Assessment.objects.filter(school=school)
+    subjects = Subject.objects.filter(school=school)
+
+    if request.method == 'POST':
+        assessment_id = request.POST.get('assessment')
+        subject_id = request.POST.get('subject')
+        max_score = request.POST.get('max_score', 100)
+
+        student_ids = request.POST.getlist('student_id')
+        scores = request.POST.getlist('score')
+
+        for sid, score in zip(student_ids, scores):
+            if score == "": continue
+
+            student = get_object_or_404(Student, id=sid, school=school)
+            assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
+            subject = get_object_or_404(Subject, id=subject_id, school=school)
+
+            Mark.objects.update_or_create(
+                student=student,
+                assessment=assessment,
+                subject=subject,
+                school=school,
+                defaults={
+                    'score': float(score),
+                    'max_score': int(max_score)
+                }
+            )
+
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'status': 'success'})
+
+        messages.success(request, "Marks saved successfully!")
+        return redirect('portal:marks_entry')
+
+    return render(request, 'portal/marks_entry.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'subjects': subjects
+    })
+
+@login_required
+def reports_home(request):
+    school = request.user.school
+    total_students = Student.objects.filter(school=school).count()
+    total_assessments = Assessment.objects.filter(school=school).count()
+    active_assessment = Assessment.objects.filter(school=school, is_active=True).first()
+    
+    # Calculate basic completion for active assessment
+    completion_data = []
+    if active_assessment:
+        streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+        subjects = Subject.objects.filter(school=school)
+        for stream in streams:
+            student_count = Student.objects.filter(stream=stream).count()
+            if student_count == 0: continue
+            
+            expected_marks = student_count * subjects.count()
+            actual_marks = Mark.objects.filter(
+                student__stream=stream,
+                assessment=active_assessment,
+                school=school
+            ).count()
+            
+            percent = (actual_marks / expected_marks * 100) if expected_marks > 0 else 0
+            completion_data.append({
+                'stream': f"{stream.grade.name} {stream.name}",
+                'completion': round(percent, 1),
+                'actual': actual_marks,
+                'expected': expected_marks
+            })
+
+    return render(request, 'portal/reports/reports_home.html', {
+        'total_students': total_students,
+        'total_assessments': total_assessments,
+        'active_assessment': active_assessment,
+        'completion_data': completion_data
+    })
+
+@login_required
+def branding_setup(request):
+    school = request.user.school
+    branding, created = SchoolBranding.objects.get_or_create(school=school)
+
+    if request.method == 'POST':
+        if 'logo' in request.FILES: branding.logo = request.FILES['logo']
+        if 'head_signature' in request.FILES: branding.head_signature = request.FILES['head_signature']
+        if 'school_stamp' in request.FILES: branding.school_stamp = request.FILES['school_stamp']
+        branding.save()
+        messages.success(request, "Branding updated successfully!")
+        return redirect('portal:branding_setup')
+
+    return render(request, 'portal/reports/branding_setup.html', {'branding': branding})
+
+@login_required
+def class_teachers_setup(request):
+    school = request.user.school
+    teachers = TeacherProfile.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    grades = GradeDefinition.objects.filter(school=school)
+
+    if request.method == 'POST':
+        teacher_id = request.POST.get('teacher_id')
+        stream_id = request.POST.get('stream_id')
+        is_ct = request.POST.get('is_class_teacher') == 'on'
+        signature = request.FILES.get('signature')
+
+        teacher = get_object_or_404(TeacherProfile, id=teacher_id, school=school)
+
+        if signature:
+            teacher.signature = signature
+
+        teacher.is_class_teacher = is_ct
+        if is_ct and stream_id:
+            stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+            teacher.assigned_stream = stream
+            teacher.assigned_grade = stream.grade
+        elif not is_ct:
+            teacher.assigned_stream = None
+            teacher.assigned_grade = None
+
+        teacher.save()
+        messages.success(request, f"Updated assignment for {teacher.first_name}")
+        return redirect('portal:class_teachers_setup')
+
+    return render(request, 'portal/reports/class_teachers.html', {
+        'teachers': teachers,
+        'streams': streams,
+        'grades': grades
+    })
+@login_required
+def view_rankings(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    assessments = Assessment.objects.filter(school=school)
+    
+    grade_id = request.GET.get('grade')
+    selected_assessment_ids = request.GET.getlist('assessments')
+    grading_system = request.GET.get('grading_system', '844')
+    
+    rankings = []
+    valid_assessment_ids = []
+    if grade_id and selected_assessment_ids:
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        students = Student.objects.filter(grade=grade, school=school)
+        subjects = Subject.objects.filter(school=school)
+        
+        # Get weights
+        weights = {}
+        for aid in selected_assessment_ids:
+            if not aid: continue
+            try:
+                weight = request.GET.get(f'weight_{aid}', 100)
+                weights[int(aid)] = float(weight) if weight else 100.0
+                valid_assessment_ids.append(int(aid))
+            except ValueError:
+                continue
+            
+        total_weight = sum(weights.values())
+        if total_weight == 0: total_weight = 1 # Prevent division by zero
+        
+        for student in students:
+            student_total = 0
+            subject_averages = []
+            
+            for subject in subjects:
+                weighted_score = 0
+                has_any_mark = False
+                for aid, weight in weights.items():
+                    mark = Mark.objects.filter(student=student, subject=subject, assessment_id=aid).first()
+                    if mark:
+                        weighted_score += (mark.score * (weight / total_weight))
+                        has_any_mark = True
+                
+                if has_any_mark:
+                    subject_averages.append(weighted_score)
+            
+            avg = sum(subject_averages) / len(subject_averages) if subject_averages else 0
+            rankings.append({
+                'student': student,
+                'total_avg': round(avg, 2),
+                'grade': get_844_grade(avg) if grading_system == '844' else get_cbc_grade(avg)[0]
+            })
+            
+        rankings = sorted(rankings, key=lambda x: x['total_avg'], reverse=True)
+        # Assign rank numbers
+        for idx, item in enumerate(rankings):
+            item['rank'] = idx + 1
+
+    return render(request, 'portal/reports/view_rankings.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'rankings': rankings,
+        'selected_grade': grade_id,
+        'selected_assessments': valid_assessment_ids,
+        'grading_system': grading_system,
+        'request_get': request.GET
+    })
+
+@login_required
+def generate_reports(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    assessments = Assessment.objects.filter(school=school)
+    
+    # Safely parse assessment IDs
+    selected_aid_strings = request.GET.getlist('assessment_id')
+    valid_aids = []
+    for aid in selected_aid_strings:
+        if aid and aid.isdigit():
+            valid_aids.append(int(aid))
+
+    return render(request, 'portal/reports/generate_form.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'selected_grade': request.GET.get('grade_id'),
+        'selected_assessments': valid_aids,
+        'system': request.GET.get('system', '844'),
+        'request_get': request.GET
+    })
+
+@login_required
+def download_reports_xlsx(request):
+    school = request.user.school
+    assessment_id = request.GET.get('assessment_id')
+    grade_id = request.GET.get('grade_id')
+
+    if not assessment_id:
+        messages.error(request, "Assessment ID is required.")
+        return redirect('portal:generate_reports')
+
+    assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
+
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active) # Remove default sheet
+
+    query = Student.objects.filter(school=school)
+    if grade_id:
+        query = query.filter(grade_id=grade_id)
+
+    # Group by stream for multiple sheets
+    streams = StreamDefinition.objects.filter(id__in=query.values_list('stream_id', flat=True))
+
+    subjects = Subject.objects.filter(school=school)
+
+    for stream in streams:
+        ws = wb.create_sheet(title=f"{stream.grade.name} {stream.name}"[:30])
+        headers = ["ADM No", "Student Name"] + [s.name for s in subjects] + ["Total", "Average", "Grade"]
+        ws.append(headers)
+
+        students = query.filter(stream=stream)
+        for student in students:
+            row = [student.admission_number, f"{student.first_name} {student.last_name}"]
+            total = 0
+            count = 0
+            for subject in subjects:
+                mark = Mark.objects.filter(student=student, subject=subject, assessment=assessment).first()
+                if mark:
+                    row.append(mark.score)
+                    total += mark.score
+                    count += 1
+                else:
+                    row.append("")
+
+            avg = total / count if count > 0 else 0
+            row.extend([total, avg, get_844_grade(avg)])
+            ws.append(row)
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+
+    response = HttpResponse(buffer.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="Reports_{assessment.name}.xlsx"'
+    return response
+
+def get_844_grade(score):
+    if score >= 80: return "A"
+    if score >= 75: return "A-"
+    if score >= 70: return "B+"
+    if score >= 65: return "B"
+    if score >= 60: return "B-"
+    if score >= 55: return "C+"
+    if score >= 50: return "C"
+    if score >= 45: return "C-"
+    if score >= 40: return "D+"
+    if score >= 35: return "D"
+    if score >= 30: return "D-"
+    return "E"
+
+def get_844_comment(grade):
+    comments = {
+        "A": "Excellent", "A-": "Very Good", "B+": "Good", "B": "Good", "B-": "Fairly Good",
+        "C+": "Fair", "C": "Fair", "C-": "Average", "D+": "Below Average", "D": "Poor",
+        "D-": "Very Poor", "E": "Extremely Poor"
+    }
+    return comments.get(grade, "")
+
+def get_cbc_grade(score):
+    if score >= 80: return "EE", "Exceeding Expectation"
+    if score >= 60: return "ME", "Meeting Expectation"
+    if score >= 40: return "AE", "Approaching Expectation"
+    return "BE", "Below Expectation"
+
+@login_required
+def download_report_pdf(request):
+    school = request.user.school
+    selected_assessment_ids = request.GET.getlist('assessment_id')
+    grade_id = request.GET.get('grade_id')
+    student_id = request.GET.get('student_id')
+    system = request.GET.get('system', '844') # '844' or 'CBC'
+
+    if not selected_assessment_ids:
+        return HttpResponse("At least one Assessment ID required")
+
+    branding = SchoolBranding.objects.filter(school=school).first()
+
+    students = Student.objects.filter(school=school)
+    if student_id:
+        students = students.filter(id=student_id)
+    elif grade_id:
+        students = students.filter(grade_id=grade_id)
+
+    # Get weights
+    weights = {}
+    for aid in selected_assessment_ids:
+        if not aid: continue
+        try:
+            weight = request.GET.get(f'weight_{aid}', 100)
+            weights[int(aid)] = float(weight) if weight else 100.0
+        except ValueError:
+            continue
+            
+    if not weights:
+        return HttpResponse("No valid assessments selected")
+        
+    total_weight = sum(weights.values())
+    if total_weight == 0: total_weight = 1
+
+    response = HttpResponse(content_type='application/pdf')
+    assessment_names = "_".join([Assessment.objects.get(id=aid).name for aid in selected_assessment_ids])
+    response['Content-Disposition'] = f'attachment; filename="Reports_{assessment_names}.pdf"'
+
+    c = canvas.Canvas(response, pagesize=letter)
+    width, height = letter
+
+    for student in students:
+        # Drawing Header
+        y = height - 0.5 * inch
+        if branding and branding.logo:
+            try: c.drawImage(branding.logo.path, 1 * inch, y - 0.6 * inch, width=0.8 * inch, preserveAspectRatio=True, mask='auto')
+            except: pass
+
+        c.setFont("Helvetica-Bold", 18)
+        c.drawCentredString(width/2, y, school.name.upper())
+        y -= 0.25 * inch
+        c.setFont("Helvetica", 10)
+        c.drawCentredString(width/2, y, school.address or "Official Student Progress Report")
+        y -= 0.3 * inch
+
+        c.setFont("Helvetica-Bold", 14)
+        title_text = f"REPORT FORM: {assessment_names.upper()}"
+        if len(title_text) > 60: title_text = title_text[:57] + "..."
+        c.drawCentredString(width/2, y, title_text)
+        y -= 0.4 * inch
+
+        # Student Info Box
+        c.rect(0.75 * inch, y - 0.8 * inch, width - 1.5 * inch, 0.8 * inch)
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(1 * inch, y - 0.25 * inch, f"NAME: {student.first_name} {student.last_name}")
+        c.drawString(4.5 * inch, y - 0.25 * inch, f"ADM NO: {student.admission_number}")
+        c.drawString(1 * inch, y - 0.5 * inch, f"GRADE: {student.grade.name}")
+        c.drawString(3 * inch, y - 0.5 * inch, f"STREAM: {student.stream.name}")
+        c.drawString(5 * inch, y - 0.5 * inch, f"YEAR: 2026")
+        y -= 1.2 * inch
+
+        # Marks Table Header
+        headers = ["SUBJECT", "SCORE", "GRADE", "COMMENT", "TEACHER"]
+        cols = [0.75, 2.5, 3.5, 4.5, 6.5] # In inches
+        c.setFont("Helvetica-Bold", 10)
+        for i, header in enumerate(headers):
+            c.drawString(cols[i] * inch, y, header)
+
+        y -= 0.1 * inch
+        c.line(0.75 * inch, y, width - 0.75 * inch, y)
+        y -= 0.2 * inch
+
+        # Marks Rows
+        subjects = Subject.objects.filter(school=school)
+        c.setFont("Helvetica", 9)
+        total_score_acc = 0
+        subject_count = 0
+
+        for sub in subjects:
+            weighted_score = 0
+            has_marks = False
+            for aid, weight in weights.items():
+                mark = Mark.objects.filter(student=student, subject=sub, assessment_id=aid).first()
+                if mark:
+                    weighted_score += (mark.score * (weight / total_weight))
+                    has_marks = True
+
+            assignment = SubjectAssignment.objects.filter(subject=sub, stream=student.stream).first()
+            teacher = f"{assignment.teacher.last_name[0]}. {assignment.teacher.first_name}" if assignment else "-"
+
+            if has_marks:
+                score_val = round(weighted_score, 1)
+                total_score_acc += weighted_score
+                subject_count += 1
+
+                if system == 'CBC':
+                    g_code, g_desc = get_cbc_grade(weighted_score)
+                    grade_val, comment_val = g_code, g_desc
+                else:
+                    grade_val = get_844_grade(weighted_score)
+                    comment_val = get_844_comment(grade_val)
+            else:
+                score_val, grade_val, comment_val = "-", "-", "-"
+
+            c.drawString(cols[0] * inch, y, sub.name)
+            c.drawString(cols[1] * inch, y, str(score_val))
+            c.drawString(cols[2] * inch, y, grade_val)
+            c.drawString(cols[3] * inch, y, comment_val)
+            c.drawString(cols[4] * inch, y, teacher)
+            y -= 0.25 * inch
+
+            if y < 2 * inch: # Page break if many subjects
+                c.showPage()
+                y = height - 1 * inch
+                c.setFont("Helvetica", 9)
+
+        # Summary
+        y -= 0.2 * inch
+        c.line(0.75 * inch, y + 0.15 * inch, width - 0.75 * inch, y + 0.15 * inch)
+        avg = total_score_acc / subject_count if subject_count > 0 else 0
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(1 * inch, y, f"TOTAL: {round(total_score_acc, 1)}")
+        c.drawString(3 * inch, y, f"AVERAGE: {avg:.2f}")
+        c.drawString(5 * inch, y, f"MEAN GRADE: {get_844_grade(avg) if system == '844' else get_cbc_grade(avg)[0]}")
+
+        # Remarks & Signatures (Same as before)
+        y -= 0.6 * inch
+        ct = TeacherProfile.objects.filter(assigned_stream=student.stream, is_class_teacher=True).first()
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(0.75 * inch, y, "CLASS TEACHER'S REMARKS:")
+        c.setFont("Helvetica", 10)
+        c.drawString(3 * inch, y, "A very promising performance. Keep it up.")
+
+        y -= 0.4 * inch
+        if ct and ct.signature:
+            try: c.drawImage(ct.signature.path, 1 * inch, y - 0.3 * inch, width=1.2 * inch, height=0.4 * inch, mask='auto')
+            except: pass
+        c.drawString(0.75 * inch, y, "SIGNATURE: ____________________")
+
+        y -= 0.6 * inch
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(0.75 * inch, y, "HEADTEACHER'S REMARKS:")
+        c.setFont("Helvetica", 10)
+        c.drawString(3 * inch, y, "Good work. Maintain this standard.")
+
+        y -= 0.4 * inch
+        if branding:
+            if branding.head_signature:
+                try: c.drawImage(branding.head_signature.path, 1 * inch, y - 0.3 * inch, width=1.2 * inch, height=0.4 * inch, mask='auto')
+                except: pass
+            if branding.school_stamp:
+                try: c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y - 0.5 * inch, width=1.2 * inch, height=1.2 * inch, mask='auto')
+                except: pass
+        c.drawString(0.75 * inch, y, "SIGNATURE: ____________________")
+        c.showPage()
+
+    c.save()
+    return response

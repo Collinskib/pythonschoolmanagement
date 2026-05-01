@@ -2,127 +2,153 @@
 
 {% block content %}
 <div class="relative min-h-screen w-full flex overflow-hidden">
-    <!-- Background -->
-    <div class="fixed inset-0 z-0">
-        <img src="/static/bg/classroom.jpg" class="w-full h-full object-cover brightness-[0.15]" />
-        <div class="absolute inset-0 bg-gradient-to-br from-blue-900/40 via-transparent to-black/80"></div>
-    </div>
-
-    <!-- Sidebar (Glass) -->
+    <!-- Sidebar (Glass) - Hidden on Mobile -->
     {% include "portal/partials/sidebar.html" with active='dashboard' %}
 
     <!-- Main Content -->
-    <main class="relative z-10 flex-1 h-screen overflow-y-auto p-6 md:p-10 lg:p-12 custom-scrollbar">
+    <main class="relative z-10 flex-1 h-screen overflow-y-auto p-4 md:p-10 lg:p-12 custom-scrollbar">
         <!-- Header -->
-        <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8 md:mb-12">
             <div>
-                <h2 class="text-3xl font-black text-white tracking-tight">Jambo, {{ request.user.first_name|default:request.user.username }}!</h2>
-                <p class="text-blue-200/50 text-sm">System oversight for <span class="text-blue-300 font-bold">{{ school.name }}</span></p>
+                <h2 class="text-3xl md:text-4xl font-black text-white tracking-tight text-shadow-md">Jambo, {{ request.user.first_name|default:request.user.username }}!</h2>
+                <p class="text-indigo-200 font-bold text-sm text-shadow-sm">System oversight for <span class="text-white border-b border-indigo-500/30 pb-0.5">{{ school.name }}</span></p>
             </div>
-            <div class="flex items-center gap-4 backdrop-blur-xl bg-white/5 p-2 pr-6 rounded-full border border-white/10">
-                <div class="h-12 w-12 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-black shadow-lg">
+            <div class="flex items-center gap-4 glass-card p-2 pr-6 rounded-full w-full md:w-auto shadow-2xl">
+                <div class="h-12 w-12 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white font-black shadow-lg">
                     {{ request.user.username|slice:":1"|upper }}
                 </div>
                 <div>
                     <p class="text-xs font-black text-white uppercase tracking-widest">{{ request.user.get_role_display }}</p>
                     <div class="flex gap-3">
                         {% if is_admin %}
-                        <a href="{% url 'portal:admin_profile' %}" class="text-[10px] text-blue-400 font-bold hover:text-blue-300 transition-colors uppercase tracking-tighter">Manage Credentials</a>
+                        <a href="{% url 'portal:admin_profile' %}" class="text-[10px] text-indigo-300 font-black hover:text-white transition-colors uppercase tracking-tighter">Manage Credentials</a>
                         <span class="text-white/20 text-[10px]">|</span>
                         {% endif %}
-                        <a href="{% url 'portal:logout' %}" class="text-[10px] text-red-400 font-bold hover:text-red-300 transition-colors uppercase tracking-tighter">Terminate Session</a>
+                        <a href="{% url 'portal:logout' %}" class="text-[10px] text-red-300 font-black hover:text-white transition-colors uppercase tracking-tighter">Terminate Session</a>
                     </div>
                 </div>
             </div>
         </header>
 
-        <!-- Stats Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-            <div class="backdrop-blur-xl bg-white/5 p-8 rounded-[2rem] border border-white/10 shadow-2xl group hover:bg-white/10 transition-all">
+        <!-- Stats Grid (Compact for mobile) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6 mb-8 md:mb-12">
+            <div class="glass-card glass-indigo p-6 md:p-8 rounded-3xl shadow-xl group hover:scale-[1.02] transition-all">
                 <div class="flex items-center justify-between">
                     <div>
-                        <p class="text-[10px] text-blue-300 font-black uppercase tracking-[0.2em] mb-2">Total Scholars</p>
-                        <h3 class="text-4xl font-black text-white">{{ student_count }}</h3>
+                        <p class="text-[10px] text-white font-black uppercase tracking-[0.2em] mb-1 text-shadow-sm opacity-80">Total Scholars</p>
+                        <h3 class="text-3xl md:text-4xl font-black text-white text-shadow-md">{{ student_count }}</h3>
                     </div>
-                    <div class="w-14 h-14 bg-blue-500/20 rounded-2xl flex items-center justify-center text-2xl border border-blue-500/30 group-hover:scale-110 transition-transform">👥</div>
+                    <div class="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-2xl group-hover:rotate-12 transition-transform shadow-lg border border-white/30">👥</div>
                 </div>
             </div>
-            <div class="backdrop-blur-xl bg-white/5 p-8 rounded-[2rem] border border-white/10 shadow-2xl group hover:bg-white/10 transition-all">
+            <div class="glass-card glass-emerald p-6 md:p-8 rounded-3xl shadow-xl group hover:scale-[1.02] transition-all">
                 <div class="flex items-center justify-between">
                     <div>
-                        <p class="text-[10px] text-emerald-300 font-black uppercase tracking-[0.2em] mb-2">Active Faculty</p>
-                        <h3 class="text-4xl font-black text-white">{{ teacher_count }}</h3>
+                        <p class="text-[10px] text-white font-black uppercase tracking-[0.2em] mb-1 text-shadow-sm opacity-80">Active Faculty</p>
+                        <h3 class="text-3xl md:text-4xl font-black text-white text-shadow-md">{{ teacher_count }}</h3>
                     </div>
-                    <div class="w-14 h-14 bg-emerald-500/20 rounded-2xl flex items-center justify-center text-2xl border border-emerald-500/30 group-hover:scale-110 transition-transform">👩‍🏫</div>
+                    <div class="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-2xl group-hover:rotate-12 transition-transform shadow-lg border border-white/30">👩‍🏫</div>
                 </div>
             </div>
-            <div class="backdrop-blur-xl bg-white/5 p-8 rounded-[2rem] border border-white/10 shadow-2xl group hover:bg-white/10 transition-all">
+            <div class="glass-card glass-purple p-6 md:p-8 rounded-3xl shadow-xl group hover:scale-[1.02] transition-all">
                 <div class="flex items-center justify-between">
                     <div>
-                        <p class="text-[10px] text-purple-300 font-black uppercase tracking-[0.2em] mb-2">Grade Sections</p>
-                        <h3 class="text-4xl font-black text-white">{{ grade_count }}</h3>
+                        <p class="text-[10px] text-white font-black uppercase tracking-[0.2em] mb-1 text-shadow-sm opacity-80">Grade Sections</p>
+                        <h3 class="text-3xl md:text-4xl font-black text-white text-shadow-md">{{ grade_count }}</h3>
                     </div>
-                    <div class="w-14 h-14 bg-purple-500/20 rounded-2xl flex items-center justify-center text-2xl border border-purple-500/30 group-hover:scale-110 transition-transform">🏛️</div>
+                    <div class="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-2xl group-hover:rotate-12 transition-transform shadow-lg border border-white/30">🏛️</div>
                 </div>
             </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
-            <div class="lg:col-span-2 space-y-10">
+        <!-- Mobile Quick Actions / Navigation Grid -->
+        <div class="lg:hidden mb-12">
+            <h3 class="text-xs font-black text-white uppercase tracking-widest mb-4 flex items-center text-shadow-sm">
+                <span class="w-8 h-[1px] bg-white/30 mr-3"></span>
+                System Navigation
+            </h3>
+            <div class="grid grid-cols-2 gap-4">
+                <a href="{% url 'portal:student_list' %}" class="glass-card glass-indigo p-6 rounded-3xl flex flex-col items-center justify-center gap-3 text-white hover:brightness-110 transition-all active:scale-95 shadow-lg">
+                    <span class="text-3xl filter drop-shadow-md">🎓</span>
+                    <span class="font-black text-[10px] uppercase tracking-widest text-shadow-sm">Students</span>
+                </a>
+                <a href="{% url 'portal:teacher_list' %}" class="glass-card glass-emerald p-6 rounded-3xl flex flex-col items-center justify-center gap-3 text-white hover:brightness-110 transition-all active:scale-95 shadow-lg">
+                    <span class="text-3xl filter drop-shadow-md">👩‍🏫</span>
+                    <span class="font-black text-[10px] uppercase tracking-widest text-shadow-sm">Teachers</span>
+                </a>
+                <a href="{% url 'portal:structure' %}" class="glass-card glass-purple p-6 rounded-3xl flex flex-col items-center justify-center gap-3 text-white hover:brightness-110 transition-all active:scale-95 shadow-lg">
+                    <span class="text-3xl filter drop-shadow-md">🏛️</span>
+                    <span class="font-black text-[10px] uppercase tracking-widest text-shadow-sm">Structure</span>
+                </a>
+                <a href="{% url 'portal:marks_entry' %}" class="glass-card glass-amber p-6 rounded-3xl flex flex-col items-center justify-center gap-3 text-white hover:brightness-110 transition-all active:scale-95 shadow-lg">
+                    <span class="text-3xl filter drop-shadow-md">📈</span>
+                    <span class="font-black text-[10px] uppercase tracking-widest text-shadow-sm">Marks Entry</span>
+                </a>
+                <a href="{% url 'portal:reports_home' %}" class="glass-card glass-rose p-6 rounded-3xl flex flex-col items-center justify-center gap-3 text-white hover:brightness-110 transition-all active:scale-95 shadow-lg">
+                    <span class="text-3xl filter drop-shadow-md">📄</span>
+                    <span class="font-black text-[10px] uppercase tracking-widest text-shadow-sm">Reports</span>
+                </a>
+                <a href="{% url 'portal:assessment_settings' %}" class="glass-card glass-indigo p-6 rounded-3xl flex flex-col items-center justify-center gap-3 text-white hover:brightness-110 transition-all active:scale-95 shadow-lg">
+                    <span class="text-3xl filter drop-shadow-md">📝</span>
+                    <span class="font-black text-[10px] uppercase tracking-widest text-shadow-sm">Assessments</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 md:gap-10">
+            <div class="lg:col-span-2 space-y-8 md:y-10">
                 {% if is_admin %}
                 <!-- Action Hub -->
-                <div class="relative overflow-hidden rounded-[2.5rem] p-10 bg-gradient-to-r from-blue-600 to-indigo-700 shadow-2xl shadow-blue-900/20">
-                    <div class="relative z-10 flex flex-col md:flex-row justify-between items-center gap-8">
-                        <div>
+                <div class="relative overflow-hidden rounded-[2.5rem] p-8 md:p-10 bg-gradient-to-r from-indigo-600/80 to-purple-700/80 shadow-2xl backdrop-blur-md border border-white/20">
+                    <div class="relative z-10 flex flex-col xl:flex-row justify-between items-center gap-8">
+                        <div class="text-center xl:text-left">
                             <h3 class="text-2xl font-black text-white tracking-tight">Administrative Hub</h3>
-                            <p class="text-blue-100/70 text-sm mt-1">Ready to expand your school's data architecture?</p>
+                            <p class="text-white/80 text-sm mt-1">Ready to expand your school's data architecture?</p>
                         </div>
                         <div class="flex flex-wrap justify-center gap-4">
-                            <a href="{% url 'portal:assessment_settings' %}" class="px-8 py-4 bg-purple-500/20 text-white rounded-2xl font-black text-xs uppercase tracking-widest border border-white/20 hover:bg-purple-500/40 transition-all active:scale-95 shadow-xl flex items-center">
-                                <span class="mr-2">📝</span> Assessment Cycles
+                            <a href="{% url 'portal:assessment_settings' %}" class="px-6 py-4 bg-white/10 text-white rounded-2xl font-black text-xs uppercase tracking-widest border border-white/20 hover:bg-white/20 transition-all active:scale-95 shadow-xl flex items-center backdrop-blur-md">
+                                <span class="mr-2">📝</span> Assessments
                             </a>
-                            <a href="{% url 'portal:add_teacher' %}" class="px-8 py-4 bg-white text-blue-700 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-blue-50 transition-all active:scale-95 shadow-xl">
+                            <a href="{% url 'portal:add_teacher' %}" class="px-6 py-4 bg-white text-indigo-700 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-indigo-50 transition-all active:scale-95 shadow-xl">
                                 + Register Teacher
                             </a>
-                            <a href="{% url 'portal:add_student' %}" class="px-8 py-4 bg-blue-500/30 text-white rounded-2xl font-black text-xs uppercase tracking-widest border border-white/20 hover:bg-blue-500/50 transition-all active:scale-95">
+                            <a href="{% url 'portal:add_student' %}" class="px-6 py-4 bg-indigo-500/30 text-white rounded-2xl font-black text-xs uppercase tracking-widest border border-white/20 hover:bg-indigo-500/50 transition-all active:scale-95 backdrop-blur-md">
                                 + Enroll Student
                             </a>
                         </div>
                     </div>
-                    <!-- Decorative Circle -->
-                    <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-white/10 rounded-full blur-3xl"></div>
                 </div>
                 {% endif %}
 
                 <!-- Recent Activity Table -->
-                <div class="backdrop-blur-xl bg-white/5 border border-white/10 rounded-[2.5rem] shadow-2xl overflow-hidden">
-                    <div class="p-8 border-b border-white/5 flex justify-between items-center bg-white/5">
-                        <h3 class="font-black text-white text-lg tracking-tight uppercase tracking-widest text-xs">Recent Student Enrolments</h3>
-                        <a href="{% url 'portal:student_list' %}" class="text-[10px] font-black text-blue-400 hover:text-blue-300 transition-colors uppercase tracking-widest border border-blue-400/30 px-4 py-2 rounded-full">Explore All</a>
+                <div class="glass-card rounded-[2.5rem] shadow-2xl overflow-hidden">
+                    <div class="p-6 md:p-8 border-b border-white/10 flex flex-col sm:flex-row justify-between items-center gap-4 bg-white/5">
+                        <h3 class="font-black text-white text-xs tracking-widest uppercase text-shadow-sm">Recent Student Enrolments</h3>
+                        <a href="{% url 'portal:student_list' %}" class="text-[10px] font-black text-white hover:text-indigo-300 transition-colors uppercase tracking-widest border border-white/30 px-6 py-2 rounded-full backdrop-blur-md w-full sm:w-auto text-center shadow-lg">Explore All</a>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left">
                             <thead>
-                                <tr class="text-[10px] text-blue-300 uppercase tracking-widest font-black">
+                                <tr class="text-[10px] text-indigo-200 font-black uppercase tracking-widest bg-white/5">
                                     <th class="px-8 py-6">Student Name</th>
                                     <th class="px-8 py-6">Admission</th>
-                                    <th class="px-8 py-6">Grade Level</th>
-                                    <th class="px-8 py-6">Status</th>
+                                    <th class="px-8 py-6 hidden md:table-cell">Grade Level</th>
+                                    <th class="px-8 py-6 text-right">Status</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-white/5">
+                            <tbody class="divide-y divide-white/10">
                                 {% for student in recent_students %}
-                                <tr class="hover:bg-white/5 transition-all group">
-                                    <td class="px-8 py-5 text-white font-bold group-hover:text-blue-300 transition-colors">{{ student.first_name }} {{ student.last_name }}</td>
-                                    <td class="px-8 py-5 text-blue-100/40 font-mono text-sm">{{ student.admission_number }}</td>
-                                    <td class="px-8 py-5 text-white/60 text-sm font-medium">{{ student.grade.name }}</td>
-                                    <td class="px-8 py-5">
-                                        <span class="px-3 py-1 bg-emerald-500/20 text-emerald-400 text-[10px] font-black uppercase tracking-widest rounded-full border border-emerald-500/30">Enrolled</span>
+                                <tr class="hover:bg-white/10 transition-all group">
+                                    <td class="px-8 py-5 text-white font-bold text-shadow-sm">{{ student.first_name }} {{ student.last_name }}</td>
+                                    <td class="px-8 py-5 text-indigo-100 font-mono text-sm">{{ student.admission_number }}</td>
+                                    <td class="px-8 py-5 text-slate-200 text-sm font-medium hidden md:table-cell">{{ student.grade.name }}</td>
+                                    <td class="px-8 py-5 text-right">
+                                        <span class="px-3 py-1 bg-emerald-500/40 text-white text-[10px] font-black uppercase tracking-widest rounded-full border border-emerald-400/50 shadow-sm">Live</span>
                                     </td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="4" class="px-8 py-16 text-center text-white/20 italic font-medium">No students registered in the current term.</td>
+                                    <td colspan="4" class="px-8 py-16 text-center text-slate-400 italic font-medium">No students registered in the current term.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -132,28 +158,28 @@
             </div>
 
             <!-- Sidebar Info Cards -->
-            <div class="space-y-10">
-                <div class="backdrop-blur-xl bg-white/5 p-8 rounded-[2.5rem] border border-white/10 shadow-2xl">
-                    <h3 class="font-black text-white text-xs uppercase tracking-[0.2em] mb-6 border-b border-white/10 pb-4">School Profile</h3>
+            <div class="space-y-8 md:space-y-10">
+                <div class="glass-card p-8 rounded-[2.5rem] shadow-2xl">
+                    <h3 class="font-black text-white text-xs uppercase tracking-[0.2em] mb-6 border-b border-white/20 pb-4 text-shadow-sm">School Profile</h3>
                     <div class="space-y-6">
                         <div>
-                            <span class="text-[10px] text-blue-300 font-black uppercase tracking-widest block mb-2">School Motto</span>
-                            <span class="text-sm text-white font-medium italic leading-relaxed">"{{ school.motto|default:'Kenyan Excellence in Junior Secondary Education' }}"</span>
+                            <span class="text-[10px] text-indigo-300 font-black uppercase tracking-widest block mb-2 text-shadow-sm">School Motto</span>
+                            <span class="text-sm text-white font-bold italic leading-relaxed text-shadow-sm">"{{ school.motto|default:'Kenyan Excellence in Junior Secondary Education' }}"</span>
                         </div>
-                        <div class="pt-6 border-t border-white/5">
-                            <span class="text-[10px] text-blue-300 font-black uppercase tracking-widest block mb-2">System Access Code</span>
-                            <div class="bg-black/40 px-4 py-3 rounded-2xl border border-white/5 flex items-center justify-between">
-                                <span class="text-lg font-mono font-black text-white">{{ school.code }}</span>
-                                <span class="text-[10px] text-white/20 font-black uppercase">Official</span>
+                        <div class="pt-6 border-t border-white/10">
+                            <span class="text-[10px] text-indigo-300 font-black uppercase tracking-widest block mb-2 text-shadow-sm">System Access Code</span>
+                            <div class="bg-indigo-950/40 px-4 py-3 rounded-2xl border border-white/20 flex items-center justify-between backdrop-blur-md shadow-inner">
+                                <span class="text-lg font-mono font-black text-white tracking-wider">{{ school.code }}</span>
+                                <span class="text-[10px] text-indigo-300 font-black uppercase">Official</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="bg-gradient-to-br from-amber-400 to-orange-600 p-8 rounded-[2.5rem] text-white shadow-2xl shadow-orange-900/20 relative overflow-hidden group">
+                <div class="bg-gradient-to-br from-amber-500/90 to-orange-600/90 p-8 rounded-[2.5rem] text-white shadow-2xl backdrop-blur-md border border-white/20 relative overflow-hidden group">
                     <span class="text-4xl block mb-6 group-hover:scale-110 transition-transform">💡</span>
-                    <h4 class="font-black text-lg tracking-tight uppercase tracking-widest text-xs">Efficiency Tip</h4>
-                    <p class="text-sm text-amber-50 mt-3 font-medium leading-relaxed opacity-90">
+                    <h4 class="font-black text-lg tracking-tight uppercase tracking-widest text-xs text-shadow-sm">Efficiency Tip</h4>
+                    <p class="text-sm text-white mt-3 font-bold leading-relaxed text-shadow-md">
                         Regularly audit your Grade Sections and Streams to ensure balanced teacher-student distribution for end-term assessment accuracy.
                     </p>
                     <div class="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
@@ -167,9 +193,9 @@
     .custom-scrollbar::-webkit-scrollbar { width: 6px; }
     .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
     .custom-scrollbar::-webkit-scrollbar-thumb { 
-        background: rgba(255, 255, 255, 0.1); 
+        background: rgba(255, 255, 255, 0.2); 
         border-radius: 10px; 
     }
-    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.3); }
 </style>
 {% endblock %}

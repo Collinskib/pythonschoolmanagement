@@ -69,12 +69,32 @@ class Student(SchoolOwnedModel):
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
     admission_number = models.CharField(max_length=50, unique=True)
+    assessment_number = models.CharField(max_length=50, blank=True, null=True)
     # Linked to both for easier filtering, though Stream->Grade also works
     grade = models.ForeignKey(GradeDefinition, on_delete=models.CASCADE)
     stream = models.ForeignKey(StreamDefinition, on_delete=models.CASCADE)
     school = models.ForeignKey(School, on_delete=models.CASCADE)
+
+    def __str__(self):
+        return f"{self.first_name} {self.last_name} ({self.admission_number})"
+
 # ----------------------------------------------------------------------
-# 5. Teachers
+# 5. Subjects
+# ----------------------------------------------------------------------
+class Subject(SchoolOwnedModel):
+    SYSTEM_CHOICES = [
+        ('CBC', 'CBC'),
+        ('844', '8-4-4'),
+    ]
+    name = models.CharField(max_length=100)
+    code = models.CharField(max_length=20, blank=True)
+    system = models.CharField(max_length=10, choices=SYSTEM_CHOICES, default='CBC')
+
+    def __str__(self):
+        return f"{self.name} ({self.system})"
+
+# ----------------------------------------------------------------------
+# 6. Teachers
 # ----------------------------------------------------------------------
 class TeacherProfile(SchoolOwnedModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='teacher_profile')
@@ -84,7 +104,7 @@ class TeacherProfile(SchoolOwnedModel):
     
     is_class_teacher = models.BooleanField(default=False)
     assigned_grade = models.ForeignKey(GradeDefinition, on_delete=models.SET_NULL, null=True, blank=True)
-    assigned_stream = models.CharField(max_length=50, blank=True)
+    assigned_stream = models.ForeignKey(StreamDefinition, on_delete=models.SET_NULL, null=True, blank=True, related_name='class_teacher_profile')
     
     signature = models.ImageField(upload_to='signatures/', null=True, blank=True)
 
@@ -118,18 +138,18 @@ class TeacherProfile(SchoolOwnedModel):
         super().save(*args, **kwargs)
 
 # ----------------------------------------------------------------------
-# 6. Academics (Marks)
+# 7. Academics (Marks)
 # ----------------------------------------------------------------------
 class Mark(SchoolOwnedModel):
     student = models.ForeignKey(Student, on_delete=models.CASCADE)
-    assessment_type = models.CharField(max_length=100) # e.g. CAT 1
+    assessment = models.ForeignKey('Assessment', on_delete=models.CASCADE, null=True)
+    subject = models.ForeignKey(Subject, on_delete=models.CASCADE, null=True)
     max_score = models.IntegerField(default=100)
     score = models.FloatField()
-    term = models.CharField(max_length=20) # e.g. Term 1
     date_modified = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.student.last_name} - {self.assessment_type}"
+        return f"{self.student.last_name} - {self.subject.name} - {self.score}/{self.max_score}"
 
 # ----------------------------------------------------------------------
 # 7. Assessment Settings
@@ -148,13 +168,25 @@ class Assessment(SchoolOwnedModel):
     def __str__(self):
         return self.name
 
+class SubjectAssignment(SchoolOwnedModel):
+    teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE, related_name='assignments')
+    subject = models.ForeignKey(Subject, on_delete=models.CASCADE)
+    stream = models.ForeignKey(StreamDefinition, on_delete=models.CASCADE)
+
+    class Meta:
+        unique_together = ('subject', 'stream', 'school')
+
+    def __str__(self):
+        return f"{self.teacher.first_name} - {self.subject.name} ({self.stream})"
+
 # ----------------------------------------------------------------------
 # 8. School Branding
 # ----------------------------------------------------------------------
-class SchoolBranding(SchoolOwnedModel):
-    logo = models.ImageField(upload_to='logos/')
-    head_signature = models.ImageField(upload_to='signatures/heads/')
-    school_stamp = models.ImageField(upload_to='stamps/')
+class SchoolBranding(models.Model):
+    school = models.OneToOneField(School, on_delete=models.CASCADE, related_name='branding')
+    logo = models.ImageField(upload_to='logos/', null=True, blank=True)
+    head_signature = models.ImageField(upload_to='signatures/heads/', null=True, blank=True)
+    school_stamp = models.ImageField(upload_to='stamps/', null=True, blank=True)
 
     class Meta:
         verbose_name_plural = "School Branding"

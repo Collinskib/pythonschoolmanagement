@@ -16,13 +16,19 @@ urlpatterns = [
     path('download-credentials/', views.download_credentials, name='download_credentials'),
     path('dashboard/', views.dashboard_view, name='dashboard'),
     
-    # Teacher Management
+    # Staff / Teacher Management
     path('teachers/', views.teacher_list, name='teacher_list'),
     path('teachers/add/', views.add_teacher, name='add_teacher'),
+    path('teachers/<int:pk>/edit/', views.edit_teacher, name='edit_teacher'),
+    path('teachers/<int:pk>/delete/', views.delete_teacher, name='delete_teacher'),
+
     
     # Student Management
     path('students/', views.student_list, name='student_list'),
     path('students/add/', views.add_student, name='add_student'),
+    path('students/bulk-upload/', views.bulk_upload_students, name='bulk_upload'),
+    path('students/download-template/', views.download_student_template, name='download_template'),
+    path('students/print-registry/', views.print_student_registry, name='print_registry'),
     
     # Structure (Grades/Streams)
     path('structure/', views.structure_view, name='structure'),
@@ -36,6 +42,22 @@ urlpatterns = [
     path('assessments/', views.assessment_settings, name='assessment_settings'),
     path('assessments/delete/<int:assessment_id>/', views.delete_assessment, name='delete_assessment'),
 
+    # Marks Entry
+    path('marks/entry/', views.marks_entry, name='marks_entry'),
+    path('marks/get-students/', views.get_students_for_marks, name='get_students_for_marks'),
+
     # Admin Profile & Credentials
     path('profile/', views.admin_profile, name='admin_profile'),
-]
+
+    # Reports Section
+    path('reports/', views.reports_home, name='reports_home'),
+    path('reports/branding/', views.branding_setup, name='branding_setup'),
+    path('reports/teachers/', views.class_teachers_setup, name='class_teachers_setup'),
+    path('reports/subject-teachers/', views.subject_teachers_setup, name='subject_teachers_setup'),
+    path('reports/subject-teachers/delete/<int:assignment_id>/', views.delete_subject_teacher, name='delete_subject_teacher'),
+    path('reports/completion/', views.marks_completion_view, name='marks_completion'),
+    path('reports/generate/', views.generate_reports, name='generate_reports'),
+    path('reports/rankings/', views.view_rankings, name='view_rankings'),
+    path('reports/download-pdf/', views.download_report_pdf, name='download_report_pdf'),
+    path('reports/download-xlsx/', views.download_reports_xlsx, name='download_reports_xlsx'),
+    ]
