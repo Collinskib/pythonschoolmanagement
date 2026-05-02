@@ -42,10 +42,18 @@ class User(AbstractUser):
 # ----------------------------------------------------------------------
 # 3. Academic Structure
 # ----------------------------------------------------------------------
+class GradeCategory(models.Model):
+    name = models.CharField(max_length=50) # e.g. "Junior Secondary"
+    code = models.CharField(max_length=20, unique=True) # e.g. "JSS"
+
+    def __str__(self):
+        return self.name
+
 class GradeDefinition(SchoolOwnedModel):
     name = models.CharField(max_length=50) # e.g., "Grade 7"
     school = models.ForeignKey(School, on_delete=models.CASCADE)
     sequence = models.IntegerField(default=0) # For ordering PP1 -> Grade 12
+    category = models.ForeignKey(GradeCategory, on_delete=models.SET_NULL, null=True, blank=True)
 
     class Meta:
         ordering = ['sequence']
@@ -89,6 +97,7 @@ class Subject(SchoolOwnedModel):
     name = models.CharField(max_length=100)
     code = models.CharField(max_length=20, blank=True)
     system = models.CharField(max_length=10, choices=SYSTEM_CHOICES, default='CBC')
+    grade_categories = models.ManyToManyField(GradeCategory, related_name='subjects')
 
     def __str__(self):
         return f"{self.name} ({self.system})"

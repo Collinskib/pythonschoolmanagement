@@ -37,6 +37,8 @@ urlpatterns = [
     path('structure/bulk-streams/', views.bulk_manage_streams, name='bulk_streams'),
     path('structure/delete-stream/<int:stream_id>/', views.delete_stream, name='delete_stream'),
     path('structure/delete-grade/<int:grade_id>/', views.delete_grade, name='delete_grade'),
+    path('structure/subjects/', views.subject_setup, name='subject_setup'),
+    path('structure/subjects/delete/<int:subject_id>/', views.delete_subject, name='delete_subject'),
 
     # Assessment Settings
     path('assessments/', views.assessment_settings, name='assessment_settings'),

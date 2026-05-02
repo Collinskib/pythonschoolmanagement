@@ -53,11 +53,15 @@
             <div class="mb-8">
                 <label class="text-[10px] uppercase tracking-widest text-white font-black ml-1 mb-2 block text-shadow-sm">Subject Search</label>
                 <div class="relative">
+                    <input type="hidden" name="subject" id="subjectSelect" required>
                     <input type="text" id="subjectSearch" placeholder="Search subjects (e.g. Mathematics CBC)..." class="w-full px-5 py-4 glass-input rounded-2xl text-white outline-none transition-all shadow-xl font-bold">
                     <!-- Visual Search Results -->
                     <div id="subjectResults" class="absolute z-20 w-full mt-2 max-h-60 overflow-y-auto glass-card glass-purple rounded-2xl hidden shadow-2xl border-white/20">
                         {% for subject in subjects %}
-                        <div class="subject-option px-6 py-4 hover:bg-white/20 cursor-pointer text-white flex justify-between items-center transition-colors border-b border-white/10 last:border-0" data-id="{{ subject.id }}" data-text="{{ subject.name }} ({{ subject.system }})">
+                        <div class="subject-option px-6 py-4 hover:bg-white/20 cursor-pointer text-white flex justify-between items-center transition-colors border-b border-white/10 last:border-0" 
+                             data-id="{{ subject.id }}" 
+                             data-text="{{ subject.name }} ({{ subject.system }})"
+                             data-cats='[{% for cat in subject.grade_categories.all %}"{{ cat.code }}"{% if not forloop.last %},{% endif %}{% endfor %}]'>
                             <span class="font-black text-shadow-sm">{{ subject.name }}</span>
                             <span class="text-[10px] font-black uppercase tracking-widest px-3 py-1 bg-white/20 rounded-full border border-white/30">{{ subject.system }}</span>
                         </div>
@@ -169,6 +173,8 @@
         {% endfor %}
     };
 
+    const gradeCatMap = {{ grade_cat_map|safe }};
+
     gradeSelect.addEventListener('change', function() {
         const streams = gradeStreams[this.value] || [];
         streamSelect.innerHTML = '<option value="" class="bg-slate-900">-- Select Stream --</option>';
@@ -179,6 +185,11 @@
             opt.className = 'bg-slate-900';
             streamSelect.appendChild(opt);
         });
+        
+        // Clear subject when grade changes to ensure correct category filtering
+        subjectSelect.value = '';
+        subjectSearch.value = '';
+        
         loadStudents();
     });
 
@@ -186,21 +197,35 @@
     assessmentSelect.addEventListener('change', loadStudents);
 
     // Subject Search Logic
-    subjectSearch.addEventListener('focus', () => subjectResults.classList.remove('hidden'));
+    subjectSearch.addEventListener('focus', () => {
+        filterSubjects();
+        subjectResults.classList.remove('hidden');
+    });
+    
     document.addEventListener('click', (e) => {
         if (!subjectSearch.contains(e.target) && !subjectResults.contains(e.target)) {
             subjectResults.classList.add('hidden');
         }
     });
 
-    subjectSearch.addEventListener('input', function() {
-        const term = this.value.toLowerCase();
+    function filterSubjects() {
+        const term = subjectSearch.value.toLowerCase();
+        const selectedGradeId = gradeSelect.value;
+        const selectedCat = gradeCatMap[selectedGradeId] || "";
+        
         const options = subjectResults.querySelectorAll('.subject-option');
         options.forEach(opt => {
             const text = opt.dataset.text.toLowerCase();
-            opt.classList.toggle('hidden', !text.includes(term));
+            const cats = JSON.parse(opt.dataset.cats || "[]");
+            
+            const matchesSearch = text.includes(term);
+            const matchesCat = !selectedCat || cats.includes(selectedCat);
+            
+            opt.classList.toggle('hidden', !(matchesSearch && matchesCat));
         });
-    });
+    }
+
+    subjectSearch.addEventListener('input', filterSubjects);
 
     subjectResults.querySelectorAll('.subject-option').forEach(opt => {
         opt.addEventListener('click', function() {

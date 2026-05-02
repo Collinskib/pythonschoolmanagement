@@ -817,11 +817,13 @@ def initialize_standard_structure(request):
     if request.user.role != User.Role.ADMIN:
         return redirect('portal:dashboard')
         
-    standard_grades = [
-        "PP1", "PP2", 
-        "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6",
-        "Grade 7", "Grade 8", "Grade 9", "Grade 10", "Grade 11", "Grade 12",
-        "Form 3", "Form 4"
+    standard_grades_data = [
+        ("PP1", "KINDERGARTEN"), ("PP2", "KINDERGARTEN"),
+        ("Grade 1", "LOWER_PRIMARY"), ("Grade 2", "LOWER_PRIMARY"), ("Grade 3", "LOWER_PRIMARY"),
+        ("Grade 4", "UPPER_PRIMARY"), ("Grade 5", "UPPER_PRIMARY"), ("Grade 6", "UPPER_PRIMARY"),
+        ("Grade 7", "JSS"), ("Grade 8", "JSS"), ("Grade 9", "JSS"),
+        ("Grade 10", "SS_CBC"), ("Grade 11", "SS_CBC"), ("Grade 12", "SS_CBC"),
+        ("Form 3", "SS_844"), ("Form 4", "SS_844")
     ]
     
     if request.method == 'POST':
@@ -829,19 +831,20 @@ def initialize_standard_structure(request):
         school = request.user.school
         
         # 1. Create/Ensure selected ones exist
-        for index, name in enumerate(standard_grades):
+        for index, (name, cat_code) in enumerate(standard_grades_data):
             if name in selected_names:
-                GradeDefinition.objects.get_or_create(
+                cat = GradeCategory.objects.get(code=cat_code)
+                GradeDefinition.objects.update_or_create(
                     name=name, 
                     school=school,
-                    defaults={'sequence': index}
+                    defaults={'sequence': index, 'category': cat}
                 )
         
         # 2. Remove ones that were deselected (Sync)
-        # We only delete if it was a standard grade that is now unselected
+        standard_names = [d[0] for d in standard_grades_data]
         GradeDefinition.objects.filter(
             school=school, 
-            name__in=standard_grades
+            name__in=standard_names
         ).exclude(name__in=selected_names).delete()
         
         messages.success(request, "School structure updated successfully.")
@@ -849,11 +852,113 @@ def initialize_standard_structure(request):
 
     # For GET: show which ones already exist
     existing_grades = GradeDefinition.objects.filter(school=request.user.school).values_list('name', flat=True)
+    standard_names = [d[0] for d in standard_grades_data]
     
     return render(request, 'portal/init_structure.html', {
-        'standard_grades': standard_grades,
+        'standard_grades': standard_names,
         'existing_grades': existing_grades
     })
+
+@login_required
+def subject_setup(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school).select_related('category')
+    
+    if not grades.exists():
+        messages.warning(request, "Please set up your school grades first before adding subjects.")
+        return redirect('portal:structure')
+    
+    # Get active categories for this school
+    active_categories = GradeCategory.objects.filter(gradedefinition__school=school).distinct()
+    
+    # Predefined subjects by category
+    PREDEFINED_SUBJECTS = {
+        'KINDERGARTEN': [
+            "Language Activities", "Mathematical Activities", "Environmental Activities", 
+            "Psychomotor Activities", "Religious Education Activities"
+        ],
+        'LOWER_PRIMARY': [
+            "Literacy", "Kiswahili", "English", "Mathematics", "Environmental Activities", 
+            "Hygiene and Nutrition", "Religious Education", "Creative Activities", 
+            "Physical and Health Education"
+        ],
+        'UPPER_PRIMARY': [
+            "English", "Kiswahili", "Mathematics", "Science and Technology", "Social Studies", 
+            "Agriculture and Nutrition", "Religious Education", "Creative Arts and Sports"
+        ],
+        'JSS': [
+            "English", "Kiswahili", "Mathematics", "Pre-Technical Studies", "Integrated Science", 
+            "Social Studies", "Business Studies", "Agriculture and Nutrition", 
+            "Religious Education", "Creative Arts and Sports", "Physical and Health Education", 
+            "Life Skills Education", "Computer Science"
+        ],
+        'SS_CBC': [
+            "English", "Kiswahili", "Mathematics", "Biology", "Physics", "Chemistry", 
+            "History and Citizenship", "Geography", "Business Studies", "Agriculture"
+        ],
+        'SS_844': [
+            "Mathematics", "English", "Kiswahili", "Biology", "Physics", "Chemistry", 
+            "History", "Geography", "CRE", "IRE", "HRE", "Agriculture", "Business Studies", 
+            "Computer Studies", "Home Science", "Art and Design", "Music"
+        ]
+    }
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        
+        if action == 'add_predefined':
+            selected_subjects = request.POST.getlist('subjects')
+            category_id = request.POST.get('category_id')
+            category = GradeCategory.objects.get(id=category_id)
+            
+            for sub_name in selected_subjects:
+                # System is CBC for all except SS_844
+                system = '844' if category.code == 'SS_844' else 'CBC'
+                subject, created = Subject.objects.get_or_create(
+                    name=sub_name,
+                    school=school,
+                    system=system
+                )
+                subject.grade_categories.add(category)
+            
+            messages.success(request, f"Subjects added to {category.name}")
+            
+        elif action == 'add_custom':
+            sub_name = request.POST.get('name')
+            category_ids = request.POST.getlist('categories')
+            system = request.POST.get('system', 'CBC')
+            
+            if sub_name and category_ids:
+                subject = Subject.objects.create(
+                    name=sub_name,
+                    school=school,
+                    system=system
+                )
+                subject.grade_categories.set(category_ids)
+                messages.success(request, f"Custom subject '{sub_name}' created.")
+        
+        return redirect('portal:subject_setup')
+
+    # Get subjects already offered grouped by category
+    offered_subjects = {}
+    for cat in active_categories:
+        offered_subjects[cat.id] = Subject.objects.filter(school=school, grade_categories=cat)
+
+    return render(request, 'portal/subject_setup.html', {
+        'active_categories': active_categories,
+        'predefined': PREDEFINED_SUBJECTS,
+        'offered_subjects': offered_subjects,
+        'all_categories': GradeCategory.objects.all()
+    })
+
+@login_required
+def delete_subject(request, subject_id):
+    if request.user.role == User.Role.ADMIN:
+        subject = get_object_or_404(Subject, id=subject_id, school=request.user.school)
+        name = subject.name
+        subject.delete()
+        messages.success(request, f"Subject '{name}' removed.")
+    return redirect('portal:subject_setup')
 
 @login_required
 def add_stream(request):
@@ -1052,9 +1157,9 @@ def marks_completion_view(request):
 @login_required
 def marks_entry(request):
     school = request.user.school
-    grades = GradeDefinition.objects.filter(school=school)
+    grades = GradeDefinition.objects.filter(school=school).select_related('category')
     assessments = Assessment.objects.filter(school=school)
-    subjects = Subject.objects.filter(school=school)
+    subjects = Subject.objects.filter(school=school).prefetch_related('grade_categories')
 
     if request.method == 'POST':
         assessment_id = request.POST.get('assessment')
@@ -1088,10 +1193,16 @@ def marks_entry(request):
         messages.success(request, "Marks saved successfully!")
         return redirect('portal:marks_entry')
 
+    # Mapping for frontend filtering
+    grade_cat_map = {str(g.id): g.category.code if g.category else "" for g in grades}
+    subject_cat_map = {str(s.id): [c.code for c in s.grade_categories.all()] for s in subjects}
+
     return render(request, 'portal/marks_entry.html', {
         'grades': grades,
         'assessments': assessments,
-        'subjects': subjects
+        'subjects': subjects,
+        'grade_cat_map': grade_cat_map,
+        'subject_cat_map': subject_cat_map
     })
 
 @login_required
