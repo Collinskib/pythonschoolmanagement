@@ -1489,6 +1489,8 @@ def get_844_comment(grade):
     }
     return comments.get(grade, "")
 
+    return comments.get(grade, "")
+
 def get_cbc_grade(score):
     if score >= 80: return "EE", "Exceeding Expectation"
     if score >= 60: return "ME", "Meeting Expectation"
@@ -1631,7 +1633,7 @@ def download_report_pdf(request):
         c.drawString(3 * inch, y, f"AVERAGE: {avg:.2f}")
         c.drawString(5 * inch, y, f"MEAN GRADE: {get_844_grade(avg) if system == '844' else get_cbc_grade(avg)[0]}")
 
-        # Remarks & Signatures (Same as before)
+        # Remarks & Signatures
         y -= 0.6 * inch
         ct = TeacherProfile.objects.filter(assigned_stream=student.stream, is_class_teacher=True).first()
         c.setFont("Helvetica-Bold", 10)
@@ -1640,27 +1642,157 @@ def download_report_pdf(request):
         c.drawString(3 * inch, y, "A very promising performance. Keep it up.")
 
         y -= 0.4 * inch
+        sig_drawn = False
         if ct and ct.signature:
-            try: c.drawImage(ct.signature.path, 1 * inch, y - 0.3 * inch, width=1.2 * inch, height=0.4 * inch, mask='auto')
-            except: pass
-        c.drawString(0.75 * inch, y, "SIGNATURE: ____________________")
+            try:
+                if os.path.exists(ct.signature.path):
+                    c.drawImage(ct.signature.path, 1.5 * inch, y - 0.2 * inch, width=1.2 * inch, height=0.4 * inch, mask='auto')
+                    sig_drawn = True
+            except Exception: pass
+        
+        if sig_drawn:
+            c.drawString(0.75 * inch, y, "SIGNATURE:")
+        else:
+            c.drawString(0.75 * inch, y, "SIGNATURE: ____________________")
 
-        y -= 0.6 * inch
+        y -= 0.8 * inch
         c.setFont("Helvetica-Bold", 10)
         c.drawString(0.75 * inch, y, "HEADTEACHER'S REMARKS:")
         c.setFont("Helvetica", 10)
         c.drawString(3 * inch, y, "Good work. Maintain this standard.")
 
         y -= 0.4 * inch
-        if branding:
-            if branding.head_signature:
-                try: c.drawImage(branding.head_signature.path, 1 * inch, y - 0.3 * inch, width=1.2 * inch, height=0.4 * inch, mask='auto')
-                except: pass
-            if branding.school_stamp:
-                try: c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y - 0.5 * inch, width=1.2 * inch, height=1.2 * inch, mask='auto')
-                except: pass
-        c.drawString(0.75 * inch, y, "SIGNATURE: ____________________")
+        sig_drawn = False
+        if branding and branding.head_signature:
+            try:
+                if os.path.exists(branding.head_signature.path):
+                    c.drawImage(branding.head_signature.path, 1.5 * inch, y - 0.2 * inch, width=1.5 * inch, height=0.5 * inch, preserveAspectRatio=True, mask='auto')
+                    sig_drawn = True
+            except Exception: pass
+        
+        if sig_drawn:
+            c.drawString(0.75 * inch, y, "SIGNATURE:")
+        else:
+            c.drawString(0.75 * inch, y, "SIGNATURE: ____________________")
+
+        if branding and branding.school_stamp:
+            try:
+                if os.path.exists(branding.school_stamp.path):
+                    c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y - 0.5 * inch, width=1.2 * inch, height=1.2 * inch, mask='auto', preserveAspectRatio=True)
+            except Exception: pass
+        
         c.showPage()
 
+    c.save()
+    return response
+
+@login_required
+def preview_report_pdf(request):
+    school = request.user.school
+    branding = SchoolBranding.objects.filter(school=school).first()
+
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = 'inline; filename="Report_Preview.pdf"'
+
+    c = canvas.Canvas(response, pagesize=letter)
+    width, height = letter
+    import os
+
+    # Drawing Header
+    y = height - 0.5 * inch
+    if branding and branding.logo:
+        try:
+            if os.path.exists(branding.logo.path):
+                c.drawImage(branding.logo.path, 1 * inch, y - 0.6 * inch, width=0.8 * inch, preserveAspectRatio=True, mask='auto')
+        except Exception: pass
+
+    c.setFont("Helvetica-Bold", 18)
+    c.drawCentredString(width/2, y, school.name.upper())
+    y -= 0.25 * inch
+    c.setFont("Helvetica", 10)
+    c.drawCentredString(width/2, y, school.address or "Official Student Progress Report")
+    y -= 0.3 * inch
+
+    c.setFont("Helvetica-Bold", 14)
+    c.drawCentredString(width/2, y, "SAMPLE REPORT FORM")
+    y -= 0.4 * inch
+
+    # Student Info Box (Dummy Data)
+    c.rect(0.75 * inch, y - 0.8 * inch, width - 1.5 * inch, 0.8 * inch)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(1 * inch, y - 0.25 * inch, "NAME: JOHN DOE (SAMPLE)")
+    c.drawString(4.5 * inch, y - 0.25 * inch, "ADM NO: 1234")
+    c.drawString(1 * inch, y - 0.5 * inch, "GRADE: GRADE 7")
+    c.drawString(3 * inch, y - 0.5 * inch, "STREAM: EAST")
+    c.drawString(5 * inch, y - 0.5 * inch, "YEAR: 2026")
+    y -= 1.2 * inch
+
+    # Marks Table Header
+    headers = ["SUBJECT", "SCORE", "GRADE", "COMMENT", "TEACHER"]
+    cols = [0.75, 2.5, 3.5, 4.5, 6.5]
+    c.setFont("Helvetica-Bold", 10)
+    for i, header in enumerate(headers):
+        c.drawString(cols[i] * inch, y, header)
+
+    y -= 0.1 * inch
+    c.line(0.75 * inch, y, width - 0.75 * inch, y)
+    y -= 0.2 * inch
+
+    # Sample Data
+    sample_subjects = [
+        ("Mathematics", 85, "A", "Excellent"),
+        ("English", 78, "A-", "Very Good"),
+        ("Kiswahili", 82, "A", "Excellent"),
+        ("Science", 65, "B", "Good"),
+        ("Social Studies", 72, "B+", "Good"),
+    ]
+
+    c.setFont("Helvetica", 9)
+    for name, score, grade, comment in sample_subjects:
+        c.drawString(cols[0] * inch, y, name)
+        c.drawString(cols[1] * inch, y, str(score))
+        c.drawString(cols[2] * inch, y, grade)
+        c.drawString(cols[3] * inch, y, comment)
+        c.drawString(cols[4] * inch, y, "J. Smith")
+        y -= 0.25 * inch
+
+    # Summary
+    y -= 0.2 * inch
+    c.line(0.75 * inch, y + 0.15 * inch, width - 0.75 * inch, y + 0.15 * inch)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(1 * inch, y, "TOTAL: 382")
+    c.drawString(3 * inch, y, "AVERAGE: 76.4")
+    c.drawString(5 * inch, y, "MEAN GRADE: B+")
+
+    # Signatures
+    y -= 0.8 * inch
+    c.drawString(0.75 * inch, y, "CLASS TEACHER'S REMARKS: A very promising performance.")
+    y -= 0.4 * inch
+    c.drawString(0.75 * inch, y, "SIGNATURE: ____________________")
+
+    y -= 0.8 * inch
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(0.75 * inch, y, "HEADTEACHER'S REMARKS: Well done. Maintain this standard.")
+    y -= 0.4 * inch
+    sig_drawn = False
+    if branding and branding.head_signature:
+        try:
+            if os.path.exists(branding.head_signature.path):
+                c.drawImage(branding.head_signature.path, 1.5 * inch, y - 0.2 * inch, width=1.5 * inch, height=0.5 * inch, preserveAspectRatio=True, mask='auto')
+                sig_drawn = True
+        except Exception: pass
+    
+    if sig_drawn:
+        c.drawString(0.75 * inch, y, "SIGNATURE:")
+    else:
+        c.drawString(0.75 * inch, y, "SIGNATURE: ____________________")
+
+    if branding and branding.school_stamp:
+        try:
+            if os.path.exists(branding.school_stamp.path):
+                c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y - 0.5 * inch, width=1.2 * inch, height=1.2 * inch, mask='auto', preserveAspectRatio=True)
+        except Exception: pass
+
+    c.showPage()
     c.save()
     return response

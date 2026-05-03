@@ -61,5 +61,6 @@ urlpatterns = [
     path('reports/generate/', views.generate_reports, name='generate_reports'),
     path('reports/rankings/', views.view_rankings, name='view_rankings'),
     path('reports/download-pdf/', views.download_report_pdf, name='download_report_pdf'),
+    path('reports/preview-pdf/', views.preview_report_pdf, name='preview_report_pdf'),
     path('reports/download-xlsx/', views.download_reports_xlsx, name='download_reports_xlsx'),
     ]
