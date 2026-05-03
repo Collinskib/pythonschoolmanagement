@@ -2,8 +2,13 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import (
     User, School, GradeDefinition, StreamDefinition, 
-    TeacherProfile, Student
+    TeacherProfile, Student, GradeCategory
 )
+
+@admin.register(GradeCategory)
+class GradeCategoryAdmin(admin.ModelAdmin):
+    list_display = ('name', 'code')
+
 
 # 1. User Admin
 @admin.register(User)

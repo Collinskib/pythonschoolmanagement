@@ -57,6 +57,8 @@
                     <input type="text" id="subjectSearch" placeholder="Search subjects (e.g. Mathematics CBC)..." class="w-full px-5 py-4 glass-input rounded-2xl text-white outline-none transition-all shadow-xl font-bold">
                     <!-- Visual Search Results -->
                     <div id="subjectResults" class="absolute z-20 w-full mt-2 max-h-60 overflow-y-auto glass-card glass-purple rounded-2xl hidden shadow-2xl border-white/20">
+                        <div id="gradeHint" class="px-6 py-8 text-center text-white/40 italic text-xs">Please select a grade first to see available subjects.</div>
+                        <div id="noMatchHint" class="px-6 py-8 text-center text-white/40 italic text-xs hidden">No matching subjects found for this level.</div>
                         {% for subject in subjects %}
                         <div class="subject-option px-6 py-4 hover:bg-white/20 cursor-pointer text-white flex justify-between items-center transition-colors border-b border-white/10 last:border-0" 
                              data-id="{{ subject.id }}" 
@@ -208,32 +210,51 @@
         }
     });
 
+    const gradeHint = document.getElementById('gradeHint');
+    const noMatchHint = document.getElementById('noMatchHint');
+
     function filterSubjects() {
         const term = subjectSearch.value.toLowerCase();
         const selectedGradeId = gradeSelect.value;
         const selectedCat = gradeCatMap[selectedGradeId] || "";
         
         const options = subjectResults.querySelectorAll('.subject-option');
+        let visibleCount = 0;
+        
+        // Toggle Hints
+        gradeHint.classList.toggle('hidden', !!selectedGradeId);
+        
         options.forEach(opt => {
+            if (!selectedGradeId) {
+                opt.classList.add('hidden');
+                return;
+            }
+            
             const text = opt.dataset.text.toLowerCase();
             const cats = JSON.parse(opt.dataset.cats || "[]");
             
             const matchesSearch = text.includes(term);
-            const matchesCat = !selectedCat || cats.includes(selectedCat);
+            const matchesCat = cats.includes(selectedCat);
             
-            opt.classList.toggle('hidden', !(matchesSearch && matchesCat));
+            const isVisible = matchesSearch && matchesCat;
+            opt.classList.toggle('hidden', !isVisible);
+            if (isVisible) visibleCount++;
         });
+
+        noMatchHint.classList.toggle('hidden', !selectedGradeId || visibleCount > 0);
     }
 
     subjectSearch.addEventListener('input', filterSubjects);
 
-    subjectResults.querySelectorAll('.subject-option').forEach(opt => {
-        opt.addEventListener('click', function() {
-            subjectSelect.value = this.dataset.id;
-            subjectSearch.value = this.dataset.text;
+    // Event Delegation for Subject Selection
+    subjectResults.addEventListener('click', (e) => {
+        const opt = e.target.closest('.subject-option');
+        if (opt) {
+            subjectSelect.value = opt.dataset.id;
+            subjectSearch.value = opt.dataset.text;
             subjectResults.classList.add('hidden');
             loadStudents();
-        });
+        }
     });
 
     function loadStudents() {

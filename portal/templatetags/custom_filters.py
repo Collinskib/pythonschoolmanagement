@@ -12,11 +12,18 @@ def dict_get(dictionary, key):
         return None
     if key is None:
         return None
-    # Try the key as-is first (covers string keys like "weight_5")
+        
+    # 1. Try key as-is
+    value = dictionary.get(key)
+    if value is not None:
+        return value
+
+    # 2. Try the key as string (covers string keys like "weight_5" when key is int)
     value = dictionary.get(str(key))
     if value is not None:
         return value
-    # Only attempt int conversion if the key looks numeric
+        
+    # 3. Only attempt int conversion if the key looks numeric
     try:
         return dictionary.get(int(key))
     except (ValueError, TypeError):

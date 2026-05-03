@@ -1,14 +1,15 @@
 import random
 import string
 
+from django.db.models import Q, Avg, Sum, Count
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.auth.decorators import login_required
-from django.urls import reverse_lazy
+from django.urls import reverse_lazy, reverse
 from .models import (
     School, GradeDefinition, StreamDefinition, Student, 
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
-    SubjectAssignment
+    SubjectAssignment, GradeCategory
 )
 
 @login_required
@@ -868,8 +869,10 @@ def subject_setup(request):
         messages.warning(request, "Please set up your school grades first before adding subjects.")
         return redirect('portal:structure')
     
-    # Get active categories for this school
-    active_categories = GradeCategory.objects.filter(gradedefinition__school=school).distinct()
+    # Get active categories for this school (those with grades OR subjects)
+    active_categories = GradeCategory.objects.filter(
+        Q(gradedefinition__school=school) | Q(subjects__school=school)
+    ).distinct()
     
     # Predefined subjects by category
     PREDEFINED_SUBJECTS = {
@@ -911,31 +914,54 @@ def subject_setup(request):
             category_id = request.POST.get('category_id')
             category = GradeCategory.objects.get(id=category_id)
             
+            added_count = 0
             for sub_name in selected_subjects:
                 # System is CBC for all except SS_844
                 system = '844' if category.code == 'SS_844' else 'CBC'
-                subject, created = Subject.objects.get_or_create(
-                    name=sub_name,
-                    school=school,
-                    system=system
-                )
-                subject.grade_categories.add(category)
+                
+                # Robustly find or create subject
+                subject = Subject.objects.filter(name__iexact=sub_name, school=school).first()
+                if not subject:
+                    subject = Subject.objects.create(name=sub_name, school=school, system=system)
+                
+                if category not in subject.grade_categories.all():
+                    subject.grade_categories.add(category)
+                    added_count += 1
             
-            messages.success(request, f"Subjects added to {category.name}")
+            if added_count > 0:
+                messages.success(request, f"{added_count} subjects added to {category.name}")
+            else:
+                messages.info(request, f"Selected subjects were already assigned to {category.name}")
             
         elif action == 'add_custom':
-            sub_name = request.POST.get('name')
+            sub_name = request.POST.get('name', '').strip()
             category_ids = request.POST.getlist('categories')
             system = request.POST.get('system', 'CBC')
             
             if sub_name and category_ids:
-                subject = Subject.objects.create(
-                    name=sub_name,
-                    school=school,
-                    system=system
-                )
-                subject.grade_categories.set(category_ids)
-                messages.success(request, f"Custom subject '{sub_name}' created.")
+                # Robustly find or create subject
+                subject = Subject.objects.filter(name__iexact=sub_name, school=school).first()
+                if not subject:
+                    subject = Subject.objects.create(name=sub_name, school=school, system=system)
+                
+                added_count = 0
+                for cat_id in category_ids:
+                    category = GradeCategory.objects.get(id=cat_id)
+                    if category not in subject.grade_categories.all():
+                        subject.grade_categories.add(category)
+                        added_count += 1
+                
+                if added_count > 0:
+                    messages.success(request, f"Subject '{subject.name}' added to {added_count} levels.")
+                else:
+                    messages.info(request, f"Subject '{subject.name}' was already assigned to selected levels.")
+            
+            # Persist categories in redirect
+            persist_url = reverse('portal:subject_setup')
+            if category_ids:
+                query_string = "&".join([f"c={cid}" for cid in category_ids])
+                persist_url += f"?{query_string}"
+            return redirect(persist_url)
         
         return redirect('portal:subject_setup')
 
@@ -944,11 +970,14 @@ def subject_setup(request):
     for cat in active_categories:
         offered_subjects[cat.id] = Subject.objects.filter(school=school, grade_categories=cat)
 
+    persisted_categories = request.GET.getlist('c')
+
     return render(request, 'portal/subject_setup.html', {
         'active_categories': active_categories,
         'predefined': PREDEFINED_SUBJECTS,
         'offered_subjects': offered_subjects,
-        'all_categories': GradeCategory.objects.all()
+        'all_categories': GradeCategory.objects.all(),
+        'persisted_categories': persisted_categories
     })
 
 @login_required
@@ -1020,8 +1049,6 @@ def delete_grade(request, grade_id):
         grade.delete()
         messages.success(request, f"Grade '{name}' and all its streams have been removed.")
     return redirect('portal:structure')
-
-from .models import Assessment
 
 @login_required
 def assessment_settings(request):
@@ -1159,7 +1186,7 @@ def marks_entry(request):
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school).select_related('category')
     assessments = Assessment.objects.filter(school=school)
-    subjects = Subject.objects.filter(school=school).prefetch_related('grade_categories')
+    subjects = Subject.objects.filter(school=school, grade_categories__isnull=False).distinct().prefetch_related('grade_categories')
 
     if request.method == 'POST':
         assessment_id = request.POST.get('assessment')
