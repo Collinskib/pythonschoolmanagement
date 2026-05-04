@@ -1,8 +1,10 @@
 import random
 import string
+import os
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.utils.text import slugify
+from django.core.validators import MinValueValidator, MaxValueValidator
 
 # ----------------------------------------------------------------------
 # 1. Tenant Base Model
@@ -82,9 +84,22 @@ class Student(SchoolOwnedModel):
     grade = models.ForeignKey(GradeDefinition, on_delete=models.CASCADE)
     stream = models.ForeignKey(StreamDefinition, on_delete=models.CASCADE)
     school = models.ForeignKey(School, on_delete=models.CASCADE)
+    photo = models.ImageField(upload_to='student_photos/', null=True, blank=True)
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.admission_number})"
+
+    def get_performance_level(self):
+        from django.db.models import Avg
+        avg = Mark.objects.filter(student=self).aggregate(Avg('score'))['score__avg']
+        if avg is None: return "N/A"
+        
+        scale = GradeScale.objects.filter(
+            school=self.school,
+            min_score__lte=avg,
+            max_score__gte=avg
+        ).first()
+        return scale.grade_letter if scale else "Unknown"
 
 # ----------------------------------------------------------------------
 # 5. Subjects
@@ -154,11 +169,19 @@ class Mark(SchoolOwnedModel):
     assessment = models.ForeignKey('Assessment', on_delete=models.CASCADE, null=True)
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE, null=True)
     max_score = models.IntegerField(default=100)
-    score = models.FloatField()
+    score = models.FloatField(validators=[MinValueValidator(0), MaxValueValidator(100)])
     date_modified = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f"{self.student.last_name} - {self.subject.name} - {self.score}/{self.max_score}"
+
+class GradeScale(SchoolOwnedModel):
+    grade_letter = models.CharField(max_length=5) # e.g., A, B, C
+    min_score = models.FloatField()
+    max_score = models.FloatField()
+
+    def __str__(self):
+        return f"{self.grade_letter} ({self.min_score}-{self.max_score})"
 
 # ----------------------------------------------------------------------
 # 7. Assessment Settings
@@ -189,6 +212,26 @@ class SubjectAssignment(SchoolOwnedModel):
         return f"{self.teacher.first_name} - {self.subject.name} ({self.stream})"
 
 # ----------------------------------------------------------------------
+# 9. Attendance
+# ----------------------------------------------------------------------
+class Attendance(SchoolOwnedModel):
+    class Status(models.TextChoices):
+        PRESENT = "P", "Present"
+        ABSENT = "A", "Absent"
+        LATE = "L", "Late"
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='attendance')
+    stream = models.ForeignKey(StreamDefinition, on_delete=models.CASCADE)
+    date = models.DateField()
+    status = models.CharField(max_length=1, choices=Status.choices, default=Status.PRESENT)
+
+    class Meta:
+        unique_together = ('student', 'date')
+
+    def __str__(self):
+        return f"{self.student.first_name} - {self.date} ({self.get_status_display()})"
+
+# ----------------------------------------------------------------------
 # 8. School Branding
 # ----------------------------------------------------------------------
 class SchoolBranding(models.Model):
@@ -199,3 +242,49 @@ class SchoolBranding(models.Model):
 
     class Meta:
         verbose_name_plural = "School Branding"
+
+# ----------------------------------------------------------------------
+# 10. Library Management
+# ----------------------------------------------------------------------
+class BookCategory(SchoolOwnedModel):
+    name = models.CharField(max_length=100)
+    description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        verbose_name_plural = "Book Categories"
+
+class Book(SchoolOwnedModel):
+    title = models.CharField(max_length=255)
+    author = models.CharField(max_length=255)
+    isbn = models.CharField(max_length=20, blank=True, null=True)
+    category = models.ForeignKey(BookCategory, on_delete=models.SET_NULL, null=True, related_name='books')
+    total_copies = models.PositiveIntegerField(default=1)
+    available_copies = models.PositiveIntegerField(default=1)
+    location = models.CharField(max_length=100, blank=True, null=True) # Shelf number etc.
+
+    def __str__(self):
+        return f"{self.title} by {self.author}"
+
+class Borrowing(SchoolOwnedModel):
+    class Status(models.TextChoices):
+        ISSUED = "ISSUED", "Issued"
+        RETURNED = "RETURNED", "Returned"
+        OVERDUE = "OVERDUE", "Overdue"
+
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name='borrowings')
+    # Borrowers can be students or teachers. For simplicity, we can link to User or have two fields.
+    # Linking to Student and TeacherProfile separately might be clearer for reporting.
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, null=True, blank=True, related_name='borrowed_books')
+    teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE, null=True, blank=True, related_name='borrowed_books')
+    
+    issue_date = models.DateField(auto_now_add=True)
+    due_date = models.DateField()
+    return_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ISSUED)
+
+    def __str__(self):
+        borrower = self.student if self.student else self.teacher
+        return f"{self.book.title} issued to {borrower}"

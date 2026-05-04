@@ -234,7 +234,9 @@
             const cats = JSON.parse(opt.dataset.cats || "[]");
             
             const matchesSearch = text.includes(term);
-            const matchesCat = cats.includes(selectedCat);
+            // If grade has a category, strictly filter. 
+            // If it has NO category (custom grade), show all subjects to avoid locking the user out.
+            const matchesCat = !selectedCat || cats.includes(selectedCat);
             
             const isVisible = matchesSearch && matchesCat;
             opt.classList.toggle('hidden', !isVisible);

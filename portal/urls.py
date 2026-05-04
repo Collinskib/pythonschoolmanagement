@@ -26,6 +26,8 @@ urlpatterns = [
     # Student Management
     path('students/', views.student_list, name='student_list'),
     path('students/add/', views.add_student, name='add_student'),
+    path('students/<int:pk>/edit/', views.edit_student, name='edit_student'),
+    path('students/<int:pk>/delete/', views.delete_student, name='delete_student'),
     path('students/bulk-upload/', views.bulk_upload_students, name='bulk_upload'),
     path('students/download-template/', views.download_student_template, name='download_template'),
     path('students/print-registry/', views.print_student_registry, name='print_registry'),
@@ -60,7 +62,19 @@ urlpatterns = [
     path('reports/completion/', views.marks_completion_view, name='marks_completion'),
     path('reports/generate/', views.generate_reports, name='generate_reports'),
     path('reports/rankings/', views.view_rankings, name='view_rankings'),
+    path('reports/broadsheet/', views.broadsheet_view, name='broadsheet'),
     path('reports/download-pdf/', views.download_report_pdf, name='download_report_pdf'),
     path('reports/preview-pdf/', views.preview_report_pdf, name='preview_report_pdf'),
     path('reports/download-xlsx/', views.download_reports_xlsx, name='download_reports_xlsx'),
+
+    # Library Management
+    path('library/', views.library_dashboard, name='library_dashboard'),
+    path('library/books/', views.book_list, name='book_list'),
+    path('library/books/add/', views.add_book, name='add_book'),
+    path('library/books/<int:pk>/edit/', views.edit_book, name='edit_book'),
+    path('library/books/<int:pk>/delete/', views.delete_book, name='delete_book'),
+    path('library/categories/', views.manage_categories, name='manage_categories'),
+    path('library/issue/', views.issue_book, name='issue_book'),
+    path('library/borrowings/', views.borrowing_list, name='borrowing_list'),
+    path('library/borrowings/<int:pk>/return/', views.return_book, name='return_book'),
     ]

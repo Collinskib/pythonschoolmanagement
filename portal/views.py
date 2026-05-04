@@ -1,6 +1,7 @@
 import random
 import string
 
+from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.db.models import Q, Avg, Sum, Count
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.views import LoginView, LogoutView
@@ -9,8 +10,236 @@ from django.urls import reverse_lazy, reverse
 from .models import (
     School, GradeDefinition, StreamDefinition, Student, 
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
-    SubjectAssignment, GradeCategory
+    SubjectAssignment, GradeCategory, Book, BookCategory, Borrowing
 )
+
+# ----------------------------------------------------------------------
+# 11. Library Management Views
+# ----------------------------------------------------------------------
+
+@login_required
+def library_dashboard(request):
+    school = request.user.school
+    book_count = Book.objects.filter(school=school).count()
+    borrowed_count = Borrowing.objects.filter(school=school, status=Borrowing.Status.ISSUED).count()
+    overdue_count = Borrowing.objects.filter(school=school, status=Borrowing.Status.OVERDUE).count()
+    categories = BookCategory.objects.filter(school=school)
+    
+    recent_borrowings = Borrowing.objects.filter(school=school).order_by('-issue_date')[:10]
+    
+    context = {
+        'book_count': book_count,
+        'borrowed_count': borrowed_count,
+        'overdue_count': overdue_count,
+        'categories': categories,
+        'recent_borrowings': recent_borrowings,
+    }
+    return render(request, 'portal/library/dashboard.html', context)
+
+@login_required
+def book_list(request):
+    school = request.user.school
+    books = Book.objects.filter(school=school).select_related('category')
+    
+    search_query = request.GET.get('search', '')
+    if search_query:
+        books = books.filter(
+            Q(title__icontains=search_query) |
+            Q(author__icontains=search_query) |
+            Q(isbn__icontains=search_query)
+        )
+    
+    category_id = request.GET.get('category')
+    if category_id:
+        books = books.filter(category_id=category_id)
+        
+    categories = BookCategory.objects.filter(school=school)
+    
+    return render(request, 'portal/library/book_list.html', {
+        'books': books,
+        'categories': categories,
+        'search_query': search_query,
+        'selected_category': category_id,
+    })
+
+@login_required
+def add_book(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:library_dashboard')
+        
+    school = request.user.school
+    categories = BookCategory.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        title = request.POST.get('title')
+        author = request.POST.get('author')
+        isbn = request.POST.get('isbn')
+        category_id = request.POST.get('category')
+        total_copies = request.POST.get('total_copies', 1)
+        location = request.POST.get('location')
+        
+        category = None
+        if category_id:
+            category = get_object_or_404(BookCategory, id=category_id, school=school)
+            
+        Book.objects.create(
+            school=school,
+            title=title,
+            author=author,
+            isbn=isbn,
+            category=category,
+            total_copies=total_copies,
+            available_copies=total_copies,
+            location=location
+        )
+        messages.success(request, f"Book '{title}' added successfully.")
+        return redirect('portal:book_list')
+        
+    return render(request, 'portal/library/add_book.html', {'categories': categories})
+
+@login_required
+def edit_book(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:library_dashboard')
+        
+    school = request.user.school
+    book = get_object_or_404(Book, pk=pk, school=school)
+    categories = BookCategory.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        book.title = request.POST.get('title')
+        book.author = request.POST.get('author')
+        book.isbn = request.POST.get('isbn')
+        category_id = request.POST.get('category')
+        
+        old_total = book.total_copies
+        new_total = int(request.POST.get('total_copies', 1))
+        diff = new_total - old_total
+        
+        book.total_copies = new_total
+        book.available_copies += diff # Adjust available copies based on change in total
+        book.location = request.POST.get('location')
+        
+        if category_id:
+            book.category = get_object_or_404(BookCategory, id=category_id, school=school)
+        else:
+            book.category = None
+            
+        book.save()
+        messages.success(request, f"Book '{book.title}' updated successfully.")
+        return redirect('portal:book_list')
+        
+    return render(request, 'portal/library/edit_book.html', {
+        'book': book,
+        'categories': categories
+    })
+
+@login_required
+def delete_book(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:library_dashboard')
+        
+    book = get_object_or_404(Book, pk=pk, school=request.user.school)
+    title = book.title
+    book.delete()
+    messages.success(request, f"Book '{title}' deleted.")
+    return redirect('portal:book_list')
+
+@login_required
+def manage_categories(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:library_dashboard')
+        
+    school = request.user.school
+    categories = BookCategory.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        description = request.POST.get('description')
+        
+        BookCategory.objects.create(
+            school=school,
+            name=name,
+            description=description
+        )
+        messages.success(request, f"Category '{name}' created.")
+        return redirect('portal:manage_categories')
+        
+    return render(request, 'portal/library/categories.html', {'categories': categories})
+
+@login_required
+def issue_book(request):
+    school = request.user.school
+    books = Book.objects.filter(school=school, available_copies__gt=0)
+    students = Student.objects.filter(school=school)
+    teachers = TeacherProfile.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        book_id = request.POST.get('book')
+        borrower_type = request.POST.get('borrower_type') # 'student' or 'teacher'
+        borrower_id = request.POST.get('borrower_id')
+        due_date = request.POST.get('due_date')
+        
+        book = get_object_or_404(Book, id=book_id, school=school)
+        
+        borrowing = Borrowing(
+            school=school,
+            book=book,
+            due_date=due_date
+        )
+        
+        if borrower_type == 'student':
+            borrowing.student = get_object_or_404(Student, id=borrower_id, school=school)
+        else:
+            borrowing.teacher = get_object_or_404(TeacherProfile, id=borrower_id, school=school)
+            
+        borrowing.save()
+        
+        # Update book availability
+        book.available_copies -= 1
+        book.save()
+        
+        messages.success(request, f"Book '{book.title}' issued successfully.")
+        return redirect('portal:borrowing_list')
+        
+    return render(request, 'portal/library/issue_book.html', {
+        'books': books,
+        'students': students,
+        'teachers': teachers
+    })
+
+@login_required
+def borrowing_list(request):
+    school = request.user.school
+    borrowings = Borrowing.objects.filter(school=school).order_by('-issue_date')
+    
+    status_filter = request.GET.get('status')
+    if status_filter:
+        borrowings = borrowings.filter(status=status_filter)
+        
+    return render(request, 'portal/library/borrowing_list.html', {
+        'borrowings': borrowings,
+        'status_choices': Borrowing.Status.choices,
+        'selected_status': status_filter
+    })
+
+@login_required
+def return_book(request, pk):
+    borrowing = get_object_or_404(Borrowing, pk=pk, school=request.user.school)
+    if borrowing.status == Borrowing.Status.ISSUED or borrowing.status == Borrowing.Status.OVERDUE:
+        borrowing.status = Borrowing.Status.RETURNED
+        from django.utils import timezone
+        borrowing.return_date = timezone.now().date()
+        borrowing.save()
+        
+        # Update book availability
+        book = borrowing.book
+        book.available_copies += 1
+        book.save()
+        
+        messages.success(request, f"Book '{book.title}' returned successfully.")
+        
+    return redirect('portal:borrowing_list')
 
 @login_required
 def subject_teachers_setup(request):
@@ -715,6 +944,44 @@ def student_list(request):
     })
 
 @login_required
+def edit_student(request, pk):
+    student = get_object_or_404(Student, pk=pk, school=request.user.school)
+    grades = GradeDefinition.objects.filter(school=request.user.school).prefetch_related('streams')
+    
+    if request.method == 'POST':
+        student.first_name = request.POST.get('first_name')
+        student.last_name = request.POST.get('last_name')
+        student.admission_number = request.POST.get('admission_number')
+        student.assessment_number = request.POST.get('assessment_number')
+        
+        stream_id = request.POST.get('stream')
+        if stream_id:
+            stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
+            student.stream = stream
+            student.grade = stream.grade
+            
+        student.save()
+        messages.success(request, f"Student {student.first_name} updated successfully.")
+        return redirect('portal:student_list')
+        
+    return render(request, 'portal/students/edit_student.html', {
+        'student': student,
+        'grades': grades
+    })
+
+@login_required
+def delete_student(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Only administrators can delete students.")
+        return redirect('portal:student_list')
+        
+    student = get_object_or_404(Student, pk=pk, school=request.user.school)
+    name = f"{student.first_name} {student.last_name}"
+    student.delete()
+    messages.success(request, f"Student {name} has been removed from the registry.")
+    return redirect('portal:student_list')
+
+@login_required
 def print_student_registry(request):
     school = request.user.school
     students = Student.objects.filter(school=school).select_related('grade', 'stream')
@@ -827,6 +1094,18 @@ def initialize_standard_structure(request):
         ("Form 3", "SS_844"), ("Form 4", "SS_844")
     ]
     
+    # Ensure categories exist
+    category_names = {
+        "KINDERGARTEN": "Kindergarten / Pre-Primary",
+        "LOWER_PRIMARY": "Lower Primary (G1-G3)",
+        "UPPER_PRIMARY": "Upper Primary (G4-G6)",
+        "JSS": "Junior Secondary (G7-G9)",
+        "SS_CBC": "Senior Secondary (CBC)",
+        "SS_844": "Senior Secondary (8-4-4)"
+    }
+    for code, full_name in category_names.items():
+        GradeCategory.objects.get_or_create(code=code, defaults={'name': full_name})
+
     if request.method == 'POST':
         selected_names = request.POST.getlist('selected_grades')
         school = request.user.school
@@ -1185,8 +1464,42 @@ def marks_completion_view(request):
 def marks_entry(request):
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school).select_related('category')
+    
+    # Category Repair: If any grade is missing a category, try to infer it by name
+    # This helps "smartly" map subjects for existing grades
+    standard_map = {
+        'PP1': 'KINDERGARTEN', 'PP2': 'KINDERGARTEN',
+        'Grade 1': 'LOWER_PRIMARY', 'Grade 2': 'LOWER_PRIMARY', 'Grade 3': 'LOWER_PRIMARY',
+        'Grade 4': 'UPPER_PRIMARY', 'Grade 5': 'UPPER_PRIMARY', 'Grade 6': 'UPPER_PRIMARY',
+        'Grade 7': 'JSS', 'Grade 8': 'JSS', 'Grade 9': 'JSS',
+        'Grade 10': 'SS_CBC', 'Grade 11': 'SS_CBC', 'Grade 12': 'SS_CBC',
+        'Form 3': 'SS_844', 'Form 4': 'SS_844',
+        # Aliases
+        'Class 1': 'LOWER_PRIMARY', 'Class 2': 'LOWER_PRIMARY', 'Class 3': 'LOWER_PRIMARY',
+        'Class 4': 'UPPER_PRIMARY', 'Class 5': 'UPPER_PRIMARY', 'Class 6': 'UPPER_PRIMARY',
+        'Class 7': 'JSS', 'Class 8': 'JSS',
+        'Form 1': 'JSS', 'Form 2': 'JSS', # Some schools use Form 1/2 for JSS
+    }
+    
+    for grade in grades:
+        if not grade.category:
+            cat_code = standard_map.get(grade.name)
+            if cat_code:
+                cat, _ = GradeCategory.objects.get_or_create(code=cat_code)
+                grade.category = cat
+                grade.save()
+
     assessments = Assessment.objects.filter(school=school)
     subjects = Subject.objects.filter(school=school, grade_categories__isnull=False).distinct().prefetch_related('grade_categories')
+
+    # Security: Teachers only see their assigned subjects and grades
+    if request.user.role == User.Role.TEACHER:
+        assignments = SubjectAssignment.objects.filter(teacher=request.user.teacher_profile)
+        assigned_subject_ids = assignments.values_list('subject_id', flat=True)
+        assigned_grade_ids = assignments.values_list('stream__grade_id', flat=True)
+        
+        subjects = subjects.filter(id__in=assigned_subject_ids)
+        grades = grades.filter(id__in=assigned_grade_ids)
 
     if request.method == 'POST':
         assessment_id = request.POST.get('assessment')
@@ -1196,12 +1509,24 @@ def marks_entry(request):
         student_ids = request.POST.getlist('student_id')
         scores = request.POST.getlist('score')
 
+        subject = get_object_or_404(Subject, id=subject_id, school=school)
+        
+        # Security Check for POST
+        if request.user.role == User.Role.TEACHER:
+            if student_ids:
+                first_student = get_object_or_404(Student, id=student_ids[0], school=school)
+                if not SubjectAssignment.objects.filter(
+                    teacher=request.user.teacher_profile,
+                    subject=subject,
+                    stream=first_student.stream
+                ).exists():
+                    return HttpResponseForbidden("You are not authorized to enter marks for this stream.")
+
         for sid, score in zip(student_ids, scores):
             if score == "": continue
 
             student = get_object_or_404(Student, id=sid, school=school)
             assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
-            subject = get_object_or_404(Subject, id=subject_id, school=school)
 
             Mark.objects.update_or_create(
                 student=student,
@@ -1796,3 +2121,42 @@ def preview_report_pdf(request):
     c.showPage()
     c.save()
     return response
+
+@login_required
+def broadsheet_view(request):
+    school = request.user.school
+    grade_id = request.GET.get('grade_id')
+    assessment_id = request.GET.get('assessment_id')
+    
+    grades = GradeDefinition.objects.filter(school=school)
+    assessments = Assessment.objects.filter(school=school)
+    
+    data = []
+    subjects = []
+    if grade_id and assessment_id:
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
+        students = Student.objects.filter(grade=grade, school=school).order_by('last_name')
+        subjects = Subject.objects.filter(school=school, grade_categories=grade.category)
+        
+        for student in students:
+            row = {'student': student, 'marks': [], 'total': 0, 'avg': 0}
+            count = 0
+            for sub in subjects:
+                mark = Mark.objects.filter(student=student, subject=sub, assessment=assessment).first()
+                score = mark.score if mark else "-"
+                row['marks'].append(score)
+                if mark:
+                    row['total'] += mark.score
+                    count += 1
+            row['avg'] = row['total'] / count if count > 0 else 0
+            data.append(row)
+            
+    return render(request, 'portal/reports/broadsheet.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'subjects': subjects,
+        'data': data,
+        'selected_grade': grade_id,
+        'selected_assessment': assessment_id
+    })
