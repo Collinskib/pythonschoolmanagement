@@ -1,0 +1,81 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Add New Book | SmartSchool{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-transparent">
+    {% include 'portal/partials/sidebar.html' with active='library' %}
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <!-- Header -->
+        <header class="h-20 flex items-center px-8 bg-transparent border-b border-white/10 shrink-0">
+            <a href="{% url 'portal:book_list' %}" class="mr-4 text-white/60 hover:text-white transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+            </a>
+            <h1 class="text-2xl font-black text-white tracking-tight text-shadow-lg">Add New Book</h1>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto p-8 flex justify-center items-start custom-scrollbar">
+            <div class="w-full max-w-2xl glass-card p-10 rounded-[2.5rem] border border-white/30 shadow-2xl">
+                <form method="POST" class="space-y-6">
+                    {% csrf_token %}
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Book Title</label>
+                            <input type="text" name="title" required placeholder="e.g. Blossoms of the Savannah"
+                                   class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Author</label>
+                            <input type="text" name="author" required placeholder="e.g. H.R. Ole Kulet"
+                                   class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">ISBN (Optional)</label>
+                            <input type="text" name="isbn" placeholder="e.g. 978-9966-34-025-4"
+                                   class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Category</label>
+                            <select name="category" class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all text-slate-900">
+                                <option value="" class="text-slate-900">Select Category</option>
+                                {% for cat in categories %}
+                                <option value="{{ cat.id }}" class="text-slate-900">{{ cat.name }}</option>
+                                {% empty %}
+                                <option disabled class="text-slate-500 italic">No categories found. Add them in 'Manage Categories' first.</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Total Copies</label>
+                            <input type="number" name="total_copies" required min="1" value="1"
+                                   class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Location / Shelf</label>
+                            <input type="text" name="location" placeholder="e.g. Shelf A-4"
+                                   class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                        </div>
+                    </div>
+
+                    <div class="pt-6">
+                        <button type="submit" class="w-full py-5 bg-gradient-to-tr from-indigo-600 to-purple-600 text-white rounded-2xl font-black text-lg shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all border border-white/20">
+                            Save Book to Catalog
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

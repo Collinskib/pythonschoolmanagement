@@ -28,3 +28,9 @@ def dict_get(dictionary, key):
         return dictionary.get(int(key))
     except (ValueError, TypeError):
         return None
+
+@register.filter
+def sum_balance(fees):
+    if not fees:
+        return 0
+    return sum(fee.balance for fee in fees)

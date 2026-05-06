@@ -4,13 +4,15 @@ import string
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.db.models import Q, Avg, Sum, Count
 from django.shortcuts import get_object_or_404, render, redirect
+from django.contrib import messages
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse_lazy, reverse
 from .models import (
     School, GradeDefinition, StreamDefinition, Student, 
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
-    SubjectAssignment, GradeCategory, Book, BookCategory, Borrowing
+    SubjectAssignment, GradeCategory, Book, BookCategory, Borrowing,
+    FeeCategory, FeeStructure, StudentFee, Transaction
 )
 
 # ----------------------------------------------------------------------
@@ -20,6 +22,15 @@ from .models import (
 @login_required
 def library_dashboard(request):
     school = request.user.school
+    
+    # Update overdue statuses
+    from django.utils import timezone
+    Borrowing.objects.filter(
+        school=school, 
+        status=Borrowing.Status.ISSUED, 
+        due_date__lt=timezone.now().date()
+    ).update(status=Borrowing.Status.OVERDUE)
+
     book_count = Book.objects.filter(school=school).count()
     borrowed_count = Borrowing.objects.filter(school=school, status=Borrowing.Status.ISSUED).count()
     overdue_count = Borrowing.objects.filter(school=school, status=Borrowing.Status.OVERDUE).count()
@@ -75,7 +86,7 @@ def add_book(request):
         author = request.POST.get('author')
         isbn = request.POST.get('isbn')
         category_id = request.POST.get('category')
-        total_copies = request.POST.get('total_copies', 1)
+        total_copies = int(request.POST.get('total_copies', 1))
         location = request.POST.get('location')
         
         category = None
@@ -173,6 +184,8 @@ def issue_book(request):
     books = Book.objects.filter(school=school, available_copies__gt=0)
     students = Student.objects.filter(school=school)
     teachers = TeacherProfile.objects.filter(school=school)
+    grades = GradeDefinition.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
     
     if request.method == 'POST':
         book_id = request.POST.get('book')
@@ -181,6 +194,10 @@ def issue_book(request):
         due_date = request.POST.get('due_date')
         
         book = get_object_or_404(Book, id=book_id, school=school)
+
+        if not borrower_id:
+            messages.error(request, "Please select a borrower.")
+            return redirect('portal:issue_book')
         
         borrowing = Borrowing(
             school=school,
@@ -205,12 +222,51 @@ def issue_book(request):
     return render(request, 'portal/library/issue_book.html', {
         'books': books,
         'students': students,
-        'teachers': teachers
+        'teachers': teachers,
+        'grades': grades,
+        'streams': streams
     })
+
+@login_required
+def get_filtered_students(request):
+    school = request.user.school
+    grade_id = request.GET.get('grade_filter')
+    stream_id = request.GET.get('stream_filter')
+    
+    students = Student.objects.filter(school=school)
+    if grade_id:
+        students = students.filter(grade_id=grade_id)
+    if stream_id:
+        students = students.filter(stream_id=stream_id)
+        
+    return render(request, 'portal/library/partials/student_options.html', {'students': students})
+
+def sitemap(request):
+    """Simple dynamic sitemap for public pages."""
+    from django.urls import reverse
+    base_url = f"{request.scheme}://{request.get_host()}"
+    urls = [
+        base_url + reverse('portal:login'),
+        base_url + reverse('portal:dashboard'),
+    ]
+    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    for url in urls:
+        xml += f'  <url>\n    <loc>{url}</loc>\n  </url>\n'
+    xml += '</urlset>'
+    return HttpResponse(xml, content_type="application/xml")
 
 @login_required
 def borrowing_list(request):
     school = request.user.school
+    
+    # Update overdue statuses
+    from django.utils import timezone
+    Borrowing.objects.filter(
+        school=school, 
+        status=Borrowing.Status.ISSUED, 
+        due_date__lt=timezone.now().date()
+    ).update(status=Borrowing.Status.OVERDUE)
+
     borrowings = Borrowing.objects.filter(school=school).order_by('-issue_date')
     
     status_filter = request.GET.get('status')
@@ -240,6 +296,157 @@ def return_book(request, pk):
         messages.success(request, f"Book '{book.title}' returned successfully.")
         
     return redirect('portal:borrowing_list')
+
+# ----------------------------------------------------------------------
+# 12. Financial Management Views
+# ----------------------------------------------------------------------
+
+@login_required
+def finance_dashboard(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+        
+    school = request.user.school
+    total_expected = StudentFee.objects.filter(school=school).aggregate(Sum('amount_due'))['amount_due__sum'] or 0
+    total_collected = Transaction.objects.filter(school=school).aggregate(Sum('amount'))['amount__sum'] or 0
+    total_pending = total_expected - total_collected
+    
+    recent_transactions = Transaction.objects.filter(school=school).select_related('student_fee__student').order_by('-date')[:10]
+    fee_categories = FeeCategory.objects.filter(school=school)
+    
+    context = {
+        'total_expected': total_expected,
+        'total_collected': total_collected,
+        'total_pending': total_pending,
+        'recent_transactions': recent_transactions,
+        'fee_categories': fee_categories,
+    }
+    return render(request, 'portal/finance/dashboard.html', context)
+
+@login_required
+def fee_categories(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+    
+    school = request.user.school
+    categories = FeeCategory.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        description = request.POST.get('description')
+        FeeCategory.objects.create(school=school, name=name, description=description)
+        messages.success(request, f"Fee category '{name}' created.")
+        return redirect('portal:fee_categories')
+        
+    return render(request, 'portal/finance/categories.html', {'categories': categories})
+
+@login_required
+def fee_structure(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+        
+    school = request.user.school
+    structures = FeeStructure.objects.filter(school=school).select_related('category', 'grade')
+    categories = FeeCategory.objects.filter(school=school)
+    grades = GradeDefinition.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        category_id = request.POST.get('category')
+        grade_id = request.POST.get('grade')
+        amount = request.POST.get('amount')
+        term = request.POST.get('term')
+        
+        category = get_object_or_404(FeeCategory, id=category_id, school=school)
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        
+        FeeStructure.objects.create(
+            school=school,
+            category=category,
+            grade=grade,
+            amount=amount,
+            term=term
+        )
+        messages.success(request, f"Fee structure created for {grade.name}.")
+        return redirect('portal:fee_structure')
+        
+    return render(request, 'portal/finance/structure.html', {
+        'structures': structures,
+        'categories': categories,
+        'grades': grades
+    })
+
+@login_required
+def assign_fees_bulk(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+        
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    structures = FeeStructure.objects.filter(school=school).select_related('category', 'grade')
+    
+    if request.method == 'POST':
+        grade_id = request.POST.get('grade')
+        structure_id = request.POST.get('structure')
+        
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        structure = get_object_or_404(FeeStructure, id=structure_id, school=school)
+        
+        students = Student.objects.filter(school=school, grade=grade)
+        count = 0
+        for student in students:
+            # Avoid duplicate assignments
+            if not StudentFee.objects.filter(student=student, fee_structure=structure).exists():
+                StudentFee.objects.create(
+                    school=school,
+                    student=student,
+                    fee_structure=structure,
+                    amount_due=structure.amount
+                )
+                count += 1
+        
+        messages.success(request, f"Assigned fees to {count} students in {grade.name}.")
+        return redirect('portal:finance_dashboard')
+        
+    return render(request, 'portal/finance/assign_bulk.html', {
+        'grades': grades,
+        'structures': structures
+    })
+
+@login_required
+def student_finance_detail(request, student_id):
+    school = request.user.school
+    student = get_object_or_404(Student, id=student_id, school=school)
+    fees = StudentFee.objects.filter(student=student).select_related('fee_structure__category')
+    transactions = Transaction.objects.filter(student_fee__student=student).order_by('-date')
+    
+    return render(request, 'portal/finance/student_detail.html', {
+        'student': student,
+        'fees': fees,
+        'transactions': transactions,
+        'payment_methods': Transaction.Method.choices
+    })
+
+@login_required
+def record_payment(request):
+    if request.method == 'POST':
+        school = request.user.school
+        student_fee_id = request.POST.get('student_fee_id')
+        amount = request.POST.get('amount')
+        method = request.POST.get('method')
+        reference = request.POST.get('reference')
+        
+        student_fee = get_object_or_404(StudentFee, id=student_fee_id, school=school)
+        
+        Transaction.objects.create(
+            school=school,
+            student_fee=student_fee,
+            amount=amount,
+            method=method,
+            reference=reference
+        )
+        messages.success(request, f"Payment of {amount} recorded for {student_fee.student.first_name}.")
+        return redirect('portal:student_finance_detail', student_id=student_fee.student.id)
+    return redirect('portal:finance_dashboard')
 
 @login_required
 def subject_teachers_setup(request):

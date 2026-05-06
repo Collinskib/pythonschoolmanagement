@@ -1,4 +1,5 @@
 from django.urls import include, path
+from django.http import HttpResponse
 from django.views.generic import RedirectView
 from . import views
 
@@ -77,4 +78,17 @@ urlpatterns = [
     path('library/issue/', views.issue_book, name='issue_book'),
     path('library/borrowings/', views.borrowing_list, name='borrowing_list'),
     path('library/borrowings/<int:pk>/return/', views.return_book, name='return_book'),
+    path('library/ajax/filtered-students/', views.get_filtered_students, name='get_filtered_students'),
+
+    # Financial Management
+    path('finance/', views.finance_dashboard, name='finance_dashboard'),
+    path('finance/categories/', views.fee_categories, name='fee_categories'),
+    path('finance/structure/', views.fee_structure, name='fee_structure'),
+    path('finance/assign-bulk/', views.assign_fees_bulk, name='assign_fees_bulk'),
+    path('finance/student/<int:student_id>/', views.student_finance_detail, name='student_finance_detail'),
+    path('finance/payment/record/', views.record_payment, name='record_payment'),
+
+    # SEO
+    path('sitemap.xml', views.sitemap, name='sitemap'),
+    path('robots.txt', lambda r: HttpResponse("User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: " + r.build_absolute_uri('/sitemap.xml'), content_type="text/plain")),
     ]

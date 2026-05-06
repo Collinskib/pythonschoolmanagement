@@ -1,0 +1,131 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Issue Book | SmartSchool{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-transparent">
+    {% include 'portal/partials/sidebar.html' with active='library' %}
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <!-- Header -->
+        <header class="h-20 flex items-center px-8 bg-transparent border-b border-white/10 shrink-0">
+            <a href="{% url 'portal:library_dashboard' %}" class="mr-4 text-white/60 hover:text-white transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+            </a>
+            <h1 class="text-2xl font-black text-white tracking-tight text-shadow-lg">Issue Book</h1>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto p-8 flex justify-center items-start custom-scrollbar">
+            <div class="w-full max-w-2xl glass-card p-10 rounded-[2.5rem] border border-white/30 shadow-2xl" x-data="{ borrowerType: 'student' }">
+                <form method="POST" class="space-y-6">
+                    {% csrf_token %}
+                    
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Select Book</label>
+                        <select name="book" required class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all text-slate-900">
+                            <option value="" class="text-slate-900">-- Choose an available book --</option>
+                            {% for book in books %}
+                            <option value="{{ book.id }}" class="text-slate-900">{{ book.title }} ({{ book.available_copies }} available)</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Borrower Type</label>
+                        <div class="flex space-x-4">
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="borrower_type" value="student" x-model="borrowerType" class="hidden">
+                                <div class="py-4 text-center rounded-2xl border-2 transition-all font-black uppercase tracking-widest text-[10px]"
+                                     :class="borrowerType === 'student' ? 'bg-white/20 border-white text-white shadow-lg' : 'bg-white/5 border-transparent text-white/40 hover:bg-white/10'">
+                                    Student
+                                </div>
+                            </label>
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="borrower_type" value="teacher" x-model="borrowerType" class="hidden">
+                                <div class="py-4 text-center rounded-2xl border-2 transition-all font-black uppercase tracking-widest text-[10px]"
+                                     :class="borrowerType === 'teacher' ? 'bg-white/20 border-white text-white shadow-lg' : 'bg-white/5 border-transparent text-white/40 hover:bg-white/10'">
+                                    Teacher
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4" x-show="borrowerType === 'student'">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black uppercase tracking-widest text-white/40 ml-2">Filter by Grade</label>
+                                <select name="grade_filter" 
+                                        hx-get="{% url 'portal:get_filtered_students' %}" 
+                                        hx-trigger="change" 
+                                        hx-target="#student-select" 
+                                        hx-include="[name='stream_filter']"
+                                        class="w-full px-4 py-3 glass-input rounded-xl outline-none transition-all text-slate-900">
+                                    <option value="" class="text-slate-900">All Grades</option>
+                                    {% for grade in grades %}
+                                    <option value="{{ grade.id }}" class="text-slate-900">{{ grade.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black uppercase tracking-widest text-white/40 ml-2">Filter by Stream</label>
+                                <select name="stream_filter" 
+                                        hx-get="{% url 'portal:get_filtered_students' %}" 
+                                        hx-trigger="change" 
+                                        hx-target="#student-select" 
+                                        hx-include="[name='grade_filter']"
+                                        class="w-full px-4 py-3 glass-input rounded-xl outline-none transition-all text-slate-900">
+                                    <option value="" class="text-slate-900">All Streams</option>
+                                    {% for stream in streams %}
+                                    <option value="{{ stream.id }}" class="text-slate-900" data-grade="{{ stream.grade_id }}">{{ stream.grade.name }} - {{ stream.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Select Student</label>
+                            <select name="borrower_id" id="student-select" 
+                                    :required="borrowerType === 'student'" 
+                                    :disabled="borrowerType !== 'student'"
+                                    class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all text-slate-900 disabled:opacity-50">
+                                <option value="" class="text-slate-900">-- Choose Student --</option>
+                                {% for student in students %}
+                                <option value="{{ student.id }}" class="text-slate-900">{{ student.first_name }} {{ student.last_name }} ({{ student.admission_number }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2" x-show="borrowerType === 'teacher'">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Select Teacher</label>
+                        <select name="borrower_id" 
+                                :required="borrowerType === 'teacher'" 
+                                :disabled="borrowerType !== 'teacher'"
+                                class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all text-slate-900 disabled:opacity-50">
+                            <option value="" class="text-slate-900">-- Choose Teacher --</option>
+                            {% for teacher in teachers %}
+                            <option value="{{ teacher.id }}" class="text-slate-900">{{ teacher.user.get_full_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Due Date</label>
+                        <input type="date" name="due_date" required
+                               class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                    </div>
+
+                    <div class="pt-6">
+                        <button type="submit" class="w-full py-5 bg-gradient-to-tr from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-lg shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all border border-white/20">
+                            Complete Issue Process
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

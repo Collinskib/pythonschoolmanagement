@@ -1,0 +1,60 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Assign Fees Bulk | SmartSchool{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-transparent">
+    {% include 'portal/partials/sidebar.html' with active='finance' %}
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <!-- Header -->
+        <header class="h-20 flex items-center justify-between px-8 bg-transparent border-b border-white/10 shrink-0">
+            <a href="{% url 'portal:finance_dashboard' %}" class="mr-4 text-white/60 hover:text-white transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+            </a>
+            <h1 class="text-2xl font-black text-white tracking-tight text-shadow-lg">Bulk Assign Fees</h1>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto p-8 flex justify-center items-start custom-scrollbar">
+            <div class="w-full max-w-2xl glass-card p-10 rounded-[2.5rem] border border-white/30 shadow-2xl">
+                <p class="text-white/60 mb-8 text-sm leading-relaxed">
+                    Select a grade and a fee structure to assign it to all students in that grade. 
+                    The system will skip students who already have this specific fee assigned to avoid duplicates.
+                </p>
+                <form method="POST" class="space-y-6">
+                    {% csrf_token %}
+                    
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Target Grade</label>
+                        <select name="grade" required class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all text-slate-900">
+                            <option value="" class="text-slate-900">-- Select Grade --</option>
+                            {% for grade in grades %}
+                            <option value="{{ grade.id }}" class="text-slate-900">{{ grade.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Fee Structure Instance</label>
+                        <select name="structure" required class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all text-slate-900">
+                            <option value="" class="text-slate-900">-- Select Fee Structure --</option>
+                            {% for struct in structures %}
+                            <option value="{{ struct.id }}" class="text-slate-900">{{ struct.category.name }} - {{ struct.grade.name }} ({{ struct.term }}) - KSH {{ struct.amount }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="pt-6">
+                        <button type="submit" class="w-full py-5 bg-gradient-to-tr from-indigo-600 to-purple-600 text-white rounded-2xl font-black text-lg shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all border border-white/20">
+                            Run Bulk Assignment Process
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

@@ -288,3 +288,79 @@ class Borrowing(SchoolOwnedModel):
     def __str__(self):
         borrower = self.student if self.student else self.teacher
         return f"{self.book.title} issued to {borrower}"
+
+# ----------------------------------------------------------------------
+# 11. Financial Management
+# ----------------------------------------------------------------------
+class FeeCategory(SchoolOwnedModel):
+    name = models.CharField(max_length=100) # e.g. Tuition, Lunch, Transport
+    description = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        verbose_name_plural = "Fee Categories"
+
+class FeeStructure(SchoolOwnedModel):
+    category = models.ForeignKey(FeeCategory, on_delete=models.CASCADE, related_name='structures')
+    grade = models.ForeignKey(GradeDefinition, on_delete=models.CASCADE, related_name='fee_structures')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    term = models.CharField(max_length=20) # e.g. Term 1, 2026
+    
+    def __str__(self):
+        return f"{self.category.name} - {self.grade.name} ({self.term})"
+
+class StudentFee(SchoolOwnedModel):
+    class Status(models.TextChoices):
+        UNPAID = "UNPAID", "Unpaid"
+        PARTIAL = "PARTIAL", "Partially Paid"
+        PAID = "PAID", "Fully Paid"
+        OVERPAID = "OVERPAID", "Overpaid"
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='fees')
+    fee_structure = models.ForeignKey(FeeStructure, on_delete=models.CASCADE)
+    amount_due = models.DecimalField(max_digits=12, decimal_places=2)
+    amount_paid = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.UNPAID)
+    
+    @property
+    def balance(self):
+        return self.amount_due - self.amount_paid
+
+    def update_status(self):
+        if self.amount_paid <= 0:
+            self.status = self.Status.UNPAID
+        elif self.amount_paid < self.amount_due:
+            self.status = self.Status.PARTIAL
+        elif self.amount_paid == self.amount_due:
+            self.status = self.Status.PAID
+        else:
+            self.status = self.Status.OVERPAID
+        self.save()
+
+    def __str__(self):
+        return f"{self.student.first_name} - {self.fee_structure.category.name} ({self.balance} bal)"
+
+class Transaction(SchoolOwnedModel):
+    class Method(models.TextChoices):
+        CASH = "CASH", "Cash"
+        MPESA = "MPESA", "M-Pesa"
+        BANK = "BANK", "Bank Deposit"
+        CHEQUE = "CHEQUE", "Cheque"
+
+    student_fee = models.ForeignKey(StudentFee, on_delete=models.CASCADE, related_name='transactions')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateTimeField(auto_now_add=True)
+    method = models.CharField(max_length=10, choices=Method.choices, default=Method.CASH)
+    reference = models.CharField(max_length=100, blank=True) # e.g. Mpesa Code
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        super().save(*args, **kwargs)
+        if is_new:
+            self.student_fee.amount_paid += self.amount
+            self.student_fee.update_status()
+
+    def __str__(self):
+        return f"{self.student_fee.student.first_name} - {self.amount} via {self.method}"

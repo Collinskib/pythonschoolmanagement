@@ -1,0 +1,84 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Manage Categories | SmartSchool{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-transparent">
+    {% include 'portal/partials/sidebar.html' with active='library' %}
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <!-- Header -->
+        <header class="h-20 flex items-center px-8 bg-transparent border-b border-white/10 shrink-0">
+            <a href="{% url 'portal:library_dashboard' %}" class="mr-4 text-white/60 hover:text-white transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+            </a>
+            <h1 class="text-2xl font-black text-white tracking-tight text-shadow-lg">Book Categories</h1>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Add Category Form -->
+                <div class="lg:col-span-1">
+                    <div class="glass-card p-8 rounded-[2rem] border border-white/30 shadow-2xl sticky top-0">
+                        <h2 class="text-xl font-black text-white text-shadow-md mb-6">Create New Category</h2>
+                        <form method="POST" class="space-y-6">
+                            {% csrf_token %}
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Category Name</label>
+                                <input type="text" name="name" required placeholder="e.g. Fiction, Science, History"
+                                       class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Description</label>
+                                <textarea name="description" rows="3" placeholder="Optional description..."
+                                          class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all resize-none"></textarea>
+                            </div>
+                            <button type="submit" class="w-full py-4 bg-gradient-to-tr from-amber-500 to-orange-500 text-white rounded-2xl font-black shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all border border-white/20">
+                                Create Category
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Category List -->
+                <div class="lg:col-span-2">
+                    <div class="glass-card rounded-[2rem] overflow-hidden border border-white/20 shadow-2xl">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-white/5 border-b border-white/10">
+                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-white/60">Category Name</th>
+                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-white/60">Description</th>
+                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-white/60 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5">
+                                {% for category in categories %}
+                                <tr class="hover:bg-white/5 transition-colors group">
+                                    <td class="px-6 py-4">
+                                        <p class="font-black text-white text-shadow-sm">{{ category.name }}</p>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <p class="text-sm text-white/60 italic">{{ category.description|default:"No description" }}</p>
+                                    </td>
+                                    <td class="px-6 py-4 text-right">
+                                        <!-- For simplicity, only add delete if needed, or just list -->
+                                        <span class="text-white/20">--</span>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="3" class="px-6 py-12 text-center text-white/40 italic">No categories defined yet</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}
