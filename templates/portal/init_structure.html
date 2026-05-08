@@ -1,7 +1,7 @@
 {% extends "portal/base.html" %}
 
 {% block content %}
-<div class="relative min-h-screen w-full flex items-center justify-center p-6 overflow-hidden" 
+<div class="relative min-h-screen w-full flex flex-col items-center justify-center p-6" 
      x-data="{ 
         standardGrades: [
             {% for grade in standard_grades %}'{{ grade }}'{% if not forloop.last %},{% endif %}{% endfor %}
@@ -10,56 +10,46 @@
             {% for grade in existing_grades %}'{{ grade }}'{% if not forloop.last %},{% endif %}{% endfor %}
         ],
         selected: [],
-        
+
         init() {
-            // Start with existing grades already in the selected list
             this.selected = [...this.existingGrades];
         },
-        
+
         toggle(grade) {
             if (this.selected.includes(grade)) {
-                // If it's an existing grade, maybe show a small browser confirm? 
-                // Or just let them toggle. We'll let them toggle but show a warning color.
                 this.selected = this.selected.filter(item => item !== grade);
             } else {
                 this.selected.push(grade);
             }
         },
-        
+
         selectAll() {
             this.selected = [...this.standardGrades];
         },
-        
+
         deselectAll() {
             this.selected = [];
         }
      }">
-    
-    <!-- Background -->
-    <div class="fixed inset-0 z-0">
-        <img src="/static/bg/classroom.jpg" class="w-full h-full object-cover brightness-[0.2]" />
-        <div class="absolute inset-0 bg-gradient-to-br from-indigo-900/30 via-transparent to-black/80"></div>
-    </div>
 
-    <div class="relative z-10 w-full max-w-5xl backdrop-blur-3xl bg-white/5 border border-white/10 rounded-[3rem] shadow-2xl p-8 md:p-12">
+    <div class="relative z-10 w-full max-w-5xl app-card p-8 md:p-12">
         <div class="mb-10 text-center">
-            <div class="inline-flex items-center justify-center w-20 h-20 bg-indigo-600/20 rounded-3xl mb-6 border border-indigo-500/30">
-                <span class="text-4xl">📐</span>
+            <div class="inline-flex items-center justify-center w-20 h-20 bg-indigo-50 dark:bg-indigo-900/40 rounded-3xl mb-6 border border-indigo-100 dark:border-indigo-800">
+                <span class="text-4xl text-indigo-600 dark:text-indigo-400">📐</span>
             </div>
-            <h1 class="text-3xl font-black text-white tracking-tight">Step 1: Define Your Levels</h1>
-            <p class="text-indigo-200/60 text-sm mt-3 max-w-md mx-auto">Click any grade to toggle it On or Off. <br> <span class="text-red-400 font-bold">Warning:</span> Removing a '✓ Active' grade will delete all its classrooms and students.</p>
+            <h1 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Step 1: Define Your Levels</h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-3 max-w-md mx-auto">Click any grade to toggle it On or Off. <br> <span class="text-red-500 font-bold">Warning:</span> Removing an active level will delete all associated data.</p>
         </div>
 
         <!-- Helper Actions -->
         <div class="flex justify-end gap-6 mb-8 px-2">
-            <button @click="selectAll()" type="button" class="text-[10px] font-black text-indigo-400 uppercase tracking-[0.2em] hover:text-white transition-all">Select All</button>
-            <button @click="deselectAll()" type="button" class="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] hover:text-red-400 transition-all">Clear All</button>
+            <button @click="selectAll()" type="button" class="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em] hover:text-indigo-700 dark:hover:text-indigo-300 transition-all">Select All</button>
+            <button @click="deselectAll()" type="button" class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] hover:text-red-600 transition-all">Clear All</button>
         </div>
 
         <form method="POST" class="space-y-10" @submit="if(selected.length < existingGrades.length) return confirm('You have deselected some active grades. This will PERMANENTLY delete their data. Continue?')">
             {% csrf_token %}
-            
-            <!-- Hidden inputs that Alpine will control -->
+
             <template x-for="grade in selected" :key="grade">
                 <input type="hidden" name="selected_grades" :value="grade">
             </template>
@@ -69,21 +59,15 @@
                     <div @click="toggle(grade)" 
                          class="h-24 flex flex-col items-center justify-center rounded-2xl border transition-all cursor-pointer select-none relative overflow-hidden"
                          :class="{
-                            'bg-emerald-600 border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.2)]': selected.includes(grade) && existingGrades.includes(grade),
-                            'bg-indigo-600 border-indigo-400 shadow-[0_0_20px_rgba(79,70,229,0.3)]': selected.includes(grade) && !existingGrades.includes(grade),
-                            'bg-red-500/20 border-red-500/50 opacity-60': !selected.includes(grade) && existingGrades.includes(grade),
-                            'bg-black/40 border-white/10 hover:border-white/30': !selected.includes(grade) && !existingGrades.includes(grade)
+                            'bg-emerald-500 border-emerald-400 text-white shadow-lg shadow-emerald-200 dark:shadow-none': selected.includes(grade) && existingGrades.includes(grade),
+                            'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-200 dark:shadow-none': selected.includes(grade) && !existingGrades.includes(grade),
+                            'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400': !selected.includes(grade) && existingGrades.includes(grade),
+                            'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-400': !selected.includes(grade) && !existingGrades.includes(grade)
                          }">
-                        
-                        <span class="text-white font-black text-lg tracking-tight" x-text="grade"></span>
-                        
-                        <!-- Status Label -->
-                        <span class="text-[8px] font-black uppercase tracking-widest mt-1"
-                              :class="{
-                                'text-white': selected.includes(grade),
-                                'text-red-400': !selected.includes(grade) && existingGrades.includes(grade),
-                                'text-white/20': !selected.includes(grade) && !existingGrades.includes(grade)
-                              }">
+
+                        <span class="font-black text-lg tracking-tight" x-text="grade"></span>
+
+                        <span class="text-[8px] font-black uppercase tracking-widest mt-1">
                             <span x-show="selected.includes(grade) && existingGrades.includes(grade)">✓ Active</span>
                             <span x-show="selected.includes(grade) && !existingGrades.includes(grade)">+ Adding</span>
                             <span x-show="!selected.includes(grade) && existingGrades.includes(grade)">⚠ Removing</span>
@@ -93,36 +77,34 @@
                 </template>
             </div>
 
-            <div class="flex flex-col md:flex-row items-center justify-between gap-6 pt-10 border-t border-white/10">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-6 pt-10 border-t border-slate-100 dark:border-slate-800">
                 <div class="text-left">
-                    <p class="text-[10px] text-indigo-300 font-black uppercase tracking-widest mb-1">Architecture Summary</p>
-                    <p class="text-white text-sm font-medium">
-                        <span class="text-indigo-400 font-black" x-text="selected.length"></span> Levels will remain in your school.
+                    <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mb-1">Architecture Summary</p>
+                    <p class="text-slate-900 dark:text-white text-sm font-medium">
+                        <span class="text-indigo-600 dark:text-indigo-400 font-black" x-text="selected.length"></span> Levels will remain in your school.
                     </p>
                 </div>
-                
+
                 <div class="flex gap-4 w-full md:w-auto">
-                    <a href="{% url 'portal:structure' %}" class="flex-1 md:flex-none px-10 py-5 text-white/40 hover:text-white font-black text-[10px] uppercase tracking-widest transition-colors">
+                    <a href="{% url 'portal:structure' %}" class="flex-1 md:flex-none px-10 py-5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-black text-[10px] uppercase tracking-widest transition-colors text-center">
                         Discard Changes
                     </a>
-                    <button type="submit" class="flex-1 md:flex-none px-12 py-5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl transition-all shadow-2xl hover:shadow-indigo-500/40 transform active:scale-[0.98]">
+                    <button type="submit" class="flex-1 md:flex-none px-12 py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-200 dark:shadow-none active:scale-95">
                         Confirm Changes
                     </button>
                 </div>
             </div>
         </form>
+    </div>
 
-        <!-- Background Decorative Element -->
-        <div class="absolute -left-20 -top-20 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl"></div>
     <!-- Navigation -->
-    <div class="mt-12 flex justify-center pb-12">
-        <a href="{% url 'portal:dashboard' %}" class="px-8 py-4 glass-card rounded-2xl text-[10px] font-black text-white hover:brightness-110 uppercase tracking-widest transition-all flex items-center gap-3 shadow-lg border border-white/20 active:scale-95">
+    <div class="mt-12 flex justify-center">
+        <a href="{% url 'portal:dashboard' %}" class="px-8 py-4 app-card rounded-2xl text-[10px] font-black text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 uppercase tracking-widest transition-all flex items-center gap-3 active:scale-95">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
             </svg>
             Return to Command Center
         </a>
     </div>
-    </div>
-    </div>
-    {% endblock %}
+</div>
+{% endblock %}

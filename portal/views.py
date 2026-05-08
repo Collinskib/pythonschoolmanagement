@@ -246,8 +246,9 @@ def sitemap(request):
     from django.urls import reverse
     base_url = f"{request.scheme}://{request.get_host()}"
     urls = [
+        base_url + reverse('portal:landing'),
+        base_url + reverse('portal:about'),
         base_url + reverse('portal:login'),
-        base_url + reverse('portal:dashboard'),
     ]
     xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     for url in urls:
@@ -447,6 +448,18 @@ def record_payment(request):
         messages.success(request, f"Payment of {amount} recorded for {student_fee.student.first_name}.")
         return redirect('portal:student_finance_detail', student_id=student_fee.student.id)
     return redirect('portal:finance_dashboard')
+
+# ----------------------------------------------------------------------
+# 13. Public Pages
+# ----------------------------------------------------------------------
+
+def landing_page(request):
+    if request.user.is_authenticated:
+        return redirect('portal:dashboard')
+    return render(request, 'portal/public/landing.html')
+
+def about_page(request):
+    return render(request, 'portal/public/about.html')
 
 @login_required
 def subject_teachers_setup(request):

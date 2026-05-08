@@ -1,55 +1,79 @@
-<!-- Sidebar (Glass) -->
-<aside class="relative z-20 hidden lg:flex flex-col w-72 glass-sidebar shadow-2xl">
+<!-- Sidebar -->
+<aside class="relative z-20 hidden lg:flex flex-col w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-colors duration-300">
     <div class="p-8">
-        <div class="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center mb-4 border border-white/30 shadow-lg">
-            <span class="text-2xl filter drop-shadow-md">🏫</span>
+        <div class="flex items-center justify-between mb-8">
+            <div class="w-12 h-12 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg border border-white/20">
+                <span class="text-2xl">🏫</span>
+            </div>
+            <!-- Theme Toggle -->
+            <button @click="toggleTheme()" 
+                    class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all border border-slate-200 dark:border-slate-700">
+                <template x-if="!darkMode">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                    </svg>
+                </template>
+                <template x-if="darkMode">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 9H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z" />
+                    </svg>
+                </template>
+            </button>
         </div>
-        <h1 class="text-xl font-black text-white tracking-tight leading-tight text-shadow-md">{{ school.name }}</h1>
-        <p class="text-[10px] text-white font-black uppercase tracking-[0.2em] mt-1 opacity-80 text-shadow-sm">{{ school.code }}</p>
+        <h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">{{ school.name }}</h1>
+        <p class="text-[10px] text-slate-500 dark:text-slate-400 font-black uppercase tracking-[0.2em] mt-1">{{ school.code }}</p>
     </div>
     
-    <nav class="flex-1 px-4 space-y-2 mt-4">
-        <a href="{% url 'portal:dashboard' %}" class="flex items-center px-4 py-3 {% if active == 'dashboard' %}bg-white/20 text-white border border-white/30 shadow-lg{% else %}text-white/70 hover:text-white hover:bg-white/10{% endif %} rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">📊</span> Dashboard
+    <nav class="flex-1 px-4 space-y-1.5 overflow-y-auto custom-scrollbar">
+        {% with nav_items='[{"name":"Dashboard","url":"portal:dashboard","icon":"📊","id":"dashboard"},{"name":"Students","url":"portal:student_list","icon":"🎓","id":"students"},{"name":"Teachers","url":"portal:teacher_list","icon":"👩‍🏫","id":"teachers"},{"name":"Structure","url":"portal:structure","icon":"🏛️","id":"structure"},{"name":"Assessments","url":"portal:assessment_settings","icon":"📝","id":"assessments"},{"name":"Marks Entry","url":"portal:marks_entry","icon":"📈","id":"marks"},{"name":"Reports","url":"portal:reports_home","icon":"📄","id":"reports"},{"name":"Library","url":"portal:library_dashboard","icon":"📚","id":"library"},{"name":"Finance","url":"portal:finance_dashboard","icon":"💰","id":"finance"}]' %}
+        {% for item in nav_items|safe|json_script:"nav-data" %}
+        {# This is a hack to iterate in Django templates without custom tags if needed, but we'll stick to manual if list is small #}
+        {% endfor %}
+        
+        <a href="{% url 'portal:dashboard' %}" class="flex items-center px-4 py-3.5 {% if active == 'dashboard' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-indigo-600 dark:hover:text-indigo-400{% endif %} rounded-2xl font-bold transition-all group">
+            <span class="mr-3 text-xl group-hover:scale-110 transition-transform">📊</span> Dashboard
         </a>
-        <a href="{% url 'portal:student_list' %}" class="flex items-center px-4 py-3 {% if active == 'students' %}bg-white/20 text-white border border-white/30 shadow-lg{% else %}text-white/70 hover:text-white hover:bg-white/10{% endif %} rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">🎓</span> Students
+        <a href="{% url 'portal:student_list' %}" class="flex items-center px-4 py-3.5 {% if active == 'students' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-indigo-600 dark:hover:text-indigo-400{% endif %} rounded-2xl font-bold transition-all group">
+            <span class="mr-3 text-xl group-hover:scale-110 transition-transform">🎓</span> Students
         </a>
-        <a href="{% url 'portal:teacher_list' %}" class="flex items-center px-4 py-3 {% if active == 'teachers' %}bg-white/20 text-white border border-white/30 shadow-lg{% else %}text-white/70 hover:text-white hover:bg-white/10{% endif %} rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">👩‍🏫</span> Teachers
+        <a href="{% url 'portal:teacher_list' %}" class="flex items-center px-4 py-3.5 {% if active == 'teachers' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-indigo-600 dark:hover:text-indigo-400{% endif %} rounded-2xl font-bold transition-all group">
+            <span class="mr-3 text-xl group-hover:scale-110 transition-transform">👩‍🏫</span> Teachers
         </a>
-        <a href="{% url 'portal:structure' %}" class="flex items-center px-4 py-3 {% if active == 'structure' %}bg-white/20 text-white border border-white/30 shadow-lg{% else %}text-white/70 hover:text-white hover:bg-white/10{% endif %} rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">🏛️</span> Structure
+        <a href="{% url 'portal:structure' %}" class="flex items-center px-4 py-3.5 {% if active == 'structure' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-indigo-600 dark:hover:text-indigo-400{% endif %} rounded-2xl font-bold transition-all group">
+            <span class="mr-3 text-xl group-hover:scale-110 transition-transform">🏛️</span> Structure
         </a>
-        <a href="{% url 'portal:assessment_settings' %}" class="flex items-center px-4 py-3 {% if active == 'assessments' %}bg-white/20 text-white border border-white/30 shadow-lg{% else %}text-white/70 hover:text-white hover:bg-white/10{% endif %} rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">📝</span> Assessments
+        <a href="{% url 'portal:assessment_settings' %}" class="flex items-center px-4 py-3.5 {% if active == 'assessments' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-indigo-600 dark:hover:text-indigo-400{% endif %} rounded-2xl font-bold transition-all group">
+            <span class="mr-3 text-xl group-hover:scale-110 transition-transform">📝</span> Assessments
         </a>
-        <a href="{% url 'portal:marks_entry' %}" class="flex items-center px-4 py-3 {% if active == 'marks' %}bg-white/20 text-white border border-white/30 shadow-lg{% else %}text-white/70 hover:text-white hover:bg-white/10{% endif %} rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">📈</span> Marks Entry
+        <a href="{% url 'portal:marks_entry' %}" class="flex items-center px-4 py-3.5 {% if active == 'marks' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-indigo-600 dark:hover:text-indigo-400{% endif %} rounded-2xl font-bold transition-all group">
+            <span class="mr-3 text-xl group-hover:scale-110 transition-transform">📈</span> Marks Entry
         </a>
-        <a href="{% url 'portal:reports_home' %}" class="flex items-center px-4 py-3 {% if active == 'reports' %}bg-white/20 text-white border border-white/30 shadow-lg{% else %}text-white/70 hover:text-white hover:bg-white/10{% endif %} rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">📄</span> Reports
+        <a href="{% url 'portal:reports_home' %}" class="flex items-center px-4 py-3.5 {% if active == 'reports' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-indigo-600 dark:hover:text-indigo-400{% endif %} rounded-2xl font-bold transition-all group">
+            <span class="mr-3 text-xl group-hover:scale-110 transition-transform">📄</span> Reports
         </a>
-        <a href="{% url 'portal:library_dashboard' %}" class="flex items-center px-4 py-3 {% if active == 'library' %}bg-white/20 text-white border border-white/30 shadow-lg{% else %}text-white/70 hover:text-white hover:bg-white/10{% endif %} rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">📚</span> Library
+        <a href="{% url 'portal:library_dashboard' %}" class="flex items-center px-4 py-3.5 {% if active == 'library' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-indigo-600 dark:hover:text-indigo-400{% endif %} rounded-2xl font-bold transition-all group">
+            <span class="mr-3 text-xl group-hover:scale-110 transition-transform">📚</span> Library
         </a>
-        <a href="{% url 'portal:finance_dashboard' %}" class="flex items-center px-4 py-3 {% if active == 'finance' %}bg-white/20 text-white border border-white/30 shadow-lg{% else %}text-white/70 hover:text-white hover:bg-white/10{% endif %} rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">💰</span> Finance
+        <a href="{% url 'portal:finance_dashboard' %}" class="flex items-center px-4 py-3.5 {% if active == 'finance' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-indigo-600 dark:hover:text-indigo-400{% endif %} rounded-2xl font-bold transition-all group">
+            <span class="mr-3 text-xl group-hover:scale-110 transition-transform">💰</span> Finance
         </a>
         {% if request.user.role == 'ADMIN' %}
-        <a href="{% url 'portal:admin_profile' %}" class="flex items-center px-4 py-3 {% if active == 'profile' %}bg-white/20 text-white border border-white/30 shadow-lg{% else %}text-white/70 hover:text-white hover:bg-white/10{% endif %} rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">🔐</span> Security
+        <a href="{% url 'portal:admin_profile' %}" class="flex items-center px-4 py-3.5 {% if active == 'profile' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 hover:text-indigo-600 dark:hover:text-indigo-400{% endif %} rounded-2xl font-bold transition-all group">
+            <span class="mr-3 text-xl group-hover:scale-110 transition-transform">🔐</span> Security
         </a>
         {% endif %}
-        <a href="{% url 'portal:logout' %}" class="flex items-center px-4 py-3 text-red-300/70 hover:text-red-300 hover:bg-red-500/10 rounded-2xl font-black transition-all group text-shadow-sm">
-            <span class="mr-3 text-lg group-hover:scale-110 transition-transform">🚪</span> Logout
-        </a>
+        
+        <div class="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800">
+            <a href="{% url 'portal:logout' %}" class="flex items-center px-4 py-3 text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-2xl font-bold transition-all group">
+                <span class="mr-3 text-xl group-hover:scale-110 transition-transform">🚪</span> Logout
+            </a>
+        </div>
     </nav>
 
-    <div class="p-6 border-t border-white/10">
-        <div class="p-4 bg-white/10 rounded-2xl border border-white/20 backdrop-blur-md shadow-lg">
-            <p class="text-[10px] text-white font-black uppercase tracking-widest mb-1 opacity-70">Academic Year</p>
-            <p class="text-white font-black text-shadow-sm">2026 Phase 1</p>
+    <div class="p-6">
+        <div class="p-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 font-black uppercase tracking-widest mb-1">Academic Year</p>
+            <p class="text-slate-900 dark:text-white font-bold">2026 Phase 1</p>
         </div>
     </div>
 </aside>

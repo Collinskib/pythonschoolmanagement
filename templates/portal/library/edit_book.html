@@ -8,46 +8,46 @@
 
     <div class="flex-1 flex flex-col h-screen overflow-hidden">
         <!-- Header -->
-        <header class="h-20 flex items-center px-8 bg-transparent border-b border-white/10 shrink-0">
-            <a href="{% url 'portal:book_list' %}" class="mr-4 text-white/60 hover:text-white transition-colors">
+        <header class="h-20 flex items-center px-8 bg-transparent border-b border-slate-200 dark:border-slate-800 shrink-0">
+            <a href="{% url 'portal:book_list' %}" class="mr-4 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
             </a>
-            <h1 class="text-2xl font-black text-white tracking-tight text-shadow-lg">Edit Book: {{ book.title }}</h1>
+            <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Edit Book: {{ book.title }}</h1>
         </header>
 
         <!-- Main Content -->
         <main class="flex-1 overflow-y-auto p-8 flex justify-center items-start custom-scrollbar">
-            <div class="w-full max-w-2xl glass-card p-10 rounded-[2.5rem] border border-white/30 shadow-2xl">
+            <div class="w-full max-w-2xl app-card p-10">
                 <form method="POST" class="space-y-6">
                     {% csrf_token %}
                     
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="space-y-2">
-                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Book Title</label>
+                            <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-2">Book Title</label>
                             <input type="text" name="title" required value="{{ book.title }}"
-                                   class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                                   class="app-input">
                         </div>
                         <div class="space-y-2">
-                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Author</label>
+                            <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-2">Author</label>
                             <input type="text" name="author" required value="{{ book.author }}"
-                                   class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                                   class="app-input">
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="space-y-2">
-                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">ISBN (Optional)</label>
+                            <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-2">ISBN (Optional)</label>
                             <input type="text" name="isbn" value="{{ book.isbn|default:'' }}"
-                                   class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                                   class="app-input">
                         </div>
                         <div class="space-y-2">
-                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Category</label>
-                            <select name="category" class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all text-slate-900">
-                                <option value="" class="text-slate-900">Select Category</option>
+                            <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-2">Category</label>
+                            <select name="category" class="app-input">
+                                <option value="" class="dark:bg-slate-900">Select Category</option>
                                 {% for cat in categories %}
-                                <option value="{{ cat.id }}" class="text-slate-900" {% if book.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                                <option value="{{ cat.id }}" class="dark:bg-slate-900" {% if book.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
                                 {% endfor %}
                             </select>
                         </div>
@@ -55,15 +55,15 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div class="space-y-2">
-                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Total Copies</label>
+                            <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-2">Total Copies</label>
                             <input type="number" name="total_copies" required min="1" value="{{ book.total_copies }}"
-                                   class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
-                            <p class="text-[10px] text-emerald-400 font-bold ml-2 italic">Available: {{ book.available_copies }}</p>
+                                   class="app-input">
+                            <p class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold ml-2 italic">Available: {{ book.available_copies }}</p>
                         </div>
                         <div class="space-y-2">
-                            <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Location / Shelf</label>
+                            <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-2">Location / Shelf</label>
                             <input type="text" name="location" value="{{ book.location|default:'' }}"
-                                   class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                                   class="app-input">
                         </div>
                     </div>
 

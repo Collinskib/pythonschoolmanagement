@@ -1,0 +1,111 @@
+{% extends 'portal/base.html' %}
+{% load socialaccount %}
+
+{% block title %}SmartSchool | Modern School Management for Kenya{% endblock %}
+
+{% block meta_description %}Transform your school's administration with SmartSchool. The ultimate JSS management tool for automated grading, financial tracking, and library management in Kenya.{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+
+<div class="relative min-h-screen pt-20">
+    <!-- Hero Section -->
+    <section class="px-6 py-20 md:py-32 flex flex-col items-center text-center max-w-6xl mx-auto">
+        <div class="animate-slideIn">
+            <span class="px-4 py-2 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 text-indigo-600 dark:text-indigo-300 rounded-full text-[10px] font-black uppercase tracking-[0.2em] mb-6 inline-block shadow-sm">
+                Kazi Bila Stress: The Future of School Management
+            </span>
+            <h1 class="text-5xl md:text-7xl font-black text-slate-900 dark:text-white leading-tight mb-8">
+                Empowering Kenyan Schools with <span class="bg-gradient-to-tr from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">Smart Intelligence.</span>
+            </h1>
+            <p class="text-lg md:text-xl text-slate-600 dark:text-slate-400 mb-12 max-w-3xl mx-auto leading-relaxed font-medium">
+                From automated CBA grading to robust financial tracking, SmartSchool is the all-in-one digital partner designed specifically for the unique needs of Kenyan educators and administrators.
+            </p>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
+                <a href="{% url 'portal:login' %}" class="w-full sm:w-auto px-10 py-5 bg-indigo-600 text-white rounded-2xl font-black text-lg shadow-xl hover:bg-indigo-700 active:scale-95 transition-all">
+                    Register Your School Now
+                </a>
+                <a href="{% url 'portal:about' %}" class="w-full sm:w-auto px-10 py-5 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-2xl font-black text-lg transition-all border border-slate-200 dark:border-slate-800 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800">
+                    Learn How It Works
+                </a>
+            </div>
+        </div>
+        
+        <!-- Dashboard Preview Overlay -->
+        <div class="mt-20 w-full app-card rounded-[3rem] p-4 shadow-2xl overflow-hidden">
+            <div class="bg-slate-900 rounded-[2.5rem] p-8 aspect-[16/9] flex items-center justify-center relative">
+                 <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/10 to-purple-500/10"></div>
+                 <div class="text-center relative z-10">
+                     <span class="text-6xl mb-4 block">📊</span>
+                     <p class="text-white/40 font-black uppercase tracking-widest text-xs">Modern Dashboard Preview</p>
+                 </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="px-6 py-24 bg-slate-50 dark:bg-slate-900/50 border-y border-slate-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto">
+            <div class="text-center mb-20">
+                <h2 class="text-4xl font-black text-slate-900 dark:text-white mb-4">Built for Every Department</h2>
+                <p class="text-slate-500 dark:text-slate-400 max-w-2xl mx-auto">One platform to sync your entire school. No more spreadsheets, no more lost files.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <!-- Academic Excellence -->
+                <div class="app-card p-10 rounded-[2.5rem] hover:border-indigo-500/30 transition-all group">
+                    <div class="w-16 h-16 bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform shadow-sm border border-indigo-100 dark:border-indigo-500/20">
+                        <span class="text-3xl">🎓</span>
+                    </div>
+                    <h3 class="text-2xl font-black text-slate-900 dark:text-white mb-4">Academic Excellence</h3>
+                    <p class="text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Automated CBA and 8-4-4 grading. Generate professional broadsheets and report cards in seconds instead of days.</p>
+                    <ul class="space-y-3">
+                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Mass Mark Entry</li>
+                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Performance Analytics</li>
+                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Automated Rankings</li>
+                    </ul>
+                </div>
+
+                <!-- Financial Transparency -->
+                <div class="app-card p-10 rounded-[2.5rem] hover:border-emerald-500/30 transition-all group">
+                    <div class="w-16 h-16 bg-emerald-50 dark:bg-emerald-900/20 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform shadow-sm border border-emerald-100 dark:border-emerald-500/20">
+                        <span class="text-3xl">💰</span>
+                    </div>
+                    <h3 class="text-2xl font-black text-slate-900 dark:text-white mb-4">Financial Clarity</h3>
+                    <p class="text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Complete fee management. From bulk assignment to payment tracking via M-Pesa, Cash, or Bank.</p>
+                    <ul class="space-y-3">
+                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Arrears Tracking</li>
+                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Bulk Fee Assignment</li>
+                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Transaction Receipts</li>
+                    </ul>
+                </div>
+
+                <!-- Library Intelligence -->
+                <div class="app-card p-10 rounded-[2.5rem] hover:border-purple-500/30 transition-all group">
+                    <div class="w-16 h-16 bg-purple-50 dark:bg-purple-900/20 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform shadow-sm border border-purple-100 dark:border-purple-500/20">
+                        <span class="text-3xl">📚</span>
+                    </div>
+                    <h3 class="text-2xl font-black text-slate-900 dark:text-white mb-4">Resource Tracking</h3>
+                    <p class="text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Modernize your school library. Track book issues, returns, and overdue notices with a clean digital interface.</p>
+                    <ul class="space-y-3">
+                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Digital Catalog</li>
+                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Issue/Return Log</li>
+                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Overdue Monitoring</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Social Proof / CTA -->
+    <section class="px-6 py-32 flex flex-col items-center text-center max-w-4xl mx-auto">
+        <h2 class="text-4xl font-black text-slate-900 dark:text-white mb-8">Ready to bring your school into the future?</h2>
+        <p class="text-lg text-slate-600 dark:text-slate-400 mb-12">Join hundreds of Kenyan schools who have ditched the paperwork for SmartSchool's digital excellence.</p>
+        <a href="{% provider_login_url 'google' %}" class="flex items-center justify-center px-12 py-5 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-2xl font-black text-lg shadow-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all active:scale-95 group">
+             <img src="https://www.svgrepo.com/show/355037/google.svg" class="h-6 w-6 mr-4 group-hover:rotate-12 transition-transform" alt="Google">
+             Register via Google Account
+        </a>
+        <p class="mt-6 text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-600">Free for schools up to 500 scholars</p>
+    </section>
+</div>
+{% endblock %}

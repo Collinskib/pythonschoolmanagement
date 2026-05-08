@@ -6,7 +6,7 @@ from allauth.socialaccount.models import SocialApp
 
 class SafeSocialAccountAdapter(DefaultSocialAccountAdapter):
 
-    def get_app(self, request, provider, client_id=None, config=None):
+    def get_app(self, request, provider, client_id=None):
         try:
             from django.contrib.sites.models import Site
             site = Site.objects.get_current(request)
@@ -24,7 +24,7 @@ class SafeSocialAccountAdapter(DefaultSocialAccountAdapter):
         app = qs.first()
         if app:
             return app
-        return super().get_app(request, provider, client_id=client_id, config=config)
+        return super().get_app(request, provider, client_id=client_id)
 
     def pre_social_login(self, request, sociallogin):
         """

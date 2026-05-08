@@ -25,6 +25,19 @@
     <title>{% block title %}SmartSchool | Management System{% endblock %}</title>
     
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        outfit: ['Outfit', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@800;900&display=swap" rel="stylesheet">
     
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -32,79 +45,45 @@
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 
     <style>
+        [x-cloak] { display: none !important; }
+        
         body { 
             font-family: 'Inter', sans-serif; 
-            background: #0f172a;
-            overflow-x: hidden;
+            transition: background-color 0.3s ease, color 0.3s ease;
         }
         h1, h2, h3, .font-black { font-family: 'Outfit', sans-serif; }
 
-        /* Background with Balanced Overlay */
+        /* Modern Card System */
+        .app-card {
+            @apply bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] shadow-sm transition-all duration-300;
+        }
+        .app-card:hover {
+            @apply shadow-md transform -translate-y-1;
+        }
+
+        /* Input System */
+        .app-input {
+            @apply w-full px-5 py-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all dark:text-white placeholder-slate-400 dark:placeholder-slate-500;
+        }
+
+        /* Background Pattern */
+        .app-bg-pattern {
+            @apply fixed inset-0 -z-10 opacity-[0.03] dark:opacity-[0.05] pointer-events-none;
+            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%234f46e5' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+
         .mesh-gradient {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: -1;
-            background: linear-gradient(rgba(15, 23, 42, 0.6), rgba(15, 23, 42, 0.6)), url('/static/bg/classroom.jpg');
-            background-size: cover;
-            background-position: center;
-            background-attachment: fixed;
+            @apply fixed inset-0 -z-20 bg-slate-50 dark:bg-slate-950 transition-colors duration-500;
         }
-
-        /* VIBRANT MULTI-COLOR GLASS SYSTEM */
-        .glass-card {
-            background: rgba(255, 255, 255, 0.15);
-            backdrop-filter: blur(16px) saturate(200%);
-            -webkit-backdrop-filter: blur(16px) saturate(200%);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
-        }
-
-        .glass-indigo { background: rgba(99, 102, 241, 0.25); border: 1px solid rgba(165, 180, 252, 0.4); }
-        .glass-emerald { background: rgba(16, 185, 129, 0.25); border: 1px solid rgba(110, 231, 183, 0.4); }
-        .glass-amber { background: rgba(245, 158, 11, 0.25); border: 1px solid rgba(253, 230, 138, 0.4); }
-        .glass-rose { background: rgba(244, 63, 94, 0.25); border: 1px solid rgba(fda4af, 0.4); }
-        .glass-purple { background: rgba(168, 85, 247, 0.25); border: 1px solid rgba(216, 180, 254, 0.4); }
-        .glass-sidebar { background: linear-gradient(135deg, rgba(79, 70, 229, 0.3), rgba(168, 85, 247, 0.3)); border-right: 1px solid rgba(255, 255, 255, 0.15); }
-        
-        .glass-input {
-            background: rgba(255, 255, 255, 0.1) !important;
-            backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.2) !important;
-            color: white !important;
-            transition: all 0.3s ease;
-        }
-        .glass-input::placeholder { color: rgba(255, 255, 255, 0.6); }
-        .glass-input:focus {
-            background: rgba(255, 255, 255, 0.2) !important;
-            border-color: white !important;
-            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
-        }
-
-        /* Typography Shadowing for Color backgrounds */
-        .text-shadow-sm { text-shadow: 0 1px 2px rgba(0,0,0,0.4); }
-        .text-shadow-md { text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
-        .text-shadow-lg { text-shadow: 0 4px 8px rgba(0,0,0,0.7); }
-
-        h1, h2, h3, h4, .font-black { color: #ffffff; text-shadow: 0 2px 4px rgba(0,0,0,0.4); }
-        p { color: #f1f5f9; text-shadow: 0 1px 2px rgba(0,0,0,0.3); }
-        .text-indigo-300 { color: #a5b4fc !important; } /* Brighten for visibility */
-        .text-slate-400 { color: #cbd5e1 !important; } /* Brighten muted text */
         
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { 
-            background: rgba(255, 255, 255, 0.1); 
-            border-radius: 10px; 
+            @apply bg-slate-200 dark:bg-slate-800 rounded-full;
         }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
-
-        /* Smooth page transitions */
-        .htmx-indicator { opacity: 0; transition: opacity 200ms ease-in; }
-        .htmx-request .htmx-indicator { opacity: 1; }
-        .htmx-request.htmx-indicator { opacity: 1; }
+        ::-webkit-scrollbar-thumb:hover { 
+            @apply bg-slate-300 dark:bg-slate-700;
+        }
 
         @keyframes slideIn {
             from { transform: translateX(100%); opacity: 0; }
@@ -114,8 +93,20 @@
     </style>
     {% block extra_css %}{% endblock %}
 </head>
-<body class="h-full text-slate-200">
+<body class="h-full text-slate-900 dark:text-slate-100"
+      x-data="{ 
+          darkMode: localStorage.getItem('darkMode') === 'true',
+          toggleTheme() {
+              this.darkMode = !this.darkMode;
+              localStorage.setItem('darkMode', this.darkMode);
+              if (this.darkMode) document.documentElement.classList.add('dark');
+              else document.documentElement.classList.remove('dark');
+          }
+      }"
+      x-init="if (darkMode) document.documentElement.classList.add('dark')"
+      :class="{ 'dark': darkMode }">
     <div class="mesh-gradient"></div>
+    <div class="app-bg-pattern"></div>
     
     {% if messages %}
     <div id="toast-container" class="fixed top-5 right-5 z-[200] space-y-2">

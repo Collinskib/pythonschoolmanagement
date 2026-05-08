@@ -14,18 +14,18 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
             </a>
-            <h1 class="text-2xl font-black text-white tracking-tight text-shadow-lg">Issue Book</h1>
+            <h1 class="text-2xl font-black text-white tracking-tight ">Issue Book</h1>
         </header>
 
         <!-- Main Content -->
         <main class="flex-1 overflow-y-auto p-8 flex justify-center items-start custom-scrollbar">
-            <div class="w-full max-w-2xl glass-card p-10 rounded-[2.5rem] border border-white/30 shadow-2xl" x-data="{ borrowerType: 'student' }">
+            <div class="w-full max-w-2xl app-card p-10 rounded-[2.5rem] border border-white/30 shadow-2xl" x-data="{ borrowerType: 'student' }">
                 <form method="POST" class="space-y-6">
                     {% csrf_token %}
                     
                     <div class="space-y-2">
                         <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Select Book</label>
-                        <select name="book" required class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all text-slate-900">
+                        <select name="book" required class="w-full px-6 py-4 app-input rounded-2xl outline-none transition-all text-slate-900">
                             <option value="" class="text-slate-900">-- Choose an available book --</option>
                             {% for book in books %}
                             <option value="{{ book.id }}" class="text-slate-900">{{ book.title }} ({{ book.available_copies }} available)</option>
@@ -62,7 +62,7 @@
                                         hx-trigger="change" 
                                         hx-target="#student-select" 
                                         hx-include="[name='stream_filter']"
-                                        class="w-full px-4 py-3 glass-input rounded-xl outline-none transition-all text-slate-900">
+                                        class="w-full px-4 py-3 app-input rounded-xl outline-none transition-all text-slate-900">
                                     <option value="" class="text-slate-900">All Grades</option>
                                     {% for grade in grades %}
                                     <option value="{{ grade.id }}" class="text-slate-900">{{ grade.name }}</option>
@@ -76,7 +76,7 @@
                                         hx-trigger="change" 
                                         hx-target="#student-select" 
                                         hx-include="[name='grade_filter']"
-                                        class="w-full px-4 py-3 glass-input rounded-xl outline-none transition-all text-slate-900">
+                                        class="w-full px-4 py-3 app-input rounded-xl outline-none transition-all text-slate-900">
                                     <option value="" class="text-slate-900">All Streams</option>
                                     {% for stream in streams %}
                                     <option value="{{ stream.id }}" class="text-slate-900" data-grade="{{ stream.grade_id }}">{{ stream.grade.name }} - {{ stream.name }}</option>
@@ -90,7 +90,7 @@
                             <select name="borrower_id" id="student-select" 
                                     :required="borrowerType === 'student'" 
                                     :disabled="borrowerType !== 'student'"
-                                    class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all text-slate-900 disabled:opacity-50">
+                                    class="w-full px-6 py-4 app-input rounded-2xl outline-none transition-all text-slate-900 disabled:opacity-50">
                                 <option value="" class="text-slate-900">-- Choose Student --</option>
                                 {% for student in students %}
                                 <option value="{{ student.id }}" class="text-slate-900">{{ student.first_name }} {{ student.last_name }} ({{ student.admission_number }})</option>
@@ -104,7 +104,7 @@
                         <select name="borrower_id" 
                                 :required="borrowerType === 'teacher'" 
                                 :disabled="borrowerType !== 'teacher'"
-                                class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all text-slate-900 disabled:opacity-50">
+                                class="w-full px-6 py-4 app-input rounded-2xl outline-none transition-all text-slate-900 disabled:opacity-50">
                             <option value="" class="text-slate-900">-- Choose Teacher --</option>
                             {% for teacher in teachers %}
                             <option value="{{ teacher.id }}" class="text-slate-900">{{ teacher.user.get_full_name }}</option>
@@ -115,7 +115,7 @@
                     <div class="space-y-2">
                         <label class="text-[10px] font-black uppercase tracking-widest text-white/60 ml-2">Due Date</label>
                         <input type="date" name="due_date" required
-                               class="w-full px-6 py-4 glass-input rounded-2xl outline-none transition-all">
+                               class="w-full px-6 py-4 app-input rounded-2xl outline-none transition-all">
                     </div>
 
                     <div class="pt-6">

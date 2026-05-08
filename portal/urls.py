@@ -6,8 +6,9 @@ from . import views
 app_name = 'portal'
 
 urlpatterns = [
-    # Root redirect
-    path('', RedirectView.as_view(pattern_name='portal:login', permanent=False)),
+    # Public Pages
+    path('', views.landing_page, name='landing'),
+    path('about/', views.about_page, name='about'),
 
     # Auth & Setup
     path('login/', views.CustomLoginView.as_view(), name='login'),

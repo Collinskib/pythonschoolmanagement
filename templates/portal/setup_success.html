@@ -1,7 +1,7 @@
 {% extends "portal/base.html" %}
 
 {% block content %}
-<div class="relative min-h-screen w-full flex items-center justify-center p-6 overflow-hidden" x-data="{ 
+<div class="relative min-h-screen w-full flex items-center justify-center p-6" x-data="{ 
     copiedUser: false, 
     copiedPass: false,
     downloaded: false,
@@ -16,82 +16,77 @@
         downloaded = true;
     }, 1500);
 ">
-    <div class="absolute inset-0 z-0">
-        <img src="/static/bg/classroom.jpg" class="w-full h-full object-cover brightness-[0.3]" />
-        <div class="absolute inset-0 bg-gradient-to-br from-blue-900/40 via-transparent to-black/60"></div>
-    </div>
-
-    <div class="relative z-10 w-full max-w-md backdrop-blur-2xl bg-white/10 border border-white/20 rounded-3xl shadow-2xl p-8 text-center">
+    <div class="relative z-10 w-full max-w-md app-card p-8 text-center">
         <!-- Success Animation -->
         <div class="mb-6">
-            <div class="inline-flex items-center justify-center w-20 h-20 bg-emerald-500/20 rounded-full mb-4 border border-emerald-500/30 animate-pulse">
+            <div class="inline-flex items-center justify-center w-20 h-20 bg-emerald-50 dark:bg-emerald-900/40 rounded-full mb-4 border border-emerald-200 dark:border-emerald-800 animate-pulse">
                 <span class="text-4xl">🛡️</span>
             </div>
-            <h2 class="text-3xl font-black text-white tracking-tight">Setup Complete!</h2>
-            <p class="text-blue-200/70 text-sm mt-2">Environment for <span class="text-white font-bold">{{ school_name }}</span> is live.</p>
+            <h2 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Setup Complete!</h2>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-2">Environment for <span class="text-indigo-600 dark:text-indigo-400 font-bold">{{ school_name }}</span> is live.</p>
         </div>
 
         <!-- PDF Download Notification -->
         <div x-show="downloaded" x-transition 
-            class="mb-6 p-3 bg-emerald-500/20 border border-emerald-500/30 rounded-xl flex items-center gap-3 text-left">
+            class="mb-6 p-4 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/50 rounded-2xl flex items-center gap-3 text-left">
             <span class="text-2xl">📄</span>
             <div>
-                <p class="text-xs font-bold text-emerald-300 uppercase">Credentials Downloaded</p>
-                <p class="text-[10px] text-emerald-100/70">A PDF with your login details has been saved to your device.</p>
+                <p class="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase">Credentials Downloaded</p>
+                <p class="text-[10px] text-emerald-600/70 dark:text-emerald-400/60">A PDF with your login details has been saved to your device.</p>
             </div>
         </div>
 
         <!-- Credential Cards -->
-        <div class="bg-black/40 rounded-2xl p-6 border border-white/10 mb-8 space-y-5 shadow-inner">
+        <div class="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 mb-8 space-y-5 shadow-inner">
             <div class="relative group">
-                <label class="block text-[10px] uppercase tracking-[0.2em] text-blue-400 font-black mb-1 text-left">Admin Username</label>
-                <div class="flex items-center justify-between bg-white/5 rounded-lg px-4 py-3 border border-white/5">
-                    <span class="text-lg text-white font-mono tracking-tight">{{ username }}</span>
-                    <button @click="copyToClipboard('{{ username }}', 'user')" class="text-white/40 hover:text-blue-400 transition-colors">
+                <label class="block text-[10px] uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400 font-black mb-1 text-left">Admin Username</label>
+                <div class="flex items-center justify-between bg-white dark:bg-slate-800 rounded-lg px-4 py-3 border border-slate-200 dark:border-slate-700 shadow-sm">
+                    <span class="text-lg text-slate-900 dark:text-white font-mono tracking-tight">{{ username }}</span>
+                    <button @click="copyToClipboard('{{ username }}', 'user')" class="text-slate-400 hover:text-indigo-600 transition-colors">
                         <span x-show="!copiedUser"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg></span>
-                        <span x-show="copiedUser" class="text-[10px] font-bold text-emerald-400">COPIED!</span>
+                        <span x-show="copiedUser" class="text-[10px] font-bold text-emerald-500">COPIED!</span>
                     </button>
                 </div>
             </div>
 
             <div class="relative">
-                <label class="block text-[10px] uppercase tracking-[0.2em] text-blue-400 font-black mb-1 text-left">Temporary Password</label>
-                <div class="flex items-center justify-between bg-white/5 rounded-lg px-4 py-3 border border-white/5">
-                    <span class="text-lg text-yellow-400 font-mono tracking-tight">{{ password }}</span>
-                    <button @click="copyToClipboard('{{ password }}', 'pass')" class="text-white/40 hover:text-yellow-400 transition-colors">
+                <label class="block text-[10px] uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400 font-black mb-1 text-left">Temporary Password</label>
+                <div class="flex items-center justify-between bg-white dark:bg-slate-800 rounded-lg px-4 py-3 border border-slate-200 dark:border-slate-700 shadow-sm">
+                    <span class="text-lg text-amber-600 dark:text-amber-400 font-mono tracking-tight">{{ password }}</span>
+                    <button @click="copyToClipboard('{{ password }}', 'pass')" class="text-slate-400 hover:text-amber-600 transition-colors">
                         <span x-show="!copiedPass"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg></span>
-                        <span x-show="copiedPass" class="text-[10px] font-bold text-emerald-400">COPIED!</span>
+                        <span x-show="copiedPass" class="text-[10px] font-bold text-emerald-500">COPIED!</span>
                     </button>
                 </div>
             </div>
-            
-            <div class="pt-2 border-t border-white/5">
-                <p class="text-[10px] text-white/40 uppercase tracking-widest">School Code: <span class="text-white font-bold">{{ school_code }}</span></p>
+
+            <div class="pt-2 border-t border-slate-200 dark:border-slate-700">
+                <p class="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-widest">School Code: <span class="text-slate-900 dark:text-white font-bold">{{ school_code }}</span></p>
             </div>
         </div>
 
         <!-- Login Form -->
         <form method="POST" action="{% url 'portal:complete_setup' %}">
             {% csrf_token %}
-            
+
             <div class="space-y-4">
                 <button type="submit" 
-                    class="group relative w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-2xl hover:shadow-blue-500/40 active:scale-95 flex items-center justify-center gap-3">
+                    class="group relative w-full py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-200 dark:shadow-none active:scale-95 flex items-center justify-center gap-3">
                     Enter Your Dashboard
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
                     </svg>
                 </button>
-                <p class="text-[11px] text-blue-200/50 leading-relaxed">
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                     Click "Enter Dashboard" to be logged in automatically.<br>
                     You will need your <strong>School Code</strong> and <strong>Username</strong> for future logins.
                 </p>
             </div>
         </form>
-        
+
         <div class="mt-8">
             <a href="{% url 'portal:download_credentials' %}?u={{ username|urlencode }}&p={{ password|urlencode }}&s={{ school_name|urlencode }}&c={{ school_code|urlencode }}" 
-               class="text-[10px] text-white/30 hover:text-white underline decoration-dotted transition-colors">
+               class="text-[10px] text-slate-400 dark:text-slate-500 hover:text-indigo-600 transition-colors underline decoration-dotted">
                 Didn't download? Click here to get the PDF manually
             </a>
         </div>

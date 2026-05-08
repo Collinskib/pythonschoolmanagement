@@ -5,79 +5,73 @@
 {% endblock %}
 
 {% block content %}
-<div class="relative min-h-screen w-full flex items-center justify-center p-6 overflow-hidden">
-    <!-- Background -->
-    <div class="fixed inset-0 z-0">
-        <img src="/static/bg/classroom.jpg" class="w-full h-full object-cover brightness-[0.2]" />
-        <div class="absolute inset-0 bg-gradient-to-br from-blue-900/20 via-transparent to-black/60"></div>
-    </div>
-
-    <div class="relative z-10 w-full max-w-xl backdrop-blur-2xl bg-white/10 border border-white/20 rounded-3xl shadow-2xl p-8 md:p-10">
+<div class="min-h-screen w-full flex items-center justify-center p-6">
+    <div class="w-full max-w-xl app-card rounded-3xl shadow-2xl p-8 md:p-10">
         <div class="mb-10 text-center">
-            <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-500/20 rounded-2xl mb-4 border border-blue-400/30">
-                <span class="text-3xl text-white">👨‍🏫</span>
+            <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-100 dark:bg-blue-500/20 rounded-2xl mb-4 border border-blue-200 dark:border-blue-400/30">
+                <span class="text-3xl">👨‍🏫</span>
             </div>
-            <h1 class="text-3xl font-black text-white tracking-tight text-shadow-md">Staff Registration</h1>
-            <p class="text-blue-200/60 text-sm mt-2 text-shadow-sm">Create credentials for a new educator at <br><span class="text-white font-bold">{{ request.user.school.name }}</span></p>
+            <h1 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Staff Registration</h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-2">Create credentials for a new educator at <br><span class="text-slate-900 dark:text-white font-bold">{{ request.user.school.name }}</span></p>
         </div>
 
         {% if created %}
         <!-- Success Card (Target for Image Download) -->
-        <div id="credentialCard" class="bg-indigo-950/40 border border-white/20 p-8 rounded-[2.5rem] shadow-2xl mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700 relative overflow-hidden">
-            <div class="absolute top-0 right-0 p-6 opacity-10">
+        <div id="credentialCard" class="bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-white/20 p-8 rounded-[2.5rem] shadow-2xl mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700 relative overflow-hidden">
+            <div class="absolute top-0 right-0 p-6 opacity-5 dark:opacity-10">
                 <span class="text-8xl">🔐</span>
             </div>
 
             <div class="flex items-center space-x-4 mb-8 relative z-10">
                 <div class="w-12 h-12 bg-emerald-500 rounded-2xl flex items-center justify-center text-2xl shadow-lg">✅</div>
                 <div>
-                    <h4 class="text-xl font-black text-white">Registration Success</h4>
-                    <p class="text-indigo-300 text-xs font-bold uppercase tracking-widest">{{ school_name }}</p>
+                    <h4 class="text-xl font-black text-slate-900 dark:text-white">Registration Success</h4>
+                    <p class="text-indigo-600 dark:text-indigo-300 text-xs font-bold uppercase tracking-widest">{{ school_name }}</p>
                 </div>
             </div>
 
             <div class="space-y-6 relative z-10">
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <span class="text-[9px] text-white/40 uppercase tracking-widest font-black block mb-1">Staff Member</span>
-                        <p class="text-white font-black text-shadow-sm">{{ name }}</p>
+                        <span class="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-black block mb-1">Staff Member</span>
+                        <p class="text-slate-900 dark:text-white font-black">{{ name }}</p>
                     </div>
                     <div>
-                        <span class="text-[9px] text-white/40 uppercase tracking-widest font-black block mb-1">System Role</span>
-                        <p class="text-indigo-200 font-black text-shadow-sm">{{ role }}</p>
+                        <span class="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-black block mb-1">System Role</span>
+                        <p class="text-indigo-600 dark:text-indigo-200 font-black">{{ role }}</p>
                     </div>
                 </div>
 
-                <div class="bg-black/40 p-5 rounded-2xl border border-white/10 relative group">
-                    <span class="text-[10px] text-indigo-300 font-black uppercase tracking-widest block mb-1">Username</span>
+                <div class="bg-slate-100 dark:bg-black/40 p-5 rounded-2xl border border-slate-200 dark:border-white/10 relative group">
+                    <span class="text-[10px] text-indigo-600 dark:text-indigo-300 font-black uppercase tracking-widest block mb-1">Username</span>
                     <div class="flex items-center justify-between">
-                        <span id="u-text" class="text-lg font-mono font-black text-white tracking-tight">{{ username }}</span>
-                        <button onclick="copyText('u-text')" class="text-[10px] bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90">Copy</button>
+                        <span id="u-text" class="text-lg font-mono font-black text-slate-900 dark:text-white tracking-tight">{{ username }}</span>
+                        <button onclick="copyText('u-text')" class="text-[10px] bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-white px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90">Copy</button>
                     </div>
                 </div>
 
-                <div class="bg-black/40 p-5 rounded-2xl border border-white/10 relative group">
-                    <span class="text-[10px] text-amber-300 font-black uppercase tracking-widest block mb-1">Temporary Password</span>
+                <div class="bg-slate-100 dark:bg-black/40 p-5 rounded-2xl border border-slate-200 dark:border-white/10 relative group">
+                    <span class="text-[10px] text-amber-600 dark:text-amber-300 font-black uppercase tracking-widest block mb-1">Temporary Password</span>
                     <div class="flex items-center justify-between">
-                        <span id="p-text" class="text-lg font-mono font-black text-white tracking-tight">{{ password }}</span>
-                        <button onclick="copyText('p-text')" class="text-[10px] bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90">Copy</button>
+                        <span id="p-text" class="text-lg font-mono font-black text-slate-900 dark:text-white tracking-tight">{{ password }}</span>
+                        <button onclick="copyText('p-text')" class="text-[10px] bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-white px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90">Copy</button>
                     </div>
                 </div>
                 
-                <div class="pt-4 border-t border-white/10 text-center">
-                    <p class="text-[9px] text-white/40 uppercase tracking-[0.2em] font-black">Official System Access Key</p>
+                <div class="pt-4 border-t border-slate-200 dark:border-white/10 text-center">
+                    <p class="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-[0.2em] font-black">Official System Access Key</p>
                 </div>
             </div>
         </div>
 
         <div class="flex flex-col gap-4">
-            <button id="downloadBtn" class="flex items-center justify-center w-full py-5 bg-white text-indigo-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-indigo-50 transition-all shadow-xl active:scale-95 gap-3">
+            <button id="downloadBtn" class="flex items-center justify-center w-full py-5 bg-slate-900 dark:bg-white text-white dark:text-indigo-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:opacity-90 transition-all shadow-xl active:scale-95 gap-3">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" />
                 </svg>
                 Download Credentials
             </button>
-            <a href="{% url 'portal:teacher_list' %}" class="flex items-center justify-center w-full py-4 glass-card hover:bg-white/10 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all">
+            <a href="{% url 'portal:teacher_list' %}" class="flex items-center justify-center w-full py-4 app-card hover:bg-slate-50 dark:hover:bg-white/10 text-slate-600 dark:text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all">
                 View Teacher Registry
             </a>
         </div>
@@ -87,36 +81,36 @@
             
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="space-y-2">
-                    <label class="text-[10px] uppercase tracking-widest text-indigo-300 font-black ml-1">Legal First Name</label>
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 dark:text-indigo-300 font-black ml-1">Legal First Name</label>
                     <input type="text" name="first_name" id="firstName" required 
                         placeholder="e.g., John"
-                        class="w-full px-5 py-4 bg-black/40 border border-white/10 rounded-2xl text-white placeholder-white/20 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-bold">
+                        class="w-full px-5 py-4 app-input rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/20 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-bold">
                 </div>
                 <div class="space-y-2">
-                    <label class="text-[10px] uppercase tracking-widest text-indigo-300 font-black ml-1">Legal Last Name</label>
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 dark:text-indigo-300 font-black ml-1">Legal Last Name</label>
                     <input type="text" name="last_name" id="lastName" required 
                         placeholder="e.g., Doe"
-                        class="w-full px-5 py-4 bg-black/40 border border-white/10 rounded-2xl text-white placeholder-white/20 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-bold">
+                        class="w-full px-5 py-4 app-input rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/20 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-bold">
                 </div>
             </div>
 
             <div class="space-y-2">
-                <label class="text-[10px] uppercase tracking-widest text-indigo-300 font-black ml-1">System Role</label>
+                <label class="text-[10px] uppercase tracking-widest text-indigo-600 dark:text-indigo-300 font-black ml-1">System Role</label>
                 <div class="relative">
-                    <select name="role" required class="w-full px-5 py-4 bg-black/40 border border-white/10 rounded-2xl text-white appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-bold cursor-pointer">
+                    <select name="role" required class="w-full px-5 py-4 app-input rounded-2xl text-slate-900 dark:text-white appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-bold cursor-pointer">
                         {% for val, label in roles %}
-                        <option value="{{ val }}" {% if val == 'TEACHER' %}selected{% endif %} class="bg-indigo-900">{{ label }}</option>
+                        <option value="{{ val }}" {% if val == 'TEACHER' %}selected{% endif %} class="bg-white dark:bg-indigo-900">{{ label }}</option>
                         {% endfor %}
                     </select>
-                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-400">
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-500">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
                     </div>
                 </div>
             </div>
 
             <!-- Real-time Preview -->
-            <div class="bg-indigo-500/10 border border-indigo-400/20 rounded-2xl p-6 space-y-4">
-                <div class="flex items-center gap-3 text-indigo-300 mb-1">
+            <div class="bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-400/20 rounded-2xl p-6 space-y-4">
+                <div class="flex items-center gap-3 text-indigo-600 dark:text-indigo-300 mb-1">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
                     </svg>
@@ -125,17 +119,17 @@
                 
                 <div class="space-y-3">
                     <div>
-                        <span class="text-[9px] text-white/40 uppercase tracking-widest font-black block mb-1">Username</span>
-                        <div class="flex items-center justify-between bg-black/30 px-4 py-3 rounded-xl border border-white/5">
-                            <span id="previewUsername" class="text-white font-mono text-sm">...waiting for names</span>
-                            <button type="button" id="copyUsername" class="text-[9px] bg-white/5 hover:bg-white/10 text-white px-3 py-1 rounded-lg font-black uppercase transition-all hidden">Copy</button>
+                        <span class="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-black block mb-1">Username</span>
+                        <div class="flex items-center justify-between bg-white dark:bg-black/30 px-4 py-3 rounded-xl border border-slate-200 dark:border-white/5">
+                            <span id="previewUsername" class="text-slate-700 dark:text-white font-mono text-sm">...waiting for names</span>
+                            <button type="button" id="copyUsername" class="text-[9px] bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-white px-3 py-1 rounded-lg font-black uppercase transition-all hidden">Copy</button>
                         </div>
                     </div>
                     <div>
-                        <span class="text-[9px] text-white/40 uppercase tracking-widest font-black block mb-1">Temporary Password</span>
-                        <div class="flex items-center justify-between bg-black/30 px-4 py-3 rounded-xl border border-white/5">
-                            <span id="previewPassword" class="text-white font-mono text-sm">{{ default_password }}</span>
-                            <button type="button" onclick="copyText('previewPassword')" class="text-[9px] bg-white/5 hover:bg-white/10 text-white px-3 py-1 rounded-lg font-black uppercase transition-all">Copy</button>
+                        <span class="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-black block mb-1">Temporary Password</span>
+                        <div class="flex items-center justify-between bg-white dark:bg-black/30 px-4 py-3 rounded-xl border border-slate-200 dark:border-white/5">
+                            <span id="previewPassword" class="text-slate-700 dark:text-white font-mono text-sm">{{ default_password }}</span>
+                            <button type="button" onclick="copyText('previewPassword')" class="text-[9px] bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-white px-3 py-1 rounded-lg font-black uppercase transition-all">Copy</button>
                         </div>
                     </div>
                 </div>
@@ -143,7 +137,7 @@
 
             <div class="flex flex-col sm:flex-row items-center gap-4 pt-4">
                 <a href="{% url 'portal:teacher_list' %}" 
-                    class="w-full sm:w-1/3 py-4 text-center text-white/40 hover:text-white text-[10px] font-black uppercase tracking-widest transition-colors">
+                    class="w-full sm:w-1/3 py-4 text-center text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-white text-[10px] font-black uppercase tracking-widest transition-colors">
                     Cancel
                 </a>
                 <button type="submit" 
@@ -155,8 +149,8 @@
         {% endif %}
 
         <!-- Navigation -->
-        <div class="mt-12 flex justify-center pb-12">
-            <a href="{% url 'portal:dashboard' %}" class="px-8 py-4 glass-card rounded-2xl text-[10px] font-black text-white hover:brightness-110 uppercase tracking-widest transition-all flex items-center gap-3 shadow-lg border border-white/20 active:scale-95">
+        <div class="mt-12 flex justify-center pb-6">
+            <a href="{% url 'portal:dashboard' %}" class="px-8 py-4 app-card rounded-2xl text-[10px] font-black text-slate-600 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 uppercase tracking-widest transition-all flex items-center gap-3 shadow-lg active:scale-95">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
@@ -165,6 +159,7 @@
         </div>
     </div>
 </div>
+...
 
 <script>
     const firstName = document.getElementById('firstName');

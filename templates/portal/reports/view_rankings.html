@@ -18,12 +18,12 @@
             <p class="text-slate-400 mb-12">View performance rankings per grade with weighted assessments.</p>
 
             <!-- Configuration Form -->
-            <div class="glass-card p-8 rounded-3xl mb-12 shadow-2xl">
+            <div class="app-card p-8 rounded-3xl mb-12 shadow-2xl">
                 <form method="GET" class="space-y-8">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div class="space-y-2">
                             <label class="text-[10px] text-slate-500 uppercase tracking-widest ml-2">Target Grade</label>
-                            <select name="grade" required class="glass-input w-full px-5 py-3 rounded-2xl text-white outline-none bg-slate-900">
+                            <select name="grade" required class="app-input w-full px-5 py-3 rounded-2xl text-white outline-none bg-slate-900">
                                 <option value="" class="bg-slate-900">Select Grade</option>
                                 {% for grade in grades %}
                                 <option value="{{ grade.id }}" class="bg-slate-900" {% if selected_grade == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
@@ -55,7 +55,7 @@
                                     class="w-5 h-5 rounded border-white/10 bg-slate-800 text-amber-600 focus:ring-amber-500">
                                 <span class="text-white text-sm font-bold flex-1">{{ assessment.name }}</span>
                                 {% with w_key="weight_"|add:assessment.id|stringformat:"s" %}
-                                <input type="number" name="weight_{{ assessment.id }}" value="{{ request_get|dict_get:w_key|default:100 }}" class="w-20 glass-input px-3 py-2 rounded-xl text-center text-xs text-white" placeholder="Weight">
+                                <input type="number" name="weight_{{ assessment.id }}" value="{{ request_get|dict_get:w_key|default:100 }}" class="w-20 app-input px-3 py-2 rounded-xl text-center text-xs text-white" placeholder="Weight">
                                 {% endwith %}
                             </div>
                             {% endfor %}
@@ -69,7 +69,7 @@
             </div>
 
             {% if rankings %}
-            <div class="glass-card rounded-3xl overflow-hidden shadow-2xl">
+            <div class="app-card rounded-3xl overflow-hidden shadow-2xl">
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-white/5 border-b border-white/10">
@@ -103,7 +103,7 @@
         </div>
         <!-- Navigation -->
         <div class="mt-12 flex justify-center pb-12">
-            <a href="{% url 'portal:dashboard' %}" class="px-8 py-4 glass-card rounded-2xl text-[10px] font-black text-white hover:brightness-110 uppercase tracking-widest transition-all flex items-center gap-3 shadow-lg border border-white/20 active:scale-95">
+            <a href="{% url 'portal:dashboard' %}" class="px-8 py-4 app-card rounded-2xl text-[10px] font-black text-white hover:brightness-110 uppercase tracking-widest transition-all flex items-center gap-3 shadow-lg border border-white/20 active:scale-95">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
