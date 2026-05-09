@@ -12,7 +12,8 @@ from .models import (
     School, GradeDefinition, StreamDefinition, Student, 
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
     SubjectAssignment, GradeCategory, Book, BookCategory, Borrowing,
-    FeeCategory, FeeStructure, StudentFee, Transaction
+    FeeCategory, FeeStructure, StudentFee, Transaction,
+    TimetablePeriod, TimetableEntry
 )
 
 # ----------------------------------------------------------------------
@@ -1451,9 +1452,9 @@ def subject_setup(request):
                         added_count += 1
                 
                 if added_count > 0:
-                    messages.success(request, f"Subject '{subject.name}' added to {added_count} levels.")
+                    messages.success(request, f"Subject '{subject.name}' added to {added_count} grades.")
                 else:
-                    messages.info(request, f"Subject '{subject.name}' was already assigned to selected levels.")
+                    messages.info(request, f"Subject '{subject.name}' was already assigned to selected grades.")
             
             # Persist categories in redirect
             persist_url = reverse('portal:subject_setup')
@@ -2380,3 +2381,207 @@ def broadsheet_view(request):
         'selected_grade': grade_id,
         'selected_assessment': assessment_id
     })
+
+# ----------------------------------------------------------------------
+# 12. Timetabling Views
+# ----------------------------------------------------------------------
+
+@login_required
+def timetable_dashboard(request):
+    school = request.user.school
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    teachers = TeacherProfile.objects.filter(school=school)
+    
+    return render(request, 'portal/timetable/dashboard.html', {
+        'streams': streams,
+        'teachers': teachers,
+    })
+
+@login_required
+def timetable_periods(request):
+    school = request.user.school
+    periods = TimetablePeriod.objects.filter(school=school)
+    
+    if request.method == 'POST' and request.user.role == User.Role.ADMIN:
+        name = request.POST.get('name')
+        start = request.POST.get('start_time')
+        end = request.POST.get('end_time')
+        is_break = request.POST.get('is_break') == 'on'
+        seq = request.POST.get('sequence', 0)
+        
+        TimetablePeriod.objects.create(
+            school=school,
+            name=name,
+            start_time=start,
+            end_time=end,
+            is_break=is_break,
+            sequence=seq
+        )
+        messages.success(request, f"Period '{name}' created.")
+        return redirect('portal:timetable_periods')
+        
+    return render(request, 'portal/timetable/periods.html', {
+        'periods': periods
+    })
+
+@login_required
+def delete_timetable_period(request, period_id):
+    if request.user.role == User.Role.ADMIN:
+        period = get_object_or_404(TimetablePeriod, id=period_id, school=request.user.school)
+        name = period.name
+        period.delete()
+        messages.success(request, f"Period '{name}' deleted.")
+    return redirect('portal:timetable_periods')
+
+@login_required
+def timetable_assignments(request):
+
+    school = request.user.school
+    teachers = TeacherProfile.objects.filter(school=school)
+    subjects = Subject.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    assignments = SubjectAssignment.objects.filter(school=school).select_related('teacher', 'subject', 'stream__grade')
+    
+    if request.method == 'POST' and request.user.role == User.Role.ADMIN:
+        teacher_id = request.POST.get('teacher_id')
+        subject_id = request.POST.get('subject_id')
+        stream_id = request.POST.get('stream_id')
+        
+        teacher = get_object_or_404(TeacherProfile, id=teacher_id, school=school)
+        subject = get_object_or_404(Subject, id=subject_id, school=school)
+        stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+        
+        SubjectAssignment.objects.update_or_create(
+            subject=subject,
+            stream=stream,
+            school=school,
+            defaults={'teacher': teacher}
+        )
+        messages.success(request, f"Assigned {teacher.first_name} to {subject.name} in {stream}")
+        return redirect('portal:timetable_assignments')
+        
+    return render(request, 'portal/timetable/assignments.html', {
+        'teachers': teachers,
+        'subjects': subjects,
+        'streams': streams,
+        'assignments': assignments
+    })
+
+@login_required
+def timetable_edit(request, stream_id):
+    school = request.user.school
+    stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+    periods = TimetablePeriod.objects.filter(school=school)
+    days = TimetableEntry.Day.choices
+    
+    # Get existing entries
+    entries = TimetableEntry.objects.filter(stream=stream, school=school).select_related('period', 'assignment__subject', 'assignment__teacher')
+    
+    # Structure entries for easy lookup in template: {(day, period_id): entry}
+    grid_data = {}
+    for entry in entries:
+        grid_data[f"{entry.day}_{entry.period_id}"] = entry
+        
+    # Get available assignments for this stream to populate dropdowns
+    available_assignments = SubjectAssignment.objects.filter(stream=stream, school=school).select_related('subject', 'teacher')
+    
+    return render(request, 'portal/timetable/grid_editor.html', {
+        'stream': stream,
+        'periods': periods,
+        'days': days,
+        'grid_data': grid_data,
+        'available_assignments': available_assignments
+    })
+
+@login_required
+def save_timetable_entry(request):
+    if request.method == 'POST' and request.user.role == User.Role.ADMIN:
+        school = request.user.school
+        stream_id = request.POST.get('stream_id')
+        day = request.POST.get('day')
+        period_id = request.POST.get('period_id')
+        assignment_id = request.POST.get('assignment_id')
+        
+        stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+        period = get_object_or_404(TimetablePeriod, id=period_id, school=school)
+        
+        if not assignment_id:
+            # Clear entry if empty
+            TimetableEntry.objects.filter(stream=stream, day=day, period=period, school=school).delete()
+            return HttpResponse('<div class="text-[10px] text-slate-500 uppercase font-black">Empty</div>')
+
+        assignment = get_object_or_404(SubjectAssignment, id=assignment_id, school=school)
+        
+        # Conflict Check: Is the teacher busy elsewhere at this same time?
+        conflict = TimetableEntry.objects.filter(
+            day=day, 
+            period=period, 
+            assignment__teacher=assignment.teacher,
+            school=school
+        ).exclude(stream=stream).first()
+        
+        if conflict:
+            return HttpResponse(f'<div class="text-[10px] text-rose-500 font-black uppercase">Conflict: {conflict.stream}</div>')
+
+        entry, created = TimetableEntry.objects.update_or_create(
+            stream=stream,
+            day=day,
+            period=period,
+            school=school,
+            defaults={'assignment': assignment}
+        )
+        
+        return HttpResponse(f'<div class="text-[10px] text-sky-400 font-black uppercase">{assignment.subject.name}<br><span class="text-slate-500 text-[8px]">{assignment.teacher.first_name}</span></div>')
+    
+    return HttpResponse(status=400)
+
+@login_required
+def delete_timetable_entry(request):
+    if request.method == 'POST' and request.user.role == User.Role.ADMIN:
+        entry_id = request.POST.get('entry_id')
+        entry = get_object_or_404(TimetableEntry, id=entry_id, school=request.user.school)
+        entry.delete()
+        return HttpResponse("Deleted")
+    return HttpResponse(status=400)
+
+@login_required
+def view_class_timetable(request, stream_id):
+    school = request.user.school
+    stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+    periods = TimetablePeriod.objects.filter(school=school)
+    days = TimetableEntry.Day.choices
+    entries = TimetableEntry.objects.filter(stream=stream, school=school).select_related('period', 'assignment__subject', 'assignment__teacher')
+    
+    grid_data = {}
+    for entry in entries:
+        grid_data[f"{entry.day}_{entry.period_id}"] = entry
+        
+    return render(request, 'portal/timetable/view_class.html', {
+        'stream': stream,
+        'periods': periods,
+        'days': days,
+        'grid_data': grid_data
+    })
+
+@login_required
+def view_teacher_timetable(request, teacher_id):
+    school = request.user.school
+    teacher = get_object_or_404(TeacherProfile, id=teacher_id, school=school)
+    periods = TimetablePeriod.objects.filter(school=school)
+    days = TimetableEntry.Day.choices
+    entries = TimetableEntry.objects.filter(assignment__teacher=teacher, school=school).select_related('period', 'assignment__subject', 'stream')
+    
+    grid_data = {}
+    for entry in entries:
+        grid_data[f"{entry.day}_{entry.period_id}"] = entry
+        
+    return render(request, 'portal/timetable/view_teacher.html', {
+        'teacher': teacher,
+        'periods': periods,
+        'days': days,
+        'grid_data': grid_data
+    })
+
+
+
+

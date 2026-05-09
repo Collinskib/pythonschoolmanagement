@@ -364,3 +364,42 @@ class Transaction(SchoolOwnedModel):
 
     def __str__(self):
         return f"{self.student_fee.student.first_name} - {self.amount} via {self.method}"
+
+# ----------------------------------------------------------------------
+# 12. Timetabling
+# ----------------------------------------------------------------------
+class TimetablePeriod(SchoolOwnedModel):
+    name = models.CharField(max_length=50) # e.g. "Lesson 1", "Morning Break"
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    is_break = models.BooleanField(default=False)
+    sequence = models.IntegerField(default=0) # For ordering periods in the day
+
+    class Meta:
+        ordering = ['sequence', 'start_time']
+
+    def __str__(self):
+        return f"{self.name} ({self.start_time}-{self.end_time})"
+
+class TimetableEntry(SchoolOwnedModel):
+    class Day(models.TextChoices):
+        MONDAY = "MON", "Monday"
+        TUESDAY = "TUE", "Tuesday"
+        WEDNESDAY = "WED", "Wednesday"
+        THURSDAY = "THU", "Thursday"
+        FRIDAY = "FRI", "Friday"
+        SATURDAY = "SAT", "Saturday"
+        SUNDAY = "SUN", "Sunday"
+
+    day = models.CharField(max_length=3, choices=Day.choices)
+    period = models.ForeignKey(TimetablePeriod, on_delete=models.CASCADE, related_name='entries')
+    assignment = models.ForeignKey(SubjectAssignment, on_delete=models.CASCADE, related_name='timetable_entries', null=True, blank=True)
+    
+    # Redundant but helpful for quick filtering
+    stream = models.ForeignKey(StreamDefinition, on_delete=models.CASCADE, related_name='timetable_entries')
+
+    class Meta:
+        unique_together = ('day', 'period', 'stream', 'school')
+
+    def __str__(self):
+        return f"{self.day} - {self.period.name} - {self.stream}"

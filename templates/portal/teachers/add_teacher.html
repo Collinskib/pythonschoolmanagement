@@ -1,105 +1,249 @@
+{# templates/portal/teachers/add_teacher.html #}
 {% extends "portal/base.html" %}
 
 {% block extra_css %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+    /* ===== ANIMATED BLUE MESH GRADIENT BACKGROUND ===== */
+    @keyframes gradientShift {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+    .animated-bg {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: -2;
+        background: linear-gradient(125deg, 
+            #0b3b5e, 
+            #1b4f72, 
+            #2c6e9e, 
+            #1b4f72, 
+            #0b3b5e);
+        background-size: 400% 400%;
+        animation: gradientShift 15s ease infinite;
+    }
+    .grid-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+                          linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+        background-size: 40px 40px;
+        pointer-events: none;
+    }
+    .orb {
+        position: fixed;
+        border-radius: 50%;
+        filter: blur(80px);
+        opacity: 0.2;
+        pointer-events: none;
+        animation: floatOrb 20s ease-in-out infinite;
+    }
+    .orb-1 { width: 400px; height: 400px; background: #38bdf8; top: -100px; left: -100px; }
+    .orb-2 { width: 500px; height: 500px; background: #0284c7; bottom: -150px; right: -100px; animation-delay: -5s; }
+    @keyframes floatOrb {
+        0%, 100% { transform: translate(0, 0) scale(1); }
+        50% { transform: translate(30px, -30px) scale(1.1); }
+    }
+
+    /* ===== LIGHT CARDS ===== */
+    .light-card {
+        background: rgba(255, 255, 255, 0.98);
+        border-radius: 2rem;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.2);
+        transition: all 0.3s ease;
+    }
+    .light-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 30px 50px -15px rgba(0, 0, 0, 0.25);
+    }
+    .credential-card {
+        background: linear-gradient(135deg, #f8fafc, #ffffff);
+        border: 1px solid rgba(99, 102, 241, 0.2);
+        transition: all 0.3s ease;
+    }
+    .credential-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 20px 35px -10px rgba(99, 102, 241, 0.2);
+        border-color: rgba(99, 102, 241, 0.4);
+    }
+
+    /* form inputs */
+    .app-input {
+        background: #f8fafc !important;
+        border: 1px solid #e2e8f0 !important;
+        color: #1e293b !important;
+        transition: all 0.2s ease;
+    }
+    .app-input:focus {
+        border-color: #6366f1 !important;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        transform: scale(1.01);
+    }
+    .preview-box {
+        background: linear-gradient(135deg, #f1f5f9, #ffffff);
+        border: 1px solid #e2e8f0;
+        transition: all 0.2s;
+    }
+    .preview-box:hover {
+        border-color: #6366f1;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.1);
+    }
+
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+        animation: fadeInUp 0.5s ease-out forwards;
+    }
+
+    .fixed-dash-btn {
+        position: fixed;
+        top: 1rem;
+        right: 1rem;
+        z-index: 50;
+        background: white;
+        backdrop-filter: blur(8px);
+        border-radius: 2rem;
+        padding: 0.6rem 1.2rem;
+        font-weight: 900;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #1e293b;
+        border: 1px solid rgba(0, 0, 0, 0.1);
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        transition: all 0.2s;
+    }
+    .fixed-dash-btn:hover {
+        transform: scale(1.02);
+        background: #f8fafc;
+        box-shadow: 0 15px 30px -8px rgba(0, 0, 0, 0.15);
+    }
+</style>
 {% endblock %}
 
 {% block content %}
-<div class="min-h-screen w-full flex items-center justify-center p-6">
-    <div class="w-full max-w-xl app-card rounded-3xl shadow-2xl p-8 md:p-10">
+<!-- animated blue mesh background -->
+<div class="animated-bg"></div>
+<div class="grid-overlay"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<!-- Fixed Dashboard Button (mobile) -->
+<a href="{% url 'portal:dashboard' %}" class="fixed-dash-btn flex items-center gap-2 lg:hidden">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+    Dashboard
+</a>
+
+<div class="relative z-10 min-h-screen w-full flex items-center justify-center p-4 md:p-6">
+    <div class="w-full max-w-xl light-card shadow-2xl p-8 md:p-10 animate-fade-up">
+        
+        <!-- Header -->
         <div class="mb-10 text-center">
-            <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-100 dark:bg-blue-500/20 rounded-2xl mb-4 border border-blue-200 dark:border-blue-400/30">
+            <div class="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl mb-4 shadow-lg">
                 <span class="text-3xl">👨‍🏫</span>
             </div>
-            <h1 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Staff Registration</h1>
-            <p class="text-slate-500 dark:text-slate-400 text-sm mt-2">Create credentials for a new educator at <br><span class="text-slate-900 dark:text-white font-bold">{{ request.user.school.name }}</span></p>
+            <h1 class="text-3xl font-black text-slate-800 tracking-tight">Staff Registration</h1>
+            <p class="text-slate-500 text-sm mt-2">Create credentials for a new educator at <br><span class="text-slate-800 font-bold">{{ request.user.school.name }}</span></p>
         </div>
 
         {% if created %}
-        <!-- Success Card (Target for Image Download) -->
-        <div id="credentialCard" class="bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-white/20 p-8 rounded-[2.5rem] shadow-2xl mb-8 animate-in fade-in slide-in-from-bottom-4 duration-700 relative overflow-hidden">
-            <div class="absolute top-0 right-0 p-6 opacity-5 dark:opacity-10">
+        <!-- Success Credential Card -->
+        <div id="credentialCard" class="credential-card rounded-2xl p-8 mb-8 animate-fade-up relative overflow-hidden">
+            <div class="absolute top-0 right-0 p-6 opacity-10">
                 <span class="text-8xl">🔐</span>
             </div>
-
-            <div class="flex items-center space-x-4 mb-8 relative z-10">
-                <div class="w-12 h-12 bg-emerald-500 rounded-2xl flex items-center justify-center text-2xl shadow-lg">✅</div>
-                <div>
-                    <h4 class="text-xl font-black text-slate-900 dark:text-white">Registration Success</h4>
-                    <p class="text-indigo-600 dark:text-indigo-300 text-xs font-bold uppercase tracking-widest">{{ school_name }}</p>
-                </div>
-            </div>
-
-            <div class="space-y-6 relative z-10">
-                <div class="grid grid-cols-2 gap-4">
+            <div class="relative z-10">
+                <div class="flex items-center gap-4 mb-6">
+                    <div class="w-12 h-12 bg-emerald-500 rounded-2xl flex items-center justify-center text-2xl shadow-md shadow-emerald-500/20">✅</div>
                     <div>
-                        <span class="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-black block mb-1">Staff Member</span>
-                        <p class="text-slate-900 dark:text-white font-black">{{ name }}</p>
-                    </div>
-                    <div>
-                        <span class="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-black block mb-1">System Role</span>
-                        <p class="text-indigo-600 dark:text-indigo-200 font-black">{{ role }}</p>
+                        <h4 class="text-xl font-black text-slate-800">Registration Success</h4>
+                        <p class="text-indigo-600 text-xs font-bold uppercase tracking-widest">{{ school_name }}</p>
                     </div>
                 </div>
 
-                <div class="bg-slate-100 dark:bg-black/40 p-5 rounded-2xl border border-slate-200 dark:border-white/10 relative group">
-                    <span class="text-[10px] text-indigo-600 dark:text-indigo-300 font-black uppercase tracking-widest block mb-1">Username</span>
-                    <div class="flex items-center justify-between">
-                        <span id="u-text" class="text-lg font-mono font-black text-slate-900 dark:text-white tracking-tight">{{ username }}</span>
-                        <button onclick="copyText('u-text')" class="text-[10px] bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-white px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90">Copy</button>
+                <div class="space-y-5">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <span class="text-[9px] text-slate-400 uppercase tracking-widest font-black block mb-1">Staff Member</span>
+                            <p class="text-slate-800 font-black">{{ name }}</p>
+                        </div>
+                        <div>
+                            <span class="text-[9px] text-slate-400 uppercase tracking-widest font-black block mb-1">System Role</span>
+                            <p class="text-indigo-600 font-black">{{ role }}</p>
+                        </div>
                     </div>
-                </div>
 
-                <div class="bg-slate-100 dark:bg-black/40 p-5 rounded-2xl border border-slate-200 dark:border-white/10 relative group">
-                    <span class="text-[10px] text-amber-600 dark:text-amber-300 font-black uppercase tracking-widest block mb-1">Temporary Password</span>
-                    <div class="flex items-center justify-between">
-                        <span id="p-text" class="text-lg font-mono font-black text-slate-900 dark:text-white tracking-tight">{{ password }}</span>
-                        <button onclick="copyText('p-text')" class="text-[10px] bg-slate-200 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 text-slate-700 dark:text-white px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90">Copy</button>
+                    <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                        <span class="text-[10px] text-indigo-600 font-black uppercase tracking-widest block mb-1">Username</span>
+                        <div class="flex items-center justify-between">
+                            <span id="u-text" class="text-base font-mono font-black text-slate-800 tracking-tight">{{ username }}</span>
+                            <button onclick="copyText('u-text')" class="text-[10px] bg-white hover:bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90 shadow-sm">Copy</button>
+                        </div>
                     </div>
-                </div>
-                
-                <div class="pt-4 border-t border-slate-200 dark:border-white/10 text-center">
-                    <p class="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-[0.2em] font-black">Official System Access Key</p>
+
+                    <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                        <span class="text-[10px] text-amber-600 font-black uppercase tracking-widest block mb-1">Temporary Password</span>
+                        <div class="flex items-center justify-between">
+                            <span id="p-text" class="text-base font-mono font-black text-slate-800 tracking-tight">{{ password }}</span>
+                            <button onclick="copyText('p-text')" class="text-[10px] bg-white hover:bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90 shadow-sm">Copy</button>
+                        </div>
+                    </div>
+                    
+                    <div class="pt-2 border-t border-slate-100 text-center">
+                        <p class="text-[9px] text-slate-400 uppercase tracking-[0.2em] font-black">Official System Access Key</p>
+                    </div>
                 </div>
             </div>
         </div>
 
         <div class="flex flex-col gap-4">
-            <button id="downloadBtn" class="flex items-center justify-center w-full py-5 bg-slate-900 dark:bg-white text-white dark:text-indigo-900 rounded-2xl font-black text-xs uppercase tracking-widest hover:opacity-90 transition-all shadow-xl active:scale-95 gap-3">
+            <button id="downloadBtn" class="flex items-center justify-center w-full py-4 bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-white rounded-xl font-black text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95 gap-3">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" />
                 </svg>
                 Download Credentials
             </button>
-            <a href="{% url 'portal:teacher_list' %}" class="flex items-center justify-center w-full py-4 app-card hover:bg-slate-50 dark:hover:bg-white/10 text-slate-600 dark:text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all">
+            <a href="{% url 'portal:teacher_list' %}" class="flex items-center justify-center w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
                 View Teacher Registry
             </a>
         </div>
         {% else %}
+        <!-- Registration Form -->
         <form method="POST" class="space-y-6">
             {% csrf_token %}
             
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div class="space-y-2">
-                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 dark:text-indigo-300 font-black ml-1">Legal First Name</label>
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Legal First Name</label>
                     <input type="text" name="first_name" id="firstName" required 
                         placeholder="e.g., John"
-                        class="w-full px-5 py-4 app-input rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/20 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-bold">
+                        class="w-full px-5 py-4 app-input rounded-xl focus:outline-none transition-all font-bold">
                 </div>
                 <div class="space-y-2">
-                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 dark:text-indigo-300 font-black ml-1">Legal Last Name</label>
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Legal Last Name</label>
                     <input type="text" name="last_name" id="lastName" required 
                         placeholder="e.g., Doe"
-                        class="w-full px-5 py-4 app-input rounded-2xl text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/20 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-bold">
+                        class="w-full px-5 py-4 app-input rounded-xl focus:outline-none transition-all font-bold">
                 </div>
             </div>
 
             <div class="space-y-2">
-                <label class="text-[10px] uppercase tracking-widest text-indigo-600 dark:text-indigo-300 font-black ml-1">System Role</label>
+                <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">System Role</label>
                 <div class="relative">
-                    <select name="role" required class="w-full px-5 py-4 app-input rounded-2xl text-slate-900 dark:text-white appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-bold cursor-pointer">
+                    <select name="role" required class="w-full px-5 py-4 app-input rounded-xl appearance-none focus:outline-none transition-all font-bold cursor-pointer">
                         {% for val, label in roles %}
-                        <option value="{{ val }}" {% if val == 'TEACHER' %}selected{% endif %} class="bg-white dark:bg-indigo-900">{{ label }}</option>
+                        <option value="{{ val }}" {% if val == 'TEACHER' %}selected{% endif %} class="bg-white">{{ label }}</option>
                         {% endfor %}
                     </select>
                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-500">
@@ -108,10 +252,10 @@
                 </div>
             </div>
 
-            <!-- Real-time Preview -->
-            <div class="bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-400/20 rounded-2xl p-6 space-y-4">
-                <div class="flex items-center gap-3 text-indigo-600 dark:text-indigo-300 mb-1">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <!-- Live Preview -->
+            <div class="preview-box rounded-xl p-5 space-y-3">
+                <div class="flex items-center gap-2 text-indigo-600 mb-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
                     </svg>
                     <span class="text-[10px] font-black uppercase tracking-widest">Live Credential Preview</span>
@@ -119,17 +263,17 @@
                 
                 <div class="space-y-3">
                     <div>
-                        <span class="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-black block mb-1">Username</span>
-                        <div class="flex items-center justify-between bg-white dark:bg-black/30 px-4 py-3 rounded-xl border border-slate-200 dark:border-white/5">
-                            <span id="previewUsername" class="text-slate-700 dark:text-white font-mono text-sm">...waiting for names</span>
-                            <button type="button" id="copyUsername" class="text-[9px] bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-white px-3 py-1 rounded-lg font-black uppercase transition-all hidden">Copy</button>
+                        <span class="text-[9px] text-slate-400 uppercase tracking-widest font-black block mb-1">Username</span>
+                        <div class="flex items-center justify-between bg-white px-4 py-3 rounded-lg border border-slate-200">
+                            <span id="previewUsername" class="text-slate-700 font-mono text-sm">...waiting for names</span>
+                            <button type="button" id="copyUsername" class="text-[9px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1 rounded-lg font-black uppercase transition-all hidden">Copy</button>
                         </div>
                     </div>
                     <div>
-                        <span class="text-[9px] text-slate-400 dark:text-white/40 uppercase tracking-widest font-black block mb-1">Temporary Password</span>
-                        <div class="flex items-center justify-between bg-white dark:bg-black/30 px-4 py-3 rounded-xl border border-slate-200 dark:border-white/5">
-                            <span id="previewPassword" class="text-slate-700 dark:text-white font-mono text-sm">{{ default_password }}</span>
-                            <button type="button" onclick="copyText('previewPassword')" class="text-[9px] bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-white px-3 py-1 rounded-lg font-black uppercase transition-all">Copy</button>
+                        <span class="text-[9px] text-slate-400 uppercase tracking-widest font-black block mb-1">Temporary Password</span>
+                        <div class="flex items-center justify-between bg-white px-4 py-3 rounded-lg border border-slate-200">
+                            <span id="previewPassword" class="text-slate-700 font-mono text-sm">{{ default_password }}</span>
+                            <button type="button" onclick="copyText('previewPassword')" class="text-[9px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1 rounded-lg font-black uppercase transition-all">Copy</button>
                         </div>
                     </div>
                 </div>
@@ -137,29 +281,27 @@
 
             <div class="flex flex-col sm:flex-row items-center gap-4 pt-4">
                 <a href="{% url 'portal:teacher_list' %}" 
-                    class="w-full sm:w-1/3 py-4 text-center text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-white text-[10px] font-black uppercase tracking-widest transition-colors">
+                    class="w-full sm:w-1/3 py-3 text-center text-slate-500 hover:text-slate-700 text-[10px] font-black uppercase tracking-widest transition-colors">
                     Cancel
                 </a>
                 <button type="submit" 
-                    class="w-full sm:w-2/3 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl hover:shadow-indigo-500/40 transform active:scale-[0.98] border border-white/20">
-                    Register staff member
+                    class="w-full sm:w-2/3 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black uppercase tracking-widest rounded-xl transition-all shadow-xl hover:shadow-indigo-500/40 active:scale-95 border border-white/20">
+                    Register Staff Member
                 </button>
             </div>
         </form>
         {% endif %}
 
-        <!-- Navigation -->
-        <div class="mt-12 flex justify-center pb-6">
-            <a href="{% url 'portal:dashboard' %}" class="px-8 py-4 app-card rounded-2xl text-[10px] font-black text-slate-600 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 uppercase tracking-widest transition-all flex items-center gap-3 shadow-lg active:scale-95">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                Return to Command Center
+        <!-- Bottom Return -->
+        <div class="mt-10 text-center">
+            <a href="{% url 'portal:dashboard' %}" 
+                class="inline-flex items-center gap-2 px-6 py-3 bg-white/90 backdrop-blur-sm rounded-xl text-slate-700 font-black text-[10px] uppercase tracking-wider transition-all hover:bg-white shadow-md active:scale-95">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                Return to dashboard
             </a>
         </div>
     </div>
 </div>
-...
 
 <script>
     const firstName = document.getElementById('firstName');
@@ -169,20 +311,20 @@
     const schoolCode = "{{ school_code }}";
 
     function updatePreview() {
-        const f = firstName.value.trim().toLowerCase();
-        const l = lastName.value.trim().toLowerCase();
+        const f = firstName?.value.trim().toLowerCase();
+        const l = lastName?.value.trim().toLowerCase();
         
-        if (f && l) {
+        if (f && l && previewUsername) {
             const username = `${f}.${l}@${schoolCode}`;
             previewUsername.innerText = username;
-            copyUsername.classList.remove('hidden');
-        } else {
+            if (copyUsername) copyUsername.classList.remove('hidden');
+        } else if (previewUsername) {
             previewUsername.innerText = "...waiting for names";
-            copyUsername.classList.add('hidden');
+            if (copyUsername) copyUsername.classList.add('hidden');
         }
     }
 
-    if (firstName) {
+    if (firstName && lastName) {
         firstName.addEventListener('input', updatePreview);
         lastName.addEventListener('input', updatePreview);
     }
@@ -205,18 +347,18 @@
         });
     }
 
-    // IMAGE DOWNLOAD LOGIC
+    // Credential download logic
     const downloadBtn = document.getElementById('downloadBtn');
-    if (downloadBtn) {
+    if (downloadBtn && typeof html2canvas !== 'undefined') {
         downloadBtn.addEventListener('click', () => {
             const card = document.getElementById('credentialCard');
+            if (!card) return;
             const originalTransform = card.style.transform;
-            card.style.transform = 'scale(1)'; // Ensure no scaling during capture
-            
+            card.style.transform = 'scale(1)';
             html2canvas(card, {
-                backgroundColor: '#0f172a', // Match theme background
-                scale: 2, // Higher quality
-                borderRadius: 40,
+                backgroundColor: '#ffffff',
+                scale: 2,
+                borderRadius: 20,
                 logging: false,
                 useCORS: true
             }).then(canvas => {

@@ -1,0 +1,126 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Timetable Hub | SmartSchool{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen" x-data="{ loaded: false, viewMode: 'streams' }" x-init="setTimeout(() => loaded = true, 100)">
+    {% include 'portal/partials/sidebar.html' with active='timetable' %}
+
+    <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
+        <div class="max-w-7xl mx-auto">
+            
+            <!-- Header Section -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-16"
+                 x-show="loaded" 
+                 x-transition:enter="transition ease-out duration-700"
+                 x-transition:enter-start="opacity-0 -translate-y-8"
+                 x-transition:enter-end="opacity-100 translate-y-0">
+                <div>
+                    <h1 class="text-5xl font-black text-white tracking-tighter mb-4">
+                        Timetable <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-violet-400">Studio</span>
+                    </h1>
+                    <p class="text-slate-400 text-lg max-w-xl leading-relaxed">
+                        Orchestrate institutional synchronization. Manage periods, assign specialized instructors, and architect daily academic schedules.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Configuration Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700 delay-100"
+                 x-transition:enter-start="opacity-0 translate-y-8"
+                 x-transition:enter-end="opacity-100 translate-y-0">
+                
+                <a href="{% url 'portal:timetable_periods' %}" class="app-card p-10 group card-accent-sky relative overflow-hidden">
+                    <div class="absolute -right-4 -bottom-4 w-32 h-32 bg-sky-500/10 rounded-full blur-3xl group-hover:bg-sky-500/20 transition-all"></div>
+                    <div class="w-16 h-16 bg-sky-500/20 rounded-3xl flex items-center justify-center mb-8 group-hover:scale-110 transition-all border border-sky-500/30">
+                        <svg class="w-8 h-8 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-12 0 9 9 0 0112 0z"/></svg>
+                    </div>
+                    <h3 class="text-3xl font-black text-white mb-3 text-glow-sky">Period Setup</h3>
+                    <p class="text-slate-300 text-sm leading-relaxed mb-6 font-bold">Define lesson durations, morning breaks, and lunch intervals for the school day.</p>
+                    <div class="text-[10px] font-black text-sky-400 uppercase tracking-widest flex items-center gap-2">
+                        Configure Hours <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+                    </div>
+                </a>
+
+                <a href="{% url 'portal:timetable_assignments' %}" class="app-card p-10 group card-accent-violet relative overflow-hidden">
+                    <div class="absolute -right-4 -bottom-4 w-32 h-32 bg-violet-500/10 rounded-full blur-3xl group-hover:bg-violet-500/20 transition-all"></div>
+                    <div class="w-16 h-16 bg-violet-500/20 rounded-3xl flex items-center justify-center mb-8 group-hover:scale-110 transition-all border border-violet-500/30">
+                        <svg class="w-8 h-8 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                    </div>
+                    <h3 class="text-3xl font-black text-white mb-3 text-glow-violet">Teacher Assignments</h3>
+                    <p class="text-slate-300 text-sm leading-relaxed mb-6 font-bold">Map subject experts to specific streams. Syncs automatically with academic reporting.</p>
+                    <div class="text-[10px] font-black text-violet-400 uppercase tracking-widest flex items-center gap-2">
+                        Delegate Subjects <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+                    </div>
+                </a>
+            </div>
+
+            <!-- View Toggle -->
+            <div class="flex justify-center mb-12"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700 delay-200">
+                <div class="bg-slate-900 p-2 rounded-2xl border-2 border-slate-800 flex gap-2">
+                    <button @click="viewMode = 'streams'" :class="viewMode === 'streams' ? 'bg-sky-600 text-white shadow-[0_0_15px_rgba(14,165,233,0.4)]' : 'text-slate-500 hover:text-slate-300'" class="px-8 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">
+                        Stream View
+                    </button>
+                    <button @click="viewMode = 'teachers'" :class="viewMode === 'teachers' ? 'bg-violet-600 text-white shadow-[0_0_15px_rgba(139,92,246,0.4)]' : 'text-slate-500 hover:text-slate-300'" class="px-8 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">
+                        Teacher View
+                    </button>
+                </div>
+            </div>
+
+            <!-- Streams Grid -->
+            <div x-show="viewMode === 'streams' && loaded" 
+                 x-transition:enter="transition ease-out duration-500"
+                 x-transition:enter-start="opacity-0 translate-x-8"
+                 x-transition:enter-end="opacity-100 translate-x-0"
+                 class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {% for stream in streams %}
+                <div class="app-card p-6 flex flex-col group card-accent-indigo">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="w-10 h-10 bg-slate-900 rounded-xl flex items-center justify-center text-sky-400 font-black border border-white/10 shadow-inner">🏛️</div>
+                        <a href="{% url 'portal:timetable_edit' stream.id %}" class="text-[8px] font-black text-slate-400 hover:text-sky-400 uppercase tracking-widest transition-colors">Edit Grid</a>
+                    </div>
+                    <h4 class="text-xl font-black text-white mb-1">{{ stream.grade.name }}</h4>
+                    <p class="text-[10px] text-sky-400 font-black uppercase tracking-[0.2em] mb-8">{{ stream.name }} Stream</p>
+                    <a href="{% url 'portal:view_class_timetable' stream.id %}" class="mt-auto py-3 bg-sky-600 hover:bg-sky-500 text-white text-center rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg shadow-sky-900/20">View Schedule</a>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Teachers Grid -->
+            <div x-show="viewMode === 'teachers' && loaded" 
+                 x-transition:enter="transition ease-out duration-500"
+                 x-transition:enter-start="opacity-0 -translate-x-8"
+                 x-transition:enter-end="opacity-100 translate-x-0"
+                 class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {% for teacher in teachers %}
+                <div class="app-card p-6 flex flex-col group card-accent-violet">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="w-10 h-10 bg-slate-900 rounded-xl flex items-center justify-center text-violet-400 font-black border border-white/10 shadow-inner">👨‍🏫</div>
+                    </div>
+                    <h4 class="text-xl font-black text-white mb-1">{{ teacher.first_name }} {{ teacher.last_name }}</h4>
+                    <p class="text-[10px] text-violet-400 font-black uppercase tracking-[0.2em] mb-8">Faculty Member</p>
+                    <a href="{% url 'portal:view_teacher_timetable' teacher.id %}" class="mt-auto py-3 bg-violet-600 hover:bg-violet-500 text-white text-center rounded-xl text-[10px] font-black uppercase tracking-widest transition-all shadow-lg shadow-violet-900/20">View Teacher Grid</a>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- Footer Action -->
+            <div class="mt-20 flex justify-center pb-12"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700 delay-300">
+                <a href="{% url 'portal:dashboard' %}" 
+                   class="px-10 py-5 app-card rounded-2xl text-[10px] font-black text-white hover:brightness-110 uppercase tracking-[0.3em] transition-all flex items-center gap-4 shadow-2xl border border-white/20 active:scale-95">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                    Command Center
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

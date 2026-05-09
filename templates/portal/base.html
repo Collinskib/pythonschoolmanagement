@@ -50,69 +50,132 @@
         body { 
             font-family: 'Inter', sans-serif; 
             transition: background-color 0.3s ease, color 0.3s ease;
+            overflow-x: hidden;
         }
         h1, h2, h3, .font-black { font-family: 'Outfit', sans-serif; }
 
-        /* Modern Card System */
+        /* ===== FUTURISTIC MESH GRADIENT ===== */
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .animated-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: -20;
+            background: linear-gradient(-45deg, #0f172a, #1e293b, #0ea5e9, #1e293b, #0f172a);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+        }
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -15;
+            background-image: linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+        }
+        .orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.15;
+            pointer-events: none;
+            z-index: -10;
+        }
+        .orb-1 { width: 500px; height: 500px; background: #38bdf8; top: -100px; left: -100px; animation: floatOrb 20s ease-in-out infinite; }
+        .orb-2 { width: 600px; height: 600px; background: #6366f1; bottom: -150px; right: -100px; animation: floatOrb 25s ease-in-out infinite reverse; }
+
+        @keyframes floatOrb {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(40px, -40px) scale(1.1); }
+        }
+
+        /* ===== HIGH-CONTRAST FUTURISTIC CARDS ===== */
         .app-card {
-            @apply bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] shadow-sm transition-all duration-300;
+            background: #0f172a; /* Deep Solid Blue */
+            border: 2px solid rgba(255, 255, 255, 0.08);
+            border-radius: 2rem;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7);
         }
         .app-card:hover {
-            @apply shadow-md transform -translate-y-1;
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-6px) scale(1.01);
+            box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.8);
         }
+        .app-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        /* Vibrant Card Accents */
+        .card-accent-sky { border-top: 4px solid #0ea5e9; box-shadow: inset 0 4px 20px -2px rgba(14, 165, 233, 0.1); }
+        .card-accent-violet { border-top: 4px solid #8b5cf6; box-shadow: inset 0 4px 20px -2px rgba(139, 92, 246, 0.1); }
+        .card-accent-emerald { border-top: 4px solid #10b981; box-shadow: inset 0 4px 20px -2px rgba(16, 185, 129, 0.1); }
+        .card-accent-amber { border-top: 4px solid #f59e0b; box-shadow: inset 0 4px 20px -2px rgba(245, 158, 11, 0.1); }
+        .card-accent-rose { border-top: 4px solid #f43f5e; box-shadow: inset 0 4px 20px -2px rgba(244, 63, 94, 0.1); }
+        .card-accent-indigo { border-top: 4px solid #6366f1; box-shadow: inset 0 4px 20px -2px rgba(99, 102, 241, 0.1); }
+
+        /* Glowing Text */
+        .text-glow-sky { text-shadow: 0 0 10px rgba(14, 165, 233, 0.5); }
+        .text-glow-violet { text-shadow: 0 0 10px rgba(139, 92, 246, 0.5); }
+        .text-glow-emerald { text-shadow: 0 0 10px rgba(16, 185, 129, 0.5); }
 
         /* Input System */
         .app-input {
-            @apply w-full px-5 py-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all dark:text-white placeholder-slate-400 dark:placeholder-slate-500;
+            @apply w-full px-5 py-4 bg-slate-900 border-2 border-slate-800 rounded-2xl focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition-all text-white placeholder-slate-500 font-bold;
         }
 
-        /* Background Pattern */
-        .app-bg-pattern {
-            @apply fixed inset-0 -z-10 opacity-[0.03] dark:opacity-[0.05] pointer-events-none;
-            background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%234f46e5' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-        }
-
-        .mesh-gradient {
-            @apply fixed inset-0 -z-20 bg-slate-50 dark:bg-slate-950 transition-colors duration-500;
-        }
-        
-        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { 
-            @apply bg-slate-200 dark:bg-slate-800 rounded-full;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
         }
         ::-webkit-scrollbar-thumb:hover { 
-            @apply bg-slate-300 dark:bg-slate-700;
+            background: rgba(255,255,255,0.2);
         }
 
-        @keyframes slideIn {
-            from { transform: translateX(100%); opacity: 0; }
-            to { transform: translateX(0); opacity: 1; }
-        }
-        .animate-slideIn { animation: slideIn 0.3s ease forwards; }
+        /* Alpine Animations */
+        [x-transition\:enter] { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        [x-transition\:leave] { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
-<body class="h-full text-slate-900 dark:text-slate-100"
-      x-data="{ 
-          darkMode: localStorage.getItem('darkMode') === 'true',
-          toggleTheme() {
-              this.darkMode = !this.darkMode;
-              localStorage.setItem('darkMode', this.darkMode);
-              if (this.darkMode) document.documentElement.classList.add('dark');
-              else document.documentElement.classList.remove('dark');
-          }
-      }"
-      x-init="if (darkMode) document.documentElement.classList.add('dark')"
-      :class="{ 'dark': darkMode }">
-    <div class="mesh-gradient"></div>
-    <div class="app-bg-pattern"></div>
+<body class="h-full text-white selection:bg-sky-500/30">
+    <div class="animated-bg"></div>
+    <div class="grid-overlay"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
     
     {% if messages %}
-    <div id="toast-container" class="fixed top-5 right-5 z-[200] space-y-2">
+    <div id="toast-container" class="fixed top-5 right-5 z-[200] space-y-3">
         {% for message in messages %}
-        <div class="p-4 rounded-2xl shadow-lg border {% if message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-800{% else %}bg-red-50 border-red-200 text-red-800{% endif %} animate-slideIn">
-            {{ message }}
+        <div x-data="{ show: true }" 
+             x-show="show"
+             x-init="setTimeout(() => show = false, 4000)"
+             x-transition:enter="translate-x-full opacity-0"
+             x-transition:enter-end="translate-x-0 opacity-100"
+             x-transition:leave="translate-x-full opacity-0"
+             class="p-4 rounded-2xl shadow-2xl backdrop-blur-xl border {% if message.tags == 'success' %}bg-emerald-500/20 border-emerald-500/50 text-emerald-100{% else %}bg-rose-500/20 border-rose-500/50 text-rose-100{% endif %}">
+            <div class="flex items-center gap-3">
+                <span class="font-bold text-sm">{{ message }}</span>
+                <button @click="show = false" class="opacity-50 hover:opacity-100 transition-opacity">✕</button>
+            </div>
         </div>
         {% endfor %}
     </div>

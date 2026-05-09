@@ -89,6 +89,17 @@ urlpatterns = [
     path('finance/student/<int:student_id>/', views.student_finance_detail, name='student_finance_detail'),
     path('finance/payment/record/', views.record_payment, name='record_payment'),
 
+    # Timetabling
+    path('timetable/', views.timetable_dashboard, name='timetable_dashboard'),
+    path('timetable/periods/', views.timetable_periods, name='timetable_periods'),
+    path('timetable/periods/delete/<int:period_id>/', views.delete_timetable_period, name='delete_period'),
+    path('timetable/assignments/', views.timetable_assignments, name='timetable_assignments'),
+    path('timetable/edit/<int:stream_id>/', views.timetable_edit, name='timetable_edit'),
+    path('timetable/save-entry/', views.save_timetable_entry, name='save_timetable_entry'),
+    path('timetable/delete-entry/', views.delete_timetable_entry, name='delete_timetable_entry'),
+    path('timetable/view/class/<int:stream_id>/', views.view_class_timetable, name='view_class_timetable'),
+    path('timetable/view/teacher/<int:teacher_id>/', views.view_teacher_timetable, name='view_teacher_timetable'),
+
     # SEO
     path('sitemap.xml', views.sitemap, name='sitemap'),
     path('robots.txt', lambda r: HttpResponse("User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: " + r.build_absolute_uri('/sitemap.xml'), content_type="text/plain")),

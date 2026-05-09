@@ -71,12 +71,61 @@
         color: #1e293b;
     }
 
-    /* table row hover */
+    /* ===== FUTURISTIC TABLE STYLES ===== */
+    .teacher-table-container {
+        max-height: 70vh;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #6366f1 #e2e8f0;
+    }
+    .teacher-table-container::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    .teacher-table-container::-webkit-scrollbar-track {
+        background: #e2e8f0;
+        border-radius: 10px;
+    }
+    .teacher-table-container::-webkit-scrollbar-thumb {
+        background: #6366f1;
+        border-radius: 10px;
+    }
+    .teacher-table-container::-webkit-scrollbar-thumb:hover {
+        background: #4f46e5;
+    }
+    .teacher-table {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
     .table-row {
-        transition: background 0.2s;
+        transition: all 0.2s ease-in-out;
+        animation: fadeInRow 0.4s ease-out backwards;
+    }
+    @keyframes fadeInRow {
+        from {
+            opacity: 0;
+            transform: translateX(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
     }
     .table-row:hover {
-        background: #f8fafc;
+        background: linear-gradient(90deg, #f8fafc, #ffffff);
+        transform: scale(1.002);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+    }
+    /* sticky header */
+    .teacher-table thead th {
+        position: sticky;
+        top: 0;
+        background: white;
+        z-index: 10;
+        backdrop-filter: blur(4px);
+    }
+    .dark .teacher-table thead th {
+        background: #1e293b;
     }
 
     /* action buttons */
@@ -165,10 +214,10 @@
             </div>
         </div>
 
-        <!-- Teachers Table (light card) -->
+        <!-- Teachers Table (light card) with improved scrollability -->
         <div class="light-card rounded-3xl overflow-hidden shadow-xl animate-fade-up" style="animation-delay: 0.05s">
-            <div class="overflow-x-auto">
-                <table class="w-full text-left">
+            <div class="teacher-table-container overflow-x-auto">
+                <table class="teacher-table w-full text-left">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50/80">
                             <th class="px-6 py-5 text-[10px] font-black text-slate-600 uppercase tracking-wider">Teacher Name</th>
@@ -179,7 +228,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         {% for teacher in teachers %}
-                        <tr class="table-row transition-all">
+                        <tr class="table-row transition-all" style="animation-delay: {{ forloop.counter0|add:1|stringformat:"i" }}00ms;">
                             <td class="px-6 py-5">
                                 <div class="flex items-center gap-3">
                                     <div class="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-black text-sm shadow-md">

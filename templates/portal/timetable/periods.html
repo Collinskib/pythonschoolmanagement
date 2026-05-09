@@ -1,0 +1,125 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Period Configuration | SmartSchool{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 100)">
+    {% include 'portal/partials/sidebar.html' with active='timetable' %}
+
+    <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
+        <div class="max-w-4xl mx-auto">
+            
+            <!-- Header -->
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-16"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700"
+                 x-transition:enter-start="opacity-0 -translate-x-8"
+                 x-transition:enter-end="opacity-100 translate-x-0">
+                <div>
+                    <a href="{% url 'portal:timetable_dashboard' %}" class="inline-flex items-center text-sky-400 hover:text-white mb-6 transition-colors group">
+                        <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                        <span class="text-[10px] font-black uppercase tracking-widest">Back to Studio</span>
+                    </a>
+                    <h1 class="text-5xl font-black text-white tracking-tighter mb-4">
+                        Period <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-400">Architecture</span>
+                    </h1>
+                    <p class="text-slate-400 text-lg leading-relaxed">Define the daily rhythmic structure of your institution.</p>
+                </div>
+            </div>
+
+            <!-- Creation Form -->
+            <div class="app-card p-10 group card-accent-sky relative overflow-hidden mb-16"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700 delay-100"
+                 x-transition:enter-start="opacity-0 translate-y-8"
+                 x-transition:enter-end="opacity-100 translate-y-0">
+                
+                <form method="POST" class="space-y-8 relative z-10">
+                    {% csrf_token %}
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="space-y-4">
+                            <label class="text-[10px] text-sky-400 font-black uppercase tracking-[0.2em] ml-2">Period Label</label>
+                            <input type="text" name="name" placeholder="e.g. Lesson 1 or Lunch Break" required class="app-input">
+                        </div>
+                        <div class="space-y-4">
+                            <label class="text-[10px] text-sky-400 font-black uppercase tracking-[0.2em] ml-2">Sequence Index</label>
+                            <input type="number" name="sequence" value="0" required class="app-input">
+                        </div>
+                        <div class="space-y-4">
+                            <label class="text-[10px] text-sky-400 font-black uppercase tracking-[0.2em] ml-2">Start Time</label>
+                            <input type="time" name="start_time" required class="app-input">
+                        </div>
+                        <div class="space-y-4">
+                            <label class="text-[10px] text-sky-400 font-black uppercase tracking-[0.2em] ml-2">End Time</label>
+                            <input type="time" name="end_time" required class="app-input">
+                        </div>
+                    </div>
+                    
+                    <div class="flex items-center justify-between pt-4">
+                        <label class="flex items-center gap-4 cursor-pointer group/toggle">
+                            <div class="relative">
+                                <input type="checkbox" name="is_break" class="sr-only peer">
+                                <div class="w-12 h-6 bg-slate-800 rounded-full border border-white/10 peer-checked:bg-sky-600 transition-all shadow-inner"></div>
+                                <div class="absolute left-1 top-1 w-4 h-4 bg-slate-500 rounded-full peer-checked:translate-x-6 peer-checked:bg-white transition-all"></div>
+                            </div>
+                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest group-hover/toggle:text-sky-400 transition-colors">Mark as Non-Instructional Break</span>
+                        </label>
+
+                        <button type="submit" class="px-10 py-5 bg-sky-600 hover:bg-sky-500 text-white rounded-2xl font-black uppercase tracking-[0.3em] text-xs transition-all shadow-2xl shadow-sky-900/40 active:scale-95 border border-white/10">
+                            Append Period
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Periods List -->
+            <div class="grid grid-cols-1 gap-6"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700 delay-200">
+                {% for period in periods %}
+                <div class="app-card p-6 flex items-center justify-between group hover:border-sky-500/50 card-accent-indigo">
+                    <div class="flex items-center gap-8">
+                        <div class="w-14 h-14 bg-slate-900 rounded-2xl flex items-center justify-center border-2 border-white/5 font-black text-sky-400 shadow-[inset_0_0_15px_rgba(0,0,0,0.4)] text-lg">
+                            {{ period.sequence }}
+                        </div>
+                        <div>
+                            <h4 class="text-2xl font-black text-white flex items-center gap-4 text-glow-sky">
+                                {{ period.name }}
+                                {% if period.is_break %}
+                                <span class="px-3 py-1 bg-amber-500/20 text-amber-500 text-[10px] font-black uppercase tracking-widest border border-amber-500/30 rounded-lg">Break</span>
+                                {% endif %}
+                            </h4>
+                            <p class="text-sm text-slate-400 font-bold mt-1">
+                                <span class="text-sky-400">{{ period.start_time|time:"H:i" }}</span> 
+                                <span class="mx-2 text-slate-600">—</span> 
+                                <span class="text-sky-400">{{ period.end_time|time:"H:i" }}</span>
+                            </p>
+                        </div>
+                    </div>
+                    <a href="{% url 'portal:delete_period' period.id %}" 
+                       onclick="return confirm('Archive this period synchronization?')"
+                       class="w-12 h-12 bg-rose-500/10 rounded-xl flex items-center justify-center text-rose-500 border border-rose-500/20 hover:bg-rose-600 hover:text-white transition-all opacity-0 group-hover:opacity-100 shadow-lg">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </a>
+                </div>
+                {% empty %}
+                <div class="app-card p-20 text-center border-white/5 card-accent-amber">
+                    <div class="text-5xl filter grayscale opacity-20 mb-6">⏰</div>
+                    <h3 class="text-2xl font-black text-slate-500 uppercase tracking-widest">Temporal Records Empty</h3>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="mt-20 flex justify-center pb-12"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700 delay-300">
+                <a href="{% url 'portal:timetable_dashboard' %}" 
+                   class="px-8 py-4 app-card rounded-xl text-[10px] font-black text-slate-400 hover:text-white uppercase tracking-[0.3em] transition-all flex items-center gap-4 active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                    Return to Hub
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

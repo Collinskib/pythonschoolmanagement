@@ -1,83 +1,114 @@
 {% extends 'portal/base.html' %}
 {% load custom_filters %}
 
-{% block title %}Marks Completion | SmartSchool{% endblock %}
+{% block title %}Audit Completion | SmartSchool{% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen">
-    {% include 'portal/partials/sidebar.html' %}
+<div class="flex min-h-screen" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 100)">
+    {% include 'portal/partials/sidebar.html' with active='reports' %}
 
-    <div class="flex-1 p-8 lg:p-12">
+    <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
         <div class="max-w-7xl mx-auto">
-            <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-slate-400 hover:text-white mb-8 transition-colors">
-                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                Back to Reports
-            </a>
-
-            <h1 class="text-4xl font-black text-white mb-2">Marks <span class="text-emerald-400">Completion</span></h1>
-            <p class="text-slate-400 mb-12">Monitor data entry status across all subjects and classes.</p>
-
-            <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-12 bg-white/5 p-6 rounded-3xl border border-white/10 backdrop-blur-md">
-                <div class="space-y-2">
-                    <label class="text-[10px] text-slate-500 uppercase tracking-widest ml-2">Grade</label>
-                    <select name="grade_id" class="app-input w-full px-4 py-3 rounded-2xl text-sm text-white focus:outline-none">
-                        <option value="">All Grades</option>
-                        {% for grade in grades %}
-                        <option value="{{ grade.id }}" {% if request.GET.grade_id == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
-                        {% endfor %}
-                    </select>
+            
+            <!-- Header Section -->
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-16"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700"
+                 x-transition:enter-start="opacity-0 -translate-x-8"
+                 x-transition:enter-end="opacity-100 translate-x-0">
+                <div>
+                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-sky-400 hover:text-white mb-6 transition-colors group">
+                        <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                        <span class="text-[10px] font-black uppercase tracking-widest">Back to Hub</span>
+                    </a>
+                    <h1 class="text-5xl font-black text-white tracking-tighter mb-4">
+                        Audit <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-400">Completion</span>
+                    </h1>
+                    <p class="text-slate-400 text-lg leading-relaxed max-w-xl">Monitor data entry integrity and synchronization status across institutional grades.</p>
                 </div>
-                <div class="space-y-2">
-                    <label class="text-[10px] text-slate-500 uppercase tracking-widest ml-2">Assessment</label>
-                    <select name="assessment_id" class="app-input w-full px-4 py-3 rounded-2xl text-sm text-white focus:outline-none" required>
-                        <option value="">Select Assessment</option>
-                        {% for assessment in assessments %}
-                        <option value="{{ assessment.id }}" {% if request.GET.assessment_id == assessment.id|stringformat:"s" %}selected{% endif %}>{{ assessment.name }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="flex items-end">
-                    <button type="submit" class="w-full px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl transition-all uppercase text-[10px] tracking-widest">
-                        Check Status
-                    </button>
+            </div>
+
+            <form method="GET" class="app-card p-10 mb-16 relative overflow-hidden"
+                  x-show="loaded"
+                  x-transition:enter="transition ease-out duration-700 delay-100"
+                  x-transition:enter-start="opacity-0 translate-y-8"
+                  x-transition:enter-end="opacity-100 translate-y-0">
+                <div class="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl pointer-events-none"></div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 relative z-10">
+                    <div class="space-y-4">
+                        <label class="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em] ml-2">Institutional Grade</label>
+                        <select name="grade_id" class="app-input">
+                            <option value="">All Institutional Grades</option>
+                            {% for grade in grades %}
+                            <option value="{{ grade.id }}" {% if request.GET.grade_id == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="space-y-4">
+                        <label class="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em] ml-2">Active Assessment</label>
+                        <select name="assessment_id" class="app-input" required>
+                            <option value="">Select Assessment Hub</option>
+                            {% for assessment in assessments %}
+                            <option value="{{ assessment.id }}" {% if request.GET.assessment_id == assessment.id|stringformat:"s" %}selected{% endif %}>{{ assessment.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button type="submit" 
+                                class="w-full py-5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black rounded-2xl transition-all uppercase text-[10px] tracking-[0.3em] shadow-2xl shadow-emerald-500/30 active:scale-95 border border-white/10">
+                            Synchronize Audit
+                        </button>
+                    </div>
                 </div>
             </form>
 
             {% if completion_data %}
-            <div class="grid grid-cols-1 gap-8">
+            <div class="grid grid-cols-1 gap-12"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700 delay-200"
+                 x-transition:enter-start="opacity-0 translate-y-8"
+                 x-transition:enter-end="opacity-100 translate-y-0">
                 {% for grade_data in completion_data %}
-                <div class="app-card rounded-3xl overflow-hidden shadow-2xl">
-                    <div class="bg-white/5 px-8 py-4 border-b border-white/10 flex justify-between items-center">
-                        <h2 class="text-xl font-bold text-white">{{ grade_data.grade_name }}</h2>
-                        <span class="text-slate-400 text-xs">{{ grade_data.student_count }} Students</span>
+                <div class="app-card rounded-[2.5rem] overflow-hidden border-white/5">
+                    <div class="bg-slate-900/50 px-10 py-6 border-b border-white/5 flex justify-between items-center">
+                        <div>
+                            <h2 class="text-2xl font-black text-white">{{ grade_data.grade_name }}</h2>
+                            <p class="text-[10px] text-emerald-400 font-black uppercase tracking-widest mt-1">Institutional Grade Context</p>
+                        </div>
+                        <span class="px-4 py-2 bg-slate-800/50 rounded-xl text-[10px] font-black text-slate-400 uppercase tracking-widest border border-white/5">{{ grade_data.student_count }} Students</span>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="bg-black/20 border-b border-white/5">
-                                    <th class="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-emerald-300">Subject</th>
+                                    <th class="px-10 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400">Core Subject</th>
                                     {% for stream in grade_data.streams %}
-                                    <th class="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-emerald-300 text-center">{{ stream.name }}</th>
+                                    <th class="px-10 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400 text-center">{{ stream.name }} Stream</th>
                                     {% endfor %}
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-white/5">
                                 {% for subject in grade_data.subjects %}
-                                <tr class="hover:bg-white/5 transition-colors">
-                                    <td class="px-8 py-4">
-                                        <div class="text-white font-bold">{{ subject.name }}</div>
-                                        <div class="text-[10px] text-slate-500">{{ subject.teacher }}</div>
+                                <tr class="hover:bg-white/5 transition-colors group/row">
+                                    <td class="px-10 py-6">
+                                        <div class="text-white font-bold group-hover/row:text-emerald-300 transition-colors">{{ subject.name }}</div>
+                                        <div class="text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1 italic">{{ subject.teacher }}</div>
                                     </td>
                                     {% for stream in grade_data.streams %}
-                                    <td class="px-8 py-4">
+                                    <td class="px-10 py-6">
                                         {% with status=subject.completion|dict_get:stream.id %}
-                                        <div class="flex flex-col items-center">
-                                            <div class="w-full bg-white/5 rounded-full h-1.5 mb-2 overflow-hidden border border-white/5">
-                                                <div class="h-full {% if status.percent == 100 %}bg-emerald-500{% elif status.percent > 0 %}bg-amber-500{% else %}bg-slate-700{% endif %}" style="width: {{ status.percent }}%"></div>
+                                        <div class="flex flex-col items-center min-w-[120px]">
+                                            <div class="w-full bg-slate-900/50 rounded-full h-2 mb-3 overflow-hidden border border-white/5 p-0.5">
+                                                <div class="h-full rounded-full transition-all duration-1000 {% if status.percent == 100 %}bg-gradient-to-r from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/20{% elif status.percent > 0 %}bg-gradient-to-r from-amber-500 to-orange-500{% else %}bg-slate-800{% endif %}" 
+                                                     style="width: {{ status.percent }}%"></div>
                                             </div>
-                                            <span class="text-[10px] font-mono {% if status.percent == 100 %}text-emerald-400{% elif status.percent > 0 %}text-amber-400{% else %}text-slate-500{% endif %}">
-                                                {{ status.entered }}/{{ stream.count }}
-                                            </span>
+                                            <div class="flex items-center gap-2">
+                                                <span class="text-xs font-black font-mono {% if status.percent == 100 %}text-emerald-400{% elif status.percent > 0 %}text-amber-400{% else %}text-slate-600{% endif %}">
+                                                    {{ status.entered }}/{{ stream.count }}
+                                                </span>
+                                                <span class="text-[8px] font-black text-slate-500 uppercase tracking-tighter opacity-40">Records</span>
+                                            </div>
                                         </div>
                                         {% endwith %}
                                     </td>
@@ -91,22 +122,28 @@
                 {% endfor %}
             </div>
             {% elif request.GET.assessment_id %}
-            <div class="app-card p-20 rounded-3xl text-center">
-                <div class="text-6xl mb-6">📉</div>
-                <h2 class="text-2xl font-bold text-white mb-2">No completion data found</h2>
-                <p class="text-slate-500">Ensure students and subjects are registered for this grade.</p>
+            <div class="app-card p-20 rounded-[2.5rem] text-center border-white/5"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700 delay-200">
+                <div class="w-24 h-24 bg-slate-900/50 rounded-[2.5rem] flex items-center justify-center mx-auto mb-8 border border-white/5">
+                    <span class="text-4xl filter grayscale opacity-30">📊</span>
+                </div>
+                <h2 class="text-3xl font-black text-white mb-4">Zero Audit Data</h2>
+                <p class="text-slate-500 max-w-md mx-auto leading-relaxed">System failed to locate synchronization records. Verify that students and subjects are mapped to the selected grade.</p>
             </div>
             {% endif %}
-        </div>
-        <!-- Navigation -->
-        <div class="mt-12 flex justify-center pb-12">
-            <a href="{% url 'portal:dashboard' %}" class="px-8 py-4 app-card rounded-2xl text-[10px] font-black text-white hover:brightness-110 uppercase tracking-widest transition-all flex items-center gap-3 shadow-lg border border-white/20 active:scale-95">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                Return to Command Center
-            </a>
+
+            <div class="mt-20 flex justify-center pb-12"
+                 x-show="loaded"
+                 x-transition:enter="transition ease-out duration-700 delay-300">
+                <a href="{% url 'portal:reports_home' %}" 
+                   class="px-8 py-4 app-card rounded-xl text-[10px] font-black text-slate-400 hover:text-white uppercase tracking-[0.3em] transition-all flex items-center gap-4 active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                    Return to Hub
+                </a>
+            </div>
         </div>
     </div>
 </div>
 {% endblock %}
+
