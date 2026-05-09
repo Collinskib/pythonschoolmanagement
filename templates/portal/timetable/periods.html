@@ -2,14 +2,244 @@
 
 {% block title %}Period Configuration | SmartSchool{% endblock %}
 
+{% block extra_css %}
+<style>
+    /* ===== ANIMATED BLUE MESH GRADIENT BACKGROUND ===== */
+    @keyframes gradientShift {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+    .animated-bg {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: -2;
+        background: linear-gradient(125deg,
+            #0b3b5e,
+            #1b4f72,
+            #2c6e9e,
+            #1b4f72,
+            #0b3b5e);
+        background-size: 400% 400%;
+        animation: gradientShift 15s ease infinite;
+    }
+    .grid-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+                          linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+        background-size: 40px 40px;
+        pointer-events: none;
+    }
+    .orb {
+        position: fixed;
+        border-radius: 50%;
+        filter: blur(80px);
+        opacity: 0.2;
+        pointer-events: none;
+        animation: floatOrb 20s ease-in-out infinite;
+    }
+    .orb-1 { width: 400px; height: 400px; background: #38bdf8; top: -100px; left: -100px; }
+    .orb-2 { width: 500px; height: 500px; background: #0284c7; bottom: -150px; right: -100px; animation-delay: -5s; }
+    @keyframes floatOrb {
+        0%, 100% { transform: translate(0, 0) scale(1); }
+        50% { transform: translate(30px, -30px) scale(1.1); }
+    }
+
+    /* ===== LIGHT CARDS ===== */
+    .light-card {
+        background: rgba(255, 255, 255, 0.96);
+        border-radius: 1.5rem;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.15);
+        transition: all 0.2s ease;
+    }
+    .light-card:hover {
+        box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.25);
+        transform: translateY(-2px);
+    }
+    .light-card, .light-card * {
+        color: #1e293b;
+    }
+
+    /* ===== INPUTS & FORM CONTROLS ===== */
+    .app-input {
+        background: #f8fafc !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1rem !important;
+        padding: 0.75rem 1rem !important;
+        transition: all 0.2s ease !important;
+        font-weight: 500 !important;
+        color: #1e293b !important;
+    }
+    .app-input:focus {
+        border-color: #6366f1 !important;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1) !important;
+        transform: scale(1.01);
+    }
+
+    /* ===== BUTTONS ===== */
+    .btn-primary {
+        background: linear-gradient(135deg, #6366f1, #a855f7);
+        border: none;
+        border-radius: 1rem;
+        padding: 0.75rem 1.5rem;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-size: 0.7rem;
+        transition: all 0.2s ease;
+        color: white;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+    }
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(99, 102, 241, 0.4);
+    }
+    .btn-primary:active {
+        transform: translateY(0);
+    }
+
+    /* ===== FIXED DASHBOARD BUTTON (MOBILE) ===== */
+    .fixed-dash-btn {
+        position: fixed;
+        top: 1rem;
+        right: 1rem;
+        z-index: 50;
+        background: white;
+        backdrop-filter: blur(8px);
+        border-radius: 2rem;
+        padding: 0.6rem 1.2rem;
+        font-weight: 900;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #1e293b;
+        border: 1px solid rgba(0, 0, 0, 0.1);
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        transition: all 0.2s;
+    }
+    .fixed-dash-btn:hover {
+        transform: scale(1.02);
+        background: #f8fafc;
+        box-shadow: 0 15px 30px -8px rgba(0, 0, 0, 0.15);
+    }
+
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+        animation: fadeInUp 0.5s ease-out forwards;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="flex min-h-screen" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 100)">
+<!-- Animated background elements -->
+<div class="animated-bg"></div>
+<div class="grid-overlay"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<!-- Fixed Dashboard Button (mobile) -->
+<a href="{% url 'portal:dashboard' %}" class="fixed-dash-btn flex items-center gap-2 lg:hidden">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+    Dashboard
+</a>
+
+<!-- Data Payloads (unchanged) -->
+<script id="last-periods-data" type="application/json">{{ last_periods|safe }}</script>
+<script id="categories-data" type="application/json">
+    [
+        {% for cat in all_categories %}
+        {"id": "{{ cat.id }}", "name": "{{ cat.name|escapejs }}", "code": "{{ cat.code|escapejs }}"}{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ]
+</script>
+
+<div class="flex min-h-screen" 
+     x-data="{ 
+        loaded: false,
+        selectedLevels: [],
+        lastPeriods: JSON.parse(document.getElementById('last-periods-data').textContent),
+        categories: JSON.parse(document.getElementById('categories-data').textContent),
+        form: {
+            name: '',
+            sequence: 0,
+            start_time: '',
+            end_time: '',
+            is_break: false
+        },
+        duration: 35,
+        init() {
+            setTimeout(() => this.loaded = true, 100);
+            this.$watch('selectedLevels', () => this.handleLevelChange());
+            this.$watch('duration', () => this.calculateEndTime());
+        },
+        handleLevelChange() {
+            if (this.selectedLevels.length === 0) return;
+            
+            // Duration Logic: JSS and Senior = 40, others = 35
+            let hasHighLevel = false;
+            this.selectedLevels.forEach(id => {
+                const cat = this.categories.find(c => c.id == id);
+                if (cat) {
+                    const code = cat.code.toUpperCase();
+                    const name = cat.name.toLowerCase();
+                    if (code.includes('JSS') || code.includes('SNR') || name.includes('senior') || name.includes('junior')) {
+                        hasHighLevel = true;
+                    }
+                }
+            });
+            this.duration = hasHighLevel ? 40 : 35;
+
+            // Automation Logic
+            let maxSeq = -1;
+            let latestEndTime = '';
+            let lastLessonNum = 0;
+
+            this.selectedLevels.forEach(id => {
+                const last = this.lastPeriods[id];
+                if (last) {
+                    if (last.sequence > maxSeq) maxSeq = last.sequence;
+                    if (last.end_time > latestEndTime) latestEndTime = last.end_time;
+                    const match = last.name.match(/Lesson\s+(\d+)/i);
+                    if (match) {
+                        const num = parseInt(match[1]);
+                        if (num > lastLessonNum) lastLessonNum = num;
+                    }
+                }
+            });
+
+            this.form.sequence = maxSeq + 1;
+            this.form.start_time = latestEndTime || '08:00';
+            if (!this.form.is_break) {
+                this.form.name = 'Lesson ' + (lastLessonNum + 1);
+            }
+            this.calculateEndTime();
+        },
+        calculateEndTime() {
+            if (!this.form.start_time) return;
+            const [h, m] = this.form.start_time.split(':').map(Number);
+            const date = new Date();
+            date.setHours(h, m + parseInt(this.duration), 0);
+            this.form.end_time = date.getHours().toString().padStart(2, '0') + ':' + date.getMinutes().toString().padStart(2, '0');
+        }
+     }">
     {% include 'portal/partials/sidebar.html' with active='timetable' %}
 
     <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
         <div class="max-w-4xl mx-auto">
             
-            <!-- Header -->
+            <!-- Header Section -->
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-16"
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700"
@@ -23,100 +253,133 @@
                     <h1 class="text-5xl font-black text-white tracking-tighter mb-4">
                         Period <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-400">Architecture</span>
                     </h1>
-                    <p class="text-slate-400 text-lg leading-relaxed">Define the daily rhythmic structure of your institution.</p>
+                    <p class="text-slate-300 text-lg leading-relaxed">Define the daily rhythmic structure of your institution.</p>
                 </div>
             </div>
 
-            <!-- Creation Form -->
-            <div class="app-card p-10 group card-accent-sky relative overflow-hidden mb-16"
+            <!-- Creation Form (light card) -->
+            <div class="light-card p-10 mb-16 shadow-xl relative overflow-hidden"
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700 delay-100"
                  x-transition:enter-start="opacity-0 translate-y-8"
                  x-transition:enter-end="opacity-100 translate-y-0">
                 
-                <form method="POST" class="space-y-8 relative z-10">
+                <form method="POST" class="space-y-10">
                     {% csrf_token %}
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-sky-400 font-black uppercase tracking-[0.2em] ml-2">Period Label</label>
-                            <input type="text" name="name" placeholder="e.g. Lesson 1 or Lunch Break" required class="app-input">
-                        </div>
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-sky-400 font-black uppercase tracking-[0.2em] ml-2">Sequence Index</label>
-                            <input type="number" name="sequence" value="0" required class="app-input">
-                        </div>
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-sky-400 font-black uppercase tracking-[0.2em] ml-2">Start Time</label>
-                            <input type="time" name="start_time" required class="app-input">
-                        </div>
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-sky-400 font-black uppercase tracking-[0.2em] ml-2">End Time</label>
-                            <input type="time" name="end_time" required class="app-input">
+                    
+                    <div class="space-y-4">
+                        <label class="text-[10px] font-black text-sky-600 uppercase tracking-[0.2em] ml-2">Applicable Institutional Levels <span class="text-rose-500">*</span></label>
+                        <div class="flex flex-wrap gap-3">
+                            {% for cat in all_categories %}
+                            <label class="flex items-center gap-3 bg-slate-100 px-5 py-3 rounded-xl border-2 border-slate-200 cursor-pointer transition-all"
+                                   :class="selectedLevels.includes('{{ cat.id }}') ? 'border-sky-500 bg-sky-50 shadow-md' : 'hover:border-slate-300'">
+                                <input type="checkbox" name="categories" value="{{ cat.id }}" x-model="selectedLevels" class="sr-only">
+                                <span class="text-[10px] font-black uppercase tracking-widest transition-colors"
+                                      :class="selectedLevels.includes('{{ cat.id }}') ? 'text-sky-700' : 'text-slate-600'">{{ cat.name }}</span>
+                            </label>
+                            {% endfor %}
                         </div>
                     </div>
-                    
-                    <div class="flex items-center justify-between pt-4">
-                        <label class="flex items-center gap-4 cursor-pointer group/toggle">
-                            <div class="relative">
-                                <input type="checkbox" name="is_break" class="sr-only peer">
-                                <div class="w-12 h-6 bg-slate-800 rounded-full border border-white/10 peer-checked:bg-sky-600 transition-all shadow-inner"></div>
-                                <div class="absolute left-1 top-1 w-4 h-4 bg-slate-500 rounded-full peer-checked:translate-x-6 peer-checked:bg-white transition-all"></div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6 border-t border-slate-200">
+                        <div class="space-y-4">
+                            <label class="text-[10px] font-black text-slate-600 uppercase tracking-[0.2em] ml-2">Period Label</label>
+                            <input type="text" name="name" x-model="form.name" placeholder="e.g. Lesson 1" required class="app-input w-full">
+                        </div>
+                        <div class="space-y-4">
+                            <label class="text-[10px] font-black text-slate-600 uppercase tracking-[0.2em] ml-2">Sequence Index</label>
+                            <input type="number" name="sequence" x-model="form.sequence" required class="app-input w-full">
+                        </div>
+                        <div class="space-y-4">
+                            <label class="text-[10px] font-black text-slate-600 uppercase tracking-[0.2em] ml-2">Start Time</label>
+                            <input type="time" name="start_time" x-model="form.start_time" @change="calculateEndTime()" required class="app-input w-full">
+                        </div>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center px-2">
+                                <label class="text-[10px] font-black text-slate-600 uppercase tracking-[0.2em]">End Time</label>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[8px] font-black text-slate-500 uppercase">Auto-Duration:</span>
+                                    <input type="number" x-model="duration" class="w-12 bg-slate-100 border border-slate-200 rounded px-1 py-0.5 text-[10px] font-black text-slate-800 text-center focus:ring-0 focus:border-sky-500 outline-none">
+                                    <span class="text-[8px] font-black text-slate-500 uppercase">min</span>
+                                </div>
                             </div>
-                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest group-hover/toggle:text-sky-400 transition-colors">Mark as Non-Instructional Break</span>
+                            <input type="time" name="end_time" x-model="form.end_time" required class="app-input w-full">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-6 pt-4 border-t border-slate-200">
+                        <label class="flex items-center gap-3 cursor-pointer select-none">
+                            <input type="checkbox" name="is_break" x-model="form.is_break" class="sr-only peer">
+                            <div class="w-11 h-6 bg-slate-200 rounded-full peer-checked:bg-amber-500 transition-all duration-200 relative">
+                                <div class="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-all duration-200 peer-checked:translate-x-5"></div>
+                            </div>
+                            <span class="text-[10px] font-black text-slate-600 uppercase tracking-widest">Mark as Non-Instructional Break</span>
                         </label>
 
-                        <button type="submit" class="px-10 py-5 bg-sky-600 hover:bg-sky-500 text-white rounded-2xl font-black uppercase tracking-[0.3em] text-xs transition-all shadow-2xl shadow-sky-900/40 active:scale-95 border border-white/10">
-                            Append Period
+                        <button type="submit" 
+                                :disabled="selectedLevels.length === 0"
+                                :class="selectedLevels.length === 0 ? 'opacity-50 cursor-not-allowed grayscale' : ''"
+                                class="px-10 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white rounded-2xl font-black uppercase tracking-[0.3em] text-xs transition-all shadow-md active:scale-95">
+                            Synchronize Period
                         </button>
                     </div>
                 </form>
             </div>
 
-            <!-- Periods List -->
-            <div class="grid grid-cols-1 gap-6"
+            <!-- Periods List (light cards) -->
+            <div class="space-y-6"
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700 delay-200">
                 {% for period in periods %}
-                <div class="app-card p-6 flex items-center justify-between group hover:border-sky-500/50 card-accent-indigo">
+                <div class="light-card p-6 flex items-center justify-between group hover:shadow-xl transition-all hover:border-indigo-200">
                     <div class="flex items-center gap-8">
-                        <div class="w-14 h-14 bg-slate-900 rounded-2xl flex items-center justify-center border-2 border-white/5 font-black text-sky-400 shadow-[inset_0_0_15px_rgba(0,0,0,0.4)] text-lg">
+                        <div class="w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center border border-indigo-200 font-black text-indigo-700 text-xl shadow-sm">
                             {{ period.sequence }}
                         </div>
                         <div>
-                            <h4 class="text-2xl font-black text-white flex items-center gap-4 text-glow-sky">
+                            <h4 class="text-2xl font-black text-slate-800 flex items-center gap-4">
                                 {{ period.name }}
                                 {% if period.is_break %}
-                                <span class="px-3 py-1 bg-amber-500/20 text-amber-500 text-[10px] font-black uppercase tracking-widest border border-amber-500/30 rounded-lg">Break</span>
+                                <span class="px-3 py-1 bg-amber-100 text-amber-700 text-[10px] font-black uppercase tracking-widest rounded-full border border-amber-200">Break</span>
                                 {% endif %}
                             </h4>
-                            <p class="text-sm text-slate-400 font-bold mt-1">
-                                <span class="text-sky-400">{{ period.start_time|time:"H:i" }}</span> 
-                                <span class="mx-2 text-slate-600">—</span> 
-                                <span class="text-sky-400">{{ period.end_time|time:"H:i" }}</span>
-                            </p>
+                            <div class="flex items-center gap-4 mt-2">
+                                <p class="text-sm text-slate-600 font-medium">
+                                    <span class="text-indigo-600">{{ period.start_time|time:"H:i" }}</span> 
+                                    <span class="mx-2 text-slate-400">—</span> 
+                                    <span class="text-indigo-600">{{ period.end_time|time:"H:i" }}</span>
+                                </p>
+                                <div class="flex gap-2">
+                                    {% for cat in period.categories.all %}
+                                    <span class="text-[8px] font-black text-slate-500 uppercase tracking-widest px-2 py-1 bg-slate-100 rounded-full border border-slate-200">{{ cat.name }}</span>
+                                    {% endfor %}
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <a href="{% url 'portal:delete_period' period.id %}" 
                        onclick="return confirm('Archive this period synchronization?')"
-                       class="w-12 h-12 bg-rose-500/10 rounded-xl flex items-center justify-center text-rose-500 border border-rose-500/20 hover:bg-rose-600 hover:text-white transition-all opacity-0 group-hover:opacity-100 shadow-lg">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                       class="w-10 h-10 bg-rose-50 rounded-xl flex items-center justify-center text-rose-500 border border-rose-200 hover:bg-rose-100 transition-all opacity-0 group-hover:opacity-100 shadow-sm">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                     </a>
                 </div>
                 {% empty %}
-                <div class="app-card p-20 text-center border-white/5 card-accent-amber">
-                    <div class="text-5xl filter grayscale opacity-20 mb-6">⏰</div>
+                <div class="light-card p-20 text-center border-slate-200">
+                    <div class="text-5xl filter grayscale opacity-30 mb-6">⏰</div>
                     <h3 class="text-2xl font-black text-slate-500 uppercase tracking-widest">Temporal Records Empty</h3>
+                    <p class="text-slate-400 text-sm mt-3">Use the form above to create your first period.</p>
                 </div>
                 {% endfor %}
             </div>
 
+            <!-- Footer Return Button -->
             <div class="mt-20 flex justify-center pb-12"
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700 delay-300">
                 <a href="{% url 'portal:timetable_dashboard' %}" 
-                   class="px-8 py-4 app-card rounded-xl text-[10px] font-black text-slate-400 hover:text-white uppercase tracking-[0.3em] transition-all flex items-center gap-4 active:scale-95">
+                   class="px-8 py-4 bg-white/90 hover:bg-white rounded-xl text-slate-700 font-black text-[10px] uppercase tracking-wider transition-all shadow-md active:scale-95 inline-flex items-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                    Return to Hub
+                    Return to Studio
                 </a>
             </div>
         </div>

@@ -36,7 +36,7 @@
             </div>
 
             <!-- Grid Editor -->
-            <div class="app-card rounded-[2.5rem] overflow-hidden border-white/5"
+            <div class="app-card rounded-[2.5rem] overflow-hidden border-white/5 card-accent-indigo shadow-2xl"
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700 delay-100"
                  x-transition:enter-start="opacity-0 translate-y-8"
@@ -44,55 +44,60 @@
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse">
                         <thead>
-                            <tr class="bg-slate-900/50 border-b border-white/5">
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 border-r border-white/5 w-40">Period</th>
+                            <tr class="bg-slate-900 border-b border-white/10">
+                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 border-r border-white/5 w-48">Temporal Period</th>
                                 {% for day_code, day_name in days %}
                                 <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-sky-400 text-center">{{ day_name }}</th>
                                 {% endfor %}
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-white/5">
+                        <tbody class="divide-y divide-white/5 bg-slate-900/20">
                             {% for period in periods %}
                             <tr class="hover:bg-white/5 transition-colors group/row">
-                                <td class="px-8 py-6 border-r border-white/5 bg-slate-900/20">
-                                    <div class="text-sm font-black text-white">{{ period.name }}</div>
-                                    <div class="text-[8px] text-slate-500 font-black uppercase tracking-widest mt-1">{{ period.start_time|time:"H:i" }} - {{ period.end_time|time:"H:i" }}</div>
+                                <td class="px-8 py-8 border-r border-white/5 bg-slate-900/40">
+                                    <div class="text-lg font-black text-white text-glow-sky">{{ period.name }}</div>
+                                    <div class="text-[10px] text-sky-400 font-black uppercase tracking-widest mt-1">{{ period.start_time|time:"H:i" }} — {{ period.end_time|time:"H:i" }}</div>
                                     {% if period.is_break %}
-                                    <span class="mt-2 block px-2 py-0.5 bg-amber-500/10 text-amber-500 text-[8px] uppercase tracking-widest border border-amber-500/20 rounded w-fit">Break</span>
+                                    <span class="mt-3 block px-3 py-1 bg-amber-500/10 text-amber-500 text-[8px] font-black uppercase tracking-widest border border-amber-500/30 rounded-lg w-fit">Rest Interval</span>
                                     {% endif %}
                                 </td>
                                 
                                 {% for day_code, day_name in days %}
-                                <td class="p-2 min-w-[200px] h-32">
+                                <td class="p-3 min-w-[220px] h-40">
                                     {% if period.is_break %}
-                                    <div class="w-full h-full bg-slate-900/10 border border-dashed border-white/5 rounded-2xl flex items-center justify-center">
-                                        <span class="text-[10px] font-black text-slate-700 uppercase tracking-widest">Rest Interval</span>
+                                    <div class="w-full h-full bg-slate-900 rounded-3xl border-2 border-dashed border-white/5 flex items-center justify-center shadow-inner">
+                                        <span class="text-[10px] font-black text-slate-700 uppercase tracking-widest">System Pause</span>
                                     </div>
                                     {% else %}
                                     <div class="w-full h-full relative group/cell">
                                         {% with key=day_code|add:"_"|add:period.id|stringformat:"s" %}
-                                        <div id="cell-{{ day_code }}-{{ period.id }}" class="absolute inset-0 p-3 rounded-2xl border border-white/5 bg-slate-800/20 flex flex-col justify-between transition-all group-hover/cell:border-sky-500/30 group-hover/cell:bg-slate-800/40">
+                                        <div id="cell-{{ day_code }}-{{ period.id }}" class="absolute inset-0 p-4 rounded-3xl border-2 border-white/5 bg-slate-900 flex flex-col justify-between transition-all group-hover/cell:border-sky-500/50 group-hover/cell:bg-slate-800 shadow-xl">
                                             {% with entry=grid_data|dict_get:key %}
                                             <div class="flex-1 overflow-hidden" id="content-{{ day_code }}-{{ period.id }}">
                                                 {% if entry %}
-                                                <div class="text-[10px] text-sky-400 font-black uppercase leading-tight">{{ entry.assignment.subject.name }}</div>
-                                                <div class="text-[8px] text-slate-500 font-black uppercase tracking-widest mt-1">{{ entry.assignment.teacher.first_name }}</div>
+                                                <div class="text-xs text-white font-black uppercase leading-tight tracking-tight">{{ entry.assignment.subject.name }}</div>
+                                                <div class="text-[9px] text-sky-400 font-black uppercase tracking-widest mt-2 flex items-center gap-2">
+                                                    <div class="w-1 h-1 bg-sky-500 rounded-full"></div>
+                                                    Tr. {{ entry.assignment.teacher.first_name }}
+                                                </div>
                                                 {% else %}
-                                                <div class="text-[10px] text-slate-700 uppercase font-black">Empty</div>
+                                                <div class="text-[10px] text-slate-700 uppercase font-black tracking-widest italic opacity-50">Available</div>
                                                 {% endif %}
                                             </div>
                                             
-                                            <select name="assignment_id" 
-                                                    class="mt-auto w-full bg-slate-900 border border-white/10 rounded-lg text-[8px] font-black text-slate-400 uppercase tracking-widest py-1.5 focus:border-sky-500 outline-none cursor-pointer"
-                                                    hx-post="{% url 'portal:save_timetable_entry' %}"
-                                                    hx-target="#content-{{ day_code }}-{{ period.id }}"
-                                                    hx-trigger="change"
-                                                    hx-vals='{"stream_id": "{{ stream.id }}", "day": "{{ day_code }}", "period_id": "{{ period.id }}"}'>
-                                                <option value="">-- Clear --</option>
-                                                {% for assignment in available_assignments %}
-                                                <option value="{{ assignment.id }}" {% if entry and entry.assignment_id == assignment.id %}selected{% endif %}>{{ assignment.subject.name }} ({{ assignment.teacher.first_name }})</option>
-                                                {% endfor %}
-                                            </select>
+                                            <div class="mt-4 pt-4 border-t border-white/5">
+                                                <select name="assignment_id" 
+                                                        class="w-full bg-slate-950 border border-white/10 rounded-xl text-[9px] font-black text-slate-400 uppercase tracking-widest py-2 px-3 focus:border-sky-500 outline-none cursor-pointer hover:text-white transition-all shadow-inner"
+                                                        hx-post="{% url 'portal:save_timetable_entry' %}"
+                                                        hx-target="#content-{{ day_code }}-{{ period.id }}"
+                                                        hx-trigger="change"
+                                                        hx-vals='{"stream_id": "{{ stream.id }}", "day": "{{ day_code }}", "period_id": "{{ period.id }}"}'>
+                                                    <option value="" class="bg-slate-900 text-slate-500 font-black italic">-- Clear Slot --</option>
+                                                    {% for assignment in available_assignments %}
+                                                    <option value="{{ assignment.id }}" class="bg-slate-900 text-white font-bold" {% if entry and entry.assignment_id == assignment.id %}selected{% endif %}>{{ assignment.subject.name }} ({{ assignment.teacher.first_name }})</option>
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
                                             {% endwith %}
                                         </div>
                                         {% endwith %}

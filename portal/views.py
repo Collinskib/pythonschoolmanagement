@@ -2400,7 +2400,19 @@ def timetable_dashboard(request):
 @login_required
 def timetable_periods(request):
     school = request.user.school
-    periods = TimetablePeriod.objects.filter(school=school)
+    periods = TimetablePeriod.objects.filter(school=school).prefetch_related('categories')
+    all_categories = GradeCategory.objects.all()
+    
+    # Prepare automation helper data
+    last_periods_by_cat = {}
+    for cat in all_categories:
+        last = TimetablePeriod.objects.filter(school=school, categories=cat).order_by('-sequence', '-end_time').first()
+        if last:
+            last_periods_by_cat[str(cat.id)] = {
+                'sequence': last.sequence,
+                'end_time': last.end_time.strftime('%H:%M'),
+                'name': last.name
+            }
     
     if request.method == 'POST' and request.user.role == User.Role.ADMIN:
         name = request.POST.get('name')
@@ -2408,8 +2420,9 @@ def timetable_periods(request):
         end = request.POST.get('end_time')
         is_break = request.POST.get('is_break') == 'on'
         seq = request.POST.get('sequence', 0)
+        category_ids = request.POST.getlist('categories')
         
-        TimetablePeriod.objects.create(
+        period = TimetablePeriod.objects.create(
             school=school,
             name=name,
             start_time=start,
@@ -2417,11 +2430,17 @@ def timetable_periods(request):
             is_break=is_break,
             sequence=seq
         )
-        messages.success(request, f"Period '{name}' created.")
+        if category_ids:
+            period.categories.set(category_ids)
+            
+        messages.success(request, f"Period '{name}' created and synchronized with selected levels.")
         return redirect('portal:timetable_periods')
         
+    import json
     return render(request, 'portal/timetable/periods.html', {
-        'periods': periods
+        'periods': periods,
+        'all_categories': all_categories,
+        'last_periods': json.dumps(last_periods_by_cat)
     })
 
 @login_required
@@ -2471,7 +2490,7 @@ def timetable_assignments(request):
 def timetable_edit(request, stream_id):
     school = request.user.school
     stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
-    periods = TimetablePeriod.objects.filter(school=school)
+    periods = TimetablePeriod.objects.filter(school=school, categories=stream.grade.category)
     days = TimetableEntry.Day.choices
     
     # Get existing entries
@@ -2548,7 +2567,7 @@ def delete_timetable_entry(request):
 def view_class_timetable(request, stream_id):
     school = request.user.school
     stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
-    periods = TimetablePeriod.objects.filter(school=school)
+    periods = TimetablePeriod.objects.filter(school=school, categories=stream.grade.category)
     days = TimetableEntry.Day.choices
     entries = TimetableEntry.objects.filter(stream=stream, school=school).select_related('period', 'assignment__subject', 'assignment__teacher')
     

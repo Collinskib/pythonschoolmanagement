@@ -2,11 +2,66 @@
 
 {% block title %}Faculty Assignment | SmartSchool{% endblock %}
 
+{% block extra_css %}
+<style>
+    .vivid-card {
+        background: #ffffff;
+        border-radius: 1.5rem;
+        border: none;
+        box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.15);
+        transition: all 0.3s ease;
+    }
+    .vivid-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.2);
+    }
+    .card-violet {
+        border-top: 4px solid #8b5cf6;
+    }
+    .fixed-dash-btn {
+        position: fixed;
+        top: 1rem;
+        right: 1rem;
+        z-index: 50;
+        background: white;
+        backdrop-filter: blur(8px);
+        border-radius: 2rem;
+        padding: 0.6rem 1.2rem;
+        font-weight: 900;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        color: #1e293b;
+        border: 1px solid rgba(0, 0, 0, 0.1);
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+    .fixed-dash-btn:hover {
+        transform: scale(1.02);
+    }
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+        animation: fadeInUp 0.5s ease-out forwards;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="flex min-h-screen" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 100)">
+<div class="animated-bg"></div>
+<div class="grid-overlay"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<a href="{% url 'portal:dashboard' %}" class="fixed-dash-btn flex items-center gap-2 lg:hidden">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+    Dashboard
+</a>
+
+<div class="flex h-screen w-full overflow-hidden">
     {% include 'portal/partials/sidebar.html' with active='timetable' %}
 
-    <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
+    <main class="flex-1 overflow-y-auto p-6 md:p-10 lg:p-12 custom-scrollbar" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 100)">
         <div class="max-w-6xl mx-auto">
             
             <!-- Header -->
@@ -23,98 +78,99 @@
                     <h1 class="text-5xl font-black text-white tracking-tighter mb-4">
                         Faculty <span class="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-fuchsia-400">Mapping</span>
                     </h1>
-                    <p class="text-slate-400 text-lg leading-relaxed">Synchronize subject expertise with institutional streams. Changes reflect across the Hub.</p>
+                    <p class="text-slate-300 text-lg leading-relaxed">Synchronise subject expertise with institutional streams.</p>
                 </div>
             </div>
 
-            <!-- Creation Form -->
-            <div class="app-card p-10 group card-accent-violet relative overflow-hidden mb-16"
+            <!-- Creation Form (vivid white card) -->
+            <div class="vivid-card card-violet p-8 mb-16"
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700 delay-100"
                  x-transition:enter-start="opacity-0 translate-y-8"
                  x-transition:enter-end="opacity-100 translate-y-0">
-                <div class="absolute top-0 right-0 w-64 h-64 bg-violet-500/10 rounded-full blur-3xl pointer-events-none"></div>
-                
-                <form method="POST" class="space-y-8 relative z-10">
+                <form method="POST" class="space-y-6">
                     {% csrf_token %}
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-violet-400 font-black uppercase tracking-[0.2em] ml-2">Lead Instructor</label>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div>
+                            <label class="text-[10px] font-black text-violet-600 uppercase tracking-[0.2em] ml-2">Lead Instructor</label>
                             <select name="teacher_id" required class="app-input">
-                                <option value="" class="bg-slate-900 text-slate-500">Select Faculty Member</option>
+                                <option value="">Select Faculty</option>
                                 {% for teacher in teachers %}
-                                <option value="{{ teacher.id }}" class="bg-slate-900 text-white font-bold">{{ teacher.first_name }} {{ teacher.last_name }}</option>
+                                <option value="{{ teacher.id }}">{{ teacher.first_name }} {{ teacher.last_name }}</option>
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-violet-400 font-black uppercase tracking-[0.2em] ml-2">Academic Subject</label>
+                        <div>
+                            <label class="text-[10px] font-black text-violet-600 uppercase tracking-[0.2em] ml-2">Academic Subject</label>
                             <select name="subject_id" required class="app-input">
-                                <option value="" class="bg-slate-900 text-slate-500">Select Subject</option>
+                                <option value="">Select Subject</option>
                                 {% for subject in subjects %}
-                                <option value="{{ subject.id }}" class="bg-slate-900 text-white font-bold">{{ subject.name }} ({{ subject.system }})</option>
+                                <option value="{{ subject.id }}">{{ subject.name }} ({{ subject.system }})</option>
                                 {% endfor %}
                             </select>
                         </div>
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-violet-400 font-black uppercase tracking-[0.2em] ml-2">Target Stream</label>
+                        <div>
+                            <label class="text-[10px] font-black text-violet-600 uppercase tracking-[0.2em] ml-2">Target Stream</label>
                             <select name="stream_id" required class="app-input">
-                                <option value="" class="bg-slate-900 text-slate-500">Select Stream</option>
+                                <option value="">Select Stream</option>
                                 {% for stream in streams %}
-                                <option value="{{ stream.id }}" class="bg-slate-900 text-white font-bold">{{ stream.grade.name }} - {{ stream.name }}</option>
+                                <option value="{{ stream.id }}">{{ stream.grade.name }} - {{ stream.name }}</option>
                                 {% endfor %}
                             </select>
                         </div>
                     </div>
-                    
                     <div class="flex justify-end">
-                        <button type="submit" class="px-12 py-5 bg-violet-600 hover:bg-violet-500 text-white rounded-2xl font-black uppercase tracking-[0.3em] text-xs transition-all shadow-2xl shadow-violet-900/40 active:scale-95 border border-white/10">
-                            Commit Faculty Mapping
+                        <button type="submit" class="px-12 py-4 bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white rounded-2xl font-black uppercase tracking-[0.3em] text-xs transition-all shadow-md active:scale-95">
+                            Commit Assignment
                         </button>
                     </div>
                 </form>
             </div>
 
-            <!-- Assignments List -->
-            <div class="app-card rounded-[2.5rem] overflow-hidden border-white/5"
+            <!-- Assignments List (vivid white card) -->
+            <div class="vivid-card card-indigo overflow-hidden"
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700 delay-200">
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
+                    <table class="w-full text-left">
                         <thead>
-                            <tr class="bg-slate-900/50 border-b border-white/5">
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-violet-400">Instructor</th>
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-violet-400">Subject</th>
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-violet-400">Stream</th>
-                                <th class="px-8 py-6 text-right"></th>
+                            <tr class="border-b border-slate-200 bg-slate-50">
+                                <th class="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600">Instructor</th>
+                                <th class="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600">Subject</th>
+                                <th class="px-8 py-5 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600">Stream</th>
+                                <th class="px-8 py-5 text-right"></th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-white/5">
+                        <tbody class="divide-y divide-slate-100">
                             {% for assignment in assignments %}
-                            <tr class="hover:bg-white/5 transition-colors group/row">
+                            <tr class="hover:bg-slate-50 transition-colors group/row">
                                 <td class="px-8 py-5">
                                     <div class="flex items-center gap-4">
-                                        <div class="w-10 h-10 rounded-xl bg-violet-500/10 flex items-center justify-center text-violet-400 font-black border border-violet-500/20 group-hover/row:scale-110 transition-all">
+                                        <div class="w-10 h-10 rounded-xl bg-violet-100 flex items-center justify-center text-violet-600 font-black border border-violet-200">
                                             {{ assignment.teacher.first_name|first }}
                                         </div>
-                                        <div class="text-sm font-black text-white">{{ assignment.teacher.first_name }} {{ assignment.teacher.last_name }}</div>
+                                        <div class="text-sm font-black text-slate-800">{{ assignment.teacher.first_name }} {{ assignment.teacher.last_name }}</div>
                                     </div>
                                 </td>
                                 <td class="px-8 py-5">
-                                    <span class="px-4 py-1.5 bg-slate-800/50 border border-white/5 rounded-full text-[10px] font-black text-white group-hover/row:border-violet-500/20 transition-all">{{ assignment.subject.name }}</span>
+                                    <span class="px-4 py-1.5 bg-slate-100 border border-slate-200 rounded-full text-[10px] font-black text-slate-700">{{ assignment.subject.name }}</span>
                                 </td>
                                 <td class="px-8 py-5">
-                                    <div class="text-sm font-black text-slate-400">{{ assignment.stream.grade.name }}</div>
-                                    <div class="text-[8px] text-slate-600 font-black uppercase tracking-widest">{{ assignment.stream.name }} Stream</div>
+                                    <div class="text-sm font-black text-slate-600">{{ assignment.stream.grade.name }}</div>
+                                    <div class="text-[8px] text-slate-400 font-black uppercase tracking-widest">{{ assignment.stream.name }} Stream</div>
                                 </td>
                                 <td class="px-8 py-5 text-right">
                                     <form action="{% url 'portal:delete_subject_teacher' assignment.id %}" method="POST" class="inline">
                                         {% csrf_token %}
-                                        <button type="submit" onclick="return confirm('Archive this synchronization record?')" class="w-10 h-10 bg-rose-500/10 rounded-xl flex items-center justify-center text-rose-500 border border-rose-500/20 hover:bg-rose-500 hover:text-white transition-all opacity-0 group-hover/row:opacity-100">
+                                        <button type="submit" onclick="return confirm('Archive this synchronisation?')" class="w-10 h-10 bg-rose-50 rounded-xl flex items-center justify-center text-rose-500 border border-rose-200 hover:bg-rose-100 transition-all opacity-0 group-hover/row:opacity-100">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                                         </button>
                                     </form>
                                 </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="px-8 py-20 text-center text-slate-500 italic">No subject assignments found.+\,</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -126,12 +182,12 @@
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700 delay-300">
                 <a href="{% url 'portal:timetable_dashboard' %}" 
-                   class="px-8 py-4 app-card rounded-xl text-[10px] font-black text-slate-400 hover:text-white uppercase tracking-[0.3em] transition-all flex items-center gap-4 active:scale-95">
+                   class="px-8 py-4 bg-white/10 backdrop-blur-sm rounded-2xl text-white font-black text-[10px] uppercase tracking-[0.3em] transition-all hover:bg-white/20 flex items-center gap-4 active:scale-95">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                     Return to Hub
                 </a>
             </div>
         </div>
-    </div>
+    </main>
 </div>
 {% endblock %}

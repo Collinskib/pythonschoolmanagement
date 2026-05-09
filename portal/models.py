@@ -204,6 +204,7 @@ class SubjectAssignment(SchoolOwnedModel):
     teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE, related_name='assignments')
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE)
     stream = models.ForeignKey(StreamDefinition, on_delete=models.CASCADE)
+    lessons_per_week = models.PositiveIntegerField(default=5)
 
     class Meta:
         unique_together = ('subject', 'stream', 'school')
@@ -374,6 +375,7 @@ class TimetablePeriod(SchoolOwnedModel):
     end_time = models.TimeField()
     is_break = models.BooleanField(default=False)
     sequence = models.IntegerField(default=0) # For ordering periods in the day
+    categories = models.ManyToManyField(GradeCategory, related_name='periods', blank=True)
 
     class Meta:
         ordering = ['sequence', 'start_time']
