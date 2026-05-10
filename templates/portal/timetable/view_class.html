@@ -4,7 +4,7 @@
 {% block title %}Class Schedule | {{ stream.grade.name }} {{ stream.name }}{% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 100)">
+<div class="flex min-h-screen bg-slate-50" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 100)">
     {% include 'portal/partials/sidebar.html' with active='timetable' %}
 
     <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
@@ -17,62 +17,75 @@
                  x-transition:enter-start="opacity-0 -translate-x-8"
                  x-transition:enter-end="opacity-100 translate-x-0">
                 <div>
-                    <a href="{% url 'portal:timetable_dashboard' %}" class="inline-flex items-center text-sky-400 hover:text-white mb-6 transition-colors group">
+                    <a href="{% url 'portal:timetable_dashboard' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-6 transition-colors group font-black text-[10px] uppercase tracking-widest">
                         <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                        <span class="text-[10px] font-black uppercase tracking-widest">Back to Hub</span>
+                        Back to Hub
                     </a>
-                    <h1 class="text-5xl font-black text-white tracking-tighter mb-4">
-                        Class <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-400">Schedule</span>
+                    <h1 class="text-5xl font-black text-slate-900 tracking-tighter mb-4">
+                        Class <span class="text-indigo-600">Schedule</span>
                     </h1>
-                    <p class="text-slate-400 text-lg leading-relaxed">Official academic timetable for <span class="text-sky-400 font-black">{{ stream.grade.name }} {{ stream.name }}</span>.</p>
+                    <p class="text-slate-500 text-lg leading-relaxed">Official academic timetable for <span class="text-indigo-600 font-black">{{ stream.grade.name }} {{ stream.name }}</span>.</p>
                 </div>
                 
-                <button onclick="window.print()" class="px-8 py-4 app-card border-emerald-500/20 text-emerald-400 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all hover:bg-emerald-500/10 active:scale-95 flex items-center gap-3">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                    Print Schedule
-                </button>
+                <div class="flex items-center gap-4">
+                    <a href="{% url 'portal:export_timetable_pdf' stream.id %}" class="px-8 py-4 bg-white border border-slate-200 text-slate-900 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all hover:bg-slate-50 shadow-sm active:scale-95 flex items-center gap-3">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        Export PDF
+                    </a>
+                    <button onclick="window.print()" class="px-8 py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all hover:bg-indigo-700 shadow-lg shadow-indigo-100 active:scale-95 flex items-center gap-3">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        Print Schedule
+                    </button>
+                </div>
             </div>
 
             <!-- View Grid -->
-            <div class="app-card rounded-[2.5rem] overflow-hidden border-white/5 card-accent-indigo shadow-2xl print:bg-white print:text-black print:border-black"
+            <div class="bg-white rounded-[2.5rem] overflow-hidden border border-slate-100 shadow-2xl print:shadow-none"
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700 delay-100">
                 <div class="overflow-x-auto">
                     <table class="w-full border-collapse">
                         <thead>
-                            <tr class="bg-slate-900 border-b border-white/10 print:bg-slate-100 print:border-black">
-                                <th class="px-8 py-8 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 border-r border-white/5 print:border-black w-40">Sync Time</th>
+                            <tr class="bg-slate-50 border-b border-slate-100">
+                                <th class="px-8 py-8 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 border-r border-slate-100 w-40 text-left">Period</th>
                                 {% for day_code, day_name in days %}
-                                <th class="px-8 py-8 text-[10px] font-black uppercase tracking-[0.2em] text-sky-400 text-center print:text-black">{{ day_name }}</th>
+                                <th class="px-8 py-8 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 text-center">{{ day_name }}</th>
                                 {% endfor %}
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-white/5 print:divide-black bg-slate-900/40">
+                        <tbody class="divide-y divide-slate-50 bg-white">
                             {% for period in periods %}
-                            <tr class="{% if period.is_break %}bg-slate-950/60 print:bg-slate-50{% endif %} hover:bg-white/5 transition-colors">
-                                <td class="px-8 py-8 border-r border-white/5 print:border-black bg-slate-900/40">
-                                    <div class="text-sm font-black text-white print:text-black">{{ period.name }}</div>
-                                    <div class="text-[9px] text-sky-400 font-black uppercase tracking-widest mt-1 print:text-black">{{ period.start_time|time:"H:i" }} — {{ period.end_time|time:"H:i" }}</div>
+                            <tr class="{% if period.is_break %}bg-slate-50/50{% endif %} hover:bg-slate-50 transition-colors">
+                                <td class="px-8 py-8 border-r border-slate-100 bg-slate-50/30">
+                                    <div class="text-sm font-black text-slate-900">{{ period.name }}</div>
+                                    <div class="text-[9px] text-indigo-600 font-black uppercase tracking-widest mt-1">{{ period.start_time|time:"H:i" }} — {{ period.end_time|time:"H:i" }}</div>
                                 </td>
                                 
                                 {% for day_code, day_name in days %}
-                                <td class="p-6 min-w-[180px] text-center border-r border-white/5 last:border-r-0 print:border-black">
+                                <td class="p-6 min-w-[180px] text-center">
                                     {% if period.is_break %}
-                                    <span class="text-[10px] font-black text-slate-700 uppercase tracking-[0.3em] italic">Pause</span>
+                                    <span class="text-[10px] font-black text-slate-300 uppercase tracking-[0.3em] italic">Pause</span>
                                     {% else %}
-                                    {% with key=day_code|add:"_"|add:period.id|stringformat:"s" %}
+                                    {% with period_id_str=period.id|stringformat:"s" %}
+                                    {% with key=day_code|add:"_"|add:period_id_str %}
                                     {% with entry=grid_data|dict_get:key %}
                                         {% if entry %}
                                         <div class="space-y-2">
-                                            <div class="text-xs font-black text-white uppercase leading-tight print:text-black text-glow-sky">{{ entry.assignment.subject.name }}</div>
-                                            <div class="inline-flex items-center gap-2 px-3 py-1 bg-sky-500/10 rounded-full border border-sky-500/20">
-                                                <div class="w-1 h-1 bg-sky-500 rounded-full"></div>
-                                                <span class="text-[8px] font-black text-sky-400 uppercase tracking-widest print:text-black">Tr. {{ entry.assignment.teacher.first_name }}</span>
+                                            <div class="text-xs font-black text-slate-900 uppercase leading-tight tracking-tight">{{ entry.assignment.subject.name }}</div>
+                                            <div class="inline-flex items-center gap-2 px-3 py-1 bg-indigo-50 rounded-full border border-indigo-100">
+                                                <div class="w-1 h-1 bg-indigo-500 rounded-full"></div>
+                                                <span class="text-[8px] font-black text-indigo-600 uppercase tracking-widest">Tr. {{ entry.assignment.teacher.first_name }}</span>
                                             </div>
+                                            {% if entry.location %}
+                                            <div class="text-[8px] text-amber-600 font-black uppercase tracking-widest mt-1">
+                                                📍 {{ entry.location.name }}
+                                            </div>
+                                            {% endif %}
                                         </div>
                                         {% else %}
-                                        <div class="w-1 h-1 bg-slate-800 rounded-full mx-auto"></div>
+                                        <div class="w-1 h-1 bg-slate-100 rounded-full mx-auto"></div>
                                         {% endif %}
+                                    {% endwith %}
                                     {% endwith %}
                                     {% endwith %}
                                     {% endif %}
@@ -89,7 +102,7 @@
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700 delay-200">
                 <a href="{% url 'portal:timetable_dashboard' %}" 
-                   class="px-8 py-4 app-card rounded-xl text-[10px] font-black text-slate-400 hover:text-white uppercase tracking-[0.3em] transition-all flex items-center gap-4 active:scale-95">
+                   class="px-8 py-4 bg-white border border-slate-100 rounded-xl text-[10px] font-black text-slate-400 hover:text-slate-900 uppercase tracking-[0.3em] transition-all flex items-center gap-4 active:scale-95 shadow-sm">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                     Return to Studio
                 </a>

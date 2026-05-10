@@ -1,0 +1,41 @@
+{% load custom_filters %}
+<div id="cell-{{ day }}-{{ period.id }}" 
+     class="absolute inset-0 p-4 rounded-3xl border-2 border-slate-100 bg-white flex flex-col justify-between transition-all group-hover/cell:border-indigo-500/30 group-hover/cell:shadow-lg shadow-sm {% if entry %}draggable-assignment cursor-grab active:cursor-grabbing{% endif %}"
+     {% if entry %}data-assignment-id="{{ entry.assignment.id }}"{% endif %}>
+    
+    <div class="flex-1 overflow-hidden" id="content-{{ day }}-{{ period.id }}">
+        {% if entry %}
+        <div class="text-xs text-slate-900 font-black uppercase leading-tight tracking-tight">{{ entry.assignment.subject.name }}</div>
+        <div class="text-[9px] text-indigo-600 font-black uppercase tracking-widest mt-2 flex items-center gap-2">
+            <div class="w-1 h-1 bg-indigo-500 rounded-full"></div>
+            Tr. {{ entry.assignment.teacher.first_name }}
+        </div>
+        {% if entry.location %}
+        <div class="text-[8px] text-amber-600 font-black uppercase tracking-widest mt-1 flex items-center gap-1">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            {{ entry.location.name }}
+        </div>
+        {% endif %}
+        {% elif error %}
+        <div class="text-[10px] text-rose-500 font-black uppercase">{{ error }}</div>
+        {% else %}
+        <div class="text-[10px] text-slate-300 uppercase font-black tracking-widest italic">Available</div>
+        {% endif %}
+    </div>
+    
+    <div class="mt-4 pt-4 border-t border-slate-50">
+        <select name="assignment_id" 
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl text-[9px] font-black text-slate-500 uppercase tracking-widest py-2 px-3 focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer hover:text-slate-900 transition-all shadow-inner"
+                hx-post="{% url 'portal:save_timetable_entry' %}"
+                hx-target="#cell-{{ day }}-{{ period.id }}"
+                hx-select="#cell-{{ day }}-{{ period.id }}"
+                hx-swap="outerHTML"
+                hx-trigger="change"
+                hx-vals='{"stream_id": "{{ stream.id }}", "day": "{{ day }}", "period_id": "{{ period.id }}"}'>
+            <option value="" class="bg-white text-slate-400 font-black italic">-- Clear Slot --</option>
+            {% for assignment in available_assignments %}
+            <option value="{{ assignment.id }}" class="bg-white text-slate-900 font-bold" {% if entry and entry.assignment_id == assignment.id %}selected{% endif %}>{{ assignment.subject.name }} ({{ assignment.teacher.first_name }})</option>
+            {% endfor %}
+        </select>
+    </div>
+</div>

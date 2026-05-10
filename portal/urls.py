@@ -43,6 +43,7 @@ urlpatterns = [
     path('structure/delete-grade/<int:grade_id>/', views.delete_grade, name='delete_grade'),
     path('structure/subjects/', views.subject_setup, name='subject_setup'),
     path('structure/subjects/delete/<int:subject_id>/', views.delete_subject, name='delete_subject'),
+    path('structure/subjects/toggle-lab/<int:subject_id>/', views.toggle_subject_lab, name='toggle_subject_lab'),
 
     # Assessment Settings
     path('assessments/', views.assessment_settings, name='assessment_settings'),
@@ -94,11 +95,19 @@ urlpatterns = [
     path('timetable/periods/', views.timetable_periods, name='timetable_periods'),
     path('timetable/periods/delete/<int:period_id>/', views.delete_timetable_period, name='delete_period'),
     path('timetable/assignments/', views.timetable_assignments, name='timetable_assignments'),
+    path('timetable/assignments/edit-inline/<int:assignment_id>/', views.edit_assignment_inline, name='edit_assignment_inline'),
     path('timetable/edit/<int:stream_id>/', views.timetable_edit, name='timetable_edit'),
+    path('timetable/auto-generate/<int:stream_id>/', views.auto_generate_timetable, name='auto_generate_timetable'),
+    path('timetable/clear/<int:stream_id>/', views.delete_all_timetable_entries, name='delete_all_timetable_entries'),
+    path('timetable/export-pdf/<int:stream_id>/', views.export_timetable_pdf, name='export_timetable_pdf'),
+    path('timetable/locations/', views.manage_locations, name='manage_locations'),
+    path('timetable/locations/delete/<int:location_id>/', views.delete_location, name='delete_location'),
+    path('timetable/view/location/<int:location_id>/', views.view_location_timetable, name='view_location_timetable'),
     path('timetable/save-entry/', views.save_timetable_entry, name='save_timetable_entry'),
     path('timetable/delete-entry/', views.delete_timetable_entry, name='delete_timetable_entry'),
     path('timetable/view/class/<int:stream_id>/', views.view_class_timetable, name='view_class_timetable'),
     path('timetable/view/teacher/<int:teacher_id>/', views.view_teacher_timetable, name='view_teacher_timetable'),
+    path('timetable/teacher-availability/<int:teacher_id>/', views.manage_teacher_availability, name='teacher_availability'),
 
     # SEO
     path('sitemap.xml', views.sitemap, name='sitemap'),

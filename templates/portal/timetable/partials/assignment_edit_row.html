@@ -1,0 +1,42 @@
+<tr class="bg-indigo-50/50" id="assignment-{{ assignment.id }}">
+    <td class="px-4 py-3">
+        <select name="teacher_id" class="w-full bg-white border border-indigo-100 rounded-lg text-[10px] font-black text-slate-900 p-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            {% for teacher in teachers %}
+            <option value="{{ teacher.id }}" {% if assignment.teacher_id == teacher.id %}selected{% endif %}>{{ teacher.first_name }} {{ teacher.last_name }}</option>
+            {% endfor %}
+        </select>
+    </td>
+    <td class="px-4 py-3">
+        <select name="subject_id" class="w-full bg-white border border-indigo-100 rounded-lg text-[10px] font-black text-slate-900 p-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            {% for subject in subjects %}
+            <option value="{{ subject.id }}" {% if assignment.subject_id == subject.id %}selected{% endif %}>{{ subject.name }}</option>
+            {% endfor %}
+        </select>
+    </td>
+    <td class="px-4 py-3">
+        <select name="stream_id" class="w-full bg-white border border-indigo-100 rounded-lg text-[10px] font-black text-slate-900 p-2 outline-none focus:ring-2 focus:ring-indigo-500">
+            {% for stream in streams %}
+            <option value="{{ stream.id }}" {% if assignment.stream_id == stream.id %}selected{% endif %}>{{ stream.grade.name }} - {{ stream.name }}</option>
+            {% endfor %}
+        </select>
+    </td>
+    <td class="px-4 py-3 text-center">
+        <input type="number" name="lessons_per_week" value="{{ assignment.lessons_per_week }}" class="w-16 bg-white border border-indigo-100 rounded-lg text-[10px] font-black text-slate-900 p-2 text-center outline-none focus:ring-2 focus:ring-indigo-500">
+    </td>
+    <td class="px-4 py-3 text-right space-x-2">
+        <button hx-post="{% url 'portal:edit_assignment_inline' assignment.id %}"
+                hx-target="#assignment-{{ assignment.id }}"
+                hx-include="closest tr"
+                hx-swap="outerHTML"
+                class="px-4 py-2 bg-indigo-600 text-white text-[8px] font-black uppercase tracking-widest rounded-lg hover:bg-indigo-700 transition-all">
+            Save
+        </button>
+        <button hx-get="{% url 'portal:timetable_assignments' %}"
+                hx-target="#assignments-table-body"
+                hx-select="#assignments-table-body"
+                hx-swap="innerHTML"
+                class="px-4 py-2 bg-slate-200 text-slate-600 text-[8px] font-black uppercase tracking-widest rounded-lg hover:bg-slate-300 transition-all">
+            Cancel
+        </button>
+    </td>
+</tr>
