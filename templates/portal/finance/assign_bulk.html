@@ -2,25 +2,47 @@
 
 {% block title %}Assign Fees Bulk | SmartSchool{% endblock %}
 
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    .finance-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+    }
+    .finance-input {
+        @apply w-full px-5 py-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-slate-900 placeholder-slate-400 font-medium;
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="flex min-h-screen bg-transparent">
+<div class="flex min-h-screen bg-[#f8fafc]">
     {% include 'portal/partials/sidebar.html' with active='finance' %}
 
     <div class="flex-1 flex flex-col h-screen overflow-hidden">
         <!-- Header -->
-        <header class="h-20 flex items-center justify-between px-8 bg-transparent border-b border-slate-200 dark:border-slate-800 shrink-0">
-            <a href="{% url 'portal:finance_dashboard' %}" class="mr-4 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+        <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
+            <a href="{% url 'portal:finance_dashboard' %}" class="mr-4 text-slate-500 hover:text-indigo-600 transition-colors">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
             </a>
-            <h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight">Bulk Assign Fees</h1>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Bulk Assign Fees</h1>
         </header>
 
         <!-- Main Content -->
         <main class="flex-1 overflow-y-auto p-8 flex justify-center items-start custom-scrollbar">
-            <div class="w-full max-w-2xl app-card p-10">
-                <p class="text-slate-500 dark:text-slate-400 mb-8 text-sm leading-relaxed">
+            <div class="w-full max-w-2xl finance-card p-10 bg-white">
+                <p class="text-slate-500 mb-8 text-sm leading-relaxed">
                     Select a grade and a fee structure to assign it to all students in that grade. 
                     The system will skip students who already have this specific fee assigned to avoid duplicates.
                 </p>
@@ -28,27 +50,27 @@
                     {% csrf_token %}
                     
                     <div class="space-y-2">
-                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-2">Target Grade</label>
-                        <select name="grade" required class="app-input">
-                            <option value="" class="dark:bg-slate-900">-- Select Grade --</option>
+                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Target Grade</label>
+                        <select name="grade" required class="finance-input">
+                            <option value="">-- Select Grade --</option>
                             {% for grade in grades %}
-                            <option value="{{ grade.id }}" class="dark:bg-slate-900">{{ grade.name }}</option>
+                            <option value="{{ grade.id }}">{{ grade.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
 
                     <div class="space-y-2">
-                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400 ml-2">Fee Structure Instance</label>
-                        <select name="structure" required class="app-input">
-                            <option value="" class="dark:bg-slate-900">-- Select Fee Structure --</option>
+                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Fee Structure Instance</label>
+                        <select name="structure" required class="finance-input">
+                            <option value="">-- Select Fee Structure --</option>
                             {% for struct in structures %}
-                            <option value="{{ struct.id }}" class="dark:bg-slate-900">{{ struct.category.name }} - {{ struct.grade.name }} ({{ struct.term }}) - KSH {{ struct.amount }}</option>
+                            <option value="{{ struct.id }}">{{ struct.category.name }} - {{ struct.grade.name }} ({{ struct.term }}) - KSH {{ struct.amount }}</option>
                             {% endfor %}
                         </select>
                     </div>
 
                     <div class="pt-6">
-                        <button type="submit" class="w-full py-5 bg-gradient-to-tr from-indigo-600 to-purple-600 text-white rounded-2xl font-black text-lg shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all border border-white/20">
+                        <button type="submit" class="w-full py-5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-lg shadow-xl shadow-indigo-200 transition-all">
                             Run Bulk Assignment Process
                         </button>
                     </div>

@@ -113,7 +113,6 @@ class Subject(SchoolOwnedModel):
     code = models.CharField(max_length=20, blank=True)
     system = models.CharField(max_length=10, choices=SYSTEM_CHOICES, default='CBC')
     grade_categories = models.ManyToManyField(GradeCategory, related_name='subjects')
-    requires_lab = models.BooleanField(default=False)
 
     def __str__(self):
         return f"{self.name} ({self.system})"
@@ -205,7 +204,6 @@ class SubjectAssignment(SchoolOwnedModel):
     teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE, related_name='assignments')
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE)
     stream = models.ForeignKey(StreamDefinition, on_delete=models.CASCADE)
-    lessons_per_week = models.PositiveIntegerField(default=5)
 
     class Meta:
         unique_together = ('subject', 'stream', 'school')
@@ -368,61 +366,3 @@ class Transaction(SchoolOwnedModel):
         return f"{self.student_fee.student.first_name} - {self.amount} via {self.method}"
 
 # ----------------------------------------------------------------------
-# 12. Timetabling
-# ----------------------------------------------------------------------
-class TimetablePeriod(SchoolOwnedModel):
-    name = models.CharField(max_length=50) # e.g. "Lesson 1", "Morning Break"
-    start_time = models.TimeField()
-    end_time = models.TimeField()
-    is_break = models.BooleanField(default=False)
-    sequence = models.IntegerField(default=0) # For ordering periods in the day
-    categories = models.ManyToManyField(GradeCategory, related_name='periods', blank=True)
-
-    class Meta:
-        ordering = ['sequence', 'start_time']
-
-    def __str__(self):
-        return f"{self.name} ({self.start_time}-{self.end_time})"
-
-class Location(SchoolOwnedModel):
-    name = models.CharField(max_length=100) # e.g. "Lab 1", "Science Lab"
-    is_lab = models.BooleanField(default=False)
-
-    def __str__(self):
-        return self.name
-
-class TimetableEntry(SchoolOwnedModel):
-    class Day(models.TextChoices):
-        MONDAY = "MON", "Monday"
-        TUESDAY = "TUE", "Tuesday"
-        WEDNESDAY = "WED", "Wednesday"
-        THURSDAY = "THU", "Thursday"
-        FRIDAY = "FRI", "Friday"
-        SATURDAY = "SAT", "Saturday"
-        SUNDAY = "SUN", "Sunday"
-
-    day = models.CharField(max_length=3, choices=Day.choices)
-    period = models.ForeignKey(TimetablePeriod, on_delete=models.CASCADE, related_name='entries')
-    assignment = models.ForeignKey(SubjectAssignment, on_delete=models.CASCADE, related_name='timetable_entries', null=True, blank=True)
-    location = models.ForeignKey(Location, on_delete=models.SET_NULL, null=True, blank=True, related_name='entries')
-    
-    # Redundant but helpful for quick filtering
-    stream = models.ForeignKey(StreamDefinition, on_delete=models.CASCADE, related_name='timetable_entries')
-
-    class Meta:
-        unique_together = ('day', 'period', 'stream', 'school')
-
-    def __str__(self):
-        return f"{self.day} - {self.period.name} - {self.stream}"
-
-class TeacherAvailability(SchoolOwnedModel):
-    teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE, related_name='availability')
-    day = models.CharField(max_length=3, choices=TimetableEntry.Day.choices)
-    period = models.ForeignKey(TimetablePeriod, on_delete=models.CASCADE)
-    is_available = models.BooleanField(default=False) # False means "Unavailable"
-
-    class Meta:
-        unique_together = ('teacher', 'day', 'period', 'school')
-
-    def __str__(self):
-        return f"{self.teacher.first_name} - {self.day} - {self.period.name} (Unavailable)"

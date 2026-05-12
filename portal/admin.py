@@ -2,19 +2,8 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from .models import (
     User, School, GradeDefinition, StreamDefinition, 
-    TeacherProfile, Student, GradeCategory,
-    TimetablePeriod, TimetableEntry
+    TeacherProfile, Student, GradeCategory
 )
-
-@admin.register(TimetablePeriod)
-class TimetablePeriodAdmin(admin.ModelAdmin):
-    list_display = ('name', 'start_time', 'end_time', 'is_break', 'school')
-    list_filter = ('school', 'is_break')
-
-@admin.register(TimetableEntry)
-class TimetableEntryAdmin(admin.ModelAdmin):
-    list_display = ('day', 'period', 'stream', 'school')
-    list_filter = ('day', 'school')
 
 @admin.register(GradeCategory)
 class GradeCategoryAdmin(admin.ModelAdmin):
