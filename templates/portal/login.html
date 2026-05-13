@@ -1,102 +1,198 @@
 {% extends "portal/base.html" %}
 {% load socialaccount %}
+{% load static %}
 
-{% block meta_description %}Login to SmartSchool - Kenya's modern school management portal. Access your dashboard for student records, library, and grading.{% endblock %}
+{% block title %}MwalimuRelaxed | Access Your Portal{% endblock %}
 
-{% block og_title %}Login | SmartSchool Portal{% endblock %}
-{% block twitter_title %}Login | SmartSchool Portal{% endblock %}
+{% block meta_description %}Login or Register for MwalimuRelaxed - Kenya's modern, stress-free school management portal.{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Override base.html dark styles for a clean light look */
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    
+    .hero-gradient {
+        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent),
+                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
+    }
+
+    .auth-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 2rem;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
+        overflow: hidden;
+    }
+
+    .app-input {
+        background: #f1f5f9 !important;
+        border: 2px solid #e2e8f0 !important;
+        color: #0f172a !important;
+        font-weight: 600 !important;
+    }
+    .app-input:focus {
+        border-color: #6366f1 !important;
+        background: white !important;
+    }
+
+    .text-gradient {
+        background: linear-gradient(to right, #4f46e5, #0ea5e9);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="relative min-h-screen w-full flex items-center justify-center p-6">
-    <div class="relative z-10 w-full max-w-5xl flex flex-col md:flex-row app-card overflow-hidden">
+<div class="relative min-h-screen w-full flex items-center justify-center p-6 hero-gradient" x-data="{ mode: '{{ request.GET.mode|default:'login' }}' }">
+    <div class="relative z-10 w-full max-w-5xl flex flex-col md:flex-row auth-card animate-slide-in">
         
         <!-- Left Branding Panel -->
-        <div class="hidden md:flex md:w-5/12 bg-slate-50 dark:bg-slate-800/50 p-12 flex-col justify-center border-r border-slate-100 dark:border-slate-800">
-            <div class="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center mb-8 shadow-2xl shadow-indigo-500/20">
-                <span class="text-3xl text-white">🚀</span>
-            </div>
-            <h2 id="typewriter" class="text-4xl font-black text-slate-900 dark:text-white mb-6 leading-tight min-h-[8rem]"></h2>
-            <p class="text-slate-500 dark:text-slate-400 text-lg mb-8 leading-relaxed">
-                Kazi Bila Stress! Free JSS Management Tool.
-            </p>
-            <div class="space-y-4">
-                <div class="flex items-center space-x-4 bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-                    <span class="text-xl">✅</span>
-                    <span class="text-slate-600 dark:text-slate-300 font-bold uppercase tracking-widest text-[10px]">Automated Grading</span>
+        <div class="hidden md:flex md:w-5/12 bg-indigo-600 p-12 flex-col justify-between text-white">
+            <div>
+                <div class="w-16 h-16 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center mb-8 border border-white/30">
+                    <span class="text-3xl">🚀</span>
                 </div>
-                <div class="flex items-center space-x-4 bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                <h2 id="typewriter" class="text-4xl font-black mb-6 leading-tight min-h-[8rem]"></h2>
+                <p class="text-indigo-100 text-lg mb-8 leading-relaxed font-medium">
+                    MwalimuRelaxed: Kazi Bila Stress! Join thousands of educators moving to the future.
+                </p>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex items-center space-x-4 bg-white/10 backdrop-blur-sm p-4 rounded-2xl border border-white/20">
                     <span class="text-xl">✅</span>
-                    <span class="text-slate-600 dark:text-slate-300 font-bold uppercase tracking-widest text-[10px]">Instant Analytics</span>
+                    <span class="text-white font-bold uppercase tracking-widest text-[10px]">Automated Grading</span>
+                </div>
+                <div class="flex items-center space-x-4 bg-white/10 backdrop-blur-sm p-4 rounded-2xl border border-white/20">
+                    <span class="text-xl">✅</span>
+                    <span class="text-white font-bold uppercase tracking-widest text-[10px]">Instant Financial Reports</span>
                 </div>
             </div>
         </div>
 
-        <!-- Right Login Panel -->
-        <div class="w-full md:w-7/12 p-8 sm:p-14">
-            <div class="mb-10 text-center md:text-left">
-                <h2 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Karibu Mwalimu</h2>
-                <p class="text-slate-500 dark:text-slate-400 mt-2">Ingiza credentials zako hapa chini.</p>
+        <!-- Right Action Panel -->
+        <div class="w-full md:w-7/12 p-8 sm:p-14 bg-white">
+            
+            <!-- Tab Switcher -->
+            <div class="flex p-1 bg-slate-100 rounded-2xl mb-10 max-w-[300px] mx-auto md:mx-0">
+                <button @click="mode = 'login'" 
+                        :class="mode === 'login' ? 'bg-white shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'"
+                        class="flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all">
+                    Login
+                </button>
+                <button @click="mode = 'register'" 
+                        :class="mode === 'register' ? 'bg-white shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'"
+                        class="flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all">
+                    Get Started
+                </button>
             </div>
 
-            <form method="POST" class="space-y-6">
-                {% csrf_token %}
-                
-                {% if form.errors %}
-                <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/50 text-red-600 dark:text-red-400 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest mb-6 text-center">
-                    Verification Failed. Check credentials zako.
+            <!-- Login Workflow -->
+            <div x-show="mode === 'login'" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0">
+                <div class="mb-10 text-center md:text-left">
+                    <h2 class="text-3xl font-black text-slate-900 tracking-tight">Karibu Tena</h2>
+                    <p class="text-slate-500 mt-2 font-medium">Continue your stress-free management journey.</p>
                 </div>
-                {% endif %}
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div class="space-y-2">
-                        <label class="text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-400 font-black ml-1">School Code</label>
-                        <input type="text" name="school_code" required 
-                            class="app-input font-mono"
-                            placeholder="e.g., KIS-001">
+                <form method="POST" class="space-y-6">
+                    {% csrf_token %}
+                    
+                    {% if form.errors %}
+                    <div class="bg-rose-50 border border-rose-100 text-rose-600 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest mb-6 text-center">
+                        Verification Failed. Please check your credentials.
                     </div>
-                    <div class="space-y-2">
-                        <label class="text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-400 font-black ml-1">Username</label>
-                        <input type="text" name="username" required 
-                            class="app-input"
-                            placeholder="mwalimu@school">
+                    {% endif %}
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-2">
+                            <label class="text-[10px] uppercase tracking-widest text-slate-500 font-black ml-1">School Code</label>
+                            <input type="text" name="school_code" required 
+                                class="app-input w-full px-5 py-4 rounded-2xl outline-none transition-all"
+                                placeholder="e.g., KIS-001">
+                        </div>
+                        <div class="space-y-2">
+                            <label class="text-[10px] uppercase tracking-widest text-slate-500 font-black ml-1">Username</label>
+                            <input type="text" name="username" required 
+                                class="app-input w-full px-5 py-4 rounded-2xl outline-none transition-all"
+                                placeholder="your username">
+                        </div>
                     </div>
+
+                    <div class="space-y-2">
+                        <label class="text-[10px] uppercase tracking-widest text-slate-500 font-black ml-1">Secure Password</label>
+                        <input type="password" name="password" required 
+                            class="app-input w-full px-5 py-4 rounded-2xl outline-none transition-all"
+                            placeholder="••••••••">
+                    </div>
+
+                    <div class="flex items-center justify-between px-1">
+                        <label class="flex items-center gap-2 cursor-pointer group">
+                            <input type="checkbox" name="remember_me" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/50 transition-all">
+                            <span class="text-[10px] text-slate-400 font-black uppercase tracking-widest group-hover:text-slate-900 transition-colors">Keep me signed in</span>
+                        </label>
+                        <a href="#" class="text-[10px] text-indigo-600 font-black uppercase tracking-widest hover:underline">Forgot?</a>
+                    </div>
+
+                    <button type="submit" 
+                        class="w-full py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-100 active:scale-95">
+                        Ingia Kwa Dashboard
+                    </button>
+                </form>
+            </div>
+
+            <!-- Get Started Workflow -->
+            <div x-show="mode === 'register'" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0">
+                <div class="mb-10 text-center md:text-left">
+                    <h2 class="text-3xl font-black text-slate-900 tracking-tight">Register Your School</h2>
+                    <p class="text-slate-500 mt-2 font-medium">Join MwalimuRelaxed and reclaim your time.</p>
                 </div>
 
-                <div class="space-y-2">
-                    <label class="text-[10px] uppercase tracking-widest text-slate-500 dark:text-slate-400 font-black ml-1">Secure Password (Siri Yako)</label>
-                    <input type="password" name="password" required 
-                        class="app-input"
-                        placeholder="••••••••">
-                </div>
+                <div class="space-y-8">
+                    <div class="p-6 bg-indigo-50 border border-indigo-100 rounded-3xl">
+                        <h3 class="text-sm font-black text-indigo-600 uppercase tracking-widest mb-4">Why Register?</h3>
+                        <ul class="space-y-3">
+                            <li class="flex items-center text-xs font-bold text-slate-700">
+                                <span class="w-5 h-5 bg-indigo-600 text-white rounded-full flex items-center justify-center mr-3 text-[10px]">✓</span>
+                                Zero Initial Setup Fees 
+                            </li>
+                            <li class="flex items-center text-xs font-bold text-slate-700">
+                                <span class="w-5 h-5 bg-indigo-600 text-white rounded-full flex items-center justify-center mr-3 text-[10px]">✓</span>
+                                Instant CBE & 8-4-4 Grading
+                            </li>
+                            <li class="flex items-center text-xs font-bold text-slate-700">
+                                <span class="w-5 h-5 bg-indigo-600 text-white rounded-full flex items-center justify-center mr-3 text-[10px]">✓</span>
+                                Easy Finance and Library Management
+                            </li>
+                        </ul>
+                    </div>
 
-                <div class="flex items-center justify-between px-1">
-                    <label class="flex items-center gap-2 cursor-pointer group">
-                        <input type="checkbox" name="remember_me" class="w-4 h-4 rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-indigo-600 focus:ring-indigo-500/50 transition-all">
-                        <span class="text-[10px] text-slate-400 dark:text-slate-500 font-black uppercase tracking-widest group-hover:text-slate-900 dark:group-hover:text-white transition-colors">Nisitoke (Keep me in)</span>
-                    </label>
-                </div>
+                    <div class="space-y-4">
+                        <p class="text-center text-[10px] font-black uppercase tracking-widest text-slate-400">Continue with Google for instant setup</p>
+                        <a href="{% provider_login_url 'google' %}" 
+                            class="w-full flex items-center justify-center py-5 bg-white border-2 border-slate-100 rounded-2xl hover:border-indigo-600 hover:bg-indigo-50 transition-all shadow-sm group active:scale-95">
+                            <img src="https://www.svgrepo.com/show/355037/google.svg" class="h-6 w-6 mr-4 group-hover:scale-110 transition-transform" alt="Google">
+                            <span class="text-sm font-black text-slate-900 uppercase tracking-widest">Register with Google</span>
+                        </a>
+                    </div>
 
-                <button type="submit" 
-                    class="w-full py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-200 dark:shadow-none active:scale-95">
-                    Ingia Kwa Dashboard
-                </button>
-            </form>
-
-            <div class="mt-12">
-                <!-- Registration Call-to-Action Card -->
-                <div class="p-6 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/50 rounded-[1.5rem] text-center mb-6">
-                    <h3 class="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-2">Shule Mpya? / New School?</h3>
-                    <p class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                        Huna account? Don't worry. Just click the button below to <span class="text-indigo-600 dark:text-indigo-400 font-bold">Register your school instantly</span> using Google.
+                    <p class="text-center text-[10px] text-slate-400 leading-relaxed max-w-xs mx-auto">
+                        By registering, you agree to our <a href="#" class="text-indigo-600 underline">Terms of Service</a> and <a href="#" class="text-indigo-600 underline">Privacy Policy</a>.
                     </p>
                 </div>
+            </div>
 
-                <div class="mt-4">
-                    <a href="{% provider_login_url 'google' %}" 
-                        class="w-full flex items-center justify-center py-5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-sm group active:scale-95">
-                        <img src="https://www.svgrepo.com/show/355037/google.svg" class="h-5 w-5 mr-3 group-hover:scale-110 transition-transform" alt="Google">
-                        <span class="text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest">Sajili / Sign in with Google</span>
-                    </a>
+            <!-- Social Links / Support -->
+            <div class="mt-12 pt-8 border-t border-slate-100 flex items-center justify-between">
+                <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Need help? <a href="#" class="text-indigo-600">Contact Support</a></p>
+                <div class="flex space-x-4">
+                    <a href="{% url 'portal:landing' %}" class="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-indigo-600 transition-colors">Back to Home</a>
                 </div>
             </div>
         </div>

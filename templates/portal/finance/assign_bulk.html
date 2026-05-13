@@ -1,6 +1,6 @@
 {% extends 'portal/base.html' %}
 
-{% block title %}Assign Fees Bulk | SmartSchool{% endblock %}
+{% block title %}Assign Fees Bulk | MwalimuRelaxed{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -51,11 +51,18 @@
                     
                     <div class="space-y-2">
                         <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Target Grade</label>
-                        <select name="grade" required class="finance-input">
+                        <select name="grade" id="gradeSelect" required class="finance-input">
                             <option value="">-- Select Grade --</option>
                             {% for grade in grades %}
                             <option value="{{ grade.id }}">{{ grade.name }}</option>
                             {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Target Stream (Optional)</label>
+                        <select name="stream" id="streamSelect" class="finance-input">
+                            <option value="">-- All Streams in Grade --</option>
                         </select>
                     </div>
 
@@ -79,4 +86,33 @@
         </main>
     </div>
 </div>
+
+<script>
+    const gradeStreams = {
+        {% for grade in grades %}
+        "{{ grade.id }}": [
+            {% for stream in grade.streams.all %}
+            {id: "{{ stream.id }}", name: "{{ stream.name }}"},
+            {% endfor %}
+        ],
+        {% endfor %}
+    };
+
+    const gradeSelect = document.getElementById('gradeSelect');
+    const streamSelect = document.getElementById('streamSelect');
+
+    function updateStreams() {
+        const gradeId = gradeSelect.value;
+        const streams = gradeStreams[gradeId] || [];
+        streamSelect.innerHTML = '<option value="">-- All Streams in Grade --</option>';
+        streams.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.name;
+            streamSelect.appendChild(opt);
+        });
+    }
+
+    gradeSelect.addEventListener('change', updateStreams);
+</script>
 {% endblock %}

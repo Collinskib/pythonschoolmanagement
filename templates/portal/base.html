@@ -3,26 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="{% block meta_description %}SmartSchool is a modern, comprehensive school management system designed for Kenyan excellence. Manage students, teachers, grades, and library resources with ease.{% endblock %}">
-    <meta name="keywords" content="School Management System, Kenya, Education, SmartSchool, Student Portal, Teacher Portal, Library Management">
-    <meta name="author" content="SmartSchool">
+    <meta name="description" content="{% block meta_description %}MwalimuRelaxed is a modern, comprehensive school management system designed for Kenyan excellence. Manage students, teachers, grades, and library resources with ease and zero stress.{% endblock %}">
+    <meta name="keywords" content="School Management System, Kenya, Education, MwalimuRelaxed, Stress-free, Student Portal, Teacher Portal, Library Management">
+    <meta name="author" content="MwalimuRelaxed">
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ request.build_absolute_uri }}">
-    <meta property="og:title" content="{% block og_title %}SmartSchool | Management System{% endblock %}">
-    <meta property="og:description" content="{% block og_description %}Streamline your school's administration with SmartSchool's intuitive management tools.{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}MwalimuRelaxed | Stress-Free Management{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}Streamline your school's administration with MwalimuRelaxed's intuitive management tools.{% endblock %}">
     <meta property="og:image" content="{% block og_image %}{{ request.scheme }}://{{ request.get_host }}/static/bg/classroom.jpg{% endblock %}">
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image">
     <meta property="twitter:url" content="{{ request.build_absolute_uri }}">
-    <meta property="twitter:title" content="{% block twitter_title %}SmartSchool | Management System{% endblock %}">
+    <meta property="twitter:title" content="{% block twitter_title %}MwalimuRelaxed | Management System{% endblock %}">
     <meta property="twitter:description" content="{% block twitter_description %}Modern school management for Kenyan excellence.{% endblock %}">
     <meta property="twitter:image" content="{% block twitter_image %}{{ request.scheme }}://{{ request.get_host }}/static/bg/classroom.jpg{% endblock %}">
 
     <link rel="canonical" href="{{ request.build_absolute_uri }}">
-    <title>{% block title %}SmartSchool | Management System{% endblock %}</title>
+    <title>{% block title %}MwalimuRelaxed | Management System{% endblock %}</title>
     
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -114,26 +114,6 @@
             transform: translateY(-6px) scale(1.01);
             box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.8);
         }
-        .app-card::before {
-            content: '';
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: linear-gradient(135deg, rgba(255,255,255,0.05) 0%, transparent 50%);
-            pointer-events: none;
-        }
-
-        /* Vibrant Card Accents */
-        .card-accent-sky { border-top: 4px solid #0ea5e9; box-shadow: inset 0 4px 20px -2px rgba(14, 165, 233, 0.1); }
-        .card-accent-violet { border-top: 4px solid #8b5cf6; box-shadow: inset 0 4px 20px -2px rgba(139, 92, 246, 0.1); }
-        .card-accent-emerald { border-top: 4px solid #10b981; box-shadow: inset 0 4px 20px -2px rgba(16, 185, 129, 0.1); }
-        .card-accent-amber { border-top: 4px solid #f59e0b; box-shadow: inset 0 4px 20px -2px rgba(245, 158, 11, 0.1); }
-        .card-accent-rose { border-top: 4px solid #f43f5e; box-shadow: inset 0 4px 20px -2px rgba(244, 63, 94, 0.1); }
-        .card-accent-indigo { border-top: 4px solid #6366f1; box-shadow: inset 0 4px 20px -2px rgba(99, 102, 241, 0.1); }
-
-        /* Glowing Text */
-        .text-glow-sky { text-shadow: 0 0 10px rgba(14, 165, 233, 0.5); }
-        .text-glow-violet { text-shadow: 0 0 10px rgba(139, 92, 246, 0.5); }
-        .text-glow-emerald { text-shadow: 0 0 10px rgba(16, 185, 129, 0.5); }
 
         /* Input System */
         .app-input {
@@ -149,6 +129,13 @@
         ::-webkit-scrollbar-thumb:hover { 
             background: rgba(255,255,255,0.2);
         }
+
+        /* Animations */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-in { animation: slideIn 0.5s ease-out forwards; }
 
         /* Alpine Animations */
         [x-transition\:enter] { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
@@ -171,7 +158,7 @@
              x-transition:enter="translate-x-full opacity-0"
              x-transition:enter-end="translate-x-0 opacity-100"
              x-transition:leave="translate-x-full opacity-0"
-             class="p-4 rounded-2xl shadow-2xl backdrop-blur-xl border {% if message.tags == 'success' %}bg-emerald-500/20 border-emerald-500/50 text-emerald-100{% else %}bg-rose-500/20 border-rose-500/50 text-rose-100{% endif %}">
+             class="toast-message p-4 rounded-2xl shadow-2xl backdrop-blur-xl border {% if message.tags == 'success' %}bg-emerald-500/20 border-emerald-500/50 text-emerald-100{% else %}bg-rose-500/20 border-rose-500/50 text-rose-100{% endif %}">
             <div class="flex items-center gap-3">
                 <span class="font-bold text-sm">{{ message }}</span>
                 <button @click="show = false" class="opacity-50 hover:opacity-100 transition-opacity">✕</button>
@@ -204,7 +191,7 @@
          x-transition:enter="transition ease-out duration-500"
          x-transition:enter-start="opacity-0 translate-y-10"
          x-transition:enter-end="opacity-100 translate-y-0"
-         class="fixed bottom-6 left-6 right-6 md:left-auto md:max-w-md z-[150] p-6 app-card card-accent-sky backdrop-blur-2xl">
+         class="fixed bottom-6 left-6 right-6 md:left-auto md:max-w-md z-[150] p-6 app-card border-indigo-500/30 backdrop-blur-2xl">
         <div class="flex flex-col gap-4">
             <div class="flex items-start gap-4">
                 <div class="p-3 bg-sky-500/20 rounded-2xl text-sky-400">
@@ -215,7 +202,7 @@
                 <div>
                     <h3 class="font-bold text-lg text-white">Cookie Consent</h3>
                     <p class="text-sm text-slate-400 leading-relaxed">
-                        We use cookies to enhance your experience and analyze our traffic. By clicking "Accept", you consent to our use of cookies.
+                        We use cookies to enhance your experience. By clicking "Accept", you consent to our use of cookies.
                     </p>
                 </div>
             </div>
@@ -233,15 +220,15 @@
     {% block footer %}
     <footer class="p-4 bg-transparent md:p-8 lg:p-10">
         <div class="mx-auto max-w-screen-xl text-center">
-            <span class="text-sm text-slate-400 sm:text-center">© 2026 SmartSchool. Built for Kenyan Excellence.</span>
+            <span class="text-sm text-slate-400 sm:text-center">© 2026 MwalimuRelaxed. Built for Kenyan Excellence.</span>
         </div>
     </footer>
     {% endblock footer %}
 
     <script>
-        // 1. Global message timeout logic
+        // 1. Global toast timeout logic
         setTimeout(() => {
-            const messages = document.querySelectorAll('.animate-slideIn');
+            const messages = document.querySelectorAll('.toast-message');
             messages.forEach(msg => {
                 msg.style.opacity = '0';
                 msg.style.transform = 'translateX(20px)';
@@ -250,19 +237,16 @@
             });
         }, 4000);
 
-        // 2. THE BRIDGE: HTMX + ALPINE HYDRATION
-        // This is the "secret sauce" that makes Alpine components work 
-        // every time they are swapped in by HTMX.
+        // 2. HTMX + ALPINE HYDRATION
         document.body.addEventListener('htmx:afterSwap', function(evt) {
             if (window.Alpine) {
-                // Tells Alpine to search for x-data tags in the new HTML
                 window.Alpine.discoverUninitializedComponents((el) => {
                     window.Alpine.initializeComponent(el);
                 });
             }
         });
 
-        // 3. CSRF Security for HTMX (Essential for POST requests)
+        // 3. CSRF Security for HTMX
         document.body.addEventListener('htmx:configRequest', (event) => {
             event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';
         });

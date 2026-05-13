@@ -27,6 +27,7 @@ class School(models.Model):
     # Temporary storage for setup credentials (cleared after first successful dashboard entry)
     temp_admin_username = models.CharField(max_length=100, null=True, blank=True)
     temp_admin_password = models.CharField(max_length=100, null=True, blank=True)
+    is_paid = models.BooleanField(default=False)
 
     def __str__(self):
         return self.name
@@ -106,7 +107,7 @@ class Student(SchoolOwnedModel):
 # ----------------------------------------------------------------------
 class Subject(SchoolOwnedModel):
     SYSTEM_CHOICES = [
-        ('CBC', 'CBC'),
+        ('CBC', 'CBE'),
         ('844', '8-4-4'),
     ]
     name = models.CharField(max_length=100)

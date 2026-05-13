@@ -1,89 +1,115 @@
 {% extends 'portal/base.html' %}
 {% load custom_filters %}
 
-{% block title %}Institutional Rankings | SmartSchool{% endblock %}
+{% block title %}Merit List & Rankings | MwalimuRelaxed{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    .white-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        transition: all 0.3s ease;
+    }
+    .white-card:hover {
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+    .ranking-input {
+        @apply w-full px-5 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none transition-all text-slate-900 placeholder-slate-400 font-medium;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 100)">
+<div class="flex min-h-screen bg-[#f8fafc]" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 50)">
     {% include 'portal/partials/sidebar.html' with active='reports' %}
 
     <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
-        <div class="max-w-6xl mx-auto">
+        <div class="max-w-7xl mx-auto">
             
             <!-- Header Section -->
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-16"
-                 x-show="loaded"
-                 x-transition:enter="transition ease-out duration-700"
-                 x-transition:enter-start="opacity-0 -translate-x-8"
-                 x-transition:enter-end="opacity-100 translate-x-0">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-12">
                 <div>
-                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-sky-400 hover:text-white mb-6 transition-colors group">
+                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-slate-500 hover:text-amber-600 mb-6 transition-colors group">
                         <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                        <span class="text-[10px] font-black uppercase tracking-widest">Back to Hub</span>
+                        <span class="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
                     </a>
-                    <h1 class="text-5xl font-black text-white tracking-tighter mb-4">
-                        Class <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-orange-400">Rankings</span>
+                    <h1 class="text-4xl font-black text-slate-900 tracking-tight mb-2">
+                        Official <span class="text-amber-600">Merit List</span>
                     </h1>
-                    <p class="text-slate-400 text-lg leading-relaxed max-w-xl">Analyze cross-institutional performance hierarchies with multi-assessment weighting.</p>
+                    <p class="text-slate-500 font-medium">Generate institutional and stream-level performance rankings.</p>
                 </div>
+                
+                {% if rankings %}
+                <div class="flex gap-4">
+                    <button id="downloadPdfBtn" class="px-8 py-3.5 bg-slate-900 hover:bg-black text-white font-black rounded-xl transition-all uppercase text-[10px] tracking-widest shadow-lg flex items-center gap-3 active:scale-95">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                        Download PDF
+                    </button>
+                </div>
+                {% endif %}
             </div>
 
-            <!-- Configuration Form -->
-            <div class="app-card p-10 group relative overflow-hidden mb-16"
-                 x-show="loaded"
-                 x-transition:enter="transition ease-out duration-700 delay-100"
-                 x-transition:enter-start="opacity-0 translate-y-8"
-                 x-transition:enter-end="opacity-100 translate-y-0">
-                <div class="absolute top-0 right-0 w-64 h-64 bg-amber-500/5 rounded-full blur-3xl pointer-events-none"></div>
-                
-                <form method="GET" class="space-y-12">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em] ml-2">Target Grade</label>
-                            <div class="relative">
-                                <select name="grade" required class="app-input appearance-none pr-12">
-                                    <option value="">Select Target Grade</option>
-                                    {% for grade in grades %}
-                                    <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
-                                    {% endfor %}
-                                </select>
-                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                                </div>
-                            </div>
+            <!-- Configuration Form (White Card) -->
+            <div class="white-card p-8 md:p-10 mb-12">
+                <form method="GET" id="rankingsForm" class="space-y-10">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <div class="space-y-2">
+                            <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Target Grade</label>
+                            <select name="grade" id="gradeSelect" required class="ranking-input appearance-none">
+                                <option value="">Select Target Grade</option>
+                                {% for grade in grades %}
+                                <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Target Stream (Optional)</label>
+                            <select name="stream" id="streamSelect" class="ranking-input appearance-none">
+                                <option value="">All Streams</option>
+                            </select>
                         </div>
                         
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em] ml-2">Grading Protocol</label>
-                            <div class="flex bg-slate-900/50 p-1.5 rounded-2xl border border-white/5">
-                                <label class="flex-1 cursor-pointer">
-                                    <input type="radio" name="grading_system" value="844" {% if grading_system != 'CBC' %}checked{% endif %} class="hidden peer">
-                                    <span class="block px-6 py-4 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-amber-600 peer-checked:text-white transition-all">8-4-4</span>
-                                </label>
+                        <div class="space-y-2">
+                            <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Grading System</label>
+                            <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
                                 <label class="flex-1 cursor-pointer">
                                     <input type="radio" name="grading_system" value="CBC" {% if grading_system == 'CBC' %}checked{% endif %} class="hidden peer">
-                                    <span class="block px-6 py-4 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-amber-600 peer-checked:text-white transition-all">CBC</span>
+                                    <span class="block px-6 py-2.5 rounded-lg text-center text-[10px] font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-amber-600 peer-checked:shadow-sm transition-all">CBE</span>
+                                </label>
+                                <label class="flex-1 cursor-pointer">
+                                    <input type="radio" name="grading_system" value="844" {% if grading_system != 'CBC' %}checked{% endif %} class="hidden peer">
+                                    <span class="block px-6 py-2.5 rounded-lg text-center text-[10px] font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-amber-600 peer-checked:shadow-sm transition-all">8-4-4</span>
                                 </label>
                             </div>
                         </div>
                     </div>
 
                     <div class="space-y-6">
-                        <label class="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em] ml-2">Assessments & Relative Weighting</label>
+                        <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Assessments & Weighting</label>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {% for assessment in assessments %}
-                            <div class="flex items-center gap-4 bg-slate-900/40 p-5 rounded-2xl border border-white/5 group/item hover:border-amber-500/20 transition-all">
+                            <div class="flex items-center gap-4 bg-slate-50 p-5 rounded-2xl border border-slate-100 hover:border-amber-200 transition-all group">
                                 <input type="checkbox" name="assessments" value="{{ assessment.id }}" 
                                     {% if assessment.id in selected_assessments %}checked{% endif %}
-                                    class="w-6 h-6 rounded-lg border-white/10 bg-slate-800 text-amber-500 focus:ring-amber-500 transition-all cursor-pointer">
+                                    class="w-6 h-6 rounded-lg border-slate-300 text-amber-600 focus:ring-amber-500 transition-all cursor-pointer">
                                 <div class="flex-1">
-                                    <span class="text-white text-sm font-bold block">{{ assessment.name }}</span>
-                                    <span class="text-[8px] text-slate-500 font-black uppercase tracking-widest">Weight Distribution</span>
+                                    <span class="text-slate-800 text-sm font-black block">{{ assessment.name }}</span>
+                                    <span class="text-[8px] text-slate-400 font-black uppercase tracking-widest">Weight Distribution</span>
                                 </div>
                                 {% with w_key="weight_"|add:assessment.id|stringformat:"s" %}
                                 <div class="w-24 relative">
-                                    <input type="number" name="weight_{{ assessment.id }}" value="{{ request_get|dict_get:w_key|default:100 }}" class="w-full bg-slate-800/50 border border-white/5 px-4 py-3 rounded-xl text-center text-xs font-black text-white focus:ring-2 focus:ring-amber-500 outline-none" placeholder="100">
-                                    <span class="absolute -top-3 left-1/2 -translate-x-1/2 text-[8px] font-black text-amber-400 uppercase">Weight</span>
+                                    <input type="number" name="weight_{{ assessment.id }}" value="{{ request_get|dict_get:w_key|default:100 }}" class="w-full bg-white border border-slate-200 px-4 py-3 rounded-xl text-center text-xs font-black text-slate-800 focus:ring-2 focus:ring-amber-500 outline-none" placeholder="100">
+                                    <span class="absolute -top-3 left-1/2 -translate-x-1/2 text-[8px] font-black text-amber-600 uppercase">Weight</span>
                                 </div>
                                 {% endwith %}
                             </div>
@@ -91,51 +117,49 @@
                         </div>
                     </div>
 
-                    <button type="submit" 
-                            class="w-full py-6 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-black uppercase tracking-[0.3em] text-xs rounded-[1.5rem] transition-all shadow-2xl shadow-amber-500/30 active:scale-95 border border-white/10 flex items-center justify-center gap-4">
+                    <button type="submit" class="w-full py-5 bg-amber-600 hover:bg-amber-700 text-white font-black uppercase tracking-[0.2em] text-xs rounded-2xl transition-all shadow-xl shadow-amber-100 active:scale-95 flex items-center justify-center gap-4">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                        Compute Performance Hierarchy
+                        Compute Merit Hierarchy
                     </button>
                 </form>
             </div>
 
             {% if rankings %}
-            <div class="app-card rounded-[2.5rem] overflow-hidden border-white/5"
-                 x-show="loaded"
-                 x-transition:enter="transition ease-out duration-700 delay-200"
-                 x-transition:enter-start="opacity-0 translate-y-8"
-                 x-transition:enter-end="opacity-100 translate-y-0">
+            <!-- Results Table (White Card) -->
+            <div class="white-card overflow-hidden mb-12">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead>
-                            <tr class="bg-slate-900/50 border-b border-white/5">
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-amber-400">Position</th>
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-amber-400">Identity</th>
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-amber-400">Name</th>
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-amber-400 text-right">Aggregate</th>
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-amber-400 text-center">Grade</th>
+                            <tr class="bg-slate-50 border-b border-slate-100">
+                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-widest text-slate-500">Position</th>
+                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-widest text-slate-500">Identity</th>
+                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-widest text-slate-500">Scholar Name</th>
+                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right">Aggregate %</th>
+                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-widest text-slate-500 text-center">Grade</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-white/5">
+                        <tbody class="divide-y divide-slate-100">
                             {% for item in rankings %}
-                            <tr class="hover:bg-white/5 transition-colors group/row">
+                            <tr class="hover:bg-slate-50 transition-colors group">
                                 <td class="px-8 py-5">
-                                    <div class="inline-flex items-center justify-center w-10 h-10 rounded-xl {% if item.rank <= 3 %}bg-amber-500/20 text-amber-400 border border-amber-500/30 font-black shadow-lg shadow-amber-500/10{% else %}bg-slate-800/50 text-slate-500 border border-white/5{% endif %}">
+                                    <div class="inline-flex items-center justify-center w-10 h-10 rounded-xl {% if item.rank <= 3 %}bg-amber-100 text-amber-600 border border-amber-200 font-black shadow-sm{% else %}bg-slate-100 text-slate-400 border border-slate-200{% endif %}">
                                         {{ item.rank }}
                                     </div>
                                 </td>
                                 <td class="px-8 py-5">
-                                    <span class="text-white font-mono text-xs font-black px-3 py-1 bg-slate-900/50 rounded-lg border border-white/5 group-hover/row:border-amber-500/20 transition-all">{{ item.student.admission_number }}</span>
+                                    <span class="text-slate-900 font-mono text-xs font-bold px-3 py-1 bg-slate-100 rounded-lg border border-slate-200">{{ item.student.admission_number }}</span>
                                 </td>
                                 <td class="px-8 py-5">
-                                    <div class="text-white font-bold group-hover/row:text-amber-100 transition-colors">{{ item.student.first_name }} {{ item.student.last_name }}</div>
-                                    <div class="text-[8px] text-slate-500 font-black uppercase tracking-widest mt-1">Student Candidate</div>
+                                    <div class="text-slate-800 font-black group-hover:text-amber-600 transition-colors">{{ item.student.first_name }} {{ item.student.last_name }}</div>
+                                    <div class="text-[8px] text-slate-400 font-black uppercase tracking-widest mt-1">Institutional Scholar</div>
                                 </td>
                                 <td class="px-8 py-5 text-right">
-                                    <span class="text-lg font-black text-white font-mono group-hover/row:text-amber-400 transition-all">{{ item.total_avg }}%</span>
+                                    <span class="text-lg font-black text-slate-900 group-hover:text-amber-600 transition-all">{{ item.total_avg }}%</span>
                                 </td>
                                 <td class="px-8 py-5 text-center">
-                                    <span class="px-4 py-1.5 bg-slate-800/50 border border-white/5 rounded-full text-[10px] font-black text-amber-400 group-hover/row:bg-amber-500/10 transition-all">{{ item.grade }}</span>
+                                    <span class="px-4 py-1.5 bg-white border border-slate-200 rounded-full text-[10px] font-black text-amber-600 group-hover:border-amber-400 transition-all shadow-sm">
+                                        {{ item.grade }}
+                                    </span>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -143,19 +167,63 @@
                     </table>
                 </div>
             </div>
+            {% elif selected_grade %}
+            <div class="white-card p-20 text-center border-dashed border-2 border-slate-200 bg-slate-50/30">
+                <div class="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-slate-100">
+                    <span class="text-3xl opacity-40">📊</span>
+                </div>
+                <h2 class="text-2xl font-black text-slate-800 mb-2">No Rankings Computed</h2>
+                <p class="text-slate-500 max-w-md mx-auto leading-relaxed">Ensure marks have been committed for the selected assessments and grade level.</p>
+            </div>
             {% endif %}
 
-            <div class="mt-20 flex justify-center pb-12"
-                 x-show="loaded"
-                 x-transition:enter="transition ease-out duration-700 delay-300">
-                <a href="{% url 'portal:reports_home' %}" 
-                   class="px-8 py-4 app-card rounded-xl text-[10px] font-black text-slate-400 hover:text-white uppercase tracking-[0.3em] transition-all flex items-center gap-4 active:scale-95">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            <div class="mt-12 flex justify-center pb-12">
+                <a href="{% url 'portal:reports_home' %}" class="px-8 py-3 bg-white border border-slate-200 rounded-xl text-[10px] font-black text-slate-500 hover:text-amber-600 hover:border-amber-100 transition-all uppercase tracking-widest shadow-sm">
                     Return to Hub
                 </a>
             </div>
         </div>
     </div>
 </div>
-{% endblock %}
 
+<script>
+    const gradeStreams = {
+        {% for grade in grades %}
+        "{{ grade.id }}": [
+            {% for stream in grade.streams.all %}
+            {id: "{{ stream.id }}", name: "{{ stream.name }}"},
+            {% endfor %}
+        ],
+        {% endfor %}
+    };
+
+    const gradeSelect = document.getElementById('gradeSelect');
+    const streamSelect = document.getElementById('streamSelect');
+    const currentStreamId = "{{ selected_stream|default:'' }}";
+
+    function updateStreams() {
+        const gradeId = gradeSelect.value;
+        const streams = gradeStreams[gradeId] || [];
+        streamSelect.innerHTML = '<option value="">All Streams</option>';
+        streams.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.name;
+            if (s.id.toString() === currentStreamId) opt.selected = true;
+            streamSelect.appendChild(opt);
+        });
+    }
+
+    if (gradeSelect) gradeSelect.addEventListener('change', updateStreams);
+    if (gradeSelect && gradeSelect.value) updateStreams();
+
+    document.getElementById('downloadPdfBtn')?.addEventListener('click', () => {
+        const formData = new FormData(document.getElementById('rankingsForm'));
+        const params = new URLSearchParams();
+        for (const [key, value] of formData.entries()) {
+            params.append(key, value);
+        }
+        window.location.href = "{% url 'portal:rankings_pdf_export' %}?" + params.toString();
+    });
+</script>
+{% endblock %}

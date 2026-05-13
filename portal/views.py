@@ -1,5 +1,6 @@
 import random
 import string
+from decimal import Decimal
 
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.db.models import Q, Avg, Sum, Count
@@ -14,6 +15,44 @@ from .models import (
     SubjectAssignment, GradeCategory, Book, BookCategory, Borrowing,
     FeeCategory, FeeStructure, StudentFee, Transaction
 )
+
+from reportlab.lib.pagesizes import letter, landscape
+from reportlab.pdfgen import canvas
+from reportlab.lib.units import inch
+from reportlab.lib import colors
+
+def add_pdf_watermark_and_footer(c, school):
+    """
+    Adds a 'TEST ONLY' watermark for free accounts and a marketing footer.
+    For pro accounts, adds a subtle 'Powered by' footer.
+    """
+    width, height = c._pagesize
+    if not school.is_paid:
+        # Watermark
+        c.saveState()
+        c.setFont("Helvetica-Bold", 50)
+        c.setStrokeColor(colors.lightgrey)
+        c.setFillAlpha(0.1)
+        c.translate(width/2, height/2)
+        c.rotate(45)
+        c.drawCentredString(0, 0, "TEST ONLY - FREE ACCOUNT")
+        c.restoreState()
+
+        # Footer message
+        c.saveState()
+        c.setFont("Helvetica-Oblique", 8)
+        c.setFillAlpha(0.7)
+        c.setFillAlpha(1)
+        footer_msg = "Upgrade to Pro at MwalimuRelaxed.com to remove this watermark and unlock official reporting."
+        c.drawCentredString(width/2, 0.3 * inch, footer_msg)
+        c.restoreState()
+    else:
+        # Pro Footer
+        c.saveState()
+        c.setFont("Helvetica", 7)
+        c.setFillAlpha(0.4)
+        c.drawCentredString(width/2, 0.2 * inch, "Powered by MwalimuRelaxed - The Future of Stress-Free School Management")
+        c.restoreState()
 
 # ----------------------------------------------------------------------
 # 11. Library Management Views
@@ -414,12 +453,16 @@ def assign_fees_bulk(request):
     
     if request.method == 'POST':
         grade_id = request.POST.get('grade')
+        stream_id = request.POST.get('stream')
         structure_id = request.POST.get('structure')
         
         grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
         structure = get_object_or_404(FeeStructure, id=structure_id, school=school)
         
         students = Student.objects.filter(school=school, grade=grade)
+        if stream_id:
+            students = students.filter(stream_id=stream_id)
+            
         count = 0
         for student in students:
             # Avoid duplicate assignments
@@ -432,13 +475,99 @@ def assign_fees_bulk(request):
                 )
                 count += 1
         
-        messages.success(request, f"Assigned fees to {count} students in {grade.name}.")
+        target_name = f"{grade.name}"
+        if stream_id:
+            stream = StreamDefinition.objects.get(id=stream_id)
+            target_name += f" - {stream.name}"
+            
+        messages.success(request, f"Assigned fees to {count} students in {target_name}.")
         return redirect('portal:finance_dashboard')
         
     return render(request, 'portal/finance/assign_bulk.html', {
         'grades': grades,
         'structures': structures
     })
+
+@login_required
+def stream_finance_view(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+        
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    
+    selected_stream_id = request.GET.get('stream')
+    selected_stream = None
+    students_data = []
+    
+    if selected_stream_id:
+        selected_stream = get_object_or_404(StreamDefinition, id=selected_stream_id, school=school)
+        students = Student.objects.filter(school=school, stream=selected_stream).order_by('first_name', 'last_name')
+        
+        for student in students:
+            fees = StudentFee.objects.filter(student=student)
+            total_due = fees.aggregate(Sum('amount_due'))['amount_due__sum'] or 0
+            total_paid = Transaction.objects.filter(student_fee__student=student).aggregate(Sum('amount'))['amount__sum'] or 0
+            balance = total_due - total_paid
+            
+            students_data.append({
+                'student': student,
+                'total_due': total_due,
+                'total_paid': total_paid,
+                'balance': balance
+            })
+            
+    return render(request, 'portal/finance/stream_view.html', {
+        'grades': grades,
+        'selected_stream': selected_stream,
+        'students_data': students_data,
+    })
+
+@login_required
+def download_stream_finance_xlsx(request, stream_id):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+        
+    school = request.user.school
+    stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+    
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = f"Finance - {stream.name}"
+    
+    # Headers
+    headers = ["ADM No", "Student Name", "Total Due (KSH)", "Total Paid (KSH)", "Balance (KSH)"]
+    ws.append(headers)
+    
+    # Data
+    students = Student.objects.filter(school=school, stream=stream).order_by('first_name', 'last_name')
+    for student in students:
+        fees = StudentFee.objects.filter(student=student)
+        total_due = fees.aggregate(Sum('amount_due'))['amount_due__sum'] or 0
+        total_paid = Transaction.objects.filter(student_fee__student=student).aggregate(Sum('amount'))['amount__sum'] or 0
+        balance = total_due - total_paid
+        
+        ws.append([
+            student.admission_number,
+            f"{student.first_name} {student.last_name}",
+            float(total_due),
+            float(total_paid),
+            float(balance)
+        ])
+    
+    # Styling (Optional but nice)
+    from openpyxl.styles import Font
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+        
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    
+    filename = f"Finance_{stream.grade.name}_{stream.name}.xlsx".replace(" ", "_")
+    response = HttpResponse(buffer.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
 
 @login_required
 def student_finance_detail(request, student_id):
@@ -493,10 +622,16 @@ def record_payment(request):
     if request.method == 'POST':
         school = request.user.school
         student_fee_id = request.POST.get('student_fee_id')
-        amount = request.POST.get('amount')
+        amount_str = request.POST.get('amount')
         method = request.POST.get('method')
         reference = request.POST.get('reference')
         
+        try:
+            amount = Decimal(amount_str)
+        except (TypeError, ValueError):
+            messages.error(request, "Invalid amount provided.")
+            return redirect('portal:finance_dashboard')
+
         student_fee = get_object_or_404(StudentFee, id=student_fee_id, school=school)
         
         Transaction.objects.create(
@@ -506,7 +641,7 @@ def record_payment(request):
             method=method,
             reference=reference
         )
-        messages.success(request, f"Payment of {amount} recorded for {student_fee.student.first_name}.")
+        messages.success(request, f"Payment of KSH {amount} recorded for {student_fee.student.first_name}.")
         return redirect('portal:student_finance_detail', student_id=student_fee.student.id)
     return redirect('portal:finance_dashboard')
 
@@ -521,6 +656,12 @@ def landing_page(request):
 
 def about_page(request):
     return render(request, 'portal/public/about.html')
+
+def terms_page(request):
+    return render(request, 'portal/public/terms.html')
+
+def privacy_page(request):
+    return render(request, 'portal/public/privacy.html')
 
 @login_required
 def subject_teachers_setup(request):
@@ -618,7 +759,7 @@ def generate_temp_password(length=10):
     characters = string.ascii_letters + string.digits + "@#$%"
     return ''.join(random.choice(characters) for i in range(length))
 from django.http import HttpResponse
-from reportlab.lib.pagesizes import letter
+from reportlab.lib.pagesizes import letter, landscape
 from reportlab.pdfgen import canvas
 from reportlab.lib import colors
 from reportlab.lib.units import inch
@@ -664,7 +805,7 @@ def download_credentials(request):
     # Otherwise use current user info
     username = request.GET.get('u') or request.user.username
     password = request.GET.get('p') or "********"
-    school_name = request.GET.get('s') or (request.user.school.name if request.user.school else "SmartSchool")
+    school_name = request.GET.get('s') or (request.user.school.name if request.user.school else "MwalimuRelaxed")
     school_code = request.GET.get('c') or (request.user.school.code if request.user.school else "N/A")
 
     response = HttpResponse(content_type='application/pdf')
@@ -675,7 +816,7 @@ def download_credentials(request):
 
     # Header
     p.setFont("Helvetica-Bold", 24)
-    p.drawCentredString(width / 2, height - 1 * inch, "SmartSchool Management System")
+    p.drawCentredString(width / 2, height - 1 * inch, "MwalimuRelaxed Management System")
     
     p.setFont("Helvetica", 12)
     p.drawCentredString(width / 2, height - 1.3 * inch, "Official Administrative Credentials")
@@ -702,7 +843,7 @@ def download_credentials(request):
     p.drawString(1 * inch, height - 4.5 * inch, "IMPORTANT INSTRUCTIONS:")
     
     instructions = [
-        "1. Go to the login page of the SmartSchool portal.",
+        "1. Go to the login page of the MwalimuRelaxed portal.",
         f"2. Enter your School Code: {school_code}",
         "3. Enter the Username and Password provided above.",
         "4. After logging in, we recommend changing your password in the profile settings.",
@@ -714,9 +855,10 @@ def download_credentials(request):
         p.drawString(1.2 * inch, y, line)
         y -= 0.2 * inch
 
-    # Footer
-    p.setFont("Helvetica", 8)
-    p.drawCentredString(width / 2, 0.5 * inch, "© 2026 SmartSchool Management System - Kenyan Excellence in Education")
+    # Footer and Watermark logic
+    school_obj = request.user.school
+    if school_obj:
+        add_pdf_watermark_and_footer(p, school_obj)
 
     p.showPage()
     p.save()
@@ -1286,7 +1428,7 @@ def print_student_registry(request):
 
     # PDF Generation
     from django.http import HttpResponse
-    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.pagesizes import letter, landscape
     from reportlab.pdfgen import canvas
     from reportlab.lib.units import inch
 
@@ -1352,6 +1494,7 @@ def print_student_registry(request):
         c.drawString(cols[4] * inch, y, s.stream.name)
         y -= 0.2 * inch
 
+    add_pdf_watermark_and_footer(c, school)
     c.save()
     return response
 
@@ -1381,7 +1524,7 @@ def initialize_standard_structure(request):
         "LOWER_PRIMARY": "Lower Primary (G1-G3)",
         "UPPER_PRIMARY": "Upper Primary (G4-G6)",
         "JSS": "Junior Secondary (G7-G9)",
-        "SS_CBC": "Senior Secondary (CBC)",
+        "SS_CBC": "Senior Secondary (CBE)",
         "SS_844": "Senior Secondary (8-4-4)"
     }
     for code, full_name in category_names.items():
@@ -1932,18 +2075,22 @@ def class_teachers_setup(request):
 @login_required
 def view_rankings(request):
     school = request.user.school
-    grades = GradeDefinition.objects.filter(school=school)
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
     assessments = Assessment.objects.filter(school=school)
     
     grade_id = request.GET.get('grade')
+    stream_id = request.GET.get('stream')
     selected_assessment_ids = request.GET.getlist('assessments')
-    grading_system = request.GET.get('grading_system', '844')
+    grading_system = request.GET.get('grading_system', 'CBC')
     
     rankings = []
     valid_assessment_ids = []
     if grade_id and selected_assessment_ids:
         grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
         students = Student.objects.filter(grade=grade, school=school)
+        if stream_id:
+            students = students.filter(stream_id=stream_id)
+            
         subjects = Subject.objects.filter(school=school)
         
         # Get weights
@@ -1993,10 +2140,138 @@ def view_rankings(request):
         'assessments': assessments,
         'rankings': rankings,
         'selected_grade': grade_id,
+        'selected_stream': stream_id,
         'selected_assessments': valid_assessment_ids,
         'grading_system': grading_system,
         'request_get': request.GET
     })
+
+@login_required
+def download_rankings_pdf(request):
+    school = request.user.school
+    grade_id = request.GET.get('grade')
+    stream_id = request.GET.get('stream')
+    selected_assessment_ids = request.GET.getlist('assessments')
+    grading_system = request.GET.get('grading_system', 'CBC')
+    
+    if not grade_id or not selected_assessment_ids:
+        return HttpResponse("Missing required parameters")
+        
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+    students = Student.objects.filter(grade=grade, school=school)
+    if stream_id:
+        students = students.filter(stream_id=stream_id)
+    
+    subjects = Subject.objects.filter(school=school)
+    
+    weights = {}
+    for aid in selected_assessment_ids:
+        if not aid: continue
+        try:
+            weight = request.GET.get(f'weight_{aid}', 100)
+            weights[int(aid)] = float(weight) if weight else 100.0
+        except ValueError:
+            continue
+            
+    total_weight = sum(weights.values())
+    if total_weight == 0: total_weight = 1
+    
+    rankings = []
+    for student in students:
+        student_row = {
+            'student': student,
+            'subject_scores': {},
+            'subject_averages': []
+        }
+        for subject in subjects:
+            weighted_score = 0
+            has_any_mark = False
+            for aid, weight in weights.items():
+                mark = Mark.objects.filter(student=student, subject=subject, assessment_id=aid).first()
+                if mark:
+                    weighted_score += (mark.score * (weight / total_weight))
+                    has_any_mark = True
+            if has_any_mark:
+                student_row['subject_scores'][subject.id] = round(weighted_score, 1)
+                student_row['subject_averages'].append(weighted_score)
+            else:
+                student_row['subject_scores'][subject.id] = "-"
+        
+        avg = sum(student_row['subject_averages']) / len(student_row['subject_averages']) if student_row['subject_averages'] else 0
+        student_row['total_avg'] = round(avg, 2)
+        student_row['grade'] = get_844_grade(avg) if grading_system == '844' else get_cbc_grade(avg)[0]
+        rankings.append(student_row)
+        
+    rankings = sorted(rankings, key=lambda x: x['total_avg'], reverse=True)
+    
+    response = HttpResponse(content_type='application/pdf')
+    title_suffix = f"{grade.name}"
+    if stream_id:
+        stream = StreamDefinition.objects.get(id=stream_id)
+        title_suffix += f"_{stream.name}"
+    response['Content-Disposition'] = f'attachment; filename="Rankings_{title_suffix}.pdf"'
+    
+    c = canvas.Canvas(response, pagesize=landscape(letter))
+    width, height = landscape(letter)
+    
+    def draw_header(canvas_obj):
+        add_pdf_watermark_and_footer(canvas_obj, school)
+        canvas_obj.setFont("Helvetica-Bold", 16)
+        canvas_obj.drawCentredString(width/2, height - 0.8*inch, f"{school.name.upper()}")
+        canvas_obj.setFont("Helvetica-Bold", 12)
+        canvas_obj.drawCentredString(width/2, height - 1.1*inch, f"OFFICIAL MERIT LIST - {title_suffix.upper()}")
+        canvas_obj.setFont("Helvetica", 9)
+        canvas_obj.drawCentredString(width/2, height - 1.3*inch, f"Grading System: {'8-4-4' if grading_system == '844' else 'CBE'}")
+        
+        y_header = height - 1.8*inch
+        canvas_obj.setFont("Helvetica-Bold", 8)
+        canvas_obj.drawString(0.5*inch, y_header, "POS")
+        canvas_obj.drawString(0.9*inch, y_header, "ADM")
+        canvas_obj.drawString(1.6*inch, y_header, "NAME")
+        
+        x_col = 3.5*inch
+        col_width = (width - 5.0*inch) / len(subjects) if subjects else 1
+        for sub in subjects:
+            canvas_obj.saveState()
+            canvas_obj.translate(x_col + col_width/2, y_header + 0.1*inch)
+            canvas_obj.rotate(45)
+            canvas_obj.setFont("Helvetica-Bold", 7)
+            canvas_obj.drawString(0, 0, sub.name[:12])
+            canvas_obj.restoreState()
+            x_col += col_width
+            
+        canvas_obj.drawRightString(width - 0.9*inch, y_header, "MEAN %")
+        canvas_obj.drawCentredString(width - 0.4*inch, y_header, "GRD")
+        
+        canvas_obj.line(0.5*inch, y_header - 0.05*inch, width - 0.3*inch, y_header - 0.05*inch)
+        return y_header - 0.25*inch
+
+    y = draw_header(c)
+    
+    c.setFont("Helvetica", 8)
+    for idx, item in enumerate(rankings):
+        if y < 1*inch:
+            c.showPage()
+            y = draw_header(c)
+            c.setFont("Helvetica", 8)
+
+        c.drawString(0.5*inch, y, str(idx+1))
+        c.drawString(0.9*inch, y, item['student'].admission_number)
+        c.drawString(1.6*inch, y, f"{item['student'].first_name} {item['student'].last_name}"[:25])
+        
+        x_col = 3.5*inch
+        col_width = (width - 5.0*inch) / len(subjects) if subjects else 1
+        for sub in subjects:
+            score = item['subject_scores'].get(sub.id, "-")
+            c.drawCentredString(x_col + col_width/2, y, str(score))
+            x_col += col_width
+            
+        c.drawRightString(width - 0.9*inch, y, f"{item['total_avg']}%")
+        c.drawCentredString(width - 0.4*inch, y, item['grade'])
+        y -= 0.2*inch
+        
+    c.save()
+    return response
 
 @login_required
 def generate_reports(request):
@@ -2289,6 +2564,7 @@ def download_report_pdf(request):
                     c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y - 0.5 * inch, width=1.2 * inch, height=1.2 * inch, mask='auto', preserveAspectRatio=True)
             except Exception: pass
         
+        add_pdf_watermark_and_footer(c, school)
         c.showPage()
 
     c.save()
@@ -2401,10 +2677,10 @@ def preview_report_pdf(request):
                 c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y - 0.5 * inch, width=1.2 * inch, height=1.2 * inch, mask='auto', preserveAspectRatio=True)
         except Exception: pass
 
+    add_pdf_watermark_and_footer(c, school)
     c.showPage()
     c.save()
     return response
-
 @login_required
 def broadsheet_view(request):
     school = request.user.school

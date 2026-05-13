@@ -9,6 +9,8 @@ urlpatterns = [
     # Public Pages
     path('', views.landing_page, name='landing'),
     path('about/', views.about_page, name='about'),
+    path('terms/', views.terms_page, name='terms'),
+    path('privacy/', views.privacy_page, name='privacy'),
 
     # Auth & Setup
     path('login/', views.CustomLoginView.as_view(), name='login'),
@@ -64,6 +66,7 @@ urlpatterns = [
     path('reports/completion/', views.marks_completion_view, name='marks_completion'),
     path('reports/generate/', views.generate_reports, name='generate_reports'),
     path('reports/rankings/', views.view_rankings, name='view_rankings'),
+    path('reports/rankings/download-pdf/', views.download_rankings_pdf, name='rankings_pdf_export'),
     path('reports/broadsheet/', views.broadsheet_view, name='broadsheet'),
     path('reports/download-pdf/', views.download_report_pdf, name='download_report_pdf'),
     path('reports/preview-pdf/', views.preview_report_pdf, name='preview_report_pdf'),
@@ -88,6 +91,8 @@ urlpatterns = [
     path('finance/categories/<int:pk>/delete/', views.delete_fee_category, name='delete_fee_category'),
     path('finance/structure/', views.fee_structure, name='fee_structure'),
     path('finance/assign-bulk/', views.assign_fees_bulk, name='assign_fees_bulk'),
+    path('finance/stream-view/', views.stream_finance_view, name='stream_finance_view'),
+    path('finance/stream-view/<int:stream_id>/download/', views.download_stream_finance_xlsx, name='download_stream_finance_xlsx'),
     path('finance/student/<int:student_id>/', views.student_finance_detail, name='student_finance_detail'),
     path('finance/student/<int:student_id>/assign/', views.assign_fee_individual, name='assign_fee_individual'),
     path('finance/payment/record/', views.record_payment, name='record_payment'),

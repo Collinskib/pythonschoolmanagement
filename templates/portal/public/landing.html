@@ -1,111 +1,357 @@
 {% extends 'portal/base.html' %}
+{% load static %}
 {% load socialaccount %}
 
-{% block title %}SmartSchool | Modern School Management for Kenya{% endblock %}
+{% block title %}MwalimuRelaxed | Stress-Free School Management for Kenya{% endblock %}
 
-{% block meta_description %}Transform your school's administration with SmartSchool. The ultimate JSS management tool for automated grading, financial tracking, and library management in Kenya.{% endblock %}
+{% block meta_description %}Ditch the paperwork and stay relaxed. MwalimuRelaxed offers automated CBA grading, seamless fee tracking, and digital library management designed specifically for the Competency Based Education (CBE).{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Override base.html dark styles for a clean light look */
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    
+    .hero-gradient {
+        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent),
+                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
+    }
+
+    .feature-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    }
+
+    .feature-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        border-color: #6366f1;
+    }
+
+    .screenshot-wrapper {
+        position: relative;
+        border-radius: 1rem;
+        overflow: hidden;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+        border: 8px solid #1e293b;
+    }
+
+    .stat-card {
+        background: white;
+        padding: 2rem;
+        border-radius: 1rem;
+        border-bottom: 4px solid #6366f1;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+    }
+
+    .text-gradient {
+        background: linear-gradient(to right, #4f46e5, #0ea5e9);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    @keyframes float {
+        0% { transform: translateY(0px); }
+        50% { transform: translateY(-10px); }
+        100% { transform: translateY(0px); }
+    }
+    .animate-float {
+        animation: float 4s ease-in-out infinite;
+    }
+</style>
+{% endblock %}
 
 {% block content %}
 {% include 'portal/partials/navbar_public.html' %}
 
-<div class="relative min-h-screen pt-20">
+<div class="relative overflow-hidden hero-gradient pt-24">
     <!-- Hero Section -->
-    <section class="px-6 py-20 md:py-32 flex flex-col items-center text-center max-w-6xl mx-auto">
-        <div class="animate-slideIn">
-            <span class="px-4 py-2 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 text-indigo-600 dark:text-indigo-300 rounded-full text-[10px] font-black uppercase tracking-[0.2em] mb-6 inline-block shadow-sm">
-                Kazi Bila Stress: The Future of School Management
-            </span>
-            <h1 class="text-5xl md:text-7xl font-black text-slate-900 dark:text-white leading-tight mb-8">
-                Empowering Kenyan Schools with <span class="bg-gradient-to-tr from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">Smart Intelligence.</span>
-            </h1>
-            <p class="text-lg md:text-xl text-slate-600 dark:text-slate-400 mb-12 max-w-3xl mx-auto leading-relaxed font-medium">
-                From automated CBA grading to robust financial tracking, SmartSchool is the all-in-one digital partner designed specifically for the unique needs of Kenyan educators and administrators.
-            </p>
-            <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
-                <a href="{% url 'portal:login' %}" class="w-full sm:w-auto px-10 py-5 bg-indigo-600 text-white rounded-2xl font-black text-lg shadow-xl hover:bg-indigo-700 active:scale-95 transition-all">
-                    Register Your School Now
-                </a>
-                <a href="{% url 'portal:about' %}" class="w-full sm:w-auto px-10 py-5 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-2xl font-black text-lg transition-all border border-slate-200 dark:border-slate-800 shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800">
-                    Learn How It Works
-                </a>
+    <section class="max-w-7xl mx-auto px-6 pt-16 pb-24 md:pt-24 md:pb-32">
+        <div class="grid lg:grid-cols-2 gap-16 items-center">
+            <div class="space-y-8">
+                <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100">
+                    <span class="flex h-2 w-2 rounded-full bg-indigo-600"></span>
+                    <span class="text-xs font-bold text-indigo-600 uppercase tracking-wider">Trusted by 50+ Schools in Kenya</span>
+                </div>
+                
+                <h1 class="text-5xl md:text-6xl lg:text-7xl font-black text-slate-900 leading-tight">
+                    Manage Your School with <span class="text-gradient">MwalimuRelaxed.</span>
+                </h1>
+                
+                <p class="text-xl text-slate-600 leading-relaxed max-w-xl">
+                    Stop drowning in paperwork. MwalimuRelaxed automates your grading, tracks every shilling, and manages your library—all in one beautiful, stress-free platform.
+                </p>
+                
+                <div class="flex flex-col sm:flex-row gap-4 pt-4">
+                    <a href="{% url 'portal:login' %}?mode=register" class="px-8 py-4 bg-indigo-600 text-white rounded-2xl font-bold text-lg shadow-lg shadow-indigo-200 hover:bg-indigo-700 hover:shadow-xl transition-all text-center">
+                        Start Relaxing Now
+                    </a>
+                    <a href="#features" class="px-8 py-4 bg-white text-slate-900 border border-slate-200 rounded-2xl font-bold text-lg hover:bg-slate-50 transition-all text-center">
+                        See All Features
+                    </a>
+                </div>
+
+                <div class="flex items-center space-x-4 pt-8 border-t border-slate-100">
+                    <div class="flex -space-x-3">
+                        <div class="w-10 h-10 rounded-full border-2 border-white bg-slate-200"></div>
+                        <div class="w-10 h-10 rounded-full border-2 border-white bg-slate-300"></div>
+                        <div class="w-10 h-10 rounded-full border-2 border-white bg-slate-400"></div>
+                    </div>
+                    <p class="text-sm font-medium text-slate-500">
+                        <span class="font-bold text-slate-900">2,000+</span> teachers staying relaxed today.
+                    </p>
+                </div>
             </div>
+            
+            <div class="relative lg:block">
+                <div class="screenshot-wrapper animate-float">
+                    <img src="{% static 'screenshot/dashboard.png' %}" alt="MwalimuRelaxed Dashboard" class="w-full">
+                </div>
+                <!-- Decorative Elements -->
+                <div class="absolute -top-6 -right-6 w-24 h-24 bg-yellow-400/20 rounded-full blur-2xl"></div>
+                <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-indigo-400/20 rounded-full blur-3xl"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Problem/Pain Points Section -->
+    <section class="bg-white py-24 border-y border-slate-100">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            <h2 class="text-3xl md:text-4xl font-black text-slate-900 mb-16">Why MwalimuRelaxed?</h2>
+            
+            <div class="grid md:grid-cols-3 gap-12">
+                <div class="space-y-4">
+                    <div class="w-16 h-16 bg-rose-50 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900">Save Hours on Grading</h3>
+                    <p class="text-slate-600 leading-relaxed">Manual report card preparation takes weeks. With our automated CBA & 8-4-4 system, it takes minutes.</p>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="w-16 h-16 bg-emerald-50 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900">Zero Financial Leaks</h3>
+                    <p class="text-slate-600 leading-relaxed">Tracking fees in books is risky. Our system integrates M-Pesa and bank logs to ensure every cent is accounted for.</p>
+                </div>
+                
+                <div class="space-y-4">
+                    <div class="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                        </svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900">Centralized Records</h3>
+                    <p class="text-slate-600 leading-relaxed">Student files lost in cabinets? Access academic, financial, and disciplinary records from any device, anywhere.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Detailed Features -->
+    <section id="features" class="py-24 bg-slate-50/50">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center mb-20">
+                <h2 class="text-4xl font-black text-slate-900 mb-4">Powerful Tools for Every Department</h2>
+                <p class="text-lg text-slate-600 max-w-2xl mx-auto">Designed by educators, for educators. We've thought of everything so you can stay relaxed.</p>
+            </div>
+
+            <div class="space-y-32">
+                <!-- Academic -->
+                <div class="grid lg:grid-cols-2 gap-16 items-center">
+                    <div>
+                        <div class="w-12 h-12 bg-indigo-600 text-white rounded-xl flex items-center justify-center mb-6 shadow-lg shadow-indigo-200">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path d="M12 14l9-5-9-5-9 5 9 5z" />
+                                <path d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-3xl font-black text-slate-900 mb-6">Academic Excellence Reimagined</h3>
+                        <p class="text-lg text-slate-600 mb-8 leading-relaxed">
+                            Generate professional reports, broadsheets, and rankings with a single click. Our system handles complex CBE grading structures and 8-4-4 systems simultaneously.
+                        </p>
+                        <ul class="space-y-4">
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Bulk mark entry with real-time validation</span>
+                            </li>
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Automatic performance analytics and subject rankings</span>
+                            </li>
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Customizable report card templates with school branding</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="screenshot-wrapper">
+                        <img src="{% static 'screenshot/marks_entry.png' %}" alt="Marks Entry" class="w-full">
+                    </div>
+                </div>
+
+                <!-- Finance -->
+                <div class="grid lg:grid-cols-2 gap-16 items-center">
+                    <div class="order-2 lg:order-1">
+                        <div class="screenshot-wrapper">
+                            <img src="{% static 'screenshot/finances.png' %}" alt="Finance Dashboard" class="w-full">
+                        </div>
+                    </div>
+                    <div class="order-1 lg:order-2">
+                        <div class="w-12 h-12 bg-emerald-600 text-white rounded-xl flex items-center justify-center mb-6 shadow-lg shadow-emerald-200">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-3xl font-black text-slate-900 mb-6">Bulletproof Financial Tracking</h3>
+                        <p class="text-lg text-slate-600 mb-8 leading-relaxed">
+                            Monitor fee collections, arrears, and expenses in real-time. Automatically assign fees to specific grades or students and track payments via multiple channels.
+                        </p>
+                        <ul class="space-y-4">
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Track M-Pesa, Bank Deposits, and Cash payments</span>
+                            </li>
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Instant balance checks and automated arrears lists</span>
+                            </li>
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Bulk fee assignment for terms and special activities</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Registration -->
+                <div class="grid lg:grid-cols-2 gap-16 items-center">
+                    <div>
+                        <div class="w-12 h-12 bg-sky-600 text-white rounded-xl flex items-center justify-center mb-6 shadow-lg shadow-sky-200">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                            </svg>
+                        </div>
+                        <h3 class="text-3xl font-black text-slate-900 mb-6">Swift Student Registration</h3>
+                        <p class="text-lg text-slate-600 mb-8 leading-relaxed">
+                            Onboard an entire class in seconds. Whether you're adding students one by one or via bulk CSV upload, we've made the process lightning fast.
+                        </p>
+                        <ul class="space-y-4">
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Bulk CSV upload for hundreds of students at once</span>
+                            </li>
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Digital student profiles with photos and documents</span>
+                            </li>
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Smart admission number generation</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="screenshot-wrapper">
+                        <img src="{% static 'screenshot/bulk upload.png' %}" alt="Bulk Student Upload" class="w-full">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- More Features Grid -->
+    <section class="py-24 bg-white">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center mb-16">
+                <h2 class="text-3xl font-black text-slate-900">Wait, There's More!</h2>
+            </div>
+            
+            <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="feature-card p-8">
+                    <span class="text-3xl mb-4 block">📚</span>
+                    <h4 class="text-lg font-bold text-slate-900 mb-2">Library System</h4>
+                    <p class="text-slate-600 text-sm">Track every book in your catalog. Manage issues, returns, and overdue fees digitally.</p>
+                </div>
+                
+                <div class="feature-card p-8">
+                    <span class="text-3xl mb-4 block">📝</span>
+                    <h4 class="text-lg font-bold text-slate-900 mb-2">Attendance</h4>
+                    <p class="text-slate-600 text-sm">Daily attendance tracking for every stream. Generate summaries for the whole term.</p>
+                </div>
+                
+                <div class="feature-card p-8">
+                    <span class="text-3xl mb-4 block">🎨</span>
+                    <h4 class="text-lg font-bold text-slate-900 mb-2">School Branding</h4>
+                    <p class="text-slate-600 text-sm">Upload your logo, stamp, and headteacher signature for official documents.</p>
+                </div>
+                
+                <div class="feature-card p-8">
+                    <span class="text-3xl mb-4 block">👨‍🏫</span>
+                    <h4 class="text-lg font-bold text-slate-900 mb-2">Teacher Portals</h4>
+                    <p class="text-slate-600 text-sm">Unique logins for every teacher to manage their assigned subjects and classes.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="py-24 bg-indigo-600 relative overflow-hidden">
+        <div class="absolute inset-0 opacity-10">
+            <svg class="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <path d="M0 100 C 20 0 50 0 100 100 Z" fill="white"></path>
+            </svg>
         </div>
         
-        <!-- Dashboard Preview Overlay -->
-        <div class="mt-20 w-full app-card rounded-[3rem] p-4 shadow-2xl overflow-hidden">
-            <div class="bg-slate-900 rounded-[2.5rem] p-8 aspect-[16/9] flex items-center justify-center relative">
-                 <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/10 to-purple-500/10"></div>
-                 <div class="text-center relative z-10">
-                     <span class="text-6xl mb-4 block">📊</span>
-                     <p class="text-white/40 font-black uppercase tracking-widest text-xs">Modern Dashboard Preview</p>
-                 </div>
+        <div class="max-w-4xl mx-auto px-6 text-center relative z-10">
+            <h2 class="text-4xl md:text-5xl font-black text-white mb-8">Ready to Transform Your School?</h2>
+            <p class="text-xl text-indigo-100 mb-12">Join the digital revolution in Kenyan education. Get started today and see the difference MwalimuRelaxed makes.</p>
+            
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <a href="{% url 'portal:login' %}?mode=register" class="px-10 py-5 bg-white text-indigo-600 rounded-2xl font-black text-xl shadow-xl hover:bg-slate-50 transition-all">
+                    Register Your School Now
+                </a>
+                <a href="{% url 'portal:about' %}" class="px-10 py-5 bg-indigo-500 text-white rounded-2xl font-black text-xl border border-indigo-400 hover:bg-indigo-400 transition-all">
+                    Talk to an Expert
+                </a>
             </div>
+            
+            <p class="mt-8 text-indigo-200 text-sm font-medium">No credit card required • Setup in 5 minutes • Dedicated support</p>
         </div>
-    </section>
-
-    <!-- Features Section -->
-    <section id="features" class="px-6 py-24 bg-slate-50 dark:bg-slate-900/50 border-y border-slate-200 dark:border-slate-800">
-        <div class="max-w-7xl mx-auto">
-            <div class="text-center mb-20">
-                <h2 class="text-4xl font-black text-slate-900 dark:text-white mb-4">Built for Every Department</h2>
-                <p class="text-slate-500 dark:text-slate-400 max-w-2xl mx-auto">One platform to sync your entire school. No more spreadsheets, no more lost files.</p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <!-- Academic Excellence -->
-                <div class="app-card p-10 rounded-[2.5rem] hover:border-indigo-500/30 transition-all group">
-                    <div class="w-16 h-16 bg-indigo-50 dark:bg-indigo-900/20 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform shadow-sm border border-indigo-100 dark:border-indigo-500/20">
-                        <span class="text-3xl">🎓</span>
-                    </div>
-                    <h3 class="text-2xl font-black text-slate-900 dark:text-white mb-4">Academic Excellence</h3>
-                    <p class="text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Automated CBA and 8-4-4 grading. Generate professional broadsheets and report cards in seconds instead of days.</p>
-                    <ul class="space-y-3">
-                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Mass Mark Entry</li>
-                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Performance Analytics</li>
-                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Automated Rankings</li>
-                    </ul>
-                </div>
-
-                <!-- Financial Transparency -->
-                <div class="app-card p-10 rounded-[2.5rem] hover:border-emerald-500/30 transition-all group">
-                    <div class="w-16 h-16 bg-emerald-50 dark:bg-emerald-900/20 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform shadow-sm border border-emerald-100 dark:border-emerald-500/20">
-                        <span class="text-3xl">💰</span>
-                    </div>
-                    <h3 class="text-2xl font-black text-slate-900 dark:text-white mb-4">Financial Clarity</h3>
-                    <p class="text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Complete fee management. From bulk assignment to payment tracking via M-Pesa, Cash, or Bank.</p>
-                    <ul class="space-y-3">
-                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Arrears Tracking</li>
-                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Bulk Fee Assignment</li>
-                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Transaction Receipts</li>
-                    </ul>
-                </div>
-
-                <!-- Library Intelligence -->
-                <div class="app-card p-10 rounded-[2.5rem] hover:border-purple-500/30 transition-all group">
-                    <div class="w-16 h-16 bg-purple-50 dark:bg-purple-900/20 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform shadow-sm border border-purple-100 dark:border-purple-500/20">
-                        <span class="text-3xl">📚</span>
-                    </div>
-                    <h3 class="text-2xl font-black text-slate-900 dark:text-white mb-4">Resource Tracking</h3>
-                    <p class="text-slate-600 dark:text-slate-400 leading-relaxed mb-6">Modernize your school library. Track book issues, returns, and overdue notices with a clean digital interface.</p>
-                    <ul class="space-y-3">
-                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Digital Catalog</li>
-                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Issue/Return Log</li>
-                        <li class="flex items-center text-xs font-bold text-slate-700 dark:text-slate-300"><span class="text-emerald-500 mr-2">✓</span> Overdue Monitoring</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Social Proof / CTA -->
-    <section class="px-6 py-32 flex flex-col items-center text-center max-w-4xl mx-auto">
-        <h2 class="text-4xl font-black text-slate-900 dark:text-white mb-8">Ready to bring your school into the future?</h2>
-        <p class="text-lg text-slate-600 dark:text-slate-400 mb-12">Join hundreds of Kenyan schools who have ditched the paperwork for SmartSchool's digital excellence.</p>
-        <a href="{% provider_login_url 'google' %}" class="flex items-center justify-center px-12 py-5 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-2xl font-black text-lg shadow-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all active:scale-95 group">
-             <img src="https://www.svgrepo.com/show/355037/google.svg" class="h-6 w-6 mr-4 group-hover:rotate-12 transition-transform" alt="Google">
-             Register via Google Account
-        </a>
-        <p class="mt-6 text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-600">Free for schools up to 500 scholars</p>
     </section>
 </div>
+
+{% block footer %}
+<footer class="py-12 bg-slate-900 text-slate-400">
+    <div class="max-w-7xl mx-auto px-6 text-center">
+        <div class="flex items-center justify-center space-x-2 mb-8">
+            <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center">
+                <span class="text-xl">🚀</span>
+            </div>
+            <span class="text-2xl font-black text-white tracking-tight">MwalimuRelaxed</span>
+        </div>
+        <p class="mb-8">Empowering Kenyan educators with modern tools for a brighter, stress-free future.</p>
+        <div class="border-t border-slate-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
+            <p class="text-sm">© 2026 MwalimuRelaxed. All rights reserved.</p>
+            <div class="flex space-x-6 text-sm">
+                <a href="{% url 'portal:privacy' %}" class="hover:text-white transition-colors">Privacy Policy</a>
+                <a href="{% url 'portal:terms' %}" class="hover:text-white transition-colors">Terms of Service</a>
+                <a href="{% url 'portal:about' %}" class="hover:text-white transition-colors">Contact</a>
+            </div>
+        </div>
+    </div>
+</footer>
+{% endblock %}
 {% endblock %}
