@@ -52,6 +52,7 @@
             <span class="mr-3 text-xl transition-transform duration-300 group-hover:scale-110">🎓</span>
             Students
         </a>
+        {% if request.user.role == 'ADMIN' %}
         <a href="{% url 'portal:teacher_list' %}" 
            class="group flex items-center px-4 py-3 rounded-2xl font-bold transition-all duration-300 
                   {% if active == 'teachers' %}
@@ -82,6 +83,8 @@
             <span class="mr-3 text-xl transition-transform duration-300 group-hover:scale-110">📝</span>
             Assessments
         </a>
+        {% endif %}
+
         <a href="{% url 'portal:marks_entry' %}" 
            class="group flex items-center px-4 py-3 rounded-2xl font-bold transition-all duration-300 
                   {% if active == 'marks' %}
@@ -112,6 +115,8 @@
             <span class="mr-3 text-xl transition-transform duration-300 group-hover:scale-110">📚</span>
             Library
         </a>
+
+        {% if request.user.role == 'ADMIN' or request.user.teacher_profile.is_class_teacher %}
         <a href="{% url 'portal:finance_dashboard' %}" 
            class="group flex items-center px-4 py-3 rounded-2xl font-bold transition-all duration-300 
                   {% if active == 'finance' %}
@@ -122,7 +127,19 @@
             <span class="mr-3 text-xl transition-transform duration-300 group-hover:scale-110">💰</span>
             Finance
         </a>
+        {% endif %}
+
         {% if request.user.role == 'ADMIN' %}
+        <a href="{% url 'portal:branding_setup' %}" 
+           class="group flex items-center px-4 py-3 rounded-2xl font-bold transition-all duration-300 
+                  {% if active == 'branding' %}
+                      bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30
+                  {% else %}
+                      text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-indigo-600 dark:hover:text-indigo-400 hover:translate-x-1
+                  {% endif %}">
+            <span class="mr-3 text-xl transition-transform duration-300 group-hover:scale-110">🎨</span>
+            Branding
+        </a>
         <a href="{% url 'portal:admin_profile' %}" 
            class="group flex items-center px-4 py-3 rounded-2xl font-bold transition-all duration-300 
                   {% if active == 'profile' %}

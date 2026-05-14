@@ -1,0 +1,85 @@
+<!-- templates/portal/partials/navbar_mobile.html -->
+<nav x-data="{ open: false }" class="lg:hidden sticky top-0 z-[100] w-full bg-slate-900/95 backdrop-blur-md border-b border-slate-800">
+    <div class="px-6 py-4 flex justify-between items-center">
+        <!-- Logo -->
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center shadow-lg">
+                <span class="text-sm">🏫</span>
+            </div>
+            <span class="text-lg font-black text-white tracking-tight">{{ school.name|default:"MwalimuRelaxed" }}</span>
+        </div>
+
+        <!-- Hamburger Menu -->
+        <button @click="open = !open" class="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition-all">
+            <svg x-show="!open" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            <svg x-show="open" x-cloak xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
+    </div>
+
+    <!-- Expandable Menu -->
+    <div x-show="open" 
+         x-cloak
+         x-collapse
+         class="px-4 pb-6 space-y-2 border-t border-slate-800 bg-slate-900/98 backdrop-blur-xl shadow-2xl">
+        <div class="pt-4 pb-2">
+            <p class="px-4 text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Navigation</p>
+            
+            <a href="{% url 'portal:dashboard' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">📊</span> Dashboard
+            </a>
+            
+            <a href="{% url 'portal:student_list' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">🎓</span> Students
+            </a>
+
+            {% if request.user.role == 'ADMIN' %}
+            <a href="{% url 'portal:teacher_list' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">👩‍🏫</span> Teachers
+            </a>
+            <a href="{% url 'portal:structure' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">🏛️</span> Structure
+            </a>
+            <a href="{% url 'portal:assessment_settings' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">📝</span> Assessments
+            </a>
+            {% endif %}
+
+            <a href="{% url 'portal:marks_entry' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">📈</span> Marks Entry
+            </a>
+            
+            <a href="{% url 'portal:reports_home' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">📄</span> Reports
+            </a>
+
+            <a href="{% url 'portal:library_dashboard' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">📚</span> Library
+            </a>
+
+            {% if request.user.role == 'ADMIN' or request.user.teacher_profile.is_class_teacher %}
+            <a href="{% url 'portal:finance_dashboard' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">💰</span> Finance
+            </a>
+            {% endif %}
+
+            {% if request.user.role == 'ADMIN' %}
+            <a href="{% url 'portal:branding_setup' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">🎨</span> Branding
+            </a>
+            <a href="{% url 'portal:admin_profile' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-300 hover:bg-slate-800 hover:text-white transition-all">
+                <span class="mr-3">🔐</span> Security
+            </a>
+            {% endif %}
+            
+            <div class="pt-4 mt-4 border-t border-slate-800">
+                <a href="{% url 'portal:logout' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-rose-400 hover:bg-rose-500/10 transition-all">
+                    <span class="mr-3">🚪</span> Logout
+                </a>
+            </div>
+        </div>
+    </div>
+</nav>

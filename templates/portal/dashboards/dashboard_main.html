@@ -93,31 +93,6 @@
         background: #f8fafc;
     }
 
-    /* fixed dashboard button (top right) – optional, preserves original functionality */
-    .fixed-dash-btn {
-        position: fixed;
-        top: 1rem;
-        right: 1rem;
-        z-index: 50;
-        background: white;
-        backdrop-filter: blur(8px);
-        border-radius: 2rem;
-        padding: 0.6rem 1.2rem;
-        font-weight: 900;
-        font-size: 0.7rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #1e293b;
-        border: 1px solid rgba(0, 0, 0, 0.1);
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
-        transition: all 0.2s;
-    }
-    .fixed-dash-btn:hover {
-        transform: scale(1.02);
-        background: #f8fafc;
-        box-shadow: 0 15px 30px -8px rgba(0, 0, 0, 0.15);
-    }
-
     @keyframes fadeInUp {
         from { opacity: 0; transform: translateY(20px); }
         to { opacity: 1; transform: translateY(0); }
@@ -141,13 +116,6 @@
 <div class="orb orb-3"></div>
 
 <!-- optional extra floating orb inside content (cosmetic) -->
-<div class="fixed left-1/4 bottom-0 w-96 h-96 bg-purple-600 rounded-full blur-3xl opacity-20 pointer-events-none"></div>
-
-<!-- Fixed Dashboard Button (Top Right) – keeps quick navigation -->
-<a href="{% url 'portal:dashboard' %}" class="fixed-dash-btn flex items-center gap-2 lg:hidden">
-    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-    Dashboard
-</a>
 
 <div class="flex h-screen w-full overflow-hidden">
     <!-- Sidebar - unchanged -->
@@ -266,6 +234,9 @@
                         </div>
                         <p class="text-xs font-black text-slate-800">Add Teacher</p>
                     </a>
+                    {% endif %}
+                    
+                    {% if is_admin or request.user.teacher_profile.is_class_teacher %}
                     <a href="{% url 'portal:add_student' %}" 
                        class="light-card rounded-xl p-4 text-center hover:scale-105 transition-all duration-300 group">
                         <div class="w-12 h-12 mx-auto mb-2 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-md">
@@ -273,6 +244,8 @@
                         </div>
                         <p class="text-xs font-black text-slate-800">Enroll Student</p>
                     </a>
+                    {% endif %}
+
                     <a href="{% url 'portal:marks_entry' %}" 
                        class="light-card rounded-xl p-4 text-center hover:scale-105 transition-all duration-300 group">
                         <div class="w-12 h-12 mx-auto mb-2 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-md">
@@ -280,6 +253,7 @@
                         </div>
                         <p class="text-xs font-black text-slate-800">Enter Marks</p>
                     </a>
+
                     <a href="{% url 'portal:generate_reports' %}" 
                        class="light-card rounded-xl p-4 text-center hover:scale-105 transition-all duration-300 group">
                         <div class="w-12 h-12 mx-auto mb-2 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center shadow-md">
@@ -287,28 +261,16 @@
                         </div>
                         <p class="text-xs font-black text-slate-800">Reports</p>
                     </a>
-                    {% else %}
-                    <a href="{% url 'portal:marks_entry' %}" 
-                       class="light-card rounded-xl p-4 text-center hover:scale-105 transition-all duration-300 group">
-                        <div class="w-12 h-12 mx-auto mb-2 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center shadow-md">
-                            <span class="text-xl">📝</span>
-                        </div>
-                        <p class="text-xs font-black text-slate-800">Enter Marks</p>
-                    </a>
-                    <a href="{% url 'portal:student_list' %}" 
-                       class="light-card rounded-xl p-4 text-center hover:scale-105 transition-all duration-300 group">
-                        <div class="w-12 h-12 mx-auto mb-2 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center shadow-md">
-                            <span class="text-xl">🎓</span>
-                        </div>
-                        <p class="text-xs font-black text-slate-800">View Students</p>
-                    </a>
+
+                    {% if not is_admin %}
                     <a href="{% url 'portal:library_dashboard' %}" 
                        class="light-card rounded-xl p-4 text-center hover:scale-105 transition-all duration-300 group">
-                        <div class="w-12 h-12 mx-auto mb-2 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-md">
+                        <div class="w-12 h-12 mx-auto mb-2 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center shadow-md">
                             <span class="text-xl">📚</span>
                         </div>
                         <p class="text-xs font-black text-slate-800">Library</p>
                     </a>
+                    {% if request.user.teacher_profile.is_class_teacher %}
                     <a href="{% url 'portal:finance_dashboard' %}" 
                        class="light-card rounded-xl p-4 text-center hover:scale-105 transition-all duration-300 group">
                         <div class="w-12 h-12 mx-auto mb-2 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-500 flex items-center justify-center shadow-md">
@@ -316,6 +278,7 @@
                         </div>
                         <p class="text-xs font-black text-slate-800">Finance</p>
                     </a>
+                    {% endif %}
                     {% endif %}
                 </div>
             </div>
@@ -397,15 +360,6 @@
                     </tbody>
                 </table>
             </div>
-        </div>
-
-        <!-- Bottom “Return to Command Center” link (light button) -->
-        <div class="mt-10 text-center">
-            <a href="{% url 'portal:dashboard' %}" 
-               class="inline-flex items-center gap-2 px-8 py-3.5 bg-white/90 hover:bg-white rounded-xl text-slate-800 font-black text-[11px] uppercase tracking-wider transition-all shadow-lg hover:shadow-xl active:scale-95 border border-white/50 backdrop-blur-sm">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                Return to Command Center
-            </a>
         </div>
 
     </main>

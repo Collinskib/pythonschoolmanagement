@@ -343,7 +343,21 @@ def return_book(request, pk):
 
 @login_required
 def finance_dashboard(request):
+    """
+    RESTRICTED ACCESS: 
+    - Admins: View school-wide financial summary.
+    - Class Teachers: Redirected to their specific class finance view.
+    - Other Teachers: Access denied.
+    """
     if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if teacher and teacher.is_class_teacher and teacher.assigned_stream:
+            # If they are a class teacher, send them to their specific class view
+            messages.info(request, f"Redirected to Finance for your class: {teacher.assigned_stream}")
+            return redirect(f"{reverse('portal:stream_finance_view')}?stream={teacher.assigned_stream.id}")
+        
+        # Otherwise, they have no business here
+        messages.error(request, "Access Denied: Only administrators or class teachers can access finance.")
         return redirect('portal:dashboard')
         
     school = request.user.school
@@ -365,7 +379,11 @@ def finance_dashboard(request):
 
 @login_required
 def fee_categories(request):
+    """
+    RESTRICTED: Only administrators can create new fee categories.
+    """
     if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can manage fee categories.")
         return redirect('portal:dashboard')
     
     school = request.user.school
@@ -382,7 +400,11 @@ def fee_categories(request):
 
 @login_required
 def edit_fee_category(request, pk):
+    """
+    RESTRICTED: Only administrators can edit fee categories.
+    """
     if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can modify fee categories.")
         return redirect('portal:dashboard')
     
     category = get_object_or_404(FeeCategory, id=pk, school=request.user.school)
@@ -398,7 +420,11 @@ def edit_fee_category(request, pk):
 
 @login_required
 def delete_fee_category(request, pk):
+    """
+    RESTRICTED: Only administrators can delete fee categories.
+    """
     if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can delete fee categories.")
         return redirect('portal:dashboard')
     
     category = get_object_or_404(FeeCategory, id=pk, school=request.user.school)
@@ -409,7 +435,11 @@ def delete_fee_category(request, pk):
 
 @login_required
 def fee_structure(request):
+    """
+    RESTRICTED: Only administrators can define the fee structure for different grades.
+    """
     if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can manage the fee structure.")
         return redirect('portal:dashboard')
         
     school = request.user.school
@@ -444,7 +474,11 @@ def fee_structure(request):
 
 @login_required
 def assign_fees_bulk(request):
+    """
+    RESTRICTED: Only administrators can assign fees in bulk to entire grades or streams.
+    """
     if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can perform bulk fee assignments.")
         return redirect('portal:dashboard')
         
     school = request.user.school
@@ -490,13 +524,28 @@ def assign_fees_bulk(request):
 
 @login_required
 def stream_finance_view(request):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:dashboard')
-        
+    """
+    RESTRICTED ACCESS:
+    - Admins: Can view financial status of any stream.
+    - Class Teachers: Can ONLY view the financial status of their assigned stream.
+    """
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
     
     selected_stream_id = request.GET.get('stream')
+    
+    # Permission Check
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream):
+            messages.error(request, "Access Denied: You are not a class teacher.")
+            return redirect('portal:dashboard')
+        
+        # If they are a class teacher, enforce that they only see THEIR stream
+        if not selected_stream_id or int(selected_stream_id) != teacher.assigned_stream.id:
+            messages.warning(request, "Access restricted to your assigned class.")
+            return redirect(f"{reverse('portal:stream_finance_view')}?stream={teacher.assigned_stream.id}")
+
     selected_stream = None
     students_data = []
     
@@ -571,8 +620,22 @@ def download_stream_finance_xlsx(request, stream_id):
 
 @login_required
 def student_finance_detail(request, student_id):
+    """
+    RESTRICTED ACCESS:
+    - Admins: Full access to any student's financial records.
+    - Class Teachers: Access to students within their assigned class only.
+    """
     school = request.user.school
     student = get_object_or_404(Student, id=student_id, school=school)
+    
+    # Permission Check
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        # Check if teacher is the class teacher for THIS student's stream
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+            messages.error(request, "Access Denied: You are not the class teacher for this student.")
+            return redirect('portal:dashboard')
+
     fees = StudentFee.objects.filter(student=student).select_related('fee_structure__category')
     transactions = Transaction.objects.filter(student_fee__student=student).order_by('-date')
     
@@ -583,22 +646,37 @@ def student_finance_detail(request, student_id):
         grade=student.grade
     ).exclude(id__in=assigned_structure_ids).select_related('category')
     
+    # Determine if the current user has modification rights (Admin or Class Teacher for this student)
+    can_modify = request.user.role == User.Role.ADMIN
+    if not can_modify:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        can_modify = teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream
+
     return render(request, 'portal/finance/student_detail.html', {
         'student': student,
         'fees': fees,
         'transactions': transactions,
         'available_structures': available_structures,
-        'payment_methods': Transaction.Method.choices
+        'payment_methods': Transaction.Method.choices,
+        'is_admin': request.user.role == User.Role.ADMIN,
+        'can_modify': can_modify
     })
 
 @login_required
 def assign_fee_individual(request, student_id):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:dashboard')
-        
+    """
+    RESTRICTED: Admins or the student's Class Teacher can assign specific fees.
+    """
     school = request.user.school
     student = get_object_or_404(Student, id=student_id, school=school)
     
+    # Permission Check
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+            messages.error(request, "Access Denied: You cannot assign fees to this student.")
+            return redirect('portal:dashboard')
+            
     if request.method == 'POST':
         structure_id = request.POST.get('structure')
         structure = get_object_or_404(FeeStructure, id=structure_id, school=school)
@@ -619,6 +697,9 @@ def assign_fee_individual(request, student_id):
 
 @login_required
 def record_payment(request):
+    """
+    RESTRICTED: Admins or the student's Class Teacher can record a payment transaction.
+    """
     if request.method == 'POST':
         school = request.user.school
         student_fee_id = request.POST.get('student_fee_id')
@@ -626,14 +707,21 @@ def record_payment(request):
         method = request.POST.get('method')
         reference = request.POST.get('reference')
         
+        student_fee = get_object_or_404(StudentFee, id=student_fee_id, school=school)
+        
+        # Permission Check
+        if request.user.role != User.Role.ADMIN:
+            teacher = getattr(request.user, 'teacher_profile', None)
+            if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student_fee.student.stream):
+                messages.error(request, "Access Denied: You cannot record payments for this student.")
+                return redirect('portal:dashboard')
+
         try:
             amount = Decimal(amount_str)
         except (TypeError, ValueError):
             messages.error(request, "Invalid amount provided.")
-            return redirect('portal:finance_dashboard')
+            return redirect('portal:student_finance_detail', student_id=student_fee.student.id)
 
-        student_fee = get_object_or_404(StudentFee, id=student_fee_id, school=school)
-        
         Transaction.objects.create(
             school=school,
             student_fee=student_fee,
@@ -1110,6 +1198,13 @@ def download_student_template(request):
 
 @login_required
 def bulk_upload_students(request):
+    """
+    RESTRICTED: Only administrators can perform bulk student uploads.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can perform bulk uploads.")
+        return redirect('portal:dashboard')
+
     school = request.user.school
     
     if request.method == 'POST':
@@ -1207,7 +1302,11 @@ def bulk_upload_students(request):
 
 @login_required
 def add_teacher(request):
+    """
+    RESTRICTED: Only administrators can add new teachers or staff members to the system.
+    """
     if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can add teachers.")
         return redirect('portal:dashboard')
 
     school = request.user.school
@@ -1305,24 +1404,47 @@ def delete_teacher(request, pk):
     messages.success(request, f"Teacher {name} has been removed from the system.")
     return redirect('portal:teacher_list')
 
+@login_required
 def add_student(request):
+    """
+    RESTRICTED: 
+    - Admins: Can add students to any grade/stream.
+    - Class Teachers: Can only add students to their assigned stream.
+    """
     school = request.user.school
-    # Fetch grades and pre-fetch their related streams to save database hits
-    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    
+    # Permission & Data Scope Check
+    if request.user.role == User.Role.ADMIN:
+        grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    else:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if teacher and teacher.is_class_teacher and teacher.assigned_stream:
+            # Only show their own grade/stream
+            grades = GradeDefinition.objects.filter(id=teacher.assigned_grade.id).prefetch_related('streams')
+        else:
+            messages.error(request, "Access Denied: You are not authorized to enroll students.")
+            return redirect('portal:dashboard')
 
     if request.method == 'POST':
         stream_id = request.POST.get('stream')
-        # Since the stream belongs to a grade, we can get the grade automatically
         selected_stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
         
+        # Security check for teacher POST
+        if request.user.role != User.Role.ADMIN:
+            if selected_stream != teacher.assigned_stream:
+                messages.error(request, "Access Denied: You can only enroll students in your own class.")
+                return redirect('portal:add_student')
+
         Student.objects.create(
             first_name=request.POST.get('first_name'),
             last_name=request.POST.get('last_name'),
             admission_number=request.POST.get('admission_number'),
-            grade=selected_stream.grade, # Auto-assign the correct grade
+            assessment_number=request.POST.get('assessment_number'),
+            grade=selected_stream.grade,
             stream=selected_stream,
             school=school
         )
+        messages.success(request, f"Student {request.POST.get('first_name')} enrolled successfully.")
         return redirect('portal:student_list')
 
     return render(request, 'portal/students/add_student_form.html', {'grades': grades})
@@ -1368,8 +1490,24 @@ def student_list(request):
 
 @login_required
 def edit_student(request, pk):
+    """
+    RESTRICTED: Admins or the student's Class Teacher can edit student details.
+    """
     student = get_object_or_404(Student, pk=pk, school=request.user.school)
-    grades = GradeDefinition.objects.filter(school=request.user.school).prefetch_related('streams')
+    
+    # Permission Check
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+            messages.error(request, "Access Denied: You can only edit students in your own class.")
+            return redirect('portal:student_list')
+
+    # Fetch grades for the dropdown
+    if request.user.role == User.Role.ADMIN:
+        grades = GradeDefinition.objects.filter(school=request.user.school).prefetch_related('streams')
+    else:
+        # Teachers can only see their own grade to prevent moving students out of their class
+        grades = GradeDefinition.objects.filter(id=request.user.teacher_profile.assigned_grade.id).prefetch_related('streams')
     
     if request.method == 'POST':
         student.first_name = request.POST.get('first_name')
@@ -1380,6 +1518,12 @@ def edit_student(request, pk):
         stream_id = request.POST.get('stream')
         if stream_id:
             stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
+            
+            # Security check for teacher: can't move student out of their class
+            if request.user.role != User.Role.ADMIN and stream != student.stream:
+                messages.error(request, "Access Denied: You cannot move students to other classes.")
+                return redirect('portal:edit_student', pk=pk)
+
             student.stream = stream
             student.grade = stream.grade
             
@@ -1394,11 +1538,18 @@ def edit_student(request, pk):
 
 @login_required
 def delete_student(request, pk):
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Only administrators can delete students.")
-        return redirect('portal:student_list')
-        
+    """
+    RESTRICTED: Admins or the student's Class Teacher can delete a student record.
+    """
     student = get_object_or_404(Student, pk=pk, school=request.user.school)
+    
+    # Permission Check
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+            messages.error(request, "Access Denied: You can only delete students in your own class.")
+            return redirect('portal:student_list')
+        
     name = f"{student.first_name} {student.last_name}"
     student.delete()
     messages.success(request, f"Student {name} has been removed from the registry.")
@@ -1500,13 +1651,22 @@ def print_student_registry(request):
 
 @login_required
 def structure_view(request):
+    """
+    Shows the school grades and streams. Teachers can view, but only admins can modify.
+    """
     grades = GradeDefinition.objects.filter(school=request.user.school).prefetch_related('streams')
-    return render(request, 'portal/structure.html', {'grades': grades})
+    return render(request, 'portal/structure.html', {
+        'grades': grades,
+        'is_admin': request.user.role == User.Role.ADMIN
+    })
 
 @login_required
 def initialize_standard_structure(request):
-    """Selective initialization of standard Kenyan grades."""
+    """
+    RESTRICTED: Only administrators can initialize or sync standard school grades.
+    """
     if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can modify school structure.")
         return redirect('portal:dashboard')
         
     standard_grades_data = [
@@ -1687,16 +1847,29 @@ def subject_setup(request):
 
 @login_required
 def delete_subject(request, subject_id):
-    if request.user.role == User.Role.ADMIN:
-        subject = get_object_or_404(Subject, id=subject_id, school=request.user.school)
-        name = subject.name
-        subject.delete()
-        messages.success(request, f"Subject '{name}' removed.")
+    """
+    RESTRICTED: Only administrators can remove subjects from the school curriculum.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can delete subjects.")
+        return redirect('portal:dashboard')
+
+    subject = get_object_or_404(Subject, id=subject_id, school=request.user.school)
+    name = subject.name
+    subject.delete()
+    messages.success(request, f"Subject '{name}' removed.")
     return redirect('portal:subject_setup')
 
 @login_required
 def add_stream(request):
-    if request.method == 'POST' and request.user.role == User.Role.ADMIN:
+    """
+    RESTRICTED: Only administrators can add new streams (classes) to a grade.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can add streams.")
+        return redirect('portal:dashboard')
+
+    if request.method == 'POST':
         grade_id = request.POST.get('grade_id')
         stream_name = request.POST.get('stream_name')
         grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
@@ -1713,8 +1886,14 @@ def add_stream(request):
 
 @login_required
 def bulk_manage_streams(request):
-    """Genius bulk stream creation: apply pattern to multiple grades."""
-    if request.method == 'POST' and request.user.role == User.Role.ADMIN:
+    """
+    RESTRICTED: Only administrators can perform bulk stream creation.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can bulk manage streams.")
+        return redirect('portal:dashboard')
+
+    if request.method == 'POST':
         grade_ids = request.POST.getlist('selected_grades')
         stream_pattern = request.POST.get('stream_pattern') # e.g., "East, West, North"
         
@@ -1739,29 +1918,48 @@ def bulk_manage_streams(request):
 
 @login_required
 def delete_stream(request, stream_id):
-    if request.user.role == User.Role.ADMIN:
-        stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
-        grade_name = stream.grade.name
-        stream.delete()
-        messages.success(request, f"Stream removed from {grade_name}.")
+    """
+    RESTRICTED: Only administrators can delete streams.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can delete streams.")
+        return redirect('portal:dashboard')
+
+    stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
+    grade_name = stream.grade.name
+    stream.delete()
+    messages.success(request, f"Stream removed from {grade_name}.")
     return redirect('portal:structure')
 
 @login_required
 def delete_grade(request, grade_id):
-    if request.user.role == User.Role.ADMIN:
-        grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
-        name = grade.name
-        grade.delete()
-        messages.success(request, f"Grade '{name}' and all its streams have been removed.")
+    """
+    RESTRICTED: Only administrators can delete entire grades.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can delete grades.")
+        return redirect('portal:dashboard')
+
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
+    name = grade.name
+    grade.delete()
+    messages.success(request, f"Grade '{name}' and all its streams have been removed.")
     return redirect('portal:structure')
 
 @login_required
 def assessment_settings(request):
+    """
+    RESTRICTED: Only administrators can create or configure new assessment types.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: You do not have permission to configure assessments.")
+        return redirect('portal:dashboard')
+
     school = request.user.school
     assessments = Assessment.objects.filter(school=school).order_by('-created_at')
     grades = GradeDefinition.objects.filter(school=school)
 
-    if request.method == 'POST' and request.user.role == User.Role.ADMIN:
+    if request.method == 'POST':
         name = request.POST.get('name')
         eval_type = request.POST.get('type') # ALL or SPECIFIC
         selected_grades = request.POST.getlist('grades')
@@ -1786,12 +1984,19 @@ def assessment_settings(request):
 
 @login_required
 def delete_assessment(request, assessment_id):
-    if request.user.role == User.Role.ADMIN:
-        assessment = get_object_or_404(Assessment, id=assessment_id, school=request.user.school)
-        name = assessment.name
-        assessment.delete()
-        messages.success(request, f"Assessment '{name}' deleted.")
+    """
+    RESTRICTED: Only administrators can delete assessments.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: You do not have permission to delete assessments.")
+        return redirect('portal:dashboard')
+
+    assessment = get_object_or_404(Assessment, id=assessment_id, school=request.user.school)
+    name = assessment.name
+    assessment.delete()
+    messages.success(request, f"Assessment '{name}' deleted.")
     return redirect('portal:assessment_settings')
+
 
 from django.http import JsonResponse
 
@@ -2023,6 +2228,13 @@ def reports_home(request):
 
 @login_required
 def branding_setup(request):
+    """
+    RESTRICTED: Only Administrators can modify school branding (logos, signatures, stamps).
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can modify school branding.")
+        return redirect('portal:dashboard')
+
     school = request.user.school
     branding, created = SchoolBranding.objects.get_or_create(school=school)
 
@@ -2038,6 +2250,13 @@ def branding_setup(request):
 
 @login_required
 def class_teachers_setup(request):
+    """
+    RESTRICTED: Only Administrators can assign teachers to specific classes.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can assign class teachers.")
+        return redirect('portal:dashboard')
+
     school = request.user.school
     teachers = TeacherProfile.objects.filter(school=school)
     streams = StreamDefinition.objects.filter(school=school).select_related('grade')
