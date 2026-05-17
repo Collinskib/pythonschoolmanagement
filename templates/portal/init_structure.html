@@ -1,7 +1,40 @@
 {% extends "portal/base.html" %}
 
+{% block extra_css %}
+<style>
+    /* Force light look to match new "Beautiful Cards" style */
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    
+    .hero-gradient {
+        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent),
+                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
+    }
+
+    .structure-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 2.5rem;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Ensure no invisible text */
+    label, h1, h2, h3, p, span {
+        color: #0f172a !important;
+    }
+    .text-indigo-600 { color: #4f46e5 !important; }
+    .text-slate-500 { color: #64748b !important; }
+    .text-slate-400 { color: #94a3b8 !important; }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="relative min-h-screen w-full flex flex-col items-center justify-center p-6" 
+<div class="relative min-h-screen w-full flex flex-col items-center justify-center p-4 md:p-6 hero-gradient" 
      x-data="{ 
         standardGrades: [
             {% for grade in standard_grades %}'{{ grade }}'{% if not forloop.last %},{% endif %}{% endfor %}
@@ -32,19 +65,19 @@
         }
      }">
 
-    <div class="relative z-10 w-full max-w-5xl app-card p-8 md:p-12">
+    <div class="relative z-10 w-full max-w-5xl structure-card p-8 md:p-12 animate-fade-up">
         <div class="mb-10 text-center">
-            <div class="inline-flex items-center justify-center w-20 h-20 bg-indigo-50 dark:bg-indigo-900/40 rounded-3xl mb-6 border border-indigo-100 dark:border-indigo-800">
-                <span class="text-4xl text-indigo-600 dark:text-indigo-400">📐</span>
+            <div class="inline-flex items-center justify-center w-20 h-20 bg-indigo-50 rounded-3xl mb-6 border border-indigo-100 shadow-sm">
+                <span class="text-4xl">📐</span>
             </div>
-            <h1 class="text-3xl font-black text-slate-900 dark:text-white tracking-tight">Step 1: Define Your Grades</h1>
-            <p class="text-slate-500 dark:text-slate-400 text-sm mt-3 max-w-md mx-auto">Toggle the active grades for your institution. <br> <span class="text-red-500 font-bold">Caution:</span> Removing a grade will permanently delete all its associated streams and student data.</p>
+            <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Define Your Grades</h1>
+            <p class="text-slate-500 text-sm mt-3 max-w-md mx-auto leading-relaxed">Select the grades active in your school. <br> <span class="text-rose-500 font-bold">Important:</span> Removing a grade deletes all its students and data permanently.</p>
         </div>
 
         <!-- Helper Actions -->
         <div class="flex justify-end gap-6 mb-8 px-2">
-            <button @click="selectAll()" type="button" class="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.2em] hover:text-indigo-700 dark:hover:text-indigo-300 transition-all">Select All</button>
-            <button @click="deselectAll()" type="button" class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] hover:text-red-600 transition-all">Clear All</button>
+            <button @click="selectAll()" type="button" class="text-[10px] font-black text-indigo-600 uppercase tracking-widest hover:text-indigo-700 transition-all">Select All</button>
+            <button @click="deselectAll()" type="button" class="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-rose-600 transition-all">Clear All</button>
         </div>
 
         <form method="POST" class="space-y-10" @submit="if(selected.length < existingGrades.length) return confirm('You have deselected some active grades. This will PERMANENTLY delete their data. Continue?')">
@@ -57,39 +90,39 @@
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                 <template x-for="grade in standardGrades" :key="grade">
                     <div @click="toggle(grade)" 
-                         class="h-24 flex flex-col items-center justify-center rounded-2xl border transition-all cursor-pointer select-none relative overflow-hidden"
+                         class="h-24 flex flex-col items-center justify-center rounded-2xl border-2 transition-all cursor-pointer select-none relative overflow-hidden"
                          :class="{
-                            'bg-emerald-500 border-emerald-400 text-white shadow-lg shadow-emerald-200 dark:shadow-none': selected.includes(grade) && existingGrades.includes(grade),
-                            'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-200 dark:shadow-none': selected.includes(grade) && !existingGrades.includes(grade),
-                            'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400': !selected.includes(grade) && existingGrades.includes(grade),
-                            'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-400': !selected.includes(grade) && !existingGrades.includes(grade)
+                            'bg-emerald-500 border-emerald-400 text-white shadow-lg shadow-emerald-100': selected.includes(grade) && existingGrades.includes(grade),
+                            'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-100': selected.includes(grade) && !existingGrades.includes(grade),
+                            'bg-rose-50 border-rose-200 text-rose-600': !selected.includes(grade) && existingGrades.includes(grade),
+                            'bg-slate-50 border-slate-100 text-slate-400': !selected.includes(grade) && !existingGrades.includes(grade)
                          }">
 
                         <span class="font-black text-lg tracking-tight" x-text="grade"></span>
 
                         <span class="text-[8px] font-black uppercase tracking-widest mt-1">
-                            <span x-show="selected.includes(grade) && existingGrades.includes(grade)">✓ Active</span>
-                            <span x-show="selected.includes(grade) && !existingGrades.includes(grade)">+ Adding</span>
-                            <span x-show="!selected.includes(grade) && existingGrades.includes(grade)">⚠ Removing</span>
-                            <span x-show="!selected.includes(grade) && !existingGrades.includes(grade)">Off</span>
+                            <span x-show="selected.includes(grade) && existingGrades.includes(grade)" class="text-white">Active</span>
+                            <span x-show="selected.includes(grade) && !existingGrades.includes(grade)" class="text-white">Adding</span>
+                            <span x-show="!selected.includes(grade) && existingGrades.includes(grade)" class="text-rose-600">Removing</span>
+                            <span x-show="!selected.includes(grade) && !existingGrades.includes(grade)" class="text-slate-400">Off</span>
                         </span>
                     </div>
                 </template>
             </div>
 
-            <div class="flex flex-col md:flex-row items-center justify-between gap-6 pt-10 border-t border-slate-100 dark:border-slate-800">
-                <div class="text-left">
-                    <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mb-1">Structure Summary</p>
-                    <p class="text-slate-900 dark:text-white text-sm font-medium">
-                        <span class="text-indigo-600 dark:text-indigo-400 font-black" x-text="selected.length"></span> Grades will be active in your school.
+            <div class="flex flex-col md:flex-row items-center justify-between gap-6 pt-10 border-t border-slate-100">
+                <div class="text-center md:text-left">
+                    <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mb-1">Active Grades</p>
+                    <p class="text-slate-900 text-sm font-medium">
+                        <span class="text-indigo-600 font-black text-xl" x-text="selected.length"></span> grades will be enabled.
                     </p>
                 </div>
 
                 <div class="flex gap-4 w-full md:w-auto">
-                    <a href="{% url 'portal:structure' %}" class="flex-1 md:flex-none px-10 py-5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 font-black text-[10px] uppercase tracking-widest transition-colors text-center">
-                        Discard Changes
+                    <a href="{% url 'portal:structure' %}" class="flex-1 md:flex-none px-10 py-5 text-slate-400 hover:text-slate-600 font-black text-[10px] uppercase tracking-widest transition-colors text-center">
+                        Discard
                     </a>
-                    <button type="submit" class="flex-1 md:flex-none px-12 py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-200 dark:shadow-none active:scale-95">
+                    <button type="submit" class="flex-1 md:flex-none px-12 py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-100 active:scale-95">
                         Confirm Changes
                     </button>
                 </div>
