@@ -27,6 +27,9 @@ ALLOWED_HOSTS = ['.local', 'localhost', '127.0.0.1', 'www.mwalimuease.com','mwal
 # If you want to temporarily use the wildcard for quick phone testing:
 # ALLOWED_HOSTS = ['*']
 
+# Production Security
+CSRF_TRUSTED_ORIGINS = ['https://mwalimuease.com', 'https://www.mwalimuease.com']
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
