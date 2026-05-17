@@ -43,7 +43,7 @@ def add_pdf_watermark_and_footer(c, school):
         c.setFont("Helvetica-Oblique", 8)
         c.setFillAlpha(0.7)
         c.setFillAlpha(1)
-        footer_msg = "Upgrade to Pro at MwalimuRelaxed.com to remove this watermark and unlock official reporting."
+        footer_msg = "Upgrade to Pro at Mwalimu Ease.com to remove this watermark and unlock official reporting."
         c.drawCentredString(width/2, 0.3 * inch, footer_msg)
         c.restoreState()
     else:
@@ -51,7 +51,7 @@ def add_pdf_watermark_and_footer(c, school):
         c.saveState()
         c.setFont("Helvetica", 7)
         c.setFillAlpha(0.4)
-        c.drawCentredString(width/2, 0.2 * inch, "Powered by MwalimuRelaxed - The Future of Stress-Free School Management")
+        c.drawCentredString(width/2, 0.2 * inch, "Powered by Mwalimu Ease - The Future of Stress-Free School Management")
         c.restoreState()
 
 # ----------------------------------------------------------------------
@@ -733,6 +733,75 @@ def record_payment(request):
         return redirect('portal:student_finance_detail', student_id=student_fee.student.id)
     return redirect('portal:finance_dashboard')
 
+@login_required
+def promote_students_view(request):
+    """
+    RESTRICTED: Only administrators can promote students to the next grade.
+    Promotes students based on the sequence defined in GradeDefinition.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can promote students.")
+        return redirect('portal:dashboard')
+    
+    school = request.user.school
+    
+    if request.method == 'POST':
+        # Get all grades for this school ordered by sequence
+        grades = list(GradeDefinition.objects.filter(school=school).order_by('sequence'))
+        
+        promotion_count = 0
+        skipped_count = 0
+        
+        students = Student.objects.filter(school=school)
+        
+        for student in students:
+            current_grade = student.grade
+            
+            # Find current grade's index in the sorted list
+            try:
+                current_idx = next(i for i, g in enumerate(grades) if g.id == current_grade.id)
+            except StopIteration:
+                skipped_count += 1
+                continue
+                
+            # Check if there is a next grade
+            if current_idx + 1 < len(grades):
+                next_grade = grades[current_idx + 1]
+                
+                # Try to find a stream in the next grade with the SAME name
+                target_stream = StreamDefinition.objects.filter(
+                    school=school, 
+                    grade=next_grade, 
+                    name__iexact=student.stream.name
+                ).first()
+                
+                # If same name stream doesn't exist, pick the first available stream in that grade
+                if not target_stream:
+                    target_stream = StreamDefinition.objects.filter(
+                        school=school, 
+                        grade=next_grade
+                    ).first()
+                
+                if target_stream:
+                    student.grade = next_grade
+                    student.stream = target_stream
+                    student.save()
+                    promotion_count += 1
+                else:
+                    skipped_count += 1
+            else:
+                # Student is already in the highest grade
+                skipped_count += 1
+        
+        if promotion_count > 0:
+            messages.success(request, f"Successfully promoted {promotion_count} students. {skipped_count} students were not promoted (highest grade reached or missing streams).")
+        else:
+            messages.warning(request, f"No students were promoted. They might already be in the highest grade or missing target streams.")
+            
+        return redirect('portal:student_list')
+        
+    return redirect('portal:student_list')
+
 # ----------------------------------------------------------------------
 # 13. Public Pages
 # ----------------------------------------------------------------------
@@ -878,7 +947,7 @@ def admin_profile(request):
         else:
             request.user.save()
             
-        messages.success(request, "Credentials updated successfully!")
+        messages.success(request, "Login details updated successfully!")
         
         # Pass the plain password to context just for this once to allow PDF download/copy
         context['new_password'] = new_password
@@ -893,7 +962,7 @@ def download_credentials(request):
     # Otherwise use current user info
     username = request.GET.get('u') or request.user.username
     password = request.GET.get('p') or "********"
-    school_name = request.GET.get('s') or (request.user.school.name if request.user.school else "MwalimuRelaxed")
+    school_name = request.GET.get('s') or (request.user.school.name if request.user.school else "Mwalimu Ease")
     school_code = request.GET.get('c') or (request.user.school.code if request.user.school else "N/A")
 
     response = HttpResponse(content_type='application/pdf')
@@ -904,10 +973,10 @@ def download_credentials(request):
 
     # Header
     p.setFont("Helvetica-Bold", 24)
-    p.drawCentredString(width / 2, height - 1 * inch, "MwalimuRelaxed Management System")
+    p.drawCentredString(width / 2, height - 1 * inch, "Mwalimu Ease Management System")
     
     p.setFont("Helvetica", 12)
-    p.drawCentredString(width / 2, height - 1.3 * inch, "Official Administrative Credentials")
+    p.drawCentredString(width / 2, height - 1.3 * inch, "Official Login Details")
     
     p.line(1 * inch, height - 1.5 * inch, width - 1 * inch, height - 1.5 * inch)
 
@@ -931,11 +1000,11 @@ def download_credentials(request):
     p.drawString(1 * inch, height - 4.5 * inch, "IMPORTANT INSTRUCTIONS:")
     
     instructions = [
-        "1. Go to the login page of the MwalimuRelaxed portal.",
+        "1. Go to the login page of the Mwalimu Ease portal.",
         f"2. Enter your School Code: {school_code}",
-        "3. Enter the Username and Password provided above.",
-        "4. After logging in, we recommend changing your password in the profile settings.",
-        "5. Keep this document safe. It contains sensitive access information."
+        "3. Enter the Username and Password written above.",
+        "4. After logging in, we recommend you change your password in settings.",
+        "5. Keep this document safe. It has your access information."
     ]
     
     y = height - 4.8 * inch

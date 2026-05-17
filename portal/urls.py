@@ -35,6 +35,7 @@ urlpatterns = [
     path('students/bulk-upload/', views.bulk_upload_students, name='bulk_upload'),
     path('students/download-template/', views.download_student_template, name='download_template'),
     path('students/print-registry/', views.print_student_registry, name='print_registry'),
+    path('students/promote/', views.promote_students_view, name='promote_students'),
     
     # Structure (Grades/Streams)
     path('structure/', views.structure_view, name='structure'),

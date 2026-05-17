@@ -115,20 +115,20 @@
 {% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen">
+<div class="flex lg:h-screen w-full lg:overflow-hidden">
     <!-- Sidebar -->
     {% include "portal/partials/sidebar.html" with active='profile' %}
 
     <!-- Main Content -->
-    <main class="flex-1 p-6 md:p-10 lg:p-12 overflow-y-auto">
+    <main class="flex-1 p-6 md:p-10 lg:p-12 lg:overflow-y-auto">
         <!-- Header -->
         <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
             <div>
                 <h2 class="text-3xl font-black text-slate-900 tracking-tight">Security & Access</h2>
-                <p class="text-slate-500 text-sm font-medium">Manage credentials for <span class="text-indigo-600 font-bold">{{ school.name }}</span></p>
+                <p class="text-slate-500 text-sm font-medium">Edit login details for <span class="text-indigo-600 font-bold">{{ school.name }}</span></p>
             </div>
             <a href="{% url 'portal:dashboard' %}" class="px-6 py-3 bg-white border border-slate-200 rounded-2xl text-slate-600 font-black text-[11px] uppercase tracking-widest hover:bg-slate-50 transition-all shadow-sm flex items-center gap-2 group">
-                <span class="group-hover:-translate-x-1 transition-transform">←</span> Return to Dashboard
+                <span class="group-hover:-translate-x-1 transition-transform">←</span> Back to Dashboard
             </a>
         </header>
 
@@ -138,8 +138,8 @@
                 <div class="flex items-center gap-4 mb-8">
                     <div class="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center text-2xl">🔐</div>
                     <div>
-                        <h3 class="text-xl font-black text-slate-900">Update Access Keys</h3>
-                        <p class="text-slate-400 text-xs font-bold uppercase tracking-widest">Administrator Credentials</p>
+                        <h3 class="text-xl font-black text-slate-900">Update Login Details</h3>
+                        <p class="text-slate-400 text-xs font-bold uppercase tracking-widest">Admin Login Info</p>
                     </div>
                 </div>
 
@@ -147,7 +147,7 @@
                     {% csrf_token %}
                     
                     <div class="input-group">
-                        <label>Administrative Username</label>
+                        <label>Admin Username</label>
                         <input type="text" name="username" value="{{ user.username }}" required 
                             class="beautiful-input font-mono">
                     </div>
@@ -156,12 +156,12 @@
                         <label>New Secure Password</label>
                         <input type="password" name="password" 
                             class="beautiful-input"
-                            placeholder="Leave blank to keep current">
+                            placeholder="Leave blank to stay as is">
                         <p class="text-[10px] text-slate-400 mt-2 ml-2">Use a mix of letters, numbers, and symbols.</p>
                     </div>
 
                     <button type="submit" class="w-full btn-primary flex items-center justify-center gap-3 mt-4">
-                        Synchronize Vault <span>⚡</span>
+                        Save New Details <span>⚡</span>
                     </button>
                 </form>
             </div>
@@ -209,14 +209,14 @@
                 </div>
                 {% else %}
                 <div class="beautiful-card p-8 md:p-10">
-                    <h3 class="text-xl font-black text-slate-900 mb-4">Security Insights</h3>
+                    <h3 class="text-xl font-black text-slate-900 mb-4">Security Tips</h3>
                     <p class="text-slate-500 text-sm leading-relaxed mb-8 font-medium">
-                        Your administrative account has absolute authority over the <span class="text-indigo-600 font-bold">{{ school.name }}</span> digital ecosystem. Maintain high entropy passwords.
+                        Your admin account has full control over the <span class="text-indigo-600 font-bold">{{ school.name }}</span> system. Make sure you use a strong password.
                     </p>
                     <div class="space-y-4">
                         <div class="flex items-center justify-between p-5 bg-slate-50 rounded-2xl border border-slate-100">
-                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Auth Level</span>
-                            <span class="info-badge">System Administrator</span>
+                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Access Level</span>
+                            <span class="info-badge">Full Admin</span>
                         </div>
                         <div class="flex items-center justify-between p-5 bg-slate-50 rounded-2xl border border-slate-100">
                             <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">School ID</span>
@@ -230,7 +230,7 @@
                     <div class="flex-1">
                         <h4 class="text-sm font-black text-amber-900">Security Warning</h4>
                         <p class="text-xs text-amber-700 font-medium leading-relaxed mt-1">
-                            Never share these credentials. Anyone with these keys can access all financial and student records.
+                            Never share these login details with anyone. Anyone with these details can see all your money and student records.
                         </p>
                     </div>
                 </div>
