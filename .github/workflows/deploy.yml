@@ -3,9 +3,9 @@ name: Deploy Mwalimu Ease to cPanel
 on:
   push:
     branches:
-      - main
+      - main  # Triggers the deployment whenever you push to the main branch
 
-# Future-proofs the runner and clears the Node.js deprecation warning
+# Future-proofs the GitHub runner against Node.js deprecation notices
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -16,10 +16,13 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-     - name: Sync Files to cPanel via rsync
+      - name: Sync Files to cPanel via rsync
         uses: Burnett01/rsync-deployments@v8
         with:
-          # This protects your database and explicitly tells SSH to ignore strict host keys
+          # -avzr: Archive mode, verbose, compress, recursive
+          # --delete: Cleans up files on the server that you deleted locally
+          # --exclude 'db.sqlite3': CRITICAL - Prevents rsync from deleting or overwriting your live database
+          # -e "ssh -p 22...": Forces the standard SSH port and bypasses the interactive fingerprint prompt
           switches: -avzr --delete --exclude 'db.sqlite3' -e "ssh -p 22 -o StrictHostKeyChecking=no"
           path: .
           remote_path: /home/jxfkouen/mwalimu_ease
@@ -27,11 +30,13 @@ jobs:
           remote_user: jxfkouen
           remote_key: ${{ secrets.CPANEL_SSH_KEY }}
           remote_port: 22
+
       - name: Restart Phusion Passenger App
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: mwalimuease.com
           user: jxfkouen
           key: ${{ secrets.CPANEL_SSH_KEY }}
-          port: 22          # Switched to standard port 22
+          port: 22
+          # Signals Phusion Passenger to gracefully flush memory and reload your updated Django code
           script: touch /home/jxfkouen/mwalimu_ease/tmp/restart.txt
