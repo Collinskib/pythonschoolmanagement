@@ -1,0 +1,33 @@
+name: Deploy Mwalimu Ease to cPanel
+
+on:
+  push:
+    branches:
+      - main  # Triggers the deployment whenever you push to main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Sync Files to cPanel via rsync
+        uses: Burnett01/rsync-deployments@v7.0.1
+        with:
+          switches: -avzr --delete
+          path: .
+          remote_path: /home/jxfkouen/mwalimu_ease
+          remote_host: mwalimuease.com
+          remote_user: jxfkouen
+          remote_key: ${{ secrets.CPANEL_SSH_KEY }}
+          remote_port: 2222  # Standard cPanel SSH port (verify if KWE uses a custom one)
+
+      - name: Restart Phusion Passenger App
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: mwalimuease.com
+          user: jxfkouen
+          key: ${{ secrets.CPANEL_SSH_KEY }}
+          port: 2222
+          script: touch /home/jxfkouen/mwalimu_ease/tmp/restart.txt

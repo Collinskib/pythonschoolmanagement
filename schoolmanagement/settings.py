@@ -22,7 +22,7 @@ SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-mk(&r&+_*-$pf^
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
 # In production on shared hosting, allow your domain name and local routes
-ALLOWED_HOSTS = ['.local', 'localhost', '127.0.0.1', '10.11.179.25', '10.36.181.25']
+ALLOWED_HOSTS = ['.local', 'localhost', '127.0.0.1', 'www.mwalimuease.com','mwalimuease.com', '10.11.179.25', '10.36.181.25']
 
 # If you want to temporarily use the wildcard for quick phone testing:
 # ALLOWED_HOSTS = ['*']
