@@ -31,6 +31,18 @@ ALLOWED_HOSTS = ['.local', 'localhost', '127.0.0.1', 'www.mwalimuease.com','mwal
 CSRF_TRUSTED_ORIGINS = ['https://mwalimuease.com', 'https://www.mwalimuease.com']
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
+# Cookie Security (Production Only)
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000 # 1 year
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+
+# Allauth production protocol
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
