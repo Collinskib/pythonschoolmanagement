@@ -16,18 +16,17 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Sync Files to cPanel via rsync
+     - name: Sync Files to cPanel via rsync
         uses: Burnett01/rsync-deployments@v8
         with:
-          # Bypasses the confirmation wall and uses standard port 22
-          switches: -avzr --delete --exclude 'db.sqlite3'
+          # This protects your database and explicitly tells SSH to ignore strict host keys
+          switches: -avzr --delete --exclude 'db.sqlite3' -e "ssh -p 22 -o StrictHostKeyChecking=no"
           path: .
           remote_path: /home/jxfkouen/mwalimu_ease
           remote_host: mwalimuease.com
           remote_user: jxfkouen
           remote_key: ${{ secrets.CPANEL_SSH_KEY }}
-          remote_port: 22   # Switched to standard port 22
-
+          remote_port: 22
       - name: Restart Phusion Passenger App
         uses: appleboy/ssh-action@v1.0.3
         with:
