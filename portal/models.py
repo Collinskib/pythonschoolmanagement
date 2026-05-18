@@ -134,9 +134,15 @@ class TeacherProfile(SchoolOwnedModel):
     signature = models.ImageField(upload_to='signatures/', null=True, blank=True)
 
     def save(self, *args, **kwargs):
+        self.first_name = self.first_name.strip()
+        self.last_name = self.last_name.strip()
+        
         if not self.user_id or not self.user.username:
             # 1. Create a clean username: firstname.lastname@schoolcode
-            clean_name = f"{self.first_name.lower()}.{self.last_name.lower()}"
+            # Use replace(' ', '') just in case there are internal spaces, though strip() handles ends
+            clean_f = self.first_name.lower().replace(' ', '')
+            clean_l = self.last_name.lower().replace(' ', '')
+            clean_name = f"{clean_f}.{clean_l}"
             base_username = f"{clean_name}@{self.school.code.lower()}"
             
             # 2. Handle collisions (if two teachers have the same name)

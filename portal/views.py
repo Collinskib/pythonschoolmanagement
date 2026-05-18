@@ -1393,11 +1393,16 @@ def add_teacher(request):
     default_password = f"{school.name.replace(' ', '')}2026"
 
     if request.method == 'POST':
-        f_name = request.POST.get('first_name')
-        l_name = request.POST.get('last_name')
+        f_name = request.POST.get('first_name', '').strip()
+        l_name = request.POST.get('last_name', '').strip()
         role = request.POST.get('role', User.Role.TEACHER)
-        
+
+        if not f_name or not l_name:
+            messages.error(request, "First name and Last name are required.")
+            return redirect('portal:add_teacher')
+
         # 1. Create the base User
+
         username = f"{f_name.lower()}.{l_name.lower()}@{school.code.lower()}"
         
         # 2. Check for username collisions
@@ -1449,8 +1454,8 @@ def edit_teacher(request, pk):
     user = teacher.user
 
     if request.method == 'POST':
-        teacher.first_name = request.POST.get('first_name')
-        teacher.last_name = request.POST.get('last_name')
+        teacher.first_name = request.POST.get('first_name', '').strip()
+        teacher.last_name = request.POST.get('last_name', '').strip()
         
         user.first_name = teacher.first_name
         user.last_name = teacher.last_name
