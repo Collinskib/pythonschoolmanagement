@@ -185,26 +185,21 @@
             </div>
         </div>
 
-        <!-- Subject Search -->
-        <div class="app-card p-5 md:p-6 mb-8 shadow-xl relative">
-            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 ml-1">Subject Search</label>
-            <div class="relative">
-                <input type="hidden" name="subject" id="subjectSelect" required>
-                <input type="text" id="subjectSearch" placeholder="Search subjects (e.g. Mathematics CBE)..." 
-                       class="app-input w-full px-5 py-4 font-bold outline-none" autocomplete="off">
-                <div id="subjectResults" class="subject-dropdown hidden">
-                    <div id="gradeHint" class="px-6 py-8 text-center text-slate-400 italic text-xs">Please select a grade first to see available subjects.</div>
-                    <div id="noMatchHint" class="px-6 py-8 text-center text-slate-400 italic text-xs hidden">No matching subjects found for this level.</div>
+        <!-- Subject Selection -->
+        <div class="app-card p-5 md:p-6 mb-8 shadow-xl">
+            <div class="space-y-1">
+                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Subject</label>
+                <select name="subject" id="subjectSelect" required class="app-input w-full px-5 py-4 font-bold outline-none">
+                    <option value="">-- Select Subject --</option>
                     {% for subject in subjects %}
-                    <div class="subject-option px-6 py-4 flex justify-between items-center border-b border-slate-100 last:border-0" 
-                         data-id="{{ subject.id }}" 
-                         data-text="{{ subject.name }} ({{ subject.system }})"
-                         data-cats='[{% for cat in subject.grade_categories.all %}"{{ cat.code }}"{% if not forloop.last %},{% endif %}{% endfor %}]'>
-                        <span class="font-black text-slate-800">{{ subject.name }}</span>
-                        <span class="text-[10px] font-black uppercase tracking-widest px-3 py-1 bg-slate-50 rounded-full border border-slate-100">{{ subject.system }}</span>
-                    </div>
+                    <option value="{{ subject.id }}" 
+                            data-text="{{ subject.name }} ({{ subject.system }})"
+                            data-cats='[{% for cat in subject.grade_categories.all %}"{{ cat.code }}"{% if not forloop.last %},{% endif %}{% endfor %}]'>
+                        {{ subject.name }} ({{ subject.system }})
+                    </option>
                     {% endfor %}
-                </div>
+                </select>
+                <p id="gradeHint" class="text-[10px] text-indigo-500 font-bold italic mt-2 ml-1">Please select a grade first to see available subjects.</p>
             </div>
         </div>
 
@@ -284,11 +279,16 @@
     const gradeSelect = document.getElementById('gradeSelect');
     const streamSelect = document.getElementById('streamSelect');
     const assessmentSelect = document.getElementById('assessmentSelect');
-    const subjectSearch = document.getElementById('subjectSearch');
-    const subjectResults = document.getElementById('subjectResults');
     const subjectSelect = document.getElementById('subjectSelect');
     const studentBody = document.getElementById('studentBody');
     const studentSearch = document.getElementById('studentSearch');
+
+    // Store all subjects once
+    const allSubjectOptions = Array.from(subjectSelect.options).slice(1).map(opt => ({
+        id: opt.value,
+        text: opt.dataset.text,
+        cats: JSON.parse(opt.dataset.cats || "[]")
+    }));
 
     const gradeStreams = {
         {% for grade in grades %}
@@ -302,6 +302,29 @@
 
     const gradeCatMap = {{ grade_cat_map|safe }};
 
+    function filterSubjects() {
+        const selectedGradeId = gradeSelect.value;
+        const selectedCat = gradeCatMap[selectedGradeId] || "";
+        
+        // Clear and rebuild options
+        subjectSelect.innerHTML = '<option value="">-- Select Subject --</option>';
+        
+        if (selectedGradeId) {
+            document.getElementById('gradeHint').classList.add('hidden');
+            allSubjectOptions.forEach(opt => {
+                const matchesCat = !selectedCat || opt.cats.includes(selectedCat);
+                if (matchesCat) {
+                    const newOpt = document.createElement('option');
+                    newOpt.value = opt.id;
+                    newOpt.textContent = opt.text;
+                    subjectSelect.appendChild(newOpt);
+                }
+            });
+        } else {
+            document.getElementById('gradeHint').classList.remove('hidden');
+        }
+    }
+
     gradeSelect.addEventListener('change', function() {
         const streams = gradeStreams[this.value] || [];
         streamSelect.innerHTML = '<option value="">-- Select Stream --</option>';
@@ -311,58 +334,16 @@
             opt.textContent = s.name;
             streamSelect.appendChild(opt);
         });
-        subjectSelect.value = '';
-        subjectSearch.value = '';
+        filterSubjects();
         loadStudents();
     });
 
     streamSelect.addEventListener('change', loadStudents);
     assessmentSelect.addEventListener('change', loadStudents);
+    subjectSelect.addEventListener('change', loadStudents);
 
-    subjectSearch.addEventListener('focus', () => {
-        filterSubjects();
-        subjectResults.classList.remove('hidden');
-    });
-    document.addEventListener('click', (e) => {
-        if (!subjectSearch.contains(e.target) && !subjectResults.contains(e.target)) {
-            subjectResults.classList.add('hidden');
-        }
-    });
-
-    function filterSubjects() {
-        const term = subjectSearch.value.toLowerCase();
-        const selectedGradeId = gradeSelect.value;
-        const selectedCat = gradeCatMap[selectedGradeId] || "";
-        const options = subjectResults.querySelectorAll('.subject-option');
-        let visibleCount = 0;
-        document.getElementById('gradeHint').classList.toggle('hidden', !!selectedGradeId);
-        options.forEach(opt => {
-            if (!selectedGradeId) {
-                opt.classList.add('hidden');
-                return;
-            }
-            const text = opt.dataset.text.toLowerCase();
-            const cats = JSON.parse(opt.dataset.cats || "[]");
-            const matchesSearch = text.includes(term);
-            const matchesCat = !selectedCat || cats.includes(selectedCat);
-            const isVisible = matchesSearch && matchesCat;
-            opt.classList.toggle('hidden', !isVisible);
-            if (isVisible) visibleCount++;
-        });
-        document.getElementById('noMatchHint').classList.toggle('hidden', !selectedGradeId || visibleCount > 0);
-    }
-
-    subjectSearch.addEventListener('input', filterSubjects);
-
-    subjectResults.addEventListener('click', (e) => {
-        const opt = e.target.closest('.subject-option');
-        if (opt) {
-            subjectSelect.value = opt.dataset.id;
-            subjectSearch.value = opt.dataset.text;
-            subjectResults.classList.add('hidden');
-            loadStudents();
-        }
-    });
+    // Initial filter
+    filterSubjects();
 
     function loadStudents() {
         const streamId = streamSelect.value;
