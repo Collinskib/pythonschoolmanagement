@@ -301,6 +301,18 @@
     };
 
     const gradeCatMap = {{ grade_cat_map|safe }};
+    const PERSIST_KEY = 'marks_entry_filters_{{ request.user.id }}';
+
+    function saveFilters() {
+        const filters = {
+            grade: gradeSelect.value,
+            stream: streamSelect.value,
+            assessment: assessmentSelect.value,
+            subject: subjectSelect.value,
+            max_score: document.querySelector('input[name="max_score"]').value
+        };
+        localStorage.setItem(PERSIST_KEY, JSON.stringify(filters));
+    }
 
     function filterSubjects() {
         const selectedGradeId = gradeSelect.value;
@@ -325,8 +337,8 @@
         }
     }
 
-    gradeSelect.addEventListener('change', function() {
-        const streams = gradeStreams[this.value] || [];
+    function updateStreams() {
+        const streams = gradeStreams[gradeSelect.value] || [];
         streamSelect.innerHTML = '<option value="">-- Select Stream --</option>';
         streams.forEach(s => {
             const opt = document.createElement('option');
@@ -334,16 +346,41 @@
             opt.textContent = s.name;
             streamSelect.appendChild(opt);
         });
+    }
+
+    gradeSelect.addEventListener('change', function() {
+        updateStreams();
         filterSubjects();
+        saveFilters();
         loadStudents();
     });
 
-    streamSelect.addEventListener('change', loadStudents);
-    assessmentSelect.addEventListener('change', loadStudents);
-    subjectSelect.addEventListener('change', loadStudents);
+    streamSelect.addEventListener('change', () => { saveFilters(); loadStudents(); });
+    assessmentSelect.addEventListener('change', () => { saveFilters(); loadStudents(); });
+    subjectSelect.addEventListener('change', () => { saveFilters(); loadStudents(); });
+    document.querySelector('input[name="max_score"]').addEventListener('input', saveFilters);
 
-    // Initial filter
-    filterSubjects();
+    // Initial filter & Restoration
+    function init() {
+        const data = localStorage.getItem(PERSIST_KEY);
+        if (data) {
+            const f = JSON.parse(data);
+            if (f.grade) {
+                gradeSelect.value = f.grade;
+                updateStreams();
+                filterSubjects();
+                if (f.stream) streamSelect.value = f.stream;
+                if (f.assessment) assessmentSelect.value = f.assessment;
+                if (f.subject) subjectSelect.value = f.subject;
+                if (f.max_score) document.querySelector('input[name="max_score"]').value = f.max_score;
+            }
+        } else {
+            filterSubjects();
+        }
+        loadStudents();
+    }
+
+    init();
 
     function loadStudents() {
         const streamId = streamSelect.value;
