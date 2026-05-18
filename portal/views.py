@@ -1419,7 +1419,8 @@ def add_teacher(request):
             'password': default_password,
             'name': f"{f_name} {l_name}",
             'role': new_user.get_role_display(),
-            'school_name': school.name
+            'school_name': school.name,
+            'school_code': school.code
         })
 
     return render(request, 'portal/teachers/add_teacher.html', {
