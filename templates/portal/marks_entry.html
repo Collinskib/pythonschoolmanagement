@@ -368,7 +368,16 @@
         const streamId = streamSelect.value;
         const assessmentId = assessmentSelect.value;
         const subjectId = subjectSelect.value;
-        if (!streamId || !assessmentId || !subjectId) return;
+        
+        if (!streamId || !assessmentId || !subjectId) {
+            let missing = [];
+            if (!streamId) missing.push("stream");
+            if (!assessmentId) missing.push("assessment");
+            if (!subjectId) missing.push("subject");
+            studentBody.innerHTML = `<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic font-bold">Please select ${missing.join(", ")} to load students.</td></tr>`;
+            return;
+        }
+
         studentBody.innerHTML = '<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic">Loading students...</td></tr>';
         fetch(`{% url "portal:get_students_for_marks" %}?stream_id=${streamId}&assessment_id=${assessmentId}&subject_id=${subjectId}`)
             .then(res => res.json())

@@ -32,16 +32,26 @@ CSRF_TRUSTED_ORIGINS = ['https://mwalimuease.com', 'https://www.mwalimuease.com'
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Cookie Security (Production Only)
+# Security configurations
+# Cookie & Authentication Security Configuration
 if not DEBUG:
+    # Production settings (Live Server)
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = 31536000 # 1 year
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
-
-# Allauth production protocol
-ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    
+    # Force Allauth to use HTTPS only on the live production server
+    ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
+else:
+    # Local development settings (Your ThinkPad)
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+    
+    # Allow local HTTP traffic for testing
+    OAUTHLIB_INSECURE_TRANSPORT = 1
+    ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'http'  # ← Force plain HTTP locally
 
 INSTALLED_APPS = [
     'django.contrib.admin',

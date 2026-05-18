@@ -237,6 +237,7 @@ class Attendance(SchoolOwnedModel):
 # ----------------------------------------------------------------------
 class SchoolBranding(models.Model):
     school = models.OneToOneField(School, on_delete=models.CASCADE, related_name='branding')
+    report_card_name = models.CharField(max_length=255, blank=True, null=True, help_text="Custom school name for report cards (e.g. ALL CAPS)")
     logo = models.ImageField(upload_to='logos/', null=True, blank=True)
     head_signature = models.ImageField(upload_to='signatures/heads/', null=True, blank=True)
     school_stamp = models.ImageField(upload_to='stamps/', null=True, blank=True)

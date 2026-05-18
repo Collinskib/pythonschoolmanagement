@@ -1,3 +1,4 @@
+import os
 import random
 import string
 from decimal import Decimal
@@ -6,6 +7,7 @@ from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.db.models import Q, Avg, Sum, Count
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib import messages
+from django.utils import timezone
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse_lazy, reverse
@@ -928,14 +930,17 @@ def admin_profile(request):
     if request.user.role != User.Role.ADMIN:
         return redirect('portal:dashboard')
     
+    school = request.user.school
     context = {
-        'school': request.user.school,
+        'school': school,
         'user': request.user
     }
 
     if request.method == 'POST':
         new_username = request.POST.get('username')
         new_password = request.POST.get('password')
+        school_name = request.POST.get('school_name')
+        school_address = request.POST.get('school_address')
         
         if new_username:
             request.user.username = new_username
@@ -946,8 +951,14 @@ def admin_profile(request):
             update_session_auth_hash(request, request.user)
         else:
             request.user.save()
+
+        if school_name:
+            school.name = school_name
+        if school_address:
+            school.address = school_address
+        school.save()
             
-        messages.success(request, "Login details updated successfully!")
+        messages.success(request, "Settings updated successfully!")
         
         # Pass the plain password to context just for this once to allow PDF download/copy
         context['new_password'] = new_password
@@ -2191,7 +2202,7 @@ def marks_entry(request):
                 grade.save()
 
     assessments = Assessment.objects.filter(school=school)
-    subjects = Subject.objects.filter(school=school, grade_categories__isnull=False).distinct().prefetch_related('grade_categories')
+    subjects = Subject.objects.filter(school=school).prefetch_related('grade_categories')
 
     # Security: Teachers only see their assigned subjects and grades
     if request.user.role == User.Role.TEACHER:
@@ -2309,6 +2320,10 @@ def branding_setup(request):
     branding, created = SchoolBranding.objects.get_or_create(school=school)
 
     if request.method == 'POST':
+        report_card_name = request.POST.get('report_card_name')
+        if report_card_name is not None:
+            branding.report_card_name = report_card_name
+            
         if 'logo' in request.FILES: branding.logo = request.FILES['logo']
         if 'head_signature' in request.FILES: branding.head_signature = request.FILES['head_signature']
         if 'school_stamp' in request.FILES: branding.school_stamp = request.FILES['school_stamp']
@@ -2711,46 +2726,70 @@ def download_report_pdf(request):
     c = canvas.Canvas(response, pagesize=letter)
     width, height = letter
 
+    # Custom Colors
+    INDIGO = colors.HexColor('#4f46e5')
+    SKY = colors.HexColor('#0ea5e9')
+    SLATE_900 = colors.HexColor('#0f172a')
+    SLATE_500 = colors.HexColor('#64748b')
+
     for student in students:
         # Drawing Header
         y = height - 0.5 * inch
         if branding and branding.logo:
-            try: c.drawImage(branding.logo.path, 1 * inch, y - 0.6 * inch, width=0.8 * inch, preserveAspectRatio=True, mask='auto')
+            try: c.drawImage(branding.logo.path, 0.75 * inch, y - 0.7 * inch, width=0.9 * inch, preserveAspectRatio=True, mask='auto')
             except: pass
 
-        c.setFont("Helvetica-Bold", 18)
-        c.drawCentredString(width/2, y, school.name.upper())
+        display_name = (branding.report_card_name or school.name).upper() if branding else school.name.upper()
+        c.setFont("Helvetica-Bold", 20)
+        c.setFillColor(INDIGO)
+        c.drawCentredString(width/2, y, display_name)
         y -= 0.25 * inch
         c.setFont("Helvetica", 10)
+        c.setFillColor(SLATE_500)
         c.drawCentredString(width/2, y, school.address or "Official Student Progress Report")
         y -= 0.3 * inch
 
+        c.setStrokeColor(SKY)
+        c.setLineWidth(2)
+        c.line(0.75 * inch, y, width - 0.75 * inch, y)
+        y -= 0.3 * inch
+
         c.setFont("Helvetica-Bold", 14)
+        c.setFillColor(SLATE_900)
         title_text = f"REPORT FORM: {assessment_names.upper()}"
         if len(title_text) > 60: title_text = title_text[:57] + "..."
         c.drawCentredString(width/2, y, title_text)
         y -= 0.4 * inch
 
         # Student Info Box
-        c.rect(0.75 * inch, y - 0.8 * inch, width - 1.5 * inch, 0.8 * inch)
+        c.setStrokeColor(INDIGO)
+        c.setLineWidth(1)
+        c.setFillColor(colors.HexColor('#f8fafc'))
+        c.rect(0.75 * inch, y - 0.8 * inch, width - 1.5 * inch, 0.8 * inch, fill=1)
+        
+        c.setFillColor(SLATE_900)
         c.setFont("Helvetica-Bold", 10)
-        c.drawString(1 * inch, y - 0.25 * inch, f"NAME: {student.first_name} {student.last_name}")
+        c.drawString(1 * inch, y - 0.25 * inch, f"NAME: {student.first_name} {student.last_name}".upper())
         c.drawString(4.5 * inch, y - 0.25 * inch, f"ADM NO: {student.admission_number}")
-        c.drawString(1 * inch, y - 0.5 * inch, f"GRADE: {student.grade.name}")
-        c.drawString(3 * inch, y - 0.5 * inch, f"STREAM: {student.stream.name}")
-        c.drawString(5 * inch, y - 0.5 * inch, f"YEAR: 2026")
+        c.drawString(1 * inch, y - 0.5 * inch, f"GRADE: {student.grade.name}".upper())
+        c.drawString(3.5 * inch, y - 0.5 * inch, f"STREAM: {student.stream.name}".upper())
+        c.drawString(5.5 * inch, y - 0.5 * inch, f"YEAR: {timezone.now().year}")
         y -= 1.2 * inch
 
         # Marks Table Header
         headers = ["SUBJECT", "SCORE", "GRADE", "COMMENT", "TEACHER"]
         cols = [0.75, 2.5, 3.5, 4.5, 6.5] # In inches
+        
+        c.setFillColor(INDIGO)
+        c.rect(0.75 * inch, y - 0.05 * inch, width - 1.5 * inch, 0.25 * inch, fill=1, stroke=0)
+        
         c.setFont("Helvetica-Bold", 10)
+        c.setFillColor(colors.white)
         for i, header in enumerate(headers):
             c.drawString(cols[i] * inch, y, header)
 
-        y -= 0.1 * inch
-        c.line(0.75 * inch, y, width - 0.75 * inch, y)
-        y -= 0.2 * inch
+        y -= 0.3 * inch
+        c.setFillColor(SLATE_900)
 
         # Marks Rows
         subjects = Subject.objects.filter(school=school)
@@ -2863,6 +2902,12 @@ def download_report_pdf(request):
 def preview_report_pdf(request):
     school = request.user.school
     branding = SchoolBranding.objects.filter(school=school).first()
+    
+    # Custom Colors
+    INDIGO = colors.HexColor('#4f46e5')
+    SKY = colors.HexColor('#0ea5e9')
+    SLATE_900 = colors.HexColor('#0f172a')
+    SLATE_500 = colors.HexColor('#64748b')
 
     response = HttpResponse(content_type='application/pdf')
     response['Content-Disposition'] = 'inline; filename="Report_Preview.pdf"'
@@ -2876,22 +2921,36 @@ def preview_report_pdf(request):
     if branding and branding.logo:
         try:
             if os.path.exists(branding.logo.path):
-                c.drawImage(branding.logo.path, 1 * inch, y - 0.6 * inch, width=0.8 * inch, preserveAspectRatio=True, mask='auto')
+                c.drawImage(branding.logo.path, 0.75 * inch, y - 0.7 * inch, width=0.9 * inch, preserveAspectRatio=True, mask='auto')
         except Exception: pass
 
-    c.setFont("Helvetica-Bold", 18)
-    c.drawCentredString(width/2, y, school.name.upper())
+    display_name = (branding.report_card_name or school.name).upper() if branding else school.name.upper()
+    c.setFont("Helvetica-Bold", 20)
+    c.setFillColor(INDIGO)
+    c.drawCentredString(width/2, y, display_name)
     y -= 0.25 * inch
     c.setFont("Helvetica", 10)
+    c.setFillColor(SLATE_500)
     c.drawCentredString(width/2, y, school.address or "Official Student Progress Report")
     y -= 0.3 * inch
 
+    c.setStrokeColor(SKY)
+    c.setLineWidth(2)
+    c.line(0.75 * inch, y, width - 0.75 * inch, y)
+    y -= 0.3 * inch
+
     c.setFont("Helvetica-Bold", 14)
+    c.setFillColor(SLATE_900)
     c.drawCentredString(width/2, y, "SAMPLE REPORT FORM")
     y -= 0.4 * inch
 
     # Student Info Box (Dummy Data)
-    c.rect(0.75 * inch, y - 0.8 * inch, width - 1.5 * inch, 0.8 * inch)
+    c.setStrokeColor(INDIGO)
+    c.setLineWidth(1)
+    c.setFillColor(colors.HexColor('#f8fafc'))
+    c.rect(0.75 * inch, y - 0.8 * inch, width - 1.5 * inch, 0.8 * inch, fill=1)
+    
+    c.setFillColor(SLATE_900)
     c.setFont("Helvetica-Bold", 10)
     c.drawString(1 * inch, y - 0.25 * inch, "NAME: JOHN DOE (SAMPLE)")
     c.drawString(4.5 * inch, y - 0.25 * inch, "ADM NO: 1234")
@@ -2903,12 +2962,16 @@ def preview_report_pdf(request):
     # Marks Table Header
     headers = ["SUBJECT", "SCORE", "GRADE", "COMMENT", "TEACHER"]
     cols = [0.75, 2.5, 3.5, 4.5, 6.5]
+    
+    c.setFillColor(INDIGO)
+    c.rect(0.75 * inch, y - 0.05 * inch, width - 1.5 * inch, 0.25 * inch, fill=1, stroke=0)
+    
     c.setFont("Helvetica-Bold", 10)
+    c.setFillColor(colors.white)
     for i, header in enumerate(headers):
         c.drawString(cols[i] * inch, y, header)
 
     y -= 0.1 * inch
-    c.line(0.75 * inch, y, width - 0.75 * inch, y)
     y -= 0.2 * inch
 
     # Sample Data
