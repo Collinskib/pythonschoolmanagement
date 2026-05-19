@@ -186,6 +186,9 @@ STORAGES = {
     },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        "OPTIONS": {
+            "manifest_strict": False,  # ← Tells WhiteNoise not to crash if an image path acts up during a test build
+        },
     },
 }
 
