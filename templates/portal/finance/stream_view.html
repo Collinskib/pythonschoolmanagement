@@ -1,0 +1,163 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Stream Finance View | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    .finance-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+    }
+    .finance-input {
+        @apply w-full px-5 py-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-slate-900 placeholder-slate-400 font-medium;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    {% include 'portal/partials/sidebar.html' with active='finance' %}
+
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <!-- Header -->
+        <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
+            <div class="flex items-center">
+                <a href="{% url 'portal:finance_dashboard' %}" class="mr-4 text-slate-500 hover:text-indigo-600 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                    </svg>
+                </a>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">Stream Fee Records</h1>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            <!-- Filter Section -->
+            <div class="finance-card p-6 mb-8 bg-white">
+                <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Grade</label>
+                        <select id="gradeSelect" class="finance-input">
+                            <option value="">-- Select Grade --</option>
+                            {% for grade in grades %}
+                            <option value="{{ grade.id }}" {% if selected_stream.grade_id == grade.id %}selected{% endif %}>{{ grade.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Stream</label>
+                        <select name="stream" id="streamSelect" required class="finance-input">
+                            <option value="">-- Select Stream --</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="py-3 px-8 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black transition-all shadow-lg shadow-indigo-200">
+                        View Records
+                    </button>
+                </form>
+            </div>
+
+            {% if selected_stream %}
+            <div class="mb-6 flex justify-between items-center px-2">
+                <h2 class="text-xl font-black text-slate-800">
+                    Showing Students for <span class="text-indigo-600">{{ selected_stream.grade.name }} - {{ selected_stream.name }}</span>
+                </h2>
+                <div class="flex items-center gap-4">
+                    <a href="{% url 'portal:download_stream_finance_xlsx' selected_stream.id %}" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-[10px] uppercase tracking-widest transition-all shadow-lg shadow-emerald-200 flex items-center">
+                        <span class="mr-2 text-base">📊</span> Download Excel
+                    </a>
+                    <div class="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                        {{ students_data|length }} Students Found
+                    </div>
+                </div>
+            </div>
+
+            <div class="finance-card bg-white overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-100">
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Student</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 text-right">Total Due</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 text-right">Total Paid</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 text-right">Balance</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                        {% for item in students_data %}
+                        <tr class="hover:bg-slate-50 transition-colors group">
+                            <td class="px-6 py-4">
+                                <p class="font-black text-slate-900">{{ item.student.first_name }} {{ item.student.last_name }}</p>
+                                <p class="text-[10px] text-slate-500">{{ item.student.admission_number }}</p>
+                            </td>
+                            <td class="px-6 py-4 text-right font-bold text-slate-600">KSH {{ item.total_due|floatformat:2 }}</td>
+                            <td class="px-6 py-4 text-right font-bold text-emerald-600">KSH {{ item.total_paid|floatformat:2 }}</td>
+                            <td class="px-6 py-4 text-right font-black {% if item.balance > 0 %}text-rose-600{% else %}text-indigo-600{% endif %}">
+                                KSH {{ item.balance|floatformat:2 }}
+                            </td>
+                            <td class="px-6 py-4 text-center">
+                                <a href="{% url 'portal:student_finance_detail' item.student.id %}" class="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all">
+                                    Update Fees
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">No students found in this stream</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="flex flex-col items-center justify-center py-20 bg-white rounded-[2rem] border border-dashed border-slate-300">
+                <span class="text-6xl mb-4">🏫</span>
+                <p class="text-slate-500 font-black uppercase tracking-widest text-xs">Please select a stream above to view records</p>
+            </div>
+            {% endif %}
+        </main>
+    </div>
+</div>
+
+<script>
+    const gradeStreams = {
+        {% for grade in grades %}
+        "{{ grade.id }}": [
+            {% for stream in grade.streams.all %}
+            {id: "{{ stream.id }}", name: "{{ stream.name }}"},
+            {% endfor %}
+        ],
+        {% endfor %}
+    };
+
+    const gradeSelect = document.getElementById('gradeSelect');
+    const streamSelect = document.getElementById('streamSelect');
+    const currentStreamId = "{{ selected_stream.id|default:'' }}";
+
+    function updateStreams() {
+        const gradeId = gradeSelect.value;
+        const streams = gradeStreams[gradeId] || [];
+        streamSelect.innerHTML = '<option value="">-- Select Stream --</option>';
+        streams.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.name;
+            if (s.id.toString() === currentStreamId) opt.selected = true;
+            streamSelect.appendChild(opt);
+        });
+    }
+
+    gradeSelect.addEventListener('change', updateStreams);
+    if (gradeSelect.value) updateStreams();
+</script>
+{% endblock %}

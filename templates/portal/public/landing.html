@@ -1,0 +1,285 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+{% load socialaccount %}
+
+{% block title %}Mwalimu Ease | Modern School Management for Kenya{% endblock %}
+
+{% block meta_description %}Stop struggling with manual paperwork. Mwalimu Ease automates your CBA grading, fee tracking, and library management. Built for the modern Kenyan school ecosystem.{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Override base.html dark styles for a clean light look */
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    
+    .hero-gradient {
+        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent),
+                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
+    }
+
+    .feature-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    }
+
+    .feature-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        border-color: #6366f1;
+    }
+
+    .screenshot-wrapper {
+        position: relative;
+        border-radius: 1rem;
+        overflow: hidden;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.15);
+        border: 4px md:border-8 solid #1e293b;
+    }
+
+    .text-gradient {
+        background: linear-gradient(to right, #4f46e5, #0ea5e9);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    @keyframes float {
+        0% { transform: translateY(0px); }
+        50% { transform: translateY(-10px); }
+        100% { transform: translateY(0px); }
+    }
+    .animate-float {
+        animation: float 4s ease-in-out infinite;
+    }
+
+    @media (max-width: 640px) {
+        .screenshot-wrapper {
+            border-width: 4px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+
+<div class="relative overflow-hidden hero-gradient pt-20 sm:pt-24">
+    <!-- Hero Section -->
+    <section class="max-w-7xl mx-auto px-6 pt-12 pb-16 md:pt-24 md:pb-32">
+        <div class="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+            <div class="space-y-6 sm:space-y-8 text-center lg:text-left">
+                <div class="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100">
+                    <span class="flex h-2 w-2 rounded-full bg-indigo-600"></span>
+                    <span class="text-[10px] sm:text-xs font-bold text-indigo-600 uppercase tracking-wider">Trusted by 50+ Schools in Kenya</span>
+                </div>
+                
+                <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-slate-900 leading-[1.1]">
+                    Manage Your School with <span class="text-gradient">Mwalimu Ease.</span>
+                </h1>
+                
+                <p class="text-lg sm:text-xl text-slate-600 leading-relaxed max-w-xl mx-auto lg:mx-0">
+                    Ditch the paperwork and stay sharp. Mwalimu Ease automates your grading, tracks every coin, and manages your library—all in one beautiful, stress-free platform.
+                </p>
+                
+                <div class="flex flex-col sm:flex-row gap-4 pt-4 justify-center lg:justify-start">
+                    <a href="{% url 'portal:login' %}?mode=register" class="px-8 py-4 bg-indigo-600 text-white rounded-2xl font-bold text-lg shadow-lg shadow-indigo-200 hover:bg-indigo-700 hover:shadow-xl transition-all text-center">
+                        Get Started
+                    </a>
+                    <a href="#features" class="px-8 py-4 bg-white text-slate-900 border border-slate-200 rounded-2xl font-bold text-lg hover:bg-slate-50 transition-all text-center">
+                        View Features
+                    </a>
+                </div>
+
+                <div class="flex items-center justify-center lg:justify-start space-x-4 pt-8 border-t border-slate-100">
+                    <div class="flex -space-x-3">
+                        <div class="w-10 h-10 rounded-full border-2 border-white bg-slate-200"></div>
+                        <div class="w-10 h-10 rounded-full border-2 border-white bg-slate-300"></div>
+                        <div class="w-10 h-10 rounded-full border-2 border-white bg-slate-400"></div>
+                    </div>
+                    <p class="text-sm font-medium text-slate-500">
+                        <span class="font-bold text-slate-900">2,000+</span> teachers staying focused with Mwalimu Ease.
+                    </p>
+                </div>
+            </div>
+            
+            <div class="relative mt-8 lg:mt-0">
+                <div class="screenshot-wrapper animate-float max-w-2xl mx-auto lg:max-w-none">
+                    <img src="{% static 'screenshot/dashboard.png' %}" alt="Mwalimu Ease Dashboard" class="w-full">
+                </div>
+                <div class="absolute -top-6 -right-6 w-24 h-24 bg-yellow-400/20 rounded-full blur-2xl hidden sm:block"></div>
+                <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-indigo-400/20 rounded-full blur-3xl hidden sm:block"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Why Us Section -->
+    <section class="bg-white py-16 sm:py-24 border-y border-slate-100">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            <h2 class="text-3xl md:text-4xl font-black text-slate-900 mb-12 sm:mb-16">Why Choose Mwalimu Ease?</h2>
+            
+            <div class="grid sm:grid-cols-2 md:grid-cols-3 gap-8 sm:gap-12">
+                <div class="space-y-4">
+                    <div class="w-16 h-16 bg-rose-50 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                        <span class="text-3xl">⏰</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900">Automated Grading</h3>
+                    <p class="text-slate-600 leading-relaxed">Preparation of report cards shouldn't be a headache. With our automated system, it takes minutes, not weeks.</p>
+                </div>
+                
+                <div class="grid space-y-4">
+                    <div class="w-16 h-16 bg-emerald-50 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                        <span class="text-3xl">💰</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900">Financial Transparency</h3>
+                    <p class="text-slate-600 leading-relaxed">Move away from manual fee books. We integrate with local payment channels to ensure every shilling is accounted for.</p>
+                </div>
+                
+                <div class="grid space-y-4 sm:col-span-2 md:col-span-1">
+                    <div class="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center mx-auto mb-6">
+                        <span class="text-3xl">📁</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900">Centralized Records</h3>
+                    <p class="text-slate-600 leading-relaxed">Lost student files are a thing of the past. Access academic and financial information securely from any device.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" class="py-16 sm:py-24 bg-slate-50/50">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center mb-16 sm:mb-20">
+                <h2 class="text-3xl sm:text-4xl font-black text-slate-900 mb-4">Everything You Need</h2>
+                <p class="text-lg text-slate-600 max-w-2xl mx-auto">We have built powerful tools designed to make your professional teaching life easier.</p>
+            </div>
+
+            <div class="space-y-24 sm:space-y-32">
+                <!-- Academic -->
+                <div class="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+                    <div class="order-1">
+                        <div class="w-12 h-12 bg-indigo-600 text-white rounded-xl flex items-center justify-center mb-6 shadow-lg shadow-indigo-200 text-2xl">🎓</div>
+                        <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mb-6">Academic Excellence</h3>
+                        <p class="text-lg text-slate-600 mb-8 leading-relaxed">
+                            Generate professional reports, broadsheets, and rankings instantly. Our platform handles both CBE and 8-4-4 grading systems with precision.
+                        </p>
+                        <ul class="space-y-4">
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Bulk mark entry with real-time validation</span>
+                            </li>
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Automatic performance analytics and rankings</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="screenshot-wrapper order-2">
+                        <img src="{% static 'screenshot/marks_entry.png' %}" alt="Marks Entry" class="w-full">
+                    </div>
+                </div>
+
+                <!-- Finance -->
+                <div class="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+                    <div class="order-2 lg:order-1">
+                        <div class="screenshot-wrapper">
+                            <img src="{% static 'screenshot/finances.png' %}" alt="Finance Dashboard" class="w-full">
+                        </div>
+                    </div>
+                    <div class="order-1 lg:order-2">
+                        <div class="w-12 h-12 bg-emerald-600 text-white rounded-xl flex items-center justify-center mb-6 shadow-lg shadow-emerald-200 text-2xl">💵</div>
+                        <h3 class="text-2xl sm:text-3xl font-black text-slate-900 mb-6">Financial Management</h3>
+                        <p class="text-lg text-slate-600 mb-8 leading-relaxed">
+                            Monitor fee collections and arrears in real-time. Automatically assign fees to specific grades and track every payment via multiple channels.
+                        </p>
+                        <ul class="space-y-4">
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Track M-Pesa, Bank, and Cash deposits</span>
+                            </li>
+                            <li class="flex items-start space-x-3">
+                                <span class="flex-shrink-0 w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-sm font-bold">✓</span>
+                                <span class="text-slate-700 font-medium">Instant balance checks and automated arrears lists</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- More Features -->
+    <section class="py-16 sm:py-24 bg-white">
+        <div class="max-w-7xl mx-auto px-6 text-center">
+            <h2 class="text-3xl font-black text-slate-900 mb-12">More Powerful Features</h2>
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="feature-card p-6">
+                    <span class="text-3xl mb-4 block">📚</span>
+                    <h4 class="text-lg font-bold text-slate-900 mb-2">Digital Library</h4>
+                    <p class="text-slate-600 text-sm">Efficiently manage book cataloging and borrowing processes.</p>
+                </div>
+                <div class="feature-card p-6">
+                    <span class="text-3xl mb-4 block">📝</span>
+                    <h4 class="text-lg font-bold text-slate-900 mb-2">Attendance</h4>
+                    <p class="text-slate-600 text-sm">Seamless daily attendance tracking for every class stream.</p>
+                </div>
+                <div class="feature-card p-6">
+                    <span class="text-3xl mb-4 block">🎨</span>
+                    <h4 class="text-lg font-bold text-slate-900 mb-2">School Branding</h4>
+                    <p class="text-slate-600 text-sm">Customizable templates for all official school documents.</p>
+                </div>
+                <div class="feature-card p-6">
+                    <span class="text-3xl mb-4 block">👩‍🏫</span>
+                    <h4 class="text-lg font-bold text-slate-900 mb-2">Staff Portals</h4>
+                    <p class="text-slate-600 text-sm">Individual secure logins for teachers to manage their duties.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="py-16 sm:py-24 bg-indigo-600 relative overflow-hidden">
+        <div class="max-w-4xl mx-auto px-6 text-center relative z-10">
+            <h2 class="text-3xl sm:text-4xl md:text-5xl font-black text-white mb-8">Ready to Transform Your School?</h2>
+            <p class="text-lg sm:text-xl text-indigo-100 mb-12">Join the digital revolution in Kenyan education. Experience the Mwalimu Ease difference today.</p>
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <a href="{% url 'portal:login' %}?mode=register" class="px-10 py-5 bg-white text-indigo-600 rounded-2xl font-black text-xl shadow-xl hover:bg-slate-50 transition-all">
+                    Register School
+                </a>
+                <a href="{% url 'portal:about' %}" class="px-10 py-5 bg-indigo-500 text-white rounded-2xl font-black text-xl border border-indigo-400 hover:bg-indigo-400 transition-all">
+                    Learn More
+                </a>
+            </div>
+            <p class="mt-8 text-indigo-200 text-sm font-medium">Easy setup • Secure data • Dedicated support</p>
+        </div>
+    </section>
+</div>
+
+{% block footer %}
+<footer class="py-12 bg-slate-900 text-slate-400">
+    <div class="max-w-7xl mx-auto px-6 text-center">
+        <div class="flex items-center justify-center space-x-2 mb-8">
+            <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center">
+                <span class="text-xl">🚀</span>
+            </div>
+            <span class="text-2xl font-black text-white tracking-tight">Mwalimu Ease</span>
+        </div>
+        <p class="mb-8 px-4">Empowering Kenyan schools with modern tools for a brighter future.</p>
+        <div class="border-t border-slate-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-6">
+            <p class="text-sm">© 2026 Mwalimu Ease. All rights reserved.</p>
+            <div class="flex flex-wrap justify-center gap-6 text-sm">
+                <a href="{% url 'portal:privacy' %}" class="hover:text-white transition-colors">Privacy</a>
+                <a href="{% url 'portal:terms' %}" class="hover:text-white transition-colors">Terms</a>
+                <a href="{% url 'portal:about' %}" class="hover:text-white transition-colors">Contact</a>
+            </div>
+        </div>
+    </div>
+</footer>
+{% endblock %}
+{% endblock %}

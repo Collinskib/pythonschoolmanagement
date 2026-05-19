@@ -1,0 +1,343 @@
+{# templates/portal/teachers/add_teacher.html #}
+{% extends "portal/base.html" %}
+
+{% block extra_css %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+    /* ===== ANIMATED BLUE MESH GRADIENT BACKGROUND ===== */
+    @keyframes gradientShift {
+        0% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+        100% { background-position: 0% 50%; }
+    }
+    .animated-bg {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: -2;
+        background: linear-gradient(125deg, 
+            #0b3b5e, 
+            #1b4f72, 
+            #2c6e9e, 
+            #1b4f72, 
+            #0b3b5e);
+        background-size: 400% 400%;
+        animation: gradientShift 15s ease infinite;
+    }
+    .grid-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+                          linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+        background-size: 40px 40px;
+        pointer-events: none;
+    }
+    .orb {
+        position: fixed;
+        border-radius: 50%;
+        filter: blur(80px);
+        opacity: 0.2;
+        pointer-events: none;
+        animation: floatOrb 20s ease-in-out infinite;
+    }
+    .orb-1 { width: 400px; height: 400px; background: #38bdf8; top: -100px; left: -100px; }
+    .orb-2 { width: 500px; height: 500px; background: #0284c7; bottom: -150px; right: -100px; animation-delay: -5s; }
+    @keyframes floatOrb {
+        0%, 100% { transform: translate(0, 0) scale(1); }
+        50% { transform: translate(30px, -30px) scale(1.1); }
+    }
+
+    /* ===== LIGHT CARDS ===== */
+    .light-card {
+        background: rgba(255, 255, 255, 0.98);
+        border-radius: 2rem;
+        border: 1px solid rgba(0, 0, 0, 0.05);
+        box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.2);
+        transition: all 0.3s ease;
+    }
+    .light-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 30px 50px -15px rgba(0, 0, 0, 0.25);
+    }
+    .credential-card {
+        background: linear-gradient(135deg, #f8fafc, #ffffff);
+        border: 1px solid rgba(99, 102, 241, 0.2);
+        transition: all 0.3s ease;
+    }
+    .credential-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 20px 35px -10px rgba(99, 102, 241, 0.2);
+        border-color: rgba(99, 102, 241, 0.4);
+    }
+
+    /* form inputs */
+    .app-input {
+        background: #f8fafc !important;
+        border: 1px solid #e2e8f0 !important;
+        color: #1e293b !important;
+        transition: all 0.2s ease;
+    }
+    .app-input:focus {
+        border-color: #6366f1 !important;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        transform: scale(1.01);
+    }
+    .preview-box {
+        background: linear-gradient(135deg, #f1f5f9, #ffffff);
+        border: 1px solid #e2e8f0;
+        transition: all 0.2s;
+    }
+    .preview-box:hover {
+        border-color: #6366f1;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.1);
+    }
+
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+        animation: fadeInUp 0.5s ease-out forwards;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- animated blue mesh background -->
+<div class="animated-bg"></div>
+<div class="grid-overlay"></div>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<div class="relative z-10 min-h-screen w-full flex items-center justify-center p-4 md:p-6">
+    <div class="w-full max-w-xl light-card shadow-2xl p-8 md:p-10 animate-fade-up">
+        
+        <!-- Header -->
+        <div class="mb-10 text-center">
+            <div class="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl mb-4 shadow-lg">
+                <span class="text-3xl">👨‍🏫</span>
+            </div>
+            <h1 class="text-3xl font-black text-slate-800 tracking-tight">Staff Registration</h1>
+            <p class="text-slate-500 text-sm mt-2">Create login details for a new teacher at <br><span class="text-slate-800 font-bold">{{ request.user.school.name }}</span></p>
+        </div>
+
+        {% if created %}
+        <!-- Success Credential Card -->
+        <div id="credentialCard" class="credential-card rounded-2xl p-8 mb-8 animate-fade-up relative overflow-hidden">
+            <div class="absolute top-0 right-0 p-6 opacity-10">
+                <span class="text-8xl">🔐</span>
+            </div>
+            <div class="relative z-10">
+                <div class="flex items-center gap-4 mb-6">
+                    <div class="w-12 h-12 bg-emerald-500 rounded-2xl flex items-center justify-center text-2xl shadow-md shadow-emerald-500/20">✅</div>
+                    <div>
+                        <h4 class="text-xl font-black text-slate-800">Registration Success</h4>
+                        <p class="text-indigo-600 text-xs font-bold uppercase tracking-widest">{{ school_name }}</p>
+                    </div>
+                </div>
+
+                <div class="space-y-5">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <span class="text-[9px] text-slate-400 uppercase tracking-widest font-black block mb-1">Staff Member</span>
+                            <p class="text-slate-800 font-black">{{ name }}</p>
+                        </div>
+                        <div>
+                            <span class="text-[9px] text-slate-400 uppercase tracking-widest font-black block mb-1">System Role</span>
+                            <p class="text-indigo-600 font-black">{{ role }}</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                        <span class="text-[10px] text-slate-500 font-black uppercase tracking-widest block mb-1">School Code</span>
+                        <div class="flex items-center justify-between">
+                            <span id="s-text" class="text-base font-mono font-black text-slate-800 tracking-tight">{{ school_code }}</span>
+                            <button onclick="copyText('s-text')" class="text-[10px] bg-white hover:bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90 shadow-sm">Copy</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                        <span class="text-[10px] text-indigo-600 font-black uppercase tracking-widest block mb-1">Username</span>
+                        <div class="flex items-center justify-between">
+                            <span id="u-text" class="text-base font-mono font-black text-slate-800 tracking-tight">{{ username }}</span>
+                            <button onclick="copyText('u-text')" class="text-[10px] bg-white hover:bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90 shadow-sm">Copy</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 p-5 rounded-xl border border-slate-200">
+                        <span class="text-[10px] text-amber-600 font-black uppercase tracking-widest block mb-1">Temporary Password</span>
+                        <div class="flex items-center justify-between">
+                            <span id="p-text" class="text-base font-mono font-black text-slate-800 tracking-tight">{{ password }}</span>
+                            <button onclick="copyText('p-text')" class="text-[10px] bg-white hover:bg-slate-100 text-slate-600 px-3 py-1.5 rounded-full font-black uppercase transition-all active:scale-90 shadow-sm">Copy</button>
+                        </div>
+                    </div>
+                    
+                    <div class="pt-2 border-t border-slate-100 text-center">
+                        <p class="text-[9px] text-slate-400 uppercase tracking-[0.2em] font-black">Official System Access Key</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-4">
+            <button id="downloadBtn" class="flex items-center justify-center w-full py-4 bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-white rounded-xl font-black text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95 gap-3">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" />
+                </svg>
+                Download Login Info
+            </button>
+            <a href="{% url 'portal:teacher_list' %}" class="flex items-center justify-center w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
+                View Teacher Registry
+            </a>
+        </div>
+        {% else %}
+        <!-- Registration Form -->
+        <form method="POST" class="space-y-6">
+            {% csrf_token %}
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Legal First Name</label>
+                    <input type="text" name="first_name" id="firstName" required 
+                        placeholder="e.g., John"
+                        class="w-full px-5 py-4 app-input rounded-xl focus:outline-none transition-all font-bold">
+                </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Legal Last Name</label>
+                    <input type="text" name="last_name" id="lastName" required 
+                        placeholder="e.g., Doe"
+                        class="w-full px-5 py-4 app-input rounded-xl focus:outline-none transition-all font-bold">
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">System Role</label>
+                <div class="relative">
+                    <select name="role" required class="w-full px-5 py-4 app-input rounded-xl appearance-none focus:outline-none transition-all font-bold cursor-pointer">
+                        {% for val, label in roles %}
+                        <option value="{{ val }}" {% if val == 'TEACHER' %}selected{% endif %} class="bg-white">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-500">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Preview -->
+            <div class="preview-box rounded-xl p-5 space-y-3">
+                <div class="flex items-center gap-2 text-indigo-600 mb-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="text-[10px] font-black uppercase tracking-widest">Login Details Preview</span>
+                </div>
+                
+                <div class="space-y-3">
+                    <div>
+                        <span class="text-[9px] text-slate-400 uppercase tracking-widest font-black block mb-1">Username</span>
+                        <div class="flex items-center justify-between bg-white px-4 py-3 rounded-lg border border-slate-200">
+                            <span id="previewUsername" class="text-slate-700 font-mono text-sm">...waiting for names</span>
+                            <button type="button" id="copyUsername" class="text-[9px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1 rounded-lg font-black uppercase transition-all hidden">Copy</button>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-[9px] text-slate-400 uppercase tracking-widest font-black block mb-1">Temporary Password</span>
+                        <div class="flex items-center justify-between bg-white px-4 py-3 rounded-lg border border-slate-200">
+                            <span id="previewPassword" class="text-slate-700 font-mono text-sm">{{ default_password }}</span>
+                            <button type="button" onclick="copyText('previewPassword')" class="text-[9px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1 rounded-lg font-black uppercase transition-all">Copy</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center gap-4 pt-4">
+                <a href="{% url 'portal:teacher_list' %}" 
+                    class="w-full sm:w-1/3 py-3 text-center text-slate-500 hover:text-slate-700 text-[10px] font-black uppercase tracking-widest transition-colors">
+                    Cancel
+                </a>
+                <button type="submit" 
+                    class="w-full sm:w-2/3 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black uppercase tracking-widest rounded-xl transition-all shadow-xl hover:shadow-indigo-500/40 active:scale-95 border border-white/20">
+                    Register Staff Member
+                </button>
+            </div>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    const firstName = document.getElementById('firstName');
+    const lastName = document.getElementById('lastName');
+    const previewUsername = document.getElementById('previewUsername');
+    const copyUsername = document.getElementById('copyUsername');
+    const schoolCode = "{{ school_code }}";
+
+    function updatePreview() {
+        const f = firstName?.value.trim().toLowerCase();
+        const l = lastName?.value.trim().toLowerCase();
+        
+        if (f && l && previewUsername) {
+            const username = `${f}.${l}@${schoolCode}`;
+            previewUsername.innerText = username;
+            if (copyUsername) copyUsername.classList.remove('hidden');
+        } else if (previewUsername) {
+            previewUsername.innerText = "...waiting for names";
+            if (copyUsername) copyUsername.classList.add('hidden');
+        }
+    }
+
+    if (firstName && lastName) {
+        firstName.addEventListener('input', updatePreview);
+        lastName.addEventListener('input', updatePreview);
+    }
+
+    if (copyUsername) {
+        copyUsername.addEventListener('click', () => copyText('previewUsername'));
+    }
+
+    function copyText(id) {
+        const text = document.getElementById(id).innerText;
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = event.target;
+            const original = btn.innerText;
+            btn.innerText = "Copied!";
+            btn.classList.add('bg-emerald-500', 'text-white');
+            setTimeout(() => {
+                btn.innerText = original;
+                btn.classList.remove('bg-emerald-500', 'text-white');
+            }, 2000);
+        });
+    }
+
+    // Credential download logic
+    const downloadBtn = document.getElementById('downloadBtn');
+    if (downloadBtn && typeof html2canvas !== 'undefined') {
+        downloadBtn.addEventListener('click', () => {
+            const card = document.getElementById('credentialCard');
+            if (!card) return;
+            const originalTransform = card.style.transform;
+            card.style.transform = 'scale(1)';
+            html2canvas(card, {
+                backgroundColor: '#ffffff',
+                scale: 2,
+                borderRadius: 20,
+                logging: false,
+                useCORS: true
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `Credentials_{{ name|cut:" " }}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                card.style.transform = originalTransform;
+            });
+        });
+    }
+</script>
+{% endblock %}

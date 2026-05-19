@@ -1,0 +1,500 @@
+{% extends "portal/base.html" %}
+
+{% block extra_css %}
+<style>
+    /* Force light look to match new "Beautiful Cards" style */
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+    .app-card:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
+        border-color: #6366f1 !important;
+    }
+
+    .app-input {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        color: #0f172a !important;
+        border-radius: 0.75rem !important;
+    }
+    .app-input:focus {
+        border-color: #6366f1 !important;
+        ring: 2px solid rgba(99, 102, 241, 0.2) !important;
+    }
+
+    /* Scrollable table container */
+    .marks-table-container {
+        max-height: 55vh;
+        overflow-y: auto;
+        overflow-x: auto;
+        scrollbar-width: thin;
+    }
+    .marks-table-container::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    .marks-table-container::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 10px;
+    }
+    .marks-table-container::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 10px;
+    }
+    .marks-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        width: 100%;
+    }
+    .marks-table thead th {
+        position: sticky;
+        top: 0;
+        background: #f8fafc;
+        z-index: 10;
+        color: #475569;
+        font-weight: 800;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    /* Score input */
+    .score-input {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        width: 100px;
+        text-align: right;
+        transition: all 0.2s;
+        color: #0f172a;
+        font-weight: 700;
+    }
+    .score-input:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
+        outline: none;
+    }
+
+    /* Subject search dropdown */
+    .subject-dropdown {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        z-index: 200 !important;
+        background: white;
+        border-radius: 1rem;
+        box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.15);
+        max-height: 280px;
+        overflow-y: auto;
+        border: 1px solid #e2e8f0;
+        margin-top: 4px;
+    }
+    .subject-option {
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+    .subject-option:hover {
+        background: #f1f5f9;
+    }
+
+    /* Visibility overrides */
+    h1, h2, h3, label, p, span, td, th {
+        color: #0f172a !important;
+    }
+    .text-white { color: #0f172a !important; }
+    .text-white\/80 { color: #475569 !important; }
+    .text-slate-500, .text-slate-600, .text-slate-400 { color: #64748b !important; }
+    
+    /* Header needs to be white/slate now */
+    .header-text {
+        color: #0f172a !important;
+    }
+
+    @media (max-width: 768px) {
+        .marks-table-container {
+            max-height: 50vh;
+        }
+        .score-input {
+            width: 80px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row min-h-screen bg-transparent">
+    <!-- Sidebar -->
+    {% include "portal/partials/sidebar.html" with active='marks' %}
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
+
+    <!-- Header -->
+    <div class="mb-8 text-center lg:text-left">
+        <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Marks Entry</h1>
+        <p class="text-slate-500 font-medium">Record and manage student academic performance with precision.</p>
+    </div>
+
+    <form method="POST" id="marksForm">
+        {% csrf_token %}
+        
+        <!-- Filters Section -->
+        <div class="app-card p-5 md:p-6 mb-8 shadow-xl">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Grade</label>
+                    <select id="gradeSelect" class="app-input w-full px-4 py-3 outline-none">
+                        <option value="">-- Select Grade --</option>
+                        {% for grade in grades %}
+                        <option value="{{ grade.id }}">{{ grade.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Stream</label>
+                    <select id="streamSelect" name="stream" class="app-input w-full px-4 py-3 outline-none">
+                        <option value="">-- Select Stream --</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Assessment</label>
+                    <select id="assessmentSelect" name="assessment" required class="app-input w-full px-4 py-3 outline-none">
+                        <option value="">-- Select Assessment --</option>
+                        {% for assessment in assessments %}
+                        <option value="{{ assessment.id }}">{{ assessment.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Out Of</label>
+                    <input type="number" name="max_score" value="100" class="app-input w-full px-4 py-3 outline-none font-bold">
+                </div>
+            </div>
+        </div>
+
+        <!-- Subject Selection -->
+        <div class="app-card p-5 md:p-6 mb-8 shadow-xl">
+            <div class="space-y-1">
+                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Subject</label>
+                <select name="subject" id="subjectSelect" required class="app-input w-full px-5 py-4 font-bold outline-none">
+                    <option value="">-- Select Subject --</option>
+                    {% for subject in subjects %}
+                    <option value="{{ subject.id }}" 
+                            data-text="{{ subject.name }} ({{ subject.system }})"
+                            data-cats='[{% for cat in subject.grade_categories.all %}"{{ cat.code }}"{% if not forloop.last %},{% endif %}{% endfor %}]'>
+                        {{ subject.name }} ({{ subject.system }})
+                    </option>
+                    {% endfor %}
+                </select>
+                <p id="gradeHint" class="text-[10px] text-indigo-500 font-bold italic mt-2 ml-1">Please select a grade first to see available subjects.</p>
+            </div>
+        </div>
+
+        <!-- Student Marks Table -->
+        <div class="app-card overflow-hidden shadow-xl mb-8" id="tableCard">
+            <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-50">
+                <h3 class="text-slate-900 font-black uppercase tracking-widest text-[10px]">Student Registry & Marks</h3>
+                <input type="text" id="studentSearch" placeholder="Filter students..." 
+                       class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-600 outline-none w-full sm:w-64 focus:ring-2 focus:ring-indigo-500/20">
+            </div>
+            <div class="marks-table-container">
+                <table class="marks-table">
+                    <thead>
+                        <tr class="bg-slate-50">
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">ADM</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Student Name</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right">Score</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50" id="studentBody">
+                        <tr>
+                            <td colspan="3" class="px-6 py-12 text-center text-slate-400 italic font-bold">Select stream and subject to load students.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="p-6 bg-slate-50/50 border-t border-slate-100 text-right">
+                <button type="submit" class="w-full sm:w-auto px-10 py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
+                    Save All Marks
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Analytics Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+        <div class="lg:col-span-2 app-card p-6">
+            <div class="flex flex-col sm:flex-row items-center justify-between mb-8 gap-4">
+                <h3 class="text-lg font-black text-slate-900 uppercase tracking-tight">Performance Summary</h3>
+                <div class="flex bg-slate-50 p-1 rounded-xl border border-slate-100">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="system_toggle" value="CBC" checked class="hidden peer">
+                        <span class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all block">CBE</span>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="system_toggle" value="844" class="hidden peer">
+                        <span class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all block">8-4-4</span>
+                    </label>
+                </div>
+            </div>
+            <div class="h-64 relative">
+                <canvas id="performanceChart"></canvas>
+            </div>
+        </div>
+        <div class="app-card p-8 flex flex-col justify-center space-y-8">
+            <div class="pb-6 border-b border-slate-100">
+                <p class="text-[10px] uppercase tracking-widest text-slate-400 font-black mb-2">Class Average</p>
+                <h2 class="text-5xl font-black text-slate-900 tracking-tighter" id="classAvg">0%</h2>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-1 gap-6">
+                <div>
+                    <p class="text-[10px] uppercase tracking-widest text-slate-400 font-black mb-2">Highest</p>
+                    <h2 class="text-3xl font-black text-emerald-600 tracking-tighter" id="highestScore">0</h2>
+                </div>
+                <div>
+                    <p class="text-[10px] uppercase tracking-widest text-slate-400 font-black mb-2">Lowest</p>
+                    <h2 class="text-3xl font-black text-rose-600 tracking-tighter" id="lowestScore">0</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Original logic maintained
+    const gradeSelect = document.getElementById('gradeSelect');
+    const streamSelect = document.getElementById('streamSelect');
+    const assessmentSelect = document.getElementById('assessmentSelect');
+    const subjectSelect = document.getElementById('subjectSelect');
+    const studentBody = document.getElementById('studentBody');
+    const studentSearch = document.getElementById('studentSearch');
+
+    // Store all subjects once
+    const allSubjectOptions = Array.from(subjectSelect.options).slice(1).map(opt => ({
+        id: opt.value,
+        text: opt.dataset.text,
+        cats: JSON.parse(opt.dataset.cats || "[]")
+    }));
+
+    const gradeStreams = {
+        {% for grade in grades %}
+        "{{ grade.id }}": [
+            {% for stream in grade.streams.all %}
+            {id: "{{ stream.id }}", name: "{{ stream.name }}"},
+            {% endfor %}
+        ],
+        {% endfor %}
+    };
+
+    const gradeCatMap = {{ grade_cat_map|safe }};
+    const PERSIST_KEY = 'marks_entry_filters_{{ request.user.id }}';
+
+    function saveFilters() {
+        const filters = {
+            grade: gradeSelect.value,
+            stream: streamSelect.value,
+            assessment: assessmentSelect.value,
+            subject: subjectSelect.value,
+            max_score: document.querySelector('input[name="max_score"]').value
+        };
+        localStorage.setItem(PERSIST_KEY, JSON.stringify(filters));
+    }
+
+    function filterSubjects() {
+        const selectedGradeId = gradeSelect.value;
+        const selectedCat = gradeCatMap[selectedGradeId] || "";
+        
+        // Clear and rebuild options
+        subjectSelect.innerHTML = '<option value="">-- Select Subject --</option>';
+        
+        if (selectedGradeId) {
+            document.getElementById('gradeHint').classList.add('hidden');
+            allSubjectOptions.forEach(opt => {
+                const matchesCat = !selectedCat || opt.cats.includes(selectedCat);
+                if (matchesCat) {
+                    const newOpt = document.createElement('option');
+                    newOpt.value = opt.id;
+                    newOpt.textContent = opt.text;
+                    subjectSelect.appendChild(newOpt);
+                }
+            });
+        } else {
+            document.getElementById('gradeHint').classList.remove('hidden');
+        }
+    }
+
+    function updateStreams() {
+        const streams = gradeStreams[gradeSelect.value] || [];
+        streamSelect.innerHTML = '<option value="">-- Select Stream --</option>';
+        streams.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.name;
+            streamSelect.appendChild(opt);
+        });
+    }
+
+    gradeSelect.addEventListener('change', function() {
+        updateStreams();
+        filterSubjects();
+        saveFilters();
+        loadStudents();
+    });
+
+    streamSelect.addEventListener('change', () => { saveFilters(); loadStudents(); });
+    assessmentSelect.addEventListener('change', () => { saveFilters(); loadStudents(); });
+    subjectSelect.addEventListener('change', () => { saveFilters(); loadStudents(); });
+    document.querySelector('input[name="max_score"]').addEventListener('input', saveFilters);
+
+    // Initial filter & Restoration
+    function init() {
+        const data = localStorage.getItem(PERSIST_KEY);
+        if (data) {
+            const f = JSON.parse(data);
+            if (f.grade) {
+                gradeSelect.value = f.grade;
+                updateStreams();
+                filterSubjects();
+                if (f.stream) streamSelect.value = f.stream;
+                if (f.assessment) assessmentSelect.value = f.assessment;
+                if (f.subject) subjectSelect.value = f.subject;
+                if (f.max_score) document.querySelector('input[name="max_score"]').value = f.max_score;
+            }
+        } else {
+            filterSubjects();
+        }
+        loadStudents();
+    }
+
+    init();
+
+    function loadStudents() {
+        const streamId = streamSelect.value;
+        const assessmentId = assessmentSelect.value;
+        const subjectId = subjectSelect.value;
+        
+        if (!streamId || !assessmentId || !subjectId) {
+            let missing = [];
+            if (!streamId) missing.push("stream");
+            if (!assessmentId) missing.push("assessment");
+            if (!subjectId) missing.push("subject");
+            studentBody.innerHTML = `<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic font-bold">Please select ${missing.join(", ")} to load students.</td></tr>`;
+            return;
+        }
+
+        studentBody.innerHTML = '<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic">Loading students...</td></tr>';
+        fetch(`{% url "portal:get_students_for_marks" %}?stream_id=${streamId}&assessment_id=${assessmentId}&subject_id=${subjectId}`)
+            .then(res => res.json())
+            .then(data => {
+                studentBody.innerHTML = '';
+                if (data.students.length === 0) {
+                    studentBody.innerHTML = '<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic">No students found.</td></tr>';
+                    return;
+                }
+                data.students.forEach(s => {
+                    const cacheKey = `marks_cache_${assessmentId}_${subjectId}_${s.id}`;
+                    const cachedValue = localStorage.getItem(cacheKey);
+                    const finalScore = cachedValue !== null ? cachedValue : s.score;
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50 transition-all';
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.adm}</td>
+                        <td class="px-6 py-4">
+                            <div class="text-slate-900 font-bold">${s.name}</div>
+                            <input type="hidden" name="student_id" value="${s.id}">
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <input type="number" step="0.5" name="score" value="${finalScore}" 
+                                data-student-id="${s.id}"
+                                class="score-input">
+                        </td>
+                    `;
+                    studentBody.appendChild(tr);
+                });
+                updateAnalytics();
+            });
+    }
+
+    studentBody.addEventListener('input', (e) => {
+        if (e.target.classList.contains('score-input')) {
+            const assessmentId = assessmentSelect.value;
+            const subjectId = subjectSelect.value;
+            const studentId = e.target.dataset.studentId;
+            const score = e.target.value;
+            if (assessmentId && subjectId && studentId) {
+                localStorage.setItem(`marks_cache_${assessmentId}_${subjectId}_${studentId}`, score);
+            }
+            updateAnalytics();
+        }
+    });
+
+    let chart;
+    function initChart() {
+        const ctx = document.getElementById('performanceChart').getContext('2d');
+        chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Exceeding', 'Meeting', 'Approaching', 'Below'],
+                datasets: [{
+                    label: 'Students Count',
+                    data: [0, 0, 0, 0],
+                    backgroundColor: ['#6366f1', '#10b981', '#f59e0b', '#ef4444'],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    function updateAnalytics() {
+        const scores = Array.from(document.querySelectorAll('.score-input')).map(i => parseFloat(i.value)).filter(v => !isNaN(v));
+        if (scores.length === 0) return;
+        const maxScore = parseFloat(document.querySelector('input[name="max_score"]').value) || 100;
+        const avg = scores.reduce((a,b) => a+b,0) / scores.length;
+        const highest = Math.max(...scores);
+        const lowest = Math.min(...scores);
+        document.getElementById('classAvg').textContent = Math.round((avg / maxScore) * 100) + '%';
+        document.getElementById('highestScore').textContent = highest;
+        document.getElementById('lowestScore').textContent = lowest;
+        let distribution = [0,0,0,0];
+        scores.forEach(s => {
+            const pct = (s / maxScore) * 100;
+            if (pct >= 80) distribution[0]++;
+            else if (pct >= 60) distribution[1]++;
+            else if (pct >= 40) distribution[2]++;
+            else distribution[3]++;
+        });
+        chart.data.datasets[0].data = distribution;
+        chart.update();
+    }
+
+    document.querySelectorAll('input[name="system_toggle"]').forEach(r => r.addEventListener('change', updateAnalytics));
+    document.querySelector('input[name="max_score"]').addEventListener('input', updateAnalytics);
+
+    initChart();
+</script>
+    </main>
+</div>
+{% endblock %}

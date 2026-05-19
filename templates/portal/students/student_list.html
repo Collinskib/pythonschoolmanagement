@@ -1,0 +1,285 @@
+{% extends "portal/base.html" %}
+
+{% block extra_css %}
+<style>
+    /* Force light look to match new style */
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+
+    /* ===== BEAUTIFUL LIGHT CARDS ===== */
+    .app-card {
+        background: white !important;
+        border-radius: 1.5rem !important;
+        border: 1px solid #e2e8f0 !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+    .app-card:hover {
+        transform: translateY(-2px) !important;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
+        border-color: #6366f1 !important;
+    }
+
+    /* Input styling */
+    .app-input {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        color: #0f172a !important;
+        border-radius: 0.75rem !important;
+    }
+    .app-input::placeholder {
+        color: #94a3b8 !important;
+    }
+
+    /* Mobile nav adjustments */
+    nav.lg\:hidden { background: white !important; border-color: #e2e8f0 !important; }
+    nav.lg\:hidden span.text-white { color: #0f172a !important; }
+    nav.lg\:hidden button { background: #f1f5f9 !important; color: #64748b !important; }
+
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+        animation: fadeInUp 0.5s ease-out forwards;
+    }
+
+    /* Table responsiveness */
+    .table-responsive {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row min-h-screen bg-transparent">
+    <!-- Sidebar -->
+    {% include "portal/partials/sidebar.html" with active='students' %}
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
+
+    <!-- Assign Fee Context Tooltip -->
+    <div x-data="{ show: new URLSearchParams(window.location.search).has('assign_fees') }" 
+         x-show="show" 
+         x-transition:enter="transition ease-out duration-300"
+         x-transition:enter-start="opacity-0 -translate-y-4"
+         x-transition:enter-end="opacity-100 translate-y-0"
+         class="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between shadow-sm">
+        <div class="flex items-center gap-3">
+            <span class="text-xl">💡</span>
+            <p class="text-sm font-bold text-amber-800">
+                To manage or assign fees, find the student and click the <span class="px-2 py-0.5 bg-amber-100 rounded text-amber-600 inline-flex items-center gap-1">Dollar icon</span>.
+            </p>
+        </div>
+        <button @click="show = false" class="text-amber-400 hover:text-amber-600 transition-colors">✕</button>
+    </div>
+
+    <!-- Header Section -->
+    <div class="animate-fade-up mb-8">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div class="text-center lg:text-left">
+                <div class="flex flex-col lg:flex-row items-center gap-4 mb-2">
+                    <div class="w-14 h-14 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg">
+                        <span class="text-3xl">🎓</span>
+                    </div>
+                    <div>
+                        <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
+                            Student Registry
+                        </h1>
+                        <p class="text-slate-500 font-medium">
+                            Managing <span class="text-indigo-600 font-bold">{{ students.count }} students</span> for your school
+                        </p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3">
+                <button id="printBtn" 
+                    class="flex items-center justify-center gap-2 px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-700 font-black text-[10px] uppercase tracking-wider transition-all hover:bg-slate-50 active:scale-95 shadow-sm">
+                    🖨️ Print
+                </button>
+                {% if request.user.role == "ADMIN" %}
+                <a href="{% url 'portal:bulk_upload' %}" 
+                    class="flex items-center justify-center gap-2 px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-700 font-black text-[10px] uppercase tracking-wider transition-all hover:bg-slate-50 active:scale-95 shadow-sm">
+                    📤 Bulk Upload
+                </a>
+                <form action="{% url 'portal:promote_students' %}" method="POST" class="col-span-2 sm:col-auto" onsubmit="return confirm('⚠️ PROMOTION ALERT: Move all students to their next grade? Proceed?')">
+                    {% csrf_token %}
+                    <button type="submit" 
+                        class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 bg-emerald-600 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow-md hover:bg-emerald-700 active:scale-95">
+                        📈 Promote All
+                    </button>
+                </form>
+                {% endif %}
+                
+                {% if request.user.role == "ADMIN" or request.user.teacher_profile.is_class_teacher %}
+                <a href="{% url 'portal:add_student' %}" 
+                    class="col-span-2 sm:col-auto flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow-lg hover:bg-indigo-700 active:scale-95">
+                    ➕ Enroll New
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter & Search Card -->
+    <div class="app-card p-4 md:p-6 mb-8 animate-fade-up" style="animation-delay: 0.05s">
+        <form method="GET" id="filterForm" class="flex flex-col lg:flex-row gap-4">
+            <div class="flex-1 relative">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
+                <input type="text" name="search" value="{{ search_query }}" 
+                    placeholder="Search by name or ADM..." 
+                    class="w-full pl-12 pr-4 py-3.5 app-input focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all">
+            </div>
+            <div class="grid grid-cols-2 gap-3 lg:w-96">
+                <select name="grade" id="gradeSelect" 
+                    class="px-4 py-3.5 app-input focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all cursor-pointer text-sm">
+                    <option value="">All Grades</option>
+                    {% for grade in grades %}
+                    <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
+                    {% endfor %}
+                </select>
+                <select name="stream" id="streamSelect" 
+                    class="px-4 py-3.5 app-input focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all cursor-pointer text-sm">
+                    <option value="">All Streams</option>
+                </select>
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" 
+                    class="flex-1 lg:flex-none px-8 py-3.5 bg-slate-900 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow-md hover:bg-slate-800 active:scale-95">
+                    Filter
+                </button>
+                <a href="{% url 'portal:student_list' %}" 
+                    class="px-5 py-3.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 font-black text-[10px] uppercase tracking-wider transition-all active:scale-95 flex items-center justify-center">
+                    Clear
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Students Table -->
+    <div class="app-card overflow-hidden animate-fade-up" style="animation-delay: 0.1s">
+        <div class="table-responsive">
+            <table class="w-full text-left border-collapse min-w-[700px]">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-100">
+                        <th class="px-6 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest">Student</th>
+                        <th class="px-6 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest">Admission #</th>
+                        <th class="px-6 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest">Grade</th>
+                        <th class="px-6 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest">Stream</th>
+                        <th class="px-6 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                    {% for student in students %}
+                    <tr class="hover:bg-slate-50 transition-colors group">
+                        <td class="px-6 py-4">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 font-black text-xs shadow-sm">
+                                    {{ student.first_name|slice:":1" }}{{ student.last_name|slice:":1" }}
+                                </div>
+                                <div>
+                                    <div class="font-black text-slate-900">{{ student.first_name }} {{ student.last_name }}</div>
+                                    <div class="text-[10px] text-slate-400 font-bold uppercase">ID: {{ student.id }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="font-mono text-sm font-black text-indigo-600">{{ student.admission_number }}</span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="inline-flex px-3 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 border border-emerald-100">
+                                {{ student.grade.name }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="text-slate-600 text-sm font-bold">{{ student.stream.name }}</span>
+                        </td>
+                        <td class="px-6 py-4 text-right">
+                            <div class="flex justify-end gap-2">
+                                {% if request.user.role == "ADMIN" or request.user.teacher_profile.is_class_teacher and request.user.teacher_profile.assigned_stream == student.stream %}
+                                <a href="{% url 'portal:student_finance_detail' student.id %}" 
+                                    class="p-2.5 rounded-xl bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white transition-all border border-amber-100" 
+                                    title="Finance & Fees">
+                                    💵
+                                </a>
+                                <a href="{% url 'portal:edit_student' student.id %}" 
+                                    class="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white transition-all border border-indigo-100"
+                                    title="Edit Student">
+                                    ✏️
+                                </a>
+                                <a href="{% url 'portal:delete_student' student.id %}" 
+                                    onclick="return confirm('⚠️ Delete this student permanently?')"
+                                    class="p-2.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white transition-all border border-rose-100"
+                                    title="Delete Student">
+                                    🗑️
+                                </a>
+                                {% else %}
+                                <span class="text-[10px] font-black text-slate-300 uppercase tracking-widest">View Only</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-20 text-center">
+                            <div class="flex flex-col items-center">
+                                <span class="text-5xl mb-4 opacity-20">🎓</span>
+                                <p class="text-slate-500 font-black text-lg">No students found</p>
+                                <p class="text-slate-400 text-sm mt-1">Try adjusting your filters or enroll a new student</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+<script>
+    const gradeStreams = {
+        {% for grade in grades %}
+        "{{ grade.id }}": [
+            {% for stream in grade.streams.all %}
+            {id: "{{ stream.id }}", name: "{{ stream.name }}"},
+            {% endfor %}
+        ],
+        {% endfor %}
+    };
+
+    const gradeSelect = document.getElementById('gradeSelect');
+    const streamSelect = document.getElementById('streamSelect');
+    const currentStreamId = "{{ selected_stream }}";
+
+    function updateStreams() {
+        const gradeId = gradeSelect.value;
+        const streams = gradeStreams[gradeId] || [];
+        streamSelect.innerHTML = '<option value="">All Streams</option>';
+        streams.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.name;
+            if (s.id.toString() === currentStreamId) opt.selected = true;
+            streamSelect.appendChild(opt);
+        });
+    }
+
+    if (gradeSelect) gradeSelect.addEventListener('change', updateStreams);
+    if (gradeSelect && gradeSelect.value) updateStreams();
+
+    document.getElementById('printBtn')?.addEventListener('click', () => {
+        const params = new URLSearchParams(new FormData(document.getElementById('filterForm')));
+        window.location.href = "{% url 'portal:print_registry' %}?" + params.toString();
+    });
+</script>
+    </main>
+</div>
+{% endblock %}

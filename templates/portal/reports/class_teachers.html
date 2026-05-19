@@ -1,0 +1,131 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Class Teachers Setup | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .report-card {
+        background: white;
+        border-radius: 2rem;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 15px 30px -10px rgba(0, 0, 0, 0.3);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    
+    .card-emerald { background: #f0fdf4; border-top: 5px solid #10b981; }
+
+    .text-report-dark { color: #0f172a; }
+    .text-report-muted { color: #475569; }
+    
+    .report-input {
+        @apply w-full px-4 py-2 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-slate-900 placeholder-slate-400 font-bold text-sm;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen">
+    {% include 'portal/partials/sidebar.html' %}
+
+    <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
+        <div class="max-w-6xl mx-auto">
+            <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-sky-300 hover:text-white mb-8 transition-colors group">
+                <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                <span class="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
+            </a>
+
+            <h1 class="text-4xl font-black text-white mb-2">Class <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 to-teal-300">Teachers</span></h1>
+            <p class="text-slate-300 mb-12 font-medium">Assign teachers to streams and manage their official signatures.</p>
+
+            <div class="grid grid-cols-1 gap-8">
+                {% for teacher in teachers %}
+                <div class="report-card card-emerald p-8 flex flex-col lg:flex-row items-start lg:items-center gap-8 shadow-xl">
+                    <div class="flex-1">
+                        <h3 class="text-2xl font-black text-report-dark mb-1">{{ teacher.first_name }} {{ teacher.last_name }}</h3>
+                        <p class="text-report-muted text-sm mb-6 font-bold uppercase tracking-wider">{{ teacher.user.username }}</p>
+                        
+                        <div class="flex flex-wrap gap-3">
+                            {% if teacher.is_class_teacher %}
+                            <span class="px-4 py-1.5 bg-emerald-100 text-emerald-700 text-[10px] font-black rounded-full border border-emerald-200 uppercase tracking-widest">Class Teacher</span>
+                            <span class="px-4 py-1.5 bg-indigo-100 text-indigo-700 text-[10px] font-black rounded-full border border-indigo-200 uppercase tracking-widest">{{ teacher.assigned_grade.name }} - {{ teacher.assigned_stream.name }}</span>
+                            {% else %}
+                            <span class="px-4 py-1.5 bg-slate-100 text-slate-500 text-[10px] font-black rounded-full border border-slate-200 uppercase tracking-widest">Subject Teacher</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col items-center bg-white p-4 rounded-3xl border border-emerald-100 shadow-inner">
+                        <p class="text-[10px] text-report-muted uppercase tracking-widest mb-3 font-black">Digital Signature</p>
+                        {% if teacher.signature %}
+                        <img src="{{ teacher.signature.url }}" class="h-16 w-32 object-contain contrast-125">
+                        {% else %}
+                        <div class="h-16 w-32 border-2 border-dashed border-slate-100 rounded-lg flex items-center justify-center text-slate-300 text-[10px] font-black uppercase tracking-widest">
+                            No Sig
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="lg:w-96">
+                        <form method="POST" enctype="multipart/form-data" class="space-y-6">
+                            {% csrf_token %}
+                            <input type="hidden" name="teacher_id" value="{{ teacher.id }}">
+                            
+                            <div class="flex items-center gap-4">
+                                <label class="flex items-center cursor-pointer group">
+                                    <div class="relative">
+                                        <input type="checkbox" name="is_class_teacher" class="sr-only peer" {% if teacher.is_class_teacher %}checked{% endif %}>
+                                        <div class="w-12 h-7 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 shadow-inner transition-colors"></div>
+                                    </div>
+                                    <span class="ms-4 text-sm font-black text-report-dark uppercase tracking-widest">Enable Class Teacher</span>
+                                </label>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <select name="grade_id" class="report-input">
+                                    <option value="">Select Grade</option>
+                                    {% for grade in grades %}
+                                    <option value="{{ grade.id }}" {% if teacher.assigned_grade_id == grade.id %}selected{% endif %}>{{ grade.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                <select name="stream_id" class="report-input">
+                                    <option value="">Select Stream</option>
+                                    {% for stream in streams %}
+                                    <option value="{{ stream.id }}" {% if teacher.assigned_stream_id == stream.id %}selected{% endif %}>{{ stream.grade.name }} - {{ stream.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="flex items-center gap-3">
+                                <input type="file" name="signature" class="hidden" id="sig-{{ teacher.id }}">
+                                <label for="sig-{{ teacher.id }}" class="flex-1 px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[10px] font-black text-center cursor-pointer transition-all border border-slate-200 uppercase tracking-widest">
+                                    Upload Signature
+                                </label>
+                                <button type="submit" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black transition-all shadow-lg shadow-emerald-200 uppercase tracking-widest active:scale-95">
+                                    Update
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="report-card p-16 text-center shadow-xl">
+                    <p class="text-report-muted font-black uppercase tracking-[0.2em]">No teachers found</p>
+                    <p class="text-slate-400 text-sm mt-2 font-medium">Please register teachers in the staff management module.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <!-- Navigation -->
+        <div class="mt-20 flex justify-center pb-12">
+            <a href="{% url 'portal:reports_home' %}" class="px-10 py-5 bg-white/10 hover:bg-white/20 rounded-2xl text-[10px] font-black text-white uppercase tracking-[0.3em] transition-all flex items-center gap-4 border border-white/20 backdrop-blur-sm shadow-2xl active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                Reports Hub
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

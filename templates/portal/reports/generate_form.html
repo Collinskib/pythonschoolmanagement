@@ -1,0 +1,214 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% load static %}
+
+{% block title %}Generate Reports | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Light Theme Overrides */
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+
+    .hero-gradient {
+        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent),
+                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
+    }
+
+    .report-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 2rem;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
+        transition: all 0.3s ease;
+    }
+
+    .report-card:hover {
+        box-shadow: 0 20px 35px -8px rgba(0, 0, 0, 0.08);
+    }
+
+    .form-input {
+        background: #f1f5f9 !important;
+        border: 2px solid #e2e8f0 !important;
+        color: #0f172a !important;
+        font-weight: 600 !important;
+    }
+    .form-input:focus {
+        border-color: #6366f1 !important;
+        background: white !important;
+    }
+
+    .assessment-item {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        transition: all 0.2s ease;
+    }
+    .assessment-item:hover {
+        border-color: #6366f1;
+        background: white;
+    }
+
+    .text-gradient {
+        background: linear-gradient(to right, #4f46e5, #0ea5e9);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen hero-gradient" x-data="{ mode: '844' }">
+    {% include 'portal/partials/sidebar.html' with active='reports' %}
+
+    <main class="flex-1 p-6 md:p-10 lg:p-16 overflow-y-auto custom-scrollbar">
+        <div class="max-w-5xl mx-auto">
+            
+            <!-- Header Section -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+                <div>
+                    <nav class="flex items-center space-x-2 text-slate-400 mb-4">
+                        <a href="{% url 'portal:reports_home' %}" class="hover:text-indigo-600 transition-colors">Reports Hub</a>
+                        <span>/</span>
+                        <span class="text-slate-600 font-bold">Generate PDF</span>
+                    </nav>
+                    <h1 class="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">
+                        Compile <span class="text-gradient">Student Reports</span>
+                    </h1>
+                    <p class="text-slate-500 mt-2 font-medium">Configure weights and select grades to generate official progress documents.</p>
+                </div>
+                
+                <div class="flex items-center gap-3">
+                    <a href="{% url 'portal:preview_report_pdf' %}" target="_blank"
+                       class="px-6 py-3 bg-white text-slate-700 border border-slate-200 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all shadow-sm">
+                        View Sample
+                    </a>
+                </div>
+            </div>
+
+            <!-- Main Form Card -->
+            <div class="report-card p-8 md:p-12 mb-10">
+                <form method="GET" action="{% url 'portal:download_report_pdf' %}" class="space-y-12">
+                    
+                    <!-- Top Row: Framework & Grade -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+                        <!-- Grading Framework -->
+                        <div class="space-y-4">
+                            <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest ml-1">Grading Framework</label>
+                            <div class="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
+                                <label class="flex-1 cursor-pointer">
+                                    <input type="radio" name="system" value="844" @click="mode = '844'" {% if system != 'CBC' %}checked{% endif %} class="hidden peer">
+                                    <span class="block px-6 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">8-4-4 System</span>
+                                </label>
+                                <label class="flex-1 cursor-pointer">
+                                    <input type="radio" name="system" value="CBC" @click="mode = 'CBC'" {% if system == 'CBC' %}checked{% endif %} class="hidden peer">
+                                    <span class="block px-6 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">CBE Framework</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Grade Selection -->
+                        <div class="space-y-4">
+                            <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest ml-1">Select Target Grade</label>
+                            <div class="relative">
+                                <select name="grade_id" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all">
+                                    <option value="">All Institutional Grades</option>
+                                    {% for grade in grades %}
+                                    <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Assessment Weights -->
+                    <div class="space-y-6">
+                        <div class="flex items-center justify-between px-1">
+                            <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest">Assessment Weights (%)</label>
+                            <span class="text-[10px] text-indigo-600 font-black uppercase tracking-widest">Normalization Active</span>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {% for assessment in assessments %}
+                            <div class="assessment-item p-5 flex items-center justify-between group">
+                                <div class="flex items-center gap-4">
+                                    <div class="relative flex items-center">
+                                        <input type="checkbox" name="assessment_id" value="{{ assessment.id }}" 
+                                            {% if assessment.id in selected_assessments %}checked{% endif %}
+                                            class="w-6 h-6 rounded-lg border-slate-300 text-indigo-600 focus:ring-indigo-500/50 transition-all cursor-pointer">
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-900 text-sm font-bold block">{{ assessment.name }}</span>
+                                        <span class="text-[9px] text-slate-400 font-black uppercase tracking-widest">Active Assessment</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="w-24">
+                                    {% with w_key="weight_"|add:assessment.id|stringformat:"s" %}
+                                    <div class="relative">
+                                        <input type="number" name="weight_{{ assessment.id }}" 
+                                               value="{{ request_get|dict_get:w_key|default:100 }}" 
+                                               class="w-full bg-white border-2 border-slate-200 px-4 py-3 rounded-xl text-center text-xs font-black text-slate-900 focus:border-indigo-600 outline-none transition-all">
+                                        <span class="absolute -top-3 left-1/2 -translate-x-1/2 px-2 bg-slate-100 rounded text-[8px] font-black text-slate-400 uppercase">Weight</span>
+                                    </div>
+                                    {% endwith %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Single Student Filter -->
+                    <div class="space-y-4">
+                        <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest ml-1">Individual Extraction (Optional)</label>
+                        <input type="text" name="student_id" placeholder="Enter Admission No or Student Name..." 
+                               class="form-input w-full px-5 py-4 rounded-2xl outline-none transition-all">
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="pt-8 flex flex-col sm:flex-row gap-4">
+                        <button type="submit" 
+                                class="flex-1 px-10 py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl transition-all uppercase text-xs tracking-[0.2em] shadow-lg shadow-indigo-100 active:scale-95 flex items-center justify-center gap-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+                            Generate Institutional PDF
+                        </button>
+                        <button type="submit" onclick="this.form.action='{% url 'portal:download_reports_xlsx' %}'" 
+                                class="px-10 py-5 bg-white text-slate-700 border-2 border-slate-100 hover:border-emerald-500 hover:text-emerald-600 rounded-2xl transition-all uppercase text-xs font-black tracking-widest flex items-center justify-center gap-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            Export Excel
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Informational Tip Card -->
+            <div class="p-8 bg-indigo-50 border border-indigo-100 rounded-3xl flex gap-6 items-start">
+                <div class="w-12 h-12 bg-indigo-600 text-white rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg shadow-indigo-200">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+                <div>
+                    <h4 class="text-indigo-900 font-black text-lg mb-1">Visual Compliance</h4>
+                    <p class="text-indigo-700/70 text-sm leading-relaxed font-medium">
+                        Official reports automatically include your school's logo, stamp, and digital signatures. Ensure these are up-to-date in your 
+                        <a href="{% url 'portal:branding_setup' %}" class="text-indigo-600 font-bold hover:underline">Branding Settings</a> for a professional presentation.
+                    </p>
+                </div>
+            </div>
+
+            <div class="mt-12 text-center">
+                <a href="{% url 'portal:reports_home' %}" class="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] hover:text-indigo-600 transition-colors">
+                    ← Return to Reports Home
+                </a>
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}

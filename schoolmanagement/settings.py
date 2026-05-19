@@ -1,0 +1,188 @@
+"""
+Django settings for schoolmanagement project.
+Optimized for Mwalimu Ease production deployment.
+"""
+
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Build paths inside the project like this: BASE_DIR / 'subdir'.
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load environment variables from the .env file
+load_dotenv()
+
+# SECURITY WARNING: keep the secret key used in production secret!
+# It will read from .env; falls back to a development key if .env doesn't exist locally
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-mk(&r&+_*-$pf^13x4fhfmbex8&d++ycbutf(xeqg%q&)morqo')
+
+# SECURITY WARNING: don't run with debug turned on in production!
+# It reads from .env. If 'False', DEBUG becomes False.
+DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+
+# In production on shared hosting, allow your domain name and local routes
+ALLOWED_HOSTS = ['.local', 'localhost', '127.0.0.1', 'www.mwalimuease.com','mwalimuease.com', '10.11.179.25', '10.36.181.25']
+
+# If you want to temporarily use the wildcard for quick phone testing:
+# ALLOWED_HOSTS = ['*']
+
+# Production Security
+CSRF_TRUSTED_ORIGINS = ['https://mwalimuease.com', 'https://www.mwalimuease.com']
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# Cookie Security (Production Only)
+# Security configurations
+# Cookie & Authentication Security Configuration
+if not DEBUG:
+    # Production settings (Live Server)
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    
+    # Force Allauth to use HTTPS only on the live production server
+    ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
+else:
+    # Local development settings (Your ThinkPad)
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+    
+    # Allow local HTTP traffic for testing
+    OAUTHLIB_INSECURE_TRANSPORT = 1
+    ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'http'  # ← Force plain HTTP locally
+
+INSTALLED_APPS = [
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    'django.contrib.sites',          # ← required by allauth
+    
+    'allauth',
+    'allauth.account',
+    'allauth.socialaccount',
+    'allauth.socialaccount.providers.google',  # ← Google provider
+    
+    'portal',
+]
+
+SITE_ID = 1
+SOCIALACCOUNT_STORE_TOKENS = True
+SOCIALACCOUNT_ADAPTER = 'portal.adapters.SafeSocialAccountAdapter'
+SOCIALACCOUNT_LOGIN_ON_GET = True
+
+MIDDLEWARE = [
+    'django.middleware.security.SecurityMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'allauth.account.middleware.AccountMiddleware',
+    'portal.middleware.RateLimitMiddleware',  # Rate Limiting
+]
+
+# Rate Limiting Configuration
+RATE_LIMIT = 100  # 100 requests
+RATE_LIMIT_WINDOW = 60  # per 60 seconds
+ROOT_URLCONF = 'schoolmanagement.urls'
+
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [BASE_DIR / 'templates'],
+        'APP_DIRS': False,  # ← must be False
+        'OPTIONS': {
+            'loaders': [
+                'django.template.loaders.filesystem.Loader',
+                'django.template.loaders.app_directories.Loader',
+            ],
+            'context_processors': [
+                'django.template.context_processors.debug',
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+                'portal.context_processors.academic_info',
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = 'schoolmanagement.wsgi.application'
+
+
+# Database
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
+    }
+}
+
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend', # Standard Django auth
+    'allauth.account.auth_backends.AuthenticationBackend', # allauth specific auth
+]
+
+# Password validation
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+]
+
+# Google Auth Providers - Pulls safely from Environment variables
+SOCIALACCOUNT_PROVIDERS = {
+    'google': {
+        'APP': {
+            'client_id': os.environ.get('GOOGLE_CLIENT_ID', 'REMOVED_GOOGLE_CLIENT_ID.apps.googleusercontent.com'),
+            'secret': os.environ.get('GOOGLE_SECRET'),
+            'key': ''
+        },
+        'SCOPE': [
+            'profile',
+            'email',
+        ],
+        'AUTH_PARAMS': {
+            'access_type': 'online',
+        }
+    }
+}
+
+# Internationalization
+LANGUAGE_CODE = 'en-us'
+TIME_ZONE = 'Africa/Nairobi'  # Updated to local Kenyan time!
+USE_I18N = True
+USE_TZ = True
+
+
+# Static files (CSS, JavaScript, Images)
+STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_DIRS = [BASE_DIR / 'static']
+
+# Media files (User uploads)
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+AUTH_USER_MODEL = 'portal.User'
+
+# Login Configuration
+LOGIN_URL = 'portal:login'
+LOGIN_REDIRECT_URL = 'portal:dashboard'
+LOGOUT_REDIRECT_URL = 'portal:login'

@@ -1,0 +1,3098 @@
+import os
+import random
+import string
+from decimal import Decimal
+
+from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
+from django.db.models import Q, Avg, Sum, Count
+from django.shortcuts import get_object_or_404, render, redirect
+from django.contrib import messages
+from django.utils import timezone
+from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.decorators import login_required
+from django.urls import reverse_lazy, reverse
+from .models import (
+    School, GradeDefinition, StreamDefinition, Student, 
+    TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
+    SubjectAssignment, GradeCategory, Book, BookCategory, Borrowing,
+    FeeCategory, FeeStructure, StudentFee, Transaction
+)
+
+from reportlab.lib.pagesizes import letter, landscape
+from reportlab.pdfgen import canvas
+from reportlab.lib.units import inch
+from reportlab.lib import colors
+
+def add_pdf_watermark_and_footer(c, school):
+    """
+    Adds a 'TEST ONLY' watermark for free accounts and a marketing footer.
+    For pro accounts, adds a subtle 'Powered by' footer.
+    """
+    width, height = c._pagesize
+    if not school.is_paid:
+        # Watermark
+        c.saveState()
+        c.setFont("Helvetica-Bold", 50)
+        c.setStrokeColor(colors.lightgrey)
+        c.setFillAlpha(0.1)
+        c.translate(width/2, height/2)
+        c.rotate(45)
+        c.drawCentredString(0, 0, "TEST ONLY - FREE ACCOUNT")
+        c.restoreState()
+
+        # Footer message
+        c.saveState()
+        c.setFont("Helvetica-Oblique", 8)
+        c.setFillAlpha(0.7)
+        c.setFillAlpha(1)
+        footer_msg = "Upgrade to Pro at Mwalimu Ease.com to remove this watermark and unlock official reporting."
+        c.drawCentredString(width/2, 0.3 * inch, footer_msg)
+        c.restoreState()
+    else:
+        # Pro Footer
+        c.saveState()
+        c.setFont("Helvetica", 7)
+        c.setFillAlpha(0.4)
+        c.drawCentredString(width/2, 0.2 * inch, "Powered by Mwalimu Ease - The Future of Stress-Free School Management")
+        c.restoreState()
+
+# ----------------------------------------------------------------------
+# 11. Library Management Views
+# ----------------------------------------------------------------------
+
+@login_required
+def library_dashboard(request):
+    school = request.user.school
+    
+    # Update overdue statuses
+    from django.utils import timezone
+    Borrowing.objects.filter(
+        school=school, 
+        status=Borrowing.Status.ISSUED, 
+        due_date__lt=timezone.now().date()
+    ).update(status=Borrowing.Status.OVERDUE)
+
+    book_count = Book.objects.filter(school=school).count()
+    borrowed_count = Borrowing.objects.filter(school=school, status=Borrowing.Status.ISSUED).count()
+    overdue_count = Borrowing.objects.filter(school=school, status=Borrowing.Status.OVERDUE).count()
+    categories = BookCategory.objects.filter(school=school)
+    
+    recent_borrowings = Borrowing.objects.filter(school=school).order_by('-issue_date')[:10]
+    
+    context = {
+        'book_count': book_count,
+        'borrowed_count': borrowed_count,
+        'overdue_count': overdue_count,
+        'categories': categories,
+        'recent_borrowings': recent_borrowings,
+    }
+    return render(request, 'portal/library/dashboard.html', context)
+
+@login_required
+def book_list(request):
+    school = request.user.school
+    books = Book.objects.filter(school=school).select_related('category')
+    
+    search_query = request.GET.get('search', '')
+    if search_query:
+        books = books.filter(
+            Q(title__icontains=search_query) |
+            Q(author__icontains=search_query) |
+            Q(isbn__icontains=search_query)
+        )
+    
+    category_id = request.GET.get('category')
+    if category_id:
+        books = books.filter(category_id=category_id)
+        
+    categories = BookCategory.objects.filter(school=school)
+    
+    return render(request, 'portal/library/book_list.html', {
+        'books': books,
+        'categories': categories,
+        'search_query': search_query,
+        'selected_category': category_id,
+    })
+
+@login_required
+def add_book(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:library_dashboard')
+        
+    school = request.user.school
+    categories = BookCategory.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        title = request.POST.get('title')
+        author = request.POST.get('author')
+        isbn = request.POST.get('isbn')
+        category_id = request.POST.get('category')
+        total_copies = int(request.POST.get('total_copies', 1))
+        location = request.POST.get('location')
+        
+        category = None
+        if category_id:
+            category = get_object_or_404(BookCategory, id=category_id, school=school)
+            
+        Book.objects.create(
+            school=school,
+            title=title,
+            author=author,
+            isbn=isbn,
+            category=category,
+            total_copies=total_copies,
+            available_copies=total_copies,
+            location=location
+        )
+        messages.success(request, f"Book '{title}' added successfully.")
+        return redirect('portal:book_list')
+        
+    return render(request, 'portal/library/add_book.html', {'categories': categories})
+
+@login_required
+def edit_book(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:library_dashboard')
+        
+    school = request.user.school
+    book = get_object_or_404(Book, pk=pk, school=school)
+    categories = BookCategory.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        book.title = request.POST.get('title')
+        book.author = request.POST.get('author')
+        book.isbn = request.POST.get('isbn')
+        category_id = request.POST.get('category')
+        
+        old_total = book.total_copies
+        new_total = int(request.POST.get('total_copies', 1))
+        diff = new_total - old_total
+        
+        book.total_copies = new_total
+        book.available_copies += diff # Adjust available copies based on change in total
+        book.location = request.POST.get('location')
+        
+        if category_id:
+            book.category = get_object_or_404(BookCategory, id=category_id, school=school)
+        else:
+            book.category = None
+            
+        book.save()
+        messages.success(request, f"Book '{book.title}' updated successfully.")
+        return redirect('portal:book_list')
+        
+    return render(request, 'portal/library/edit_book.html', {
+        'book': book,
+        'categories': categories
+    })
+
+@login_required
+def delete_book(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:library_dashboard')
+        
+    book = get_object_or_404(Book, pk=pk, school=request.user.school)
+    title = book.title
+    book.delete()
+    messages.success(request, f"Book '{title}' deleted.")
+    return redirect('portal:book_list')
+
+@login_required
+def manage_categories(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:library_dashboard')
+        
+    school = request.user.school
+    categories = BookCategory.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        description = request.POST.get('description')
+        
+        BookCategory.objects.create(
+            school=school,
+            name=name,
+            description=description
+        )
+        messages.success(request, f"Category '{name}' created.")
+        return redirect('portal:manage_categories')
+        
+    return render(request, 'portal/library/categories.html', {'categories': categories})
+
+@login_required
+def issue_book(request):
+    school = request.user.school
+    books = Book.objects.filter(school=school, available_copies__gt=0)
+    students = Student.objects.filter(school=school)
+    teachers = TeacherProfile.objects.filter(school=school)
+    grades = GradeDefinition.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    
+    if request.method == 'POST':
+        book_id = request.POST.get('book')
+        borrower_type = request.POST.get('borrower_type') # 'student' or 'teacher'
+        borrower_id = request.POST.get('borrower_id')
+        due_date = request.POST.get('due_date')
+        
+        book = get_object_or_404(Book, id=book_id, school=school)
+
+        if not borrower_id:
+            messages.error(request, "Please select a borrower.")
+            return redirect('portal:issue_book')
+        
+        borrowing = Borrowing(
+            school=school,
+            book=book,
+            due_date=due_date
+        )
+        
+        if borrower_type == 'student':
+            borrowing.student = get_object_or_404(Student, id=borrower_id, school=school)
+        else:
+            borrowing.teacher = get_object_or_404(TeacherProfile, id=borrower_id, school=school)
+            
+        borrowing.save()
+        
+        # Update book availability
+        book.available_copies -= 1
+        book.save()
+        
+        messages.success(request, f"Book '{book.title}' issued successfully.")
+        return redirect('portal:borrowing_list')
+        
+    return render(request, 'portal/library/issue_book.html', {
+        'books': books,
+        'students': students,
+        'teachers': teachers,
+        'grades': grades,
+        'streams': streams
+    })
+
+@login_required
+def get_filtered_students(request):
+    school = request.user.school
+    grade_id = request.GET.get('grade_filter')
+    stream_id = request.GET.get('stream_filter')
+    
+    students = Student.objects.filter(school=school)
+    if grade_id:
+        students = students.filter(grade_id=grade_id)
+    if stream_id:
+        students = students.filter(stream_id=stream_id)
+        
+    return render(request, 'portal/library/partials/student_options.html', {'students': students})
+
+def sitemap(request):
+    """Simple dynamic sitemap for public pages."""
+    from django.urls import reverse
+    base_url = f"{request.scheme}://{request.get_host()}"
+    urls = [
+        base_url + reverse('portal:landing'),
+        base_url + reverse('portal:about'),
+        base_url + reverse('portal:login'),
+    ]
+    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    for url in urls:
+        xml += f'  <url>\n    <loc>{url}</loc>\n  </url>\n'
+    xml += '</urlset>'
+    return HttpResponse(xml, content_type="application/xml")
+
+@login_required
+def borrowing_list(request):
+    school = request.user.school
+    
+    # Update overdue statuses
+    from django.utils import timezone
+    Borrowing.objects.filter(
+        school=school, 
+        status=Borrowing.Status.ISSUED, 
+        due_date__lt=timezone.now().date()
+    ).update(status=Borrowing.Status.OVERDUE)
+
+    borrowings = Borrowing.objects.filter(school=school).order_by('-issue_date')
+    
+    status_filter = request.GET.get('status')
+    if status_filter:
+        borrowings = borrowings.filter(status=status_filter)
+        
+    return render(request, 'portal/library/borrowing_list.html', {
+        'borrowings': borrowings,
+        'status_choices': Borrowing.Status.choices,
+        'selected_status': status_filter
+    })
+
+@login_required
+def return_book(request, pk):
+    borrowing = get_object_or_404(Borrowing, pk=pk, school=request.user.school)
+    if borrowing.status == Borrowing.Status.ISSUED or borrowing.status == Borrowing.Status.OVERDUE:
+        borrowing.status = Borrowing.Status.RETURNED
+        from django.utils import timezone
+        borrowing.return_date = timezone.now().date()
+        borrowing.save()
+        
+        # Update book availability
+        book = borrowing.book
+        book.available_copies += 1
+        book.save()
+        
+        messages.success(request, f"Book '{book.title}' returned successfully.")
+        
+    return redirect('portal:borrowing_list')
+
+# ----------------------------------------------------------------------
+# 12. Financial Management Views
+# ----------------------------------------------------------------------
+
+@login_required
+def finance_dashboard(request):
+    """
+    RESTRICTED ACCESS: 
+    - Admins: View school-wide financial summary.
+    - Class Teachers: Redirected to their specific class finance view.
+    - Other Teachers: Access denied.
+    """
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if teacher and teacher.is_class_teacher and teacher.assigned_stream:
+            # If they are a class teacher, send them to their specific class view
+            messages.info(request, f"Redirected to Finance for your class: {teacher.assigned_stream}")
+            return redirect(f"{reverse('portal:stream_finance_view')}?stream={teacher.assigned_stream.id}")
+        
+        # Otherwise, they have no business here
+        messages.error(request, "Access Denied: Only administrators or class teachers can access finance.")
+        return redirect('portal:dashboard')
+        
+    school = request.user.school
+    total_expected = StudentFee.objects.filter(school=school).aggregate(Sum('amount_due'))['amount_due__sum'] or 0
+    total_collected = Transaction.objects.filter(school=school).aggregate(Sum('amount'))['amount__sum'] or 0
+    total_pending = total_expected - total_collected
+    
+    recent_transactions = Transaction.objects.filter(school=school).select_related('student_fee__student').order_by('-date')[:10]
+    fee_categories = FeeCategory.objects.filter(school=school)
+    
+    context = {
+        'total_expected': total_expected,
+        'total_collected': total_collected,
+        'total_pending': total_pending,
+        'recent_transactions': recent_transactions,
+        'fee_categories': fee_categories,
+    }
+    return render(request, 'portal/finance/dashboard.html', context)
+
+@login_required
+def fee_categories(request):
+    """
+    RESTRICTED: Only administrators can create new fee categories.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can manage fee categories.")
+        return redirect('portal:dashboard')
+    
+    school = request.user.school
+    categories = FeeCategory.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        description = request.POST.get('description')
+        FeeCategory.objects.create(school=school, name=name, description=description)
+        messages.success(request, f"Fee category '{name}' created.")
+        return redirect('portal:fee_categories')
+        
+    return render(request, 'portal/finance/categories.html', {'categories': categories})
+
+@login_required
+def edit_fee_category(request, pk):
+    """
+    RESTRICTED: Only administrators can edit fee categories.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can modify fee categories.")
+        return redirect('portal:dashboard')
+    
+    category = get_object_or_404(FeeCategory, id=pk, school=request.user.school)
+    
+    if request.method == 'POST':
+        category.name = request.POST.get('name')
+        category.description = request.POST.get('description')
+        category.save()
+        messages.success(request, f"Fee category '{category.name}' updated.")
+        return redirect('portal:fee_categories')
+    
+    return render(request, 'portal/finance/edit_category.html', {'category': category})
+
+@login_required
+def delete_fee_category(request, pk):
+    """
+    RESTRICTED: Only administrators can delete fee categories.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can delete fee categories.")
+        return redirect('portal:dashboard')
+    
+    category = get_object_or_404(FeeCategory, id=pk, school=request.user.school)
+    name = category.name
+    category.delete()
+    messages.success(request, f"Fee category '{name}' deleted.")
+    return redirect('portal:fee_categories')
+
+@login_required
+def fee_structure(request):
+    """
+    RESTRICTED: Only administrators can define the fee structure for different grades.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can manage the fee structure.")
+        return redirect('portal:dashboard')
+        
+    school = request.user.school
+    structures = FeeStructure.objects.filter(school=school).select_related('category', 'grade')
+    categories = FeeCategory.objects.filter(school=school)
+    grades = GradeDefinition.objects.filter(school=school)
+    
+    if request.method == 'POST':
+        category_id = request.POST.get('category')
+        grade_id = request.POST.get('grade')
+        amount = request.POST.get('amount')
+        term = request.POST.get('term')
+        
+        category = get_object_or_404(FeeCategory, id=category_id, school=school)
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        
+        FeeStructure.objects.create(
+            school=school,
+            category=category,
+            grade=grade,
+            amount=amount,
+            term=term
+        )
+        messages.success(request, f"Fee structure created for {grade.name}.")
+        return redirect('portal:fee_structure')
+        
+    return render(request, 'portal/finance/structure.html', {
+        'structures': structures,
+        'categories': categories,
+        'grades': grades
+    })
+
+@login_required
+def assign_fees_bulk(request):
+    """
+    RESTRICTED: Only administrators can assign fees in bulk to entire grades or streams.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can perform bulk fee assignments.")
+        return redirect('portal:dashboard')
+        
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    structures = FeeStructure.objects.filter(school=school).select_related('category', 'grade')
+    
+    if request.method == 'POST':
+        grade_id = request.POST.get('grade')
+        stream_id = request.POST.get('stream')
+        structure_id = request.POST.get('structure')
+        
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        structure = get_object_or_404(FeeStructure, id=structure_id, school=school)
+        
+        students = Student.objects.filter(school=school, grade=grade)
+        if stream_id:
+            students = students.filter(stream_id=stream_id)
+            
+        count = 0
+        for student in students:
+            # Avoid duplicate assignments
+            if not StudentFee.objects.filter(student=student, fee_structure=structure).exists():
+                StudentFee.objects.create(
+                    school=school,
+                    student=student,
+                    fee_structure=structure,
+                    amount_due=structure.amount
+                )
+                count += 1
+        
+        target_name = f"{grade.name}"
+        if stream_id:
+            stream = StreamDefinition.objects.get(id=stream_id)
+            target_name += f" - {stream.name}"
+            
+        messages.success(request, f"Assigned fees to {count} students in {target_name}.")
+        return redirect('portal:finance_dashboard')
+        
+    return render(request, 'portal/finance/assign_bulk.html', {
+        'grades': grades,
+        'structures': structures
+    })
+
+@login_required
+def stream_finance_view(request):
+    """
+    RESTRICTED ACCESS:
+    - Admins: Can view financial status of any stream.
+    - Class Teachers: Can ONLY view the financial status of their assigned stream.
+    """
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    
+    selected_stream_id = request.GET.get('stream')
+    
+    # Permission Check
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream):
+            messages.error(request, "Access Denied: You are not a class teacher.")
+            return redirect('portal:dashboard')
+        
+        # If they are a class teacher, enforce that they only see THEIR stream
+        if not selected_stream_id or int(selected_stream_id) != teacher.assigned_stream.id:
+            messages.warning(request, "Access restricted to your assigned class.")
+            return redirect(f"{reverse('portal:stream_finance_view')}?stream={teacher.assigned_stream.id}")
+
+    selected_stream = None
+    students_data = []
+    
+    if selected_stream_id:
+        selected_stream = get_object_or_404(StreamDefinition, id=selected_stream_id, school=school)
+        students = Student.objects.filter(school=school, stream=selected_stream).order_by('first_name', 'last_name')
+        
+        for student in students:
+            fees = StudentFee.objects.filter(student=student)
+            total_due = fees.aggregate(Sum('amount_due'))['amount_due__sum'] or 0
+            total_paid = Transaction.objects.filter(student_fee__student=student).aggregate(Sum('amount'))['amount__sum'] or 0
+            balance = total_due - total_paid
+            
+            students_data.append({
+                'student': student,
+                'total_due': total_due,
+                'total_paid': total_paid,
+                'balance': balance
+            })
+            
+    return render(request, 'portal/finance/stream_view.html', {
+        'grades': grades,
+        'selected_stream': selected_stream,
+        'students_data': students_data,
+    })
+
+@login_required
+def download_stream_finance_xlsx(request, stream_id):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+        
+    school = request.user.school
+    stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+    
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = f"Finance - {stream.name}"
+    
+    # Headers
+    headers = ["ADM No", "Student Name", "Total Due (KSH)", "Total Paid (KSH)", "Balance (KSH)"]
+    ws.append(headers)
+    
+    # Data
+    students = Student.objects.filter(school=school, stream=stream).order_by('first_name', 'last_name')
+    for student in students:
+        fees = StudentFee.objects.filter(student=student)
+        total_due = fees.aggregate(Sum('amount_due'))['amount_due__sum'] or 0
+        total_paid = Transaction.objects.filter(student_fee__student=student).aggregate(Sum('amount'))['amount__sum'] or 0
+        balance = total_due - total_paid
+        
+        ws.append([
+            student.admission_number,
+            f"{student.first_name} {student.last_name}",
+            float(total_due),
+            float(total_paid),
+            float(balance)
+        ])
+    
+    # Styling (Optional but nice)
+    from openpyxl.styles import Font
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+        
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    
+    filename = f"Finance_{stream.grade.name}_{stream.name}.xlsx".replace(" ", "_")
+    response = HttpResponse(buffer.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+@login_required
+def student_finance_detail(request, student_id):
+    """
+    RESTRICTED ACCESS:
+    - Admins: Full access to any student's financial records.
+    - Class Teachers: Access to students within their assigned class only.
+    """
+    school = request.user.school
+    student = get_object_or_404(Student, id=student_id, school=school)
+    
+    # Permission Check
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        # Check if teacher is the class teacher for THIS student's stream
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+            messages.error(request, "Access Denied: You are not the class teacher for this student.")
+            return redirect('portal:dashboard')
+
+    fees = StudentFee.objects.filter(student=student).select_related('fee_structure__category')
+    transactions = Transaction.objects.filter(student_fee__student=student).order_by('-date')
+    
+    # Fees that can still be assigned (those not already assigned)
+    assigned_structure_ids = fees.values_list('fee_structure_id', flat=True)
+    available_structures = FeeStructure.objects.filter(
+        school=school, 
+        grade=student.grade
+    ).exclude(id__in=assigned_structure_ids).select_related('category')
+    
+    # Determine if the current user has modification rights (Admin or Class Teacher for this student)
+    can_modify = request.user.role == User.Role.ADMIN
+    if not can_modify:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        can_modify = teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream
+
+    return render(request, 'portal/finance/student_detail.html', {
+        'student': student,
+        'fees': fees,
+        'transactions': transactions,
+        'available_structures': available_structures,
+        'payment_methods': Transaction.Method.choices,
+        'is_admin': request.user.role == User.Role.ADMIN,
+        'can_modify': can_modify
+    })
+
+@login_required
+def assign_fee_individual(request, student_id):
+    """
+    RESTRICTED: Admins or the student's Class Teacher can assign specific fees.
+    """
+    school = request.user.school
+    student = get_object_or_404(Student, id=student_id, school=school)
+    
+    # Permission Check
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+            messages.error(request, "Access Denied: You cannot assign fees to this student.")
+            return redirect('portal:dashboard')
+            
+    if request.method == 'POST':
+        structure_id = request.POST.get('structure')
+        structure = get_object_or_404(FeeStructure, id=structure_id, school=school)
+        
+        if not StudentFee.objects.filter(student=student, fee_structure=structure).exists():
+            StudentFee.objects.create(
+                school=school,
+                student=student,
+                fee_structure=structure,
+                amount_due=structure.amount
+            )
+            messages.success(request, f"Assigned {structure.category.name} to {student.first_name}.")
+        else:
+            messages.warning(request, "This fee is already assigned to the student.")
+        return redirect('portal:student_finance_detail', student_id=student.id)
+
+    return redirect('portal:student_finance_detail', student_id=student.id)
+
+@login_required
+def record_payment(request):
+    """
+    RESTRICTED: Admins or the student's Class Teacher can record a payment transaction.
+    """
+    if request.method == 'POST':
+        school = request.user.school
+        student_fee_id = request.POST.get('student_fee_id')
+        amount_str = request.POST.get('amount')
+        method = request.POST.get('method')
+        reference = request.POST.get('reference')
+        
+        student_fee = get_object_or_404(StudentFee, id=student_fee_id, school=school)
+        
+        # Permission Check
+        if request.user.role != User.Role.ADMIN:
+            teacher = getattr(request.user, 'teacher_profile', None)
+            if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student_fee.student.stream):
+                messages.error(request, "Access Denied: You cannot record payments for this student.")
+                return redirect('portal:dashboard')
+
+        try:
+            amount = Decimal(amount_str)
+        except (TypeError, ValueError):
+            messages.error(request, "Invalid amount provided.")
+            return redirect('portal:student_finance_detail', student_id=student_fee.student.id)
+
+        Transaction.objects.create(
+            school=school,
+            student_fee=student_fee,
+            amount=amount,
+            method=method,
+            reference=reference
+        )
+        messages.success(request, f"Payment of KSH {amount} recorded for {student_fee.student.first_name}.")
+        return redirect('portal:student_finance_detail', student_id=student_fee.student.id)
+    return redirect('portal:finance_dashboard')
+
+@login_required
+def promote_students_view(request):
+    """
+    RESTRICTED: Only administrators can promote students to the next grade.
+    Promotes students based on the sequence defined in GradeDefinition.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can promote students.")
+        return redirect('portal:dashboard')
+    
+    school = request.user.school
+    
+    if request.method == 'POST':
+        # Get all grades for this school ordered by sequence
+        grades = list(GradeDefinition.objects.filter(school=school).order_by('sequence'))
+        
+        promotion_count = 0
+        skipped_count = 0
+        
+        students = Student.objects.filter(school=school)
+        
+        for student in students:
+            current_grade = student.grade
+            
+            # Find current grade's index in the sorted list
+            try:
+                current_idx = next(i for i, g in enumerate(grades) if g.id == current_grade.id)
+            except StopIteration:
+                skipped_count += 1
+                continue
+                
+            # Check if there is a next grade
+            if current_idx + 1 < len(grades):
+                next_grade = grades[current_idx + 1]
+                
+                # Try to find a stream in the next grade with the SAME name
+                target_stream = StreamDefinition.objects.filter(
+                    school=school, 
+                    grade=next_grade, 
+                    name__iexact=student.stream.name
+                ).first()
+                
+                # If same name stream doesn't exist, pick the first available stream in that grade
+                if not target_stream:
+                    target_stream = StreamDefinition.objects.filter(
+                        school=school, 
+                        grade=next_grade
+                    ).first()
+                
+                if target_stream:
+                    student.grade = next_grade
+                    student.stream = target_stream
+                    student.save()
+                    promotion_count += 1
+                else:
+                    skipped_count += 1
+            else:
+                # Student is already in the highest grade
+                skipped_count += 1
+        
+        if promotion_count > 0:
+            messages.success(request, f"Successfully promoted {promotion_count} students. {skipped_count} students were not promoted (highest grade reached or missing streams).")
+        else:
+            messages.warning(request, f"No students were promoted. They might already be in the highest grade or missing target streams.")
+            
+        return redirect('portal:student_list')
+        
+    return redirect('portal:student_list')
+
+# ----------------------------------------------------------------------
+# 13. Public Pages
+# ----------------------------------------------------------------------
+
+def landing_page(request):
+    if request.user.is_authenticated:
+        return redirect('portal:dashboard')
+    return render(request, 'portal/public/landing.html')
+
+def about_page(request):
+    return render(request, 'portal/public/about.html')
+
+def terms_page(request):
+    return render(request, 'portal/public/terms.html')
+
+def privacy_page(request):
+    return render(request, 'portal/public/privacy.html')
+
+@login_required
+def subject_teachers_setup(request):
+    school = request.user.school
+    teachers = TeacherProfile.objects.filter(school=school)
+    subjects = Subject.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    assignments = SubjectAssignment.objects.filter(school=school).select_related('teacher', 'subject', 'stream__grade')
+    
+    if request.method == 'POST':
+        teacher_id = request.POST.get('teacher_id')
+        subject_id = request.POST.get('subject_id')
+        stream_id = request.POST.get('stream_id')
+        
+        teacher = get_object_or_404(TeacherProfile, id=teacher_id, school=school)
+        subject = get_object_or_404(Subject, id=subject_id, school=school)
+        stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+        
+        SubjectAssignment.objects.update_or_create(
+            subject=subject,
+            stream=stream,
+            school=school,
+            defaults={'teacher': teacher}
+        )
+        messages.success(request, f"Assigned {teacher.first_name} to {subject.name} in {stream.grade.name} {stream.name}")
+        return redirect('portal:subject_teachers_setup')
+        
+    return render(request, 'portal/reports/subject_teachers.html', {
+        'teachers': teachers,
+        'subjects': subjects,
+        'streams': streams,
+        'assignments': assignments
+    })
+
+@login_required
+def delete_subject_teacher(request, assignment_id):
+    if request.method == 'POST':
+        assignment = get_object_or_404(SubjectAssignment, id=assignment_id, school=request.user.school)
+        assignment.delete()
+        messages.success(request, "Subject assignment removed.")
+    return redirect('portal:subject_teachers_setup')
+
+import openpyxl
+from io import BytesIO
+from openpyxl.utils import get_column_letter
+
+# --- AUTHENTICATION VIEWS ---
+
+from django.contrib.auth import authenticate, login
+from django.contrib import messages
+from django.contrib.auth import authenticate, login
+
+class CustomLoginView(LoginView):
+    template_name = 'portal/login.html'
+
+    def form_valid(self, form):
+        remember_me = self.request.POST.get('remember_me')
+        if not remember_me:
+            # Session expires when browser is closed
+            self.request.session.set_expiry(0)
+        else:
+            # Session lasts for 2 weeks
+            self.request.session.set_expiry(1209600)
+
+        school_code = self.request.POST.get('school_code', '').upper()
+        username = form.cleaned_data.get('username')
+        password = form.cleaned_data.get('password')
+        
+        user = authenticate(self.request, username=username, password=password)
+        
+        if user is not None:
+            # Check if the user belongs to the school code they typed in
+            if user.school and user.school.code == school_code:
+                login(self.request, user)
+                return redirect(self.get_success_url())
+            else:
+                messages.error(self.request, "Access Denied: School code does not match account.")
+                return self.form_invalid(form)
+        
+        return super().form_valid(form)
+
+class CustomLogoutView(LogoutView):
+    next_page = 'portal:login'
+
+    def dispatch(self, request, *args, **kwargs):
+        # Support logout via GET for mobile links
+        if request.method == 'GET':
+            from django.contrib.auth import logout
+            logout(request)
+            return redirect(self.next_page)
+        return super().dispatch(request, *args, **kwargs)
+
+def generate_temp_password(length=10):
+    """Generates a secure-ish random temporary password."""
+    characters = string.ascii_letters + string.digits + "@#$%"
+    return ''.join(random.choice(characters) for i in range(length))
+from django.http import HttpResponse
+from reportlab.lib.pagesizes import letter, landscape
+from reportlab.pdfgen import canvas
+from reportlab.lib import colors
+from reportlab.lib.units import inch
+
+from django.contrib.auth import update_session_auth_hash
+
+@login_required
+def admin_profile(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+    
+    school = request.user.school
+    context = {
+        'school': school,
+        'user': request.user
+    }
+
+    if request.method == 'POST':
+        new_username = request.POST.get('username')
+        new_password = request.POST.get('password')
+        school_name = request.POST.get('school_name')
+        school_address = request.POST.get('school_address')
+        
+        if new_username:
+            request.user.username = new_username
+        
+        if new_password:
+            request.user.set_password(new_password)
+            request.user.save()
+            update_session_auth_hash(request, request.user)
+        else:
+            request.user.save()
+
+        if school_name:
+            school.name = school_name
+        if school_address:
+            school.address = school_address
+        school.save()
+            
+        messages.success(request, "Settings updated successfully!")
+        
+        # Pass the plain password to context just for this once to allow PDF download/copy
+        context['new_password'] = new_password
+        context['updated'] = True
+        return render(request, 'portal/admin_profile.html', context)
+
+    return render(request, 'portal/admin_profile.html', context)
+
+@login_required
+def download_credentials(request):
+    # If parameters are provided, use them (fallback for setup success)
+    # Otherwise use current user info
+    username = request.GET.get('u') or request.user.username
+    password = request.GET.get('p') or "********"
+    school_name = request.GET.get('s') or (request.user.school.name if request.user.school else "Mwalimu Ease")
+    school_code = request.GET.get('c') or (request.user.school.code if request.user.school else "N/A")
+
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{school_code}_credentials.pdf"'
+
+    p = canvas.Canvas(response, pagesize=letter)
+    width, height = letter
+
+    # Header
+    p.setFont("Helvetica-Bold", 24)
+    p.drawCentredString(width / 2, height - 1 * inch, "Mwalimu Ease Management System")
+    
+    p.setFont("Helvetica", 12)
+    p.drawCentredString(width / 2, height - 1.3 * inch, "Official Login Details")
+    
+    p.line(1 * inch, height - 1.5 * inch, width - 1 * inch, height - 1.5 * inch)
+
+    # Content Box
+    p.setFont("Helvetica-Bold", 14)
+    p.drawString(1.2 * inch, height - 2.2 * inch, f"School Name: {school_name}")
+    p.drawString(1.2 * inch, height - 2.5 * inch, f"School Code: {school_code}")
+    
+    p.setStrokeColor(colors.lightgrey)
+    p.rect(1 * inch, height - 4 * inch, width - 2 * inch, 1.2 * inch)
+    
+    p.setFont("Helvetica-Bold", 12)
+    p.drawString(1.5 * inch, height - 3.2 * inch, "ADMINISTRATOR LOGIN DETAILS")
+    
+    p.setFont("Helvetica", 11)
+    p.drawString(1.5 * inch, height - 3.5 * inch, f"Username: {username}")
+    p.drawString(1.5 * inch, height - 3.7 * inch, f"Temporary Password: {password}")
+
+    # Instructions
+    p.setFont("Helvetica-Oblique", 10)
+    p.drawString(1 * inch, height - 4.5 * inch, "IMPORTANT INSTRUCTIONS:")
+    
+    instructions = [
+        "1. Go to the login page of the Mwalimu Ease portal.",
+        f"2. Enter your School Code: {school_code}",
+        "3. Enter the Username and Password written above.",
+        "4. After logging in, we recommend you change your password in settings.",
+        "5. Keep this document safe. It has your access information."
+    ]
+    
+    y = height - 4.8 * inch
+    for line in instructions:
+        p.drawString(1.2 * inch, y, line)
+        y -= 0.2 * inch
+
+    # Footer and Watermark logic
+    school_obj = request.user.school
+    if school_obj:
+        add_pdf_watermark_and_footer(p, school_obj)
+
+    p.showPage()
+    p.save()
+    return response
+@login_required
+def school_setup(request):
+    user = request.user
+
+    # 1. If setup is already fully complete, go to dashboard
+    if user.school and user.has_completed_setup:
+        return redirect('portal:dashboard')
+
+    # 2. They have a school but setup isn't "complete" for this user
+    if user.school and not user.has_completed_setup:
+        school = user.school
+
+        # Check if this is a Google/social user (not a local credential user)
+        from allauth.socialaccount.models import SocialAccount
+        is_social_user = SocialAccount.objects.filter(user=user).exists()
+
+        if is_social_user:
+            # Find the real local admin account for this school
+            local_admin = User.objects.filter(
+                school=school,
+                role='ADMIN',
+                has_completed_setup=True,
+            ).exclude(pk=user.pk).first()
+
+            if local_admin:
+                # Instead of programmatically logging them in as a different user (which causes confusion),
+                # just mark the current social user as done and move on.
+                user.has_completed_setup = True
+                user.save(update_fields=['has_completed_setup'])
+                return redirect('portal:dashboard')
+            else:
+                # Local admin doesn't exist yet OR setup never fully completed.
+                # Show the success/credentials page if credentials still exist.
+                if school.temp_admin_username and school.temp_admin_password:
+                    return render(request, 'portal/setup_success.html', {
+                        'username': school.temp_admin_username,
+                        'password': school.temp_admin_password,
+                        'school_name': school.name,
+                        'school_code': school.code,
+                    })
+                # No credentials to show — just mark done and go
+                user.has_completed_setup = True
+                user.save(update_fields=['has_completed_setup'])
+                return redirect('portal:dashboard')
+
+        # For the generated local admin account itself
+        if user.username == school.temp_admin_username:
+            user.has_completed_setup = True
+            user.save()
+            return redirect('portal:dashboard')
+
+        # For any other case where credentials still exist, show success page
+        if school.temp_admin_username and school.temp_admin_password:
+            return render(request, 'portal/setup_success.html', {
+                'username': school.temp_admin_username,
+                'password': school.temp_admin_password,
+                'school_name': school.name,
+                'school_code': school.code,
+            })
+
+        # Fallback
+        user.has_completed_setup = True
+        user.save()
+        return redirect('portal:dashboard')
+
+    if request.method == 'POST':
+        school_name = request.POST.get('school_name')
+        school_code = request.POST.get('school_code').upper()
+
+        # 3. Create the School
+        new_school = School.objects.create(
+            name=school_name,
+            code=school_code
+        )
+
+        # 4. Generate Credentials
+        prefix = "".join([word[0] for word in school_name.split()]).upper()
+        generated_username = f"{prefix}{random.randint(1000, 9999)}"
+        temp_password = generate_temp_password()
+        
+        # Store them temporarily in the school object
+        new_school.temp_admin_username = generated_username
+        new_school.temp_admin_password = temp_password
+        new_school.save()
+
+        # 5. Create the Local Admin User
+        # Ensure we have an email even if request.user.email is empty (source from social extra data if needed)
+        user_email = user.email
+        if not user_email:
+            from allauth.socialaccount.models import SocialAccount
+            social_acc = SocialAccount.objects.filter(user=user).first()
+            if social_acc:
+                user_email = social_acc.extra_data.get('email', '')
+
+        new_admin = User.objects.create_user(
+            username=generated_username,
+            password=temp_password,
+            email=user_email,
+            school=new_school
+        )
+        new_admin.role = 'ADMIN'
+        new_admin.is_staff = True
+        new_admin.has_completed_setup = True  # This user is ready to go!
+        new_admin.save()
+        
+        # 6. Link CURRENT Google user to the school as an admin too
+        user.school = new_school
+        user.role = 'ADMIN'
+        user.has_completed_setup = False # Explicitly false until they click 'Enter'
+        if user_email and not user.email:
+            user.email = user_email
+        user.save()
+
+        return render(request, 'portal/setup_success.html', {
+            'username': generated_username,
+            'password': temp_password,
+            'school_name': school_name,
+            'school_code': school_code
+        })
+
+    return render(request, 'portal/setup_school.html')
+
+@login_required
+def complete_setup(request):
+    """Finalizes setup, clears temp credentials, and moves to dashboard."""
+    if request.user.school:
+        user = request.user
+        school = user.school
+        
+        # Mark setup as complete for this user
+        user.has_completed_setup = True
+        user.save()
+        
+        # Clear sensitive temp info from school
+        school.temp_admin_username = None
+        school.temp_admin_password = None
+        school.save()
+        
+    return redirect('portal:dashboard')
+
+@login_required
+def dashboard_view(request):
+    user = request.user
+    school = user.school
+
+    # Safety check: if no school is linked, try to find one by email fallback
+    if not school:
+        # Source email from user model OR social account extra data
+        user_email = user.email
+        if not user_email:
+            from allauth.socialaccount.models import SocialAccount
+            social_acc = SocialAccount.objects.filter(user=user).first()
+            if social_acc:
+                user_email = social_acc.extra_data.get('email', '')
+        
+        if user_email:
+            linked_user = User.objects.filter(email__iexact=user_email, school__isnull=False).first()
+            if linked_user:
+                user.school = linked_user.school
+                user.role = 'ADMIN'
+                user.has_completed_setup = True
+                user.save(update_fields=['school', 'role', 'has_completed_setup'])
+                school = user.school
+                
+                # Also ensure primary email is set if it was missing
+                if not user.email:
+                    user.email = user_email
+                    user.save(update_fields=['email'])
+
+    # If STILL no school, force setup
+    if not school:
+        if user.role == User.Role.ADMIN:
+            return redirect('portal:school_setup')
+        else:
+            messages.error(request, "Access Denied: Your account is not linked to any school.")
+            return redirect('portal:login')
+    
+    # If setup not finished, handle appropriately
+    if not user.has_completed_setup:
+        # If this is a Google/social user who has a school, they're done — mark complete and proceed
+        from allauth.socialaccount.models import SocialAccount
+        if SocialAccount.objects.filter(user=user).exists():
+            user.has_completed_setup = True
+            user.save(update_fields=['has_completed_setup'])
+        # Only redirect local admin users who still have credentials to be shown
+        elif user.role == User.Role.ADMIN and school.temp_admin_username:
+            return redirect('portal:school_setup')
+        else:
+            user.has_completed_setup = True
+            user.save(update_fields=['has_completed_setup'])
+
+    # If the school is an empty shell (no grades), send Admin to Step 1
+    if user.role == User.Role.ADMIN:
+        if not GradeDefinition.objects.filter(school=school).exists():
+            messages.info(request, "Welcome! Let's start by defining which grades are in your school.")
+            return redirect('portal:structure')
+
+    # Data for the Summary Cards
+    student_count = Student.objects.filter(school=school).count()
+    teacher_count = TeacherProfile.objects.filter(school=school).count()
+    grade_count = GradeDefinition.objects.filter(school=school).count()
+    
+    # Context for the UI
+    context = {
+        'school': school,
+        'student_count': student_count,
+        'teacher_count': teacher_count,
+        'grade_count': grade_count,
+        'is_admin': user.role == User.Role.ADMIN,
+        # Get recent students added to this school
+        'recent_students': Student.objects.filter(school=school).order_by('-id')[:5],
+    }
+
+    return render(request, 'portal/dashboards/dashboard_main.html', context)
+
+@login_required
+def download_student_template(request):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Students Template"
+    
+    headers = ["First Name", "Last Name", "Admission Number", "Assessment Number", "Grade", "Stream"]
+    ws.append(headers)
+    
+    # Add an example
+    ws.append(["John", "Doe", "ADM/001", "123456789", "Grade 1", "East"])
+    
+    # Freeze header
+    ws.freeze_panes = "A2"
+    
+    # Adjust widths
+    for i, width in enumerate([15, 15, 20, 20, 15, 15], 1):
+        ws.column_dimensions[get_column_letter(i)].width = width
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = 'attachment; filename="student_upload_template.xlsx"'
+    return response
+
+@login_required
+def bulk_upload_students(request):
+    """
+    RESTRICTED: Only administrators can perform bulk student uploads.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can perform bulk uploads.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    
+    if request.method == 'POST':
+        if 'confirm_save' in request.POST:
+            first_names = request.POST.getlist('first_name')
+            last_names = request.POST.getlist('last_name')
+            admission_numbers = request.POST.getlist('admission_number')
+            assessment_numbers = request.POST.getlist('assessment_number')
+            stream_ids = request.POST.getlist('stream_id')
+            
+            created_count = 0
+            for i in range(len(first_names)):
+                if not first_names[i] or not last_names[i] or not admission_numbers[i] or not stream_ids[i]:
+                    continue
+                
+                try:
+                    stream = StreamDefinition.objects.get(id=stream_ids[i], school=school)
+                    Student.objects.create(
+                        first_name=first_names[i],
+                        last_name=last_names[i],
+                        admission_number=admission_numbers[i],
+                        assessment_number=assessment_numbers[i],
+                        grade=stream.grade,
+                        stream=stream,
+                        school=school
+                    )
+                    created_count += 1
+                except Exception:
+                    pass
+            
+            messages.success(request, f"Successfully uploaded {created_count} students.")
+            return redirect('portal:student_list')
+            
+        excel_file = request.FILES.get('file')
+        if not excel_file:
+            messages.error(request, "No file uploaded.")
+            return redirect('portal:bulk_upload')
+            
+        try:
+            wb = openpyxl.load_workbook(excel_file)
+            ws = wb.active
+            
+            students_data = []
+            has_errors = False
+            
+            for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=1):
+                if not any(row): continue
+                
+                # Unpack safely
+                data = (list(row) + [None]*6)[:6]
+                f_name, l_name, adm_no, asm_no, g_name, s_name = data
+                
+                error = None
+                stream_id = None
+                
+                if not f_name or not l_name or not adm_no:
+                    error = "Missing required fields (Name/ADM)."
+                elif Student.objects.filter(admission_number=adm_no).exists():
+                    error = f"ADM {adm_no} exists."
+                else:
+                    grade = GradeDefinition.objects.filter(school=school, name__iexact=g_name).first()
+                    if grade:
+                        stream = StreamDefinition.objects.filter(school=school, grade=grade, name__iexact=s_name).first()
+                        if stream:
+                            stream_id = stream.id
+                        else:
+                            error = f"Stream '{s_name}' not found."
+                    else:
+                        error = f"Grade '{g_name}' not found."
+
+                if error: has_errors = True
+                
+                students_data.append({
+                    'row_idx': row_idx,
+                    'first_name': f_name or "",
+                    'last_name': l_name or "",
+                    'admission_number': adm_no or "",
+                    'assessment_number': asm_no or "",
+                    'grade_name': g_name or "",
+                    'stream_name': s_name or "",
+                    'stream_id': stream_id,
+                    'error': error
+                })
+                
+            return render(request, 'portal/students/bulk_upload_confirm.html', {
+                'students': students_data,
+                'has_errors': has_errors
+            })
+            
+        except Exception as e:
+            messages.error(request, f"File error: {str(e)}")
+            return redirect('portal:bulk_upload')
+
+    return render(request, 'portal/students/bulk_upload_form.html')
+
+@login_required
+def add_teacher(request):
+    """
+    RESTRICTED: Only administrators can add new teachers or staff members to the system.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can add teachers.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    default_password = f"{school.name.replace(' ', '')}2026"
+
+    if request.method == 'POST':
+        f_name = request.POST.get('first_name', '').strip()
+        l_name = request.POST.get('last_name', '').strip()
+        role = request.POST.get('role', User.Role.TEACHER)
+
+        if not f_name or not l_name:
+            messages.error(request, "First name and Last name are required.")
+            return redirect('portal:add_teacher')
+
+        # 1. Create the base User
+
+        username = f"{f_name.lower()}.{l_name.lower()}@{school.code.lower()}"
+        
+        # 2. Check for username collisions
+        if User.objects.filter(username=username).exists():
+            username = f"{f_name.lower()}{random.randint(10,99)}@{school.code.lower()}"
+
+        new_user = User.objects.create(
+            username=username,
+            first_name=f_name,
+            last_name=l_name,
+            school=school,
+            role=role
+        )
+        
+        new_user.set_password(default_password)
+        new_user.save()
+        
+        TeacherProfile.objects.create(
+            user=new_user,
+            school=school,
+            first_name=f_name,
+            last_name=l_name,
+            must_change_password=True
+        )
+        
+        messages.success(request, f"Teacher {f_name} added!")
+        return render(request, 'portal/teachers/add_teacher.html', {
+            'created': True,
+            'username': username,
+            'password': default_password,
+            'name': f"{f_name} {l_name}",
+            'role': new_user.get_role_display(),
+            'school_name': school.name,
+            'school_code': school.code
+        })
+
+    return render(request, 'portal/teachers/add_teacher.html', {
+        'school_code': school.code.lower(),
+        'default_password': default_password,
+        'roles': User.Role.choices
+    })
+
+@login_required
+def edit_teacher(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+
+    teacher = get_object_or_404(TeacherProfile, id=pk, school=request.user.school)
+    user = teacher.user
+
+    if request.method == 'POST':
+        teacher.first_name = request.POST.get('first_name', '').strip()
+        teacher.last_name = request.POST.get('last_name', '').strip()
+        
+        user.first_name = teacher.first_name
+        user.last_name = teacher.last_name
+        user.role = request.POST.get('role', User.Role.TEACHER)
+        
+        new_password = request.POST.get('password')
+        if new_password:
+            user.set_password(new_password)
+        
+        teacher.save()
+        user.save()
+        
+        messages.success(request, f"Profile for {teacher.first_name} updated successfully.")
+        return redirect('portal:teacher_list')
+
+    return render(request, 'portal/teachers/edit_teacher.html', {
+        'teacher': teacher,
+        'roles': User.Role.choices
+    })
+
+@login_required
+def delete_teacher(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+
+    teacher = get_object_or_404(TeacherProfile, id=pk, school=request.user.school)
+    user = teacher.user
+    
+    name = f"{teacher.first_name} {teacher.last_name}"
+    user.delete() # This will also delete the profile via CASCADE
+    
+    messages.success(request, f"Teacher {name} has been removed from the system.")
+    return redirect('portal:teacher_list')
+
+@login_required
+def add_student(request):
+    """
+    RESTRICTED: 
+    - Admins: Can add students to any grade/stream.
+    - Class Teachers: Can only add students to their assigned stream.
+    """
+    school = request.user.school
+    
+    # Permission & Data Scope Check
+    if request.user.role == User.Role.ADMIN:
+        grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    else:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if teacher and teacher.is_class_teacher and teacher.assigned_stream:
+            # Only show their own grade/stream
+            grades = GradeDefinition.objects.filter(id=teacher.assigned_grade.id).prefetch_related('streams')
+        else:
+            messages.error(request, "Access Denied: You are not authorized to enroll students.")
+            return redirect('portal:dashboard')
+
+    if request.method == 'POST':
+        stream_id = request.POST.get('stream')
+        selected_stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+        
+        # Security check for teacher POST
+        if request.user.role != User.Role.ADMIN:
+            if selected_stream != teacher.assigned_stream:
+                messages.error(request, "Access Denied: You can only enroll students in your own class.")
+                return redirect('portal:add_student')
+
+        Student.objects.create(
+            first_name=request.POST.get('first_name'),
+            last_name=request.POST.get('last_name'),
+            admission_number=request.POST.get('admission_number'),
+            assessment_number=request.POST.get('assessment_number'),
+            grade=selected_stream.grade,
+            stream=selected_stream,
+            school=school
+        )
+        messages.success(request, f"Student {request.POST.get('first_name')} enrolled successfully.")
+        return redirect('portal:student_list')
+
+    return render(request, 'portal/students/add_student_form.html', {'grades': grades})
+
+@login_required
+def teacher_list(request):
+    teachers = TeacherProfile.objects.filter(school=request.user.school)
+    return render(request, 'portal/teachers/teacher_list.html', {'teachers': teachers})
+
+@login_required
+def student_list(request):
+    school = request.user.school
+    students = Student.objects.filter(school=school).select_related('grade', 'stream')
+    
+    # 1. Search Logic
+    search_query = request.GET.get('search', '')
+    if search_query:
+        from django.db.models import Q
+        students = students.filter(
+            Q(first_name__icontains=search_query) |
+            Q(last_name__icontains=search_query) |
+            Q(admission_number__icontains=search_query)
+        )
+    
+    # 2. Filter Logic
+    grade_id = request.GET.get('grade')
+    stream_id = request.GET.get('stream')
+    
+    if grade_id:
+        students = students.filter(grade_id=grade_id)
+    if stream_id:
+        students = students.filter(stream_id=stream_id)
+        
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    
+    return render(request, 'portal/students/student_list.html', {
+        'students': students,
+        'grades': grades,
+        'search_query': search_query,
+        'selected_grade': grade_id,
+        'selected_stream': stream_id,
+    })
+
+@login_required
+def edit_student(request, pk):
+    """
+    RESTRICTED: Admins or the student's Class Teacher can edit student details.
+    """
+    student = get_object_or_404(Student, pk=pk, school=request.user.school)
+    
+    # Permission Check
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+            messages.error(request, "Access Denied: You can only edit students in your own class.")
+            return redirect('portal:student_list')
+
+    # Fetch grades for the dropdown
+    if request.user.role == User.Role.ADMIN:
+        grades = GradeDefinition.objects.filter(school=request.user.school).prefetch_related('streams')
+    else:
+        # Teachers can only see their own grade to prevent moving students out of their class
+        grades = GradeDefinition.objects.filter(id=request.user.teacher_profile.assigned_grade.id).prefetch_related('streams')
+    
+    if request.method == 'POST':
+        student.first_name = request.POST.get('first_name')
+        student.last_name = request.POST.get('last_name')
+        student.admission_number = request.POST.get('admission_number')
+        student.assessment_number = request.POST.get('assessment_number')
+        
+        stream_id = request.POST.get('stream')
+        if stream_id:
+            stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
+            
+            # Security check for teacher: can't move student out of their class
+            if request.user.role != User.Role.ADMIN and stream != student.stream:
+                messages.error(request, "Access Denied: You cannot move students to other classes.")
+                return redirect('portal:edit_student', pk=pk)
+
+            student.stream = stream
+            student.grade = stream.grade
+            
+        student.save()
+        messages.success(request, f"Student {student.first_name} updated successfully.")
+        return redirect('portal:student_list')
+        
+    return render(request, 'portal/students/edit_student.html', {
+        'student': student,
+        'grades': grades
+    })
+
+@login_required
+def delete_student(request, pk):
+    """
+    RESTRICTED: Admins or the student's Class Teacher can delete a student record.
+    """
+    student = get_object_or_404(Student, pk=pk, school=request.user.school)
+    
+    # Permission Check
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+            messages.error(request, "Access Denied: You can only delete students in your own class.")
+            return redirect('portal:student_list')
+        
+    name = f"{student.first_name} {student.last_name}"
+    student.delete()
+    messages.success(request, f"Student {name} has been removed from the registry.")
+    return redirect('portal:student_list')
+
+@login_required
+def print_student_registry(request):
+    school = request.user.school
+    students = Student.objects.filter(school=school).select_related('grade', 'stream')
+    
+    # Apply same filters as main list
+    search_query = request.GET.get('search', '')
+    if search_query:
+        from django.db.models import Q
+        students = students.filter(
+            Q(first_name__icontains=search_query) |
+            Q(last_name__icontains=search_query) |
+            Q(admission_number__icontains=search_query)
+        )
+    
+    grade_id = request.GET.get('grade')
+    stream_id = request.GET.get('stream')
+    if grade_id:
+        students = students.filter(grade_id=grade_id)
+    if stream_id:
+        students = students.filter(stream_id=stream_id)
+
+    # PDF Generation
+    from django.http import HttpResponse
+    from reportlab.lib.pagesizes import letter, landscape
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.units import inch
+
+    response = HttpResponse(content_type='application/pdf')
+    filename = f"Student_Registry_{school.code}.pdf"
+    
+    if stream_id:
+        stream = StreamDefinition.objects.get(id=stream_id, school=school)
+        filename = f"Registry_{stream.grade.name}_{stream.name}.pdf"
+    elif grade_id:
+        grade = GradeDefinition.objects.get(id=grade_id, school=school)
+        filename = f"Registry_{grade.name}.pdf"
+        
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+
+    c = canvas.Canvas(response, pagesize=letter)
+    width, height = letter
+    
+    # Header
+    c.setFont("Helvetica-Bold", 16)
+    c.drawCentredString(width/2, height - 0.5 * inch, school.name.upper())
+    c.setFont("Helvetica", 10)
+    c.drawCentredString(width/2, height - 0.7 * inch, "OFFICIAL STUDENT REGISTRY")
+    
+    y = height - 1.2 * inch
+    
+    # Filter info
+    filter_text = "All Students"
+    if grade_id and stream_id:
+        stream = StreamDefinition.objects.get(id=stream_id, school=school)
+        filter_text = f"Grade: {stream.grade.name} | Stream: {stream.name}"
+    elif grade_id:
+        grade = GradeDefinition.objects.get(id=grade_id, school=school)
+        filter_text = f"Grade: {grade.name}"
+    
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(0.75 * inch, y, filter_text)
+    c.drawRightString(width - 0.75 * inch, y, f"Total: {students.count()}")
+    
+    y -= 0.3 * inch
+    c.line(0.75 * inch, y + 0.05 * inch, width - 0.75 * inch, y + 0.05 * inch)
+    
+    # Table Header
+    headers = ["#", "Admission No", "Student Name", "Grade", "Stream"]
+    cols = [0.75, 1.2, 2.5, 5.0, 6.5]
+    c.setFont("Helvetica-Bold", 9)
+    for i, h in enumerate(headers):
+        c.drawString(cols[i] * inch, y, h)
+    
+    y -= 0.25 * inch
+    c.setFont("Helvetica", 9)
+    
+    for idx, s in enumerate(students, 1):
+        if y < 1 * inch:
+            c.showPage()
+            y = height - 0.8 * inch
+            c.setFont("Helvetica", 9)
+            
+        c.drawString(cols[0] * inch, y, str(idx))
+        c.drawString(cols[1] * inch, y, s.admission_number)
+        c.drawString(cols[2] * inch, y, f"{s.first_name} {s.last_name}")
+        c.drawString(cols[3] * inch, y, s.grade.name)
+        c.drawString(cols[4] * inch, y, s.stream.name)
+        y -= 0.2 * inch
+
+    add_pdf_watermark_and_footer(c, school)
+    c.save()
+    return response
+
+@login_required
+def structure_view(request):
+    """
+    Shows the school grades and streams. Teachers can view, but only admins can modify.
+    """
+    grades = GradeDefinition.objects.filter(school=request.user.school).prefetch_related('streams')
+    return render(request, 'portal/structure.html', {
+        'grades': grades,
+        'is_admin': request.user.role == User.Role.ADMIN
+    })
+
+@login_required
+def initialize_standard_structure(request):
+    """
+    RESTRICTED: Only administrators can initialize or sync standard school grades.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can modify school structure.")
+        return redirect('portal:dashboard')
+        
+    standard_grades_data = [
+        ("PP1", "KINDERGARTEN"), ("PP2", "KINDERGARTEN"),
+        ("Grade 1", "LOWER_PRIMARY"), ("Grade 2", "LOWER_PRIMARY"), ("Grade 3", "LOWER_PRIMARY"),
+        ("Grade 4", "UPPER_PRIMARY"), ("Grade 5", "UPPER_PRIMARY"), ("Grade 6", "UPPER_PRIMARY"),
+        ("Grade 7", "JSS"), ("Grade 8", "JSS"), ("Grade 9", "JSS"),
+        ("Grade 10", "SS_CBC"), ("Grade 11", "SS_CBC"), ("Grade 12", "SS_CBC"),
+        ("Form 3", "SS_844"), ("Form 4", "SS_844")
+    ]
+    
+    # Ensure categories exist
+    category_names = {
+        "KINDERGARTEN": "Kindergarten / Pre-Primary",
+        "LOWER_PRIMARY": "Lower Primary (G1-G3)",
+        "UPPER_PRIMARY": "Upper Primary (G4-G6)",
+        "JSS": "Junior Secondary (G7-G9)",
+        "SS_CBC": "Senior Secondary (CBE)",
+        "SS_844": "Senior Secondary (8-4-4)"
+    }
+    for code, full_name in category_names.items():
+        GradeCategory.objects.get_or_create(code=code, defaults={'name': full_name})
+
+    if request.method == 'POST':
+        selected_names = request.POST.getlist('selected_grades')
+        school = request.user.school
+        
+        # 1. Create/Ensure selected ones exist
+        for index, (name, cat_code) in enumerate(standard_grades_data):
+            if name in selected_names:
+                cat = GradeCategory.objects.get(code=cat_code)
+                GradeDefinition.objects.update_or_create(
+                    name=name, 
+                    school=school,
+                    defaults={'sequence': index, 'category': cat}
+                )
+        
+        # 2. Remove ones that were deselected (Sync)
+        standard_names = [d[0] for d in standard_grades_data]
+        GradeDefinition.objects.filter(
+            school=school, 
+            name__in=standard_names
+        ).exclude(name__in=selected_names).delete()
+        
+        messages.success(request, "School structure updated successfully.")
+        return redirect('portal:structure')
+
+    # For GET: show which ones already exist
+    existing_grades = GradeDefinition.objects.filter(school=request.user.school).values_list('name', flat=True)
+    standard_names = [d[0] for d in standard_grades_data]
+    
+    return render(request, 'portal/init_structure.html', {
+        'standard_grades': standard_names,
+        'existing_grades': existing_grades
+    })
+
+@login_required
+def subject_setup(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school).select_related('category')
+    
+    if not grades.exists():
+        messages.warning(request, "Please set up your school grades first before adding subjects.")
+        return redirect('portal:structure')
+    
+    # Get active categories for this school (those with grades OR subjects)
+    active_categories = GradeCategory.objects.filter(
+        Q(gradedefinition__school=school) | Q(subjects__school=school)
+    ).distinct()
+    
+    # Predefined subjects by category
+    PREDEFINED_SUBJECTS = {
+        'KINDERGARTEN': [
+            "Language Activities", "Mathematical Activities", "Environmental Activities", 
+            "Psychomotor Activities", "Religious Education Activities"
+        ],
+        'LOWER_PRIMARY': [
+            "Literacy", "Kiswahili", "English", "Mathematics", "Environmental Activities", 
+            "Hygiene and Nutrition", "Religious Education", "Creative Activities", 
+            "Physical and Health Education"
+        ],
+        'UPPER_PRIMARY': [
+            "English", "Kiswahili", "Mathematics", "Science and Technology", "Social Studies", 
+            "Agriculture and Nutrition", "Religious Education", "Creative Arts and Sports"
+        ],
+        'JSS': [
+            "English", "Kiswahili", "Mathematics", "Pre-Technical Studies", "Integrated Science", 
+            "Social Studies", "Business Studies", "Agriculture and Nutrition", 
+            "Religious Education", "Creative Arts and Sports", "Physical and Health Education", 
+            "Life Skills Education", "Computer Science"
+        ],
+        'SS_CBC': [
+            "English", "Kiswahili", "Mathematics", "Biology", "Physics", "Chemistry", 
+            "History and Citizenship", "Geography", "Business Studies", "Agriculture"
+        ],
+        'SS_844': [
+            "Mathematics", "English", "Kiswahili", "Biology", "Physics", "Chemistry", 
+            "History", "Geography", "CRE", "IRE", "HRE", "Agriculture", "Business Studies", 
+            "Computer Studies", "Home Science", "Art and Design", "Music"
+        ]
+    }
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        
+        if action == 'add_predefined':
+            selected_subjects = request.POST.getlist('subjects')
+            category_id = request.POST.get('category_id')
+            category = GradeCategory.objects.get(id=category_id)
+            
+            added_count = 0
+            for sub_name in selected_subjects:
+                # System is CBC for all except SS_844
+                system = '844' if category.code == 'SS_844' else 'CBC'
+                
+                # Robustly find or create subject
+                subject = Subject.objects.filter(name__iexact=sub_name, school=school).first()
+                if not subject:
+                    subject = Subject.objects.create(name=sub_name, school=school, system=system)
+                
+                if category not in subject.grade_categories.all():
+                    subject.grade_categories.add(category)
+                    added_count += 1
+            
+            if added_count > 0:
+                messages.success(request, f"{added_count} subjects added to {category.name}")
+            else:
+                messages.info(request, f"Selected subjects were already assigned to {category.name}")
+            
+        elif action == 'add_custom':
+            sub_name = request.POST.get('name', '').strip()
+            category_ids = request.POST.getlist('categories')
+            system = request.POST.get('system', 'CBC')
+
+            if sub_name and category_ids:
+
+                # Robustly find or create subject
+                subject = Subject.objects.filter(name__iexact=sub_name, school=school).first()
+                if not subject:
+                    subject = Subject.objects.create(name=sub_name, school=school, system=system)
+
+                added_count = 0
+
+                for cat_id in category_ids:
+                    category = GradeCategory.objects.get(id=cat_id)
+                    if category not in subject.grade_categories.all():
+                        subject.grade_categories.add(category)
+                        added_count += 1
+                
+                if added_count > 0:
+                    messages.success(request, f"Subject '{subject.name}' added to {added_count} grades.")
+                else:
+                    messages.info(request, f"Subject '{subject.name}' was already assigned to selected grades.")
+            
+            # Persist categories in redirect
+            persist_url = reverse('portal:subject_setup')
+            if category_ids:
+                query_string = "&".join([f"c={cid}" for cid in category_ids])
+                persist_url += f"?{query_string}"
+            return redirect(persist_url)
+        
+        return redirect('portal:subject_setup')
+
+    # Get subjects already offered grouped by category
+    offered_subjects = {}
+    for cat in active_categories:
+        offered_subjects[cat.id] = Subject.objects.filter(school=school, grade_categories=cat)
+
+    persisted_categories = request.GET.getlist('c')
+
+    return render(request, 'portal/subject_setup.html', {
+        'active_categories': active_categories,
+        'predefined': PREDEFINED_SUBJECTS,
+        'offered_subjects': offered_subjects,
+        'all_categories': GradeCategory.objects.all(),
+        'persisted_categories': persisted_categories
+    })
+
+@login_required
+def delete_subject(request, subject_id):
+    """
+    RESTRICTED: Only administrators can remove subjects from the school curriculum.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can delete subjects.")
+        return redirect('portal:dashboard')
+
+    subject = get_object_or_404(Subject, id=subject_id, school=request.user.school)
+    name = subject.name
+    subject.delete()
+    messages.success(request, f"Subject '{name}' removed.")
+    return redirect('portal:subject_setup')
+
+@login_required
+def add_stream(request):
+    """
+    RESTRICTED: Only administrators can add new streams (classes) to a grade.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can add streams.")
+        return redirect('portal:dashboard')
+
+    if request.method == 'POST':
+        grade_id = request.POST.get('grade_id')
+        stream_name = request.POST.get('stream_name')
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
+        
+        if stream_name:
+            StreamDefinition.objects.get_or_create(
+                name=stream_name,
+                grade=grade,
+                school=request.user.school
+            )
+            messages.success(request, f"Stream '{stream_name}' added to {grade.name}")
+            
+    return redirect('portal:structure')
+
+@login_required
+def bulk_manage_streams(request):
+    """
+    RESTRICTED: Only administrators can perform bulk stream creation.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can bulk manage streams.")
+        return redirect('portal:dashboard')
+
+    if request.method == 'POST':
+        grade_ids = request.POST.getlist('selected_grades')
+        stream_pattern = request.POST.get('stream_pattern') # e.g., "East, West, North"
+        
+        if not grade_ids or not stream_pattern:
+            messages.error(request, "Select grades and provide a stream pattern (comma separated).")
+            return redirect('portal:structure')
+            
+        streams = [s.strip() for s in stream_pattern.split(',') if s.strip()]
+        
+        for g_id in grade_ids:
+            grade = GradeDefinition.objects.get(id=g_id, school=request.user.school)
+            for s_name in streams:
+                StreamDefinition.objects.get_or_create(
+                    name=s_name,
+                    grade=grade,
+                    school=request.user.school
+                )
+        
+        messages.success(request, f"Applied pattern '{stream_pattern}' to {len(grade_ids)} grades.")
+    
+    return redirect('portal:structure')
+
+@login_required
+def delete_stream(request, stream_id):
+    """
+    RESTRICTED: Only administrators can delete streams.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can delete streams.")
+        return redirect('portal:dashboard')
+
+    stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
+    grade_name = stream.grade.name
+    stream.delete()
+    messages.success(request, f"Stream removed from {grade_name}.")
+    return redirect('portal:structure')
+
+@login_required
+def delete_grade(request, grade_id):
+    """
+    RESTRICTED: Only administrators can delete entire grades.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can delete grades.")
+        return redirect('portal:dashboard')
+
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
+    name = grade.name
+    grade.delete()
+    messages.success(request, f"Grade '{name}' and all its streams have been removed.")
+    return redirect('portal:structure')
+
+@login_required
+def assessment_settings(request):
+    """
+    RESTRICTED: Only administrators can create or configure new assessment types.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: You do not have permission to configure assessments.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    assessments = Assessment.objects.filter(school=school).order_by('-created_at')
+    grades = GradeDefinition.objects.filter(school=school)
+
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        eval_type = request.POST.get('type') # ALL or SPECIFIC
+        selected_grades = request.POST.getlist('grades')
+
+        assessment = Assessment.objects.create(
+            name=name,
+            type=eval_type,
+            school=school
+        )
+
+        if eval_type == Assessment.Type.SPECIFIC_CLASSES:
+            assessment.applicable_grades.set(selected_grades)
+        
+        messages.success(request, f"Assessment '{name}' has been configured.")
+        return redirect('portal:assessment_settings')
+
+    return render(request, 'portal/assessment_settings.html', {
+        'assessments': assessments,
+        'grades': grades,
+        'types': Assessment.Type.choices
+    })
+
+@login_required
+def delete_assessment(request, assessment_id):
+    """
+    RESTRICTED: Only administrators can delete assessments.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: You do not have permission to delete assessments.")
+        return redirect('portal:dashboard')
+
+    assessment = get_object_or_404(Assessment, id=assessment_id, school=request.user.school)
+    name = assessment.name
+    assessment.delete()
+    messages.success(request, f"Assessment '{name}' deleted.")
+    return redirect('portal:assessment_settings')
+
+
+from django.http import JsonResponse
+
+@login_required
+def get_students_for_marks(request):
+    stream_id = request.GET.get('stream_id')
+    assessment_id = request.GET.get('assessment_id')
+    subject_id = request.GET.get('subject_id')
+
+    if not all([stream_id, assessment_id, subject_id]):
+        return JsonResponse({'students': []})
+
+    school = request.user.school
+    students = Student.objects.filter(stream_id=stream_id, school=school)
+
+    data = []
+    for student in students:
+        mark = Mark.objects.filter(
+            student=student,
+            assessment_id=assessment_id,
+            subject_id=subject_id
+        ).first()
+
+        data.append({
+            'id': student.id,
+            'name': f"{student.first_name} {student.last_name}",
+            'adm': student.admission_number,
+            'score': mark.score if mark else ""
+        })
+
+    return JsonResponse({'students': data})
+
+@login_required
+def marks_completion_view(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    assessments = Assessment.objects.filter(school=school)
+    
+    grade_id = request.GET.get('grade_id')
+    assessment_id = request.GET.get('assessment_id')
+    
+    completion_data = []
+    if assessment_id:
+        active_grades = grades
+        if grade_id:
+            active_grades = grades.filter(id=grade_id)
+            
+        for grade in active_grades:
+            streams = StreamDefinition.objects.filter(grade=grade, school=school)
+            subjects = Subject.objects.filter(school=school)
+            
+            grade_info = {
+                'grade_name': grade.name,
+                'student_count': Student.objects.filter(grade=grade, school=school).count(),
+                'streams': [{'id': s.id, 'name': s.name, 'count': Student.objects.filter(stream=s).count()} for s in streams],
+                'subjects': []
+            }
+            
+            for subject in subjects:
+                # Find assignment
+                subject_completion = {}
+                for stream in streams:
+                    student_count = Student.objects.filter(stream=stream).count()
+                    marks_count = Mark.objects.filter(
+                        student__stream=stream,
+                        subject=subject,
+                        assessment_id=assessment_id,
+                        school=school
+                    ).count()
+                    
+                    percent = (marks_count / student_count * 100) if student_count > 0 else 0
+                    subject_completion[stream.id] = {
+                        'entered': marks_count,
+                        'percent': percent
+                    }
+                
+                # Get teacher for this subject/grade
+                # Note: assignment is per stream, we'll just pick one or show multiple if different
+                assignment = SubjectAssignment.objects.filter(subject=subject, stream__grade=grade, school=school).first()
+                teacher_name = f"{assignment.teacher.first_name} {assignment.teacher.last_name}" if assignment else "Unassigned"
+                
+                grade_info['subjects'].append({
+                    'name': subject.name,
+                    'teacher': teacher_name,
+                    'completion': subject_completion
+                })
+            
+            completion_data.append(grade_info)
+
+    return render(request, 'portal/reports/completion.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'completion_data': completion_data
+    })
+@login_required
+def marks_entry(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school).select_related('category')
+    
+    # Category Repair: If any grade is missing a category, try to infer it by name
+    # This helps "smartly" map subjects for existing grades
+    standard_map = {
+        'PP1': 'KINDERGARTEN', 'PP2': 'KINDERGARTEN',
+        'Grade 1': 'LOWER_PRIMARY', 'Grade 2': 'LOWER_PRIMARY', 'Grade 3': 'LOWER_PRIMARY',
+        'Grade 4': 'UPPER_PRIMARY', 'Grade 5': 'UPPER_PRIMARY', 'Grade 6': 'UPPER_PRIMARY',
+        'Grade 7': 'JSS', 'Grade 8': 'JSS', 'Grade 9': 'JSS',
+        'Grade 10': 'SS_CBC', 'Grade 11': 'SS_CBC', 'Grade 12': 'SS_CBC',
+        'Form 3': 'SS_844', 'Form 4': 'SS_844',
+        # Aliases
+        'Class 1': 'LOWER_PRIMARY', 'Class 2': 'LOWER_PRIMARY', 'Class 3': 'LOWER_PRIMARY',
+        'Class 4': 'UPPER_PRIMARY', 'Class 5': 'UPPER_PRIMARY', 'Class 6': 'UPPER_PRIMARY',
+        'Class 7': 'JSS', 'Class 8': 'JSS',
+        'Form 1': 'JSS', 'Form 2': 'JSS', # Some schools use Form 1/2 for JSS
+    }
+    
+    for grade in grades:
+        if not grade.category:
+            cat_code = standard_map.get(grade.name)
+            if cat_code:
+                cat, _ = GradeCategory.objects.get_or_create(code=cat_code)
+                grade.category = cat
+                grade.save()
+
+    assessments = Assessment.objects.filter(school=school)
+    subjects = Subject.objects.filter(school=school).prefetch_related('grade_categories')
+
+    # Security: Teachers only see their assigned subjects and grades
+    if request.user.role == User.Role.TEACHER:
+        assignments = SubjectAssignment.objects.filter(teacher=request.user.teacher_profile)
+        assigned_subject_ids = assignments.values_list('subject_id', flat=True)
+        assigned_grade_ids = assignments.values_list('stream__grade_id', flat=True)
+        
+        subjects = subjects.filter(id__in=assigned_subject_ids)
+        grades = grades.filter(id__in=assigned_grade_ids)
+
+    if request.method == 'POST':
+        assessment_id = request.POST.get('assessment')
+        subject_id = request.POST.get('subject')
+        max_score = request.POST.get('max_score', 100)
+
+        student_ids = request.POST.getlist('student_id')
+        scores = request.POST.getlist('score')
+
+        subject = get_object_or_404(Subject, id=subject_id, school=school)
+        
+        # Security Check for POST
+        if request.user.role == User.Role.TEACHER:
+            if student_ids:
+                first_student = get_object_or_404(Student, id=student_ids[0], school=school)
+                if not SubjectAssignment.objects.filter(
+                    teacher=request.user.teacher_profile,
+                    subject=subject,
+                    stream=first_student.stream
+                ).exists():
+                    return HttpResponseForbidden("You are not authorized to enter marks for this stream.")
+
+        for sid, score in zip(student_ids, scores):
+            if score == "": continue
+
+            student = get_object_or_404(Student, id=sid, school=school)
+            assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
+
+            Mark.objects.update_or_create(
+                student=student,
+                assessment=assessment,
+                subject=subject,
+                school=school,
+                defaults={
+                    'score': float(score),
+                    'max_score': int(max_score)
+                }
+            )
+
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({'status': 'success'})
+
+        messages.success(request, "Marks saved successfully!")
+        return redirect('portal:marks_entry')
+
+    # Mapping for frontend filtering
+    grade_cat_map = {str(g.id): g.category.code if g.category else "" for g in grades}
+    subject_cat_map = {str(s.id): [c.code for c in s.grade_categories.all()] for s in subjects}
+
+    return render(request, 'portal/marks_entry.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'subjects': subjects,
+        'grade_cat_map': grade_cat_map,
+        'subject_cat_map': subject_cat_map
+    })
+
+@login_required
+def reports_home(request):
+    school = request.user.school
+    total_students = Student.objects.filter(school=school).count()
+    total_assessments = Assessment.objects.filter(school=school).count()
+    active_assessment = Assessment.objects.filter(school=school, is_active=True).first()
+    
+    # Calculate basic completion for active assessment
+    completion_data = []
+    if active_assessment:
+        streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+        subjects = Subject.objects.filter(school=school)
+        for stream in streams:
+            student_count = Student.objects.filter(stream=stream).count()
+            if student_count == 0: continue
+            
+            expected_marks = student_count * subjects.count()
+            actual_marks = Mark.objects.filter(
+                student__stream=stream,
+                assessment=active_assessment,
+                school=school
+            ).count()
+            
+            percent = (actual_marks / expected_marks * 100) if expected_marks > 0 else 0
+            completion_data.append({
+                'stream': f"{stream.grade.name} {stream.name}",
+                'completion': round(percent, 1),
+                'actual': actual_marks,
+                'expected': expected_marks
+            })
+
+    return render(request, 'portal/reports/reports_home.html', {
+        'total_students': total_students,
+        'total_assessments': total_assessments,
+        'active_assessment': active_assessment,
+        'completion_data': completion_data
+    })
+
+@login_required
+def branding_setup(request):
+    """
+    RESTRICTED: Only Administrators can modify school branding (logos, signatures, stamps).
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can modify school branding.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    branding, created = SchoolBranding.objects.get_or_create(school=school)
+
+    if request.method == 'POST':
+        report_card_name = request.POST.get('report_card_name')
+        if report_card_name is not None:
+            branding.report_card_name = report_card_name
+            
+        if 'logo' in request.FILES: branding.logo = request.FILES['logo']
+        if 'head_signature' in request.FILES: branding.head_signature = request.FILES['head_signature']
+        if 'school_stamp' in request.FILES: branding.school_stamp = request.FILES['school_stamp']
+        branding.save()
+        messages.success(request, "Branding updated successfully!")
+        return redirect('portal:branding_setup')
+
+    return render(request, 'portal/reports/branding_setup.html', {'branding': branding})
+
+@login_required
+def class_teachers_setup(request):
+    """
+    RESTRICTED: Only Administrators can assign teachers to specific classes.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can assign class teachers.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    teachers = TeacherProfile.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    grades = GradeDefinition.objects.filter(school=school)
+
+    if request.method == 'POST':
+        teacher_id = request.POST.get('teacher_id')
+        stream_id = request.POST.get('stream_id')
+        is_ct = request.POST.get('is_class_teacher') == 'on'
+        signature = request.FILES.get('signature')
+
+        teacher = get_object_or_404(TeacherProfile, id=teacher_id, school=school)
+
+        if signature:
+            teacher.signature = signature
+
+        teacher.is_class_teacher = is_ct
+        if is_ct and stream_id:
+            stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+            teacher.assigned_stream = stream
+            teacher.assigned_grade = stream.grade
+        elif not is_ct:
+            teacher.assigned_stream = None
+            teacher.assigned_grade = None
+
+        teacher.save()
+        messages.success(request, f"Updated assignment for {teacher.first_name}")
+        return redirect('portal:class_teachers_setup')
+
+    return render(request, 'portal/reports/class_teachers.html', {
+        'teachers': teachers,
+        'streams': streams,
+        'grades': grades
+    })
+@login_required
+def view_rankings(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    assessments = Assessment.objects.filter(school=school)
+    
+    grade_id = request.GET.get('grade')
+    stream_id = request.GET.get('stream')
+    selected_assessment_ids = request.GET.getlist('assessments')
+    grading_system = request.GET.get('grading_system', 'CBC')
+    
+    rankings = []
+    valid_assessment_ids = []
+    if grade_id and selected_assessment_ids:
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        students = Student.objects.filter(grade=grade, school=school)
+        if stream_id:
+            students = students.filter(stream_id=stream_id)
+            
+        subjects = Subject.objects.filter(school=school)
+        
+        # Get weights
+        weights = {}
+        for aid in selected_assessment_ids:
+            if not aid: continue
+            try:
+                weight = request.GET.get(f'weight_{aid}', 100)
+                weights[int(aid)] = float(weight) if weight else 100.0
+                valid_assessment_ids.append(int(aid))
+            except ValueError:
+                continue
+            
+        total_weight = sum(weights.values())
+        if total_weight == 0: total_weight = 1 # Prevent division by zero
+        
+        for student in students:
+            student_total = 0
+            subject_averages = []
+            
+            for subject in subjects:
+                weighted_score = 0
+                has_any_mark = False
+                for aid, weight in weights.items():
+                    mark = Mark.objects.filter(student=student, subject=subject, assessment_id=aid).first()
+                    if mark:
+                        weighted_score += (mark.score * (weight / total_weight))
+                        has_any_mark = True
+                
+                if has_any_mark:
+                    subject_averages.append(weighted_score)
+            
+            avg = sum(subject_averages) / len(subject_averages) if subject_averages else 0
+            rankings.append({
+                'student': student,
+                'total_avg': round(avg, 2),
+                'grade': get_844_grade(avg) if grading_system == '844' else get_cbc_grade(avg)[0]
+            })
+            
+        rankings = sorted(rankings, key=lambda x: x['total_avg'], reverse=True)
+        # Assign rank numbers
+        for idx, item in enumerate(rankings):
+            item['rank'] = idx + 1
+
+    return render(request, 'portal/reports/view_rankings.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'rankings': rankings,
+        'selected_grade': grade_id,
+        'selected_stream': stream_id,
+        'selected_assessments': valid_assessment_ids,
+        'grading_system': grading_system,
+        'request_get': request.GET
+    })
+
+@login_required
+def download_rankings_pdf(request):
+    school = request.user.school
+    grade_id = request.GET.get('grade')
+    stream_id = request.GET.get('stream')
+    selected_assessment_ids = request.GET.getlist('assessments')
+    grading_system = request.GET.get('grading_system', 'CBC')
+    
+    if not grade_id or not selected_assessment_ids:
+        return HttpResponse("Missing required parameters")
+        
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+    students = Student.objects.filter(grade=grade, school=school)
+    if stream_id:
+        students = students.filter(stream_id=stream_id)
+    
+    subjects = Subject.objects.filter(school=school)
+    
+    weights = {}
+    for aid in selected_assessment_ids:
+        if not aid: continue
+        try:
+            weight = request.GET.get(f'weight_{aid}', 100)
+            weights[int(aid)] = float(weight) if weight else 100.0
+        except ValueError:
+            continue
+            
+    total_weight = sum(weights.values())
+    if total_weight == 0: total_weight = 1
+    
+    rankings = []
+    for student in students:
+        student_row = {
+            'student': student,
+            'subject_scores': {},
+            'subject_averages': []
+        }
+        for subject in subjects:
+            weighted_score = 0
+            has_any_mark = False
+            for aid, weight in weights.items():
+                mark = Mark.objects.filter(student=student, subject=subject, assessment_id=aid).first()
+                if mark:
+                    weighted_score += (mark.score * (weight / total_weight))
+                    has_any_mark = True
+            if has_any_mark:
+                student_row['subject_scores'][subject.id] = round(weighted_score, 1)
+                student_row['subject_averages'].append(weighted_score)
+            else:
+                student_row['subject_scores'][subject.id] = "-"
+        
+        avg = sum(student_row['subject_averages']) / len(student_row['subject_averages']) if student_row['subject_averages'] else 0
+        student_row['total_avg'] = round(avg, 2)
+        student_row['grade'] = get_844_grade(avg) if grading_system == '844' else get_cbc_grade(avg)[0]
+        rankings.append(student_row)
+        
+    rankings = sorted(rankings, key=lambda x: x['total_avg'], reverse=True)
+    
+    response = HttpResponse(content_type='application/pdf')
+    title_suffix = f"{grade.name}"
+    if stream_id:
+        stream = StreamDefinition.objects.get(id=stream_id)
+        title_suffix += f"_{stream.name}"
+    response['Content-Disposition'] = f'attachment; filename="Rankings_{title_suffix}.pdf"'
+    
+    c = canvas.Canvas(response, pagesize=landscape(letter))
+    width, height = landscape(letter)
+    
+    def draw_header(canvas_obj):
+        add_pdf_watermark_and_footer(canvas_obj, school)
+        canvas_obj.setFont("Helvetica-Bold", 16)
+        canvas_obj.drawCentredString(width/2, height - 0.8*inch, f"{school.name.upper()}")
+        canvas_obj.setFont("Helvetica-Bold", 12)
+        canvas_obj.drawCentredString(width/2, height - 1.1*inch, f"OFFICIAL MERIT LIST - {title_suffix.upper()}")
+        canvas_obj.setFont("Helvetica", 9)
+        canvas_obj.drawCentredString(width/2, height - 1.3*inch, f"Grading System: {'8-4-4' if grading_system == '844' else 'CBE'}")
+        
+        y_header = height - 1.8*inch
+        canvas_obj.setFont("Helvetica-Bold", 8)
+        canvas_obj.drawString(0.5*inch, y_header, "POS")
+        canvas_obj.drawString(0.9*inch, y_header, "ADM")
+        canvas_obj.drawString(1.6*inch, y_header, "NAME")
+        
+        x_col = 3.5*inch
+        col_width = (width - 5.0*inch) / len(subjects) if subjects else 1
+        for sub in subjects:
+            canvas_obj.saveState()
+            canvas_obj.translate(x_col + col_width/2, y_header + 0.1*inch)
+            canvas_obj.rotate(45)
+            canvas_obj.setFont("Helvetica-Bold", 7)
+            canvas_obj.drawString(0, 0, sub.name[:12])
+            canvas_obj.restoreState()
+            x_col += col_width
+            
+        canvas_obj.drawRightString(width - 0.9*inch, y_header, "MEAN %")
+        canvas_obj.drawCentredString(width - 0.4*inch, y_header, "GRD")
+        
+        canvas_obj.line(0.5*inch, y_header - 0.05*inch, width - 0.3*inch, y_header - 0.05*inch)
+        return y_header - 0.25*inch
+
+    y = draw_header(c)
+    
+    c.setFont("Helvetica", 8)
+    for idx, item in enumerate(rankings):
+        if y < 1*inch:
+            c.showPage()
+            y = draw_header(c)
+            c.setFont("Helvetica", 8)
+
+        c.drawString(0.5*inch, y, str(idx+1))
+        c.drawString(0.9*inch, y, item['student'].admission_number)
+        c.drawString(1.6*inch, y, f"{item['student'].first_name} {item['student'].last_name}"[:25])
+        
+        x_col = 3.5*inch
+        col_width = (width - 5.0*inch) / len(subjects) if subjects else 1
+        for sub in subjects:
+            score = item['subject_scores'].get(sub.id, "-")
+            c.drawCentredString(x_col + col_width/2, y, str(score))
+            x_col += col_width
+            
+        c.drawRightString(width - 0.9*inch, y, f"{item['total_avg']}%")
+        c.drawCentredString(width - 0.4*inch, y, item['grade'])
+        y -= 0.2*inch
+        
+    c.save()
+    return response
+
+@login_required
+def generate_reports(request):
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    assessments = Assessment.objects.filter(school=school)
+    
+    # Safely parse assessment IDs
+    selected_aid_strings = request.GET.getlist('assessment_id')
+    valid_aids = []
+    for aid in selected_aid_strings:
+        if aid and aid.isdigit():
+            valid_aids.append(int(aid))
+
+    return render(request, 'portal/reports/generate_form.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'selected_grade': request.GET.get('grade_id'),
+        'selected_assessments': valid_aids,
+        'system': request.GET.get('system', '844'),
+        'request_get': request.GET
+    })
+
+@login_required
+def download_reports_xlsx(request):
+    school = request.user.school
+    assessment_id = request.GET.get('assessment_id')
+    grade_id = request.GET.get('grade_id')
+
+    if not assessment_id:
+        messages.error(request, "Assessment ID is required.")
+        return redirect('portal:generate_reports')
+
+    assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
+
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active) # Remove default sheet
+
+    query = Student.objects.filter(school=school)
+    if grade_id:
+        query = query.filter(grade_id=grade_id)
+
+    # Group by stream for multiple sheets
+    streams = StreamDefinition.objects.filter(id__in=query.values_list('stream_id', flat=True))
+
+    subjects = Subject.objects.filter(school=school)
+
+    for stream in streams:
+        ws = wb.create_sheet(title=f"{stream.grade.name} {stream.name}"[:30])
+        headers = ["ADM No", "Student Name"] + [s.name for s in subjects] + ["Total", "Average", "Grade"]
+        ws.append(headers)
+
+        students = query.filter(stream=stream)
+        for student in students:
+            row = [student.admission_number, f"{student.first_name} {student.last_name}"]
+            total = 0
+            count = 0
+            for subject in subjects:
+                mark = Mark.objects.filter(student=student, subject=subject, assessment=assessment).first()
+                if mark:
+                    row.append(mark.score)
+                    total += mark.score
+                    count += 1
+                else:
+                    row.append("")
+
+            avg = total / count if count > 0 else 0
+            row.extend([total, avg, get_844_grade(avg)])
+            ws.append(row)
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+
+    response = HttpResponse(buffer.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="Reports_{assessment.name}.xlsx"'
+    return response
+
+def get_844_grade(score):
+    if score >= 80: return "A"
+    if score >= 75: return "A-"
+    if score >= 70: return "B+"
+    if score >= 65: return "B"
+    if score >= 60: return "B-"
+    if score >= 55: return "C+"
+    if score >= 50: return "C"
+    if score >= 45: return "C-"
+    if score >= 40: return "D+"
+    if score >= 35: return "D"
+    if score >= 30: return "D-"
+    return "E"
+
+def get_844_comment(grade):
+    comments = {
+        "A": "Excellent", "A-": "Very Good", "B+": "Good", "B": "Good", "B-": "Fairly Good",
+        "C+": "Fair", "C": "Fair", "C-": "Average", "D+": "Below Average", "D": "Poor",
+        "D-": "Very Poor", "E": "Extremely Poor"
+    }
+    return comments.get(grade, "")
+
+    return comments.get(grade, "")
+
+def get_cbc_grade(score):
+    if score >= 80: return "EE", "Exceeding Expectation"
+    if score >= 60: return "ME", "Meeting Expectation"
+    if score >= 40: return "AE", "Approaching Expectation"
+    return "BE", "Below Expectation"
+
+@login_required
+def download_report_pdf(request):
+    school = request.user.school
+    selected_assessment_ids = request.GET.getlist('assessment_id')
+    grade_id = request.GET.get('grade_id')
+    student_id = request.GET.get('student_id')
+    system = request.GET.get('system', '844') # '844' or 'CBC'
+
+    if not selected_assessment_ids:
+        return HttpResponse("At least one Assessment ID required")
+
+    branding = SchoolBranding.objects.filter(school=school).first()
+
+    students = Student.objects.filter(school=school)
+    if student_id:
+        students = students.filter(id=student_id)
+    elif grade_id:
+        students = students.filter(grade_id=grade_id)
+
+    # Get weights
+    weights = {}
+    for aid in selected_assessment_ids:
+        if not aid: continue
+        try:
+            weight = request.GET.get(f'weight_{aid}', 100)
+            weights[int(aid)] = float(weight) if weight else 100.0
+        except ValueError:
+            continue
+            
+    if not weights:
+        return HttpResponse("No valid assessments selected")
+        
+    total_weight = sum(weights.values())
+    if total_weight == 0: total_weight = 1
+
+    response = HttpResponse(content_type='application/pdf')
+    assessment_names = "_".join([Assessment.objects.get(id=aid).name for aid in selected_assessment_ids])
+    response['Content-Disposition'] = f'attachment; filename="Reports_{assessment_names}.pdf"'
+
+    c = canvas.Canvas(response, pagesize=letter)
+    width, height = letter
+
+    # Custom Colors
+    INDIGO = colors.HexColor('#4f46e5')
+    SKY = colors.HexColor('#0ea5e9')
+    EMERALD = colors.HexColor('#10b981')
+    SLATE_900 = colors.HexColor('#0f172a')
+    SLATE_500 = colors.HexColor('#64748b')
+    SLATE_100 = colors.HexColor('#f1f5f9')
+    SLATE_50 = colors.HexColor('#f8fafc')
+
+    for student in students:
+        # Drawing Header
+        y = height - 0.5 * inch
+        if branding and branding.logo:
+            try: c.drawImage(branding.logo.path, 0.75 * inch, y - 0.7 * inch, width=0.9 * inch, preserveAspectRatio=True, mask='auto')
+            except: pass
+
+        display_name = (branding.report_card_name or school.name).upper() if branding else school.name.upper()
+        c.setFont("Helvetica-Bold", 20)
+        c.setFillColor(INDIGO)
+        c.drawCentredString(width/2, y, display_name)
+        y -= 0.25 * inch
+        c.setFont("Helvetica", 10)
+        c.setFillColor(SLATE_500)
+        c.drawCentredString(width/2, y, school.address or "Official Student Progress Report")
+        y -= 0.3 * inch
+
+        c.setStrokeColor(SKY)
+        c.setLineWidth(2)
+        c.line(0.75 * inch, y, width - 0.75 * inch, y)
+        y -= 0.3 * inch
+
+        c.setFont("Helvetica-Bold", 14)
+        c.setFillColor(SLATE_900)
+        title_text = f"REPORT FORM: {assessment_names.upper()}"
+        if len(title_text) > 60: title_text = title_text[:57] + "..."
+        c.drawCentredString(width/2, y, title_text)
+        y -= 0.4 * inch
+
+        # Student Info Box
+        c.setStrokeColor(INDIGO)
+        c.setLineWidth(1)
+        c.setFillColor(SLATE_50)
+        c.roundRect(0.75 * inch, y - 0.8 * inch, width - 1.5 * inch, 0.8 * inch, 10, fill=1)
+        
+        c.setFillColor(SLATE_900)
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(1 * inch, y - 0.25 * inch, f"NAME: {student.first_name} {student.last_name}".upper())
+        c.drawString(4.5 * inch, y - 0.25 * inch, f"ADM NO: {student.admission_number}")
+        c.drawString(1 * inch, y - 0.5 * inch, f"GRADE: {student.grade.name}".upper())
+        c.drawString(3.5 * inch, y - 0.5 * inch, f"STREAM: {student.stream.name}".upper())
+        c.drawString(5.5 * inch, y - 0.5 * inch, f"YEAR: {timezone.now().year}")
+        y -= 1.2 * inch
+
+        # Marks Table Header
+        headers = ["SUBJECT", "SCORE", "GRADE", "COMMENT", "TEACHER"]
+        cols = [0.75, 2.5, 3.5, 4.5, 6.5] # In inches
+        
+        c.setFillColor(INDIGO)
+        c.roundRect(0.75 * inch, y - 0.05 * inch, width - 1.5 * inch, 0.25 * inch, 5, fill=1, stroke=0)
+        
+        c.setFont("Helvetica-Bold", 10)
+        c.setFillColor(colors.white)
+        for i, header in enumerate(headers):
+            c.drawString(cols[i] * inch, y, header)
+
+        y -= 0.3 * inch
+        c.setFillColor(SLATE_900)
+
+        # Marks Rows
+        subjects = Subject.objects.filter(school=school)
+        c.setFont("Helvetica", 9)
+        total_score_acc = 0
+        subject_count = 0
+        row_idx = 0
+
+        for sub in subjects:
+            # Alternating rows
+            if row_idx % 2 == 1:
+                c.setFillColor(SLATE_50)
+                c.rect(0.75 * inch, y - 0.08 * inch, width - 1.5 * inch, 0.25 * inch, fill=1, stroke=0)
+                c.setFillColor(SLATE_900)
+
+            weighted_score = 0
+            has_marks = False
+            for aid, weight in weights.items():
+                mark = Mark.objects.filter(student=student, subject=sub, assessment_id=aid).first()
+                if mark:
+                    weighted_score += (mark.score * (weight / total_weight))
+                    has_marks = True
+
+            assignment = SubjectAssignment.objects.filter(subject=sub, stream=student.stream).first()
+            teacher = f"{assignment.teacher.last_name[0]}. {assignment.teacher.first_name}" if assignment else "-"
+
+            if has_marks:
+                score_val = round(weighted_score, 1)
+                total_score_acc += weighted_score
+                subject_count += 1
+
+                if system == 'CBC':
+                    g_code, g_desc = get_cbc_grade(weighted_score)
+                    grade_val, comment_val = g_code, g_desc
+                else:
+                    grade_val = get_844_grade(weighted_score)
+                    comment_val = get_844_comment(grade_val)
+            else:
+                score_val, grade_val, comment_val = "-", "-", "-"
+
+            c.drawString(cols[0] * inch, y, sub.name)
+            c.drawString(cols[1] * inch, y, str(score_val))
+            c.drawString(cols[2] * inch, y, grade_val)
+            c.drawString(cols[3] * inch, y, comment_val)
+            c.drawString(cols[4] * inch, y, teacher)
+            y -= 0.25 * inch
+            row_idx += 1
+
+            if y < 2.5 * inch: # Page break logic
+                add_pdf_watermark_and_footer(c, school)
+                c.showPage()
+                y = height - 1 * inch
+                c.setFont("Helvetica", 9)
+
+        # Performance Summary Box
+        y -= 0.2 * inch
+        c.setFillColor(SLATE_100)
+        c.roundRect(0.75 * inch, y - 0.4 * inch, width - 1.5 * inch, 0.5 * inch, 8, fill=1, stroke=0)
+        
+        avg = total_score_acc / subject_count if subject_count > 0 else 0
+        c.setFillColor(SLATE_900)
+        c.setFont("Helvetica-Bold", 10)
+        c.drawString(1 * inch, y, f"TOTAL: {round(total_score_acc, 1)}")
+        c.drawString(3 * inch, y, f"AVERAGE: {avg:.2f}%")
+        
+        m_grade = get_844_grade(avg) if system == '844' else get_cbc_grade(avg)[0]
+        c.setFillColor(EMERALD)
+        c.drawString(5 * inch, y, f"MEAN GRADE: {m_grade}")
+        
+        y -= 0.8 * inch
+        
+        # Remarks Sections
+        for label in ["CLASS TEACHER'S REMARKS", "HEADTEACHER'S REMARKS"]:
+            c.setFillColor(INDIGO)
+            c.roundRect(0.75 * inch, y + 0.1 * inch, 2.2 * inch, 0.2 * inch, 4, fill=1, stroke=0)
+            c.setFillColor(colors.white)
+            c.setFont("Helvetica-Bold", 8)
+            c.drawString(0.85 * inch, y + 0.15 * inch, label)
+            
+            c.setFillColor(SLATE_900)
+            c.setFont("Helvetica", 10)
+            c.drawString(3 * inch, y + 0.15 * inch, "Good performance. Maintain this standard." if "HEAD" in label else "Very promising results. Keep working hard.")
+            
+            # Signature line
+            c.setStrokeColor(SLATE_100)
+            c.line(3 * inch, y + 0.1 * inch, width - 0.75 * inch, y + 0.1 * inch)
+            
+            y -= 0.5 * inch
+            
+            # Draw actual signatures if available (simplified for space)
+            sig_drawn = False
+            # ... (signature logic could go here) ...
+            
+            if not sig_drawn:
+                c.setFont("Helvetica-Oblique", 7)
+                c.setFillColor(SLATE_500)
+                c.drawString(0.75 * inch, y + 0.4 * inch, "SIGNATURE: ____________________")
+            
+            y -= 0.2 * inch
+
+        if branding and branding.school_stamp:
+            try:
+                if os.path.exists(branding.school_stamp.path):
+                    c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y, width=1.2 * inch, height=1.2 * inch, mask='auto', preserveAspectRatio=True)
+            except Exception: pass
+        
+        add_pdf_watermark_and_footer(c, school)
+        c.showPage()
+
+    c.save()
+    return response
+
+@login_required
+def preview_report_pdf(request):
+    school = request.user.school
+    branding = SchoolBranding.objects.filter(school=school).first()
+    
+    # Custom Colors
+    INDIGO = colors.HexColor('#4f46e5')
+    SKY = colors.HexColor('#0ea5e9')
+    EMERALD = colors.HexColor('#10b981')
+    SLATE_900 = colors.HexColor('#0f172a')
+    SLATE_500 = colors.HexColor('#64748b')
+    SLATE_100 = colors.HexColor('#f1f5f9')
+    SLATE_50 = colors.HexColor('#f8fafc')
+
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = 'inline; filename="Report_Preview.pdf"'
+
+    c = canvas.Canvas(response, pagesize=letter)
+    width, height = letter
+    import os
+
+    # Drawing Header
+    y = height - 0.5 * inch
+    if branding and branding.logo:
+        try:
+            if os.path.exists(branding.logo.path):
+                c.drawImage(branding.logo.path, 0.75 * inch, y - 0.7 * inch, width=0.9 * inch, preserveAspectRatio=True, mask='auto')
+        except Exception: pass
+
+    display_name = (branding.report_card_name or school.name).upper() if branding else school.name.upper()
+    c.setFont("Helvetica-Bold", 20)
+    c.setFillColor(INDIGO)
+    c.drawCentredString(width/2, y, display_name)
+    y -= 0.25 * inch
+    c.setFont("Helvetica", 10)
+    c.setFillColor(SLATE_500)
+    c.drawCentredString(width/2, y, school.address or "Official Student Progress Report")
+    y -= 0.3 * inch
+
+    c.setStrokeColor(SKY)
+    c.setLineWidth(2)
+    c.line(0.75 * inch, y, width - 0.75 * inch, y)
+    y -= 0.3 * inch
+
+    c.setFont("Helvetica-Bold", 14)
+    c.setFillColor(SLATE_900)
+    c.drawCentredString(width/2, y, "SAMPLE REPORT FORM")
+    y -= 0.4 * inch
+
+    # Student Info Box (Dummy Data)
+    c.setStrokeColor(INDIGO)
+    c.setLineWidth(1)
+    c.setFillColor(SLATE_50)
+    c.roundRect(0.75 * inch, y - 0.8 * inch, width - 1.5 * inch, 0.8 * inch, 10, fill=1)
+    
+    c.setFillColor(SLATE_900)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(1 * inch, y - 0.25 * inch, "NAME: JOHN DOE (SAMPLE)")
+    c.drawString(4.5 * inch, y - 0.25 * inch, "ADM NO: 1234")
+    c.drawString(1 * inch, y - 0.5 * inch, "GRADE: GRADE 7")
+    c.drawString(3 * inch, y - 0.5 * inch, "STREAM: EAST")
+    c.drawString(5 * inch, y - 0.5 * inch, "YEAR: 2026")
+    y -= 1.2 * inch
+
+    # Marks Table Header
+    headers = ["SUBJECT", "SCORE", "GRADE", "COMMENT", "TEACHER"]
+    cols = [0.75, 2.5, 3.5, 4.5, 6.5]
+    
+    c.setFillColor(INDIGO)
+    c.roundRect(0.75 * inch, y - 0.05 * inch, width - 1.5 * inch, 0.25 * inch, 5, fill=1, stroke=0)
+    
+    c.setFont("Helvetica-Bold", 10)
+    c.setFillColor(colors.white)
+    for i, header in enumerate(headers):
+        c.drawString(cols[i] * inch, y, header)
+
+    y -= 0.3 * inch
+    c.setFillColor(SLATE_900)
+
+    # Sample Data
+    sample_subjects = [
+        ("Mathematics", 85, "A", "Excellent"),
+        ("English Language", 78, "A-", "Very Good"),
+        ("Integrated Science", 92, "A", "Outstanding"),
+        ("Social Studies", 65, "B", "Good Effort"),
+        ("Religious Education", 88, "A", "Excellent")
+    ]
+    
+    c.setFont("Helvetica", 9)
+    for idx, (s_name, score, grade, comment) in enumerate(sample_subjects):
+        if idx % 2 == 1:
+            c.setFillColor(SLATE_50)
+            c.rect(0.75 * inch, y - 0.08 * inch, width - 1.5 * inch, 0.25 * inch, fill=1, stroke=0)
+            c.setFillColor(SLATE_900)
+
+        c.drawString(cols[0] * inch, y, s_name)
+        c.drawString(cols[1] * inch, y, str(score))
+        c.drawString(cols[2] * inch, y, grade)
+        c.drawString(cols[3] * inch, y, comment)
+        c.drawString(cols[4] * inch, y, "J. Smith")
+        y -= 0.25 * inch
+
+    # Performance Summary Box
+    y -= 0.2 * inch
+    c.setFillColor(SLATE_100)
+    c.roundRect(0.75 * inch, y - 0.4 * inch, width - 1.5 * inch, 0.5 * inch, 8, fill=1, stroke=0)
+    
+    c.setFillColor(SLATE_900)
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(1 * inch, y, "TOTAL: 408")
+    c.drawString(3 * inch, y, "AVERAGE: 81.6%")
+    c.setFillColor(EMERALD)
+    c.drawString(5 * inch, y, "MEAN GRADE: A")
+    
+    y -= 0.8 * inch
+    
+    # Remarks Sections
+    for label in ["CLASS TEACHER'S REMARKS", "HEADTEACHER'S REMARKS"]:
+        c.setFillColor(INDIGO)
+        c.roundRect(0.75 * inch, y + 0.1 * inch, 2.2 * inch, 0.2 * inch, 4, fill=1, stroke=0)
+        c.setFillColor(colors.white)
+        c.setFont("Helvetica-Bold", 8)
+        c.drawString(0.85 * inch, y + 0.15 * inch, label)
+        
+        c.setFillColor(SLATE_900)
+        c.setFont("Helvetica", 10)
+        c.drawString(3 * inch, y + 0.15 * inch, "Excellent work. Keep it up.")
+        
+        c.setStrokeColor(SLATE_100)
+        c.line(3 * inch, y + 0.1 * inch, width - 0.75 * inch, y + 0.1 * inch)
+        y -= 0.5 * inch
+        
+        c.setFont("Helvetica-Oblique", 7)
+        c.setFillColor(SLATE_500)
+        c.drawString(0.75 * inch, y + 0.4 * inch, "SIGNATURE: ____________________")
+        y -= 0.2 * inch
+
+    if branding and branding.school_stamp:
+        try:
+            if os.path.exists(branding.school_stamp.path):
+                c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y, width=1.2 * inch, height=1.2 * inch, mask='auto', preserveAspectRatio=True)
+        except Exception: pass
+
+    add_pdf_watermark_and_footer(c, school)
+    c.showPage()
+    c.save()
+    return response
+@login_required
+def broadsheet_view(request):
+    school = request.user.school
+    grade_id = request.GET.get('grade_id')
+    assessment_id = request.GET.get('assessment_id')
+    
+    grades = GradeDefinition.objects.filter(school=school)
+    assessments = Assessment.objects.filter(school=school)
+    
+    data = []
+    subjects = []
+    if grade_id and assessment_id:
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
+        students = Student.objects.filter(grade=grade, school=school).order_by('last_name')
+        subjects = Subject.objects.filter(school=school, grade_categories=grade.category)
+        
+        for student in students:
+            row = {'student': student, 'marks': [], 'total': 0, 'avg': 0}
+            count = 0
+            for sub in subjects:
+                mark = Mark.objects.filter(student=student, subject=sub, assessment=assessment).first()
+                score = mark.score if mark else "-"
+                row['marks'].append(score)
+                if mark:
+                    row['total'] += mark.score
+                    count += 1
+            row['avg'] = row['total'] / count if count > 0 else 0
+            data.append(row)
+            
+    return render(request, 'portal/reports/broadsheet.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'subjects': subjects,
+        'data': data,
+        'selected_grade': grade_id,
+        'selected_assessment': assessment_id
+    })
+
