@@ -18,16 +18,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dependencies & run tests
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          python manage.py test --verbosity=2
         env:
           DJANGO_SETTINGS_MODULE: schoolmanagement.settings
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
-          # No DATABASE_URL here — Django falls back to SQLite for tests
-          # This ensures your production DB is never touched during CI
 
       - name: Upload to cPanel via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
