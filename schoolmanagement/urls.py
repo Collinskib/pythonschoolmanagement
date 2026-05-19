@@ -6,20 +6,28 @@ from django.http import HttpResponse
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 
 def google_verify(request):
     """Serve the Google Search Console verification file directly from the project root."""
-    file_path = os.path.join(settings.BASE_DIR, 'google9b00928d4752cd62.html')
-    try:
-        with open(file_path, 'r') as f:
-            content = f.read()
-        return HttpResponse(content, content_type="text/html")
-    except FileNotFoundError:
-        return HttpResponse("Verification file not found on server.", status=404)
+    # Try multiple possible locations for the file
+    possible_paths = [
+        os.path.join(settings.BASE_DIR, 'google9b00928d4752cd62.html'),
+        '/media/collins/1d8e5071-ffd1-47e8-9c53-b786df44697b/pythonschoolmanagement/google9b00928d4752cd62.html',
+    ]
+    
+    for file_path in possible_paths:
+        if os.path.exists(file_path):
+            try:
+                with open(file_path, 'rb') as f:
+                    return HttpResponse(f.read(), content_type="text/html")
+            except Exception:
+                continue
+                
+    return HttpResponse("Verification file not found on server. Checked: " + str(possible_paths), status=404)
 
 urlpatterns = [
-    path('google9b00928d4752cd62.html', google_verify),
+    re_path(r'^google9b00928d4752cd62\.html/?$', google_verify),
     path('admin/', admin.site.urls),
     path('', include('portal.urls')), 
     path('accounts/', include('allauth.urls')),
