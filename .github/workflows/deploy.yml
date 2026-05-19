@@ -24,10 +24,10 @@ jobs:
           pip install -r requirements.txt
           python manage.py test --verbosity=2
         env:
-          DJANGO_SETTINGS_MODULE: schoolmanagement.settings    # ← hardcode your actual module path
+          DJANGO_SETTINGS_MODULE: schoolmanagement.settings
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-         
+          # No DATABASE_URL here — Django falls back to SQLite for tests
+          # This ensures your production DB is never touched during CI
 
       - name: Upload to cPanel via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -40,7 +40,6 @@ jobs:
           exclude: |
             **/.git*
             **/.git*/**
-            **/node_modules/**
             **/__pycache__/**
             **/*.pyc
             **/*.pyo
@@ -66,7 +65,7 @@ jobs:
             # Install/update dependencies on the server
             pip install -r requirements.txt --quiet
 
-            # Run Django management commands
+            # Run Django management commands against production DB
             python manage.py migrate --noinput
             python manage.py collectstatic --noinput
 
