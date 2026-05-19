@@ -24,9 +24,10 @@ jobs:
           pip install -r requirements.txt
           python manage.py test --verbosity=2
         env:
-          DJANGO_SETTINGS_MODULE: ${{ secrets.DJANGO_SETTINGS_MODULE }}
+          DJANGO_SETTINGS_MODULE: schoolmanagementsystem.settings    # ← hardcode your actual module path
           SECRET_KEY: ${{ secrets.SECRET_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+         
 
       - name: Upload to cPanel via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
