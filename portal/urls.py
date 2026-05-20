@@ -1,4 +1,4 @@
-from django.urls import include, path
+from django.urls import include, path, reverse
 from django.http import HttpResponse
 from django.views.generic import RedirectView
 from . import views
@@ -100,5 +100,13 @@ urlpatterns = [
 
     # SEO
     path('sitemap.xml', views.sitemap, name='sitemap'),
-    path('robots.txt', lambda r: HttpResponse("User-agent: *\nAllow: /\nDisallow: /admin/\nSitemap: " + r.build_absolute_uri('/sitemap.xml'), content_type="text/plain")),
+    path('robots.txt', lambda r: HttpResponse(
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /admin/\n"
+        "Disallow: /library/ajax/\n"
+        "Disallow: /marks/get-students/\n"
+        "Sitemap: " + r.build_absolute_uri(reverse('portal:sitemap')),
+        content_type="text/plain"
+    )),
     ]
