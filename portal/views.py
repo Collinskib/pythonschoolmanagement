@@ -290,6 +290,7 @@ def sitemap(request):
     pages = [
         {'name': 'portal:landing', 'priority': '1.0', 'changefreq': 'daily'},
         {'name': 'portal:about', 'priority': '0.8', 'changefreq': 'monthly'},
+        {'name': 'portal:support', 'priority': '0.8', 'changefreq': 'monthly'},
         {'name': 'portal:terms', 'priority': '0.3', 'changefreq': 'monthly'},
         {'name': 'portal:privacy', 'priority': '0.3', 'changefreq': 'monthly'},
         {'name': 'portal:login', 'priority': '0.5', 'changefreq': 'monthly'},
@@ -828,6 +829,100 @@ def landing_page(request):
 def about_page(request):
     return render(request, 'portal/public/about.html')
 
+def support_page(request):
+    if request.method == 'POST':
+        name = request.POST.get('name')
+        email = request.POST.get('email')
+        subject = request.POST.get('subject')
+        message = request.POST.get('message')
+        screenshot = request.FILES.get('screenshot')
+        
+        if not name or not email or not subject or not message:
+            messages.error(request, "Please fill in all required fields.")
+            return render(request, 'portal/public/support.html')
+        
+        # 1. Validation and Compression of the Screenshot
+        attached_file = None
+        attached_filename = None
+        attached_content_type = None
+        
+        if screenshot:
+            # Server-side size validation: reject if > 10MB to prevent abuse
+            if screenshot.size > 10 * 1024 * 1024:
+                messages.error(request, "The uploaded screenshot is too large. Maximum file size is 10 MB.")
+                return render(request, 'portal/public/support.html')
+            
+            # Compress using Pillow
+            from io import BytesIO
+            from PIL import Image
+            import os
+            
+            try:
+                img = Image.open(screenshot)
+                # Convert to RGB (JPEG doesn't support RGBA)
+                if img.mode in ('RGBA', 'LA', 'P'):
+                    img = img.convert('RGB')
+                
+                # Downscale if extremely large (e.g. max width/height of 1920px)
+                max_size = (1920, 1920)
+                img.thumbnail(max_size, Image.Resampling.LANCZOS)
+                
+                # Save to bytes buffer as JPEG with compression quality 70
+                buffer = BytesIO()
+                img.save(buffer, format='JPEG', quality=70, optimize=True)
+                compressed_content = buffer.getvalue()
+                
+                attached_file = compressed_content
+                # Ensure the filename ends with .jpg
+                base_name = os.path.splitext(screenshot.name)[0]
+                attached_filename = f"{base_name}_compressed.jpg"
+                attached_content_type = 'image/jpeg'
+            except Exception as e:
+                # If compression fails, fall back to original uploaded file
+                screenshot.seek(0)
+                attached_file = screenshot.read()
+                attached_filename = screenshot.name
+                attached_content_type = screenshot.content_type
+        
+        # 2. Construct and send email
+        from django.core.mail import EmailMessage
+        from django.conf import settings
+        
+        email_subject = f"[Mwalimu Ease Support] {subject}"
+        email_body = (
+            f"Mwalimu Ease Support Inquiry\n"
+            f"=============================\n\n"
+            f"Name: {name}\n"
+            f"Email: {email}\n"
+            f"Subject: {subject}\n"
+            f"Date/Time: {timezone.now().strftime('%Y-%m-%d %H:%M:%S')} (Africa/Nairobi)\n\n"
+            f"Message:\n"
+            f"-----------------------------\n"
+            f"{message}\n"
+            f"-----------------------------\n"
+        )
+        
+        try:
+            support_email = EmailMessage(
+                subject=email_subject,
+                body=email_body,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=['support@mwalimuease.com'],
+                reply_to=[email]
+            )
+            
+            if attached_file:
+                support_email.attach(attached_filename, attached_file, attached_content_type)
+            
+            support_email.send(fail_silently=False)
+            messages.success(request, "Your support request has been sent successfully. We will get back to you shortly!")
+            return redirect('portal:support')
+        except Exception as e:
+            messages.error(request, f"There was an error sending your message: {str(e)}. Please try again later.")
+            return render(request, 'portal/public/support.html')
+            
+    return render(request, 'portal/public/support.html')
+
 def terms_page(request):
     return render(request, 'portal/public/terms.html')
 
@@ -884,6 +979,12 @@ from openpyxl.utils import get_column_letter
 from django.contrib.auth import authenticate, login
 from django.contrib import messages
 from django.contrib.auth import authenticate, login
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes
+from django.core.mail import send_mail
+from django.template.loader import render_to_string
+from .forms import PasswordResetRequestForm
 
 class CustomLoginView(LoginView):
     template_name = 'portal/login.html'
@@ -924,6 +1025,60 @@ class CustomLogoutView(LogoutView):
             logout(request)
             return redirect(self.next_page)
         return super().dispatch(request, *args, **kwargs)
+
+def password_reset_request(request):
+    if request.method == "POST":
+        form = PasswordResetRequestForm(request.POST)
+        if form.is_valid():
+            school_code = form.cleaned_data['school_code']
+            username = form.cleaned_data['username']
+            
+            try:
+                schools = School.objects.filter(code__iexact=school_code)
+                user = User.objects.filter(username__iexact=username, school__in=schools).first()
+                
+                if user:
+                    school = user.school
+                    # Find all admins for this school
+                    admins = User.objects.filter(school=school, role=User.Role.ADMIN)
+                    admin_emails = [a.email for a in admins if a.email]
+                    
+                    if admin_emails:
+                        token = default_token_generator.make_token(user)
+                        uid = urlsafe_base64_encode(force_bytes(user.pk))
+                        domain = request.get_host()
+                        protocol = 'https' if request.is_secure() else 'http'
+                        
+                        context = {
+                            'user': user,
+                            'protocol': protocol,
+                            'domain': domain,
+                            'uid': uid,
+                            'token': token,
+                            'school': school,
+                        }
+                        
+                        subject = render_to_string('portal/public/password_reset_subject.txt', context).strip()
+                        email_text = render_to_string('portal/public/password_reset_email_text.txt', context)
+                        email_html = render_to_string('portal/public/password_reset_email.html', context)
+                        
+                        send_mail(
+                            subject,
+                            email_text,
+                            None,
+                            admin_emails,
+                            html_message=email_html,
+                            fail_silently=False,
+                        )
+                
+                return redirect('portal:password_reset_done')
+                
+            except (School.DoesNotExist, User.DoesNotExist):
+                return redirect('portal:password_reset_done')
+    else:
+        form = PasswordResetRequestForm()
+    
+    return render(request, "portal/public/password_reset.html", {"form": form})
 
 def generate_temp_password(length=10):
     """Generates a secure-ish random temporary password."""
