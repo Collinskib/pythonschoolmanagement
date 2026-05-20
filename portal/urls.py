@@ -1,6 +1,7 @@
-from django.urls import include, path, reverse
+from django.urls import include, path, reverse, reverse_lazy
 from django.http import HttpResponse
 from django.views.generic import RedirectView
+from django.contrib.auth import views as auth_views
 from . import views
 
 app_name = 'portal'
@@ -9,8 +10,28 @@ urlpatterns = [
     # Public Pages
     path('', views.landing_page, name='landing'),
     path('about/', views.about_page, name='about'),
+    path('support/', views.support_page, name='support'),
     path('terms/', views.terms_page, name='terms'),
     path('privacy/', views.privacy_page, name='privacy'),
+
+    # Password Reset
+    path('password-reset/', views.password_reset_request, name='password_reset'),
+    path('password-reset/done/', 
+         auth_views.PasswordResetDoneView.as_view(
+             template_name='portal/public/password_reset_done.html'
+         ), 
+         name='password_reset_done'),
+    path('password-reset-confirm/<uidb64>/<token>/', 
+         auth_views.PasswordResetConfirmView.as_view(
+             template_name='portal/public/password_reset_confirm.html',
+             success_url=reverse_lazy('portal:password_reset_complete')
+         ), 
+         name='password_reset_confirm'),
+    path('password-reset-complete/', 
+         auth_views.PasswordResetCompleteView.as_view(
+             template_name='portal/public/password_reset_complete.html'
+         ), 
+         name='password_reset_complete'),
 
     # Auth & Setup
     path('login/', views.CustomLoginView.as_view(), name='login'),

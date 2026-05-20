@@ -57,4 +57,94 @@ class AuthenticationAndRoleTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'portal/public/landing.html')
 
+class SupportPageTests(TestCase):
+    """Tests for the Contact Support page."""
+
+    def test_support_page_get_renders_successfully(self):
+        response = self.client.get(reverse('portal:support'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'portal/public/support.html')
+
+    def test_support_page_post_success(self):
+        from django.core import mail
+        
+        post_data = {
+            'name': 'Collins Kibet',
+            'email': 'collins@example.com',
+            'subject': 'Bug in reports',
+            'message': 'There is a bug in mark sheets PDF rendering.'
+        }
+        
+        response = self.client.post(reverse('portal:support'), post_data)
+        # Should redirect to support page upon success
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse('portal:support'))
+        
+        # Verify that one email was sent
+        self.assertEqual(len(mail.outbox), 1)
+        sent_email = mail.outbox[0]
+        self.assertEqual(sent_email.subject, '[Mwalimu Ease Support] Bug in reports')
+        self.assertEqual(sent_email.to, ['support@mwalimuease.com'])
+        self.assertEqual(sent_email.reply_to, ['collins@example.com'])
+        self.assertIn('Name: Collins Kibet', sent_email.body)
+        self.assertIn('Email: collins@example.com', sent_email.body)
+        self.assertIn('There is a bug in mark sheets PDF rendering.', sent_email.body)
+
+    def test_support_page_post_missing_fields(self):
+        post_data = {
+            'name': 'Collins Kibet',
+            'email': '',  # missing email
+            'subject': 'Bug in reports',
+            'message': 'Some message'
+        }
+        response = self.client.post(reverse('portal:support'), post_data)
+        # Should not redirect, should render the form again with error
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'portal/public/support.html')
+
+class PasswordResetTests(TestCase):
+    """Tests for the secure Password Reset flow."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.school = School.objects.create(name="Test School", code="TST001")
+        cls.user = User.objects.create_user(
+            username="kibet", 
+            email="collins@mwalimuease.com", 
+            password="oldsecurepassword",
+            school=cls.school
+        )
+
+    def test_password_reset_get_renders_successfully(self):
+        response = self.client.get(reverse('portal:password_reset'))
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'portal/public/password_reset.html')
+
+    def test_password_reset_post_trigger_email_success(self):
+        from django.core import mail
+        
+        post_data = {
+            'email': 'collins@mwalimuease.com'
+        }
+        
+        response = self.client.post(reverse('portal:password_reset'), post_data)
+        # Should redirect to password reset done page upon success
+        self.assertEqual(response.status_code, 302)
+        self.assertRedirects(response, reverse('portal:password_reset_done'))
+        
+        # Verify done page renders fine
+        done_response = self.client.get(reverse('portal:password_reset_done'))
+        self.assertEqual(done_response.status_code, 200)
+        self.assertTemplateUsed(done_response, 'portal/public/password_reset_done.html')
+        
+        # Verify that one password reset email was dispatched
+        self.assertEqual(len(mail.outbox), 1)
+        sent_email = mail.outbox[0]
+        self.assertEqual(sent_email.to, ['collins@mwalimuease.com'])
+        self.assertIn('[Mwalimu Ease] Reset your password', sent_email.subject)
+        
+        # Confirm that the email contains reset text
+        self.assertIn('requested a password reset', sent_email.body)
+
+
 # Other tests removed because they rely on non-existent models/fields (Grade, marks, etc.)

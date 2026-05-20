@@ -2,6 +2,7 @@ import random
 import string
 import os
 from django.db import models
+from django.db.models.functions import Lower
 from django.contrib.auth.models import AbstractUser
 from django.utils.text import slugify
 from django.core.validators import MinValueValidator, MaxValueValidator
@@ -28,6 +29,14 @@ class School(models.Model):
     temp_admin_username = models.CharField(max_length=100, null=True, blank=True)
     temp_admin_password = models.CharField(max_length=100, null=True, blank=True)
     is_paid = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                Lower('code'),
+                name='unique_school_code_case_insensitive'
+            )
+        ]
 
     def __str__(self):
         return self.name
