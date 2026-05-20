@@ -286,14 +286,26 @@ def sitemap(request):
     """Simple dynamic sitemap for public pages."""
     from django.urls import reverse
     base_url = f"{request.scheme}://{request.get_host()}"
-    urls = [
-        base_url + reverse('portal:landing'),
-        base_url + reverse('portal:about'),
-        base_url + reverse('portal:login'),
+    
+    pages = [
+        {'name': 'portal:landing', 'priority': '1.0', 'changefreq': 'daily'},
+        {'name': 'portal:about', 'priority': '0.8', 'changefreq': 'monthly'},
+        {'name': 'portal:terms', 'priority': '0.3', 'changefreq': 'monthly'},
+        {'name': 'portal:privacy', 'priority': '0.3', 'changefreq': 'monthly'},
+        {'name': 'portal:login', 'priority': '0.5', 'changefreq': 'monthly'},
     ]
-    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    for url in urls:
-        xml += f'  <url>\n    <loc>{url}</loc>\n  </url>\n'
+    
+    xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
+    xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    
+    for page in pages:
+        url = base_url + reverse(page['name'])
+        xml += '  <url>\n'
+        xml += f'    <loc>{url}</loc>\n'
+        xml += f'    <changefreq>{page["changefreq"]}</changefreq>\n'
+        xml += f'    <priority>{page["priority"]}</priority>\n'
+        xml += '  </url>\n'
+        
     xml += '</urlset>'
     return HttpResponse(xml, content_type="application/xml")
 
