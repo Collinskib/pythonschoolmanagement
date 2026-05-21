@@ -42,18 +42,17 @@ def add_pdf_watermark_and_footer(c, school):
 
         # Footer message
         c.saveState()
-        c.setFont("Helvetica-Oblique", 8)
-        c.setFillAlpha(0.7)
-        c.setFillAlpha(1)
+        c.setFont("Helvetica-Oblique", 9)
+        c.setFillAlpha(0.8)
         footer_msg = "Upgrade to Pro at Mwalimu Ease.com to remove this watermark and unlock official reporting."
-        c.drawCentredString(width/2, 0.3 * inch, footer_msg)
+        c.drawCentredString(width/2, 0.4 * inch, footer_msg)
         c.restoreState()
     else:
         # Pro Footer
         c.saveState()
-        c.setFont("Helvetica", 7)
-        c.setFillAlpha(0.4)
-        c.drawCentredString(width/2, 0.2 * inch, "Powered by Mwalimu Ease - The Future of Stress-Free School Management")
+        c.setFont("Helvetica", 8)
+        c.setFillAlpha(0.6)
+        c.drawCentredString(width/2, 0.4 * inch, "Powered by Mwalimu Ease - The Future of Stress-Free School Management")
         c.restoreState()
 
 # ----------------------------------------------------------------------
@@ -271,17 +270,16 @@ def issue_book(request):
 @login_required
 def get_filtered_students(request):
     school = request.user.school
-    grade_id = request.GET.get('grade_filter')
-    stream_id = request.GET.get('stream_filter')
-    
+    grade_id = request.GET.get('grade_filter') or request.GET.get('grade_id')
+    stream_id = request.GET.get('stream_filter') or request.GET.get('stream_id')
+
     students = Student.objects.filter(school=school)
     if grade_id:
         students = students.filter(grade_id=grade_id)
     if stream_id:
         students = students.filter(stream_id=stream_id)
-        
-    return render(request, 'portal/library/partials/student_options.html', {'students': students})
 
+    return render(request, 'portal/library/partials/student_options.html', {'students': students})
 def sitemap(request):
     """Simple dynamic sitemap for public pages."""
     from django.urls import reverse
@@ -1039,11 +1037,18 @@ def password_reset_request(request):
                 
                 if user:
                     school = user.school
-                    # Find all admins for this school
-                    admins = User.objects.filter(school=school, role=User.Role.ADMIN)
-                    admin_emails = [a.email for a in admins if a.email]
                     
-                    if admin_emails:
+                    # Target email list: prioritize the dedicated school recovery_email
+                    recipient_emails = []
+                    if school.recovery_email:
+                        recipient_emails.append(school.recovery_email)
+                    
+                    # Fallback: Find all admins for this school if no recovery email exists
+                    if not recipient_emails:
+                        admins = User.objects.filter(school=school, role=User.Role.ADMIN)
+                        recipient_emails = [a.email for a in admins if a.email]
+                    
+                    if recipient_emails:
                         token = default_token_generator.make_token(user)
                         uid = urlsafe_base64_encode(force_bytes(user.pk))
                         domain = request.get_host()
@@ -1066,7 +1071,7 @@ def password_reset_request(request):
                             subject,
                             email_text,
                             None,
-                            admin_emails,
+                            recipient_emails,
                             html_message=email_html,
                             fail_silently=False,
                         )
@@ -1266,11 +1271,13 @@ def school_setup(request):
     if request.method == 'POST':
         school_name = request.POST.get('school_name')
         school_code = request.POST.get('school_code').upper()
+        recovery_email = request.POST.get('recovery_email')
 
         # 3. Create the School
         new_school = School.objects.create(
             name=school_name,
-            code=school_code
+            code=school_code,
+            recovery_email=recovery_email
         )
 
         # 4. Generate Credentials
@@ -1872,8 +1879,8 @@ def print_student_registry(request):
     c.drawString(0.75 * inch, y, filter_text)
     c.drawRightString(width - 0.75 * inch, y, f"Total: {students.count()}")
     
-    y -= 0.3 * inch
-    c.line(0.75 * inch, y + 0.05 * inch, width - 0.75 * inch, y + 0.05 * inch)
+    y -= 0.4 * inch
+    c.line(0.75 * inch, y + 0.18 * inch, width - 0.75 * inch, y + 0.18 * inch)
     
     # Table Header
     headers = ["#", "Admission No", "Student Name", "Grade", "Stream"]
@@ -1882,6 +1889,7 @@ def print_student_registry(request):
     for i, h in enumerate(headers):
         c.drawString(cols[i] * inch, y, h)
     
+    c.line(0.75 * inch, y - 0.05 * inch, width - 0.75 * inch, y - 0.05 * inch)
     y -= 0.25 * inch
     c.setFont("Helvetica", 9)
     
@@ -2299,15 +2307,20 @@ def marks_completion_view(request):
             
         for grade in active_grades:
             streams = StreamDefinition.objects.filter(grade=grade, school=school)
-            subjects = Subject.objects.filter(school=school)
-            
+            # ONLY get subjects assigned to at least one stream in this grade
+            assigned_subject_ids = SubjectAssignment.objects.filter(
+                stream__grade=grade, 
+                school=school
+            ).values_list('subject_id', flat=True).distinct()
+            subjects = Subject.objects.filter(id__in=assigned_subject_ids)
+
             grade_info = {
                 'grade_name': grade.name,
                 'student_count': Student.objects.filter(grade=grade, school=school).count(),
                 'streams': [{'id': s.id, 'name': s.name, 'count': Student.objects.filter(stream=s).count()} for s in streams],
                 'subjects': []
             }
-            
+
             for subject in subjects:
                 # Find assignment
                 subject_completion = {}
@@ -2319,24 +2332,23 @@ def marks_completion_view(request):
                         assessment_id=assessment_id,
                         school=school
                     ).count()
-                    
+
                     percent = (marks_count / student_count * 100) if student_count > 0 else 0
                     subject_completion[stream.id] = {
                         'entered': marks_count,
                         'percent': percent
                     }
-                
+
                 # Get teacher for this subject/grade
-                # Note: assignment is per stream, we'll just pick one or show multiple if different
+                # Note: assignment is per stream, we'll just pick one
                 assignment = SubjectAssignment.objects.filter(subject=subject, stream__grade=grade, school=school).first()
-                teacher_name = f"{assignment.teacher.first_name} {assignment.teacher.last_name}" if assignment else "Unassigned"
-                
+                teacher_name = f"{assignment.teacher.first_name} {assignment.teacher.last_name}" if assignment and assignment.teacher else "Unassigned"
+
                 grade_info['subjects'].append({
                     'name': subject.name,
                     'teacher': teacher_name,
                     'completion': subject_completion
-                })
-            
+                })            
             completion_data.append(grade_info)
 
     return render(request, 'portal/reports/completion.html', {
@@ -2493,9 +2505,26 @@ def branding_setup(request):
 
     if request.method == 'POST':
         report_card_name = request.POST.get('report_card_name')
+        head_designation = request.POST.get('head_designation')
+        head_name = request.POST.get('head_name')
+        
         if report_card_name is not None:
             branding.report_card_name = report_card_name
-            
+        
+        if head_designation:
+            branding.head_designation = head_designation
+        
+        if head_name is not None:
+            branding.head_name = head_name
+
+        # Removal Logic
+        if request.POST.get('clear_logo') == 'true':
+            if branding.logo: branding.logo.delete()
+        if request.POST.get('clear_sig') == 'true':
+            if branding.head_signature: branding.head_signature.delete()
+        if request.POST.get('clear_stamp') == 'true':
+            if branding.school_stamp: branding.school_stamp.delete()
+
         if 'logo' in request.FILES: branding.logo = request.FILES['logo']
         if 'head_signature' in request.FILES: branding.head_signature = request.FILES['head_signature']
         if 'school_stamp' in request.FILES: branding.school_stamp = request.FILES['school_stamp']
@@ -2753,8 +2782,9 @@ def download_rankings_pdf(request):
 def generate_reports(request):
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
     assessments = Assessment.objects.filter(school=school)
-    
+
     # Safely parse assessment IDs
     selected_aid_strings = request.GET.getlist('assessment_id')
     valid_aids = []
@@ -2764,13 +2794,13 @@ def generate_reports(request):
 
     return render(request, 'portal/reports/generate_form.html', {
         'grades': grades,
+        'streams': streams,
         'assessments': assessments,
         'selected_grade': request.GET.get('grade_id'),
         'selected_assessments': valid_aids,
-        'system': request.GET.get('system', '844'),
+        'system': request.GET.get('system', 'CBC'),
         'request_get': request.GET
     })
-
 @login_required
 def download_reports_xlsx(request):
     school = request.user.school
@@ -2967,13 +2997,15 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_900)
 
         # Marks Rows
-        subjects = Subject.objects.filter(school=school)
+        # ONLY show subjects assigned to this stream/grade
+        assigned_subjects = SubjectAssignment.objects.filter(stream=student.stream).select_related('subject', 'teacher')
         c.setFont("Helvetica", 9)
         total_score_acc = 0
         subject_count = 0
         row_idx = 0
 
-        for sub in subjects:
+        for assignment in assigned_subjects:
+            sub = assignment.subject
             # Alternating rows
             if row_idx % 2 == 1:
                 c.setFillColor(SLATE_50)
@@ -2988,8 +3020,7 @@ def download_report_pdf(request):
                     weighted_score += (mark.score * (weight / total_weight))
                     has_marks = True
 
-            assignment = SubjectAssignment.objects.filter(subject=sub, stream=student.stream).first()
-            teacher = f"{assignment.teacher.last_name[0]}. {assignment.teacher.first_name}" if assignment else "-"
+            teacher = f"{assignment.teacher.last_name[0]}. {assignment.teacher.first_name}" if assignment.teacher else "-"
 
             if has_marks:
                 score_val = round(weighted_score, 1)
@@ -3036,8 +3067,38 @@ def download_report_pdf(request):
         
         y -= 0.8 * inch
         
+        # Dynamic Remarks based on performance
+        ct_remarks = ""
+        ht_remarks = ""
+        
+        if system == '844':
+            if avg >= 80: 
+                ct_remarks, ht_remarks = "Exceptional results. A brilliant performance.", "Excellent work. You have set a high standard."
+            elif avg >= 70:
+                ct_remarks, ht_remarks = "Very strong academic performance. Keep it up.", "Good work. Maintain this momentum."
+            elif avg >= 60:
+                ct_remarks, ht_remarks = "Good performance, though there is room for growth.", "Steady progress. Aim higher next term."
+            elif avg >= 50:
+                ct_remarks, ht_remarks = "Average performance. More effort is needed.", "Fair results. Consistent study is required."
+            else:
+                ct_remarks, ht_remarks = "Results are below expectations. Intensive revision is needed.", "Poor performance. Please seek academic guidance."
+        else: # CBC
+            if avg >= 80:
+                ct_remarks, ht_remarks = "Exceeding expectations in all learning areas.", "Outstanding potential. Keep exploring your talents."
+            elif avg >= 60:
+                ct_remarks, ht_remarks = "Meeting expectations consistently. Well done.", "Good progress. Stay focused on your goals."
+            elif avg >= 40:
+                ct_remarks, ht_remarks = "Approaching expectations. More practice is advised.", "Fair results. Work harder to meet all targets."
+            else:
+                ct_remarks, ht_remarks = "Below expectations. Significant support is needed.", "Performance is worrying. Parental intervention required."
+
         # Remarks Sections
-        for label in ["CLASS TEACHER'S REMARKS", "HEADTEACHER'S REMARKS"]:
+        class_teacher = TeacherProfile.objects.filter(assigned_stream=student.stream, is_class_teacher=True, school=school).first()
+        head_label = (branding.get_head_designation_display() if branding else "Headteacher").upper()
+        h_name = branding.head_name if branding and branding.head_name else ""
+
+        for label_type in ["CLASS TEACHER", head_label]:
+            label = f"{label_type}'S REMARKS"
             c.setFillColor(INDIGO)
             c.roundRect(0.75 * inch, y + 0.1 * inch, 2.2 * inch, 0.2 * inch, 4, fill=1, stroke=0)
             c.setFillColor(colors.white)
@@ -3046,30 +3107,47 @@ def download_report_pdf(request):
             
             c.setFillColor(SLATE_900)
             c.setFont("Helvetica", 10)
-            c.drawString(3 * inch, y + 0.15 * inch, "Good performance. Maintain this standard." if "HEAD" in label else "Very promising results. Keep working hard.")
+            remark_text = ht_remarks if label_type == head_label else ct_remarks
+            c.drawString(3 * inch, y + 0.15 * inch, remark_text)
             
-            # Signature line
-            c.setStrokeColor(SLATE_100)
-            c.line(3 * inch, y + 0.1 * inch, width - 0.75 * inch, y + 0.1 * inch)
+            y -= 0.4 * inch
             
-            y -= 0.5 * inch
+            # Name and Designation
+            c.setFont("Helvetica-Bold", 8)
+            c.setFillColor(SLATE_900)
+            if "CLASS" in label_type:
+                name_text = f"Teacher: {class_teacher.first_name} {class_teacher.last_name}" if class_teacher else "Teacher: ____________________"
+                sig_img = class_teacher.signature if class_teacher else None
+            else:
+                h_designation = branding.get_head_designation_display() if branding else "Headteacher"
+                name_text = f"{h_designation}: {h_name}" if h_name else f"{h_designation}: ____________________"
+                sig_img = branding.head_signature if branding else None
             
-            # Draw actual signatures if available (simplified for space)
+            c.drawString(3 * inch, y + 0.2 * inch, name_text)
+            
+            # Draw actual signatures if available
             sig_drawn = False
-            # ... (signature logic could go here) ...
+            if sig_img:
+                try:
+                    if os.path.exists(sig_img.path):
+                        # Signature directly below the name, no line
+                        c.drawImage(sig_img.path, 3 * inch, y - 0.25 * inch, height=0.45 * inch, preserveAspectRatio=True, mask='auto')
+                        sig_drawn = True
+                except: pass
             
             if not sig_drawn:
                 c.setFont("Helvetica-Oblique", 7)
                 c.setFillColor(SLATE_500)
-                c.drawString(0.75 * inch, y + 0.4 * inch, "SIGNATURE: ____________________")
+                c.drawString(3 * inch, y - 0.1 * inch, "Signature: ...........................................")
             
-            y -= 0.2 * inch
+            y -= 0.6 * inch
 
+        # Stamp Placement (Offset to avoid text)
         if branding and branding.school_stamp:
             try:
-                if os.path.exists(branding.school_stamp.path):
-                    c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y, width=1.2 * inch, height=1.2 * inch, mask='auto', preserveAspectRatio=True)
-            except Exception: pass
+                # Place stamp slightly higher and to the right of signatures to avoid obstruction
+                c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y + 0.4 * inch, width=1.4 * inch, height=1.4 * inch, mask='auto', preserveAspectRatio=True)
+            except: pass
         
         add_pdf_watermark_and_footer(c, school)
         c.showPage()
@@ -3102,9 +3180,8 @@ def preview_report_pdf(request):
     y = height - 0.5 * inch
     if branding and branding.logo:
         try:
-            if os.path.exists(branding.logo.path):
-                c.drawImage(branding.logo.path, 0.75 * inch, y - 0.7 * inch, width=0.9 * inch, preserveAspectRatio=True, mask='auto')
-        except Exception: pass
+            c.drawImage(branding.logo.path, 0.75 * inch, y - 0.7 * inch, width=0.9 * inch, preserveAspectRatio=True, mask='auto')
+        except: pass
 
     display_name = (branding.report_card_name or school.name).upper() if branding else school.name.upper()
     c.setFont("Helvetica-Bold", 20)
@@ -3194,7 +3271,10 @@ def preview_report_pdf(request):
     y -= 0.8 * inch
     
     # Remarks Sections
-    for label in ["CLASS TEACHER'S REMARKS", "HEADTEACHER'S REMARKS"]:
+    head_label = (branding.get_head_designation_display() if branding else "Headteacher").upper()
+    
+    for label_type in ["CLASS TEACHER", head_label]:
+        label = f"{label_type}'S REMARKS"
         c.setFillColor(INDIGO)
         c.roundRect(0.75 * inch, y + 0.1 * inch, 2.2 * inch, 0.2 * inch, 4, fill=1, stroke=0)
         c.setFillColor(colors.white)
@@ -3205,20 +3285,43 @@ def preview_report_pdf(request):
         c.setFont("Helvetica", 10)
         c.drawString(3 * inch, y + 0.15 * inch, "Excellent work. Keep it up.")
         
-        c.setStrokeColor(SLATE_100)
-        c.line(3 * inch, y + 0.1 * inch, width - 0.75 * inch, y + 0.1 * inch)
-        y -= 0.5 * inch
+        y -= 0.4 * inch
         
-        c.setFont("Helvetica-Oblique", 7)
-        c.setFillColor(SLATE_500)
-        c.drawString(0.75 * inch, y + 0.4 * inch, "SIGNATURE: ____________________")
-        y -= 0.2 * inch
+        # Name above signature (Sample for preview)
+        c.setFont("Helvetica-Bold", 8)
+        c.setFillColor(SLATE_900)
+        if "CLASS" in label_type:
+            name_text = "Teacher: J. Smith (Sample)"
+            sig_img = None # Samples usually don't have teacher sigs in preview
+        else:
+            h_designation = branding.get_head_designation_display() if branding else "Headteacher"
+            h_name = branding.head_name if branding and branding.head_name else "Jane Doe (Sample)"
+            name_text = f"{h_designation}: {h_name}"
+            sig_img = branding.head_signature if branding else None
+        
+        c.drawString(3 * inch, y + 0.2 * inch, name_text)
+        
+        # Draw actual signatures if available (for preview)
+        sig_drawn = False
+        if sig_img:
+            try:
+                # Signature directly below the name, no line
+                c.drawImage(sig_img.path, 3 * inch, y - 0.25 * inch, height=0.45 * inch, preserveAspectRatio=True, mask='auto')
+                sig_drawn = True
+            except: pass
+        
+        if not sig_drawn:
+            c.setFont("Helvetica-Oblique", 7)
+            c.setFillColor(SLATE_500)
+            c.drawString(3 * inch, y - 0.1 * inch, "Signature: ...........................................")
+        
+        y -= 0.6 * inch
 
     if branding and branding.school_stamp:
         try:
-            if os.path.exists(branding.school_stamp.path):
-                c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y, width=1.2 * inch, height=1.2 * inch, mask='auto', preserveAspectRatio=True)
-        except Exception: pass
+            # Place stamp slightly higher and to the right of signatures to avoid obstruction
+            c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y + 0.4 * inch, width=1.4 * inch, height=1.4 * inch, mask='auto', preserveAspectRatio=True)
+        except: pass
 
     add_pdf_watermark_and_footer(c, school)
     c.showPage()

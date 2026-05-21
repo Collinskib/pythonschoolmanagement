@@ -181,11 +181,14 @@
 
     <style>
         .cookie-consent-card {
-            background: #0f172a !important;
-            border: 2px solid rgba(255, 255, 255, 0.08) !important;
-            border-radius: 2rem !important;
-            backdrop-filter: blur(24px) !important;
-            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7) !important;
+            background: white !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 1.5rem !important;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
+            overflow: hidden;
+        }
+        .cookie-gradient-accent {
+            background: linear-gradient(135deg, #6366f1 0%, #0ea5e9 100%);
         }
     </style>
 
@@ -194,27 +197,32 @@
          x-show="!accepted"
          x-cloak
          x-transition:enter="transition ease-out duration-500"
-         x-transition:enter-start="opacity-0 translate-y-10"
-         x-transition:enter-end="opacity-100 translate-y-0"
-         class="fixed bottom-6 left-6 right-6 md:left-auto md:max-w-md z-[150] p-6 cookie-consent-card">
-        <div class="flex flex-col gap-4">
+         x-transition:enter-start="opacity-0 translate-y-10 scale-95"
+         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+         class="fixed bottom-6 left-6 right-6 md:left-auto md:max-w-sm z-[150] cookie-consent-card">
+        <div class="h-1.5 cookie-gradient-accent w-full"></div>
+        <div class="p-6 flex flex-col gap-5">
             <div class="flex items-start gap-4">
-                <div class="p-3 bg-sky-500/20 rounded-2xl" style="color: #38bdf8 !important;">
+                <div class="p-3 bg-indigo-50 text-indigo-600 rounded-2xl flex-shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
                     </svg>
                 </div>
                 <div>
-                    <h3 class="font-bold text-lg" style="color: white !important;">Cookie Consent</h3>
-                    <p class="text-sm leading-relaxed" style="color: #94a3b8 !important;">
-                        We use cookies to enhance your experience. By clicking "Accept", you consent to our use of cookies.
+                    <h3 class="font-black text-slate-900 text-lg tracking-tight">Cookie Policy</h3>
+                    <p class="text-slate-600 mt-1.5 text-sm leading-relaxed font-medium">
+                        We use cookies to ensure you get the best experience on our portal.
                     </p>
                 </div>
             </div>
-            <div class="flex items-center justify-end gap-3">
+            <div class="flex items-center gap-3">
                 <button @click="localStorage.setItem('cookie_consent', 'true'); accepted = true" 
-                        class="px-6 py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl transition-all active:scale-95 shadow-lg shadow-sky-500/20">
+                        class="flex-1 py-3 cookie-gradient-accent hover:opacity-90 text-white font-black uppercase tracking-widest text-[10px] rounded-xl transition-all active:scale-95 shadow-lg shadow-indigo-100">
                     Accept All
+                </button>
+                <button @click="accepted = true" 
+                        class="px-4 py-3 bg-slate-50 hover:bg-slate-100 text-slate-400 font-bold uppercase tracking-widest text-[10px] rounded-xl transition-all">
+                    Close
                 </button>
             </div>
         </div>

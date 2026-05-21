@@ -24,6 +24,7 @@ class School(models.Model):
     name = models.CharField(max_length=255)
     code = models.CharField(max_length=20, unique=True)
     address = models.TextField(blank=True)
+    recovery_email = models.EmailField(null=True, blank=True, help_text="Used for password reset recovery and administrative alerts")
     
     # Temporary storage for setup credentials (cleared after first successful dashboard entry)
     temp_admin_username = models.CharField(max_length=100, null=True, blank=True)
@@ -251,9 +252,15 @@ class Attendance(SchoolOwnedModel):
 # 8. School Branding
 # ----------------------------------------------------------------------
 class SchoolBranding(models.Model):
+    class HeadDesignation(models.TextChoices):
+        HEADTEACHER = "HEADTEACHER", "Headteacher"
+        PRINCIPAL = "PRINCIPAL", "Principal"
+
     school = models.OneToOneField(School, on_delete=models.CASCADE, related_name='branding')
     report_card_name = models.CharField(max_length=255, blank=True, null=True, help_text="Custom school name for report cards (e.g. ALL CAPS)")
     logo = models.ImageField(upload_to='logos/', null=True, blank=True)
+    head_designation = models.CharField(max_length=20, choices=HeadDesignation.choices, default=HeadDesignation.HEADTEACHER)
+    head_name = models.CharField(max_length=255, blank=True, null=True, help_text="Name of the Headteacher or Principal")
     head_signature = models.ImageField(upload_to='signatures/heads/', null=True, blank=True)
     school_stamp = models.ImageField(upload_to='stamps/', null=True, blank=True)
 
