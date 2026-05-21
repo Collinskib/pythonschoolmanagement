@@ -44,7 +44,7 @@ def add_pdf_watermark_and_footer(c, school):
         c.saveState()
         c.setFont("Helvetica-Oblique", 9)
         c.setFillAlpha(0.8)
-        footer_msg = "Upgrade to Pro at Mwalimu Ease.com to remove this watermark and unlock official reporting."
+        footer_msg = "Upgrade to Pro at mwalimuease.com to remove this watermark and unlock official reporting."
         c.drawCentredString(width/2, 0.4 * inch, footer_msg)
         c.restoreState()
     else:
@@ -2878,8 +2878,6 @@ def get_844_comment(grade):
     }
     return comments.get(grade, "")
 
-    return comments.get(grade, "")
-
 def get_cbc_grade(score):
     if score >= 80: return "EE", "Exceeding Expectation"
     if score >= 60: return "ME", "Meeting Expectation"
@@ -3092,10 +3090,17 @@ def download_report_pdf(request):
             else:
                 ct_remarks, ht_remarks = "Below expectations. Significant support is needed.", "Performance is worrying. Parental intervention required."
 
+        # --- ENSURE ENOUGH SPACE FOR REMARKS ---
+        if y < 3.5 * inch:
+            add_pdf_watermark_and_footer(c, school)
+            c.showPage()
+            y = height - 1.5 * inch
+            c.setFont("Helvetica", 9)
+
         # Remarks Sections
         class_teacher = TeacherProfile.objects.filter(assigned_stream=student.stream, is_class_teacher=True, school=school).first()
         head_label = (branding.get_head_designation_display() if branding else "Headteacher").upper()
-        h_name = branding.head_name if branding and branding.head_name else ""
+        h_name = branding.head_name if branding and branding.head_name else ""   # blank if not set
 
         for label_type in ["CLASS TEACHER", head_label]:
             label = f"{label_type}'S REMARKS"
@@ -3116,11 +3121,17 @@ def download_report_pdf(request):
             c.setFont("Helvetica-Bold", 8)
             c.setFillColor(SLATE_900)
             if "CLASS" in label_type:
-                name_text = f"Teacher: {class_teacher.first_name} {class_teacher.last_name}" if class_teacher else "Teacher: ____________________"
+                if class_teacher and class_teacher.first_name and class_teacher.last_name:
+                    name_text = f"Teacher: {class_teacher.first_name} {class_teacher.last_name}"
+                else:
+                    name_text = "Teacher: ____________________"
                 sig_img = class_teacher.signature if class_teacher else None
             else:
                 h_designation = branding.get_head_designation_display() if branding else "Headteacher"
-                name_text = f"{h_designation}: {h_name}" if h_name else f"{h_designation}: ____________________"
+                if h_name:
+                    name_text = f"{h_designation}: {h_name}"
+                else:
+                    name_text = f"{h_designation}: ____________________"
                 sig_img = branding.head_signature if branding else None
             
             c.drawString(3 * inch, y + 0.2 * inch, name_text)
@@ -3130,10 +3141,10 @@ def download_report_pdf(request):
             if sig_img:
                 try:
                     if os.path.exists(sig_img.path):
-                        # Signature directly below the name, no line
                         c.drawImage(sig_img.path, 3 * inch, y - 0.25 * inch, height=0.45 * inch, preserveAspectRatio=True, mask='auto')
                         sig_drawn = True
-                except: pass
+                except:
+                    pass
             
             if not sig_drawn:
                 c.setFont("Helvetica-Oblique", 7)
@@ -3141,11 +3152,17 @@ def download_report_pdf(request):
                 c.drawString(3 * inch, y - 0.1 * inch, "Signature: ...........................................")
             
             y -= 0.6 * inch
+            
+            # Safety check after each block
+            if y < 1.5 * inch:
+                add_pdf_watermark_and_footer(c, school)
+                c.showPage()
+                y = height - 1.5 * inch
+                c.setFont("Helvetica", 9)
 
         # Stamp Placement (Offset to avoid text)
         if branding and branding.school_stamp:
             try:
-                # Place stamp slightly higher and to the right of signatures to avoid obstruction
                 c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y + 0.4 * inch, width=1.4 * inch, height=1.4 * inch, mask='auto', preserveAspectRatio=True)
             except: pass
         
@@ -3154,7 +3171,6 @@ def download_report_pdf(request):
 
     c.save()
     return response
-
 @login_required
 def preview_report_pdf(request):
     school = request.user.school
@@ -3270,9 +3286,16 @@ def preview_report_pdf(request):
     
     y -= 0.8 * inch
     
-    # Remarks Sections
+    # --- ENSURE ENOUGH SPACE FOR REMARKS ---
+    if y < 3.5 * inch:
+        add_pdf_watermark_and_footer(c, school)
+        c.showPage()
+        y = height - 1.5 * inch
+        c.setFont("Helvetica", 9)
+
     head_label = (branding.get_head_designation_display() if branding else "Headteacher").upper()
-    
+    h_name = branding.head_name if branding and branding.head_name else ""
+
     for label_type in ["CLASS TEACHER", head_label]:
         label = f"{label_type}'S REMARKS"
         c.setFillColor(INDIGO)
@@ -3287,28 +3310,29 @@ def preview_report_pdf(request):
         
         y -= 0.4 * inch
         
-        # Name above signature (Sample for preview)
         c.setFont("Helvetica-Bold", 8)
         c.setFillColor(SLATE_900)
         if "CLASS" in label_type:
             name_text = "Teacher: J. Smith (Sample)"
-            sig_img = None # Samples usually don't have teacher sigs in preview
+            sig_img = None
         else:
             h_designation = branding.get_head_designation_display() if branding else "Headteacher"
-            h_name = branding.head_name if branding and branding.head_name else "Jane Doe (Sample)"
-            name_text = f"{h_designation}: {h_name}"
+            if h_name:
+                name_text = f"{h_designation}: {h_name}"
+            else:
+                name_text = f"{h_designation}: ____________________"
             sig_img = branding.head_signature if branding else None
         
         c.drawString(3 * inch, y + 0.2 * inch, name_text)
         
-        # Draw actual signatures if available (for preview)
         sig_drawn = False
         if sig_img:
             try:
-                # Signature directly below the name, no line
-                c.drawImage(sig_img.path, 3 * inch, y - 0.25 * inch, height=0.45 * inch, preserveAspectRatio=True, mask='auto')
-                sig_drawn = True
-            except: pass
+                if os.path.exists(sig_img.path):
+                    c.drawImage(sig_img.path, 3 * inch, y - 0.25 * inch, height=0.45 * inch, preserveAspectRatio=True, mask='auto')
+                    sig_drawn = True
+            except:
+                pass
         
         if not sig_drawn:
             c.setFont("Helvetica-Oblique", 7)
@@ -3316,10 +3340,15 @@ def preview_report_pdf(request):
             c.drawString(3 * inch, y - 0.1 * inch, "Signature: ...........................................")
         
         y -= 0.6 * inch
+        
+        if y < 1.5 * inch:
+            add_pdf_watermark_and_footer(c, school)
+            c.showPage()
+            y = height - 1.5 * inch
+            c.setFont("Helvetica", 9)
 
     if branding and branding.school_stamp:
         try:
-            # Place stamp slightly higher and to the right of signatures to avoid obstruction
             c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y + 0.4 * inch, width=1.4 * inch, height=1.4 * inch, mask='auto', preserveAspectRatio=True)
         except: pass
 
@@ -3365,4 +3394,3 @@ def broadsheet_view(request):
         'selected_grade': grade_id,
         'selected_assessment': assessment_id
     })
-
