@@ -1,6 +1,7 @@
 {% extends "portal/base.html" %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/css/shepherd.css"/>
 <style>
     /* Force light look to match new style */
     body {
@@ -69,6 +70,27 @@
     .animate-fade-up {
         animation: fadeInUp 0.5s ease-out forwards;
     }
+
+    /* Shepherd Customization */
+    .shepherd-element {
+        background: white;
+        border-radius: 1.5rem;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        border: 1px solid #e2e8f0;
+        padding: 0.5rem;
+    }
+    .shepherd-header { background: transparent; }
+    .shepherd-text { color: #475569; font-size: 0.9rem; line-height: 1.6; }
+    .shepherd-button {
+        background: #4f46e5;
+        border-radius: 0.75rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+        padding: 0.75rem 1.5rem;
+    }
+    .shepherd-button:hover { background: #4338ca; }
 </style>
 {% endblock %}
 
@@ -77,47 +99,57 @@
     {% include "portal/partials/sidebar.html" with active='structure' %}
 
     <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-12 custom-scrollbar" 
-          x-data="{ viewMode: 'overview', showBulk: false }">
+          x-data="{ viewMode: 'overview', showBulk: false, loaded: false }"
+          x-init="setTimeout(() => loaded = true, 50)">
         <div class="max-w-6xl mx-auto">
         
         <!-- Header -->
-        <div class="mb-12 text-center lg:text-left animate-fade-up">
-            <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-3">Academic Structure Studio</h1>
-            <p class="text-slate-500 text-lg max-w-2xl">Architect your school's foundation by defining grades and organizing them into streams.</p>
+        <div class="mb-12 flex flex-col md:flex-row md:items-center justify-between gap-8 animate-fade-up">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-3">Academic Structure Studio</h1>
+                <p class="text-slate-500 text-lg max-w-2xl font-medium">Architect your school's foundation by defining grades and organizing them into streams. Sawa?</p>
+            </div>
+            <button onclick="startStructureGuide()" class="flex items-center gap-2 px-6 py-3 bg-white border-2 border-slate-200 rounded-2xl text-slate-600 hover:border-indigo-500 hover:text-indigo-600 transition-all font-black text-[10px] uppercase tracking-widest shadow-sm active:scale-95 group">
+                <svg class="w-4 h-4 text-indigo-500 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Need a Hint?
+            </button>
         </div>
 
         <!-- Step cards -->
         {% if is_admin %}
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mb-12 animate-fade-up" style="animation-delay: 0.05s">
-            <a href="{% url 'portal:init_structure' %}" class="app-card p-6 md:p-8 step-card group relative overflow-hidden">
+            <a href="{% url 'portal:init_structure' %}" id="step-1" class="app-card p-6 md:p-8 step-card group relative overflow-hidden">
                 <div class="relative z-10">
                     <div class="flex items-center gap-4 mb-4">
                         <span class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-black shadow-lg">1</span>
-                        <h3 class="font-black text-slate-900 uppercase tracking-widest text-[10px]">Define Your Grades</h3>
+                        <h3 class="font-black text-slate-900 uppercase tracking-widest text-[10px]">Define Grades</h3>
                     </div>
-                    <p class="text-slate-600 text-sm leading-relaxed">Select the active grades offered at your institution, from PP1 to Grade 12.</p>
+                    <p class="text-slate-600 text-sm leading-relaxed font-bold">Pick your classes.</p>
+                    <p class="text-slate-500 text-xs mt-1">Select the active grades offered at your institution, from PP1 all the way to Grade 12.</p>
                 </div>
                 <div class="absolute -right-4 -bottom-4 text-6xl opacity-[0.05] group-hover:scale-110 transition-transform">📐</div>
             </a>
 
-            <button @click="viewMode = 'grid'" class="app-card p-6 md:p-8 step-card group relative overflow-hidden text-left" :class="viewMode === 'grid' ? 'ring-2 ring-indigo-500' : ''">
+            <div id="step-2" class="app-card p-6 md:p-8 step-card group relative overflow-hidden">
                 <div class="relative z-10">
                     <div class="flex items-center gap-4 mb-4">
                         <span class="w-10 h-10 bg-emerald-600 rounded-xl flex items-center justify-center text-white font-black shadow-lg">2</span>
-                        <h3 class="font-black text-slate-900 uppercase tracking-widest text-[10px]">Manage Streams</h3>
+                        <h3 class="font-black text-slate-900 uppercase tracking-widest text-[10px]">Organize Streams</h3>
                     </div>
-                    <p class="text-slate-600 text-sm leading-relaxed">Organize grades into specific streams like 'East', 'West', or 'Blue'.</p>
+                    <p class="text-slate-600 text-sm leading-relaxed font-bold">Group your students.</p>
+                    <p class="text-slate-500 text-xs mt-1">Organize each grade into specific streams like 'East', 'West', or 'Blue' for better management.</p>
                 </div>
-                <div class="absolute -right-4 -bottom-4 text-6xl opacity-[0.05] group-hover:scale-110 transition-transform">🏛️</div>
-            </button>
+                <div class="absolute -right-4 -bottom-4 text-6xl opacity-[0.05] transition-transform group-hover:scale-110">🏛️</div>
+            </div>
 
-            <a href="{% url 'portal:subject_setup' %}" class="app-card p-6 md:p-8 step-card group relative overflow-hidden sm:col-span-2 md:col-span-1">
+            <a href="{% url 'portal:subject_setup' %}" id="step-3" class="app-card p-6 md:p-8 step-card group relative overflow-hidden sm:col-span-2 md:col-span-1">
                 <div class="relative z-10">
                     <div class="flex items-center gap-4 mb-4">
                         <span class="w-10 h-10 bg-purple-600 rounded-xl flex items-center justify-center text-white font-black shadow-lg">3</span>
                         <h3 class="font-black text-slate-900 uppercase tracking-widest text-[10px]">Setup Subjects</h3>
                     </div>
-                    <p class="text-slate-600 text-sm leading-relaxed">Assign standard Kenyan curriculum subjects or custom ones to each grade.</p>
+                    <p class="text-slate-600 text-sm leading-relaxed font-bold">Map the curriculum.</p>
+                    <p class="text-slate-500 text-xs mt-1">Assign standard Kenyan curriculum subjects (CBC or 8-4-4) or custom ones to each grade.</p>
                 </div>
                 <div class="absolute -right-4 -bottom-4 text-6xl opacity-[0.05] group-hover:scale-110 transition-transform">📚</div>
             </a>
@@ -131,10 +163,10 @@
         {% endif %}
 
         <!-- Current Config header -->
-        <div class="mb-8 flex flex-col sm:flex-row justify-between items-center px-4 gap-4">
+        <div class="mb-8 flex flex-col sm:flex-row justify-between items-center px-4 gap-4" id="config-header">
             <h2 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">School Configuration</h2>
             {% if is_admin %}
-            <button @click="showBulk = !showBulk" class="w-full sm:w-auto px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-all border border-indigo-100">
+            <button @click="showBulk = !showBulk" id="bulk-tool-btn" class="w-full sm:w-auto px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-all border border-indigo-100">
                 Bulk Stream Tool
             </button>
             {% endif %}
@@ -173,14 +205,14 @@
         </div>
 
         <!-- Grade grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 animate-fade-up" style="animation-delay: 0.1s">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 animate-fade-up" id="grade-grid" style="animation-delay: 0.1s">
             {% for grade in grades %}
             <div class="app-card p-6 md:p-8 flex flex-col relative group">
                 {% if is_admin %}
                 <a href="{% url 'portal:delete_grade' grade.id %}" 
                    onclick="return confirm('DANGER: Delete {{ grade.name }} and ALL associated records?')"
                    class="absolute top-6 right-6 text-slate-300 hover:text-rose-500 transition-colors z-20">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1-1v3M4 7h16"></path></svg>
                 </a>
                 {% endif %}
 
@@ -233,4 +265,76 @@
     </div>
     </main>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/js/shepherd.min.js"></script>
+<script>
+    function startStructureGuide() {
+        // Force reset any existing tour
+        const tour = new Shepherd.Tour({
+            useModalOverlay: true,
+            defaultStepOptions: {
+                classes: 'shadow-md',
+                scrollTo: true,
+                cancelIcon: {
+                    enabled: true
+                }
+            }
+        });
+
+        tour.addStep({
+            id: 'welcome',
+            text: 'Karibu tena! This is where you define the setup of your school. Without this, students won't have classes. Ready to start?',
+            attachTo: { element: 'h1', on: 'bottom' },
+            buttons: [
+                { text: 'Later', action: tour.cancel, secondary: true },
+                { text: 'Sawa', action: tour.next }
+            ]
+        });
+
+        tour.addStep({
+            id: 'step-1',
+            text: 'First, define your Grades. Hapa ndio unachagua kama una Grade 1 mpaka 9, au Form 1 mpaka 4. Sawa?',
+            attachTo: { element: '#step-1', on: 'bottom' },
+            buttons: [{ text: 'Next', action: tour.next }]
+        });
+
+        tour.addStep({
+            id: 'step-2',
+            text: 'Next, organize those grades into Streams. For example, Grade 7 can have "East" and "West" streams.',
+            attachTo: { element: '#step-2', on: 'bottom' },
+            buttons: [{ text: 'Next', action: tour.next }]
+        });
+
+        tour.addStep({
+            id: 'step-3',
+            text: 'Lastly, setup the Subjects. Hapa utachagua masomo kulingana na Kenyan Curriculum (CBC au 8-4-4).',
+            attachTo: { element: '#step-3', on: 'bottom' },
+            buttons: [{ text: 'Next', action: tour.next }]
+        });
+
+        tour.addStep({
+            id: 'bulk',
+            text: 'If you have many classes, use this Bulk Tool. Inaku-save time sana by adding the same stream names to many grades at once.',
+            attachTo: { element: '#bulk-tool-btn', on: 'left' },
+            buttons: [{ text: 'Next', action: tour.next }]
+        });
+
+        tour.addStep({
+            id: 'grid',
+            text: 'Finally, your entire school hierarchy appears here. You can add more streams or delete grades anytime from these cards. Tuko pamoja?',
+            attachTo: { element: '#grade-grid', on: 'top' },
+            buttons: [{ text: 'Finish', action: tour.complete }]
+        });
+
+        tour.start();
+    }
+
+    // Auto-start for first-time visitors
+    window.addEventListener('load', () => {
+        if (!localStorage.getItem('structure_onboarded')) {
+            setTimeout(startStructureGuide, 1000);
+            localStorage.setItem('structure_onboarded', 'true');
+        }
+    });
+</script>
 {% endblock %}

@@ -24,6 +24,10 @@
     <meta property="twitter:image" content="{% block twitter_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'bg/classroom.jpg' %}{% endblock %}">
 
     <link rel="canonical" href="{{ request.build_absolute_uri }}">
+    <link rel="icon" type="image/png" href="{% static 'icons/icon-192.png' %}">
+    <link rel="manifest" href="{% static 'manifest.json' %}">
+    <link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}">
+    <meta name="theme-color" content="#0ea5e9">
     <title>{% block title %}Mwalimu Ease | Management System{% endblock %}</title>
     
     <script src="https://cdn.tailwindcss.com"></script>
@@ -229,6 +233,34 @@
     </div>
 
     <div id="modal-container"></div>
+
+    <!-- PWA Install Prompt -->
+    <div x-data="{ deferredPrompt: null, show: false }"
+         x-init="window.addEventListener('beforeinstallprompt', (e) => {
+             e.preventDefault();
+             deferredPrompt = e;
+             show = true;
+         });
+         window.addEventListener('appinstalled', () => {
+             show = false;
+             deferredPrompt = null;
+         });"
+         x-show="show"
+         x-cloak
+         class="fixed bottom-24 right-6 md:right-8 z-[150] animate-bounce">
+        <button @click="deferredPrompt.prompt(); deferredPrompt.userChoice.then((choiceResult) => { if (choiceResult.outcome === 'accepted') { show = false; } });"
+                class="flex items-center gap-3 bg-slate-900 text-white px-6 py-4 rounded-3xl shadow-2xl hover:bg-black transition-all active:scale-95 border-2 border-white/20 group">
+            <div class="p-2 bg-sky-500 rounded-xl group-hover:rotate-12 transition-transform">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+            </div>
+            <div class="text-left">
+                <p class="text-[10px] font-black uppercase tracking-widest text-sky-400 leading-none mb-1">App Inapatikana</p>
+                <p class="text-xs font-black uppercase tracking-widest leading-none">Install Mwalimu Ease</p>
+            </div>
+        </button>
+    </div>
 
     {% block footer %}
     <footer class="p-4 bg-transparent md:p-8 lg:p-10">

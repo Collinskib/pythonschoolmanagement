@@ -1,0 +1,361 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Academic Reports | Mwalimu Ease</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@800;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --theme-color: #4f46e5;
+            --theme-bg-light: #f5f3ff;
+            --theme-border-light: #e0e7ff;
+        }
+
+        body { font-family: 'Inter', sans-serif; }
+        h1, h2, h3, .font-black { font-family: 'Outfit', sans-serif; }
+        
+        @page {
+            size: A4 portrait;
+            margin: 0mm; /* Removes browser headers/footers */
+        }
+        
+        @media print {
+            .no-print { display: none !important; }
+            body { 
+                background: white !important; 
+                padding: 0 !important; 
+                margin: 0 !important;
+            }
+            #reports-wrapper {
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .report-page { 
+                margin: 0 !important; 
+                box-shadow: none !important;
+                border: none !important;
+                width: 210mm !important;
+                height: 297mm !important; /* Force exact A4 height */
+                page-break-after: always;
+                page-break-inside: avoid;
+                overflow: hidden;
+            }
+        }
+
+        .report-page {
+            width: 210mm;
+            height: 296mm; /* Safety height for screen view */
+            padding: 10mm; /* Reduced padding */
+            margin: 20px auto;
+            background: white;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #e2e8f0;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        .report-page:last-child {
+            page-break-after: avoid;
+        }
+
+        .watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 80px;
+            color: rgba(0,0,0,0.03);
+            pointer-events: none;
+            z-index: 0;
+            white-space: nowrap;
+            font-weight: 900;
+        }
+
+        /* Prevent cutoff issues */
+        * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; }
+
+        .theme-accent { color: var(--theme-color); }
+        .theme-bg { background-color: var(--theme-color); }
+        .theme-border { border-color: var(--theme-color); }
+        .theme-bg-light { background-color: var(--theme-bg-light); }
+        .theme-border-light { border-color: var(--theme-border-light); }
+    </style>
+</head>
+<body class="bg-slate-100 py-10">
+    
+    <!-- Floating Toolbar -->
+    <div class="no-print fixed top-5 right-5 z-50 flex flex-col gap-4 p-4 bg-white/90 backdrop-blur rounded-3xl shadow-2xl border border-white/20">
+        <div class="flex flex-col gap-2">
+            <span class="text-[9px] font-black uppercase text-slate-400 tracking-widest ml-1">Theme Color</span>
+            <div class="flex gap-2">
+                <button onclick="setTheme('#4f46e5', '#f5f3ff', '#e0e7ff')" class="w-8 h-8 rounded-full bg-indigo-600 border-2 border-white shadow-sm hover:scale-110 transition-transform"></button>
+                <button onclick="setTheme('#0ea5e9', '#f0f9ff', '#e0f2fe')" class="w-8 h-8 rounded-full bg-sky-500 border-2 border-white shadow-sm hover:scale-110 transition-transform"></button>
+                <button onclick="setTheme('#10b981', '#f0fdf4', '#dcfce7')" class="w-8 h-8 rounded-full bg-emerald-500 border-2 border-white shadow-sm hover:scale-110 transition-transform"></button>
+                <button onclick="setTheme('#f43f5e', '#fff1f2', '#ffe4e6')" class="w-8 h-8 rounded-full bg-rose-500 border-2 border-white shadow-sm hover:scale-110 transition-transform"></button>
+                <button onclick="setTheme('#0f172a', '#f8fafc', '#f1f5f9')" class="w-8 h-8 rounded-full bg-slate-900 border-2 border-white shadow-sm hover:scale-110 transition-transform"></button>
+            </div>
+        </div>
+
+        <div class="h-px bg-slate-100 w-full"></div>
+
+        <button onclick="window.print()" class="px-6 py-4 theme-bg text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2">
+             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 00-2 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+             Print
+        </button>
+        <button onclick="generatePDF()" class="px-6 py-4 bg-emerald-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl hover:bg-emerald-700 transition-all active:scale-95 flex items-center justify-center gap-2">
+             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+             Save PDF
+        </button>
+        <a href="{% url 'portal:generate_reports' %}" class="px-6 py-3 bg-white text-slate-400 font-black text-[10px] uppercase tracking-widest hover:text-slate-600 transition-all text-center">
+             Back to Form
+        </a>
+    </div>
+
+    <div id="reports-wrapper">
+        {% for report in reports %}
+        <div class="report-page relative overflow-hidden">
+            <div class="watermark uppercase opacity-5">{{ school.name }}</div>
+
+            <!-- Header -->
+            <div class="relative z-10 flex items-center justify-between border-b-4 theme-border pb-3 mb-4">
+                <div class="flex items-center gap-4">
+                    {% if branding.logo %}
+                    <img src="{{ branding.logo.url }}" class="w-16 h-16 object-contain" alt="Logo">
+                    {% endif %}
+                    <div>
+                        <h1 class="text-2xl font-black theme-accent uppercase tracking-tight">{{ branding.report_card_name|default:school.name }}</h1>
+                        <p class="text-xs font-bold text-slate-500 mt-0.5">{{ school.address|default:"Official Student Progress Report" }}</p>
+                        <div class="flex gap-4 mt-0.5">
+                            {% if school.phone %}<p class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Tel: {{ school.phone }}</p>{% endif %}
+                            {% if school.email %}<p class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Email: {{ school.email }}</p>{% endif %}
+                        </div>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="theme-bg-light px-4 py-2 rounded-xl border theme-border-light inline-block">
+                        <span class="text-[8px] font-black theme-accent uppercase tracking-widest">Academic Year</span>
+                        <p class="text-lg font-black text-slate-900 leading-none">{% now "Y" %}</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Title -->
+            <div class="text-center mb-4">
+                <h2 class="text-base font-black text-slate-900 uppercase tracking-[0.2em] border-y border-slate-100 py-2">{{ assessment_names }}</h2>
+            </div>
+
+            <!-- Student Info -->
+            <div class="grid grid-cols-2 gap-4 mb-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                <div class="space-y-2">
+                    <div class="flex items-center gap-3">
+                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest w-20">Student Name</span>
+                        <span class="text-sm font-black text-slate-800 uppercase">{{ report.student.first_name }} {{ report.student.last_name }}</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest w-20">Adm Number</span>
+                        <span class="text-sm font-black text-slate-800">{{ report.student.admission_number }}</span>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex items-center gap-3">
+                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest w-16">Grade</span>
+                        <span class="text-sm font-black text-slate-800 uppercase">{{ report.student.grade.name }}</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest w-16">Stream</span>
+                        <span class="text-sm font-black text-slate-800 uppercase">{{ report.student.stream.name }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rankings Summary -->
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-100 flex items-center justify-between">
+                    <span class="text-[8px] font-black theme-accent uppercase tracking-widest">Stream Rank</span>
+                    <span class="text-xs font-black text-indigo-900">{{ report.stream_rank }}</span>
+                </div>
+                <div class="bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100 flex items-center justify-between">
+                    <span class="text-[8px] font-black text-emerald-600 uppercase tracking-widest">Overall Grade Rank</span>
+                    <span class="text-xs font-black text-emerald-900">{{ report.grade_rank }}</span>
+                </div>
+            </div>
+
+            <!-- Marks Table -->
+            <div class="flex-grow overflow-hidden">
+                <table class="w-full border-collapse rounded-xl overflow-hidden border border-slate-200">
+                    <thead>
+                        <tr class="theme-bg text-white">
+                            <th class="px-3 py-2 text-left text-[8px] font-black uppercase tracking-widest">Learning Area</th>
+                            <th class="px-3 py-2 text-center text-[8px] font-black uppercase tracking-widest">Score</th>
+                            <th class="px-3 py-2 text-center text-[8px] font-black uppercase tracking-widest">Grade</th>
+                            <th class="px-3 py-2 text-center text-[8px] font-black uppercase tracking-widest">Rank</th>
+                            <th class="px-3 py-2 text-left text-[8px] font-black uppercase tracking-widest">Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-slate-700">
+                        {% for mark in report.marks %}
+                        <tr class="{% if forloop.counter|divisibleby:2 %}bg-slate-50/50{% endif %}">
+                            <td class="px-3 py-1.5 font-bold text-xs uppercase text-slate-900 leading-none">{{ mark.subject.name }}</td>
+                            <td class="px-3 py-1.5 text-center font-black text-xs text-slate-900">
+                                <span class="{% if mark.score == 'X' %}text-rose-500{% elif mark.score == 'Y' %}text-amber-500{% endif %}">{{ mark.score }}</span>
+                            </td>
+                            <td class="px-3 py-1.5 text-center">
+                                <span class="font-black theme-accent text-xs">{{ mark.grade }}</span>
+                            </td>
+                            <td class="px-3 py-1.5 text-center font-bold text-[10px] text-slate-500">{{ mark.rank }}</td>
+                            <td class="px-3 py-1.5 text-[10px] italic font-medium text-slate-500 leading-tight">{{ mark.comment }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Summary -->
+            <div class="mt-4 theme-bg-light p-4 rounded-2xl border theme-border-light flex items-center justify-between">
+                <div>
+                    <span class="text-[8px] font-black theme-accent uppercase tracking-[0.2em] block mb-1">Total Points</span>
+                    <span class="text-xl font-black text-slate-900">{{ report.total_score|floatformat:1 }}</span>
+                </div>
+                <div class="text-center">
+                    <span class="text-[8px] font-black theme-accent uppercase tracking-[0.2em] block mb-1">Mean Percentage</span>
+                    <span class="text-xl font-black text-slate-900">{{ report.avg|floatformat:1 }}%</span>
+                </div>
+                <div class="text-right">
+                    <span class="text-[8px] font-black theme-accent uppercase tracking-[0.2em] block mb-1">Institutional Mean</span>
+                    <span class="px-4 py-1.5 theme-bg text-white rounded-xl text-lg font-black uppercase tracking-widest shadow-lg">
+                        {{ report.mean_grade }}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Footer Section: Remarks & Signatures -->
+            <div class="mt-6 grid grid-cols-2 gap-8 relative pb-16">
+                <!-- Class Teacher Section -->
+                <div class="space-y-4">
+                    <div class="relative">
+                        <span class="text-[9px] font-black theme-accent uppercase tracking-widest block mb-1.5 ml-1">Class Teacher's Remarks</span>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 min-h-[60px] flex items-center justify-center">
+                            <p class="text-[11px] font-medium text-slate-600 italic leading-tight text-center">"{{ report.ct_remarks }}"</p>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3 pt-3 border-t border-slate-200">
+                        <div class="flex items-end gap-2 h-8">
+                            <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Name:</span>
+                            <div class="flex-grow border-b border-slate-200 pb-0.5 h-full flex items-end">
+                                {% if report.class_teacher %}
+                                    <span class="text-xs font-black text-slate-800 uppercase leading-none">{{ report.class_teacher.first_name }} {{ report.class_teacher.last_name }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="flex items-end gap-2 relative h-8">
+                            <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Signature:</span>
+                            <div class="flex-grow border-b border-slate-200 h-full relative">
+                                {% if report.class_teacher.signature %}
+                                    <img src="{{ report.class_teacher.signature.url }}" class="absolute bottom-0.5 left-2 h-10 object-contain" alt="Signature">
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Head of Institution Section -->
+                <div class="space-y-4">
+                    <div class="relative">
+                        <span class="text-[9px] font-black theme-accent uppercase tracking-widest block mb-1.5 ml-1">{{ branding.get_head_designation_display|default:"Head of Institution" }}'s Remarks</span>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 min-h-[60px] flex items-center justify-center">
+                            <p class="text-[11px] font-medium text-slate-600 italic leading-tight text-center">"{{ report.ht_remarks }}"</p>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3 pt-3 border-t border-slate-200">
+                        <div class="flex items-end gap-2 h-8">
+                            <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Name:</span>
+                            <div class="flex-grow border-b border-slate-200 pb-0.5 h-full flex items-end">
+                                {% if branding.head_name %}
+                                    <span class="text-xs font-black text-slate-800 uppercase leading-none">{{ branding.head_name }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="flex items-end gap-2 relative h-8">
+                            <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Signature:</span>
+                            <div class="flex-grow border-b border-slate-200 h-full relative">
+                                {% if branding.head_signature %}
+                                    <img src="{{ branding.head_signature.url }}" class="absolute bottom-0.5 left-2 h-10 object-contain" alt="Signature">
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stamp Placement -->
+                {% if branding.school_stamp %}
+                <div class="absolute bottom-0 right-0 flex flex-col items-center">
+                    <img src="{{ branding.school_stamp.url }}" class="w-24 h-24 object-contain opacity-80" alt="Stamp">
+                    <p class="text-[7px] font-black text-slate-300 uppercase tracking-widest text-center mt-0.5">Stamp</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- System Footer -->
+            <div class="mt-auto pt-4 text-center border-t border-slate-50">
+                <p class="text-[8px] font-black text-slate-300 uppercase tracking-[0.4em]">Official Academic Document • Mwalimu Ease Excellence</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <script>
+        function setTheme(color, bg, border) {
+            document.documentElement.style.setProperty('--theme-color', color);
+            document.documentElement.style.setProperty('--theme-bg-light', bg);
+            document.documentElement.style.setProperty('--theme-border-light', border);
+        }
+
+        function generatePDF() {
+            const element = document.getElementById('reports-wrapper');
+            
+            // Fix: Normalize capture environment
+            const pages = element.querySelectorAll('.report-page');
+            const originalMargins = [];
+            pages.forEach(p => {
+                originalMargins.push(p.style.margin);
+                p.style.margin = '0';
+                p.style.boxShadow = 'none';
+                p.style.border = 'none';
+            });
+
+            const opt = {
+                margin: 0,
+                filename: 'Academic_Reports_{% now "Y" %}.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { 
+                    scale: 2, 
+                    useCORS: true, 
+                    letterRendering: true,
+                    scrollY: 0,
+                    scrollX: 0,
+                    windowWidth: document.documentElement.offsetWidth
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                // Restore UI appearance after download
+                pages.forEach((p, idx) => {
+                    p.style.margin = originalMargins[idx] || '20px auto';
+                    p.style.boxShadow = '0 0 20px rgba(0,0,0,0.1)';
+                    p.style.border = '1px solid #e2e8f0';
+                });
+            });
+        }
+    </script>
+</body>
+</html>

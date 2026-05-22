@@ -57,6 +57,8 @@ urlpatterns = [
     path('students/download-template/', views.download_student_template, name='download_template'),
     path('students/print-registry/', views.print_student_registry, name='print_registry'),
     path('students/promote/', views.promote_students_view, name='promote_students'),
+    path('students/promote/revert/', views.revert_promotions_view, name='revert_promotions'),
+    path('students/alumni/', views.alumni_list_view, name='alumni_list'),
     
     # Structure (Grades/Streams)
     path('structure/', views.structure_view, name='structure'),
@@ -90,6 +92,7 @@ urlpatterns = [
     path('reports/rankings/', views.view_rankings, name='view_rankings'),
     path('reports/rankings/download-pdf/', views.download_rankings_pdf, name='rankings_pdf_export'),
     path('reports/broadsheet/', views.broadsheet_view, name='broadsheet'),
+    path('reports/generate-html/', views.generate_reports_html, name='generate_reports_html'),
     path('reports/download-pdf/', views.download_report_pdf, name='download_report_pdf'),
     path('reports/preview-pdf/', views.preview_report_pdf, name='preview_report_pdf'),
     path('reports/download-xlsx/', views.download_reports_xlsx, name='download_reports_xlsx'),
