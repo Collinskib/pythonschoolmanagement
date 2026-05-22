@@ -30,6 +30,13 @@ def dict_get(dictionary, key):
         return None
 
 @register.filter
+def dict_get_index(lst, index):
+    try:
+        return lst[int(index)]
+    except (IndexError, ValueError, TypeError):
+        return "-"
+
+@register.filter
 def sum_balance(fees):
     if not fees:
         return 0

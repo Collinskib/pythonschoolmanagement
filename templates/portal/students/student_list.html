@@ -74,7 +74,7 @@
          x-transition:enter-end="opacity-100 translate-y-0"
          class="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between shadow-sm">
         <div class="flex items-center gap-3">
-            <span class="text-xl">💡</span>
+            <span class="textxl">💡</span>
             <p class="text-sm font-bold text-amber-800">
                 To manage or assign fees, find the student and click the <span class="px-2 py-0.5 bg-amber-100 rounded text-amber-600 inline-flex items-center gap-1">Dollar icon</span>.
             </p>
@@ -102,22 +102,35 @@
             </div>
             
             <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3">
+                <a href="{% url 'portal:alumni_list' %}" 
+                    class="flex items-center justify-center gap-2 px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-700 font-black text-[10px] uppercase tracking-wider transition-all hover:border-indigo-500 hover:text-indigo-600 active:scale-95 shadow-sm">
+                    🎓 Alumni Hub
+                </a>
                 <button id="printBtn" 
                     class="flex items-center justify-center gap-2 px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-700 font-black text-[10px] uppercase tracking-wider transition-all hover:bg-slate-50 active:scale-95 shadow-sm">
                     🖨️ Print
                 </button>
                 {% if request.user.role == "ADMIN" %}
+                <div class="flex items-center gap-2 col-span-2 sm:col-auto">
+                    <form action="{% url 'portal:promote_students' %}" method="POST" onsubmit="return confirm('⚠️ PROMOTION ALERT: Move all students to their next grade? Graduating students will become Alumni. Proceed?')">
+                        {% csrf_token %}
+                        <button type="submit" 
+                            class="flex items-center justify-center gap-2 px-5 py-3 bg-emerald-600 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow-md hover:bg-emerald-700 active:scale-95">
+                            📈 Promote
+                        </button>
+                    </form>
+                    <form action="{% url 'portal:revert_promotions' %}" method="POST" onsubmit="return confirm('⚠️ REVERT ALERT: Undo the last promotion for all students? Sawa?')">
+                        {% csrf_token %}
+                        <button type="submit" 
+                            class="flex items-center justify-center gap-2 px-5 py-3 bg-rose-50 text-rose-600 border border-rose-100 font-black text-[10px] uppercase tracking-wider rounded-xl transition-all hover:bg-rose-100 active:scale-95">
+                            ⏪ Revert
+                        </button>
+                    </form>
+                </div>
                 <a href="{% url 'portal:bulk_upload' %}" 
                     class="flex items-center justify-center gap-2 px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-700 font-black text-[10px] uppercase tracking-wider transition-all hover:bg-slate-50 active:scale-95 shadow-sm">
                     📤 Bulk Upload
                 </a>
-                <form action="{% url 'portal:promote_students' %}" method="POST" class="col-span-2 sm:col-auto" onsubmit="return confirm('⚠️ PROMOTION ALERT: Move all students to their next grade? Proceed?')">
-                    {% csrf_token %}
-                    <button type="submit" 
-                        class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-3 bg-emerald-600 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow-md hover:bg-emerald-700 active:scale-95">
-                        📈 Promote All
-                    </button>
-                </form>
                 {% endif %}
                 
                 {% if request.user.role == "ADMIN" or request.user.teacher_profile.is_class_teacher %}
@@ -135,7 +148,7 @@
         <form method="GET" id="filterForm" class="flex flex-col lg:flex-row gap-4">
             <div class="flex-1 relative">
                 <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
-                <input type="text" name="search" value="{{ search_query }}" 
+                <input type="text" name="search" id="searchInput" value="{{ search_query }}" 
                     placeholder="Search by name or ADM..." 
                     class="w-full pl-12 pr-4 py-3.5 app-input focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all">
             </div>
@@ -153,14 +166,14 @@
                 </select>
             </div>
             <div class="flex gap-2">
-                <button type="submit" 
-                    class="flex-1 lg:flex-none px-8 py-3.5 bg-slate-900 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow-md hover:bg-slate-800 active:scale-95">
-                    Filter
+                <button type="submit" id="viewBtn"
+                    class="hidden lg:flex-none px-8 py-3.5 bg-slate-900 text-white font-black text-[10px] uppercase tracking-wider rounded-xl transition-all shadow-md hover:bg-slate-800 active:scale-95">
+                    View
                 </button>
-                <a href="{% url 'portal:student_list' %}" 
-                    class="px-5 py-3.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 font-black text-[10px] uppercase tracking-wider transition-all active:scale-95 flex items-center justify-center">
+                <button type="button" onclick="clearFilters()"
+                    class="flex-1 lg:flex-none px-5 py-3.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 font-black text-[10px] uppercase tracking-wider transition-all active:scale-95 flex items-center justify-center">
                     Clear
-                </a>
+                </button>
             </div>
         </form>
     </div>
@@ -257,26 +270,102 @@
 
     const gradeSelect = document.getElementById('gradeSelect');
     const streamSelect = document.getElementById('streamSelect');
-    const currentStreamId = "{{ selected_stream }}";
+    const filterForm = document.getElementById('filterForm');
+    const searchInput = document.getElementById('searchInput');
+    const PERSIST_KEY = 'student_registry_filters_{{ request.user.id }}';
+
+    // Get current URL params
+    const urlParams = new URLSearchParams(window.location.search);
+    const hasUrlParams = urlParams.has('grade') || urlParams.has('stream') || urlParams.has('search');
 
     function updateStreams() {
         const gradeId = gradeSelect.value;
         const streams = gradeStreams[gradeId] || [];
         streamSelect.innerHTML = '<option value="">All Streams</option>';
+        
         streams.forEach(s => {
             const opt = document.createElement('option');
             opt.value = s.id;
             opt.textContent = s.name;
-            if (s.id.toString() === currentStreamId) opt.selected = true;
             streamSelect.appendChild(opt);
+        });
+
+        // Priority: 1. URL Param (even if empty) 2. Saved LocalStorage 
+        const savedData = JSON.parse(localStorage.getItem(PERSIST_KEY) || '{}');
+        let targetStream = urlParams.has('stream') ? urlParams.get('stream') : savedData.stream;
+        
+        if (targetStream !== undefined && targetStream !== null) {
+            streamSelect.value = targetStream;
+        }
+    }
+
+    function saveToStorage() {
+        if (hasUrlParams) {
+            const filters = {
+                grade: gradeSelect.value,
+                stream: streamSelect.value,
+                search: searchInput.value
+            };
+            localStorage.setItem(PERSIST_KEY, JSON.stringify(filters));
+        }
+    }
+
+    function loadFromStorage() {
+        if (!hasUrlParams) {
+            const data = localStorage.getItem(PERSIST_KEY);
+            if (data) {
+                const f = JSON.parse(data);
+                // Trigger reload if we have saved data for grade, stream (even empty), or search
+                if (f.grade !== undefined || f.stream !== undefined || f.search) {
+                    const params = new URLSearchParams();
+                    if (f.grade) params.set('grade', f.grade);
+                    if (f.stream !== undefined) params.set('stream', f.stream);
+                    if (f.search) params.set('search', f.search);
+                    window.location.href = window.location.pathname + '?' + params.toString();
+                }
+            }
+        }
+    }
+
+    function clearFilters() {
+        localStorage.removeItem(PERSIST_KEY);
+        window.location.href = "{% url 'portal:student_list' %}";
+    }
+
+    // Auto-submit logic
+    if (gradeSelect) {
+        gradeSelect.addEventListener('change', () => {
+            updateStreams();
+            filterForm.submit();
         });
     }
 
-    if (gradeSelect) gradeSelect.addEventListener('change', updateStreams);
-    if (gradeSelect && gradeSelect.value) updateStreams();
+    if (streamSelect) {
+        streamSelect.addEventListener('change', () => {
+            filterForm.submit();
+        });
+    }
+
+    // Search auto-submit with debounce
+    let searchTimeout;
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                filterForm.submit();
+            }, 800);
+        });
+    }
+
+    // Initial Load Logic
+    window.addEventListener('DOMContentLoaded', () => {
+        if (gradeSelect.value) updateStreams();
+        saveToStorage();
+        loadFromStorage();
+    });
 
     document.getElementById('printBtn')?.addEventListener('click', () => {
-        const params = new URLSearchParams(new FormData(document.getElementById('filterForm')));
+        const params = new URLSearchParams(new FormData(filterForm));
         window.location.href = "{% url 'portal:print_registry' %}?" + params.toString();
     });
 </script>

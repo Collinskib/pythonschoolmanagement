@@ -2,6 +2,7 @@
 
 {% block extra_css %}
 <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/css/shepherd.css"/>
 <style>
     /* Force light look to match new "Beautiful Cards" style */
     body {
@@ -116,6 +117,27 @@
         font-feature-settings: "tnum";
         font-variant-numeric: tabular-nums;
     }
+
+    /* Shepherd Customization */
+    .shepherd-element {
+        background: white;
+        border-radius: 1.5rem;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        border: 1px solid #e2e8f0;
+        padding: 0.5rem;
+    }
+    .shepherd-header { background: transparent; }
+    .shepherd-text { color: #475569; font-size: 0.9rem; line-height: 1.6; }
+    .shepherd-button {
+        background: #4f46e5;
+        border-radius: 0.75rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+        padding: 0.75rem 1.5rem;
+    }
+    .shepherd-button:hover { background: #4338ca; }
 </style>
 {% endblock %}
 
@@ -128,7 +150,7 @@
     <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
         
         <!-- Welcome Banner -->
-        <div class="relative mb-8" data-aos="fade-down">
+        <div class="relative mb-8" data-aos="fade-down" id="dashboard-welcome">
             <div class="app-card overflow-hidden p-6 md:p-8 border-l-8 border-indigo-600">
                 <div class="relative flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                     <div>
@@ -159,7 +181,11 @@
                             {% endif %}
                         </div>
                     </div>
-                    <div class="flex gap-3 w-full md:w-auto">
+                    <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                        <button onclick="startDashboardGuide()" class="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 bg-white border-2 border-slate-200 rounded-xl text-slate-600 hover:border-indigo-500 hover:text-indigo-600 transition-all font-black text-[10px] uppercase tracking-widest shadow-sm active:scale-95 group">
+                            <svg class="w-4 h-4 text-indigo-500 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            Need a Hint?
+                        </button>
                         {% if is_admin %}
                         <a href="{% url 'portal:admin_profile' %}" 
                            class="flex-1 md:flex-none text-center px-6 py-3 bg-white border border-slate-200 hover:border-indigo-600 text-slate-700 hover:text-indigo-600 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 shadow-sm">
@@ -176,7 +202,7 @@
         </div>
 
         <!-- Stats Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8" id="dashboard-stats">
             <div class="stat-card-emerald app-card p-6" data-aos="zoom-in" data-aos-delay="100">
                 <div class="flex items-center justify-between mb-4">
                     <div class="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center border shadow-sm">
@@ -214,7 +240,7 @@
         <!-- Recent Activity & Tools -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
             <!-- Desktop Quick Actions -->
-            <div class="space-y-6" data-aos="fade-right">
+            <div class="space-y-6" data-aos="fade-right" id="dashboard-tools">
                 <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] px-2">Management Tools</h3>
                 <div class="grid grid-cols-2 gap-4">
                     {% if is_admin %}
@@ -234,6 +260,10 @@
                     <a href="{% url 'portal:reports_home' %}" class="app-card p-6 text-center action-btn-futuristic">
                         <div class="text-2xl mb-2">📄</div>
                         <p class="text-[10px] font-black text-slate-900 uppercase">Reports</p>
+                    </a>
+                    <a href="{% url 'portal:alumni_list' %}" class="app-card p-6 text-center action-btn-futuristic">
+                        <div class="text-2xl mb-2">🎓</div>
+                        <p class="text-[10px] font-black text-slate-900 uppercase">Alumni Hub</p>
                     </a>
                     <a href="{% url 'portal:library_dashboard' %}" class="app-card p-6 text-center action-btn-futuristic">
                         <div class="text-2xl mb-2">📚</div>
@@ -264,7 +294,7 @@
             </div>
 
             <!-- Recent Students Table -->
-            <div class="lg:col-span-2" data-aos="fade-left">
+            <div class="lg:col-span-2" data-aos="fade-left" id="dashboard-recent">
                 <div class="app-card overflow-hidden h-full border-t-4 border-emerald-500">
                     <div class="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                         <div>
@@ -316,8 +346,59 @@
 </div>
 
 <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/js/shepherd.min.js"></script>
 <script>
+    function startDashboardGuide() {
+        const tour = new Shepherd.Tour({
+            useModalOverlay: true,
+            defaultStepOptions: {
+                classes: 'shadow-md',
+                scrollTo: true,
+                cancelIcon: { enabled: true }
+            }
+        });
+
+        tour.addStep({
+            id: 'welcome',
+            text: 'Karibu sana kwa Mwalimu Ease! Hapa ndio "Command Center" yako. Unaweza kuona kila kitu kinachoendelea shuleni kwa haraka.',
+            attachTo: { element: '#dashboard-welcome', on: 'bottom' },
+            buttons: [
+                { text: 'Later', action: tour.cancel, secondary: true },
+                { text: 'Sawa', action: tour.next }
+            ]
+        });
+
+        tour.addStep({
+            id: 'stats',
+            text: 'This here ni students, walimu, na madarasa that are active kwa sasa in your schhol. Inakupa picha kamili ya shule.',
+            attachTo: { element: '#dashboard-stats', on: 'bottom' },
+            buttons: [{ text: 'Next', action: tour.next }]
+        });
+
+        tour.addStep({
+            id: 'tools',
+            text: 'Tumia hizi "Quick Tools" ku-record alama, ku-enroll wanafunzi, au kuangalia reports. Inaku-save time sana!',
+            attachTo: { element: '#dashboard-tools', on: 'right' },
+            buttons: [{ text: 'Next', action: tour.next }]
+        });
+
+        tour.addStep({
+            id: 'recent',
+            text: 'Hapa utaona list ya wanafunzi walio-enroll hivi karibuni. Ukitaka kuona wote, click "View All Registry". Sawa?',
+            attachTo: { element: '#dashboard-recent', on: 'top' },
+            buttons: [{ text: 'Finish', action: tour.complete }]
+        });
+
+        tour.start();
+    }
+
     document.addEventListener('DOMContentLoaded', function() {
+        // Auto-start for first-time visitors
+        if (!localStorage.getItem('dashboard_onboarded')) {
+            setTimeout(startDashboardGuide, 1500);
+            localStorage.setItem('dashboard_onboarded', 'true');
+        }
+
         // Initialize AOS
         AOS.init({
             duration: 800,

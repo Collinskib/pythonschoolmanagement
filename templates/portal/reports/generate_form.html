@@ -60,7 +60,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen hero-gradient" x-data="{ mode: '{{ system|default:'CBC' }}' }">
+<div class="flex min-h-screen hero-gradient" x-data="{ mode: '{{ system|default:'CBC' }}', selectedStudent: '' }">
     {% include 'portal/partials/sidebar.html' with active='reports' %}
 
     <main class="flex-1 p-4 md:p-10 lg:p-16 overflow-y-auto custom-scrollbar">
@@ -181,7 +181,7 @@
                     <div class="space-y-4">
                         <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest ml-1">Individual or Bulk Generation</label>
                         <div class="relative">
-                            <select name="student_id" id="student_dropdown" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all">
+                            <select name="student_id" id="student_dropdown" x-model="selectedStudent" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all">
                                 <option value="">-- Select Grade First --</option>
                             </select>
                             <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
@@ -193,15 +193,15 @@
 
                     <!-- Actions -->
                     <div class="pt-8 flex flex-col sm:flex-row gap-4">
-                        <button type="submit" 
+                        <button type="submit" onclick="this.form.action='{% url 'portal:generate_reports_html' %}'" 
                                 class="flex-1 px-10 py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl transition-all uppercase text-xs tracking-[0.2em] shadow-lg shadow-indigo-100 active:scale-95 flex items-center justify-center gap-3">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
-                            Generate Institutional PDF
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                            <span x-text="selectedStudent ? 'Generate Report' : 'Generate Reports'"></span>
                         </button>
                         <button type="submit" onclick="this.form.action='{% url 'portal:download_reports_xlsx' %}'" 
-                                class="px-10 py-5 bg-white text-slate-700 border-2 border-slate-100 hover:border-emerald-500 hover:text-emerald-600 rounded-2xl transition-all uppercase text-xs font-black tracking-widest flex items-center justify-center gap-3">
+                                class="px-10 py-5 bg-emerald-50 text-emerald-700 border-2 border-emerald-100 hover:bg-emerald-100 rounded-2xl transition-all uppercase text-xs font-black tracking-widest flex items-center justify-center gap-3">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                            Export Excel
+                            Excel Export
                         </button>
                     </div>
                 </form>

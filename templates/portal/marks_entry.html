@@ -1,6 +1,7 @@
 {% extends "portal/base.html" %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/css/shepherd.css"/>
 <style>
     /* Force light look to match new "Beautiful Cards" style */
     body {
@@ -131,6 +132,27 @@
             width: 80px;
         }
     }
+
+    /* Shepherd Customization */
+    .shepherd-element {
+        background: white;
+        border-radius: 1.5rem;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        border: 1px solid #e2e8f0;
+        padding: 0.5rem;
+    }
+    .shepherd-header { background: transparent; }
+    .shepherd-text { color: #475569; font-size: 0.9rem; line-height: 1.6; }
+    .shepherd-button {
+        background: #4f46e5;
+        border-radius: 0.75rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.05em;
+        padding: 0.75rem 1.5rem;
+    }
+    .shepherd-button:hover { background: #4338ca; }
 </style>
 {% endblock %}
 
@@ -143,16 +165,22 @@
     <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
 
     <!-- Header -->
-    <div class="mb-8 text-center lg:text-left">
-        <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Marks Entry</h1>
-        <p class="text-slate-500 font-medium">Record and manage student academic performance with precision.</p>
+    <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-8 animate-fade-up">
+        <div class="text-center lg:text-left">
+            <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Marks Entry</h1>
+            <p class="text-slate-500 font-medium">Record and manage student academic performance with precision. Sawa?</p>
+        </div>
+        <button onclick="startMarksGuide()" class="flex items-center gap-2 px-6 py-3 bg-white border-2 border-slate-200 rounded-2xl text-slate-600 hover:border-indigo-500 hover:text-indigo-600 transition-all font-black text-[10px] uppercase tracking-widest shadow-sm active:scale-95 group">
+            <svg class="w-4 h-4 text-indigo-500 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+            Need a Hint?
+        </button>
     </div>
 
     <form method="POST" id="marksForm">
         {% csrf_token %}
         
         <!-- Filters Section -->
-        <div class="app-card p-5 md:p-6 mb-8 shadow-xl">
+        <div id="step-filters" class="app-card p-5 md:p-6 mb-8 shadow-xl">
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                 <div class="space-y-1">
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Grade</label>
@@ -186,7 +214,7 @@
         </div>
 
         <!-- Subject Selection -->
-        <div class="app-card p-5 md:p-6 mb-8 shadow-xl">
+        <div id="step-subject" class="app-card p-5 md:p-6 mb-8 shadow-xl">
             <div class="space-y-1">
                 <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Subject</label>
                 <select name="subject" id="subjectSelect" required class="app-input w-full px-5 py-4 font-bold outline-none">
@@ -216,7 +244,7 @@
                         <tr class="bg-slate-50">
                             <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">ADM</th>
                             <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Student Name</th>
-                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right">Score</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right">Score / Marker</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-50" id="studentBody">
@@ -226,7 +254,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="p-6 bg-slate-50/50 border-t border-slate-100 text-right">
+            <div class="p-6 bg-slate-50/50 border-t border-slate-100 text-right" id="step-save">
                 <button type="submit" class="w-full sm:w-auto px-10 py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
                     Save All Marks
                 </button>
@@ -235,7 +263,7 @@
     </form>
 
     <!-- Analytics Section -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+    <div id="step-analytics" class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
         <div class="lg:col-span-2 app-card p-6">
             <div class="flex flex-col sm:flex-row items-center justify-between mb-8 gap-4">
                 <h3 class="text-lg font-black text-slate-900 uppercase tracking-tight">Performance Summary</h3>
@@ -274,7 +302,73 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/js/shepherd.min.js"></script>
 <script>
+    function startMarksGuide() {
+        const tour = new Shepherd.Tour({
+            useModalOverlay: true,
+            defaultStepOptions: {
+                classes: 'shadow-md',
+                scrollTo: true
+            }
+        });
+
+        tour.addStep({
+            id: 'welcome',
+            text: 'Karibu! Hapa ndio walimu huweka alama za wanafunzi. It\'s very easy, acha nikuonyeshe.',
+            attachTo: { element: 'h1', on: 'bottom' },
+            buttons: [
+                { text: 'Later', action: tour.cancel, secondary: true },
+                { text: 'Nionyeshe', action: tour.next }
+            ]
+        });
+
+        tour.addStep({
+            id: 'filters',
+            text: 'Kwanza, chagua Grade, Stream, na Assessment unataka ku-record. Make sure "Out Of" iko sawa.',
+            attachTo: { element: '#step-filters', on: 'bottom' },
+            buttons: [{ text: 'Next', action: tour.next }]
+        });
+
+        tour.addStep({
+            id: 'subject',
+            text: 'Kisha chagua somo (Subject). Kumbuka lazima uchague Grade kwanza ndio masomo yatokee hapa.',
+            attachTo: { element: '#step-subject', on: 'bottom' },
+            buttons: [{ text: 'Next', action: tour.next }]
+        });
+
+        tour.addStep({
+            id: 'markers',
+            text: 'Hapa kwa table, unaweza weka alama. Tumia "Y" kama mwanafunzi alifuta mtihani (Cancelled) au "X" kama hakuonekana.',
+            attachTo: { element: '#tableCard', on: 'top' },
+            buttons: [{ text: 'Next', action: tour.next }]
+        });
+
+        tour.addStep({
+            id: 'save',
+            text: 'Ukimaliza kila kitu, usisahau ku-click "Save All Marks" hapa chini. Sawa?',
+            attachTo: { element: '#step-save', on: 'top' },
+            buttons: [{ text: 'Next', action: tour.next }]
+        });
+
+        tour.addStep({
+            id: 'analytics',
+            text: 'Mwishowe, unaweza kuona summary ya performance ya darasa lako hapa chini. Inasaidia sana kujua progress ya wanafunzi.',
+            attachTo: { element: '#step-analytics', on: 'top' },
+            buttons: [{ text: 'Finish', action: tour.complete }]
+        });
+
+        tour.start();
+    }
+
+    // Auto-start for first-time visitors
+    window.addEventListener('load', () => {
+        if (!localStorage.getItem('marks_entry_onboarded')) {
+            setTimeout(startMarksGuide, 1000);
+            localStorage.setItem('marks_entry_onboarded', 'true');
+        }
+    });
+
     // Original logic maintained
     const gradeSelect = document.getElementById('gradeSelect');
     const streamSelect = document.getElementById('streamSelect');
@@ -408,7 +502,13 @@
                 data.students.forEach(s => {
                     const cacheKey = `marks_cache_${assessmentId}_${subjectId}_${s.id}`;
                     const cachedValue = localStorage.getItem(cacheKey);
-                    const finalScore = cachedValue !== null ? cachedValue : s.score;
+                    let finalScore = cachedValue !== null ? cachedValue : s.score;
+                    
+                    // Display mapping
+                    let displayValue = finalScore;
+                    if (finalScore === -1 || finalScore === "-1") displayValue = "Y";
+                    if (finalScore === null || finalScore === "" || finalScore === undefined) displayValue = "";
+
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50 transition-all';
                     tr.innerHTML = `
@@ -417,10 +517,17 @@
                             <div class="text-slate-900 font-bold">${s.name}</div>
                             <input type="hidden" name="student_id" value="${s.id}">
                         </td>
-                        <td class="px-6 py-4 text-right">
-                            <input type="number" step="0.5" name="score" value="${finalScore}" 
-                                data-student-id="${s.id}"
-                                class="score-input">
+                        <td class="px-6 py-4">
+                            <div class="flex items-center justify-end gap-2">
+                                <div class="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+                                    <button type="button" onclick="setMarker(this, 'Y')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${displayValue === 'Y' ? 'bg-white shadow-sm text-amber-600' : 'text-slate-400'}">Y</button>
+                                    <button type="button" onclick="setMarker(this, 'X')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${displayValue === '' ? 'bg-white shadow-sm text-rose-600' : 'text-slate-400'}">X</button>
+                                </div>
+                                <input type="number" step="0.5" name="score" value="${displayValue === 'Y' || displayValue === 'X' ? '' : displayValue}" 
+                                    data-student-id="${s.id}"
+                                    placeholder="0.0"
+                                    class="score-input ${displayValue === 'Y' ? 'opacity-30 pointer-events-none' : ''}">
+                            </div>
                         </td>
                     `;
                     studentBody.appendChild(tr);
@@ -429,14 +536,55 @@
             });
     }
 
+    function setMarker(btn, type) {
+        const row = btn.closest('tr');
+        const input = row.querySelector('.score-input');
+        const assessmentId = assessmentSelect.value;
+        const subjectId = subjectSelect.value;
+        const studentId = input.dataset.studentId;
+
+        // Reset both buttons in the group
+        row.querySelectorAll('button').forEach(b => {
+            b.classList.remove('bg-white', 'shadow-sm', 'text-amber-600', 'text-rose-600');
+            b.classList.add('text-slate-400');
+        });
+
+        if (type === 'Y') {
+            input.value = "";
+            input.classList.add('opacity-30', 'pointer-events-none');
+            btn.classList.add('bg-white', 'shadow-sm', 'text-amber-600');
+            btn.classList.remove('text-slate-400');
+            // We use -1 as the internal marker for Y
+            localStorage.setItem(`marks_cache_${assessmentId}_${subjectId}_student_${studentId}`, "-1");
+            input.dataset.marker = "Y";
+        } else {
+            input.value = "";
+            input.classList.remove('opacity-30', 'pointer-events-none');
+            btn.classList.add('bg-white', 'shadow-sm', 'text-rose-600');
+            btn.classList.remove('text-slate-400');
+            localStorage.removeItem(`marks_cache_${assessmentId}_${subjectId}_student_${studentId}`);
+            input.dataset.marker = "X";
+        }
+        updateAnalytics();
+    }
+
     studentBody.addEventListener('input', (e) => {
         if (e.target.classList.contains('score-input')) {
             const assessmentId = assessmentSelect.value;
             const subjectId = subjectSelect.value;
             const studentId = e.target.dataset.studentId;
             const score = e.target.value;
+            
+            // Clear markers if score is entered
+            const row = e.target.closest('tr');
+            row.querySelectorAll('button').forEach(b => {
+                b.classList.remove('bg-white', 'shadow-sm', 'text-amber-600', 'text-rose-600');
+                b.classList.add('text-slate-400');
+            });
+            e.target.dataset.marker = "";
+
             if (assessmentId && subjectId && studentId) {
-                localStorage.setItem(`marks_cache_${assessmentId}_${subjectId}_${studentId}`, score);
+                localStorage.setItem(`marks_cache_${assessmentId}_${subjectId}_student_${studentId}`, score);
             }
             updateAnalytics();
         }
@@ -495,6 +643,4 @@
 
     initChart();
 </script>
-    </main>
-</div>
 {% endblock %}

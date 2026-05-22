@@ -91,9 +91,17 @@ class Student(SchoolOwnedModel):
     last_name = models.CharField(max_length=100)
     admission_number = models.CharField(max_length=50, unique=True)
     assessment_number = models.CharField(max_length=50, blank=True, null=True)
-    # Linked to both for easier filtering, though Stream->Grade also works
-    grade = models.ForeignKey(GradeDefinition, on_delete=models.CASCADE)
-    stream = models.ForeignKey(StreamDefinition, on_delete=models.CASCADE)
+    
+    grade = models.ForeignKey(GradeDefinition, on_delete=models.SET_NULL, null=True, blank=True)
+    stream = models.ForeignKey(StreamDefinition, on_delete=models.SET_NULL, null=True, blank=True)
+    
+    # Life-cycle and Safeguards
+    is_alumni = models.BooleanField(default=False)
+    graduation_year = models.IntegerField(null=True, blank=True)
+    
+    previous_grade = models.ForeignKey(GradeDefinition, on_delete=models.SET_NULL, null=True, blank=True, related_name='promoted_from')
+    previous_stream = models.ForeignKey(StreamDefinition, on_delete=models.SET_NULL, null=True, blank=True, related_name='promoted_from')
+
     school = models.ForeignKey(School, on_delete=models.CASCADE)
     photo = models.ImageField(upload_to='student_photos/', null=True, blank=True)
 
@@ -186,7 +194,8 @@ class Mark(SchoolOwnedModel):
     assessment = models.ForeignKey('Assessment', on_delete=models.CASCADE, null=True)
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE, null=True)
     max_score = models.IntegerField(default=100)
-    score = models.FloatField(validators=[MinValueValidator(0), MaxValueValidator(100)])
+    # -1 is used as a marker for Y (Cancelled)
+    score = models.FloatField(validators=[MinValueValidator(-1), MaxValueValidator(100)])
     date_modified = models.DateTimeField(auto_now=True)
 
     def __str__(self):
@@ -209,6 +218,7 @@ class Assessment(SchoolOwnedModel):
         SPECIFIC_CLASSES = "SPECIFIC", "Specific Classes"
 
     name = models.CharField(max_length=100) # e.g. "Term 1 CAT 1"
+    academic_year = models.IntegerField(default=2026)
     type = models.CharField(max_length=10, choices=Type.choices, default=Type.ALL_CLASSES)
     applicable_grades = models.ManyToManyField(GradeDefinition, blank=True)
     is_active = models.BooleanField(default=True)
@@ -253,14 +263,14 @@ class Attendance(SchoolOwnedModel):
 # ----------------------------------------------------------------------
 class SchoolBranding(models.Model):
     class HeadDesignation(models.TextChoices):
-        HEADTEACHER = "HEADTEACHER", "Headteacher"
+        HEAD_OF_INSTITUTION = "HEAD_OF_INSTITUTION", "Head of Institution"
         PRINCIPAL = "PRINCIPAL", "Principal"
 
     school = models.OneToOneField(School, on_delete=models.CASCADE, related_name='branding')
     report_card_name = models.CharField(max_length=255, blank=True, null=True, help_text="Custom school name for report cards (e.g. ALL CAPS)")
     logo = models.ImageField(upload_to='logos/', null=True, blank=True)
-    head_designation = models.CharField(max_length=20, choices=HeadDesignation.choices, default=HeadDesignation.HEADTEACHER)
-    head_name = models.CharField(max_length=255, blank=True, null=True, help_text="Name of the Headteacher or Principal")
+    head_designation = models.CharField(max_length=20, choices=HeadDesignation.choices, default=HeadDesignation.HEAD_OF_INSTITUTION)
+    head_name = models.CharField(max_length=255, blank=True, null=True, help_text="Name of the Head of Institution or Principal")
     head_signature = models.ImageField(upload_to='signatures/heads/', null=True, blank=True)
     school_stamp = models.ImageField(upload_to='stamps/', null=True, blank=True)
 
