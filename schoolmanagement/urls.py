@@ -26,7 +26,12 @@ def google_verify(request):
                 
     return HttpResponse("Verification file not found on server. Checked: " + str(possible_paths), status=404)
 
+def indexnow_verify(request):
+    """Serve the IndexNow verification key."""
+    return HttpResponse("2efa97311afa4f9c861406c7989e3408", content_type="text/plain")
+
 urlpatterns = [
+    path('2efa97311afa4f9c861406c7989e3408.txt', indexnow_verify),
     re_path(r'^google9b00928d4752cd62\.html/?$', google_verify),
     path('admin/', admin.site.urls),
     path('', include('portal.urls')), 

@@ -124,7 +124,8 @@ class PasswordResetTests(TestCase):
         from django.core import mail
         
         post_data = {
-            'email': 'collins@mwalimuease.com'
+            'school_code': 'TST001',
+            'username': 'kibet'
         }
         
         response = self.client.post(reverse('portal:password_reset'), post_data)

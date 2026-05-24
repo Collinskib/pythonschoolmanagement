@@ -12,11 +12,13 @@ from django.utils import timezone
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse_lazy, reverse
+from django.views.generic import ListView, DetailView
 from .models import (
     School, GradeDefinition, StreamDefinition, Student, 
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
     SubjectAssignment, GradeCategory, Book, BookCategory, Borrowing,
-    FeeCategory, FeeStructure, StudentFee, Transaction
+    FeeCategory, FeeStructure, StudentFee, Transaction,
+    BlogCategory, BlogPost
 )
 
 from reportlab.lib.pagesizes import letter, landscape
@@ -281,33 +283,6 @@ def get_filtered_students(request):
         students = students.filter(stream_id=stream_id)
 
     return render(request, 'portal/library/partials/student_options.html', {'students': students})
-def sitemap(request):
-    """Simple dynamic sitemap for public pages."""
-    from django.urls import reverse
-    base_url = f"{request.scheme}://{request.get_host()}"
-    
-    pages = [
-        {'name': 'portal:landing', 'priority': '1.0', 'changefreq': 'daily'},
-        {'name': 'portal:about', 'priority': '0.8', 'changefreq': 'monthly'},
-        {'name': 'portal:support', 'priority': '0.8', 'changefreq': 'monthly'},
-        {'name': 'portal:terms', 'priority': '0.3', 'changefreq': 'monthly'},
-        {'name': 'portal:privacy', 'priority': '0.3', 'changefreq': 'monthly'},
-        {'name': 'portal:login', 'priority': '0.5', 'changefreq': 'monthly'},
-    ]
-    
-    xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
-    xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    
-    for page in pages:
-        url = base_url + reverse(page['name'])
-        xml += '  <url>\n'
-        xml += f'    <loc>{url}</loc>\n'
-        xml += f'    <changefreq>{page["changefreq"]}</changefreq>\n'
-        xml += f'    <priority>{page["priority"]}</priority>\n'
-        xml += '  </url>\n'
-        
-    xml += '</urlset>'
-    return HttpResponse(xml, content_type="application/xml")
 
 @login_required
 def borrowing_list(request):
@@ -1465,7 +1440,7 @@ def dashboard_view(request):
             return redirect('portal:structure')
 
     # Data for the Summary Cards
-    student_count = Student.objects.filter(school=school).count()
+    student_count = Student.objects.filter(school=school, is_alumni=False).count()
     teacher_count = TeacherProfile.objects.filter(school=school).count()
     grade_count = GradeDefinition.objects.filter(school=school).count()
     
@@ -1477,7 +1452,7 @@ def dashboard_view(request):
         'grade_count': grade_count,
         'is_admin': user.role == User.Role.ADMIN,
         # Get recent students added to this school
-        'recent_students': Student.objects.filter(school=school).order_by('-id')[:5],
+        'recent_students': Student.objects.filter(school=school, is_alumni=False).order_by('-id')[:5],
     }
 
     return render(request, 'portal/dashboards/dashboard_main.html', context)
@@ -1782,7 +1757,8 @@ def student_list(request):
     # Only show active students (not alumni)
     students = Student.objects.filter(school=school, is_alumni=False).select_related('grade', 'stream')
 
-    # 1. Search Logic    search_query = request.GET.get('search', '')
+    # 1. Search Logic
+    search_query = request.GET.get('search', '')
     if search_query:
         from django.db.models import Q
         students = students.filter(
@@ -3531,3 +3507,108 @@ def broadsheet_view(request):
         'selected_grade': grade_id,
         'selected_assessment': assessment_id
     })
+
+    # ----------------------------------------------------------------------
+    # 13. Blogging System Views
+    # ----------------------------------------------------------------------
+
+class BlogHomeView(ListView):
+    model = BlogPost
+    template_name = 'portal/blog/home.html'
+    context_object_name = 'posts'
+
+    def get_queryset(self):
+        return BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED)\
+            .select_related('category')\
+            .order_by('-created_at')[:10]
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Fetch 3 latest breaking news posts
+        context['breaking_news'] = BlogPost.objects.filter(
+            status=BlogPost.Status.PUBLISHED, 
+            is_breaking=True
+        ).select_related('category')[:3]
+
+        # Categories with at least one published post
+        context['categories'] = BlogCategory.objects.annotate(
+            published_count=Count('posts', filter=Q(posts__status=BlogPost.Status.PUBLISHED))
+        ).filter(published_count__gt=0)
+        
+        # Recent posts for sidebar
+        context['recent_posts'] = BlogPost.objects.filter(
+            status=BlogPost.Status.PUBLISHED
+        ).select_related('category').order_by('-created_at')[:5]
+
+        return context
+
+class BlogCategoryListView(ListView):
+    model = BlogPost
+    template_name = 'portal/blog/category_list.html'
+    context_object_name = 'posts'
+    paginate_by = 12
+
+    def get_queryset(self):
+        self.category = get_object_or_404(BlogCategory, slug=self.kwargs['slug'])
+        return BlogPost.objects.filter(
+            category=self.category, 
+            status=BlogPost.Status.PUBLISHED
+        ).select_related('category').order_by('-created_at')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['category'] = self.category
+        context['recent_posts'] = BlogPost.objects.filter(
+            status=BlogPost.Status.PUBLISHED
+        ).select_related('category').order_by('-created_at')[:5]
+        return context
+
+class BlogPostDetailView(DetailView):
+    model = BlogPost
+    template_name = 'portal/blog/post_detail.html'
+    context_object_name = 'post'
+
+    def get_queryset(self):
+        # Strict enforcement: only show published posts to public
+        return BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED).select_related('category')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['recent_posts'] = BlogPost.objects.filter(
+            status=BlogPost.Status.PUBLISHED
+        ).exclude(id=self.object.id).select_related('category').order_by('-created_at')[:5]
+        return context
+
+# ----------------------------------------------------------------------
+# 14. Dynamic Sitemap
+# ----------------------------------------------------------------------
+from django.contrib.sitemaps import Sitemap
+
+class BlogSitemap(Sitemap):
+    changefreq = "daily"
+    priority = 0.8
+
+    def items(self):
+        return BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED)
+
+    def lastmod(self, obj):
+        return obj.updated_at
+
+class CategorySitemap(Sitemap):
+    changefreq = "monthly"
+    priority = 0.6
+
+    def items(self):
+        return BlogCategory.objects.annotate(
+            published_count=Count('posts', filter=Q(posts__status=BlogPost.Status.PUBLISHED))
+        ).filter(published_count__gt=0)
+
+class PortalSitemap(Sitemap):
+    priority = 0.5
+    changefreq = 'monthly'
+
+    def items(self):
+        return ['portal:landing', 'portal:blog_home', 'portal:about', 'portal:support', 'portal:terms', 'portal:privacy', 'portal:login']
+
+    def location(self, item):
+        return reverse(item)
