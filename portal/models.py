@@ -2,6 +2,7 @@ import random
 import string
 import os
 from django.db import models
+from django.urls import reverse
 from django.db.models.functions import Lower
 from django.contrib.auth.models import AbstractUser
 from django.utils.text import slugify
@@ -400,3 +401,104 @@ class Transaction(SchoolOwnedModel):
         return f"{self.student_fee.student.first_name} - {self.amount} via {self.method}"
 
 # ----------------------------------------------------------------------
+# 12. Blogging System
+# ----------------------------------------------------------------------
+class BlogCategory(models.Model):
+    name = models.CharField(max_length=100)
+    slug = models.SlugField(max_length=120, unique=True, db_index=True)
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.name)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse('portal:blog_category', kwargs={'slug': self.slug})
+
+    class Meta:
+        verbose_name_plural = "Blog Categories"
+
+class BlogPost(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = 'draft', 'Draft'
+        PUBLISHED = 'published', 'Published'
+
+    title = models.CharField(max_length=255)
+    slug = models.SlugField(max_length=255, unique=True, db_index=True)
+    category = models.ForeignKey(BlogCategory, on_delete=models.PROTECT, related_name='posts')
+    content = models.TextField()
+    summary = models.CharField(max_length=250, help_text="Short summary for SEO and cards")
+    
+    is_breaking = models.BooleanField(default=False, db_index=True)
+    status = models.CharField(
+        max_length=10, 
+        choices=Status.choices, 
+        default=Status.DRAFT,
+        db_index=True
+    )
+    
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['status', 'is_breaking', '-created_at']),
+        ]
+
+    def __str__(self):
+        return self.title
+
+    def get_absolute_url(self):
+        return reverse('portal:blog_detail', kwargs={'slug': self.slug})
+
+# ----------------------------------------------------------------------
+# 13. IndexNow Automation
+# ----------------------------------------------------------------------
+import threading
+import requests
+from django.db.models.signals import post_save, post_delete
+from django.dispatch import receiver
+
+def ping_indexnow(url_list):
+    """
+    Sends a background POST request to IndexNow API.
+    """
+    data = {
+        "host": "mwalimuease.com",
+        "key": "2efa97311afa4f9c861406c7989e3408",
+        "keyLocation": "https://mwalimuease.com/2efa97311afa4f9c861406c7989e3408.txt",
+        "urlList": url_list
+    }
+    try:
+        # We use a short timeout to not hang the process
+        response = requests.post(
+            "https://api.indexnow.org/IndexNow",
+            json=data,
+            headers={"Content-Type": "application/json; charset=utf-8"},
+            timeout=10
+        )
+        # Log success/failure if needed (optional)
+        print(f"IndexNow Ping Status: {response.status_code}")
+    except Exception as e:
+        print(f"IndexNow Ping Failed: {e}")
+
+@receiver(post_save, sender=BlogPost)
+def blog_post_saved(sender, instance, created, **kwargs):
+    """Notify IndexNow when a blog post is published or updated."""
+    if instance.status == BlogPost.Status.PUBLISHED:
+        # Build absolute URL
+        site_url = f"https://mwalimuease.com{instance.get_absolute_url()}"
+        # Run in background thread to avoid blocking the admin save
+        threading.Thread(target=ping_indexnow, args=([site_url],)).start()
+
+@receiver(post_delete, sender=BlogPost)
+def blog_post_deleted(sender, instance, **kwargs):
+    """Notify IndexNow when a blog post is deleted."""
+    if instance.status == BlogPost.Status.PUBLISHED:
+        site_url = f"https://mwalimuease.com{instance.get_absolute_url()}"
+        threading.Thread(target=ping_indexnow, args=([site_url],)).start()
+
