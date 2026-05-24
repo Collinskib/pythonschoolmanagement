@@ -5,158 +5,160 @@
 
 {% block extra_css %}
 <style>
-    /* Content Styling for Rich Text */
-    .blog-content {
-        @apply text-slate-700;
+    .news-bg {
+        background: radial-gradient(circle at top right, #f0f9ff 0%, #e0f2fe 30%, #f5f3ff 100%);
+    }
+    .vibrant-card {
+        background: white;
+        border-radius: 2.5rem;
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        box-shadow: 0 20px 40px -15px rgba(79, 70, 229, 0.15);
     }
     .blog-content h2 { 
-        @apply text-3xl font-black text-slate-900 mt-16 mb-6 tracking-tight leading-tight; 
+        @apply text-4xl font-black text-slate-900 mt-16 mb-6 tracking-tight leading-tight; 
     }
     .blog-content h3 { 
-        @apply text-2xl font-black text-slate-900 mt-12 mb-4 tracking-tight; 
+        @apply text-3xl font-black text-slate-900 mt-12 mb-4 tracking-tight; 
     }
     .blog-content p { 
-        @apply text-lg leading-relaxed mb-8 font-medium text-slate-600; 
+        @apply text-lg leading-relaxed mb-8 font-bold text-slate-700; 
     }
     .blog-content ul { 
-        @apply list-disc list-outside ml-6 mb-8 space-y-3 text-slate-600 font-medium; 
-    }
-    .blog-content ol { 
-        @apply list-decimal list-outside ml-6 mb-8 space-y-3 text-slate-600 font-medium; 
+        @apply list-disc list-outside ml-6 mb-8 space-y-4 text-slate-700 font-bold; 
     }
     .blog-content blockquote { 
-        @apply border-l-4 border-indigo-600 bg-indigo-50/50 px-8 py-10 rounded-r-3xl italic text-indigo-900 text-xl font-bold my-12 shadow-sm; 
-    }
-    .blog-content img { 
-        @apply rounded-[2.5rem] shadow-xl my-16 max-w-full h-auto mx-auto; 
+        @apply border-l-8 border-indigo-600 bg-indigo-50 px-10 py-12 rounded-r-[3rem] italic text-indigo-900 text-2xl font-black my-16 shadow-xl shadow-indigo-100; 
     }
     .blog-content a {
-        @apply text-indigo-600 underline decoration-indigo-200 decoration-2 underline-offset-4 hover:decoration-indigo-600 transition-all;
+        @apply text-indigo-600 underline decoration-indigo-300 decoration-4 underline-offset-8 hover:decoration-indigo-600 transition-all font-black;
     }
-    .blog-content pre, .blog-content code {
-        @apply bg-slate-900 text-slate-100 rounded-xl px-2 py-1 font-mono text-sm;
+    .vibrant-gradient-text {
+        background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
     }
-    .blog-content pre {
-        @apply p-6 mb-8 overflow-x-auto;
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(30px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+        animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="bg-white min-h-screen">
-    {% include "portal/partials/navbar_public.html" %}
+<div class="flex flex-col lg:flex-row min-h-screen news-bg">
+    {% if request.user.is_authenticated %}
+        {% include "portal/partials/sidebar.html" with active='news' %}
+    {% endif %}
 
-    <!-- Progress Bar -->
-    <div class="fixed top-0 left-0 w-full h-1 z-[110] bg-slate-100">
-        <div id="scroll-progress" class="h-full bg-indigo-600 transition-all duration-150" style="width: 0%"></div>
-    </div>
+    <div class="flex-1 bg-white/40 backdrop-blur-sm min-h-screen overflow-y-auto custom-scrollbar">
+        {% if not request.user.is_authenticated %}
+            {% include "portal/partials/navbar_public.html" %}
+        {% endif %}
 
-    <!-- Article Header -->
-    <header class="pt-32 pb-20 border-b border-slate-50">
-        <div class="max-w-7xl mx-auto px-6">
-            <nav class="flex items-center gap-2 mb-8 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                <a href="{% url 'portal:blog_home' %}" class="hover:text-indigo-600 transition-colors">Insights Hub</a>
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
-                <span class="text-slate-900">{{ post.category.name }}</span>
-            </nav>
+        <!-- Progress Bar -->
+        <div class="fixed top-0 left-0 w-full h-1.5 z-[110] bg-slate-100">
+            <div id="scroll-progress" class="h-full bg-gradient-to-r from-indigo-600 to-cyan-500 transition-all duration-150 shadow-lg" style="width: 0%"></div>
+        </div>
 
-            <h1 class="text-4xl md:text-6xl font-black text-slate-900 tracking-tighter leading-[1.1] mb-8 max-w-4xl">
-                {{ post.title }}
-            </h1>
+        <!-- Article Header -->
+        <header class="{% if request.user.is_authenticated %}pt-12 pb-12{% else %}pt-36 pb-20{% endif %} px-6 animate-fade-up">
+            <div class="max-w-7xl mx-auto">
+                <nav class="flex items-center gap-2 mb-8 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                    <a href="{% url 'portal:blog_home' %}" class="hover:text-indigo-600 transition-colors">Insights Hub</a>
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+                    <span class="text-indigo-600">{{ post.category.name }}</span>
+                </nav>
 
-            <div class="flex flex-wrap items-center gap-6">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-slate-900 flex items-center justify-center text-[10px] font-black text-white">ME</div>
-                    <div>
-                        <p class="text-[10px] font-black text-slate-900 uppercase tracking-widest leading-none mb-1">Editorial Team</p>
-                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">Mwalimu Ease</p>
+                <h1 class="text-5xl md:text-7xl font-black text-slate-900 tracking-tighter leading-[1] mb-10 max-w-5xl">
+                    {{ post.title }}
+                </h1>
+
+                <div class="flex flex-wrap items-center gap-8">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-slate-900 flex items-center justify-center text-[12px] font-black text-white shadow-xl">ME</div>
+                        <div>
+                            <p class="text-[10px] font-black text-slate-900 uppercase tracking-widest leading-none mb-1">Mwalimu Ease</p>
+                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none italic">Editorial Team</p>
+                        </div>
                     </div>
-                </div>
-                <div class="h-4 w-px bg-slate-200 hidden sm:block"></div>
-                <div class="flex items-center gap-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                    {{ post.created_at|date:"F d, Y" }}
+                    <div class="h-6 w-px bg-slate-200 hidden sm:block"></div>
+                    <div class="flex items-center gap-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                        <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        {{ post.created_at|date:"F d, Y" }}
+                    </div>
                 </div>
             </div>
-        </div>
-    </header>
+        </header>
 
-    <!-- Main Content Area with Sidebar -->
-    <div class="max-w-7xl mx-auto px-6 py-16">
-        <div class="flex flex-col lg:flex-row gap-16">
-            <!-- Article Body -->
-            <main class="flex-1 max-w-4xl">
-                <!-- Summary/Intro -->
-                <div class="mb-16">
-                    <p class="text-xl md:text-2xl text-slate-500 font-medium leading-relaxed italic border-l-4 border-slate-100 pl-8">
-                        {{ post.summary }}
-                    </p>
-                </div>
-
-                <!-- Post Body -->
-                <div class="blog-content">
-                    {{ post.content|safe }}
-                </div>
-
-                <!-- Article Footer -->
-                <footer class="mt-24 pt-12 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-8">
-                    <div class="flex items-center gap-4">
-                        <a href="{% url 'portal:blog_home' %}" class="flex items-center gap-2 text-[10px] font-black text-slate-900 uppercase tracking-[0.2em] group">
-                            <svg class="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16l-4-4m0 0l4-4m-4 4h18"/></svg>
-                            Back to Feed
-                        </a>
-                    </div>
-                    
-                    <div class="flex items-center gap-3">
-                        <button onclick="window.print()" class="p-3 text-slate-400 hover:text-indigo-600 transition-colors" title="Print Article">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-3a2 2 0 01-2-2H7a2 2 0 01-2 2v3a2 2 0 002 2h2m2-4h.01M9 16h6"/></svg>
-                        </button>
-                        <button onclick="navigator.share({title: '{{ post.title }}', url: window.location.href})" class="p-3 text-slate-400 hover:text-indigo-600 transition-colors" title="Share Article">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-                        </button>
-                    </div>
-                </footer>
-            </main>
-
-            <!-- Sidebar -->
-            <aside class="lg:w-80 space-y-12">
-                <!-- Recent Articles Widget -->
-                <div class="bg-slate-50 border border-slate-100 rounded-[2rem] p-8">
-                    <h3 class="text-lg font-black text-slate-900 mb-6 uppercase tracking-tight">Read <span class="text-indigo-600">Next</span></h3>
-                    <div class="space-y-6">
-                        {% for r_post in recent_posts %}
-                        <div class="group border-b border-slate-200 pb-6 last:border-0 last:pb-0">
-                            <a href="{{ r_post.get_absolute_url }}" class="block">
-                                <span class="text-[9px] font-black text-indigo-600 uppercase tracking-widest block mb-1">{{ r_post.category.name }}</span>
-                                <h4 class="text-sm font-bold text-slate-900 leading-snug group-hover:text-indigo-600 transition-colors">{{ r_post.title }}</h4>
-                                <time class="text-[9px] text-slate-400 font-bold uppercase tracking-widest">{{ r_post.created_at|date:"M d, Y" }}</time>
-                            </a>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-
-                <!-- Join CTA -->
-                <div class="relative overflow-hidden bg-gradient-to-br from-indigo-600 to-violet-700 rounded-[2.5rem] p-10 text-center shadow-2xl shadow-indigo-100 group">
-                    <div class="absolute -top-12 -right-12 w-32 h-32 bg-white/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700"></div>
-                    <div class="relative z-10">
-                        <h3 class="text-white font-black text-xl mb-4 tracking-tight">Nyoosha Kazi Today!</h3>
-                        <p class="text-indigo-100 text-[11px] font-medium mb-8 leading-relaxed">
-                            Stop wasting hours on paperwork. Join the sharp Kenyan schools using Mwalimu Ease to save time and effort.
+        <!-- Main Content -->
+        <div class="max-w-7xl mx-auto px-6 py-12 pb-32">
+            <div class="flex flex-col lg:flex-row gap-20">
+                <main class="flex-1 max-w-4xl animate-fade-up" style="animation-delay: 200ms">
+                    <!-- Summary Card -->
+                    <div class="mb-20 p-12 bg-indigo-600 rounded-[3rem] shadow-2xl shadow-indigo-200 transform -rotate-1 hover:rotate-0 transition-transform duration-500">
+                        <p class="text-2xl md:text-3xl text-white font-black leading-tight italic tracking-tight">
+                            "{{ post.summary }}"
                         </p>
-                        <a href="{% url 'portal:login' %}" class="block w-full py-4 bg-white text-indigo-600 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] hover:shadow-xl transition-all active:scale-95">
-                            Get Started
-                        </a>
-                        <p class="mt-4 text-[8px] font-bold text-indigo-300 uppercase tracking-widest">Efficiency bila hustle.</p>
                     </div>
-                </div>
-            </aside>
+
+                    <div class="blog-content">
+                        {{ post.content|safe }}
+                    </div>
+
+                    <!-- Post Footer -->
+                    <footer class="mt-24 pt-12 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-10">
+                        <a href="{% url 'portal:blog_home' %}" class="flex items-center gap-4 px-8 py-4 bg-slate-100 text-slate-900 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] hover:bg-indigo-600 hover:text-white transition-all group">
+                            <svg class="w-5 h-5 transform group-hover:-translate-x-2 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M7 16l-4-4m0 0l4-4m-4 4h18"/></svg>
+                            Back to Insights
+                        </a>
+                        
+                        <div class="flex items-center gap-4">
+                            <button onclick="window.print()" class="w-14 h-14 flex items-center justify-center bg-white border-2 border-slate-100 text-slate-400 rounded-2xl hover:text-indigo-600 hover:border-indigo-600 transition-all shadow-sm">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-3a2 2 0 01-2-2H7a2 2 0 01-2 2v3a2 2 0 002 2h2m2-4h.01M9 16h6"/></svg>
+                            </button>
+                            <button onclick="navigator.share({title: '{{ post.title }}', url: window.location.href})" class="w-14 h-14 flex items-center justify-center bg-indigo-600 text-white rounded-2xl hover:scale-110 transition-all shadow-xl shadow-indigo-100">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                            </button>
+                        </div>
+                    </footer>
+                </main>
+
+                <!-- Detail Sidebar -->
+                <aside class="lg:w-96 space-y-12 animate-fade-up" style="animation-delay: 400ms">
+                    <div class="vibrant-card p-10">
+                        <h3 class="text-xl font-black text-slate-900 mb-8 uppercase tracking-tight flex items-center gap-3">
+                            <span class="w-2 h-8 bg-indigo-600 rounded-full"></span>
+                            Up <span class="vibrant-gradient-text">Next</span>
+                        </h3>
+                        <div class="space-y-8">
+                            {% for r_post in recent_posts %}
+                            <div class="group border-b border-slate-50 pb-8 last:border-0 last:pb-0">
+                                <a href="{{ r_post.get_absolute_url }}" class="block">
+                                    <span class="text-[9px] font-black text-indigo-600 uppercase tracking-[0.2em] block mb-2">{{ r_post.category.name }}</span>
+                                    <h4 class="text-sm font-black text-slate-900 leading-snug group-hover:text-indigo-600 transition-colors">{{ r_post.title }}</h4>
+                                    <time class="text-[9px] text-slate-400 font-black uppercase tracking-widest mt-2 block">{{ r_post.created_at|date:"M d, Y" }}</time>
+                                </a>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Sidebar CTA -->
+                    <div class="vibrant-card p-12 bg-gradient-to-br from-indigo-600 to-violet-700 text-center shadow-2xl">
+                        <h3 class="text-white font-black text-2xl mb-4 tracking-tighter">Stay Sharp!</h3>
+                        <p class="text-indigo-100 text-xs font-bold mb-8 leading-relaxed">Join the smarter way to manage your school in Kenya.</p>
+                        <a href="{% url 'portal:login' %}" class="block py-4 bg-white text-indigo-700 rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl">Join Now</a>
+                    </div>
+                </aside>
+            </div>
         </div>
     </div>
 </div>
 
 <script>
-    // Scroll progress bar
     window.addEventListener('scroll', () => {
         const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
         const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
