@@ -773,6 +773,16 @@ def promote_students_view(request):
                     student.stream = target_stream
                     student.save()
                     promotion_count += 1
+                else:
+                    # Next grade exists but has no streams defined - treat as graduation
+                    student.previous_grade = prev_grade
+                    student.previous_stream = prev_stream
+                    student.is_alumni = True
+                    student.graduation_year = current_year
+                    student.grade = None
+                    student.stream = None
+                    student.save()
+                    graduated_count += 1
             else:
                 # Graduating student -> ALUMNI
                 student.previous_grade = prev_grade
@@ -2263,11 +2273,13 @@ def assessment_settings(request):
         eval_type = request.POST.get('type') # ALL or SPECIFIC
         selected_grades = request.POST.getlist('grades')
         year = request.POST.get('academic_year', timezone.now().year)
+        term = request.POST.get('term', 'TERM_1')
 
         assessment = Assessment.objects.create(
             name=name,
             type=eval_type,
             academic_year=year,
+            term=term,
             school=school
         )
 
@@ -2470,9 +2482,15 @@ def marks_entry(request):
             try:
                 # Handle Y marker (stored as -1 internally)
                 numeric_score = float(score)
+                max_score_val = int(max_score)
+                
+                # Validation: Score must be -1 (Y) or between 0 and max_score
+                if numeric_score != -1 and (numeric_score < 0 or numeric_score > max_score_val):
+                    continue
+
                 Mark.objects.update_or_create(
                     student=student, assessment=assessment, subject=subject, school=school,
-                    defaults={'score': numeric_score, 'max_score': int(max_score)}
+                    defaults={'score': numeric_score, 'max_score': max_score_val}
                 )
             except ValueError:
                 continue
@@ -2532,6 +2550,122 @@ def reports_home(request):
         'active_assessment': active_assessment,
         'completion_data': completion_data
     })
+
+@login_required
+def progress_report_view(request):
+    school = request.user.school
+    report_type = request.GET.get('type', 'student')
+    
+    grades = GradeDefinition.objects.filter(school=school)
+    all_subjects = Subject.objects.filter(school=school)
+    years = Assessment.objects.filter(school=school).values_list('academic_year', flat=True).distinct().order_by('-academic_year')
+    
+    selected_grade_id = request.GET.get('grade_id')
+    selected_subject_id = request.GET.get('subject_id')
+    selected_year = request.GET.get('year')
+    student_query = request.GET.get('student_query', '')
+    
+    data = []
+    table_data = []
+    error = None
+
+    if report_type == 'student' and student_query:
+        student = Student.objects.filter(
+            Q(first_name__icontains=student_query) | 
+            Q(last_name__icontains=student_query) | 
+            Q(admission_number__icontains=student_query),
+            school=school
+        ).first()
+        
+        if student:
+            marks = Mark.objects.filter(student=student).select_related('assessment').order_by('assessment__academic_year', 'assessment__term', 'assessment__created_at')
+            if selected_year:
+                marks = marks.filter(assessment__academic_year=selected_year)
+            
+            # Group marks by assessment
+            assessment_groups = {}
+            for m in marks:
+                if not m.assessment: continue
+                aid = m.assessment.id
+                if aid not in assessment_groups:
+                    assessment_groups[aid] = {'sum': 0, 'count': 0, 'label': f"{m.assessment.name} ({m.assessment.academic_year})"}
+                
+                if m.score >= 0:
+                    # Normalize to 100%
+                    percentage = (m.score / m.max_score * 100) if m.max_score > 0 else 0
+                    assessment_groups[aid]['sum'] += percentage
+                    assessment_groups[aid]['count'] += 1
+            
+            for aid, group in assessment_groups.items():
+                if group['count'] > 0:
+                    avg = group['sum'] / group['count']
+                    data.append({'label': group['label'], 'avg': avg})
+                    table_data.append({'label': group['label'], 'avg': avg, 'count': group['count']})
+        else:
+            error = "Student not found."
+
+    elif report_type == 'class' and selected_grade_id:
+        marks = Mark.objects.filter(student__grade_id=selected_grade_id, school=school).select_related('assessment').order_by('assessment__academic_year', 'assessment__term', 'assessment__created_at')
+        if selected_year:
+            marks = marks.filter(assessment__academic_year=selected_year)
+            
+        assessment_groups = {}
+        for m in marks:
+            if not m.assessment: continue
+            aid = m.assessment.id
+            if aid not in assessment_groups:
+                assessment_groups[aid] = {'sum': 0, 'count': 0, 'label': f"{m.assessment.name}"}
+            
+            if m.score >= 0:
+                percentage = (m.score / m.max_score * 100) if m.max_score > 0 else 0
+                assessment_groups[aid]['sum'] += percentage
+                assessment_groups[aid]['count'] += 1
+        
+        for aid, group in assessment_groups.items():
+            if group['count'] > 0:
+                avg = group['sum'] / group['count']
+                data.append({'label': group['label'], 'avg': avg})
+                table_data.append({'label': group['label'], 'avg': avg, 'count': group['count']})
+
+    elif report_type == 'subject' and selected_subject_id:
+        marks = Mark.objects.filter(subject_id=selected_subject_id, school=school).select_related('assessment').order_by('assessment__academic_year', 'assessment__term', 'assessment__created_at')
+        if selected_grade_id:
+            marks = marks.filter(student__grade_id=selected_grade_id)
+        if selected_year:
+            marks = marks.filter(assessment__academic_year=selected_year)
+            
+        assessment_groups = {}
+        for m in marks:
+            if not m.assessment: continue
+            aid = m.assessment.id
+            if aid not in assessment_groups:
+                assessment_groups[aid] = {'sum': 0, 'count': 0, 'label': f"{m.assessment.name}"}
+            
+            if m.score >= 0:
+                percentage = (m.score / m.max_score * 100) if m.max_score > 0 else 0
+                assessment_groups[aid]['sum'] += percentage
+                assessment_groups[aid]['count'] += 1
+        
+        for aid, group in assessment_groups.items():
+            if group['count'] > 0:
+                avg = group['sum'] / group['count']
+                data.append({'label': group['label'], 'avg': avg})
+                table_data.append({'label': group['label'], 'avg': avg, 'count': group['count']})
+
+    context = {
+        'report_type': report_type,
+        'grades': grades,
+        'all_subjects': all_subjects,
+        'years': years,
+        'selected_grade_id': selected_grade_id,
+        'selected_subject_id': selected_subject_id,
+        'selected_year': selected_year,
+        'student_query': student_query,
+        'data': data,
+        'table_data': table_data,
+        'error': error
+    }
+    return render(request, 'portal/reports/progress_report.html', context)
 
 @login_required
 def branding_setup(request):
@@ -3457,18 +3591,25 @@ def preview_report_pdf(request):
     to provide a live preview that matches the JS generation flow.
     """
     school = request.user.school
-    assessment = Assessment.objects.filter(school=school).first()
-    grade = GradeDefinition.objects.filter(school=school).first()
-    
+    assessment = Assessment.objects.filter(school=school).order_by('-created_at').first()
+
+    # Try to find a grade that actually has students first
+    grade = None
+    student_with_grade = Student.objects.filter(school=school, is_alumni=False).exclude(grade=None).first()
+    if student_with_grade:
+        grade = student_with_grade.grade
+
+    if not grade:
+        grade = GradeDefinition.objects.filter(school=school).first()
+
     if not assessment or not grade:
-        return HttpResponse("Please ensure you have at least one assessment and one grade created to view preview.")
+        return HttpResponse("Please ensure you have at least one assessment and one grade with students created to view preview.")
 
     # Build the URL for generate_reports_html with sample data
     preview_url = reverse('portal:generate_reports_html')
     query_params = f"?assessment_id={assessment.id}&grade_id={grade.id}&system=CBC"
-    
-    return redirect(preview_url + query_params)
 
+    return redirect(preview_url + query_params)
 @login_required
 def broadsheet_view(request):
     school = request.user.school

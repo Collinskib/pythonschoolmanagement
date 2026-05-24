@@ -218,15 +218,21 @@ class Assessment(SchoolOwnedModel):
         ALL_CLASSES = "ALL", "All Classes"
         SPECIFIC_CLASSES = "SPECIFIC", "Specific Classes"
 
+    class Term(models.TextChoices):
+        TERM_1 = "TERM_1", "Term 1"
+        TERM_2 = "TERM_2", "Term 2"
+        TERM_3 = "TERM_3", "Term 3"
+
     name = models.CharField(max_length=100) # e.g. "Term 1 CAT 1"
     academic_year = models.IntegerField(default=2026)
+    term = models.CharField(max_length=10, choices=Term.choices, default=Term.TERM_1)
     type = models.CharField(max_length=10, choices=Type.choices, default=Type.ALL_CLASSES)
     applicable_grades = models.ManyToManyField(GradeDefinition, blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return self.name
+        return f"{self.name} ({self.academic_year} {self.get_term_display()})"
 
 class SubjectAssignment(SchoolOwnedModel):
     teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE, related_name='assignments')

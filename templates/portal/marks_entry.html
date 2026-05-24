@@ -181,7 +181,7 @@
         
         <!-- Filters Section -->
         <div id="step-filters" class="app-card p-5 md:p-6 mb-8 shadow-xl">
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                 <div class="space-y-1">
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Grade</label>
                     <select id="gradeSelect" class="app-input w-full px-4 py-3 outline-none">
@@ -198,11 +198,28 @@
                     </select>
                 </div>
                 <div class="space-y-1">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Year</label>
+                    <select id="yearFilter" class="app-input w-full px-4 py-3 outline-none">
+                        <option value="">-- All Years --</option>
+                        <option value="{{ current_year|stringformat:"i" }}" selected>{{ current_year|stringformat:"i" }}</option>
+                        <option value="{{ current_year|add:-1|stringformat:"i" }}">{{ current_year|add:-1|stringformat:"i" }}</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Term</label>
+                    <select id="termFilter" class="app-input w-full px-4 py-3 outline-none">
+                        <option value="" selected>-- All Terms --</option>
+                        <option value="TERM_1">Term 1</option>
+                        <option value="TERM_2">Term 2</option>
+                        <option value="TERM_3">Term 3</option>
+                    </select>
+                </div>
+                <div class="space-y-1 lg:col-span-1">
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Assessment</label>
                     <select id="assessmentSelect" name="assessment" required class="app-input w-full px-4 py-3 outline-none">
                         <option value="">-- Select Assessment --</option>
                         {% for assessment in assessments %}
-                        <option value="{{ assessment.id }}">{{ assessment.name }}</option>
+                        <option value="{{ assessment.id }}" data-year="{{ assessment.academic_year|stringformat:"i" }}" data-term="{{ assessment.term }}">{{ assessment.name }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -373,7 +390,48 @@
     const gradeSelect = document.getElementById('gradeSelect');
     const streamSelect = document.getElementById('streamSelect');
     const assessmentSelect = document.getElementById('assessmentSelect');
+    const yearFilter = document.getElementById('yearFilter');
+    const termFilter = document.getElementById('termFilter');
     const subjectSelect = document.getElementById('subjectSelect');
+
+    // Store all assessment options (ensure we capture them before filtering)
+    const allAssessmentOptions = Array.from(assessmentSelect.options)
+        .filter(opt => opt.value !== "") // Skip placeholder
+        .map(opt => ({
+            id: opt.value,
+            name: opt.textContent,
+            year: opt.dataset.year ? String(opt.dataset.year).replace(/,/g, '').trim() : "",
+            term: opt.dataset.term ? String(opt.dataset.term) : ""
+        }));
+
+    function filterAssessments() {
+        const year = yearFilter.value ? String(yearFilter.value).replace(/,/g, '').trim() : "";
+        const term = termFilter.value;
+        const currentValue = assessmentSelect.value;
+        
+        assessmentSelect.innerHTML = '<option value="">-- Select Assessment --</option>';
+        let found = false;
+        
+        allAssessmentOptions.forEach(opt => {
+            const matchYear = !year || opt.year === year;
+            const matchTerm = !term || opt.term === term;
+            if (matchYear && matchTerm) {
+                const newOpt = document.createElement('option');
+                newOpt.value = opt.id;
+                newOpt.textContent = opt.name;
+                assessmentSelect.appendChild(newOpt);
+                if (opt.id === currentValue) found = true;
+            }
+        });
+
+        if (found) assessmentSelect.value = currentValue;
+    }
+
+    yearFilter.addEventListener('change', filterAssessments);
+    termFilter.addEventListener('change', filterAssessments);
+
+    // Run once on load
+    filterAssessments();
     const studentBody = document.getElementById('studentBody');
     const studentSearch = document.getElementById('studentSearch');
 
@@ -471,10 +529,25 @@
         } else {
             filterSubjects();
         }
+        // After restoring values, we MUST re-filter assessments to match the restored year/term
+        filterAssessments();
         loadStudents();
     }
 
     init();
+
+    function validateScore(input) {
+        const max = parseFloat(document.querySelector('input[name="max_score"]').value) || 100;
+        const val = parseFloat(input.value);
+        if (val < 0 || val > max) {
+            input.classList.add('border-rose-500', 'text-rose-600');
+            input.classList.remove('border-slate-200');
+        } else {
+            input.classList.remove('border-rose-500', 'text-rose-600');
+            input.classList.add('border-slate-200');
+        }
+        updateAnalytics();
+    }
 
     function loadStudents() {
         const streamId = streamSelect.value;
@@ -511,6 +584,7 @@
 
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50 transition-all';
+                    const maxScore = document.querySelector('input[name="max_score"]').value || 100;
                     tr.innerHTML = `
                         <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.adm}</td>
                         <td class="px-6 py-4">
@@ -526,6 +600,9 @@
                                 <input type="number" step="0.5" name="score" value="${displayValue === 'Y' || displayValue === 'X' ? '' : displayValue}" 
                                     data-student-id="${s.id}"
                                     placeholder="0.0"
+                                    min="0"
+                                    max="${maxScore}"
+                                    oninput="validateScore(this)"
                                     class="score-input ${displayValue === 'Y' ? 'opacity-30 pointer-events-none' : ''}">
                             </div>
                         </td>

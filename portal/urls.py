@@ -102,6 +102,7 @@ urlpatterns = [
     path('reports/view-rankings/', views.view_rankings, name='view_rankings'),
     path('reports/view-rankings/export/', views.download_rankings_pdf, name='rankings_pdf_export'),
     path('reports/completion/', views.marks_completion_view, name='marks_completion'),
+    path('reports/progress/', views.progress_report_view, name='progress_report'),
     path('reports/subject-teachers/', views.subject_teachers_setup, name='subject_teachers_setup'),
     path('reports/subject-teachers/delete/<int:assignment_id>/', views.delete_subject_teacher, name='delete_subject_teacher'),
     path('reports/class-teachers/', views.class_teachers_setup, name='class_teachers_setup'),
