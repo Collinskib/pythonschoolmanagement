@@ -874,7 +874,20 @@ def landing_page(request):
 def about_page(request):
     return render(request, 'portal/public/about.html')
 
+@login_required
 def support_page(request):
+    # 0. User-based Rate Limiting (Abuse Prevention)
+    from django.core.cache import cache
+    rate_limit_key = f"support_rate_limit_{request.user.id}"
+    request_count = cache.get(rate_limit_key, 0)
+    
+    if request_count >= 3:  # Max 3 requests per hour
+        messages.error(request, "Too many support requests. Please try again in an hour.")
+        return render(request, 'portal/public/support.html', {
+            'name': request.user.get_full_name() or request.user.username,
+            'email': request.user.email
+        })
+
     if request.method == 'POST':
         name = request.POST.get('name')
         email = request.POST.get('email')
@@ -884,7 +897,10 @@ def support_page(request):
         
         if not name or not email or not subject or not message:
             messages.error(request, "Please fill in all required fields.")
-            return render(request, 'portal/public/support.html')
+            return render(request, 'portal/public/support.html', {
+                'name': name,
+                'email': email
+            })
         
         # 1. Validation and Compression of the Screenshot
         attached_file = None
@@ -895,7 +911,10 @@ def support_page(request):
             # Server-side size validation: reject if > 10MB to prevent abuse
             if screenshot.size > 10 * 1024 * 1024:
                 messages.error(request, "The uploaded screenshot is too large. Maximum file size is 10 MB.")
-                return render(request, 'portal/public/support.html')
+                return render(request, 'portal/public/support.html', {
+                    'name': name,
+                    'email': email
+                })
             
             # Compress using Pillow
             from io import BytesIO
@@ -939,6 +958,8 @@ def support_page(request):
             f"=============================\n\n"
             f"Name: {name}\n"
             f"Email: {email}\n"
+            f"User ID: {request.user.id}\n"
+            f"School: {request.user.school.name if request.user.school else 'N/A'} ({request.user.school.code if request.user.school else 'N/A'})\n"
             f"Subject: {subject}\n"
             f"Date/Time: {timezone.now().strftime('%Y-%m-%d %H:%M:%S')} (Africa/Nairobi)\n\n"
             f"Message:\n"
@@ -960,13 +981,23 @@ def support_page(request):
                 support_email.attach(attached_filename, attached_file, attached_content_type)
             
             support_email.send(fail_silently=False)
+            
+            # Increment rate limit counter
+            cache.set(rate_limit_key, request_count + 1, 3600) # 1 hour window
+            
             messages.success(request, "Your support request has been sent successfully. We will get back to you shortly!")
             return redirect('portal:support')
         except Exception as e:
             messages.error(request, f"There was an error sending your message: {str(e)}. Please try again later.")
-            return render(request, 'portal/public/support.html')
+            return render(request, 'portal/public/support.html', {
+                'name': name,
+                'email': email
+            })
             
-    return render(request, 'portal/public/support.html')
+    return render(request, 'portal/public/support.html', {
+        'name': request.user.get_full_name() or request.user.username,
+        'email': request.user.email
+    })
 
 def terms_page(request):
     return render(request, 'portal/public/terms.html')
