@@ -53,6 +53,16 @@
             Students
         </a>
         {% if request.user.role == 'ADMIN' %}
+        <a href="{% url 'portal:upgrade' %}" 
+           class="group flex items-center px-4 py-3 rounded-2xl font-bold transition-all duration-300 
+                  {% if active == 'upgrade' %}
+                      bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-lg shadow-orange-500/30
+                  {% else %}
+                      text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-amber-600 dark:hover:text-amber-400 hover:translate-x-1
+                  {% endif %}">
+            <span class="mr-3 text-xl transition-transform duration-300 group-hover:scale-110">🚀</span>
+            Upgrade to Pro
+        </a>
         <a href="{% url 'portal:teacher_list' %}" 
            class="group flex items-center px-4 py-3 rounded-2xl font-bold transition-all duration-300 
                   {% if active == 'teachers' %}
@@ -124,6 +134,17 @@
                   {% endif %}">
             <span class="mr-3 text-xl transition-transform duration-300 group-hover:scale-110">📚</span>
             Library
+        </a>
+
+        <a href="{% url 'portal:support' %}" 
+           class="group flex items-center px-4 py-3 rounded-2xl font-bold transition-all duration-300 
+                  {% if active == 'support' %}
+                      bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30
+                  {% else %}
+                      text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-indigo-600 dark:hover:text-indigo-400 hover:translate-x-1
+                  {% endif %}">
+            <span class="mr-3 text-xl transition-transform duration-300 group-hover:scale-110">🛠️</span>
+            Support
         </a>
 
         {% if request.user.role == 'ADMIN' or request.user.teacher_profile.is_class_teacher %}

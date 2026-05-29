@@ -6,6 +6,10 @@ Optimized for Mwalimu Ease production deployment.
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+import pymysql
+import environ  # Import django-environ
+
+pymysql.install_as_MySQLdb()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,6 +24,11 @@ SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-mk(&r&+_*-$pf^
 # SECURITY WARNING: don't run with debug turned on in production!
 # It reads from .env. If 'False', DEBUG becomes False.
 DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+
+env = environ.Env(
+    # set casting and default values
+    DEBUG=(bool, False)
+)
 
 # In production on shared hosting, allow your domain name and local routes
 ALLOWED_HOSTS = ['.local', 'localhost', '127.0.0.1', 'www.mwalimuease.com','mwalimuease.com', '10.11.179.25', '10.36.181.25']
@@ -63,7 +72,6 @@ INSTALLED_APPS = [
     
     'django.contrib.staticfiles',
     'django.contrib.sites',
-    'django.contrib.sitemaps',
           # ← required by allauth
     
     'allauth',
@@ -95,6 +103,16 @@ MIDDLEWARE = [
 # Rate Limiting Configuration
 RATE_LIMIT = 100  # 100 requests
 RATE_LIMIT_WINDOW = 60  # per 60 seconds
+
+# Caching Configuration
+# Switch to DatabaseCache for production to support multi-process workers (Passenger/Gunicorn)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'django_cache_table',
+    }
+}
+
 ROOT_URLCONF = 'schoolmanagement.urls'
 
 TEMPLATES = [
@@ -123,7 +141,7 @@ WSGI_APPLICATION = 'schoolmanagement.wsgi.application'
 
 #reset password 
 
-# settings.py
+
 
 # Tell Django to use standard SMTP transport
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
@@ -143,14 +161,12 @@ DEFAULT_FROM_EMAIL = 'Mwalimu Ease Support <support@mwalimuease.com>'
 # Optional: Link expiration time in seconds (e.g., 3 days = 259200 seconds)
 PASSWORD_RESET_TIMEOUT = 259200
 
-
-
-# Database
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': env.db()
+}
+# Manually inject the SQL mode option
+DATABASES['default']['OPTIONS'] = {
+    'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
 }
 
 AUTHENTICATION_BACKENDS = [

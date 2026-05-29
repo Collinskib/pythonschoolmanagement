@@ -236,31 +236,46 @@
     <div id="modal-container"></div>
 
     <!-- PWA Install Prompt -->
-    <div x-data="{ deferredPrompt: null, show: false }"
+    <div x-data="{ deferredPrompt: null, show: false, dismissed: sessionStorage.getItem('pwa_dismissed') === 'true' }"
          x-init="window.addEventListener('beforeinstallprompt', (e) => {
              e.preventDefault();
              deferredPrompt = e;
-             show = true;
+             if (!dismissed) show = true;
          });
          window.addEventListener('appinstalled', () => {
              show = false;
              deferredPrompt = null;
          });"
-         x-show="show"
+         x-show="show && !dismissed"
          x-cloak
-         class="fixed bottom-24 right-6 md:right-8 z-[150] animate-bounce">
-        <button @click="deferredPrompt.prompt(); deferredPrompt.userChoice.then((choiceResult) => { if (choiceResult.outcome === 'accepted') { show = false; } });"
-                class="flex items-center gap-3 bg-slate-900 text-white px-6 py-4 rounded-3xl shadow-2xl hover:bg-black transition-all active:scale-95 border-2 border-white/20 group">
-            <div class="p-2 bg-sky-500 rounded-xl group-hover:rotate-12 transition-transform">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+         class="fixed bottom-6 left-6 right-6 md:left-auto md:right-8 z-[150] animate-bounce">
+        <div class="relative w-full md:w-auto">
+            <button @click="deferredPrompt.prompt(); deferredPrompt.userChoice.then((choiceResult) => { if (choiceResult.outcome === 'accepted') { show = false; } });"
+                    class="flex items-center gap-4 bg-white text-slate-900 px-6 py-4 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.2)] hover:bg-slate-50 transition-all active:scale-95 border border-slate-200 group w-full md:w-auto">
+                <div class="p-2.5 bg-indigo-600 text-white rounded-xl group-hover:rotate-12 transition-transform shadow-lg shadow-indigo-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                </div>
+                <div class="text-left">
+                    <p class="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 leading-none mb-1.5">Mwalimu Ease</p>
+                    <p class="text-sm font-black text-slate-900 leading-none">Install as Mobile App</p>
+                </div>
+                <div class="ml-auto md:ml-2 text-slate-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
+                    </svg>
+                </div>
+            </button>
+            
+            <!-- Dismiss Button -->
+            <button @click.stop="show = false; dismissed = true; sessionStorage.setItem('pwa_dismissed', 'true')" 
+                    class="absolute -top-2 -right-2 w-8 h-8 bg-slate-900 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-slate-800 transition-colors border-2 border-white z-[160]">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12" />
                 </svg>
-            </div>
-            <div class="text-left">
-                <p class="text-[10px] font-black uppercase tracking-widest text-sky-400 leading-none mb-1">App Inapatikana</p>
-                <p class="text-xs font-black uppercase tracking-widest leading-none">Install Mwalimu Ease</p>
-            </div>
-        </button>
+            </button>
+        </div>
     </div>
 
     {% block footer %}
