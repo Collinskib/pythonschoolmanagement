@@ -60,6 +60,17 @@ class AuthenticationAndRoleTests(TestCase):
 class SupportPageTests(TestCase):
     """Tests for the Contact Support page."""
 
+    def setUp(self):
+        from .models import School, User
+        self.school = School.objects.create(name="Support School", code="SUP001")
+        self.user = User.objects.create_user(
+            username="supportuser",
+            password="supportpass",
+            email="supportuser@example.com",
+            school=self.school
+        )
+        self.client.login(username="supportuser", password="supportpass")
+
     def test_support_page_get_renders_successfully(self):
         response = self.client.get(reverse('portal:support'))
         self.assertEqual(response.status_code, 200)
@@ -69,8 +80,6 @@ class SupportPageTests(TestCase):
         from django.core import mail
         
         post_data = {
-            'name': 'Collins Kibet',
-            'email': 'collins@example.com',
             'subject': 'Bug in reports',
             'message': 'There is a bug in mark sheets PDF rendering.'
         }
@@ -85,16 +94,14 @@ class SupportPageTests(TestCase):
         sent_email = mail.outbox[0]
         self.assertEqual(sent_email.subject, '[Mwalimu Ease Support] Bug in reports')
         self.assertEqual(sent_email.to, ['support@mwalimuease.com'])
-        self.assertEqual(sent_email.reply_to, ['collins@example.com'])
-        self.assertIn('Name: Collins Kibet', sent_email.body)
-        self.assertIn('Email: collins@example.com', sent_email.body)
+        self.assertEqual(sent_email.reply_to, ['supportuser@example.com'])
+        self.assertIn('Name: supportuser', sent_email.body) # username since no full name
+        self.assertIn('Email: supportuser@example.com', sent_email.body)
         self.assertIn('There is a bug in mark sheets PDF rendering.', sent_email.body)
 
     def test_support_page_post_missing_fields(self):
         post_data = {
-            'name': 'Collins Kibet',
-            'email': '',  # missing email
-            'subject': 'Bug in reports',
+            'subject': '',  # missing subject
             'message': 'Some message'
         }
         response = self.client.post(reverse('portal:support'), post_data)

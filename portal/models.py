@@ -31,14 +31,7 @@ class School(models.Model):
     temp_admin_username = models.CharField(max_length=100, null=True, blank=True)
     temp_admin_password = models.CharField(max_length=100, null=True, blank=True)
     is_paid = models.BooleanField(default=False)
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                Lower('code'),
-                name='unique_school_code_case_insensitive'
-            )
-        ]
+    pro_expiry_date = models.DateField(null=True, blank=True, help_text="Deadline for Pro account subscription")
 
     def __str__(self):
         return self.name
@@ -102,6 +95,7 @@ class Student(SchoolOwnedModel):
     
     previous_grade = models.ForeignKey(GradeDefinition, on_delete=models.SET_NULL, null=True, blank=True, related_name='promoted_from')
     previous_stream = models.ForeignKey(StreamDefinition, on_delete=models.SET_NULL, null=True, blank=True, related_name='promoted_from')
+    previous_is_alumni = models.BooleanField(default=False)
 
     school = models.ForeignKey(School, on_delete=models.CASCADE)
     photo = models.ImageField(upload_to='student_photos/', null=True, blank=True)
@@ -196,7 +190,7 @@ class Mark(SchoolOwnedModel):
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE, null=True)
     max_score = models.IntegerField(default=100)
     # -1 is used as a marker for Y (Cancelled)
-    score = models.FloatField(validators=[MinValueValidator(-1), MaxValueValidator(100)])
+    score = models.DecimalField(max_digits=5, decimal_places=2, validators=[MinValueValidator(-1), MaxValueValidator(100)])
     date_modified = models.DateTimeField(auto_now=True)
 
     def __str__(self):
@@ -204,15 +198,32 @@ class Mark(SchoolOwnedModel):
 
 class GradeScale(SchoolOwnedModel):
     grade_letter = models.CharField(max_length=5) # e.g., A, B, C
-    min_score = models.FloatField()
-    max_score = models.FloatField()
+    min_score = models.DecimalField(max_digits=5, decimal_places=2)
+    max_score = models.DecimalField(max_digits=5, decimal_places=2)
 
     def __str__(self):
         return f"{self.grade_letter} ({self.min_score}-{self.max_score})"
 
 # ----------------------------------------------------------------------
-# 7. Assessment Settings
+# 7. Academic Terms & Assessments
 # ----------------------------------------------------------------------
+class AcademicTerm(SchoolOwnedModel):
+    name = models.CharField(max_length=50) # e.g., "Term 1"
+    year = models.IntegerField(default=2026)
+    is_active = models.BooleanField(default=False, help_text="Set this as the current active term for the school")
+    
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        if self.is_active:
+            # When one term is set to active, deactivate all other terms for this school
+            AcademicTerm.objects.filter(school=self.school, is_active=True).exclude(pk=self.pk).update(is_active=False)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} {self.year}"
+
 class Assessment(SchoolOwnedModel):
     class Type(models.TextChoices):
         ALL_CLASSES = "ALL", "All Classes"
@@ -398,10 +409,14 @@ class Transaction(SchoolOwnedModel):
 
     def save(self, *args, **kwargs):
         is_new = self.pk is None
-        super().save(*args, **kwargs)
-        if is_new:
-            self.student_fee.amount_paid += self.amount
-            self.student_fee.update_status()
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if is_new:
+                # Lock the parent record to prevent race conditions
+                fee = StudentFee.objects.select_for_update().get(pk=self.student_fee_id)
+                fee.amount_paid += self.amount
+                fee.update_status()
+                fee.save()
 
     def __str__(self):
         return f"{self.student_fee.student.first_name} - {self.amount} via {self.method}"
@@ -501,10 +516,19 @@ def blog_post_saved(sender, instance, created, **kwargs):
         # Run in background thread to avoid blocking the admin save
         threading.Thread(target=ping_indexnow, args=([site_url],)).start()
 
-@receiver(post_delete, sender=BlogPost)
-def blog_post_deleted(sender, instance, **kwargs):
-    """Notify IndexNow when a blog post is deleted."""
-    if instance.status == BlogPost.Status.PUBLISHED:
-        site_url = f"https://mwalimuease.com{instance.get_absolute_url()}"
-        threading.Thread(target=ping_indexnow, args=([site_url],)).start()
+# ----------------------------------------------------------------------
+# 14. Upgrade Requests
+# ----------------------------------------------------------------------
+class UpgradeRequest(SchoolOwnedModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='upgrade_requests')
+    full_name = models.CharField(max_length=255)
+    personal_email = models.EmailField()
+    personal_phone = models.CharField(max_length=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Upgrade Request: {self.full_name} ({self.school.code})"
 

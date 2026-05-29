@@ -35,7 +35,9 @@ def create_production_zip():
     generate_requirements()
     
     zip_filename = "mwalimu_ease.zip"
-    ignored_patterns = {'venv', '.git', '__pycache__', 'mwalimu_ease.zip'}
+    
+    # ADDED: '.env' to ignored_patterns so your local secrets don't leak online
+    ignored_patterns = {'venv', '.git', '__pycache__', 'mwalimu_ease.zip', '.env','repomix-output.xml'}
     
     print("\n⚡ Starting compression for Mwalimu Ease...")
     
@@ -43,6 +45,7 @@ def create_production_zip():
         for root, dirs, files in os.walk('.'):
             dirs[:] = [d for d in dirs if d not in ignored_patterns]
             for file in files:
+                # Also checks here to ensure '.env' file names are explicitly bypassed
                 if file.endswith('.sqlite3') or file in ignored_patterns:
                     continue
                 file_path = os.path.join(root, file)

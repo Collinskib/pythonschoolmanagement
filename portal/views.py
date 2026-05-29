@@ -18,7 +18,7 @@ from .models import (
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
     SubjectAssignment, GradeCategory, Book, BookCategory, Borrowing,
     FeeCategory, FeeStructure, StudentFee, Transaction,
-    BlogCategory, BlogPost
+    BlogCategory, BlogPost, UpgradeRequest, AcademicTerm
 )
 
 from reportlab.lib.pagesizes import letter, landscape
@@ -621,7 +621,7 @@ def student_finance_detail(request, student_id):
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
         # Check if teacher is the class teacher for THIS student's stream
-        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id):
             messages.error(request, "Access Denied: You are not the class teacher for this student.")
             return redirect('portal:dashboard')
 
@@ -639,7 +639,7 @@ def student_finance_detail(request, student_id):
     can_modify = request.user.role == User.Role.ADMIN
     if not can_modify:
         teacher = getattr(request.user, 'teacher_profile', None)
-        can_modify = teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream
+        can_modify = teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id
 
     return render(request, 'portal/finance/student_detail.html', {
         'student': student,
@@ -662,7 +662,7 @@ def assign_fee_individual(request, student_id):
     # Permission Check
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id):
             messages.error(request, "Access Denied: You cannot assign fees to this student.")
             return redirect('portal:dashboard')
             
@@ -765,10 +765,11 @@ def promote_students_view(request):
                 target_stream = StreamDefinition.objects.filter(school=school, grade=next_grade, name__iexact=student.stream.name).first()
                 if not target_stream:
                     target_stream = StreamDefinition.objects.filter(school=school, grade=next_grade).first()
-                
+
                 if target_stream:
                     student.previous_grade = prev_grade
                     student.previous_stream = prev_stream
+                    student.previous_is_alumni = student.is_alumni
                     student.grade = next_grade
                     student.stream = target_stream
                     student.save()
@@ -777,6 +778,7 @@ def promote_students_view(request):
                     # Next grade exists but has no streams defined - treat as graduation
                     student.previous_grade = prev_grade
                     student.previous_stream = prev_stream
+                    student.previous_is_alumni = student.is_alumni
                     student.is_alumni = True
                     student.graduation_year = current_year
                     student.grade = None
@@ -787,13 +789,13 @@ def promote_students_view(request):
                 # Graduating student -> ALUMNI
                 student.previous_grade = prev_grade
                 student.previous_stream = prev_stream
+                student.previous_is_alumni = student.is_alumni
                 student.is_alumni = True
                 student.graduation_year = current_year
                 student.grade = None
                 student.stream = None
                 student.save()
-                graduated_count += 1
-        
+                graduated_count += 1        
         msg = f"Successfully promoted {promotion_count} students."
         if graduated_count > 0:
             msg += f" {graduated_count} students graduated to Alumni registry."
@@ -822,18 +824,18 @@ def revert_promotions_view(request):
             # Move back
             student.grade = student.previous_grade
             student.stream = student.previous_stream
-            
+
             # Reset life-cycle
-            student.is_alumni = False
+            student.is_alumni = student.previous_is_alumni
             student.graduation_year = None
-            
+
             # IMPORTANT: Clear the history so we don't revert again to the same thing
             student.previous_grade = None
             student.previous_stream = None
-            
+            student.previous_is_alumni = False
+
             student.save()
-            revert_count += 1
-            
+            revert_count += 1            
         if revert_count > 0:
             messages.success(request, f"Reverted promotion for {revert_count} students. Wamerudi madarasa yao ya zamani.")
         else:
@@ -889,13 +891,13 @@ def support_page(request):
         })
 
     if request.method == 'POST':
-        name = request.POST.get('name')
-        email = request.POST.get('email')
+        name = request.user.get_full_name() or request.user.username
+        email = request.user.email
         subject = request.POST.get('subject')
         message = request.POST.get('message')
         screenshot = request.FILES.get('screenshot')
         
-        if not name or not email or not subject or not message:
+        if not subject or not message:
             messages.error(request, "Please fill in all required fields.")
             return render(request, 'portal/public/support.html', {
                 'name': name,
@@ -1104,6 +1106,19 @@ class CustomLogoutView(LogoutView):
 
 def password_reset_request(request):
     if request.method == "POST":
+        # Rate Limiting
+        from .middleware import RateLimitMiddleware
+        ip = RateLimitMiddleware(None).get_client_ip(request)
+        cache_key = f"reset_limit_{ip}"
+        reset_count = cache.get(cache_key, 0)
+        
+        if reset_count >= 5: # Limit to 5 attempts per window
+            messages.error(request, "Too many reset attempts. Please try again in an hour.")
+            return redirect('portal:password_reset')
+            
+        # Increment BEFORE sending to prevent bypass via engineering failures
+        cache.set(cache_key, reset_count + 1, 3600)
+
         form = PasswordResetRequestForm(request.POST)
         if form.is_valid():
             school_code = form.cleaned_data['school_code']
@@ -1459,8 +1474,20 @@ def dashboard_view(request):
         else:
             messages.error(request, "Access Denied: Your account is not linked to any school.")
             return redirect('portal:login')
-    
+
+    # Automatic Pro Expiry Check (Safety Wrapped)
+    try:
+        if school.is_paid and school.pro_expiry_date:
+            if school.pro_expiry_date < timezone.now().date():
+                school.is_paid = False
+                school.save(update_fields=['is_paid'])
+                messages.warning(request, "Your Pro subscription has expired. Please upgrade to continue enjoying premium features.")
+    except Exception as e:
+        # Silence errors to prevent dashboard crash
+        pass
+
     # If setup not finished, handle appropriately
+
     if not user.has_completed_setup:
         # If this is a Google/social user who has a school, they're done — mark complete and proceed
         from allauth.socialaccount.models import SocialAccount
@@ -1548,10 +1575,12 @@ def bulk_upload_students(request):
             stream_ids = request.POST.getlist('stream_id')
             
             created_count = 0
+            failed_rows = []
             for i in range(len(first_names)):
                 if not first_names[i] or not last_names[i] or not admission_numbers[i] or not stream_ids[i]:
+                    failed_rows.append(f"Row {i+1}: Missing required fields.")
                     continue
-                
+
                 try:
                     stream = StreamDefinition.objects.get(id=stream_ids[i], school=school)
                     Student.objects.create(
@@ -1564,12 +1593,19 @@ def bulk_upload_students(request):
                         school=school
                     )
                     created_count += 1
-                except Exception:
-                    pass
-            
-            messages.success(request, f"Successfully uploaded {created_count} students.")
-            return redirect('portal:student_list')
-            
+                except Exception as e:
+                    failed_rows.append(f"Row {i+1} ({admission_numbers[i]}): {str(e)}")
+
+            if created_count > 0:
+                messages.success(request, f"Successfully uploaded {created_count} students.")
+
+            if failed_rows:
+                for error in failed_rows[:10]: # Limit to 10 messages to avoid flooding
+                    messages.error(request, error)
+                if len(failed_rows) > 10:
+                    messages.error(request, f"...and {len(failed_rows) - 10} more errors.")
+
+            return redirect('portal:student_list')            
         excel_file = request.FILES.get('file')
         if not excel_file:
             messages.error(request, "No file uploaded.")
@@ -1652,6 +1688,10 @@ def add_teacher(request):
         if not f_name or not l_name:
             messages.error(request, "First name and Last name are required.")
             return redirect('portal:add_teacher')
+        
+        if len(f_name.split()) > 1 or len(l_name.split()) > 1:
+            messages.error(request, "Only a single name is allowed in each box (no spaces).")
+            return redirect('portal:add_teacher')
 
         # 1. Create the base User
 
@@ -1708,8 +1748,13 @@ def edit_teacher(request, pk):
     if request.method == 'POST':
         teacher.first_name = request.POST.get('first_name', '').strip()
         teacher.last_name = request.POST.get('last_name', '').strip()
-        
+
+        if len(teacher.first_name.split()) > 1 or len(teacher.last_name.split()) > 1:
+            messages.error(request, "Only a single name is allowed in each box (no spaces).")
+            return redirect('portal:edit_teacher', pk=pk)
+
         user.first_name = teacher.first_name
+
         user.last_name = teacher.last_name
         user.role = request.POST.get('role', User.Role.TEACHER)
         
@@ -1756,33 +1801,41 @@ def add_student(request):
         grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
     else:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if teacher and teacher.is_class_teacher and teacher.assigned_stream:
+        if teacher and teacher.is_class_teacher and teacher.assigned_grade_id and teacher.assigned_stream_id:
             # Only show their own grade/stream
-            grades = GradeDefinition.objects.filter(id=teacher.assigned_grade.id).prefetch_related('streams')
+            grades = GradeDefinition.objects.filter(id=teacher.assigned_grade_id).prefetch_related('streams')
         else:
-            messages.error(request, "Access Denied: You are not authorized to enroll students.")
+            messages.error(request, "Access Denied: You are not authorized to enroll students or your class assignment is missing.")
             return redirect('portal:dashboard')
 
     if request.method == 'POST':
+        f_name = request.POST.get('first_name', '').strip()
+        l_name = request.POST.get('last_name', '').strip()
+
+        if len(f_name.split()) > 1 or len(l_name.split()) > 1:
+            messages.error(request, "Only a single name is allowed in each box (no spaces).")
+            return redirect('portal:add_student')
+
         stream_id = request.POST.get('stream')
         selected_stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
-        
+
         # Security check for teacher POST
         if request.user.role != User.Role.ADMIN:
-            if selected_stream != teacher.assigned_stream:
+            if selected_stream.id != teacher.assigned_stream_id:
                 messages.error(request, "Access Denied: You can only enroll students in your own class.")
                 return redirect('portal:add_student')
 
         Student.objects.create(
-            first_name=request.POST.get('first_name'),
-            last_name=request.POST.get('last_name'),
+            first_name=f_name,
+            last_name=l_name,
             admission_number=request.POST.get('admission_number'),
             assessment_number=request.POST.get('assessment_number'),
             grade=selected_stream.grade,
             stream=selected_stream,
             school=school
         )
-        messages.success(request, f"Student {request.POST.get('first_name')} enrolled successfully.")
+        messages.success(request, f"Student {f_name} enrolled successfully.")
+
         return redirect('portal:student_list')
 
     return render(request, 'portal/students/add_student_form.html', {'grades': grades})
@@ -1837,7 +1890,7 @@ def edit_student(request, pk):
     # Permission Check
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id):
             messages.error(request, "Access Denied: You can only edit students in your own class.")
             return redirect('portal:student_list')
 
@@ -1846,7 +1899,12 @@ def edit_student(request, pk):
         grades = GradeDefinition.objects.filter(school=request.user.school).prefetch_related('streams')
     else:
         # Teachers can only see their own grade to prevent moving students out of their class
-        grades = GradeDefinition.objects.filter(id=request.user.teacher_profile.assigned_grade.id).prefetch_related('streams')
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if teacher and teacher.assigned_grade_id:
+            grades = GradeDefinition.objects.filter(id=teacher.assigned_grade_id).prefetch_related('streams')
+        else:
+            messages.error(request, "Access Denied: Your class assignment is missing.")
+            return redirect('portal:student_list')
     
     if request.method == 'POST':
         student.first_name = request.POST.get('first_name')
@@ -1859,7 +1917,7 @@ def edit_student(request, pk):
             stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
             
             # Security check for teacher: can't move student out of their class
-            if request.user.role != User.Role.ADMIN and stream != student.stream:
+            if request.user.role != User.Role.ADMIN and stream.id != teacher.assigned_stream_id:
                 messages.error(request, "Access Denied: You cannot move students to other classes.")
                 return redirect('portal:edit_student', pk=pk)
 
@@ -1885,7 +1943,7 @@ def delete_student(request, pk):
     # Permission Check
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student.stream):
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id):
             messages.error(request, "Access Denied: You can only delete students in your own class.")
             return redirect('portal:student_list')
         
@@ -2004,11 +2062,14 @@ def structure_view(request):
 def initialize_standard_structure(request):
     """
     RESTRICTED: Only administrators can initialize or sync standard school grades.
+    Supports both traditional POST and AJAX/JSON requests for React.
     """
     if request.user.role != User.Role.ADMIN:
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json':
+            return JsonResponse({'error': 'Access Denied'}, status=403)
         messages.error(request, "Access Denied: Only administrators can modify school structure.")
         return redirect('portal:dashboard')
-        
+
     standard_grades_data = [
         ("PP1", "KINDERGARTEN"), ("PP2", "KINDERGARTEN"),
         ("Grade 1", "LOWER_PRIMARY"), ("Grade 2", "LOWER_PRIMARY"), ("Grade 3", "LOWER_PRIMARY"),
@@ -2017,7 +2078,7 @@ def initialize_standard_structure(request):
         ("Grade 10", "SS_CBC"), ("Grade 11", "SS_CBC"), ("Grade 12", "SS_CBC"),
         ("Form 3", "SS_844"), ("Form 4", "SS_844")
     ]
-    
+
     # Ensure categories exist
     category_names = {
         "KINDERGARTEN": "Kindergarten / Pre-Primary",
@@ -2031,38 +2092,52 @@ def initialize_standard_structure(request):
         GradeCategory.objects.get_or_create(code=code, defaults={'name': full_name})
 
     if request.method == 'POST':
-        selected_names = request.POST.getlist('selected_grades')
         school = request.user.school
-        
+
+        if request.content_type == 'application/json':
+            import json
+            data = json.loads(request.body)
+            selected_names = data.get('selected_grades', [])
+        else:
+            selected_names = request.POST.getlist('selected_grades')
+
         # 1. Create/Ensure selected ones exist
         for index, (name, cat_code) in enumerate(standard_grades_data):
             if name in selected_names:
                 cat = GradeCategory.objects.get(code=cat_code)
                 GradeDefinition.objects.update_or_create(
-                    name=name, 
+                    name=name,
                     school=school,
                     defaults={'sequence': index, 'category': cat}
                 )
-        
+
         # 2. Remove ones that were deselected (Sync)
         standard_names = [d[0] for d in standard_grades_data]
         GradeDefinition.objects.filter(
-            school=school, 
+            school=school,
             name__in=standard_names
         ).exclude(name__in=selected_names).delete()
-        
+
+        if request.content_type == 'application/json':
+            return JsonResponse({'success': True, 'message': 'School structure updated successfully.'})
+
         messages.success(request, "School structure updated successfully.")
         return redirect('portal:structure')
 
     # For GET: show which ones already exist
     existing_grades = GradeDefinition.objects.filter(school=request.user.school).values_list('name', flat=True)
     standard_names = [d[0] for d in standard_grades_data]
-    
+
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.GET.get('format') == 'json':
+        return JsonResponse({
+            'standard_grades': standard_names,
+            'existing_grades': list(existing_grades)
+        })
+
     return render(request, 'portal/init_structure.html', {
         'standard_grades': standard_names,
         'existing_grades': existing_grades
     })
-
 @login_required
 def subject_setup(request):
     school = request.user.school
@@ -2172,8 +2247,11 @@ def subject_setup(request):
 
     # Get subjects already offered grouped by category
     offered_subjects = {}
+    offered_names = {}
     for cat in active_categories:
-        offered_subjects[cat.id] = Subject.objects.filter(school=school, grade_categories=cat)
+        subs = Subject.objects.filter(school=school, grade_categories=cat)
+        offered_subjects[cat.id] = subs
+        offered_names[cat.id] = list(subs.values_list('name', flat=True))
 
     persisted_categories = request.GET.getlist('c')
 
@@ -2181,6 +2259,7 @@ def subject_setup(request):
         'active_categories': active_categories,
         'predefined': PREDEFINED_SUBJECTS,
         'offered_subjects': offered_subjects,
+        'offered_names': offered_names,
         'all_categories': GradeCategory.objects.all(),
         'persisted_categories': persisted_categories
     })
@@ -2356,19 +2435,22 @@ def get_students_for_marks(request):
     school = request.user.school
     students = Student.objects.filter(stream_id=stream_id, school=school)
 
+    # Pre-fetch marks for all students in this stream/assessment/subject
+    marks = Mark.objects.filter(
+        student__in=students,
+        assessment_id=assessment_id,
+        subject_id=subject_id
+    ).values('student_id', 'score')
+    
+    marks_map = {m['student_id']: m['score'] for m in marks}
+
     data = []
     for student in students:
-        mark = Mark.objects.filter(
-            student=student,
-            assessment_id=assessment_id,
-            subject_id=subject_id
-        ).first()
-
         data.append({
             'id': student.id,
             'name': f"{student.first_name} {student.last_name}",
             'adm': student.admission_number,
-            'score': mark.score if mark else ""
+            'score': marks_map.get(student.id, "")
         })
 
     return JsonResponse({'students': data})
@@ -2384,52 +2466,63 @@ def marks_completion_view(request):
     
     completion_data = []
     if assessment_id:
-        active_grades = grades
+        active_grades = grades.prefetch_related('streams')
         if grade_id:
-            active_grades = grades.filter(id=grade_id)
+            active_grades = active_grades.filter(id=grade_id)
             
+        # Bulk fetch student counts per stream
+        from django.db.models import Count
+        student_counts = Student.objects.filter(school=school, is_alumni=False).values('stream_id').annotate(count=Count('id'))
+        stream_student_map = {item['stream_id']: item['count'] for item in student_counts}
+
+        # Bulk fetch subject assignments
+        all_assignments = SubjectAssignment.objects.filter(school=school).select_related('subject', 'teacher', 'stream')
+        
+        # Bulk fetch marks counts per stream/subject/assessment
+        mark_counts = Mark.objects.filter(
+            school=school, 
+            assessment_id=assessment_id
+        ).values('student__stream_id', 'subject_id').annotate(count=Count('id'))
+        
+        # marks_map[(stream_id, subject_id)] = count
+        marks_map = {(m['student__stream_id'], m['subject_id']): m['count'] for m in mark_counts}
+
         for grade in active_grades:
-            streams = StreamDefinition.objects.filter(grade=grade, school=school)
-            # ONLY get subjects assigned to at least one stream in this grade
-            assigned_subject_ids = SubjectAssignment.objects.filter(
-                stream__grade=grade, 
-                school=school
-            ).values_list('subject_id', flat=True).distinct()
-            subjects = Subject.objects.filter(id__in=assigned_subject_ids)
+            streams = grade.streams.all()
+            
+            # Map subjects for this grade
+            grade_assignments = [a for a in all_assignments if a.stream.grade_id == grade.id]
+            subjects_in_grade = {} # subject_id -> {'obj': subject, 'teacher': name}
+            for a in grade_assignments:
+                if a.subject_id not in subjects_in_grade:
+                    subjects_in_grade[a.subject_id] = {
+                        'obj': a.subject,
+                        'teacher': f"{a.teacher.first_name} {a.teacher.last_name}" if a.teacher else "Unassigned"
+                    }
+
+            grade_student_count = sum(stream_student_map.get(s.id, 0) for s in streams)
 
             grade_info = {
                 'grade_name': grade.name,
-                'student_count': Student.objects.filter(grade=grade, school=school).count(),
-                'streams': [{'id': s.id, 'name': s.name, 'count': Student.objects.filter(stream=s).count()} for s in streams],
+                'student_count': grade_student_count,
+                'streams': [{'id': s.id, 'name': s.name, 'count': stream_student_map.get(s.id, 0)} for s in streams],
                 'subjects': []
             }
 
-            for subject in subjects:
-                # Find assignment
+            for sub_id, info in subjects_in_grade.items():
                 subject_completion = {}
                 for stream in streams:
-                    student_count = Student.objects.filter(stream=stream).count()
-                    marks_count = Mark.objects.filter(
-                        student__stream=stream,
-                        subject=subject,
-                        assessment_id=assessment_id,
-                        school=school
-                    ).count()
-
-                    percent = (marks_count / student_count * 100) if student_count > 0 else 0
+                    s_count = stream_student_map.get(stream.id, 0)
+                    m_count = marks_map.get((stream.id, sub_id), 0)
+                    percent = (m_count / s_count * 100) if s_count > 0 else 0
                     subject_completion[stream.id] = {
-                        'entered': marks_count,
+                        'entered': m_count,
                         'percent': percent
                     }
 
-                # Get teacher for this subject/grade
-                # Note: assignment is per stream, we'll just pick one
-                assignment = SubjectAssignment.objects.filter(subject=subject, stream__grade=grade, school=school).first()
-                teacher_name = f"{assignment.teacher.first_name} {assignment.teacher.last_name}" if assignment and assignment.teacher else "Unassigned"
-
                 grade_info['subjects'].append({
-                    'name': subject.name,
-                    'teacher': teacher_name,
+                    'name': info['obj'].name,
+                    'teacher': info['teacher'],
                     'completion': subject_completion
                 })            
             completion_data.append(grade_info)
@@ -2460,14 +2553,7 @@ def marks_entry(request):
         'Form 1': 'JSS', 'Form 2': 'JSS', # Some schools use Form 1/2 for JSS
     }
     
-    for grade in grades:
-        if not grade.category:
-            cat_code = standard_map.get(grade.name)
-            if cat_code:
-                cat, _ = GradeCategory.objects.get_or_create(code=cat_code)
-                grade.category = cat
-                grade.save()
-
+    # Fetch assessments and subjects
     assessments = Assessment.objects.filter(school=school)
     subjects = Subject.objects.filter(school=school).prefetch_related('grade_categories')
 
@@ -2491,6 +2577,18 @@ def marks_entry(request):
         subject = get_object_or_404(Subject, id=subject_id, school=school)
         assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
         
+        # Term Restriction: Only allow saving to the active academic term
+        active_term = AcademicTerm.objects.filter(school=school, is_active=True).first()
+        if active_term:
+            term_map = {"Term 1": "TERM_1", "Term 2": "TERM_2", "Term 3": "TERM_3"}
+            target_term = term_map.get(active_term.name)
+            if assessment.academic_year != active_term.year or assessment.term != target_term:
+                error_msg = f"Access Denied: You can only record marks for the active term ({active_term.name} {active_term.year})."
+                if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                    return JsonResponse({'status': 'error', 'message': error_msg})
+                messages.error(request, error_msg)
+                return redirect('portal:marks_entry')
+
         # Security Check for POST
         if request.user.role == User.Role.TEACHER:
             if student_ids:
@@ -2535,13 +2633,15 @@ def marks_entry(request):
     # Mapping for frontend filtering
     grade_cat_map = {str(g.id): g.category.code if g.category else "" for g in grades}
     subject_cat_map = {str(s.id): [c.code for c in s.grade_categories.all()] for s in subjects}
+    students_exist = Student.objects.filter(school=school).exists()
 
     return render(request, 'portal/marks_entry.html', {
         'grades': grades,
         'assessments': assessments,
         'subjects': subjects,
         'grade_cat_map': grade_cat_map,
-        'subject_cat_map': subject_cat_map
+        'subject_cat_map': subject_cat_map,
+        'students_exist': students_exist
     })
 
 @login_required
@@ -3189,6 +3289,33 @@ def download_report_pdf(request):
     SLATE_100 = colors.HexColor('#f1f5f9')
     SLATE_50 = colors.HexColor('#f8fafc')
 
+    # PRE-FETCH: Get ALL marks for ALL selected students and assessments in one go
+    all_marks = Mark.objects.filter(
+        student__in=students,
+        assessment_id__in=weights.keys()
+    ).values('student_id', 'subject_id', 'assessment_id', 'score')
+
+    # Structure marks for O(1) lookup: marks_lookup[student_id][subject_id][assessment_id] = score
+    marks_lookup = {}
+    for m in all_marks:
+        sid = m['student_id']
+        sub_id = m['subject_id']
+        aid = m['assessment_id']
+        if sid not in marks_lookup: marks_lookup[sid] = {}
+        if sub_id not in marks_lookup[sid]: marks_lookup[sid][sub_id] = {}
+        marks_lookup[sid][sub_id][aid] = m['score']
+
+    # PRE-FETCH: Get ALL subject assignments for the streams of these students
+    stream_ids = students.values_list('stream_id', flat=True).distinct()
+    all_assignments = SubjectAssignment.objects.filter(
+        stream_id__in=stream_ids
+    ).select_related('subject', 'teacher')
+
+    assignments_lookup = {}
+    for sa in all_assignments:
+        if sa.stream_id not in assignments_lookup: assignments_lookup[sa.stream_id] = []
+        assignments_lookup[sa.stream_id].append(sa)
+
     for student in students:
         # Drawing Header
         y = height - 0.5 * inch
@@ -3250,11 +3377,13 @@ def download_report_pdf(request):
 
         # Marks Rows
         # ONLY show subjects assigned to this stream/grade
-        assigned_subjects = SubjectAssignment.objects.filter(stream=student.stream).select_related('subject', 'teacher')
+        assigned_subjects = assignments_lookup.get(student.stream_id, [])
         c.setFont("Helvetica", 9)
         total_score_acc = 0
         subject_count = 0
         row_idx = 0
+
+        student_marks = marks_lookup.get(student.id, {})
 
         for assignment in assigned_subjects:
             sub = assignment.subject
@@ -3267,9 +3396,9 @@ def download_report_pdf(request):
             weighted_score = 0
             has_marks = False
             for aid, weight in weights.items():
-                mark = Mark.objects.filter(student=student, subject=sub, assessment_id=aid).first()
-                if mark:
-                    weighted_score += (mark.score * (weight / total_weight))
+                mark_score = student_marks.get(sub.id, {}).get(aid)
+                if mark_score is not None:
+                    weighted_score += (float(mark_score) * (weight / total_weight))
                     has_marks = True
 
             teacher = f"{assignment.teacher.last_name[0]}. {assignment.teacher.first_name}" if assignment.teacher else "-"
@@ -3784,3 +3913,57 @@ class PortalSitemap(Sitemap):
 
     def location(self, item):
         return reverse(item)
+@login_required
+def upgrade_page(request):
+    if request.user.role != User.Role.ADMIN:
+        return HttpResponseForbidden("Only admins can access this page.")
+    
+    # Get last request for pre-filling
+    last_request = UpgradeRequest.objects.filter(user=request.user).first()
+    
+    if request.method == 'POST':
+        import json
+        from django.core.mail import send_mail
+        from django.conf import settings
+        
+        try:
+            data = json.loads(request.body)
+            full_name = data.get('full_name')
+            personal_email = data.get('personal_email')
+            personal_phone = data.get('personal_phone')
+            
+            # Save to DB
+            UpgradeRequest.objects.create(
+                school=request.user.school,
+                user=request.user,
+                full_name=full_name,
+                personal_email=personal_email,
+                personal_phone=personal_phone,
+            )
+            
+            # Send Email
+            subject = f"Upgrade Request: {full_name} ({request.user.school.name} - {request.user.school.code})"
+            message = (
+                f"New upgrade request received:\n\n"
+                f"Full Name: {full_name}\n"
+                f"School: {request.user.school.name} ({request.user.school.code})\n"
+                f"Email: {personal_email}\n"
+                f"Phone: {personal_phone}\n"
+            )
+            send_mail(
+                subject,
+                message,
+                settings.DEFAULT_FROM_EMAIL,
+                ['support@mwalimuease.com'],
+                fail_silently=True,
+            )
+            
+            return JsonResponse({'status': 'success', 'message': 'Request sent! We will contact you shortly.'})
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+
+    context = {
+        'last_request': last_request,
+        'school': request.user.school,
+    }
+    return render(request, 'portal/upgrade.html', context)

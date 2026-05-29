@@ -131,4 +131,5 @@ urlpatterns = [
     path('finance/student/<int:student_id>/', views.student_finance_detail, name='student_finance_detail'),
     path('finance/student/<int:student_id>/assign/', views.assign_fee_individual, name='assign_fee_individual'),
     path('finance/payment/record/', views.record_payment, name='record_payment'),
+    path('upgrade/', views.upgrade_page, name='upgrade'),
 ]

@@ -2,7 +2,7 @@
 
 {% block extra_css %}
 <style>
-    /* Force light look to match new "Beautiful Cards" style */
+    /* Force light look */
     body {
         background: #f8fafc !important;
         color: #0f172a !important;
@@ -23,111 +23,205 @@
         box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
     }
 
-    /* Ensure no invisible text */
     label, h1, h2, h3, p, span {
         color: #0f172a !important;
     }
-    .text-indigo-600 { color: #4f46e5 !important; }
-    .text-slate-500 { color: #64748b !important; }
-    .text-slate-400 { color: #94a3b8 !important; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="relative min-h-screen w-full flex flex-col items-center justify-center p-4 md:p-6 hero-gradient" 
-     x-data="{ 
-        standardGrades: [
-            {% for grade in standard_grades %}'{{ grade }}'{% if not forloop.last %},{% endif %}{% endfor %}
-        ],
-        existingGrades: [
-            {% for grade in existing_grades %}'{{ grade }}'{% if not forloop.last %},{% endif %}{% endfor %}
-        ],
-        selected: [],
+<div class="relative min-h-screen w-full flex flex-col items-center justify-center p-4 md:p-6 hero-gradient">
+    <div id="school-structure-root" class="w-full max-w-5xl">
+        <!-- React will mount here -->
+        <div class="flex items-center justify-center p-12">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+        </div>
+    </div>
+</div>
 
-        init() {
-            this.selected = [...this.existingGrades];
-        },
+<!-- React Dependencies via CDN -->
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
-        toggle(grade) {
-            if (this.selected.includes(grade)) {
-                this.selected = this.selected.filter(item => item !== grade);
-            } else {
-                this.selected.push(grade);
+<script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const SchoolStructureApp = () => {
+        const [standardGrades, setStandardGrades] = useState([]);
+        const [existingGrades, setExistingGrades] = useState([]);
+        const [selected, setSelected] = useState([]);
+        const [loading, setLoading] = useState(true);
+        const [saving, setSaving] = useState(false);
+        const [message, setMessage] = useState(null);
+
+        useEffect(() => {
+            fetchData();
+        }, []);
+
+        const fetchData = async () => {
+            try {
+                const response = await fetch('?format=json', {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const data = await response.json();
+                setStandardGrades(data.standard_grades);
+                setExistingGrades(data.existing_grades);
+                setSelected(data.existing_grades);
+                setLoading(false);
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                setLoading(false);
             }
-        },
+        };
 
-        selectAll() {
-            this.selected = [...this.standardGrades];
-        },
+        const toggle = (grade) => {
+            setSelected(prev => 
+                prev.includes(grade) 
+                    ? prev.filter(g => g !== grade) 
+                    : [...prev, grade]
+            );
+        };
 
-        deselectAll() {
-            this.selected = [];
+        const selectAll = () => setSelected([...standardGrades]);
+        const deselectAll = () => setSelected([]);
+
+        const handleSave = async () => {
+            const removedGrades = existingGrades.filter(g => !selected.includes(g));
+            if (removedGrades.length > 0) {
+                const confirmed = window.confirm(
+                    `You are about to remove ${removedGrades.length} active grades: ${removedGrades.join(', ')}.\n\nThis will PERMANENTLY delete all students and data associated with these grades. Continue?`
+                );
+                if (!confirmed) return;
+            }
+
+            setSaving(true);
+            setMessage(null);
+
+            try {
+                const response = await fetch('', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify({ selected_grades: selected })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    setExistingGrades([...selected]);
+                    setMessage({ type: 'success', text: data.message });
+                    setTimeout(() => window.location.href = "{% url 'portal:structure' %}", 1500);
+                } else {
+                    setMessage({ type: 'error', text: data.error || 'Failed to save changes.' });
+                }
+            } catch (error) {
+                setMessage({ type: 'error', text: 'A network error occurred.' });
+            } finally {
+                setSaving(false);
+            }
+        };
+
+        if (loading) {
+            return (
+                <div class="flex items-center justify-center p-12">
+                    <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+                </div>
+            );
         }
-     }">
 
-    <div class="relative z-10 w-full max-w-5xl structure-card p-8 md:p-12 animate-fade-up">
-        <div class="mb-10 text-center">
-            <div class="inline-flex items-center justify-center w-20 h-20 bg-indigo-50 rounded-3xl mb-6 border border-indigo-100 shadow-sm">
-                <span class="text-4xl">📐</span>
-            </div>
-            <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Define Your Grades</h1>
-            <p class="text-slate-500 text-sm mt-3 max-w-md mx-auto leading-relaxed">Select the grades active in your school. <br> <span class="text-rose-500 font-bold">Important:</span> Removing a grade deletes all its students and data permanently.</p>
-        </div>
-
-        <!-- Helper Actions -->
-        <div class="flex justify-end gap-6 mb-8 px-2">
-            <button @click="selectAll()" type="button" class="text-[10px] font-black text-indigo-600 uppercase tracking-widest hover:text-indigo-700 transition-all">Select All</button>
-            <button @click="deselectAll()" type="button" class="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-rose-600 transition-all">Clear All</button>
-        </div>
-
-        <form method="POST" class="space-y-10" @submit="if(selected.length < existingGrades.length) return confirm('You have deselected some active grades. This will PERMANENTLY delete their data. Continue?')">
-            {% csrf_token %}
-
-            <template x-for="grade in selected" :key="grade">
-                <input type="hidden" name="selected_grades" :value="grade">
-            </template>
-
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                <template x-for="grade in standardGrades" :key="grade">
-                    <div @click="toggle(grade)" 
-                         class="h-24 flex flex-col items-center justify-center rounded-2xl border-2 transition-all cursor-pointer select-none relative overflow-hidden"
-                         :class="{
-                            'bg-emerald-500 border-emerald-400 text-white shadow-lg shadow-emerald-100': selected.includes(grade) && existingGrades.includes(grade),
-                            'bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-100': selected.includes(grade) && !existingGrades.includes(grade),
-                            'bg-rose-50 border-rose-200 text-rose-600': !selected.includes(grade) && existingGrades.includes(grade),
-                            'bg-slate-50 border-slate-100 text-slate-400': !selected.includes(grade) && !existingGrades.includes(grade)
-                         }">
-
-                        <span class="font-black text-lg tracking-tight" x-text="grade"></span>
-
-                        <span class="text-[8px] font-black uppercase tracking-widest mt-1">
-                            <span x-show="selected.includes(grade) && existingGrades.includes(grade)" class="text-white">Active</span>
-                            <span x-show="selected.includes(grade) && !existingGrades.includes(grade)" class="text-white">Adding</span>
-                            <span x-show="!selected.includes(grade) && existingGrades.includes(grade)" class="text-rose-600">Removing</span>
-                            <span x-show="!selected.includes(grade) && !existingGrades.includes(grade)" class="text-slate-400">Off</span>
-                        </span>
+        return (
+            <div className="relative z-10 w-full structure-card p-8 md:p-12 animate-fade-up">
+                <div className="mb-10 text-center">
+                    <div className="inline-flex items-center justify-center w-20 h-20 bg-indigo-50 rounded-3xl mb-6 border border-indigo-100 shadow-sm">
+                        <span className="text-4xl">📐</span>
                     </div>
-                </template>
-            </div>
-
-            <div class="flex flex-col md:flex-row items-center justify-between gap-6 pt-10 border-t border-slate-100">
-                <div class="text-center md:text-left">
-                    <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mb-1">Active Grades</p>
-                    <p class="text-slate-900 text-sm font-medium">
-                        <span class="text-indigo-600 font-black text-xl" x-text="selected.length"></span> grades will be enabled.
+                    <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Define Your Grades</h1>
+                    <p className="text-slate-500 text-sm mt-3 max-w-md mx-auto leading-relaxed">
+                        Select the grades active in your school. <br />
+                        <span className="text-rose-500 font-bold">Important:</span> Removing a grade deletes all its students and data permanently.
                     </p>
                 </div>
 
-                <div class="flex gap-4 w-full md:w-auto">
-                    <a href="{% url 'portal:structure' %}" class="flex-1 md:flex-none px-10 py-5 text-slate-400 hover:text-slate-600 font-black text-[10px] uppercase tracking-widest transition-colors text-center">
-                        Discard
-                    </a>
-                    <button type="submit" class="flex-1 md:flex-none px-12 py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-100 active:scale-95">
-                        Confirm Changes
-                    </button>
+                {message && (
+                    <div className={`mb-8 p-4 rounded-2xl text-sm font-bold text-center ${message.type === 'success' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-rose-50 text-rose-600 border border-rose-100'}`}>
+                        {message.text}
+                    </div>
+                )}
+
+                <div className="flex justify-end gap-6 mb-8 px-2">
+                    <button onClick={selectAll} className="text-[10px] font-black text-indigo-600 uppercase tracking-widest hover:text-indigo-700 transition-all">Select All</button>
+                    <button onClick={deselectAll} className="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-rose-600 transition-all">Clear All</button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                    {standardGrades.map(grade => {
+                        const isSelected = selected.includes(grade);
+                        const isExisting = existingGrades.includes(grade);
+                        
+                        let cardClass = "bg-slate-50 border-slate-100 text-slate-400";
+                        let statusText = "Off";
+                        let statusClass = "text-slate-400";
+
+                        if (isSelected && isExisting) {
+                            cardClass = "bg-emerald-500 border-emerald-400 text-white shadow-lg shadow-emerald-100";
+                            statusText = "Active";
+                            statusClass = "text-white";
+                        } else if (isSelected && !isExisting) {
+                            cardClass = "bg-indigo-600 border-indigo-500 text-white shadow-lg shadow-indigo-100";
+                            statusText = "Adding";
+                            statusClass = "text-white";
+                        } else if (!isSelected && isExisting) {
+                            cardClass = "bg-rose-50 border-rose-200 text-rose-600";
+                            statusText = "Removing";
+                            statusClass = "text-rose-600";
+                        }
+
+                        return (
+                            <div 
+                                key={grade}
+                                onClick={() => toggle(grade)}
+                                className={`h-24 flex flex-col items-center justify-center rounded-2xl border-2 transition-all cursor-pointer select-none relative overflow-hidden ${cardClass}`}
+                            >
+                                <span className="font-black text-lg tracking-tight">{grade}</span>
+                                <span className={`text-[8px] font-black uppercase tracking-widest mt-1 ${statusClass}`}>
+                                    {statusText}
+                                </span>
+                            </div>
+                        );
+                    })}
+                </div>
+
+                <div className="flex flex-col md:flex-row items-center justify-between gap-6 pt-10 border-t border-slate-100">
+                    <div className="text-center md:text-left">
+                        <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest mb-1">Active Grades</p>
+                        <p className="text-slate-900 text-sm font-medium">
+                            <span className="text-indigo-600 font-black text-xl mr-1">{selected.length}</span> grades will be enabled.
+                        </p>
+                    </div>
+
+                    <div className="flex gap-4 w-full md:w-auto">
+                        <a href="{% url 'portal:structure' %}" className="flex-1 md:flex-none px-10 py-5 text-slate-400 hover:text-slate-600 font-black text-[10px] uppercase tracking-widest transition-colors text-center">
+                            Discard
+                        </a>
+                        <button 
+                            onClick={handleSave}
+                            disabled={saving}
+                            className={`flex-1 md:flex-none px-12 py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-100 active:scale-95 flex items-center justify-center ${saving ? 'opacity-70 cursor-not-allowed' : ''}`}
+                        >
+                            {saving ? (
+                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                            ) : null}
+                            {saving ? 'Saving...' : 'Confirm Changes'}
+                        </button>
+                    </div>
                 </div>
             </div>
-        </form>
-    </div>
-</div>
+        );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('school-structure-root'));
+    root.render(<SchoolStructureApp />);
+</script>
 {% endblock %}

@@ -104,10 +104,12 @@
                     <input type="hidden" name="category_id" value="{{ cat.id }}">
                     
                     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mb-8">
-                        {% with cat_code=cat.code %}
+                        {% with cat_code=cat.code offered_cat_names=offered_names|dict_get:cat.id %}
                         {% for sub in predefined|dict_get:cat_code %}
                         <label class="flex items-center gap-4 bg-slate-50 px-5 py-4 rounded-2xl border border-slate-100 cursor-pointer hover:border-indigo-500/30 transition-all group">
-                            <input type="checkbox" name="subjects" value="{{ sub }}" class="w-5 h-5 rounded-lg border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                            <input type="checkbox" name="subjects" value="{{ sub }}" 
+                                   {% if sub in offered_cat_names %}checked{% endif %}
+                                   class="w-5 h-5 rounded-lg border-slate-300 text-indigo-600 focus:ring-indigo-500">
                             <span class="text-sm text-slate-700 font-bold group-hover:text-indigo-600 transition-colors">{{ sub }}</span>
                         </label>
                         {% endfor %}
