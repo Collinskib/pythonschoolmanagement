@@ -1,0 +1,149 @@
+{% extends 'portal/base.html' %}
+{% block title %}Teacher Swap{% endblock %}
+{% block content %}
+<div id="swap-root"></div>
+
+<!-- React via CDN + Babel for quick embed (not for production bundling) -->
+<script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/babel-standalone@6.26.0/babel.min.js"></script>
+
+<style>
+  .swap-container { max-width: 1000px; margin: 20px auto; padding: 20px; border: 1px solid #eee; border-radius: 6px; }
+  .filters { display:flex; gap:8px; margin-bottom:12px }
+  .requests { display:flex; flex-direction:column; gap:8px }
+  .request-card { padding:10px; border:1px solid #ddd; border-radius:4px; }
+  .chat { border-left:1px solid #eee; padding-left:12px }
+</style>
+
+{% verbatim %}
+<script type="text/babel">
+const e = React.createElement;
+
+function App(){
+  const [token, setToken] = React.useState(localStorage.getItem('swap_token')|| '');
+  const [requests, setRequests] = React.useState([]);
+  const [county, setCounty] = React.useState('Nairobi');
+  const [subCounty, setSubCounty] = React.useState('Westlands');
+  const [selectedPeer, setSelectedPeer] = React.useState(null);
+  const [messages, setMessages] = React.useState([]);
+  const [msgText, setMsgText] = React.useState('');
+
+  React.useEffect(()=>{ fetchRequests(); }, [county, subCounty]);
+
+  async function fetchRequests(){
+    const q = new URLSearchParams({ current_county: county, current_sub_county: subCounty });
+    const res = await fetch('/api/swap/requests/?' + q.toString());
+    const js = await res.json();
+    setRequests(js.results || []);
+  }
+
+  async function doLogin(ev){
+    ev.preventDefault();
+    const form = ev.target;
+    const email = form.email.value; const password = form.password.value;
+    const res = await fetch('/api/swap/login/', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email,password})});
+    const js = await res.json();
+    if(js.token){ localStorage.setItem('swap_token', js.token); setToken(js.token); alert('Logged in'); }
+    else alert(js.detail || 'Login failed');
+  }
+
+  async function openChat(peer){
+    setSelectedPeer(peer);
+    setMessages([]);
+    await loadMessages(peer.swapper_id);
+    // start polling
+    if(window.swapPoll) clearInterval(window.swapPoll);
+    window.swapPoll = setInterval(()=> loadMessages(peer.swapper_id), 3000);
+  }
+
+  async function loadMessages(peer_id){
+    if(!token) return;
+    const res = await fetch('/api/swap/messages/?peer_id=' + peer_id, {headers:{'Authorization':'Bearer '+token}});
+    const js = await res.json();
+    setMessages(js.messages || []);
+  }
+
+  async function sendMessage(ev){
+    ev.preventDefault();
+    if(!token || !selectedPeer) { alert('Login and select a peer'); return; }
+    const res = await fetch('/api/swap/messages/', {method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body: JSON.stringify({recipient_id: selectedPeer.swapper_id, message_text: msgText})});
+    const js = await res.json();
+    if(js.status === 'sent'){ setMsgText(''); loadMessages(selectedPeer.swapper_id); }
+    else alert(js.detail || 'Send failed');
+  }
+
+  return (
+    <div className="swap-container">
+      <h1>Teacher Swap</h1>
+      <div style={{display:'flex', gap:20}}>
+        <div style={{flex:2}}>
+          <div className="filters">
+            <select value={county} onChange={(e)=>setCounty(e.target.value)}>
+              <option>Nairobi</option>
+              <option>Kiambu</option>
+              <option>Mombasa</option>
+            </select>
+            <select value={subCounty} onChange={(e)=>setSubCounty(e.target.value)}>
+              <option>Westlands</option>
+              <option>Kasarani</option>
+              <option>Mvita</option>
+            </select>
+            <button onClick={fetchRequests}>Filter</button>
+          </div>
+
+          <div className="requests">
+            {requests.map(r => (
+              <div key={r.id} className="request-card">
+                <strong>{r.full_name}</strong> — {r.current_school_name || r.current_county + ' / ' + r.current_sub_county}<br/>
+                Subjects: {r.subject_combinations || '—'}<br/>
+                Prefers: {r.preferred_county} / {r.preferred_sub_county}<br/>
+                <button onClick={()=>openChat(r)}>Message</button>
+              </div>
+            ))}
+          </div>
+
+        </div>
+        <div style={{flex:1}} className="chat">
+          {!token && (
+            <div>
+              <h3>Login to message</h3>
+              <form onSubmit={doLogin}>
+                <input name="email" placeholder="email" defaultValue="test@example.com"/><br/>
+                <input name="password" placeholder="password" type="password" defaultValue="secret"/><br/>
+                <button type="submit">Login</button>
+              </form>
+            </div>
+          )}
+
+          {token && !selectedPeer && (
+            <div><em>Select a request to start chat.</em></div>
+          )}
+
+          {token && selectedPeer && (
+            <div>
+              <h4>Chat with {selectedPeer.full_name}</h4>
+              <div style={{height:300, overflow:'auto', border:'1px solid #eee', padding:8}}>
+                {messages.map(m=> (
+                  <div key={m.id} style={{padding:4, margin:4, background: m.sender_id === selectedPeer.swapper_id ? '#f5f5f5' : '#dff0d8'}}>
+                    <small>{m.timestamp}</small>
+                    <div>{m.message_text}</div>
+                  </div>
+                ))}
+              </div>
+              <form onSubmit={sendMessage} style={{marginTop:8}}>
+                <input value={msgText} onChange={(e)=>setMsgText(e.target.value)} style={{width:'100%'}} placeholder="Type message" />
+                <button type="submit">Send</button>
+              </form>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.render(<App/>, document.getElementById('swap-root'));
+</script>
+{% endverbatim %}
+{% endblock %}
