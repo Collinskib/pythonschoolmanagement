@@ -3954,7 +3954,7 @@ def upgrade_page(request):
                 subject,
                 message,
                 settings.DEFAULT_FROM_EMAIL,
-                ['support@mwalimuease.com'],
+                ['collinskibowen@gmail.com'],
                 fail_silently=True,
             )
             
@@ -3967,3 +3967,57 @@ def upgrade_page(request):
         'school': request.user.school,
     }
     return render(request, 'portal/upgrade.html', context)
+
+@login_required
+def academic_term_settings(request):
+    """
+    RESTRICTED: Only administrators can manage academic terms.
+    Allows creating terms and setting the active term for the school.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can manage academic terms.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    terms = AcademicTerm.objects.filter(school=school).order_by('-year', 'name')
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        
+        if action == 'create':
+            name = request.POST.get('name')
+            year = request.POST.get('year', timezone.now().year)
+            start_date = request.POST.get('start_date')
+            end_date = request.POST.get('end_date')
+            is_active = request.POST.get('is_active') == 'on'
+
+            AcademicTerm.objects.create(
+                school=school,
+                name=name,
+                year=year,
+                start_date=start_date if start_date else None,
+                end_date=end_date if end_date else None,
+                is_active=is_active
+            )
+            messages.success(request, f"Academic term '{name} {year}' created.")
+            
+        elif action == 'set_active':
+            term_id = request.POST.get('term_id')
+            term = get_object_or_404(AcademicTerm, id=term_id, school=school)
+            term.is_active = True
+            term.save() # save() method handles deactivating others
+            messages.success(request, f"'{term.name} {term.year}' is now the active term.")
+
+        elif action == 'delete':
+            term_id = request.POST.get('term_id')
+            term = get_object_or_404(AcademicTerm, id=term_id, school=school)
+            term_name = f"{term.name} {term.year}"
+            term.delete()
+            messages.success(request, f"Term '{term_name}' deleted.")
+
+        return redirect('portal:academic_term_settings')
+
+    return render(request, 'portal/academic_term_settings.html', {
+        'terms': terms,
+        'current_year': timezone.now().year
+    })

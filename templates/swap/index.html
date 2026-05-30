@@ -1,0 +1,558 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Teacher Swap - Kenya{% endblock %}
+
+{% block content %}
+<div id="swap-app"></div>
+
+<!-- React via CDN -->
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+{% verbatim %}
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+const App = () => {
+    const [user, setUser] = useState(JSON.parse(localStorage.getItem('swapper_user') || 'null'));
+    const [token, setToken] = useState(localStorage.getItem('swap_token') || '');
+    const [view, setView] = useState('landing'); // landing, dashboard, chat
+    const [requests, setRequests] = useState([]);
+    const [locations, setLocations] = useState({});
+    const [loading, setLoading] = useState(false);
+    
+    // Filters
+    const [filterRegion, setFilterRegion] = useState('');
+    const [filterCounty, setFilterCounty] = useState('');
+    const [filterSubCounty, setFilterSubCounty] = useState('');
+    
+    // Modals
+    const [showLogin, setShowLogin] = useState(false);
+    const [showRegister, setShowRegister] = useState(false);
+    
+    // Chat
+    const [selectedPeer, setSelectedPeer] = useState(null);
+    const [messages, setMessages] = useState([]);
+    const [newMessage, setNewMessage] = useState('');
+    const [conversations, setConversations] = useState([]);
+
+    useEffect(() => {
+        fetchLocations();
+        fetchRequests();
+    }, [filterRegion, filterCounty, filterSubCounty]);
+
+    useEffect(() => {
+        if (token) {
+            fetchConversations();
+        }
+    }, [token]);
+
+    const fetchLocations = async () => {
+        const res = await fetch('/swap/api/locations/');
+        const data = await res.json();
+        setLocations(data);
+    };
+
+    const fetchRequests = async () => {
+        setLoading(true);
+        const params = new URLSearchParams();
+        if (filterRegion) params.append('region', filterRegion);
+        if (filterCounty) params.append('county', filterCounty);
+        if (filterSubCounty) params.append('sub_county', filterSubCounty);
+        
+        const headers = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+        
+        const res = await fetch(`/swap/api/requests/?${params.toString()}`, { headers });
+        const data = await res.json();
+        setRequests(data.results);
+        setLoading(false);
+    };
+
+    const fetchConversations = async () => {
+        const res = await fetch('/swap/api/messages/', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        setConversations(data.conversations || []);
+    };
+
+    const fetchMessages = async (peerId) => {
+        const res = await fetch(`/swap/api/messages/?peer_id=${peerId}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        setMessages(data.messages || []);
+    };
+
+    const handleLogin = async (e) => {
+        e.preventDefault();
+        const email = e.target.email.value;
+        const password = e.target.password.value;
+        const res = await fetch('/swap/api/login/', {
+            method: 'POST',
+            body: JSON.stringify({ email, password }),
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const data = await res.json();
+        if (data.token) {
+            localStorage.setItem('swap_token', data.token);
+            localStorage.setItem('swapper_user', JSON.stringify(data.swapper));
+            setToken(data.token);
+            setUser(data.swapper);
+            setShowLogin(false);
+            fetchRequests();
+        } else {
+            alert(data.detail || 'Login failed');
+        }
+    };
+
+    const handleRegister = async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.target);
+        const data = Object.fromEntries(formData.entries());
+        
+        const res = await fetch('/swap/api/register/', {
+            method: 'POST',
+            body: JSON.stringify(data),
+            headers: { 'Content-Type': 'application/json' }
+        });
+        const resData = await res.json();
+        if (resData.token) {
+            localStorage.setItem('swap_token', resData.token);
+            localStorage.setItem('swapper_user', JSON.stringify(resData.swapper));
+            setToken(resData.token);
+            setUser(resData.swapper);
+            setShowRegister(false);
+            fetchRequests();
+        } else {
+            alert(resData.detail || 'Registration failed');
+        }
+    };
+
+    const sendMessage = async (e) => {
+        e.preventDefault();
+        if (!newMessage.trim()) return;
+        const peerId = selectedPeer.swapper_id || selectedPeer.id;
+        const res = await fetch('/swap/api/messages/', {
+            method: 'POST',
+            body: JSON.stringify({ recipient_id: peerId, body: newMessage }),
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            }
+        });
+        if (res.ok) {
+            setNewMessage('');
+            fetchMessages(peerId);
+        }
+    };
+
+    const logout = () => {
+        localStorage.removeItem('swap_token');
+        localStorage.removeItem('swapper_user');
+        setToken('');
+        setUser(null);
+        setView('landing');
+        fetchRequests();
+    };
+
+    const openChat = (peer) => {
+        if (!token) {
+            setShowLogin(true);
+            return;
+        }
+        setSelectedPeer(peer);
+        setView('chat');
+        fetchMessages(peer.swapper_id || peer.id);
+    };
+
+    // Components
+    const Navbar = () => (
+        <nav className="bg-white shadow-sm py-4 px-6 flex justify-between items-center sticky top-0 z-10">
+            <div className="flex items-center gap-2 cursor-pointer" onClick={() => setView('landing')}>
+                <div className="w-10 h-10 bg-sky-500 rounded-lg flex items-center justify-center text-white font-bold text-xl">S</div>
+                <h1 className="text-xl font-bold text-slate-800">MwalimuSwap</h1>
+            </div>
+            <div className="flex items-center gap-4">
+                {user ? (
+                    <>
+                        <button onClick={() => setView('landing')} className="text-slate-600 hover:text-sky-500 font-medium">Browse</button>
+                        <button onClick={() => setView('chat')} className="text-slate-600 hover:text-sky-500 font-medium">Messages</button>
+                        <div className="flex items-center gap-2 bg-slate-100 px-3 py-1 rounded-full">
+                            <span className="text-sm font-medium text-slate-700">{user.full_name}</span>
+                            <button onClick={logout} className="text-xs text-red-500 hover:text-red-700">Logout</button>
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <button onClick={() => setShowLogin(true)} className="text-slate-600 hover:text-sky-500 font-medium">Login</button>
+                        <button onClick={() => setShowRegister(true)} className="bg-sky-500 text-white px-4 py-2 rounded-lg font-medium hover:bg-sky-600 transition-colors">Join Swap</button>
+                    </>
+                )}
+            </div>
+        </nav>
+    );
+
+    const FilterSidebar = () => (
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 h-fit sticky top-24">
+            <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                <svg className="w-5 h-5 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                Filters
+            </h3>
+            
+            <div className="space-y-4">
+                <div>
+                    <label className="block text-sm font-medium text-slate-600 mb-1">Region</label>
+                    <select 
+                        className="w-full border-slate-200 rounded-lg focus:ring-sky-500 focus:border-sky-500"
+                        value={filterRegion}
+                        onChange={(e) => { setFilterRegion(e.target.value); setFilterCounty(''); setFilterSubCounty(''); }}
+                    >
+                        <option value="">All Regions</option>
+                        {Object.keys(locations).map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                </div>
+
+                <div>
+                    <label className="block text-sm font-medium text-slate-600 mb-1">County</label>
+                    <select 
+                        className="w-full border-slate-200 rounded-lg focus:ring-sky-500 focus:border-sky-500"
+                        value={filterCounty}
+                        onChange={(e) => { setFilterCounty(e.target.value); setFilterSubCounty(''); }}
+                        disabled={!filterRegion}
+                    >
+                        <option value="">All Counties</option>
+                        {filterRegion && locations[filterRegion] && Object.keys(locations[filterRegion]).map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                </div>
+
+                <div>
+                    <label className="block text-sm font-medium text-slate-600 mb-1">Sub-County</label>
+                    <select 
+                        className="w-full border-slate-200 rounded-lg focus:ring-sky-500 focus:border-sky-500"
+                        value={filterSubCounty}
+                        onChange={(e) => setFilterSubCounty(e.target.value)}
+                        disabled={!filterCounty}
+                    >
+                        <option value="">All Sub-Counties</option>
+                        {filterCounty && locations[filterRegion][filterCounty] && locations[filterRegion][filterCounty].map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                </div>
+
+                <button 
+                    onClick={() => { setFilterRegion(''); setFilterCounty(''); setFilterSubCounty(''); }}
+                    className="w-full text-slate-500 text-sm hover:text-sky-500 mt-2"
+                >
+                    Clear All Filters
+                </button>
+            </div>
+        </div>
+    );
+
+    const RequestCard = ({ req }) => (
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow group">
+            <div className="flex justify-between items-start mb-4">
+                <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 bg-sky-100 rounded-full flex items-center justify-center text-sky-600 font-bold text-lg">
+                        {req.full_name[0]}
+                    </div>
+                    <div>
+                        <h4 className="font-bold text-slate-800">{req.full_name}</h4>
+                        <p className="text-xs text-slate-400">Posted {new Date(req.created_at).toLocaleDateString()}</p>
+                    </div>
+                </div>
+                <div className="bg-sky-50 text-sky-600 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+                    {req.subjects || 'General'}
+                </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 mb-6">
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
+                    <p className="text-[10px] text-slate-400 font-bold uppercase mb-1">Current Location</p>
+                    <p className="text-sm font-semibold text-slate-700">{req.current_county}</p>
+                    <p className="text-xs text-slate-500">{req.current_sub_county}</p>
+                </div>
+                <div className="flex items-center justify-center">
+                    <svg className="w-5 h-5 text-sky-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                </div>
+                <div className="bg-emerald-50 p-3 rounded-lg border border-emerald-100">
+                    <p className="text-[10px] text-emerald-400 font-bold uppercase mb-1">Prefers</p>
+                    <p className="text-sm font-semibold text-emerald-700">{req.preferred_county}</p>
+                    <p className="text-xs text-emerald-500">{req.preferred_sub_county}</p>
+                </div>
+            </div>
+
+            <button 
+                onClick={() => openChat(req)}
+                className="w-full bg-slate-800 text-white py-2 rounded-lg font-medium hover:bg-slate-900 transition-colors flex items-center justify-center gap-2"
+            >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                {token ? 'Message Teacher' : 'Login to Message'}
+            </button>
+        </div>
+    );
+
+    const LandingView = () => (
+        <div className="max-w-7xl mx-auto px-6 py-8">
+            <div className="mb-10 text-center">
+                <h2 className="text-4xl font-extrabold text-slate-900 mb-3">Find Your Teaching Swap</h2>
+                <p className="text-slate-500 text-lg max-w-2xl mx-auto">Connect with teachers across Kenya looking to swap schools. It's free, secure, and easy.</p>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                <FilterSidebar />
+                <div className="lg:col-span-3">
+                    {loading ? (
+                        <div className="flex justify-center py-20">
+                            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-sky-500"></div>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {requests.length > 0 ? (
+                                requests.map(req => <RequestCard key={req.id} req={req} />)
+                            ) : (
+                                <div className="col-span-2 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-20 text-center">
+                                    <p className="text-slate-400 text-lg">No swap requests found for these filters.</p>
+                                    <button onClick={() => { setFilterRegion(''); setFilterCounty(''); setFilterSubCounty(''); }} className="mt-4 text-sky-500 font-bold">Show all requests</button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+
+    const ChatView = () => {
+        const [activePeer, setActivePeer] = useState(selectedPeer);
+        
+        useEffect(() => {
+            if (activePeer) {
+                fetchMessages(activePeer.id);
+                const interval = setInterval(() => fetchMessages(activePeer.id), 5000);
+                return () => clearInterval(interval);
+            }
+        }, [activePeer]);
+
+        return (
+            <div className="max-w-7xl mx-auto px-6 py-8 h-[calc(100vh-100px)]">
+                <div className="bg-white rounded-2xl shadow-xl border border-slate-100 h-full flex overflow-hidden">
+                    {/* Conversations Sidebar */}
+                    <div className="w-80 border-r border-slate-100 flex flex-col">
+                        <div className="p-4 border-b border-slate-100">
+                            <h3 className="font-bold text-slate-800">Messages</h3>
+                        </div>
+                        <div className="flex-1 overflow-y-auto">
+                            {conversations.map(conv => (
+                                <div 
+                                    key={conv.id} 
+                                    onClick={() => setActivePeer(conv)}
+                                    className={`p-4 cursor-pointer hover:bg-slate-50 border-b border-slate-50 transition-colors ${activePeer?.id === conv.id ? 'bg-sky-50 border-sky-100' : ''}`}
+                                >
+                                    <p className="font-bold text-slate-700">{conv.full_name}</p>
+                                    <p className="text-xs text-slate-400">Click to view chat</p>
+                                </div>
+                            ))}
+                            {conversations.length === 0 && (
+                                <p className="p-8 text-center text-slate-400 text-sm italic">No messages yet. Start browsing to find a partner!</p>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Chat Area */}
+                    <div className="flex-1 flex flex-col bg-slate-50/30">
+                        {activePeer ? (
+                            <>
+                                <div className="p-4 bg-white border-b border-slate-100 flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-10 h-10 bg-sky-100 rounded-full flex items-center justify-center text-sky-600 font-bold">
+                                            {activePeer.full_name[0]}
+                                        </div>
+                                        <h4 className="font-bold text-slate-800">{activePeer.full_name}</h4>
+                                    </div>
+                                    <button onClick={() => setView('landing')} className="text-slate-400 hover:text-slate-600">
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                    </button>
+                                </div>
+                                <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                                    {messages.map(m => (
+                                        <div key={m.id} className={`flex ${m.sender_id === user.id ? 'justify-end' : 'justify-start'}`}>
+                                            <div className={`max-w-[70%] p-3 rounded-2xl shadow-sm ${m.sender_id === user.id ? 'bg-sky-500 text-white rounded-tr-none' : 'bg-white text-slate-700 rounded-tl-none border border-slate-100'}`}>
+                                                <p>{m.body}</p>
+                                                <p className={`text-[10px] mt-1 ${m.sender_id === user.id ? 'text-sky-100' : 'text-slate-400'}`}>
+                                                    {new Date(m.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                <form onSubmit={sendMessage} className="p-4 bg-white border-t border-slate-100 flex gap-2">
+                                    <input 
+                                        type="text" 
+                                        value={newMessage}
+                                        onChange={(e) => setNewMessage(e.target.value)}
+                                        placeholder="Type your message..."
+                                        className="flex-1 border-slate-200 rounded-xl focus:ring-sky-500 focus:border-sky-500 py-3"
+                                    />
+                                    <button type="submit" className="bg-sky-500 text-white p-3 rounded-xl hover:bg-sky-600 transition-colors">
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                                    </button>
+                                </form>
+                            </>
+                        ) : (
+                            <div className="flex-1 flex flex-center items-center justify-center flex-col text-slate-400 p-10 text-center">
+                                <svg className="w-20 h-20 mb-4 opacity-20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                                <p className="text-xl">Select a conversation to start chatting</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
+    const LoginModal = () => (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" x-data x-init x-show="true" x-transition>
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 relative">
+                <button onClick={() => setShowLogin(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+                <h3 className="text-2xl font-bold text-slate-900 mb-6">Welcome Back</h3>
+                <form onSubmit={handleLogin} className="space-y-4">
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
+                        <input name="email" type="email" required className="w-full border-slate-200 rounded-lg py-3" placeholder="teacher@example.com" />
+                    </div>
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                        <input name="password" type="password" required className="w-full border-slate-200 rounded-lg py-3" placeholder="••••••••" />
+                    </div>
+                    <button type="submit" className="w-full bg-sky-500 text-white py-3 rounded-lg font-bold text-lg hover:bg-sky-600 transition-colors shadow-lg shadow-sky-200">
+                        Login
+                    </button>
+                </form>
+                <p className="mt-6 text-center text-slate-500">
+                    Don't have an account? <button onClick={() => { setShowLogin(false); setShowRegister(true); }} className="text-sky-500 font-bold hover:underline">Register Now</button>
+                </p>
+            </div>
+        </div>
+    );
+
+    const RegisterModal = () => {
+        const [regRegion, setRegRegion] = useState('');
+        const [regCounty, setRegCounty] = useState('');
+        
+        const [prefRegion, setPrefRegion] = useState('');
+        const [prefCounty, setPrefCounty] = useState('');
+
+        return (
+            <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
+                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-8 relative my-8">
+                    <button onClick={() => setShowRegister(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
+                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                    <h3 className="text-2xl font-bold text-slate-900 mb-2">Create Your Swap Profile</h3>
+                    <p className="text-slate-500 mb-6">Join thousands of teachers looking for a better location.</p>
+                    
+                    <form onSubmit={handleRegister} className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+                                <input name="full_name" required className="w-full border-slate-200 rounded-lg" placeholder="John Doe" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+                                <input name="email" type="email" required className="w-full border-slate-200 rounded-lg" placeholder="john@doe.com" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+                                <input name="password" type="password" required className="w-full border-slate-200 rounded-lg" placeholder="••••••••" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-700 mb-1">Subject Combination</label>
+                                <input name="subjects" required className="w-full border-slate-200 rounded-lg" placeholder="Math/Physics" />
+                            </div>
+                        </div>
+
+                        <div className="border-t border-slate-100 pt-6">
+                            <h4 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                                <span className="w-6 h-6 bg-sky-100 text-sky-600 rounded-full flex items-center justify-center text-xs">1</span>
+                                Where are you now?
+                            </h4>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <select name="current_region" required className="border-slate-200 rounded-lg" value={regRegion} onChange={(e) => setRegRegion(e.target.value)}>
+                                    <option value="">Select Region</option>
+                                    {Object.keys(locations).map(r => <option key={r} value={r}>{r}</option>)}
+                                </select>
+                                <select name="current_county" required className="border-slate-200 rounded-lg" value={regCounty} onChange={(e) => setRegCounty(e.target.value)} disabled={!regRegion}>
+                                    <option value="">Select County</option>
+                                    {regRegion && locations[regRegion] && Object.keys(locations[regRegion]).map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                                <select name="current_sub_county" required className="border-slate-200 rounded-lg" disabled={!regCounty}>
+                                    <option value="">Select Sub-County</option>
+                                    {regCounty && locations[regRegion][regCounty] && locations[regRegion][regCounty].map(s => <option key={s} value={s}>{s}</option>)}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="border-t border-slate-100 pt-6">
+                            <h4 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                                <span className="w-6 h-6 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center text-xs">2</span>
+                                Where do you want to go?
+                            </h4>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <select name="preferred_region" required className="border-slate-200 rounded-lg" value={prefRegion} onChange={(e) => setPrefRegion(e.target.value)}>
+                                    <option value="">Select Region</option>
+                                    {Object.keys(locations).map(r => <option key={r} value={r}>{r}</option>)}
+                                </select>
+                                <select name="preferred_county" required className="border-slate-200 rounded-lg" value={prefCounty} onChange={(e) => setPrefCounty(e.target.value)} disabled={!prefRegion}>
+                                    <option value="">Select County</option>
+                                    {prefRegion && locations[prefRegion] && Object.keys(locations[prefRegion]).map(c => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                                <select name="preferred_sub_county" required className="border-slate-200 rounded-lg" disabled={!prefCounty}>
+                                    <option value="">Select Sub-County</option>
+                                    {prefCounty && locations[prefRegion][prefCounty] && locations[prefRegion][prefCounty].map(s => <option key={s} value={s}>{s}</option>)}
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" className="w-full bg-emerald-500 text-white py-4 rounded-xl font-bold text-lg hover:bg-emerald-600 transition-colors shadow-lg shadow-emerald-200">
+                            Complete Registration
+                        </button>
+                    </form>
+                </div>
+            </div>
+        );
+    };
+
+    return (
+        <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+            <Navbar />
+            
+            <main>
+                {view === 'landing' && <LandingView />}
+                {view === 'chat' && <ChatView />}
+            </main>
+
+            {showLogin && <LoginModal />}
+            {showRegister && <RegisterModal />}
+
+            {/* Alpine.js for some extra polish if needed, but mostly React here */}
+            <div x-data="{ open: true }" x-show="open" className="fixed bottom-4 right-4 bg-white p-4 rounded-xl shadow-xl border border-sky-100 max-w-xs animate-bounce" style={{animationDuration: '3s'}}>
+                <div className="flex justify-between items-start mb-1">
+                    <p className="font-bold text-sky-600 text-sm">Pro Tip! 💡</p>
+                    <button @click="open = false" className="text-slate-300 hover:text-slate-500">&times;</button>
+                </div>
+                <p className="text-xs text-slate-500">Log in to see full names and message teachers directly for a swap.</p>
+            </div>
+        </div>
+    );
+};
+
+ReactDOM.render(<App />, document.getElementById('swap-app'));
+</script>
+{% endverbatim %}
+{% endblock %}

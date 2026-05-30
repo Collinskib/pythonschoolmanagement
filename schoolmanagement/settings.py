@@ -63,7 +63,7 @@ else:
     ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'http'  # ← Force plain HTTP locally
 
 INSTALLED_APPS = [
-	'whitenoise.runserver_nostatic',
+    'whitenoise.runserver_nostatic',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -80,6 +80,7 @@ INSTALLED_APPS = [
     'allauth.socialaccount.providers.google',  # ← Google provider
     
     'portal',
+    'swap',
 ]
 
 SITE_ID = 1
@@ -143,30 +144,28 @@ WSGI_APPLICATION = 'schoolmanagement.wsgi.application'
 
 
 
-# Tell Django to use standard SMTP transport
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-
-# Production cPanel Mail Server configuration
-EMAIL_HOST = 'mail.mwalimuease.com'
-EMAIL_PORT = 465
-EMAIL_USE_SSL = True
-
-# The credentials you created in cPanel
-EMAIL_HOST_USER = 'support@mwalimuease.com'
-EMAIL_HOST_PASSWORD = 'REMOVED_SMTP_PASSWORD'
-
-# The public name/email teachers see in their inbox
-DEFAULT_FROM_EMAIL = 'Mwalimu Ease Support <support@mwalimuease.com>'
+# Email Settings
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'mail.mwalimuease.com')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 465))
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'support@mwalimuease.com')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', 'REMOVED_SMTP_PASSWORD')
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'True') == 'True'
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'False') == 'True'
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Mwalimu Ease Support <support@mwalimuease.com>')
 
 # Optional: Link expiration time in seconds (e.g., 3 days = 259200 seconds)
 PASSWORD_RESET_TIMEOUT = 259200
 
+# Database Configuration
 DATABASES = {
     'default': env.db()
 }
-# Manually inject the SQL mode option
+
+# Manually inject SQL mode option & fallback timezone offset (+03:00 for Africa/Nairobi)
+# This forces the session timezone configuration without relying on global MySQL timezone tables.
 DATABASES['default']['OPTIONS'] = {
-    'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+    'init_command': "SET sql_mode='STRICT_TRANS_TABLES', time_zone='+03:00';",
 }
 
 AUTHENTICATION_BACKENDS = [
@@ -212,7 +211,8 @@ SOCIALACCOUNT_PROVIDERS = {
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'Africa/Nairobi'  # Updated to local Kenyan time!
 USE_I18N = True
-USE_TZ = True
+USE_TZ = False
+
 
 
 # Static files (CSS, JavaScript, Images)
@@ -236,6 +236,7 @@ WHITENOISE_MANIFEST_STRICT = False
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'portal.User'
 
@@ -243,13 +244,3 @@ AUTH_USER_MODEL = 'portal.User'
 LOGIN_URL = 'portal:login'
 LOGIN_REDIRECT_URL = 'portal:dashboard'
 LOGOUT_REDIRECT_URL = 'portal:login'
-
-# Email Settings
-EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
-EMAIL_HOST = os.environ.get('EMAIL_HOST', 'localhost')
-EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 1025))
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
-EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'False') == 'True'
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'support@mwalimuease.com')
-

@@ -6,8 +6,19 @@ from .models import (
     Mark, Subject, SchoolBranding, SubjectAssignment,
     Attendance, Book, BookCategory, Borrowing,
     FeeCategory, FeeStructure, StudentFee, Transaction,
-    BlogCategory, BlogPost
+    BlogCategory, BlogPost, AcademicTerm, UpgradeRequest
 )
+
+@admin.register(AcademicTerm)
+class AcademicTermAdmin(admin.ModelAdmin):
+    list_display = ('name', 'year', 'is_active', 'school')
+    list_filter = ('school', 'year', 'is_active')
+
+@admin.register(UpgradeRequest)
+class UpgradeRequestAdmin(admin.ModelAdmin):
+    list_display = ('full_name', 'personal_email', 'school', 'created_at')
+    list_filter = ('school', 'created_at')
+    search_fields = ('full_name', 'personal_email', 'school__name', 'school__code')
 
 @admin.register(BlogCategory)
 class BlogCategoryAdmin(admin.ModelAdmin):
@@ -19,6 +30,7 @@ class BlogPostAdmin(admin.ModelAdmin):
     list_display = ('title', 'category', 'status', 'is_breaking', 'created_at')
     list_editable = ['status', 'is_breaking']
     list_filter = ('status', 'is_breaking', 'category', 'created_at')
+    fields = ('title', 'slug', 'category', 'content', 'summary', 'featured_image', 'status', 'is_breaking')
     search_fields = ('title', 'content', 'summary')
     prepopulated_fields = {'slug': ('title',)}
     date_hierarchy = 'created_at'
