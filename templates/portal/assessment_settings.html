@@ -3,113 +3,44 @@
 
 {% block extra_css %}
 <style>
-    /* Hide default white background from base template */
-    .mesh-gradient {
-        display: none !important;
-    }
-
-    /* ===== ANIMATED BLUE MESH GRADIENT ===== */
-    @keyframes gradientShift {
-        0% { background-position: 0% 50%; }
-        50% { background-position: 100% 50%; }
-        100% { background-position: 0% 50%; }
-    }
-    .animated-bg {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: -2;
-        background: linear-gradient(125deg, 
-            #0b3b5e, 
-            #1b4f72, 
-            #2c6e9e, 
-            #1b4f72, 
-            #0b3b5e);
-        background-size: 400% 400%;
-        animation: gradientShift 15s ease infinite;
-    }
-    .grid-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        z-index: -1;
-        background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
-                          linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
-        background-size: 40px 40px;
-        pointer-events: none;
-    }
-    .orb {
-        position: fixed;
-        border-radius: 50%;
-        filter: blur(80px);
-        opacity: 0.2;
-        pointer-events: none;
-        animation: floatOrb 20s ease-in-out infinite;
-    }
-    .orb-1 { width: 400px; height: 400px; background: #38bdf8; top: -100px; left: -100px; }
-    .orb-2 { width: 500px; height: 500px; background: #0284c7; bottom: -150px; right: -100px; animation-delay: -5s; }
-    @keyframes floatOrb {
-        0%, 100% { transform: translate(0, 0) scale(1); }
-        50% { transform: translate(30px, -30px) scale(1.1); }
-    }
-
-    /* ===== LIGHT CARDS ===== */
+    /* ===== MODERN LIGHT CARDS ===== */
     .light-card {
-        background: rgba(255, 255, 255, 0.95);
-        border-radius: 1.5rem;
-        border: 1px solid rgba(0, 0, 0, 0.05);
-        box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.15);
-        transition: all 0.2s ease;
+        background: #ffffff;
+        border-radius: 2rem;
+        border: 1px solid rgba(15, 23, 42, 0.05);
+        box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.03);
+        transition: all 0.3s ease;
     }
     .light-card:hover {
-        box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.08);
         transform: translateY(-2px);
-    }
-    .light-card, .light-card * {
-        color: #1e293b;
     }
     .light-card input, .light-card select, .light-card textarea {
         background: #f8fafc !important;
-        border: 1px solid #e2e8f0 !important;
+        border: 2px solid #f1f5f9 !important;
         color: #1e293b !important;
     }
     .light-card input:focus, .light-card select:focus {
-        ring: 2px solid #6366f1;
-        border-color: #6366f1;
+        border-color: #6366f1 !important;
+        background: white !important;
     }
 
     /* table column widths */
     .assessments-table th, .assessments-table td {
         padding: 1.5rem 1rem;
     }
-    .assessments-table th:first-child, .assessments-table td:first-child {
-        padding-left: 2rem;
-    }
-    .assessments-table th:last-child, .assessments-table td:last-child {
-        padding-right: 2rem;
-    }
 
     @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(20px); }
+        from { opacity: 0; transform: translateY(15px); }
         to { opacity: 1; transform: translateY(0); }
     }
     .animate-fade-up {
-        animation: fadeInUp 0.5s ease-out forwards;
+        animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<!-- animated blue mesh background -->
-<div class="animated-bg"></div>
-<div class="grid-overlay"></div>
-<div class="orb orb-1"></div>
-<div class="orb orb-2"></div>
-
 <div class="flex lg:h-screen w-full lg:overflow-hidden">
     <!-- Sidebar -->
     {% include "portal/partials/sidebar.html" with active='assessments' %}
@@ -118,25 +49,16 @@
     <main class="relative z-10 flex-1 lg:overflow-y-auto p-6 md:p-10 lg:p-12 custom-scrollbar">
         
         <!-- Header -->
-        <div class="animate-fade-up mb-8">
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+        <div class="animate-fade-up mb-12">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-8">
                 <div>
-                    <h2 class="text-3xl font-black text-white drop-shadow-md tracking-tight">Assessment Configuration</h2>
-                    <p class="text-white/80 text-sm">Define and manage academic evaluation cycles</p>
+                    <h2 class="text-4xl font-black text-slate-900 tracking-tight">Assessment Setup</h2>
+                    <p class="text-slate-500 text-sm font-medium mt-1">Define and manage academic evaluation cycles</p>
                 </div>
                 <div class="flex items-center gap-4">
-                    <a href="{% url 'portal:academic_term_settings' %}" class="flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 border border-white/20 rounded-2xl text-white text-xs font-black uppercase tracking-widest transition-all">
+                    <a href="{% url 'portal:academic_term_settings' %}" class="flex items-center gap-3 px-6 py-3.5 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-black active:scale-95 shadow-lg">
                         <span>📅 Manage Terms</span>
                     </a>
-                    <div class="flex items-center gap-4 light-card p-2 pr-6 rounded-full shadow-md">
-                        <div class="h-12 w-12 rounded-full bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center text-white font-black shadow-md">
-                            A
-                        </div>
-                        <div>
-                            <p class="text-xs font-black text-slate-800 uppercase tracking-widest">Settings</p>
-                            <p class="text-[10px] text-indigo-600 font-bold uppercase tracking-tighter">{{ academic_display }}</p>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -158,18 +80,32 @@
                                 <input type="text" name="name" required placeholder="e.g. End Term 1 CAT" 
                                        class="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all">
                             </div>
-                            <div class="col-span-1">
-                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Academic Year</label>
-                                <input type="number" name="academic_year" value="{{ current_year }}" required
-                                       class="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-black">
-                            </div>
-                            <div class="col-span-1">
-                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Term</label>
-                                <select name="term" required class="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold">
-                                    <option value="TERM_1" {% if current_term == 'Term 1' %}selected{% endif %}>Term 1</option>
-                                    <option value="TERM_2" {% if current_term == 'Term 2' %}selected{% endif %}>Term 2</option>
-                                    <option value="TERM_3" {% if current_term == 'Term 3' %}selected{% endif %}>Term 3</option>
+                            
+                            <div class="col-span-2">
+                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Academic Term</label>
+                                <select name="academic_term" id="academic_term_select" onchange="toggleLegacyFields(this.value)" class="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold">
+                                    <option value="">-- Select Academic Term --</option>
+                                    {% for t in academic_terms %}
+                                    <option value="{{ t.id }}" {% if t.is_active %}selected{% endif %}>{{ t.name }} {{ t.year }} {% if t.is_active %}(Active){% endif %}</option>
+                                    {% endfor %}
+                                    <option value="manual">Enter Year/Term Manually</option>
                                 </select>
+                            </div>
+
+                            <div id="legacy-fields" class="col-span-2 grid grid-cols-2 gap-4 hidden">
+                                <div class="col-span-1">
+                                    <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Academic Year</label>
+                                    <input type="number" name="academic_year" value="{{ current_year }}"
+                                           class="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-black">
+                                </div>
+                                <div class="col-span-1">
+                                    <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Term</label>
+                                    <select name="term" class="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold">
+                                        <option value="TERM_1" {% if current_term == 'Term 1' %}selected{% endif %}>Term 1</option>
+                                        <option value="TERM_2" {% if current_term == 'Term 2' %}selected{% endif %}>Term 2</option>
+                                        <option value="TERM_3" {% if current_term == 'Term 3' %}selected{% endif %}>Term 3</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
 
@@ -234,8 +170,13 @@
                                     </td>
                                     <td class="py-5 text-center">
                                         <div class="flex flex-col items-center">
-                                            <span class="text-xs font-black text-slate-800">{{ assessment.academic_year }}</span>
-                                            <span class="text-[10px] text-indigo-600 font-bold uppercase tracking-widest">{{ assessment.get_term_display }}</span>
+                                            {% if assessment.academic_term %}
+                                                <span class="text-xs font-black text-slate-800">{{ assessment.academic_term.year }}</span>
+                                                <span class="text-[10px] text-indigo-600 font-bold uppercase tracking-widest">{{ assessment.academic_term.name }}</span>
+                                            {% else %}
+                                                <span class="text-xs font-black text-slate-800">{{ assessment.academic_year }}</span>
+                                                <span class="text-[10px] text-indigo-600 font-bold uppercase tracking-widest">{{ assessment.get_term_display }}</span>
+                                            {% endif %}
                                         </div>
                                     </td>
                                     <td class="py-5">
@@ -284,6 +225,15 @@
 </div>
 
 <script>
+    function toggleLegacyFields(val) {
+        const legacyDiv = document.getElementById('legacy-fields');
+        if (val === 'manual' || val === '') {
+            legacyDiv.classList.remove('hidden');
+        } else {
+            legacyDiv.classList.add('hidden');
+        }
+    }
+
     function toggleGrades(val) {
         const div = document.getElementById('grade-selection');
         if (val === 'SPECIFIC') {
@@ -296,6 +246,9 @@
     window.onload = () => {
         const checked = document.querySelector('input[name="type"]:checked');
         if (checked) toggleGrades(checked.value);
+        
+        const termSelect = document.getElementById('academic_term_select');
+        if (termSelect) toggleLegacyFields(termSelect.value);
     }
 </script>
 {% endblock %}

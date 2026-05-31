@@ -3,7 +3,7 @@ from django.http import HttpResponse
 from django.contrib.auth import views as auth_views
 from . import views
 from django.contrib.sitemaps.views import sitemap
-from .views import BlogSitemap, PortalSitemap, CategorySitemap
+from .views import BlogSitemap, PortalSitemap, CategorySitemap, SwapSitemap
 
 app_name = 'portal'
 
@@ -11,6 +11,7 @@ sitemaps = {
     'blog': BlogSitemap,
     'categories': CategorySitemap,
     'pages': PortalSitemap,
+    'swaps': SwapSitemap,
 }
 
 urlpatterns = [
