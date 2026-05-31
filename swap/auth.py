@@ -7,7 +7,7 @@ from django.http import JsonResponse
 from .models import SwapperUser
 
 JWT_ALGORITHM = getattr(settings, 'SWAP_JWT_ALGORITHM', 'HS256')
-JWT_EXP_SECONDS = getattr(settings, 'SWAP_JWT_EXP_SECONDS', 60 * 60 * 24)  # default 1 day
+JWT_EXP_SECONDS = getattr(settings, 'SWAP_JWT_EXP_SECONDS', 60 * 60 * 24 * 30)  # default 30 days
 
 
 def _ensure_str(token_or_bytes):

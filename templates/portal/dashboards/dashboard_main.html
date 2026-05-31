@@ -4,113 +4,61 @@
 <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/css/shepherd.css"/>
 <style>
-    /* Force light look to match new "Beautiful Cards" style */
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
-    }
-    .animated-bg, .grid-overlay, .orb {
-        display: none !important;
-    }
-
-    /* GLASSMORPHISM & GRADIENT CARDS */
+    /* MODERN CARDS - Inherit from base but adding specific dashboard flair */
     .app-card {
-        background: white !important;
-        border-radius: 1.5rem !important;
-        border: 1px solid #e2e8f0 !important;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
-        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        background: white;
+        border-radius: 2rem;
+        border: 1px solid rgba(15, 23, 42, 0.05);
+        box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.03);
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         position: relative;
         overflow: hidden;
     }
     
-    .app-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: -100%;
-        width: 100%;
-        height: 100%;
-        background: linear-gradient(
-            120deg,
-            transparent,
-            rgba(255, 255, 255, 0.3),
-            transparent
-        );
-        transition: all 0.6s;
-    }
-    
-    .app-card:hover::before {
-        left: 100%;
-    }
-
     .app-card:hover {
-        transform: translateY(-5px) !important;
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1) !important;
-        border-color: #6366f1 !important;
+        transform: translateY(-5px);
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
+        border-color: rgba(99, 102, 241, 0.2);
     }
 
-    /* VIBRANT STAT CARDS */
+    /* VIBRANT STAT CARDS - Keeping them colorful for better UX */
     .stat-card-emerald {
-        background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
-        border: none !important;
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        border: none;
     }
     .stat-card-emerald * { color: white !important; }
     .stat-card-emerald .bg-emerald-50 { background: rgba(255, 255, 255, 0.2) !important; border-color: rgba(255, 255, 255, 0.3) !important; }
 
     .stat-card-indigo {
-        background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%) !important;
-        border: none !important;
+        background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+        border: none;
     }
     .stat-card-indigo * { color: white !important; }
     .stat-card-indigo .bg-indigo-50 { background: rgba(255, 255, 255, 0.2) !important; border-color: rgba(255, 255, 255, 0.3) !important; }
 
     .stat-card-amber {
-        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
-        border: none !important;
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        border: none;
     }
     .stat-card-amber * { color: white !important; }
     .stat-card-amber .bg-amber-50 { background: rgba(255, 255, 255, 0.2) !important; border-color: rgba(255, 255, 255, 0.3) !important; }
 
     /* ACTION BUTTONS */
     .action-btn-futuristic {
-        background: white !important;
-        border: 1px solid #e2e8f0 !important;
-        transition: all 0.3s ease !important;
+        background: white;
+        border: 1px solid rgba(15, 23, 42, 0.05);
+        transition: all 0.3s ease;
     }
     .action-btn-futuristic:hover {
-        background: #f5f7ff !important;
-        border-color: #6366f1 !important;
-        transform: scale(1.05) !important;
+        background: #f8fafc;
+        border-color: #6366f1;
+        transform: scale(1.05);
     }
     .action-btn-futuristic i, .action-btn-futuristic div {
         transition: transform 0.3s ease;
     }
     .action-btn-futuristic:hover div {
         transform: scale(1.2) rotate(5deg);
-    }
-
-    /* Mobile nav adjustments */
-    nav.lg\:hidden { background: white !important; border-color: #e2e8f0 !important; }
-    nav.lg\:hidden span.text-white { color: #0f172a !important; }
-    nav.lg\:hidden button { background: #f1f5f9 !important; color: #64748b !important; }
-
-    /* Text contrast overrides */
-    h1, h2, h3, h4, p, span, label {
-        color: #0f172a !important;
-    }
-    .stat-card-emerald *, .stat-card-indigo *, .stat-card-amber * {
-        color: white !important;
-    }
-    .text-slate-400, .text-slate-500 { color: #64748b !important; }
-    .text-indigo-600 { color: #4f46e5 !important; }
-
-    @keyframes pulse-glow {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); }
-        50% { box-shadow: 0 0 20px 10px rgba(99, 102, 241, 0); }
-    }
-    .glow-pulse {
-        animation: pulse-glow 2s infinite;
     }
 
     .counter-number {
@@ -121,23 +69,21 @@
     /* Shepherd Customization */
     .shepherd-element {
         background: white;
-        border-radius: 1.5rem;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-        border: 1px solid #e2e8f0;
-        padding: 0.5rem;
+        border-radius: 2rem;
+        box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(15, 23, 42, 0.05);
+        padding: 1rem;
     }
-    .shepherd-header { background: transparent; }
-    .shepherd-text { color: #475569; font-size: 0.9rem; line-height: 1.6; }
+    .shepherd-text { color: #475569; font-weight: 500; }
     .shepherd-button {
-        background: #4f46e5;
-        border-radius: 0.75rem;
+        background: #0f172a;
+        border-radius: 1rem;
         font-weight: 800;
         text-transform: uppercase;
         font-size: 0.75rem;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.1em;
         padding: 0.75rem 1.5rem;
     }
-    .shepherd-button:hover { background: #4338ca; }
 </style>
 {% endblock %}
 

@@ -2377,17 +2377,30 @@ def assessment_settings(request):
     school = request.user.school
     assessments = Assessment.objects.filter(school=school).order_by('-created_at')
     grades = GradeDefinition.objects.filter(school=school)
+    academic_terms = AcademicTerm.objects.filter(school=school).order_by('-year', 'name')
 
     if request.method == 'POST':
         name = request.POST.get('name')
         eval_type = request.POST.get('type') # ALL or SPECIFIC
         selected_grades = request.POST.getlist('grades')
+
+        # New: Use AcademicTerm if provided, otherwise fallback to legacy fields
+        term_id = request.POST.get('academic_term')
+        academic_term = None
         year = request.POST.get('academic_year', timezone.now().year)
         term = request.POST.get('term', 'TERM_1')
+
+        if term_id:
+            academic_term = get_object_or_404(AcademicTerm, id=term_id, school=school)
+            year = academic_term.year
+            # Infer the term choice from name for legacy compatibility
+            term_map = {"Term 1": "TERM_1", "Term 2": "TERM_2", "Term 3": "TERM_3"}
+            term = term_map.get(academic_term.name, 'TERM_1')
 
         assessment = Assessment.objects.create(
             name=name,
             type=eval_type,
+            academic_term=academic_term,
             academic_year=year,
             term=term,
             school=school
@@ -2395,13 +2408,14 @@ def assessment_settings(request):
 
         if eval_type == Assessment.Type.SPECIFIC_CLASSES:
             assessment.applicable_grades.set(selected_grades)
-        
+
         messages.success(request, f"Assessment '{name}' has been configured.")
         return redirect('portal:assessment_settings')
 
     return render(request, 'portal/assessment_settings.html', {
         'assessments': assessments,
         'grades': grades,
+        'academic_terms': academic_terms,
         'types': Assessment.Type.choices
     })
 
@@ -2580,9 +2594,17 @@ def marks_entry(request):
         # Term Restriction: Only allow saving to the active academic term
         active_term = AcademicTerm.objects.filter(school=school, is_active=True).first()
         if active_term:
-            term_map = {"Term 1": "TERM_1", "Term 2": "TERM_2", "Term 3": "TERM_3"}
-            target_term = term_map.get(active_term.name)
-            if assessment.academic_year != active_term.year or assessment.term != target_term:
+            # Check if assessment matches active term
+            is_match = False
+            if assessment.academic_term:
+                is_match = (assessment.academic_term == active_term)
+            else:
+                # Legacy fallback
+                term_map = {"Term 1": "TERM_1", "Term 2": "TERM_2", "Term 3": "TERM_3"}
+                target_term = term_map.get(active_term.name)
+                is_match = (assessment.academic_year == active_term.year and assessment.term == target_term)
+            
+            if not is_match:
                 error_msg = f"Access Denied: You can only record marks for the active term ({active_term.name} {active_term.year})."
                 if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
                     return JsonResponse({'status': 'error', 'message': error_msg})
@@ -3090,7 +3112,19 @@ def generate_reports(request):
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school)
     streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    academic_terms = AcademicTerm.objects.filter(school=school).order_by('-year', '-is_active', 'name')
+    
+    selected_term_id = request.GET.get('term_id')
     assessments = Assessment.objects.filter(school=school)
+    
+    if selected_term_id:
+        assessments = assessments.filter(academic_term_id=selected_term_id)
+    elif academic_terms.filter(is_active=True).exists():
+        # Default to active term if no term selected
+        active_term = academic_terms.filter(is_active=True).first()
+        assessments = assessments.filter(Q(academic_term=active_term) | Q(academic_year=active_term.year))
+
+    assessments = assessments.order_by('-created_at')
 
     # Safely parse assessment IDs
     selected_aid_strings = request.GET.getlist('assessment_id')
@@ -3103,6 +3137,8 @@ def generate_reports(request):
         'grades': grades,
         'streams': streams,
         'assessments': assessments,
+        'academic_terms': academic_terms,
+        'selected_term_id': selected_term_id,
         'selected_grade': request.GET.get('grade_id'),
         'selected_assessments': valid_aids,
         'system': request.GET.get('system', 'CBC'),
@@ -3884,6 +3920,7 @@ class BlogPostDetailView(DetailView):
 # 14. Dynamic Sitemap
 # ----------------------------------------------------------------------
 from django.contrib.sitemaps import Sitemap
+from swap.models import SwapRequest
 
 class BlogSitemap(Sitemap):
     changefreq = "daily"
@@ -3909,10 +3946,23 @@ class PortalSitemap(Sitemap):
     changefreq = 'monthly'
 
     def items(self):
-        return ['portal:landing', 'portal:blog_home', 'portal:about', 'portal:support', 'portal:terms', 'portal:privacy', 'portal:login']
+        return ['portal:landing', 'portal:blog_home', 'portal:about', 'portal:support', 'portal:terms', 'portal:privacy', 'portal:login', 'swap:swap_index']
 
     def location(self, item):
         return reverse(item)
+
+class SwapSitemap(Sitemap):
+    changefreq = "hourly"
+    priority = 0.9
+
+    def items(self):
+        return SwapRequest.objects.all().order_by('-created_at')
+
+    def location(self, obj):
+        return f"/swap/?req={obj.id}"
+
+    def lastmod(self, obj):
+        return obj.created_at
 @login_required
 def upgrade_page(request):
     if request.user.role != User.Role.ADMIN:

@@ -6,36 +6,22 @@
 
 {% block extra_css %}
 <style>
-    /* Light Theme Overrides */
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
-    }
-    .animated-bg, .grid-overlay, .orb {
-        display: none !important;
-    }
-
-    .hero-gradient {
-        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent),
-                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
-    }
-
     .report-card {
         background: white;
-        border: 1px solid #e2e8f0;
+        border: 1px solid rgba(15, 23, 42, 0.05);
         border-radius: 2rem;
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+        box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.03);
     }
 
     .form-input {
-        background: #f1f5f9 !important;
-        border: 2px solid #e2e8f0 !important;
-        color: #0f172a !important;
-        font-weight: 700 !important;
+        background: #f8fafc;
+        border: 2px solid #f1f5f9;
+        color: #0f172a;
+        font-weight: 700;
     }
     .form-input:focus {
-        border-color: #6366f1 !important;
-        background: white !important;
+        border-color: #6366f1;
+        background: white;
     }
 
     .text-gradient {
@@ -47,32 +33,32 @@
     .assessment-item {
         background: #f8fafc;
         border: 2px solid #f1f5f9;
-        border-radius: 1.25rem;
+        border-radius: 1.5rem;
         transition: all 0.3s ease;
     }
     .assessment-item:hover {
-        border-color: #e2e8f0;
+        border-color: rgba(99, 102, 241, 0.2);
         background: white;
         transform: translateY(-2px);
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.03);
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen hero-gradient" x-data="{ mode: '{{ system|default:'CBC' }}', selectedStudent: '' }">
+<div class="flex min-h-screen" x-data="{ mode: '{{ system|default:'CBC' }}', selectedStudent: '' }">
     {% include 'portal/partials/sidebar.html' with active='reports' %}
 
     <main class="flex-1 p-4 md:p-10 lg:p-16 overflow-y-auto custom-scrollbar">
         <div class="max-w-5xl mx-auto">
             
             <!-- Header Section -->
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12 animate-slide-in">
                 <div>
-                    <nav class="flex items-center space-x-2 text-slate-400 mb-4 text-xs font-black uppercase tracking-widest">
+                    <nav class="flex items-center space-x-2 text-slate-400 mb-4 text-[10px] font-black uppercase tracking-[0.2em]">
                         <a href="{% url 'portal:reports_home' %}" class="hover:text-indigo-600 transition-colors">Reports Hub</a>
                         <span>/</span>
-                        <span class="text-slate-600">Generator</span>
+                        <span class="text-indigo-500">Generator</span>
                     </nav>
                     <h1 class="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">
                         Compile <span class="text-gradient">Student Reports</span>
@@ -82,7 +68,7 @@
                 
                 <div class="flex items-center gap-3">
                     <a href="{% url 'portal:preview_report_pdf' %}" target="_blank"
-                       class="px-6 py-3 bg-white text-slate-700 border border-slate-200 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all shadow-sm">
+                       class="px-6 py-3.5 bg-white text-slate-700 border border-slate-200 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:border-indigo-500 transition-all shadow-sm active:scale-95">
                         View Sample
                     </a>
                 </div>
@@ -92,8 +78,8 @@
             <div class="report-card p-8 md:p-12 mb-10">
                 <form method="GET" action="{% url 'portal:download_report_pdf' %}" class="space-y-12">
                     
-                    <!-- Top Row: Framework & Grade -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+                    <!-- Framework, Grade & Term -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-10">
                         <!-- Grading Framework -->
                         <div class="space-y-4">
                             <div class="flex items-center gap-2">
@@ -111,11 +97,11 @@
                             <div class="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
                                 <label class="flex-1 cursor-pointer">
                                     <input type="radio" name="system" value="CBC" @click="mode = 'CBC'" {% if system == 'CBC' or not system %}checked{% endif %} class="hidden peer">
-                                    <span class="block px-6 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">CBE Framework</span>
+                                    <span class="block px-4 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">CBE</span>
                                 </label>
                                 <label class="flex-1 cursor-pointer">
                                     <input type="radio" name="system" value="844" @click="mode = '844'" {% if system == '844' %}checked{% endif %} class="hidden peer">
-                                    <span class="block px-6 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">8-4-4 System</span>
+                                    <span class="block px-4 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">8-4-4</span>
                                 </label>
                             </div>
                         </div>
@@ -134,6 +120,24 @@
                                     {% endfor %}
                                 </select>
                                 <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Term Filter -->
+                        <div class="space-y-4">
+                            <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest ml-1">Academic Term</label>
+                            <div class="relative">
+                                <select name="term_id" onchange="this.form.submit()" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all border-indigo-100 bg-indigo-50/30">
+                                    <option value="">All Terms</option>
+                                    {% for term in academic_terms %}
+                                    <option value="{{ term.id }}" {% if selected_term_id == term.id|stringformat:"s" %}selected{% elif not selected_term_id and term.is_active %}selected{% endif %}>
+                                        {{ term.name }} {{ term.year }} {% if term.is_active %}(Active){% endif %}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-indigo-400">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </div>
                             </div>

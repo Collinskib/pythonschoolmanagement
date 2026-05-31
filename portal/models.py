@@ -235,6 +235,7 @@ class Assessment(SchoolOwnedModel):
         TERM_3 = "TERM_3", "Term 3"
 
     name = models.CharField(max_length=100) # e.g. "Term 1 CAT 1"
+    academic_term = models.ForeignKey(AcademicTerm, on_delete=models.CASCADE, null=True, blank=True, related_name='assessments')
     academic_year = models.IntegerField(default=2026)
     term = models.CharField(max_length=10, choices=Term.choices, default=Term.TERM_1)
     type = models.CharField(max_length=10, choices=Type.choices, default=Type.ALL_CLASSES)
@@ -537,67 +538,4 @@ class UpgradeRequest(SchoolOwnedModel):
 # ----------------------------------------------------------------------
 # 15. Teacher Swap - Isolated Public Models
 # ----------------------------------------------------------------------
-from django.contrib.auth.hashers import make_password, check_password
-
-class SwapperUser(models.Model):
-    """Isolated public user for Teacher Swap. No FK to school/admin models."""
-    full_name = models.CharField(max_length=255)
-    email = models.EmailField(unique=True, db_index=True)
-    phone_number = models.CharField(max_length=20, unique=True)
-    password_hash = models.CharField(max_length=128)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    def set_password(self, raw_password: str) -> None:
-        self.password_hash = make_password(raw_password)
-
-    def check_password(self, raw_password: str) -> bool:
-        return check_password(raw_password, self.password_hash)
-
-    def clean(self):
-        if self.email:
-            self.email = self.email.strip().lower()
-        if self.full_name:
-            self.full_name = self.full_name.strip()
-
-    def __str__(self):
-        return f"SwapperUser({self.email})"
-
-
-class SwapRequest(models.Model):
-    """Standalone swap request model. Indexed for efficient lookups by location."""
-    swapper = models.ForeignKey('SwapperUser', on_delete=models.CASCADE, related_name='swap_requests')
-
-    current_county = models.CharField(max_length=128, db_index=True)
-    current_sub_county = models.CharField(max_length=128, db_index=True)
-    current_school_name = models.CharField(max_length=255, blank=True)
-    subject_combinations = models.CharField(max_length=255, blank=True, help_text='Comma separated subject combos')
-
-    preferred_county = models.CharField(max_length=128, db_index=True)
-    preferred_sub_county = models.CharField(max_length=128, db_index=True)
-
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        indexes = [
-            models.Index(fields=['current_county', 'current_sub_county']),
-            models.Index(fields=['preferred_county', 'preferred_sub_county']),
-        ]
-
-    def __str__(self):
-        return f"SwapRequest({self.swapper_id}: {self.current_county}->{self.preferred_county})"
-
-
-class SwapMessage(models.Model):
-    """Lightweight peer-to-peer messages between SwapperUsers."""
-    sender = models.ForeignKey('SwapperUser', related_name='sent_swap_messages', on_delete=models.CASCADE)
-    receiver = models.ForeignKey('SwapperUser', related_name='received_swap_messages', on_delete=models.CASCADE)
-    message_text = models.TextField()
-    timestamp = models.DateTimeField(auto_now_add=True)
-    is_read = models.BooleanField(default=False)
-
-    class Meta:
-        ordering = ['timestamp']
-
-    def __str__(self):
-        return f"SwapMessage({self.sender_id}->{self.receiver_id} at {self.timestamp})"
+# MOVED TO swap/models.py

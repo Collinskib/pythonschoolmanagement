@@ -34,7 +34,7 @@ urlpatterns = [
     path('2efa97311afa4f9c861406c7989e3408.txt', indexnow_verify),
     re_path(r'^google9b00928d4752cd62\.html/?$', google_verify),
     path('admin/', admin.site.urls),
-    path('swaps/', include('swap.urls')),
+    path('swap/', include('swap.urls')),
     path('', include('portal.urls')), 
     path('accounts/', include('allauth.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
