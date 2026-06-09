@@ -61,9 +61,28 @@
             role: "{{ teacher.user.role }}",
             password: ""
         });
+        const [errors, setErrors] = useState({ first_name: false, last_name: false });
 
         const handleChange = (e) => {
-            setFormData({ ...formData, [e.target.name]: e.target.value });
+            const { name, value } = e.target;
+            if (name === 'first_name' || name === 'last_name') {
+                if (value.includes(' ')) {
+                    const singleName = value.split(' ')[0];
+                    setFormData({ ...formData, [name]: singleName });
+                    setErrors({ ...errors, [name]: true });
+                    return;
+                } else {
+                    setErrors({ ...errors, [name]: false });
+                }
+            }
+            setFormData({ ...formData, [name]: value });
+        };
+
+        const handleKeyDown = (e) => {
+            if (e.key === ' ' && (e.target.name === 'first_name' || e.target.name === 'last_name')) {
+                e.preventDefault();
+                setErrors({ ...errors, [e.target.name]: true });
+            }
         };
 
         return (
@@ -91,10 +110,11 @@
                                         required 
                                         value={formData.first_name}
                                         onChange={handleChange}
+                                        onKeyDown={handleKeyDown}
                                         pattern="^\S+$"
                                         title="Only a single name is allowed (no spaces)"
                                         placeholder="e.g. John"
-                                        className="app-input-modern"
+                                        className={`app-input-modern single-name-input ${errors.first_name ? 'single-name-error' : ''}`}
                                     />
                                 </div>
                                 <div>
@@ -105,10 +125,11 @@
                                         required 
                                         value={formData.last_name}
                                         onChange={handleChange}
+                                        onKeyDown={handleKeyDown}
                                         pattern="^\S+$"
                                         title="Only a single name is allowed (no spaces)"
                                         placeholder="e.g. Doe"
-                                        className="app-input-modern"
+                                        className={`app-input-modern single-name-input ${errors.last_name ? 'single-name-error' : ''}`}
                                     />
                                 </div>
                             </div>

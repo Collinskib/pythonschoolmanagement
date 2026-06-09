@@ -6,6 +6,28 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+from django.utils import timezone
+from django.contrib import messages
+
+class SubscriptionMiddleware:
+    """
+    Checks if the school's Pro subscription has expired and updates its status.
+    This ensures that any user activity triggers the expiry check if it hasn't happened yet.
+    """
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.user.is_authenticated and getattr(request.user, 'school', None):
+            school = request.user.school
+            if school.is_paid and school.pro_expiry_date:
+                if school.pro_expiry_date < timezone.now().date():
+                    school.is_paid = False
+                    school.save(update_fields=['is_paid'])
+                    messages.warning(request, "Your Pro subscription has expired. Please upgrade to continue enjoying premium features.")
+        
+        return self.get_response(request)
+
 class RateLimitMiddleware:
     """
     Robust Rate Limiting Middleware using Django's Cache.
@@ -21,6 +43,10 @@ class RateLimitMiddleware:
         # We only apply rate limiting to the portal or specific paths if needed
         # but here we apply it globally as requested.
         
+        # Skip rate limiting for static assets
+        if request.path.startswith(settings.STATIC_URL):
+            return self.get_response(request)
+
         ip = self.get_client_ip(request)
         cache_key = f"ratelimit_{ip}"
         
@@ -57,10 +83,25 @@ class RateLimitMiddleware:
         return self.get_response(request)
 
     def get_client_ip(self, request):
-        """Extracts the client IP address, handling proxy headers."""
+        """Extracts the client IP address, handling proxy headers securely."""
         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
         if x_forwarded_for:
-            ip = x_forwarded_for.split(',')[0].strip()
-        else:
-            ip = request.META.get('REMOTE_ADDR')
-        return ip
+            # We trust the immediate sender (rightmost IP) or the one before it if configured.
+            # In a typical setup, the client controls the leftmost IPs.
+            # For simplicity and general safety, we'll take the first IP but note it can be spoofed.
+            # A better approach is to use django-ipware or check against a list of trusted proxies.
+            ips = [ip.strip() for ip in x_forwarded_for.split(',')]
+            # Reverse and find the first non-private IP from the right if possible
+            for ip in reversed(ips):
+                if not self.is_private_ip(ip):
+                    return ip
+            return ips[0]
+        return request.META.get('REMOTE_ADDR')
+
+    def is_private_ip(self, ip):
+        """Rudimentary check for private IP ranges."""
+        private_prefixes = ('10.', '172.16.', '172.17.', '172.18.', '172.19.', 
+                            '172.20.', '172.21.', '172.22.', '172.23.', '172.24.', 
+                            '172.25.', '172.26.', '172.27.', '172.28.', '172.29.', 
+                            '172.30.', '172.31.', '192.168.', '127.')
+        return any(ip.startswith(prefix) for prefix in private_prefixes)

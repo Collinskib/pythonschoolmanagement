@@ -48,13 +48,13 @@
 
     <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
         <div class="max-w-6xl mx-auto">
-            <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-sky-300 hover:text-white mb-8 transition-colors group">
+            <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-8 transition-colors group">
                 <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                 <span class="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
             </a>
 
-            <h1 class="text-4xl font-black text-white mb-2">Class <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 to-teal-300">Teachers</span></h1>
-            <p class="text-slate-300 mb-12 font-medium">Assign teachers to streams and manage their official signatures.</p>
+            <h1 class="text-4xl font-black text-slate-900 mb-2">Class <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600">Teachers</span></h1>
+            <p class="text-slate-600 mb-12 font-medium">Assign teachers to streams and manage their official signatures.</p>
 
             <div class="grid grid-cols-1 gap-8">
                 {% for teacher in teachers %}
@@ -76,9 +76,13 @@
                     <div class="flex flex-col items-center bg-white p-4 rounded-3xl border border-emerald-100 shadow-inner">
                         <p class="text-[10px] text-report-muted uppercase tracking-widest mb-3 font-black">Digital Signature</p>
                         {% if teacher.signature %}
-                        <img src="{{ teacher.signature.url }}" class="h-16 w-32 object-contain contrast-125">
+                        <img src="{{ teacher.signature.url }}" data-sig-preview="{{ teacher.id }}" class="h-16 w-32 object-contain contrast-125">
+                        <div data-sig-placeholder="{{ teacher.id }}" class="hidden h-16 w-32 border-2 border-dashed border-slate-100 rounded-lg flex items-center justify-center text-slate-300 text-[10px] font-black uppercase tracking-widest">
+                            No Sig
+                        </div>
                         {% else %}
-                        <div class="h-16 w-32 border-2 border-dashed border-slate-100 rounded-lg flex items-center justify-center text-slate-300 text-[10px] font-black uppercase tracking-widest">
+                        <img src="" data-sig-preview="{{ teacher.id }}" class="hidden h-16 w-32 object-contain contrast-125">
+                        <div data-sig-placeholder="{{ teacher.id }}" class="h-16 w-32 border-2 border-dashed border-slate-100 rounded-lg flex items-center justify-center text-slate-300 text-[10px] font-black uppercase tracking-widest">
                             No Sig
                         </div>
                         {% endif %}
@@ -88,6 +92,7 @@
                         <form method="POST" enctype="multipart/form-data" class="space-y-6">
                             {% csrf_token %}
                             <input type="hidden" name="teacher_id" value="{{ teacher.id }}">
+                            <input type="hidden" name="signature_base64" id="sig-base64-{{ teacher.id }}">
                             
                             <div class="flex items-center gap-4">
                                 <label class="flex items-center cursor-pointer group">
@@ -114,13 +119,19 @@
                                 </select>
                             </div>
 
-                            <div class="flex items-center gap-3">
-                                <input type="file" name="signature" class="hidden" id="sig-{{ teacher.id }}">
-                                <label for="sig-{{ teacher.id }}" class="flex-1 px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[10px] font-black text-center cursor-pointer transition-all border border-slate-200 uppercase tracking-widest">
-                                    Upload Signature
-                                </label>
-                                <button type="submit" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black transition-all shadow-lg shadow-emerald-200 uppercase tracking-widest active:scale-95">
-                                    Update
+                            <div class="flex flex-col gap-3">
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="openSignatureModal('{{ teacher.id }}')" class="flex-1 px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-black text-center cursor-pointer transition-all shadow-lg shadow-indigo-100 uppercase tracking-widest flex items-center justify-center gap-2">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                        Draw Signature
+                                    </button>
+                                    <input type="file" name="signature" class="hidden" id="sig-file-{{ teacher.id }}" onchange="previewFile(this, '{{ teacher.id }}')">
+                                    <label for="sig-file-{{ teacher.id }}" class="flex-1 px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[10px] font-black text-center cursor-pointer transition-all border border-slate-200 uppercase tracking-widest">
+                                        Upload
+                                    </label>
+                                </div>
+                                <button type="submit" class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black transition-all shadow-xl shadow-emerald-200 uppercase tracking-widest active:scale-95">
+                                    Save Changes
                                 </button>
                             </div>
                         </form>
@@ -136,7 +147,7 @@
         </div>
         <!-- Navigation -->
         <div class="mt-20 flex justify-center pb-12">
-            <a href="{% url 'portal:reports_home' %}" class="px-10 py-5 bg-white/10 hover:bg-white/20 rounded-2xl text-[10px] font-black text-white uppercase tracking-[0.3em] transition-all flex items-center gap-4 border border-white/20 backdrop-blur-sm shadow-2xl active:scale-95">
+            <a href="{% url 'portal:reports_home' %}" class="px-10 py-5 bg-indigo-600 hover:bg-indigo-700 rounded-2xl text-[10px] font-black text-white uppercase tracking-[0.3em] transition-all flex items-center gap-4 shadow-2xl active:scale-95">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
@@ -145,4 +156,142 @@
         </div>
     </div>
 </div>
+
+<!-- Signature Modal -->
+<div id="sig-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-[2.5rem] w-full max-w-lg overflow-hidden shadow-2xl animate-fade-up">
+        <div class="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+            <div>
+                <h3 class="text-xl font-black text-slate-900 tracking-tight">Draw Signature</h3>
+                <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">Sign on the canvas below</p>
+            </div>
+            <button type="button" onclick="closeSignatureModal()" class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-rose-500 transition-all shadow-sm">✕</button>
+        </div>
+        
+        <div class="p-8">
+            <div class="relative bg-slate-50 border-2 border-slate-100 rounded-3xl overflow-hidden mb-6">
+                <canvas id="signature-pad" class="w-full h-64 cursor-crosshair"></canvas>
+            </div>
+            
+            <div class="flex gap-4">
+                <button type="button" onclick="clearSignature()" class="flex-1 py-4 bg-slate-100 text-slate-600 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-200 transition-all">Clear</button>
+                <button type="button" onclick="saveSignature()" class="flex-[2] py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all">Apply Signature</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
+<script>
+    let signaturePad;
+    let activeTeacherId = null;
+    
+    function openSignatureModal(teacherId) {
+        activeTeacherId = teacherId;
+        const modal = document.getElementById('sig-modal');
+        modal.classList.remove('hidden');
+        
+        const canvas = document.getElementById('signature-pad');
+        if (!signaturePad) {
+            function resizeCanvas() {
+                const ratio =  Math.max(window.devicePixelRatio || 1, 1);
+                canvas.width = canvas.offsetWidth * ratio;
+                canvas.height = canvas.offsetHeight * ratio;
+                canvas.getContext("2d").scale(ratio, ratio);
+                if (signaturePad) signaturePad.clear();
+            }
+            window.onresize = resizeCanvas;
+            resizeCanvas();
+            
+            signaturePad = new SignaturePad(canvas, {
+                backgroundColor: 'rgba(255, 255, 255, 0)',
+                penColor: 'rgb(0, 0, 0)'
+            });
+        } else {
+            signaturePad.clear();
+        }
+    }
+
+    function closeSignatureModal() {
+        document.getElementById('sig-modal').classList.add('hidden');
+    }
+
+    function clearSignature() {
+        signaturePad.clear();
+    }
+
+    function saveSignature() {
+        if (signaturePad.isEmpty()) {
+            alert("Please provide a signature first.");
+            return;
+        }
+        
+        const trimmedCanvas = trimCanvas(document.getElementById('signature-pad'));
+        const dataUrl = trimmedCanvas.toDataURL();
+        
+        // Update hidden input
+        const input = document.getElementById(`sig-base64-${activeTeacherId}`);
+        if (input) input.value = dataUrl;
+        
+        // Update preview image
+        const previewImg = document.querySelector(`[data-sig-preview="${activeTeacherId}"]`);
+        if (previewImg) {
+            previewImg.src = dataUrl;
+            previewImg.classList.remove('hidden');
+            const placeholder = document.querySelector(`[data-sig-placeholder="${activeTeacherId}"]`);
+            if (placeholder) placeholder.classList.add('hidden');
+        }
+        
+        closeSignatureModal();
+    }
+
+    function previewFile(input, teacherId) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const previewImg = document.querySelector(`[data-sig-preview="${teacherId}"]`);
+                if (previewImg) {
+                    previewImg.src = e.target.result;
+                    previewImg.classList.remove('hidden');
+                    const placeholder = document.querySelector(`[data-sig-placeholder="${teacherId}"]`);
+                    if (placeholder) placeholder.classList.add('hidden');
+                }
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function trimCanvas(canvas) {
+        const ctx = canvas.getContext('2d');
+        const copy = document.createElement('canvas').getContext('2d');
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const l = pixels.data.length;
+        let i;
+        let bound = { top: null, left: null, right: null, bottom: null };
+        let x, y;
+
+        for (i = 0; i < l; i += 4) {
+            if (pixels.data[i + 3] !== 0) {
+                x = (i / 4) % canvas.width;
+                y = ~~((i / 4) / canvas.width);
+                if (bound.top === null) bound.top = y;
+                if (bound.left === null) bound.left = x;
+                else if (x < bound.left) bound.left = x;
+                if (bound.right === null) bound.right = x;
+                else if (bound.right < x) bound.right = x;
+                if (bound.bottom === null) bound.bottom = y;
+                else if (bound.bottom < y) bound.bottom = y;
+            }
+        }
+        if (bound.top === null) return canvas;
+        const trimHeight = bound.bottom - bound.top + 2;
+        const trimWidth = bound.right - bound.left + 2;
+        const trimmed = document.createElement('canvas');
+        trimmed.width = trimWidth;
+        trimmed.height = trimHeight;
+        const trimCtx = trimmed.getContext('2d');
+        trimCtx.putImageData(ctx.getImageData(bound.left, bound.top, trimWidth, trimHeight), 0, 0);
+        return trimmed;
+    }
+</script>
 {% endblock %}

@@ -21,6 +21,7 @@ urlpatterns = [
     path('support/', views.support_page, name='support'),
     path('privacy/', views.privacy_page, name='privacy'),
     path('terms/', views.terms_page, name='terms'),
+    path('pricing/', views.pricing_page, name='pricing'),
     
     # Blogging System
     path('news/', views.BlogHomeView.as_view(), name='blog_home'),

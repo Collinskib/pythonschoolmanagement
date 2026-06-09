@@ -27,25 +27,21 @@
     }
 
     .status-badge {
-        @apply px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border;
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 10px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        border: 1px solid transparent;
     }
     .status-active {
-        @apply bg-emerald-50 text-emerald-700 border-emerald-100;
+        background-color: #ecfdf5;
+        color: #047857;
+        border-color: #d1fae5;
     }
 
-    /* Custom Scrollbar */
-    .custom-scrollbar::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-track {
-        background: #f1f5f9;
-        border-radius: 10px;
-    }
-    .custom-scrollbar::-webkit-scrollbar-thumb {
-        background: #cbd5e1;
-        border-radius: 10px;
-    }
 </style>
 {% endblock %}
 
@@ -56,9 +52,34 @@
 
     <!-- Main Content -->
     <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar relative">
-        <div id="teacher-root" class="max-w-7xl mx-auto"></div>
+        <div id="teacher-root" class="max-w-7xl mx-auto">
+            <div class="flex flex-col items-center justify-center py-20">
+                <div class="w-16 h-16 bg-indigo-100 rounded-2xl flex items-center justify-center text-indigo-600 mb-4 animate-pulse">
+                    <svg class="w-8 h-8 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                </div>
+                <p class="text-slate-400 font-black text-xs uppercase tracking-widest">Loading Registry...</p>
+            </div>
+        </div>
     </main>
 </div>
+
+<!-- Teachers Data -->
+<script id="teachers-data" type="application/json">
+    [
+        {% for t in teachers %}
+        {
+            "id": "{{ t.id|escapejs }}",
+            "firstName": "{{ t.first_name|escapejs }}",
+            "lastName": "{{ t.last_name|escapejs }}",
+            "username": "{{ t.user.username|escapejs }}",
+            "role": "{{ t.user.get_role_display|escapejs }}",
+            "initials": "{{ t.first_name|slice:':1'|escapejs }}{{ t.last_name|slice:':1'|escapejs }}",
+            "editUrl": "{% url 'portal:edit_teacher' t.id %}",
+            "deleteUrl": "{% url 'portal:delete_teacher' t.id %}"
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ]
+</script>
 
 <!-- React & Babel CDNs -->
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
@@ -78,40 +99,46 @@
     ];
 
     const TeacherList = () => {
-        const [teachers, setTeachers] = useState([
-            {% for t in teachers %}
-            {
-                id: "{{ t.id }}",
-                firstName: "{{ t.first_name }}",
-                lastName: "{{ t.last_name }}",
-                username: "{{ t.user.username }}",
-                role: "{{ t.user.get_role_display }}",
-                initials: "{{ t.first_name|slice:':1' }}{{ t.last_name|slice:':1' }}",
-                editUrl: "{% url 'portal:edit_teacher' t.id %}",
-                deleteUrl: "{% url 'portal:delete_teacher' t.id %}",
-                gradient: gradients[{{ forloop.counter0 }} % gradients.length]
-            }{% if not forloop.last %},{% endif %}
-            {% endfor %}
-        ]);
+        const [teachers, setTeachers] = useState([]);
         const [search, setSearch] = useState("");
+        const [sortBy, setSortBy] = useState("name"); // "name" or "id" or "username"
+        const [isLoaded, setIsLoaded] = useState(false);
+
+        useEffect(() => {
+            try {
+                const data = JSON.parse(document.getElementById('teachers-data').textContent);
+                // Assign gradients in JS
+                const teachersWithGradients = data.map((t, index) => ({
+                    ...t,
+                    gradient: gradients[index % gradients.length]
+                }));
+                setTeachers(teachersWithGradients);
+                setIsLoaded(true);
+            } catch (err) {
+                console.error("Error parsing teachers data:", err);
+            }
+        }, []);
 
         const filteredTeachers = useMemo(() => {
-            return teachers.filter(t => 
+            let result = teachers.filter(t => 
                 `${t.firstName} ${t.lastName}`.toLowerCase().includes(search.toLowerCase()) ||
                 t.username.toLowerCase().includes(search.toLowerCase())
             );
-        }, [search, teachers]);
 
-        useEffect(() => {
-            // Educational Scroll Peek
-            const container = document.getElementById('cards-container');
-            if (container && (container.scrollWidth > container.clientWidth)) {
-                setTimeout(() => {
-                    container.scrollTo({ left: 100, behavior: 'smooth' });
-                    setTimeout(() => container.scrollTo({ left: 0, behavior: 'smooth' }), 800);
-                }, 1000);
+            if (sortBy === "name") {
+                result.sort((a, b) => {
+                    const nameA = `${a.firstName} ${a.lastName}`.toLowerCase();
+                    const nameB = `${b.firstName} ${b.lastName}`.toLowerCase();
+                    return nameA.localeCompare(nameB);
+                });
+            } else if (sortBy === "username") {
+                result.sort((a, b) => a.username.localeCompare(b.username));
             }
-        }, []);
+
+            return result;
+        }, [search, teachers, sortBy]);
+
+        if (!isLoaded) return null;
 
         return (
             <div className="animate-fade-up">
@@ -124,7 +151,7 @@
                             </div>
                             <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Staff Registry</h1>
                         </div>
-                        <p className="text-slate-500 font-medium ml-1">Managing {teachers.length} staff members at {{ request.user.school.name }}</p>
+                        <p className="text-slate-500 font-medium ml-1">Managing {teachers.length} staff members</p>
                     </div>
                     <div className="flex w-full md:w-auto gap-3">
                         <a href="{% url 'portal:add_teacher' %}" className="flex-1 md:flex-none flex items-center justify-center gap-2 px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-indigo-100 transition-all active:scale-95">
@@ -146,14 +173,25 @@
                             onChange={(e) => setSearch(e.target.value)}
                         />
                     </div>
-                    <div className="flex gap-4 w-full md:w-auto">
-                        <div className="flex-1 md:w-32 bg-indigo-50 p-4 rounded-2xl text-center border border-indigo-100">
-                            <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-1">Total</p>
-                            <p className="text-2xl font-black text-indigo-700 leading-none">{teachers.length}</p>
+                    <div className="flex items-center gap-4 w-full md:w-auto">
+                        <div className="flex-1 md:w-48 relative">
+                            <select 
+                                className="w-full pl-4 pr-10 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-black text-[10px] uppercase tracking-widest appearance-none cursor-pointer"
+                                value={sortBy}
+                                onChange={(e) => setSortBy(e.target.value)}
+                            >
+                                <option value="name">Sort by: Name</option>
+                                <option value="username">Sort by: Username</option>
+                            </select>
+                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
+                                <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
                         </div>
-                        <div className="flex-1 md:w-32 bg-emerald-50 p-4 rounded-2xl text-center border border-emerald-100">
-                            <p className="text-[10px] font-black text-emerald-400 uppercase tracking-widest mb-1">Active</p>
-                            <p className="text-2xl font-black text-emerald-700 leading-none">{teachers.length}</p>
+                        <div className="flex gap-4">
+                            <div className="md:w-24 bg-indigo-50 p-4 rounded-2xl text-center border border-indigo-100 hidden sm:block">
+                                <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-1">Total</p>
+                                <p className="text-2xl font-black text-indigo-700 leading-none">{teachers.length}</p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -190,17 +228,15 @@
                             </div>
 
                             <div className="mt-auto">
-                                <a 
-                                    href={t.deleteUrl} 
-                                    onClick={(e) => {
-                                        if (!confirm('Are you sure you want to PERMANENTLY delete this teacher and their associated user account? This cannot be undone.')) {
-                                            e.preventDefault();
-                                        }
-                                    }}
-                                    className="w-full py-3 bg-white border-2 border-slate-100 hover:border-rose-500 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all text-center block"
-                                >
-                                    Remove Staff Member
-                                </a>
+                                <form action={t.deleteUrl} method="POST" onSubmit={(e) => { if(!window.confirm('Are you sure you want to PERMANENTLY delete this teacher and their associated user account? This cannot be undone.')) e.preventDefault(); }}>
+                                    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}" />
+                                    <button 
+                                        type="submit"
+                                        className="w-full py-3 bg-white border-2 border-slate-100 hover:border-rose-500 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all text-center block"
+                                    >
+                                        Remove Staff
+                                    </button>
+                                </form>
                             </div>
                         </div>
                     )) : (
@@ -217,7 +253,15 @@
         );
     };
 
-    const root = ReactDOM.createRoot(document.getElementById('teacher-root'));
-    root.render(<TeacherList />);
+    try {
+        const rootElement = document.getElementById('teacher-root');
+        if (rootElement) {
+            const root = ReactDOM.createRoot(rootElement);
+            root.render(<TeacherList />);
+            console.log("Teacher Registry initialized successfully");
+        }
+    } catch (err) {
+        console.error("Failed to render Teacher Registry:", err);
+    }
 </script>
 {% endblock %}

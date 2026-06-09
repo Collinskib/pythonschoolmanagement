@@ -133,16 +133,29 @@
         }
     }
 
-    /* Shepherd Customization */
+    /* Shepherd Customization Updates for escaping safely */
     .shepherd-element {
         background: white;
         border-radius: 1.5rem;
         box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
         border: 1px solid #e2e8f0;
-        padding: 0.5rem;
+        padding: 1.25rem;
+        max-width: 400px;
+        z-index: 9999 !important;
     }
-    .shepherd-header { background: transparent; }
-    .shepherd-text { color: #475569; font-size: 0.9rem; line-height: 1.6; }
+    .shepherd-header { 
+        background: transparent; 
+        padding: 0;
+    }
+    .shepherd-text { 
+        color: #475569; 
+        font-size: 0.9rem; 
+        line-height: 1.6; 
+        padding: 0.5rem 0;
+    }
+    .shepherd-footer {
+        padding: 0.5rem 0 0 0;
+    }
     .shepherd-button {
         background: #4f46e5;
         border-radius: 0.75rem;
@@ -150,9 +163,24 @@
         text-transform: uppercase;
         font-size: 0.75rem;
         letter-spacing: 0.05em;
-        padding: 0.75rem 1.5rem;
+        padding: 0.65rem 1.25rem;
+        transition: all 0.2s;
     }
     .shepherd-button:hover { background: #4338ca; }
+    .shepherd-button.shepherd-button-secondary {
+        background: #f1f5f9;
+        color: #475569;
+    }
+    .shepherd-button.shepherd-button-secondary:hover {
+        background: #e2e8f0;
+    }
+    .shepherd-cancel-icon {
+        color: #94a3b8;
+        transition: color 0.2s;
+    }
+    .shepherd-cancel-icon:hover {
+        color: #475569;
+    }
 </style>
 {% endblock %}
 
@@ -161,23 +189,36 @@
     <!-- Sidebar -->
     {% include "portal/partials/sidebar.html" with active='marks' %}
 
-    <!-- Main Content -->
-    <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
+    <div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
 
     <!-- Header -->
-    <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-8 animate-fade-up">
-        <div class="text-center lg:text-left">
-            <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Marks Entry</h1>
-            <p class="text-slate-500 font-medium">Record and manage student academic performance with precision.</p>
-            <div id="autoSaveIndicator" class="hidden mt-2 flex items-center justify-center lg:justify-start gap-2 text-[9px] font-black uppercase tracking-[0.2em] text-emerald-600 animate-pulse">
-                <span class="w-2 h-2 bg-emerald-500 rounded-full"></span>
-                Auto-saving changes...
+    <div class="mb-8 animate-fade-up">
+        <div class="app-card bg-violet-50 p-6 md:p-10 border-violet-100 shadow-2xl relative overflow-hidden group">
+            <div class="absolute inset-0 opacity-40 bg-[radial-gradient(circle_at_50%_120%,#f5f3ff,transparent)] pointer-events-none"></div>
+            <div class="absolute -right-20 -top-20 w-64 h-64 bg-violet-200/30 rounded-full blur-3xl pointer-events-none group-hover:scale-125 transition-transform duration-1000"></div>
+            
+            <div class="relative flex flex-col md:flex-row md:items-center justify-between gap-8">
+                <div class="text-center lg:text-left">
+                    <div class="flex flex-col lg:flex-row items-center gap-6">
+                        <div class="w-16 h-16 rounded-[2rem] bg-white flex items-center justify-center shadow-sm border border-violet-100 animate-pulse">
+                            <span class="text-3xl">📝</span>
+                        </div>
+                        <div>
+                            <h1 id="page-header-title" class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Marks Entry</h1>
+                            <p class="text-slate-600 font-medium mt-1">Record and manage student academic performance with precision.</p>
+                            <div id="autoSaveIndicator" class="hidden mt-3 flex items-center justify-center lg:justify-start gap-2 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-600">
+                                <span class="w-2 h-2 bg-emerald-500 rounded-full animate-ping"></span>
+                                Auto-saving changes...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <button type="button" onclick="startMarksGuide()" class="flex items-center gap-3 px-8 py-4 bg-white hover:bg-violet-50 border border-slate-200 rounded-2xl text-slate-600 transition-all font-black text-[10px] uppercase tracking-widest shadow-xl active:scale-95 group">
+                    <svg class="w-4 h-4 text-violet-600 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Need a Hint?
+                </button>
             </div>
         </div>
-        <button onclick="startMarksGuide()" class="flex items-center gap-2 px-6 py-3 bg-white border-2 border-slate-200 rounded-2xl text-slate-600 hover:border-indigo-500 hover:text-indigo-600 transition-all font-black text-[10px] uppercase tracking-widest shadow-sm active:scale-95 group">
-            <svg class="w-4 h-4 text-indigo-500 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-            Need a Hint?
-        </button>
     </div>
 
     <!-- Configuration Warnings -->
@@ -300,8 +341,9 @@
                 <table class="marks-table">
                     <thead>
                         <tr class="bg-slate-50">
-                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">ADM</th>
-                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Student Name</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('admission')">ADM</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('assessment')">Assessment #</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('name')">Student Name</th>
                             <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right">Score / Marker</th>
                         </tr>
                     </thead>
@@ -357,6 +399,7 @@
             </div>
         </div>
     </div>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -365,11 +408,11 @@
     function startMarksGuide() {
         const isMobile = window.innerWidth < 768;
         const tour = new Shepherd.Tour({
-            useModalOverlay: true,
+            useModalOverlay: false, // Disables modal backdrop trap to prevent locking views
             defaultStepOptions: {
                 classes: 'shadow-md',
                 scrollTo: { behavior: 'smooth', block: 'center' },
-                cancelIcon: { enabled: true }
+                cancelIcon: { enabled: true } // Adds 'X' close button to top corner of steps
             }
         });
 
@@ -377,11 +420,11 @@
             id: 'welcome',
             text: 'Karibu! Hapa ndio walimu huweka alama za wanafunzi. It\'s very easy, acha nikuonyeshe.',
             attachTo: { 
-                element: 'h1', 
-                on: isMobile ? 'bottom' : 'bottom' 
+                element: '#page-header-title', 
+                on: 'bottom' 
             },
             buttons: [
-                { text: 'Later', action: tour.cancel, secondary: true },
+                { text: 'Later', action: tour.cancel, classes: 'shepherd-button-secondary' },
                 { text: 'Nionyeshe', action: tour.next }
             ]
         });
@@ -393,7 +436,10 @@
                 element: '#step-filters', 
                 on: isMobile ? 'top' : 'bottom' 
             },
-            buttons: [{ text: 'Next', action: tour.next }]
+            buttons: [
+                { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
+                { text: 'Next', action: tour.next }
+            ]
         });
 
         tour.addStep({
@@ -403,7 +449,10 @@
                 element: '#step-subject', 
                 on: isMobile ? 'top' : 'bottom' 
             },
-            buttons: [{ text: 'Next', action: tour.next }]
+            buttons: [
+                { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
+                { text: 'Next', action: tour.next }
+            ]
         });
 
         tour.addStep({
@@ -413,7 +462,10 @@
                 element: '#tableCard', 
                 on: 'top' 
             },
-            buttons: [{ text: 'Next', action: tour.next }]
+            buttons: [
+                { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
+                { text: 'Next', action: tour.next }
+            ]
         });
 
         tour.addStep({
@@ -423,7 +475,10 @@
                 element: '#step-save', 
                 on: 'top' 
             },
-            buttons: [{ text: 'Next', action: tour.next }]
+            buttons: [
+                { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
+                { text: 'Next', action: tour.next }
+            ]
         });
 
         tour.addStep({
@@ -433,7 +488,10 @@
                 element: '#step-analytics', 
                 on: 'top' 
             },
-            buttons: [{ text: 'Finish', action: tour.complete }]
+            buttons: [
+                { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
+                { text: 'Finish', action: tour.complete }
+            ]
         });
 
         tour.start();
@@ -495,6 +553,12 @@
     filterAssessments();
     const studentBody = document.getElementById('studentBody');
     const studentSearch = document.getElementById('studentSearch');
+    let currentSort = 'name';
+
+    function toggleSort(s) {
+        currentSort = s;
+        loadStudents();
+    }
 
     // Store all subjects once
     const allSubjectOptions = Array.from(subjectSelect.options).slice(1).map(opt => ({
@@ -673,15 +737,12 @@
     function animateScroll(container) {
         if (!container || container.scrollHeight <= container.clientHeight && container.scrollWidth <= container.clientWidth) return;
         
-        // Initial delay to let the user see the data first
         setTimeout(() => {
             const scrollWidth = container.scrollWidth - container.clientWidth;
-            const scrollHeight = Math.min(container.scrollHeight - container.clientHeight, 100); // Max 100px vertical peek
+            const scrollHeight = Math.min(container.scrollHeight - container.clientHeight, 100);
 
-            // 1. Scroll Right
             container.scrollTo({ left: scrollWidth > 0 ? 100 : 0, top: scrollHeight > 0 ? 50 : 0, behavior: 'smooth' });
             
-            // 2. Scroll Back after a short delay
             setTimeout(() => {
                 container.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
             }, 800);
@@ -695,7 +756,6 @@
         const term = termFilter.value;
         const tableCard = document.getElementById('tableCard');
         
-        // Visual Greying out if "All Terms" is selected
         if (!term) {
             tableCard.style.opacity = '0.5';
             tableCard.style.pointerEvents = 'none';
@@ -720,7 +780,7 @@
         }
 
         studentBody.innerHTML = '<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic">Loading students...</td></tr>';
-        fetch(`{% url "portal:get_students_for_marks" %}?stream_id=${streamId}&assessment_id=${assessmentId}&subject_id=${subjectId}`)
+        fetch(`{% url "portal:get_students_for_marks" %}?stream_id=${streamId}&assessment_id=${assessmentId}&subject_id=${subjectId}&sort=${currentSort}`)
             .then(res => res.json())
             .then(data => {
                 studentBody.innerHTML = '';
@@ -733,7 +793,6 @@
                     const cachedValue = localStorage.getItem(cacheKey);
                     let finalScore = cachedValue !== null ? cachedValue : s.score;
                     
-                    // Display mapping
                     let displayValue = finalScore;
                     if (finalScore === -1 || finalScore === "-1") displayValue = "Y";
                     if (finalScore === null || finalScore === "" || finalScore === undefined) displayValue = "";
@@ -743,6 +802,7 @@
                     const maxScore = document.querySelector('input[name="max_score"]').value || 100;
                     tr.innerHTML = `
                         <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.adm}</td>
+                        <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.assessment_no || '---'}</td>
                         <td class="px-6 py-4">
                             <div class="text-slate-900 font-bold">${s.name}</div>
                             <input type="hidden" name="student_id" value="${s.id}">
@@ -767,7 +827,6 @@
                 });
                 updateAnalytics();
                 
-                // Trigger educational scroll animation
                 const container = document.querySelector('.marks-table-container');
                 animateScroll(container);
             });
@@ -780,7 +839,6 @@
         const subjectId = subjectSelect.value;
         const studentId = input.dataset.studentId;
 
-        // Reset both buttons in the group
         row.querySelectorAll('button').forEach(b => {
             b.classList.remove('bg-white', 'shadow-sm', 'text-amber-600', 'text-rose-600');
             b.classList.add('text-slate-400');
@@ -791,7 +849,6 @@
             input.classList.add('opacity-30', 'pointer-events-none');
             btn.classList.add('bg-white', 'shadow-sm', 'text-amber-600');
             btn.classList.remove('text-slate-400');
-            // We use -1 as the internal marker for Y
             localStorage.setItem(`marks_cache_${assessmentId}_${subjectId}_student_${studentId}`, "-1");
             input.dataset.marker = "Y";
         } else {
@@ -818,7 +875,6 @@
             const studentId = e.target.dataset.studentId;
             const score = e.target.value;
             
-            // Clear markers if score is entered
             const row = e.target.closest('tr');
             row.querySelectorAll('button').forEach(b => {
                 b.classList.remove('bg-white', 'shadow-sm', 'text-amber-600', 'text-rose-600');
@@ -833,12 +889,11 @@
             hasUnsavedChanges = true;
             changeCount++;
             
-            // Auto-save logic
             clearTimeout(autoSaveTimeout);
             if (changeCount >= 5) {
                 autoSaveMarks();
             } else {
-                autoSaveTimeout = setTimeout(autoSaveMarks, 2000); // 2 second debounce
+                autoSaveTimeout = setTimeout(autoSaveMarks, 2000);
             }
 
             updateAnalytics();
@@ -930,7 +985,6 @@
                 submitBtn.classList.add('bg-emerald-600');
                 submitBtn.textContent = 'Saved Successfully!';
                 
-                // Refresh analytic to be sure
                 updateAnalytics();
 
                 setTimeout(() => {

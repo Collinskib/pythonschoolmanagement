@@ -135,7 +135,7 @@
             </div>
         </div>
 
-        <form method="POST" action="{% url 'portal:bulk_upload' %}">
+        <form method="POST" action="{% url 'portal:bulk_upload' %}" x-data="{ hasErrors: {{ has_errors|yesno:'true,false' }} }">
             {% csrf_token %}
             <input type="hidden" name="confirm_save" value="1">
             
@@ -155,22 +155,27 @@
                         </thead>
                         <tbody class="divide-y divide-slate-100">
                             {% for s in students %}
-                            <tr class="hover:bg-slate-50 transition-colors {% if s.error %}bg-red-50{% endif %}">
+                            <tr class="hover:bg-slate-50 transition-colors" :class="{'bg-red-50': '{{ s.error|default:'' }}' != ''}" x-data="{ edited: false }">
                                 <td class="px-6 py-4 text-slate-500 font-mono text-xs">{{ s.row_idx }}</td>
                                 <td class="px-6 py-4">
                                     <input type="text" name="first_name" value="{{ s.first_name }}" 
+                                        @input="edited = true"
                                         class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none">
                                 </td>
                                 <td class="px-6 py-4">
                                     <input type="text" name="last_name" value="{{ s.last_name }}" 
+                                        @input="edited = true"
                                         class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none">
                                 </td>
                                 <td class="px-6 py-4">
                                     <input type="text" name="admission_number" value="{{ s.admission_number }}" 
-                                        class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none font-mono">
+                                        @input="edited = true"
+                                        class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none font-mono"
+                                        :class="{'border-red-500 bg-red-50': '{{ s.error|default:'' }}' != '' && !edited}">
                                 </td>
                                 <td class="px-6 py-4">
                                     <input type="text" name="assessment_number" value="{{ s.assessment_number }}" 
+                                        @input="edited = true"
                                         class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none font-mono">
                                 </td>
                                 <td class="px-6 py-4">
@@ -183,16 +188,19 @@
                                     </div>
                                 </td>
                                 <td class="px-6 py-4 text-center">
-                                    {% if s.error %}
-                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-red-100 text-red-500" title="{{ s.error }}">
-                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                        </span>
-                                        <p class="text-[10px] text-red-500 mt-1 max-w-[150px] mx-auto leading-tight">{{ s.error }}</p>
-                                    {% else %}
+                                    <template x-if="'{{ s.error|default:'' }}' != '' && !edited">
+                                        <div>
+                                            <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-red-100 text-red-500" title="{{ s.error }}">
+                                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                            </span>
+                                            <p class="text-[10px] text-red-500 mt-1 max-w-[150px] mx-auto leading-tight">{{ s.error }}</p>
+                                        </div>
+                                    </template>
+                                    <template x-if="'{{ s.error|default:'' }}' == '' || edited">
                                         <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-600">
                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
                                         </span>
-                                    {% endif %}
+                                    </template>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -204,12 +212,12 @@
                     <div class="text-sm">
                         <span class="text-slate-500">Total Students:</span> 
                         <span class="text-slate-800 font-black ml-2">{{ students|length }}</span>
-                        {% if has_errors %}
-                        <span class="ml-6 text-red-500 font-bold">⚠️ Fix errors before saving</span>
-                        {% endif %}
+                        <template x-if="hasErrors">
+                            <span class="ml-6 text-amber-500 font-bold">⚠️ Correct identified errors before saving</span>
+                        </template>
                     </div>
-                    <button type="submit" {% if has_errors %}disabled{% endif %}
-                        class="w-full md:w-auto px-12 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:from-slate-300 disabled:to-slate-400 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-md hover:shadow-indigo-500/40 transform active:scale-[0.98]">
+                    <button type="submit"
+                        class="w-full md:w-auto px-12 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-md hover:shadow-indigo-500/40 transform active:scale-[0.98]">
                         Save to Registry
                     </button>
                 </div>

@@ -10,14 +10,12 @@
     <meta name="keywords" content="School Management System, Kenya, Education, Mwalimu Ease, CBE, 8-4-4, Student Portal, Teacher Portal, Library Management">
     <meta name="author" content="Mwalimu Ease">
     
-    <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ request.build_absolute_uri }}">
     <meta property="og:title" content="{% block og_title %}Mwalimu Ease | School Management Simplified{% endblock %}">
     <meta property="og:description" content="{% block og_description %}Ditch the paperwork and stay sharp. Mwalimu Ease gives you total control.{% endblock %}">
     <meta property="og:image" content="{% block og_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'bg/classroom.jpg' %}{% endblock %}">
 
-    <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image">
     <meta property="twitter:url" content="{{ request.build_absolute_uri }}">
     <meta property="twitter:title" content="{% block twitter_title %}Mwalimu Ease | School Management Made Easy{% endblock %}">
@@ -45,10 +43,9 @@
             }
         }
     </script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
     
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 
     <style>
@@ -58,16 +55,15 @@
             font-family: 'Inter', sans-serif; 
             transition: background-color 0.3s ease, color 0.3s ease;
             overflow-x: hidden;
-            background-color: #f8fafc;
+            /* Swapped to professional clean, light greyish-white canvas background */
+            background-color: #f8fafc !important; 
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: geometricPrecision;
         }
-        h1, h2, h3, .font-black { font-family: 'Outfit', sans-serif; }
+        h1, h2, h3, .font-bold { font-family: 'Outfit', sans-serif; }
 
-        /* ===== SOFT LIGHT ANIMATED BACKGROUND ===== */
-        @keyframes gradientShift {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
+        /* ===== SYSTEM BACKGROUND CONFIGURATION ===== */
         .animated-bg {
             position: fixed;
             top: 0;
@@ -75,9 +71,8 @@
             right: 0;
             bottom: 0;
             z-index: -20;
-            background: linear-gradient(-45deg, #f8fafc, #f1f5f9, #e2e8f0, #f1f5f9, #f8fafc);
-            background-size: 400% 400%;
-            animation: gradientShift 20s ease infinite;
+            /* Balanced light slate/grey backing */
+            background: #f8fafc !important;
         }
         .grid-overlay {
             position: fixed;
@@ -86,55 +81,77 @@
             width: 100%;
             height: 100%;
             z-index: -15;
-            background-image: linear-gradient(rgba(15, 23, 42, 0.02) 1px, transparent 1px),
-                              linear-gradient(90deg, rgba(15, 23, 42, 0.02) 1px, transparent 1px);
+            /* Subtle dark grid alignments over the light grey layout */
+            background-image: linear-gradient(rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
             background-size: 40px 40px;
             pointer-events: none;
         }
+        
         .orb {
-            position: fixed;
-            border-radius: 50%;
-            filter: blur(120px);
-            opacity: 0.3;
-            pointer-events: none;
-            z-index: -10;
-        }
-        .orb-1 { width: 500px; height: 500px; background: #e0f2fe; top: -100px; left: -100px; animation: floatOrb 25s ease-in-out infinite; }
-        .orb-2 { width: 600px; height: 600px; background: #eef2ff; bottom: -150px; right: -100px; animation: floatOrb 30s ease-in-out infinite reverse; }
-
-        @keyframes floatOrb {
-            0%, 100% { transform: translate(0, 0) scale(1); }
-            50% { transform: translate(60px, -60px) scale(1.05); }
+            display: none !important;
         }
 
-        /* ===== MODERN LIGHT CARDS ===== */
+        /* ===== MODERN VIBRANT CARDS ===== */
         .app-card {
             background: #ffffff;
-            border: 1px solid rgba(15, 23, 42, 0.05);
+            border: 1px solid rgba(0, 0, 0, 0.06);
             border-radius: 2rem;
             transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
             position: relative;
-            box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.03), 0 8px 10px -6px rgba(0, 0, 0, 0.03);
+            box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08);
         }
         .app-card:hover {
-            border-color: rgba(14, 165, 233, 0.2);
+            border-color: rgba(99, 102, 241, 0.3);
             transform: translateY(-4px);
-            box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.08);
+            box-shadow: 0 20px 40px -10px rgba(99, 102, 241, 0.15);
         }
+
+        /* Vibrant Gradients & Accents */
+        .bg-vibrant-indigo { background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%); }
+        .bg-vibrant-emerald { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+        .bg-vibrant-amber { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+        .bg-vibrant-rose { background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%); }
+        .bg-vibrant-sky { background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%); }
+        .bg-vibrant-violet { background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); }
+
+        .text-vibrant-shadow { text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
 
         /* Input System */
         .app-input {
-            @apply w-full px-5 py-4 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:ring-2 focus:ring-sky-400 focus:border-sky-400 focus:bg-white outline-none transition-all text-slate-900 placeholder-slate-400 font-bold;
+            @apply w-full px-5 py-4 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 focus:bg-white outline-none transition-all text-slate-900 placeholder-slate-400 font-bold;
         }
 
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
+        /* Global Custom Scrollbar System for Light Mode */
+        ::-webkit-scrollbar { 
+            width: 8px; 
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track { 
+            background: #f1f5f9; 
+        }
         ::-webkit-scrollbar-thumb { 
-            background: rgba(15, 23, 42, 0.05);
-            border-radius: 10px;
+            background: #cbd5e1;
+            border-radius: 20px;
+            border: 2px solid #f1f5f9;
         }
         ::-webkit-scrollbar-thumb:hover { 
-            background: rgba(15, 23, 42, 0.1);
+            background: #6366f1;
+        }
+
+        .custom-scrollbar {
+            scrollbar-width: auto;
+            scrollbar-color: #cbd5e1 #f8fafc;
+        }
+
+        /* Single Name Enforcement */
+        .single-name-error {
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1) !important;
+            color: #ef4444 !important;
+        }
+        .single-name-error::placeholder {
+            color: rgba(239, 68, 68, 0.4) !important;
         }
 
         /* Animations */
@@ -145,12 +162,12 @@
         .animate-slide-in { animation: slideIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
         /* Alpine Animations */
-        [x-transition\:enter] { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
-        [x-transition\:leave] { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        [x-transition:enter] { transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        [x-transition:leave] { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
     </style>
     {% block extra_css %}{% endblock %}
 </head>
-<body class="h-full text-slate-900 selection:bg-sky-100">
+<body class="h-full text-slate-800 selection:bg-indigo-100 selection:text-indigo-900 custom-scrollbar">
     <div class="animated-bg"></div>
     <div class="grid-overlay"></div>
     <div class="orb orb-1"></div>
@@ -158,6 +175,12 @@
     
     {% if request.user.is_authenticated %}
         {% include "portal/partials/navbar_mobile.html" %}
+        {% include "portal/partials/top_navbar_desktop.html" %}
+        <!-- Desktop Offset for Premium Floating Navbar -->
+        <div class="hidden lg:block h-36"></div>
+        <!-- Dedicated Breadcrumbs Portal Container -->
+        <div id="breadcrumbs-portal" class="hidden lg:block px-6 max-w-7xl mx-auto"></div>
+        {% include "portal/partials/breadcrumbs.html" %}
     {% endif %}
 
     {% if messages %}
@@ -182,18 +205,17 @@
     </div>
     {% endif %}
 
-
-    <main>
+    <div class="w-full mx-auto">
         {% block content %}
         {% endblock content %}
-    </main>
+    </div>
 
     <style>
         .cookie-consent-card {
             background: white !important;
             border: 1px solid #e2e8f0 !important;
             border-radius: 1.5rem !important;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1) !important;
             overflow: hidden;
         }
         .cookie-gradient-accent {
@@ -201,7 +223,6 @@
         }
     </style>
 
-    <!-- Cookie Consent Banner -->
     <div x-data="{ accepted: localStorage.getItem('cookie_consent') === 'true' }"
          x-show="!accepted"
          x-cloak
@@ -218,7 +239,7 @@
                     </svg>
                 </div>
                 <div>
-                    <h3 class="font-black text-slate-900 text-lg tracking-tight">Cookie Policy</h3>
+                    <h3 class="font-bold text-slate-900 text-lg tracking-tight">Cookie Policy</h3>
                     <p class="text-slate-600 mt-1.5 text-sm leading-relaxed font-medium">
                         We use cookies to ensure you get the best experience on our portal.
                     </p>
@@ -226,7 +247,7 @@
             </div>
             <div class="flex items-center gap-3">
                 <button @click="localStorage.setItem('cookie_consent', 'true'); accepted = true" 
-                        class="flex-1 py-3 cookie-gradient-accent hover:opacity-90 text-white font-black uppercase tracking-widest text-[10px] rounded-xl transition-all active:scale-95 shadow-lg shadow-indigo-100">
+                        class="flex-1 py-3 cookie-gradient-accent hover:opacity-90 text-white font-bold uppercase tracking-widest text-[10px] rounded-xl transition-all active:scale-95 shadow-lg shadow-indigo-100">
                     Accept All
                 </button>
                 <button @click="accepted = true" 
@@ -239,31 +260,30 @@
 
     <div id="modal-container"></div>
 
-    <!-- PWA Install Prompt -->
-    <div x-data="{ deferredPrompt: null, show: false, dismissed: sessionStorage.getItem('pwa_dismissed') === 'true' }"
+    <div x-data="{ show: false, dismissed: sessionStorage.getItem('pwa_dismissed') === 'true' }"
          x-init="window.addEventListener('beforeinstallprompt', (e) => {
              e.preventDefault();
-             deferredPrompt = e;
+             window.deferredPrompt = e;
              if (!dismissed) show = true;
          });
          window.addEventListener('appinstalled', () => {
              show = false;
-             deferredPrompt = null;
+             window.deferredPrompt = null;
          });"
          x-show="show && !dismissed"
          x-cloak
-         class="fixed bottom-6 left-6 right-6 md:left-auto md:right-8 z-[150] animate-bounce">
+         class="fixed bottom-6 left-6 right-6 md:left-auto md:right-8 z-[150]">
         <div class="relative w-full md:w-auto">
-            <button @click="deferredPrompt.prompt(); deferredPrompt.userChoice.then((choiceResult) => { if (choiceResult.outcome === 'accepted') { show = false; } });"
-                    class="flex items-center gap-4 bg-white text-slate-900 px-6 py-4 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.2)] hover:bg-slate-50 transition-all active:scale-95 border border-slate-200 group w-full md:w-auto">
-                <div class="p-2.5 bg-indigo-600 text-white rounded-xl group-hover:rotate-12 transition-transform shadow-lg shadow-indigo-200">
+            <button @click="window.deferredPrompt.prompt(); window.deferredPrompt.userChoice.then((choiceResult) => { if (choiceResult.outcome === 'accepted') { show = false; } });"
+                    class="flex items-center gap-4 bg-white text-slate-900 px-6 py-4 rounded-[2rem] shadow-xl hover:bg-slate-50 transition-all active:scale-95 border border-slate-200 group w-full md:w-auto">
+                <div class="p-2.5 bg-indigo-600 text-white rounded-xl group-hover:rotate-12 transition-transform shadow-lg shadow-indigo-100">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
                 </div>
                 <div class="text-left">
-                    <p class="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 leading-none mb-1.5">Mwalimu Ease</p>
-                    <p class="text-sm font-black text-slate-900 leading-none">Install as Mobile App</p>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-600 leading-none mb-1.5">Mwalimu Ease</p>
+                    <p class="text-sm font-bold text-slate-900 leading-none">Install Portal App</p>
                 </div>
                 <div class="ml-auto md:ml-2 text-slate-400">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -272,7 +292,6 @@
                 </div>
             </button>
             
-            <!-- Dismiss Button -->
             <button @click.stop="show = false; dismissed = true; sessionStorage.setItem('pwa_dismissed', 'true')" 
                     class="absolute -top-2 -right-2 w-8 h-8 bg-slate-900 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-slate-800 transition-colors border-2 border-white z-[160]">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -285,11 +304,12 @@
     {% block footer %}
     <footer class="p-4 bg-transparent md:p-8 lg:p-10">
         <div class="mx-auto max-w-screen-xl text-center">
-            <div class="flex flex-wrap justify-center gap-6 mb-4 text-sm font-medium text-slate-400">
-                <a href="{% url 'portal:about' %}" class="hover:text-sky-400 transition-colors">About</a>
-                <a href="{% url 'portal:terms' %}" class="hover:text-sky-400 transition-colors">Terms</a>
-                <a href="{% url 'portal:privacy' %}" class="hover:text-sky-400 transition-colors">Privacy</a>
-                <a href="{% url 'portal:sitemap' %}" class="hover:text-sky-400 transition-colors">Sitemap</a>
+            <div class="flex flex-wrap justify-center gap-6 mb-4 text-sm font-medium text-slate-500">
+                <a href="{% url 'portal:about' %}" class="hover:text-indigo-600 transition-colors">About</a>
+                <a href="{% url 'portal:pricing' %}" class="hover:text-indigo-600 transition-colors">Pricing</a>
+                <a href="{% url 'portal:terms' %}" class="hover:text-indigo-600 transition-colors">Terms</a>
+                <a href="{% url 'portal:privacy' %}" class="hover:text-indigo-600 transition-colors">Privacy</a>
+                <a href="{% url 'portal:sitemap' %}" class="hover:text-indigo-400 transition-colors">Sitemap</a>
             </div>
             <span class="text-sm text-slate-400 sm:text-center">© 2026 Mwalimu Ease. Built for Kenyan Excellence.</span>
         </div>
@@ -321,6 +341,52 @@
         document.body.addEventListener('htmx:configRequest', (event) => {
             event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';
         });
+
+        // 4. Single Name Policy Enforcer
+        document.addEventListener('keydown', (e) => {
+            if (e.target.classList.contains('single-name-input') && e.key === ' ') {
+                e.preventDefault();
+                e.target.classList.add('single-name-error');
+                
+                if (!e.target.dataset.errorNotified) {
+                    console.warn("Single name policy: Spaces are blocked.");
+                    e.target.dataset.errorNotified = "true";
+                }
+            }
+        });
+
+        document.addEventListener('input', (e) => {
+            if (e.target.classList.contains('single-name-input')) {
+                const val = e.target.value;
+                if (val.includes(' ')) {
+                    e.target.value = val.split(' ')[0];
+                    e.target.classList.add('single-name-error');
+                } else {
+                    e.target.classList.remove('single-name-error');
+                }
+            }
+        });
+
+        document.addEventListener('paste', (e) => {
+            if (e.target.classList.contains('single-name-input')) {
+                setTimeout(() => {
+                    const val = e.target.value;
+                    if (val.includes(' ')) {
+                        e.target.value = val.split(' ')[0];
+                        e.target.classList.add('single-name-error');
+                    }
+                }, 0);
+            }
+        });
+
+        // 5. Service Worker Registration for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('{% static "sw.js" %}')
+                    .then(reg => console.log('SW Registered!', reg))
+                    .catch(err => console.log('SW registration failed: ', err));
+            });
+        }
     </script>
 </body>
 </html>

@@ -4,61 +4,61 @@
 <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/css/shepherd.css"/>
 <style>
-    /* MODERN CARDS - Inherit from base but adding specific dashboard flair */
+    /* MODERN ULTRA-CARDS - Upgraded styling to perfectly match capsule menus */
     .app-card {
         background: white;
-        border-radius: 2rem;
-        border: 1px solid rgba(15, 23, 42, 0.05);
-        box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.03);
-        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        border-radius: 1.5rem;
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.02), 0 10px 30px -4px rgba(15, 23, 42, 0.04);
+        transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
         position: relative;
         overflow: hidden;
     }
     
     .app-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
-        border-color: rgba(99, 102, 241, 0.2);
+        transform: translateY(-4px);
+        box-shadow: 0 20px 40px -8px rgba(15, 23, 42, 0.08);
+        border-color: rgba(79, 70, 229, 0.3);
     }
 
-    /* VIBRANT STAT CARDS - Keeping them colorful for better UX */
+    /* VIBRANT STAT CARDS - High-contrast gradients */
     .stat-card-emerald {
-        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        background: linear-gradient(135deg, #059669 0%, #047857 100%);
         border: none;
     }
     .stat-card-emerald * { color: white !important; }
-    .stat-card-emerald .bg-emerald-50 { background: rgba(255, 255, 255, 0.2) !important; border-color: rgba(255, 255, 255, 0.3) !important; }
+    .stat-card-emerald .bg-emerald-50 { background: rgba(255, 255, 255, 0.15) !important; border-color: rgba(255, 255, 255, 0.25) !important; }
 
     .stat-card-indigo {
-        background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+        background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
         border: none;
     }
     .stat-card-indigo * { color: white !important; }
-    .stat-card-indigo .bg-indigo-50 { background: rgba(255, 255, 255, 0.2) !important; border-color: rgba(255, 255, 255, 0.3) !important; }
+    .stat-card-indigo .bg-indigo-50 { background: rgba(255, 255, 255, 0.15) !important; border-color: rgba(255, 255, 255, 0.25) !important; }
 
     .stat-card-amber {
-        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
         border: none;
     }
     .stat-card-amber * { color: white !important; }
-    .stat-card-amber .bg-amber-50 { background: rgba(255, 255, 255, 0.2) !important; border-color: rgba(255, 255, 255, 0.3) !important; }
+    .stat-card-amber .bg-amber-50 { background: rgba(255, 255, 255, 0.15) !important; border-color: rgba(255, 255, 255, 0.25) !important; }
 
-    /* ACTION BUTTONS */
+    /* MANAGEMENT QUICK-TOOLS - Grid Alignment fixes */
     .action-btn-futuristic {
         background: white;
-        border: 1px solid rgba(15, 23, 42, 0.05);
-        transition: all 0.3s ease;
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .action-btn-futuristic:hover {
-        background: #f8fafc;
-        border-color: #6366f1;
-        transform: scale(1.05);
+        background: #fafafa;
+        border-color: #4f46e5;
+        transform: translateY(-2px);
     }
     .action-btn-futuristic i, .action-btn-futuristic div {
         transition: transform 0.3s ease;
     }
     .action-btn-futuristic:hover div {
-        transform: scale(1.2) rotate(5deg);
+        transform: scale(1.15) rotate(3deg);
     }
 
     .counter-number {
@@ -66,108 +66,106 @@
         font-variant-numeric: tabular-nums;
     }
 
-    /* Shepherd Customization */
+    /* Step guide tooltip overrides */
     .shepherd-element {
         background: white;
-        border-radius: 2rem;
-        box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.2);
-        border: 1px solid rgba(15, 23, 42, 0.05);
-        padding: 1rem;
+        border-radius: 1.5rem;
+        box-shadow: 0 25px 60px -12px rgba(15, 23, 42, 0.15);
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        padding: 0.75rem;
     }
-    .shepherd-text { color: #475569; font-weight: 500; }
+    .shepherd-text { color: #475569; font-weight: 500; font-size: 0.9rem; }
     .shepherd-button {
-        background: #0f172a;
-        border-radius: 1rem;
-        font-weight: 800;
-        text-transform: uppercase;
+        background: #4f46e5;
+        border-radius: 9999px;
+        font-weight: 700;
         font-size: 0.75rem;
-        letter-spacing: 0.1em;
-        padding: 0.75rem 1.5rem;
+        letter-spacing: 0.05em;
+        padding: 0.6rem 1.2rem;
+        transition: all 0.2s;
     }
+    .shepherd-button:hover { background: #4338ca; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex flex-col lg:flex-row min-h-screen bg-transparent">
-    <!-- Sidebar -->
-    {% include "portal/partials/sidebar.html" with active='dashboard' %}
-
-    <!-- Main Content -->
-    <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
+<div class="min-h-screen bg-gradient-to-br from-slate-50 via-slate-100 to-indigo-50/30 font-sans antialiased">
+    
+    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
         
-        <!-- Welcome Banner -->
+        <!-- Welcome Banner Segment -->
         <div class="relative mb-8" data-aos="fade-down" id="dashboard-welcome">
-            <div class="app-card overflow-hidden p-6 md:p-8 border-l-8 border-indigo-600">
+            <div class="app-card overflow-hidden p-6 md:p-10 border-indigo-100 shadow-2xl bg-indigo-50 relative group">
+                <!-- Soft mesh gradient overlay for texture -->
+                <div class="absolute inset-0 opacity-40 bg-[radial-gradient(circle_at_50%_120%,#e0e7ff,transparent)] pointer-events-none"></div>
+                <div class="absolute -right-20 -top-20 w-64 h-64 bg-indigo-200/30 rounded-full blur-3xl pointer-events-none group-hover:scale-125 transition-transform duration-1000"></div>
+                
                 <div class="relative flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-                    <div>
-                        <div class="flex items-center gap-3 mb-2">
-                            <span class="text-4xl animate-bounce">👋</span>
+                    <div class="z-10">
+                        <div class="flex items-center gap-4 mb-2">
+                            <div class="w-14 h-14 bg-white rounded-2xl flex items-center justify-center text-3xl shadow-sm border border-indigo-100 animate-bounce">
+                                👋
+                            </div>
                             <h2 class="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">
                                 Hello, {{ request.user.first_name|default:request.user.username }}!
                             </h2>
                         </div>
                         <p class="text-slate-600 text-sm md:text-base font-medium">
-                            Managing <span class="font-black text-indigo-600">{{ school.name }}</span> today.
+                            You are managing <span class="font-bold text-indigo-600 underline decoration-indigo-200 decoration-2 underline-offset-4">{{ school.name }}</span> today.
                         </p>
-                        <div class="flex flex-wrap gap-2 mt-4">
-                            <span class="px-3 py-1 bg-indigo-50 rounded-full text-[10px] font-black text-indigo-700 uppercase tracking-wider border border-indigo-100">
+                        <div class="flex flex-wrap gap-2 mt-5">
+                            <span class="px-3 py-1 bg-white rounded-full text-[10px] font-black text-slate-500 uppercase tracking-widest border border-indigo-100">
                                 {{ school.code }}
                             </span>
-                            <span class="px-3 py-1 bg-slate-100 rounded-full text-[10px] font-black text-slate-700 uppercase tracking-wider border border-slate-200">
+                            <span class="px-3 py-1 bg-amber-400 rounded-full text-[10px] font-black text-amber-900 uppercase tracking-widest shadow-lg shadow-amber-900/20">
                                 {{ request.user.get_role_display }}
                             </span>
                             {% if school.is_paid %}
-                            <a href="{% url 'portal:upgrade' %}" class="px-3 py-1 bg-emerald-50 hover:bg-emerald-100 rounded-full text-[10px] font-black text-emerald-700 uppercase tracking-wider border border-emerald-100 transition-colors">
-                                ✨ PRO ACCOUNT
+                            <a href="{% url 'portal:upgrade' %}" class="px-3 py-1 bg-emerald-100 hover:bg-emerald-200 rounded-full text-[10px] font-black text-emerald-700 uppercase tracking-widest transition-all border border-emerald-200 shadow-sm">
+                                ✨ PRO ACCOUNT {% if school.pro_expiry_date %}(Expires {{ school.pro_expiry_date|date:"M d, Y" }}){% endif %}
                             </a>
                             {% else %}
-                            <div class="flex items-center gap-2">
-                                <span class="px-3 py-1 bg-amber-50 rounded-full text-[10px] font-black text-amber-700 uppercase tracking-wider border border-amber-100">
+                            <div class="flex items-center gap-3">
+                                <span class="px-3 py-1 bg-white rounded-full text-[10px] font-black text-slate-400 uppercase tracking-widest border border-slate-100">
                                     🌱 FREE ACCOUNT
                                 </span>
-                                <a href="{% url 'portal:upgrade' %}" class="text-[10px] font-black text-indigo-600 hover:text-indigo-800 underline uppercase tracking-widest">
-                                   Click Here to Upgrade
+                                <a href="{% url 'portal:upgrade' %}" class="text-[10px] font-black text-indigo-600 hover:text-indigo-800 underline uppercase tracking-widest transition-colors">
+                                   Upgrade to Pro →
                                 </a>
                             </div>
                             {% endif %}
                         </div>
                     </div>
-                    <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
-                        <button onclick="startDashboardGuide()" class="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3 bg-white border-2 border-slate-200 rounded-xl text-slate-600 hover:border-indigo-500 hover:text-indigo-600 transition-all font-black text-[10px] uppercase tracking-widest shadow-sm active:scale-95 group">
-                            <svg class="w-4 h-4 text-indigo-500 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <div class="flex flex-wrap items-center gap-3 w-full md:w-auto z-10">
+                        <button onclick="startDashboardGuide()" class="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-3.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl text-slate-600 transition-all font-black text-[10px] uppercase tracking-widest shadow-sm active:scale-95 group">
+                            <svg class="w-4 h-4 text-indigo-500 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                             Need a Hint?
                         </button>
-                        {% if is_admin %}
-                        <a href="{% url 'portal:admin_profile' %}" 
-                           class="flex-1 md:flex-none text-center px-6 py-3 bg-white border border-slate-200 hover:border-indigo-600 text-slate-700 hover:text-indigo-600 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 shadow-sm">
-                            🔐 Settings
-                        </a>
-                        {% endif %}
                         <a href="{% url 'portal:logout' %}" 
-                           class="flex-1 md:flex-none text-center px-6 py-3 bg-rose-50 border border-rose-100 text-rose-600 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 shadow-sm">
-                            🚪 Logout
+                           class="flex-1 md:flex-none text-center px-6 py-3.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-100 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 shadow-sm">
+                            Logout
                         </a>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Upgrade Banner (Below Welcome) -->
+        <!-- System Upgrade Promotional Banner -->
         {% if not school.is_paid and is_admin %}
-        <div class="mb-8" data-aos="fade-up">
-            <a href="{% url 'portal:upgrade' %}" class="app-card block p-6 bg-gradient-to-r from-amber-500 to-orange-600 border-none group relative overflow-hidden">
+        <div class="mb-6" data-aos="fade-up">
+            <a href="{% url 'portal:upgrade' %}" class="app-card block p-5 bg-gradient-to-r from-amber-500 to-orange-600 border-none group relative overflow-hidden">
                 <div class="absolute right-0 top-0 h-full w-1/3 bg-white/10 -skew-x-12 translate-x-1/2 group-hover:translate-x-1/3 transition-transform duration-700"></div>
-                <div class="flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
-                    <div class="flex items-center gap-6">
-                        <div class="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center text-3xl shadow-lg border border-white/30 group-hover:scale-110 transition-transform">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 relative z-10">
+                    <div class="flex items-center gap-4 text-center sm:text-left">
+                        <div class="w-12 h-12 shrink-0 bg-white/20 rounded-xl flex items-center justify-center text-2xl shadow-lg border border-white/30 group-hover:scale-105 transition-transform">
                             🚀
                         </div>
                         <div>
-                            <h3 class="text-xl md:text-2xl font-black text-white tracking-tight">Unlock the Full Power of Mwalimu Ease</h3>
-                            <p class="text-amber-50 font-medium text-sm md:text-base opacity-90">Remove watermarks, unlock official reports, and manage finances with zero stress.</p>
+                            <h3 class="text-lg font-black text-white tracking-tight">Unlock the Full Power of Mwalimu Ease</h3>
+                            <p class="text-amber-50 font-medium text-xs opacity-90">Remove watermarks, unlock official reports, and manage finances with zero stress.</p>
                         </div>
                     </div>
-                    <div class="px-8 py-4 bg-white rounded-2xl text-orange-600 font-black text-[10px] uppercase tracking-[0.2em] shadow-xl group-hover:bg-amber-50 transition-colors whitespace-nowrap">
+                    <div class="px-5 py-2.5 bg-white rounded-xl text-orange-600 font-black text-[9px] uppercase tracking-wider shadow-xl group-hover:bg-amber-50 transition-colors whitespace-nowrap">
                         Upgrade Today →
                     </div>
                 </div>
@@ -175,138 +173,156 @@
         </div>
         {% endif %}
 
-        <!-- Stats Grid -->
+        <!-- Metrics Analytic Counters -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8" id="dashboard-stats">
-            <div class="stat-card-emerald app-card p-6" data-aos="zoom-in" data-aos-delay="100">
+            <div class="bg-emerald-50 app-card p-6 border-emerald-100 shadow-xl shadow-emerald-900/5" data-aos="zoom-in" data-aos-delay="100">
                 <div class="flex items-center justify-between mb-4">
-                    <div class="w-12 h-12 rounded-2xl bg-emerald-50 flex items-center justify-center border shadow-sm">
+                    <div class="w-12 h-12 rounded-2xl bg-white flex items-center justify-center border border-emerald-100 shadow-sm">
                         <span class="text-2xl">🎓</span>
                     </div>
-                    <span class="text-[10px] font-black px-3 py-1 bg-emerald-50 rounded-full border uppercase tracking-widest">Active</span>
+                    <span class="text-[10px] font-black px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full border border-emerald-200 uppercase tracking-widest">Registry</span>
                 </div>
-                <p class="text-[10px] font-black uppercase tracking-wider mb-1 opacity-80">Total Students</p>
-                <div class="text-4xl font-black counter-number" data-count="{{ student_count }}">0</div>
+                <p class="text-[10px] font-black uppercase tracking-[0.2em] mb-1 text-emerald-600 opacity-80">Total Students</p>
+                <div class="text-4xl font-black counter-number text-slate-900" data-count="{{ student_count }}">0</div>
             </div>
 
-            <div class="stat-card-indigo app-card p-6" data-aos="zoom-in" data-aos-delay="200">
+            <div class="bg-sky-50 app-card p-6 border-sky-100 shadow-xl shadow-sky-900/5" data-aos="zoom-in" data-aos-delay="200">
                 <div class="flex items-center justify-between mb-4">
-                    <div class="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center border shadow-sm">
+                    <div class="w-12 h-12 rounded-2xl bg-white flex items-center justify-center border border-sky-100 shadow-sm">
                         <span class="text-2xl">👩‍🏫</span>
                     </div>
-                    <span class="text-[10px] font-black px-3 py-1 bg-indigo-50 rounded-full border uppercase tracking-widest">Teachers</span>
+                    <span class="text-[10px] font-black px-3 py-1 bg-sky-100 text-sky-700 rounded-full border border-sky-200 uppercase tracking-widest">Faculty</span>
                 </div>
-                <p class="text-[10px] font-black uppercase tracking-wider mb-1 opacity-80">Teaching Staff</p>
-                <div class="text-4xl font-black counter-number" data-count="{{ teacher_count }}">0</div>
+                <p class="text-[10px] font-black uppercase tracking-[0.2em] mb-1 text-sky-600 opacity-80">Teaching Staff</p>
+                <div class="text-4xl font-black counter-number text-slate-900" data-count="{{ teacher_count }}">0</div>
             </div>
 
-            <div class="stat-card-amber app-card p-6 sm:col-span-2 lg:col-span-1" data-aos="zoom-in" data-aos-delay="300">
+            <div class="bg-amber-50 app-card p-6 border-amber-100 sm:col-span-2 lg:col-span-1 shadow-xl shadow-amber-900/5" data-aos="zoom-in" data-aos-delay="300">
                 <div class="flex items-center justify-between mb-4">
-                    <div class="w-12 h-12 rounded-2xl bg-amber-50 flex items-center justify-center border shadow-sm">
+                    <div class="w-12 h-12 rounded-2xl bg-white flex items-center justify-center border border-amber-100 shadow-sm">
                         <span class="text-2xl">🏛️</span>
                     </div>
-                    <span class="text-[10px] font-black px-3 py-1 bg-amber-50 rounded-full border uppercase tracking-widest">Grades</span>
+                    <span class="text-[10px] font-black px-3 py-1 bg-amber-100 text-amber-700 rounded-full border border-amber-200 uppercase tracking-widest">Structure</span>
                 </div>
-                <p class="text-[10px] font-black uppercase tracking-wider mb-1 opacity-80">School Classes</p>
-                <div class="text-4xl font-black counter-number" data-count="{{ grade_count }}">0</div>
+                <p class="text-[10px] font-black uppercase tracking-[0.2em] mb-1 text-amber-600 opacity-80">Active Classes</p>
+                <div class="text-4xl font-black counter-number text-slate-900" data-count="{{ grade_count }}">0</div>
             </div>
         </div>
 
-        <!-- Recent Activity & Tools -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
-            <!-- Desktop Quick Actions -->
+        <!-- Data Presentation Area -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Quick Management Operations -->
             <div class="space-y-6" data-aos="fade-right" id="dashboard-tools">
-                <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] px-2">Management Tools</h3>
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Management Hub</h3>
+                    <div class="h-px bg-slate-200 flex-1 ml-4 opacity-50"></div>
+                </div>
                 <div class="grid grid-cols-2 gap-4">
                     {% if is_admin %}
-                    <a href="{% url 'portal:add_teacher' %}" class="app-card p-6 text-center action-btn-futuristic">
-                        <div class="text-2xl mb-2">➕</div>
-                        <p class="text-[10px] font-black text-slate-900 uppercase">Add Teacher</p>
+                    <a href="{% url 'portal:add_teacher' %}" class="app-card p-5 text-center bg-white hover:bg-vibrant-sky group border-slate-100 transition-all shadow-lg hover:shadow-sky-500/20">
+                        <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto mb-3 group-hover:bg-white/20 group-hover:text-white transition-all shadow-inner">
+                            <span class="text-xl group-hover:scale-125 transition-transform">➕</span>
+                        </div>
+                        <p class="text-[9px] font-black text-slate-500 group-hover:text-white uppercase tracking-widest">Add Teacher</p>
                     </a>
                     {% endif %}
-                    <a href="{% url 'portal:add_student' %}" class="app-card p-6 text-center action-btn-futuristic">
-                        <div class="text-2xl mb-2">🎓</div>
-                        <p class="text-[10px] font-black text-slate-900 uppercase">Enroll Student</p>
+                    <a href="{% url 'portal:add_student' %}" class="app-card p-5 text-center bg-white hover:bg-vibrant-emerald group border-slate-100 transition-all shadow-lg hover:shadow-emerald-500/20">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 group-hover:bg-white/20 group-hover:text-white transition-all shadow-inner">
+                            <span class="text-xl group-hover:scale-125 transition-transform">🎓</span>
+                        </div>
+                        <p class="text-[9px] font-black text-slate-500 group-hover:text-white uppercase tracking-widest">Enroll Student</p>
                     </a>
-                    <a href="{% url 'portal:marks_entry' %}" class="app-card p-6 text-center action-btn-futuristic">
-                        <div class="text-2xl mb-2">📝</div>
-                        <p class="text-[10px] font-black text-slate-900 uppercase">Enter Marks</p>
+                    <a href="{% url 'portal:marks_entry' %}" class="app-card p-5 text-center bg-white hover:bg-vibrant-violet group border-slate-100 transition-all shadow-lg hover:shadow-violet-500/20">
+                        <div class="w-12 h-12 rounded-2xl bg-violet-50 text-violet-600 flex items-center justify-center mx-auto mb-3 group-hover:bg-white/20 group-hover:text-white transition-all shadow-inner">
+                            <span class="text-xl group-hover:scale-125 transition-transform">📝</span>
+                        </div>
+                        <p class="text-[9px] font-black text-slate-500 group-hover:text-white uppercase tracking-widest">Enter Marks</p>
                     </a>
-                    <a href="{% url 'portal:reports_home' %}" class="app-card p-6 text-center action-btn-futuristic">
-                        <div class="text-2xl mb-2">📄</div>
-                        <p class="text-[10px] font-black text-slate-900 uppercase">Reports</p>
+                    <a href="{% url 'portal:reports_home' %}" class="app-card p-5 text-center bg-white hover:bg-vibrant-rose group border-slate-100 transition-all shadow-lg hover:shadow-rose-500/20">
+                        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3 group-hover:bg-white/20 group-hover:text-white transition-all shadow-inner">
+                            <span class="text-xl group-hover:scale-125 transition-transform">📄</span>
+                        </div>
+                        <p class="text-[9px] font-black text-slate-500 group-hover:text-white uppercase tracking-widest">Reports Unit</p>
                     </a>
-                    <a href="{% url 'portal:alumni_list' %}" class="app-card p-6 text-center action-btn-futuristic">
-                        <div class="text-2xl mb-2">🎓</div>
-                        <p class="text-[10px] font-black text-slate-900 uppercase">Alumni Hub</p>
+                    <a href="{% url 'portal:alumni_list' %}" class="app-card p-5 text-center bg-white hover:bg-vibrant-amber group border-slate-100 transition-all shadow-lg hover:shadow-amber-500/20">
+                        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3 group-hover:bg-white/20 group-hover:text-white transition-all shadow-inner">
+                            <span class="text-xl group-hover:scale-125 transition-transform">🏅</span>
+                        </div>
+                        <p class="text-[9px] font-black text-slate-500 group-hover:text-white uppercase tracking-widest">Alumni Hub</p>
                     </a>
-                    <a href="{% url 'portal:library_dashboard' %}" class="app-card p-6 text-center action-btn-futuristic">
-                        <div class="text-2xl mb-2">📚</div>
-                        <p class="text-[10px] font-black text-slate-900 uppercase">Library</p>
+                    <a href="{% url 'portal:library_dashboard' %}" class="app-card p-5 text-center bg-white hover:bg-vibrant-sky group border-slate-100 transition-all shadow-lg hover:shadow-sky-500/20">
+                        <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto mb-3 group-hover:bg-white/20 group-hover:text-white transition-all shadow-inner">
+                            <span class="text-xl group-hover:scale-125 transition-transform">📚</span>
+                        </div>
+                        <p class="text-[9px] font-black text-slate-500 group-hover:text-white uppercase tracking-widest">Library Unit</p>
                     </a>
                     {% if is_admin or request.user.teacher_profile.is_class_teacher %}
-                    <a href="{% url 'portal:finance_dashboard' %}" class="app-card p-6 text-center action-btn-futuristic">
-                        <div class="text-2xl mb-2">💰</div>
-                        <p class="text-[10px] font-black text-slate-900 uppercase">Finance</p>
+                    <a href="{% url 'portal:finance_dashboard' %}" class="app-card p-6 text-center bg-vibrant-indigo group border-none transition-all shadow-xl shadow-indigo-500/20 col-span-2 sm:col-span-1 lg:col-span-2">
+                        <div class="w-14 h-14 rounded-2xl bg-white/20 text-white flex items-center justify-center mx-auto mb-3 shadow-inner border border-white/30 group-hover:scale-110 transition-transform">
+                            <span class="text-2xl">💰</span>
+                        </div>
+                        <p class="text-[10px] font-black text-white uppercase tracking-[0.2em] text-vibrant-shadow">Finance Center</p>
                     </a>
                     {% endif %}
                 </div>
                 
-                <!-- School Insights Small Card -->
-                <div class="app-card p-6 bg-slate-50 border-slate-100 shadow-inner">
-                    <h4 class="text-[10px] font-black text-indigo-600 uppercase tracking-widest mb-4">Quick Insights</h4>
-                    <div class="space-y-4">
-                        <div class="flex justify-between items-center">
-                            <span class="text-xs font-bold text-slate-500">Student:Teacher</span>
-                            <span class="text-sm font-black text-slate-900">{% if teacher_count > 0 %}{% widthratio student_count teacher_count 1 %}{% else %}0{% endif %}:1</span>
+                <!-- School Insights Element -->
+                <div class="app-card p-4 bg-white/70 border-slate-200/60 backdrop-blur-sm">
+                    <h4 class="text-[9px] font-black text-indigo-600 uppercase tracking-widest mb-3">Quick System Insights</h4>
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                            <span class="text-xs font-bold text-slate-500">Student to Teacher Ratio</span>
+                            <span class="text-xs font-black text-slate-800">{% if teacher_count > 0 %}{% widthratio student_count teacher_count 1 %}{% else %}0{% endif %}:1</span>
                         </div>
                         <div class="flex justify-between items-center">
-                            <span class="text-xs font-bold text-slate-500">Avg Class Size</span>
-                            <span class="text-sm font-black text-slate-900">{% if grade_count > 0 %}{% widthratio student_count grade_count 1 %}{% else %}0{% endif %}</span>
+                            <span class="text-xs font-bold text-slate-500">Average Class Density</span>
+                            <span class="text-xs font-black text-slate-800">{% if grade_count > 0 %}{% widthratio student_count grade_count 1 %}{% else %}0{% endif %} Classmates</span>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Recent Students Table -->
+            <!-- Recent Students Datatable Wrapper -->
             <div class="lg:col-span-2" data-aos="fade-left" id="dashboard-recent">
-                <div class="app-card overflow-hidden h-full border-t-4 border-emerald-500">
-                    <div class="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div class="app-card overflow-hidden h-full border-t-4 border-indigo-600">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-white">
                         <div>
-                            <h3 class="text-slate-900 font-black tracking-tight">Recent Enrollments</h3>
-                            <p class="text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1">Latest students added</p>
+                            <h3 class="text-slate-900 text-sm font-black tracking-tight">Recent Student Enrollments</h3>
+                            <p class="text-[9px] text-slate-400 font-black uppercase tracking-widest mt-0.5">Latest registry changes</p>
                         </div>
-                        <a href="{% url 'portal:student_list' %}" class="text-[10px] font-black text-indigo-600 hover:underline uppercase tracking-widest">
-                            View All Registry
+                        <a href="{% url 'portal:student_list' %}" class="text-[9px] font-black text-indigo-600 hover:underline uppercase tracking-widest">
+                            All Folders →
                         </a>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
-                                <tr class="bg-slate-50/30">
-                                    <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">Student</th>
-                                    <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">ADM No</th>
-                                    <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">Grade</th>
-                                    <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">Stream</th>
+                                <tr class="bg-slate-50/70">
+                                    <th class="px-5 py-3 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">Student Profile</th>
+                                    <th class="px-5 py-3 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">Admission No</th>
+                                    <th class="px-5 py-3 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">Grade Tier</th>
+                                    <th class="px-5 py-3 text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">Stream</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-50">
+                            <tbody class="divide-y divide-slate-100 bg-white">
                                 {% for student in recent_students %}
-                                <tr class="hover:bg-indigo-50/30 transition-colors">
-                                    <td class="px-6 py-4">
-                                        <div class="flex items-center gap-3">
-                                            <div class="w-8 h-8 rounded-lg bg-indigo-100 border border-indigo-200 flex items-center justify-center text-indigo-600 text-[10px] font-black">
+                                <tr class="hover:bg-slate-50/80 transition-colors">
+                                    <td class="px-5 py-3.5">
+                                        <div class="flex items-center gap-2.5">
+                                            <div class="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 text-[10px] font-black">
                                                 {{ student.first_name|slice:":1" }}{{ student.last_name|slice:":1" }}
                                             </div>
-                                            <span class="text-sm font-bold text-slate-900">{{ student.first_name }} {{ student.last_name }}</span>
+                                            <span class="text-xs font-bold text-slate-800">{{ student.first_name }} {{ student.last_name }}</span>
                                         </div>
                                     </td>
-                                    <td class="px-6 py-4 text-xs font-mono font-black text-slate-600">{{ student.admission_number }}</td>
-                                    <td class="px-6 py-4"><span class="px-2 py-1 bg-emerald-100 text-emerald-700 rounded-lg text-[10px] font-black border border-emerald-200 uppercase">{{ student.grade.name }}</span></td>
-                                    <td class="px-6 py-4 text-xs font-bold text-slate-600">{{ student.stream.name }}</td>
+                                    <td class="px-5 py-3.5 text-xs font-mono font-bold text-slate-500">{{ student.admission_number }}</td>
+                                    <td class="px-5 py-3.5"><span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md text-[9px] font-black border border-emerald-100 uppercase">{{ student.grade.name }}</span></td>
+                                    <td class="px-5 py-3.5 text-xs font-semibold text-slate-500">{{ student.stream.name }}</td>
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="4" class="px-6 py-12 text-center text-slate-400 italic">No students registered yet</td>
+                                    <td colspan="4" class="px-5 py-12 text-center text-slate-400 text-xs italic">No entries inside registry yet</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -315,8 +331,7 @@
                 </div>
             </div>
         </div>
-
-    </main>
+    </div>
 </div>
 
 <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
@@ -336,10 +351,7 @@
         tour.addStep({
             id: 'welcome',
             text: 'Karibu sana kwa Mwalimu Ease! Hapa ndio "Command Center" yako. Unaweza kuona kila kitu kinachoendelea shuleni kwa haraka.',
-            attachTo: { 
-                element: '#dashboard-welcome', 
-                on: isMobile ? 'bottom' : 'bottom' 
-            },
+            attachTo: { element: '#dashboard-welcome', on: 'bottom' },
             buttons: [
                 { text: 'Later', action: tour.cancel, secondary: true },
                 { text: 'Sawa', action: tour.next }
@@ -348,31 +360,22 @@
 
         tour.addStep({
             id: 'stats',
-            text: 'This here ni students, walimu, na madarasa that are active kwa sasa in your schhol. Inakupa picha kamili ya shule.',
-            attachTo: { 
-                element: '#dashboard-stats', 
-                on: isMobile ? 'top' : 'bottom' 
-            },
+            text: 'This here ni students, walimu, na madarasa that are active kwa sasa in your school. Inakupa picha kamili ya shule.',
+            attachTo: { element: '#dashboard-stats', on: 'bottom' },
             buttons: [{ text: 'Next', action: tour.next }]
         });
 
         tour.addStep({
             id: 'tools',
             text: 'Tumia hizi "Quick Tools" ku-record alama, ku-enroll wanafunzi, au kuangalia reports. Inaku-save time sana!',
-            attachTo: { 
-                element: '#dashboard-tools', 
-                on: isMobile ? 'top' : 'right' 
-            },
+            attachTo: { element: '#dashboard-tools', on: isMobile ? 'top' : 'right' },
             buttons: [{ text: 'Next', action: tour.next }]
         });
 
         tour.addStep({
             id: 'recent',
             text: 'Hapa utaona list ya wanafunzi walio-enroll hivi karibuni. Ukitaka kuona wote, click "View All Registry". Sawa?',
-            attachTo: { 
-                element: '#dashboard-recent', 
-                on: 'top' 
-            },
+            attachTo: { element: '#dashboard-recent', on: 'top' },
             buttons: [{ text: 'Finish', action: tour.complete }]
         });
 
@@ -380,28 +383,25 @@
     }
 
     document.addEventListener('DOMContentLoaded', function() {
-        // Auto-start for first-time visitors
         if (!localStorage.getItem('dashboard_onboarded')) {
             setTimeout(startDashboardGuide, 1500);
             localStorage.setItem('dashboard_onboarded', 'true');
         }
 
-        // Initialize AOS
         AOS.init({
-            duration: 800,
-            offset: 100,
+            duration: 600,
+            offset: 40,
             once: true,
             easing: 'ease-out-cubic'
         });
 
-        // Animation logic for counters
         const counterElements = document.querySelectorAll('.counter-number');
         
         function animateCounter(element, target) {
             if (!element) return;
             let current = 0;
-            const duration = 2000; // 2 seconds
-            const stepTime = 20; // 20ms steps
+            const duration = 1500; 
+            const stepTime = 20; 
             const totalSteps = duration / stepTime;
             const increment = target / totalSteps;
             
@@ -422,12 +422,12 @@
                 if (entry.isIntersecting) {
                     const target = parseInt(entry.target.getAttribute('data-count'));
                     if (!isNaN(target)) {
-                        setTimeout(() => animateCounter(entry.target, target), 300);
+                        setTimeout(() => animateCounter(entry.target, target), 200);
                         observer.unobserve(entry.target);
                     }
                 }
             });
-        }, { threshold: 0.5 });
+        }, { threshold: 0.2 });
 
         counterElements.forEach(el => observer.observe(el));
     });
