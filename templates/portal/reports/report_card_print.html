@@ -122,6 +122,10 @@
         {% for report in reports %}
         <div class="report-page relative overflow-hidden">
             <div class="watermark uppercase opacity-5">{{ school.name }}</div>
+            
+            {% if not school.is_paid %}
+            <div class="watermark-free">TEST ONLY - FREE ACCOUNT</div>
+            {% endif %}
 
             <!-- Header -->
             <div class="relative z-10 flex items-center justify-between border-b-4 theme-border pb-3 mb-4">
@@ -210,7 +214,15 @@
                                 <span class="font-black theme-accent text-xs">{{ mark.grade }}</span>
                             </td>
                             <td class="px-3 py-1.5 text-center font-bold text-[10px] text-slate-500">{{ mark.rank }}</td>
-                            <td class="px-3 py-1.5 text-[10px] italic font-medium text-slate-500 leading-tight">{{ mark.comment }}</td>
+                            <td class="px-3 py-1.5 text-[10px] italic font-medium text-slate-500 leading-tight">
+                                {{ mark.comment }}
+                                {% if mark.teacher %}
+                                <div class="mt-1 flex items-center gap-1.5 opacity-60 not-italic">
+                                    <span class="text-[7px] font-black uppercase tracking-widest text-slate-400">Tr.</span>
+                                    <span class="text-[8px] font-black uppercase tracking-widest text-indigo-900/40">{{ mark.teacher.first_name }} {{ mark.teacher.last_name }}</span>
+                                </div>
+                                {% endif %}
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>

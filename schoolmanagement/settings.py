@@ -69,9 +69,9 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
-    
     'django.contrib.staticfiles',
     'django.contrib.sites',
+    'django.contrib.sitemaps',
           # ← required by allauth
     
     'allauth',
@@ -98,6 +98,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'allauth.account.middleware.AccountMiddleware',
+    'portal.middleware.SubscriptionMiddleware', # Subscription Expiry Check
     'portal.middleware.RateLimitMiddleware',  # Rate Limiting
 ]
 
@@ -132,6 +133,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'portal.context_processors.academic_info',
+                'portal.context_processors.breadcrumbs',
             ],
         },
     },
@@ -162,11 +164,10 @@ DATABASES = {
     'default': env.db()
 }
 
-# Manually inject SQL mode option & fallback timezone offset (+03:00 for Africa/Nairobi)
-# This forces the session timezone configuration without relying on global MySQL timezone tables.
-DATABASES['default']['OPTIONS'] = {
-    'init_command': "SET sql_mode='STRICT_TRANS_TABLES', time_zone='+03:00';",
-}
+if DATABASES['default'] and 'mysql' in DATABASES['default'].get('ENGINE', ''):
+    DATABASES['default']['OPTIONS'] = {
+        'init_command': "SET sql_mode='STRICT_TRANS_TABLES', time_zone='+03:00';",
+    }
 
 AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend', # Standard Django auth

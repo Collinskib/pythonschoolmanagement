@@ -32,6 +32,7 @@ class School(models.Model):
     temp_admin_password = models.CharField(max_length=100, null=True, blank=True)
     is_paid = models.BooleanField(default=False)
     pro_expiry_date = models.DateField(null=True, blank=True, help_text="Deadline for Pro account subscription")
+    created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
@@ -83,7 +84,7 @@ class StreamDefinition(SchoolOwnedModel):
 class Student(SchoolOwnedModel):
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
-    admission_number = models.CharField(max_length=50, unique=True)
+    admission_number = models.CharField(max_length=50)
     assessment_number = models.CharField(max_length=50, blank=True, null=True)
     
     grade = models.ForeignKey(GradeDefinition, on_delete=models.SET_NULL, null=True, blank=True)
@@ -98,6 +99,11 @@ class Student(SchoolOwnedModel):
     previous_is_alumni = models.BooleanField(default=False)
 
     school = models.ForeignKey(School, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['school', 'admission_number'], name='unique_adm_per_school')
+        ]
     photo = models.ImageField(upload_to='student_photos/', null=True, blank=True)
 
     def __str__(self):

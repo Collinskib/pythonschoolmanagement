@@ -198,11 +198,12 @@
                                         </div>
                                     </td>
                                     <td class="py-5 text-right">
-                                        <a href="{% url 'portal:delete_assessment' assessment.id %}" 
-                                           class="inline-block p-2 text-slate-400 hover:text-red-500 transition-colors"
-                                           onclick="return confirm('Archive this assessment cycle?')">
-                                            🗑️
-                                        </a>
+                                        <form action="{% url 'portal:delete_assessment' assessment.id %}" method="POST" class="inline" onsubmit="return confirm('Archive this assessment cycle?')">
+                                            {% csrf_token %}
+                                            <button type="submit" class="inline-block p-2 text-slate-400 hover:text-red-500 transition-colors">
+                                                🗑️
+                                            </button>
+                                        </form>
                                     </td>
                                 </tr>
                                 {% empty %}

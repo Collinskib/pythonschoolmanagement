@@ -37,6 +37,10 @@ def dict_get_index(lst, index):
         return "-"
 
 @register.filter
+def split(value, arg):
+    return value.split(arg)
+
+@register.filter
 def sum_balance(fees):
     if not fees:
         return 0

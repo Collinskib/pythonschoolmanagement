@@ -1,9 +1,11 @@
 {% extends 'portal/base.html' %}
+{% load custom_filters %}
 
 {% block title %}Mark Sheet | Mwalimu Ease{% endblock %}
 
 {% block extra_css %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
 <style>
     body {
         background: #f8fafc !important;
@@ -29,6 +31,13 @@
         background: radial-gradient(circle at top right, rgba(14, 165, 233, 0.05), transparent),
                     radial-gradient(circle at bottom left, rgba(99, 102, 241, 0.05), transparent);
     }
+    /* PDF Print Optimization */
+    tr {
+        page-break-inside: avoid !important;
+    }
+    thead {
+        display: table-header-group;
+    }
 </style>
 {% endblock %}
 
@@ -42,14 +51,14 @@
             <!-- Header -->
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12">
                 <div>
-                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-slate-400 hover:text-indigo-600 mb-6 transition-colors group">
+                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-6 transition-colors group">
                         <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                         <span class="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
                     </a>
                     <h1 class="text-4xl font-black text-slate-900 tracking-tight mb-2">
                         Official <span class="text-indigo-600">Mark Sheet</span>
                     </h1>
-                    <p class="text-slate-500 font-medium">Detailed performance matrix for your students and subjects.</p>
+                    <p class="text-slate-600 font-medium">Detailed performance matrix for your students and subjects.</p>
                 </div>
 
                 {% if data %}
@@ -62,15 +71,23 @@
                 {% endif %}
             </div>
 
-            <!-- Filters (White Card) -->
             <div class="white-card p-6 md:p-8 mb-12">
-                <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-6">
                     <div class="space-y-2">
                         <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Grade Level</label>
-                        <select name="grade_id" class="mark-input appearance-none" required>
+                        <select name="grade_id" class="mark-input appearance-none" required onchange="this.form.submit()">
                             <option value="">Select Grade</option>
                             {% for grade in grades %}
                             <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"i" %}selected{% endif %}>{{ grade.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Stream (Optional)</label>
+                        <select name="stream_id" class="mark-input appearance-none">
+                            <option value="">All Streams</option>
+                            {% for stream in streams %}
+                            <option value="{{ stream.id }}" {% if selected_stream == stream.id|stringformat:"i" %}selected{% endif %}>{{ stream.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -220,7 +237,7 @@
             {% endif %}
 
             <div class="flex justify-center pb-12">
-                <a href="{% url 'portal:reports_home' %}" class="px-8 py-4 bg-white border border-slate-200 rounded-2xl text-[10px] font-black text-slate-500 hover:text-indigo-600 hover:border-indigo-200 transition-all uppercase tracking-[0.2em] shadow-sm active:scale-95">
+                <a href="{% url 'portal:reports_home' %}" class="px-8 py-4 bg-indigo-600 hover:bg-indigo-700 rounded-2xl text-[10px] font-black text-white transition-all uppercase tracking-[0.2em] shadow-xl active:scale-95">
                     Return to Hub
                 </a>
             </div>
@@ -230,25 +247,86 @@
 
 <script>
     function downloadPDF() {
-        const element = document.getElementById('markSheetContent');
-        if (!element) return;
-        
-        const opt = {
-            margin: [10, 10, 10, 10],
-            filename: `MarkSheet_{{ selected_grade_name|cut:" " }}_{{ selected_assessment_name|cut:" " }}.pdf`,
-            image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { scale: 2, useCORS: true, letterRendering: true },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-        };
-
-        // If mobile, the table is hidden, so we need a way to export it. 
-        // We'll temporarily show it or just use the element even if hidden from display
-        const originalStyle = element.style.display;
-        element.style.display = 'block';
-        
-        html2pdf().set(opt).from(element).save().then(() => {
-            element.style.display = originalStyle;
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+            orientation: 'landscape',
+            unit: 'mm',
+            format: 'a4'
         });
+
+        const schoolName = "{{ school.name|escapejs }}";
+        const gradeName = "{{ selected_grade_name|escapejs }}";
+        const streamName = "{{ selected_stream_name|escapejs }}";
+        const assessmentName = "{{ selected_assessment_name|escapejs }}";
+        
+        // 1. Add Title Header
+        doc.setFontSize(18);
+        doc.setTextColor(15, 23, 42); // slate-900
+        doc.setFont('helvetica', 'bold');
+        doc.text(schoolName, 14, 18);
+        
+        doc.setFontSize(11);
+        doc.setTextColor(51, 65, 85); // slate-700
+        doc.text(`${gradeName} - ${streamName}`, 14, 25);
+
+        doc.setFontSize(10);
+        doc.setTextColor(100, 116, 139); // slate-500
+        doc.text(`Assessment: ${assessmentName}`, 14, 31);
+        
+        doc.setFontSize(9);
+        doc.setTextColor(148, 163, 184); // slate-400
+        doc.setFont('helvetica', 'normal');
+        doc.text(`Official Academic Mark Sheet`, 283, 31, { align: 'right' });
+
+        // 2. Extract Table Data
+        // We find the table within markSheetContent (desktop view)
+        const table = document.querySelector('#markSheetContent table');
+        if (!table) {
+            alert("No table data found to export.");
+            return;
+        }
+
+        doc.autoTable({
+            html: table,
+            startY: 40,
+            theme: 'striped',
+            headStyles: { 
+                fillColor: [79, 70, 229], // indigo-600
+                textColor: 255, 
+                fontSize: 8, 
+                fontStyle: 'bold',
+                halign: 'center'
+            },
+            styles: { 
+                fontSize: 8, 
+                cellPadding: 3,
+                valign: 'middle'
+            },
+            columnStyles: {
+                0: { halign: 'left', cellWidth: 10 }, // #
+                1: { halign: 'left', fontStyle: 'bold', cellWidth: 'auto' }, // Student
+            },
+            // Center align all subject columns, total, mean, grade
+            didParseCell: function(data) {
+                if (data.column.index > 1) {
+                    data.cell.styles.halign = 'center';
+                }
+            },
+            margin: { top: 40, bottom: 20 },
+            didDrawPage: function(data) {
+                // Footer
+                doc.setFontSize(8);
+                doc.setTextColor(148, 163, 184); // slate-400
+                doc.text(
+                    `Generated by Mwalimu Ease Excellence • Page ${data.pageNumber}`,
+                    doc.internal.pageSize.width / 2,
+                    doc.internal.pageSize.height - 10,
+                    { align: 'center' }
+                );
+            }
+        });
+
+        doc.save(`MarkSheet_${gradeName.replace(/\s+/g, '_')}_${assessmentName.replace(/\s+/g, '_')}.pdf`);
     }
 </script>
 {% endblock %}

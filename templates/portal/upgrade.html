@@ -42,19 +42,32 @@
     .gradient-header * { color: white !important; }
 
     .app-input-light {
-        @apply w-full px-5 py-4 bg-white border border-slate-200 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all text-slate-900 placeholder-slate-400 font-semibold text-sm;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.02);
-    }
-    .app-input-light:hover {
-        @apply border-slate-300;
+        width: 100%;
+        padding: 1rem 1.25rem;
+        background-color: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1rem;
+        outline: none;
+        transition: all 0.2s;
+        font-weight: 600;
+        font-size: 0.875rem;
+        color: #0f172a;
     }
     .app-input-light:focus {
-        @apply bg-white;
-        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1), 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        border-color: #6366f1;
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
     }
 
     .benefit-item {
-        @apply flex gap-4 p-4 rounded-2xl border border-slate-50 hover:bg-slate-50 transition-all;
+        display: flex;
+        gap: 1rem;
+        padding: 1rem;
+        border-radius: 1rem;
+        border: 1px solid #f8fafc;
+        transition: all 0.2s;
+    }
+    .benefit-item:hover {
+        background-color: #f8fafc;
     }
 
     /* Mobile adjustments */
@@ -66,252 +79,226 @@
 {% endblock %}
 
 {% block content %}
-<div class="flex flex-col lg:flex-row min-h-screen bg-[#f8fafc]">
-    <!-- Sidebar -->
-    {% include "portal/partials/sidebar.html" with active='upgrade' %}
-
-    <!-- Main Content -->
-    <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar relative">
-        <div class="upgrade-container">
-            <div id="upgrade-root" class="w-full max-w-3xl"></div>
-        </div>
-    </main>
-</div>
-
-<!-- React & Babel CDNs -->
-<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-
-<script type="text/babel">
-    const { useState } = React;
-
-    const UpgradePage = () => {
-        const isPro = "{{ school.is_paid }}" === "True";
-        const expiryDate = "{{ school.pro_expiry_date|date:'d M Y'|default:'N/A' }}";
-        
-        const [formData, setFormData] = useState({
-            full_name: "{{ last_request.full_name|default:'' }}",
-            personal_email: "{{ last_request.personal_email|default:request.user.email|default:'' }}",
-            personal_phone: "{{ last_request.personal_phone|default:'' }}",
-            school_code: "{{ school.code }}"
-        });
-        const [status, setStatus] = useState('idle');
-        const [message, setMessage] = useState('');
-
-        const handleChange = (e) => {
-            setFormData({ ...formData, [e.target.name]: e.target.value });
-        };
-
-        const handleSubmit = async (e) => {
-            e.preventDefault();
-            setStatus('sending');
-
+<div class="flex flex-col lg:flex-row min-h-screen bg-[#f8fafc]" 
+     x-data="{
+        isPro: '{{ school.is_paid }}' === 'True',
+        expiryDate: '{{ school.pro_expiry_date|date:'d M Y'|default:'N/A' }}',
+        status: 'idle',
+        message: '',
+        formData: {
+            full_name: '{{ last_request.full_name|default:'' }}',
+            personal_email: '{{ last_request.personal_email|default:request.user.email|default:'' }}',
+            personal_phone: '{{ last_request.personal_phone|default:'' }}',
+            school_code: '{{ school.code }}'
+        },
+        async handleSubmit() {
+            this.status = 'sending';
             try {
-                const response = await fetch("{% url 'portal:upgrade' %}", {
+                const response = await fetch('{% url 'portal:upgrade' %}', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRFToken': '{{ csrf_token }}'
                     },
-                    body: JSON.stringify(formData)
+                    body: JSON.stringify(this.formData)
                 });
 
                 if (response.ok) {
-                    setStatus('success');
+                    this.status = 'success';
                     const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
                     if (isMobile) {
-                        const whatsappMsg = `Hi Mwalimu Ease! I'd like to upgrade my school.\n\nName: ${formData.full_name}\nSchool Code: ${formData.school_code}\nEmail: ${formData.personal_email}\nPhone: ${formData.personal_phone}`;
+                        const whatsappMsg = `Hi Mwalimu Ease! I'd like to upgrade my school.\n\nName: ${this.formData.full_name}\nSchool Code: ${this.formData.school_code}\nEmail: ${this.formData.personal_email}\nPhone: ${this.formData.personal_phone}`;
                         const encodedMsg = encodeURIComponent(whatsappMsg);
                         window.open(`https://wa.me/254707990445?text=${encodedMsg}`, '_blank');
                     }
                 } else {
                     const data = await response.json();
-                    setStatus('error');
-                    setMessage(data.message || 'Something went wrong.');
+                    this.status = 'error';
+                    this.message = data.message || 'Something went wrong.';
                 }
             } catch (err) {
-                setStatus('error');
-                setMessage('Network error. Please try again.');
+                this.status = 'error';
+                this.message = 'Network error. Please try again.';
             }
-        };
-
-        if (status === 'success') {
-            return (
-                <div className="premium-card p-12 text-center animate-slide-in">
-                    <div className="w-24 h-24 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                        </svg>
-                    </div>
-                    <h2 className="text-4xl font-black text-slate-900 mb-6">Request Received!</h2>
-                    <p className="text-slate-600 text-xl mb-10 leading-relaxed max-w-md mx-auto">
-                        You're on your way to total school transformation. We care about your success and will be in touch within 24 hours to help you unlock the full Pro experience.
-                    </p>
-                    <a href="{% url 'portal:dashboard' %}" className="inline-block px-10 py-5 bg-indigo-600 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl shadow-indigo-200 hover:bg-indigo-700 transition-all active:scale-95">
-                        Back to Dashboard
-                    </a>
-                </div>
-            );
         }
+     }">
+    <!-- Sidebar -->
+    {% include "portal/partials/sidebar.html" with active='upgrade' %}
 
-        if (isPro && status === 'idle') {
-            return (
-                <div className="premium-card animate-slide-in">
-                    <div className="gradient-header bg-gradient-to-r from-emerald-500 to-teal-600">
-                        <span className="inline-block px-4 py-2 bg-white/20 rounded-full text-[10px] font-black uppercase tracking-[0.2em] mb-4">
-                            Premium Active
-                        </span>
-                        <h1 className="text-4xl md:text-5xl font-black mb-4 tracking-tight">You're on Pro!</h1>
-                        <p className="text-emerald-50 text-lg max-w-md mx-auto font-medium">
-                            Your school is enjoying the full power of Mwalimu Ease. Thank you for choosing excellence.
-                        </p>
-                    </div>
-                    <div className="p-12 text-center">
-                        <div className="inline-flex flex-col items-center p-8 bg-emerald-50 rounded-[2.5rem] border border-emerald-100 mb-8">
-                            <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-2">Subscription Expires On</span>
-                            <span className="text-3xl font-black text-slate-900">{expiryDate}</span>
+    <div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar relative">
+        <div class="upgrade-container">
+            <div class="w-full max-w-3xl">
+                
+                <!-- Success State -->
+                <template x-if="status === 'success'">
+                    <div class="premium-card p-12 text-center animate-slide-in">
+                        <div class="w-24 h-24 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                            </svg>
                         </div>
-                        <p className="text-slate-500 mb-8 max-w-sm mx-auto">
-                            Need to extend your subscription or have questions? Our support team is always here to help.
+                        <h2 class="text-4xl font-black text-slate-900 mb-6">Request Received!</h2>
+                        <p class="text-slate-600 text-xl mb-10 leading-relaxed max-w-md mx-auto">
+                            You're on your way to total school transformation. We care about your success and will be in touch within 24 hours to help you unlock the full Pro experience.
                         </p>
-                        <button 
-                            onClick={() => setStatus('resend')}
-                            className="px-10 py-5 bg-white border-2 border-slate-200 text-slate-700 font-black uppercase tracking-widest rounded-2xl hover:border-emerald-500 hover:text-emerald-600 transition-all active:scale-95"
-                        >
-                            Contact Support
-                        </button>
+                        <a href="{% url 'portal:dashboard' %}" class="inline-block px-10 py-5 bg-indigo-600 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl shadow-indigo-200 hover:bg-indigo-700 transition-all active:scale-95">
+                            Back to Dashboard
+                        </a>
                     </div>
-                </div>
-            );
-        }
+                </template>
 
-        return (
-            <div className="premium-card animate-slide-in">
-                <div className="gradient-header">
-                    <span className="inline-block px-4 py-2 bg-white/20 rounded-full text-[10px] font-black uppercase tracking-[0.2em] mb-4">
-                        Unlock Premium Power
-                    </span>
-                    <h1 className="text-4xl md:text-5xl font-black mb-4 tracking-tight">Upgrade Your School</h1>
-                    <p className="text-indigo-100 text-lg max-w-md mx-auto font-medium">
-                        Don't let manual paperwork hold your school back. Unlock official reporting and elite efficiency today.
-                    </p>
-                </div>
-
-                <div className="p-8 md:p-12">
-                    <div className="grid md:grid-cols-2 gap-8 mb-12">
-                        <div className="benefit-item">
-                            <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0">
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                            </div>
-                            <div>
-                                <h4 className="font-black text-slate-900 mb-1">Official Reporting</h4>
-                                <p className="text-sm text-slate-500 font-medium">Remove "TEST ONLY" watermarks and print professional report cards instantly.</p>
-                            </div>
+                <!-- Active Pro State -->
+                <template x-if="isPro && status === 'idle'">
+                    <div class="premium-card animate-slide-in">
+                        <div class="gradient-header bg-gradient-to-r from-emerald-500 to-teal-600">
+                            <span class="inline-block px-4 py-2 bg-white/20 rounded-full text-[10px] font-black uppercase tracking-[0.2em] mb-4">
+                                Premium Active
+                            </span>
+                            <h1 class="text-4xl md:text-5xl font-black mb-4 tracking-tight">You're on Pro!</h1>
+                            <p class="text-emerald-50 text-lg max-w-md mx-auto font-medium">
+                                Your school is enjoying the full power of Mwalimu Ease. Thank you for choosing excellence.
+                            </p>
                         </div>
-                        <div className="benefit-item">
-                            <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center flex-shrink-0">
-                                <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
+                        <div class="p-12 text-center">
+                            <div class="inline-flex flex-col items-center p-8 bg-emerald-50 rounded-[2.5rem] border border-emerald-100 mb-8">
+                                <span class="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-2">Subscription Expires On</span>
+                                <span class="text-3xl font-black text-slate-900" x-text="expiryDate"></span>
                             </div>
-                            <div>
-                                <h4 className="font-black text-slate-900 mb-1">Finance Hub</h4>
-                                <p className="text-sm text-slate-500 font-medium">Full fee tracking, receipt generation, and financial analytics for your school.</p>
-                            </div>
+                            <p class="text-slate-500 mb-8 max-w-sm mx-auto">
+                                Need to extend your subscription or have questions? Our support team is always here to help.
+                            </p>
+                            <button 
+                                @click="status = 'resend'"
+                                class="px-10 py-5 bg-white border-2 border-slate-200 text-slate-700 font-black uppercase tracking-widest rounded-2xl hover:border-emerald-500 hover:text-emerald-600 transition-all active:scale-95"
+                            >
+                                Contact Support
+                            </button>
                         </div>
                     </div>
+                </template>
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                        <div className="grid md:grid-cols-2 gap-6">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Full Name</label>
-                                <input 
-                                    type="text" 
-                                    name="full_name"
-                                    required
-                                    value={formData.full_name}
-                                    onChange={handleChange}
-                                    placeholder="e.g. Principal Jane Doe"
-                                    className="app-input-light"
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">School Code</label>
-                                <input 
-                                    type="text" 
-                                    readOnly
-                                    value={formData.school_code}
-                                    className="app-input-light bg-slate-100 opacity-60 cursor-not-allowed"
-                                />
-                            </div>
+                <!-- Initial/Form State -->
+                <template x-if="!isPro && status !== 'success' || status === 'resend'">
+                    <div class="premium-card animate-slide-in">
+                        <div class="gradient-header">
+                            <span class="inline-block px-4 py-2 bg-white/20 rounded-full text-[10px] font-black uppercase tracking-[0.2em] mb-4">
+                                Unlock Premium Power
+                            </span>
+                            <h1 class="text-4xl md:text-5xl font-black mb-4 tracking-tight">Upgrade Your School</h1>
+                            <p class="text-indigo-100 text-lg max-w-md mx-auto font-medium">
+                                Don't let manual paperwork hold your school back. Unlock official reporting and elite efficiency today.
+                            </p>
                         </div>
 
-                        <div className="grid md:grid-cols-2 gap-6">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Personal Email</label>
-                                <input 
-                                    type="email" 
-                                    name="personal_email"
-                                    required
-                                    value={formData.personal_email}
-                                    onChange={handleChange}
-                                    placeholder="yourname@gmail.com"
-                                    className="app-input-light"
-                                />
+                        <div class="p-8 md:p-12">
+                            <div class="grid md:grid-cols-2 gap-8 mb-12">
+                                <div class="benefit-item">
+                                    <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-black text-slate-900 mb-1">Official Reporting</h4>
+                                        <p class="text-sm text-slate-500 font-medium">Remove "TEST ONLY" watermarks and print professional report cards instantly.</p>
+                                    </div>
+                                </div>
+                                <div class="benefit-item">
+                                    <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <h4 class="font-black text-slate-900 mb-1">Finance Hub</h4>
+                                        <p class="text-sm text-slate-500 font-medium">Full fee tracking, receipt generation, and financial analytics for your school.</p>
+                                    </div>
+                                </div>
                             </div>
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Personal Phone</label>
-                                <input 
-                                    type="tel" 
-                                    name="personal_phone"
-                                    required
-                                    value={formData.personal_phone}
-                                    onChange={handleChange}
-                                    placeholder="0707 XXX XXX"
-                                    className="app-input-light"
-                                />
-                            </div>
+
+                            <form @submit.prevent="handleSubmit" class="space-y-6">
+                                <div class="grid md:grid-cols-2 gap-6">
+                                    <div class="space-y-2">
+                                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Full Name</label>
+                                        <input 
+                                            type="text" 
+                                            name="full_name"
+                                            required
+                                            x-model="formData.full_name"
+                                            placeholder="e.g. Principal Jane Doe"
+                                            class="app-input-light"
+                                        />
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">School Code</label>
+                                        <input 
+                                            type="text" 
+                                            readOnly
+                                            x-model="formData.school_code"
+                                            class="app-input-light bg-slate-100 opacity-60 cursor-not-allowed"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div class="grid md:grid-cols-2 gap-6">
+                                    <div class="space-y-2">
+                                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Personal Email</label>
+                                        <input 
+                                            type="email" 
+                                            name="personal_email"
+                                            required
+                                            x-model="formData.personal_email"
+                                            placeholder="yourname@gmail.com"
+                                            class="app-input-light"
+                                        />
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Personal Phone</label>
+                                        <input 
+                                            type="tel" 
+                                            name="personal_phone"
+                                            required
+                                            x-model="formData.personal_phone"
+                                            placeholder="0707 XXX XXX"
+                                            class="app-input-light"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div x-show="status === 'error'" class="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-sm font-bold" x-text="message">
+                                </div>
+
+                                <button 
+                                    type="submit"
+                                    :disabled="status === 'sending'"
+                                    class="w-full py-5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl shadow-indigo-100 flex items-center justify-center gap-3 group active:scale-95"
+                                >
+                                    <template x-if="status === 'sending'">
+                                        <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                        </svg>
+                                    </template>
+                                    <template x-if="status !== 'sending'">
+                                        <div class="flex items-center gap-3">
+                                            <span>Send Upgrade Request</span>
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                            </svg>
+                                        </div>
+                                    </template>
+                                </button>
+                                
+                                <p class="text-center text-slate-400 text-xs font-bold uppercase tracking-widest pt-4">
+                                    We care about your school's excellence.
+                                </p>
+                            </form>
                         </div>
+                    </div>
+                </template>
 
-                        {status === 'error' && (
-                            <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-sm font-bold">
-                                {message}
-                            </div>
-                        )}
-
-                        <button 
-                            type="submit"
-                            disabled={status === 'sending'}
-                            className="w-full py-5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl shadow-indigo-100 flex items-center justify-center gap-3 group active:scale-95"
-                        >
-                            {status === 'sending' ? (
-                                <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                </svg>
-                            ) : (
-                                <>
-                                    <span>Send Upgrade Request</span>
-                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                                    </svg>
-                                </>
-                            )}
-                        </button>
-                        
-                        <p className="text-center text-slate-400 text-xs font-bold uppercase tracking-widest pt-4">
-                            We care about your school's excellence.
-                        </p>
-                    </form>
-                </div>
             </div>
-        );
-    };
-
-    const root = ReactDOM.createRoot(document.getElementById('upgrade-root'));
-    root.render(<UpgradePage />);
-</script>
+        </div>
+    </div>
+</div>
 {% endblock %}

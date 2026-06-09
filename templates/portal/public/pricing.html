@@ -1,0 +1,303 @@
+{% extends 'portal/base.html' %}
+{% load static custom_filters %}
+
+{% block title %}Pricing | Mwalimu Ease - Affordable School Management for Kenya{% endblock %}
+
+{% block meta_description %}Simple, transparent pricing for Kenyan schools. Only Ksh 50 per student per year. Unlimited features, 60-day free trial, and no hidden costs.{% endblock %}
+
+{% block extra_css %}
+<link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    
+    .pricing-hero {
+        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.08), transparent),
+                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.08), transparent);
+    }
+
+    .pricing-card {
+        background: white;
+        border: 2px solid #e2e8f0;
+        border-radius: 2.5rem;
+        transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .pricing-card:hover {
+        transform: translateY(-12px);
+        box-shadow: 0 40px 60px -15px rgba(99, 102, 241, 0.15);
+        border-color: #6366f1;
+    }
+
+    .premium-badge {
+        background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+        box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4);
+    }
+
+    .calculator-input {
+        background: #f1f5f9;
+        border: 2px solid transparent;
+        transition: all 0.3s;
+    }
+    .calculator-input:focus {
+        background: white;
+        border-color: #6366f1;
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        outline: none;
+    }
+
+    .text-gradient {
+        background: linear-gradient(to right, #4f46e5, #0ea5e9);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .faq-item {
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .faq-item:last-child {
+        border-bottom: none;
+    }
+
+    @keyframes float {
+        0% { transform: translateY(0px); }
+        50% { transform: translateY(-10px); }
+        100% { transform: translateY(0px); }
+    }
+    .animate-float {
+        animation: float 4s ease-in-out infinite;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+
+<main class="pricing-hero pt-32 pb-20 px-6">
+    <div class="max-w-7xl mx-auto">
+        <!-- Hero Header -->
+        <div class="text-center mb-20 space-y-6" data-aos="fade-up">
+            <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-50 border border-indigo-100 mb-4">
+                <span class="text-indigo-600 text-xs font-black uppercase tracking-widest">Pricing Built for Africa</span>
+            </div>
+            <h1 class="text-5xl md:text-7xl font-black text-slate-900 tracking-tight">
+                Simple, Fair, <span class="text-gradient">Powerful.</span>
+            </h1>
+            <p class="max-w-2xl mx-auto text-lg md:text-xl text-slate-600 font-medium leading-relaxed">
+                No hidden setup fees. No complex tiers. Just a flat rate of <span class="text-indigo-600 font-bold">Ksh 50</span> per student, per year. Everything included.
+            </p>
+        </div>
+
+        <!-- Main Pricing Section -->
+        <div class="grid lg:grid-cols-2 gap-12 items-start mb-32">
+            <!-- Left: Pricing Card -->
+            <div class="pricing-card p-8 md:p-12 shadow-2xl" data-aos="fade-right">
+                <div class="absolute top-0 right-0 p-8">
+                    <span class="premium-badge text-white text-[10px] font-black uppercase tracking-[0.2em] px-4 py-1.5 rounded-full">Best Value</span>
+                </div>
+                
+                <div class="space-y-8">
+                    <div>
+                        <h2 class="text-3xl font-black text-slate-900 mb-2 uppercase tracking-tight">Mwalimu Pro</h2>
+                        <p class="text-slate-500 font-medium">The complete management engine for modern Kenyan schools.</p>
+                    </div>
+
+                    <div class="flex items-baseline gap-2">
+                        <span class="text-5xl font-black text-slate-900 tracking-tighter">Ksh 50</span>
+                        <span class="text-slate-400 font-bold uppercase text-xs tracking-widest">/ Student / Year</span>
+                    </div>
+
+                    <div class="pt-8 border-t border-slate-100">
+                        <ul class="space-y-4">
+                            {% for feature in "Full CBE & 8-4-4 Grading,Batch Student Reports (PDF/Excel),Comprehensive Fee Management,Library & Book Inventory,Staff & Class Teacher Portals,Parent-ready SMS Notifications,Daily Data Auto-Backups,Premium Priority Support"|split:"," %}
+                            <li class="flex items-center gap-3">
+                                <div class="w-6 h-6 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center flex-shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                                </div>
+                                <span class="text-slate-700 font-bold text-sm tracking-tight">{{ feature }}</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    {% if request.user.is_authenticated %}
+                    <a href="{% url 'portal:upgrade' %}" class="block w-full py-5 bg-slate-900 text-white text-center rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-xl hover:bg-indigo-600 transition-all active:scale-95">
+                        Start Your Free Trial
+                    </a>
+                    {% else %}
+                    <a href="{% url 'portal:login' %}?mode=register" class="block w-full py-5 bg-slate-900 text-white text-center rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-xl hover:bg-indigo-600 transition-all active:scale-95">
+                        Start Your Free Trial
+                    </a>
+                    {% endif %}
+                    <p class="text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">No credit card required • 60 days free</p>
+                </div>
+            </div>
+
+            <!-- Right: Interactive Calculator -->
+            <div class="space-y-12" data-aos="fade-left">
+                <div class="bg-white rounded-[2.5rem] p-10 border border-slate-200 shadow-xl" x-data="{ students: 200 }">
+                    <h3 class="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
+                        <span class="text-3xl">🧮</span> Investment Calculator
+                    </h3>
+                    
+                    <div class="space-y-8">
+                        <div class="space-y-3">
+                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Total Enrollment</label>
+                            <input type="number" x-model="students" class="calculator-input w-full px-6 py-4 rounded-2xl font-black text-2xl text-slate-900" placeholder="Number of students...">
+                            <input type="range" min="10" max="2000" x-model="students" class="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-indigo-600 mt-4">
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8 border-t border-slate-100">
+                            <div>
+                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Total per Year</p>
+                                <p class="text-3xl font-black text-indigo-600 tracking-tighter">Ksh <span x-text="(students * 50).toLocaleString()"></span></p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Per Term (4 Months)</p>
+                                <p class="text-3xl font-black text-amber-600 tracking-tighter">Ksh <span x-text="Math.round((students * 50) / 3).toLocaleString()"></span></p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Effective Monthly</p>
+                                <p class="text-3xl font-black text-emerald-600 tracking-tighter">Ksh <span x-text="Math.round((students * 50) / 12).toLocaleString()"></span></p>
+                            </div>
+                        </div>
+
+                        <div class="p-4 bg-indigo-50 rounded-2xl flex items-start gap-4">
+                            <span class="text-xl">💡</span>
+                            <p class="text-xs text-indigo-700 font-bold leading-relaxed">
+                                At just Ksh 4.16 per student per month, Mwalimu Ease costs less than a single sheet of printed paper. We built it to be the most affordable system in Kenya.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-6">
+                    <div class="bg-amber-50 p-6 rounded-[2rem] border border-amber-100">
+                        <p class="text-3xl mb-2">🛡️</p>
+                        <h4 class="font-black text-amber-900 text-sm uppercase tracking-tight mb-1">60-Day Trial</h4>
+                        <p class="text-[10px] text-amber-700 font-bold leading-relaxed uppercase">Fully unlocked features for two whole months. No risk.</p>
+                    </div>
+                    <div class="bg-violet-50 p-6 rounded-[2rem] border border-violet-100">
+                        <p class="text-3xl mb-2">🔌</p>
+                        <h4 class="font-black text-violet-900 text-sm uppercase tracking-tight mb-1">Zero Setup Fees</h4>
+                        <p class="text-[10px] text-violet-700 font-bold leading-relaxed uppercase">We won't charge you a single cent for implementation or training.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Copywriting Section: Why Mwalimu Ease? -->
+        <div class="mb-32">
+            <div class="text-center mb-16" data-aos="fade-up">
+                <h2 class="text-4xl font-black text-slate-900 tracking-tight mb-4">Why pay per student?</h2>
+                <p class="text-slate-500 font-medium max-w-xl mx-auto">Traditional software charges flat fees that hurt small schools. Our model is built for fairness.</p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="p-8 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm hover:shadow-xl transition-all" data-aos="fade-up" data-aos-delay="100">
+                    <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center text-xl mb-6 shadow-sm">📈</div>
+                    <h3 class="font-black text-slate-900 text-lg mb-3 tracking-tight">Scale at your pace</h3>
+                    <p class="text-slate-600 text-sm leading-relaxed font-medium">Pay only for what you use. Whether you have 50 students or 5,000, your costs always match your size.</p>
+                </div>
+                <div class="p-8 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm hover:shadow-xl transition-all" data-aos="fade-up" data-aos-delay="200">
+                    <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center text-xl mb-6 shadow-sm">🔓</div>
+                    <h3 class="font-black text-slate-900 text-lg mb-3 tracking-tight">Unlimited Everything</h3>
+                    <p class="text-slate-600 text-sm leading-relaxed font-medium">We never cap your data. Enjoy unlimited subjects, reports, teacher accounts, and library entries at no extra cost.</p>
+                </div>
+                <div class="p-8 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm hover:shadow-xl transition-all" data-aos="fade-up" data-aos-delay="300">
+                    <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center text-xl mb-6 shadow-sm">💼</div>
+                    <h3 class="font-black text-slate-900 text-lg mb-3 tracking-tight">Professional Branding</h3>
+                    <p class="text-slate-600 text-sm leading-relaxed font-medium">Your logo, your school name, your identity. We provide white-labeled reports that make your school look world-class.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- FAQ Section -->
+        <div class="max-w-3xl mx-auto" data-aos="fade-up">
+            <h2 class="text-3xl font-bold text-slate-900 text-center mb-12 tracking-tight">Frequently Asked Questions</h2>
+            <div class="space-y-4" x-data="{ active: null }">
+                
+                <div class="faq-item py-6">
+                    <button @click="active = active === 1 ? null : 1" class="flex items-center justify-between w-full text-left group">
+                        <span class="text-base font-bold text-slate-900 group-hover:text-indigo-600 transition-colors tracking-tight">How does the 60-day free trial work?</span>
+                        <span class="text-slate-300 group-hover:text-indigo-600 transition-all text-xl" :class="active === 1 ? 'rotate-45' : ''">+</span>
+                    </button>
+                    <div x-show="active === 1" x-collapse x-cloak class="mt-4">
+                        <p class="text-slate-600 text-sm leading-relaxed font-medium">The moment you sign up, your school gets full Pro access for 60 days. You can upload students, generate real report cards, and track fees. No credit card is needed. If you love it, you can pay to continue after 60 days.</p>
+                    </div>
+                </div>
+
+                <div class="faq-item py-6">
+                    <button @click="active = active === 2 ? null : 2" class="flex items-center justify-between w-full text-left group">
+                        <span class="text-base font-bold text-slate-900 group-hover:text-indigo-600 transition-colors tracking-tight">Are there any hidden costs?</span>
+                        <span class="text-slate-300 group-hover:text-indigo-600 transition-all text-xl" :class="active === 2 ? 'rotate-45' : ''">+</span>
+                    </button>
+                    <div x-show="active === 2" x-collapse x-cloak class="mt-4">
+                        <p class="text-slate-600 text-sm leading-relaxed font-medium">None. We don't charge for training, data migration, or customer support. The only thing you pay is the Ksh 50 per student annual fee. SMS bundles are optional extras.</p>
+                    </div>
+                </div>
+
+                <div class="faq-item py-6">
+                    <button @click="active = active === 3 ? null : 3" class="flex items-center justify-between w-full text-left group">
+                        <span class="text-base font-bold text-slate-900 group-hover:text-indigo-600 transition-colors tracking-tight">What happens if our enrollment grows mid-year?</span>
+                        <span class="text-slate-300 group-hover:text-indigo-600 transition-all text-xl" :class="active === 3 ? 'rotate-45' : ''">+</span>
+                    </button>
+                    <div x-show="active === 3" x-collapse x-cloak class="mt-4">
+                        <p class="text-slate-600 text-sm leading-relaxed font-medium">Mwalimu Ease is flexible. If you enroll new students mid-term, you simply top up your subscription for those students. We grow with you.</p>
+                    </div>
+                </div>
+
+                <div class="faq-item py-6">
+                    <button @click="active = active === 4 ? null : 4" class="flex items-center justify-between w-full text-left group">
+                        <span class="text-base font-bold text-slate-900 group-hover:text-indigo-600 transition-colors tracking-tight">Is our school data safe?</span>
+                        <span class="text-slate-300 group-hover:text-indigo-600 transition-all text-xl" :class="active === 4 ? 'rotate-45' : ''">+</span>
+                    </button>
+                    <div x-show="active === 4" x-collapse x-cloak class="mt-4">
+                        <p class="text-slate-600 text-sm leading-relaxed font-medium">Absolutely. We use industry-standard encryption and perform daily automated backups. Your school's data is isolated and secure at all times.</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Final CTA Section -->
+<section class="bg-slate-900 py-24 px-6 overflow-hidden relative">
+    <div class="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_50%_120%,#4f46e5,transparent)]"></div>
+    <div class="max-w-4xl mx-auto text-center relative z-10" data-aos="zoom-in">
+        <h2 class="text-4xl md:text-5xl font-black text-white mb-8 tracking-tight">Ready to transform your school?</h2>
+        <p class="text-slate-400 text-lg mb-12 font-medium">Join 50+ visionary schools across Kenya who have ditched the paperwork for Mwalimu Ease.</p>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
+            {% if request.user.is_authenticated %}
+            <a href="{% url 'portal:upgrade' %}" class="w-full sm:w-auto px-10 py-5 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-2xl shadow-indigo-500/20 hover:bg-indigo-500 transition-all active:scale-95">
+                Start Your 60-Day Trial
+            </a>
+            {% else %}
+            <a href="{% url 'portal:login' %}?mode=register" class="w-full sm:w-auto px-10 py-5 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-2xl shadow-indigo-500/20 hover:bg-indigo-500 transition-all active:scale-95">
+                Start Your 60-Day Trial
+            </a>
+            {% endif %}
+            <a href="{% url 'portal:about' %}" class="w-full sm:w-auto px-10 py-5 bg-white/5 text-white border border-white/10 rounded-2xl font-black uppercase tracking-[0.2em] text-xs hover:bg-white/10 transition-all">
+                Learn More
+            </a>
+        </div>
+    </div>
+</section>
+
+<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+<script>
+    AOS.init({
+        once: true,
+        duration: 800,
+        easing: 'ease-out-cubic'
+    });
+</script>
+{% endblock %}

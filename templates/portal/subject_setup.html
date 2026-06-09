@@ -198,11 +198,14 @@
                             </div>
                         </div>
                         <div class="flex items-center gap-3">
-                            <a href="{% url 'portal:delete_subject' subject.id %}" class="text-slate-300 hover:text-rose-500 transition-colors opacity-0 group-hover/row:opacity-100" onclick="return confirm('Remove this subject from your school?')">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                            </a>
+                            <form action="{% url 'portal:delete_subject' subject.id %}" method="POST" class="inline" onsubmit="return confirm('Remove this subject from your school?')">
+                                {% csrf_token %}
+                                <button type="submit" class="text-slate-300 hover:text-rose-500 transition-colors opacity-0 group-hover/row:opacity-100">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                </button>
+                            </form>
                         </div>
-                    </div>
+                        </div>
                     {% empty %}
                     <div class="py-12 text-center border-2 border-dashed border-slate-100 rounded-3xl">
                         <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest">No Subjects Added</p>

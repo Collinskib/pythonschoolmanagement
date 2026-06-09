@@ -4,15 +4,17 @@
             <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center shadow-lg border border-white/20">
                 <span class="text-xl">🚀</span>
             </div>
-            <span class="text-xl font-black text-slate-900 dark:text-white tracking-tight">Mwalimu Ease</span>
+            <span class="text-xl font-bold text-slate-900 dark:text-white tracking-tight">Mwalimu Ease</span>
         </div>
         
         <!-- Desktop Nav -->
         <div class="hidden md:flex items-center space-x-8">
-            <a href="{% url 'portal:landing' %}" class="text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition-colors">Home</a>
-            <a href="{% url 'portal:blog_home' %}" class="text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition-colors">News</a>
-            <a href="{% url 'portal:about' %}" class="text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition-colors">About Us</a>
-            <a href="{% url 'portal:support' %}" class="text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition-colors">Support</a>
+            <a href="{% url 'portal:landing' %}" class="text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition-colors">Home</a>
+            <a href="{% url 'portal:blog_home' %}" class="text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition-colors">News</a>
+            <a href="{% url 'portal:pricing' %}" class="text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition-colors">Pricing</a>
+            <a href="{% url 'swap:swap_index' %}" class="text-xs font-bold uppercase tracking-widest text-indigo-600 hover:text-indigo-700 transition-colors">Swaps</a>
+            <a href="{% url 'portal:about' %}" class="text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition-colors">About Us</a>
+            <a href="{% url 'portal:support' %}" class="text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white transition-colors">Support</a>
         </div>
 
         <div class="flex items-center space-x-4">
@@ -31,10 +33,16 @@
                 </template>
             </button>
             
-            <a href="{% url 'portal:login' %}" class="hidden sm:block text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white px-4 py-2 rounded-xl transition-all">Login</a>
-            <a href="{% url 'portal:login' %}" class="px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase tracking-widest shadow-lg hover:bg-indigo-700 active:scale-95 transition-all">
+            {% if request.user.is_authenticated %}
+            <a href="{% url 'portal:dashboard' %}" class="px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-bold text-xs uppercase tracking-widest shadow-lg hover:bg-indigo-700 active:scale-95 transition-all">
+                Your School Dashboard
+            </a>
+            {% else %}
+            <a href="{% url 'portal:login' %}" class="hidden sm:block text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-white px-4 py-2 rounded-xl transition-all">Login</a>
+            <a href="{% url 'portal:login' %}" class="px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-bold text-xs uppercase tracking-widest shadow-lg hover:bg-indigo-700 active:scale-95 transition-all">
                 Get Started
             </a>
+            {% endif %}
 
             <!-- Mobile Menu Toggle -->
             <button @click="mobileMenu = !mobileMenu" class="md:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
@@ -59,11 +67,17 @@
          x-transition:leave-end="opacity-0 -translate-y-4"
          class="md:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-8 space-y-6 shadow-2xl">
         <div class="flex flex-col space-y-4">
-            <a href="{% url 'portal:landing' %}" class="text-sm font-black uppercase tracking-widest text-slate-900 dark:text-white">Home</a>
-            <a href="{% url 'portal:blog_home' %}" class="text-sm font-black uppercase tracking-widest text-slate-900 dark:text-white">News</a>
-            <a href="{% url 'portal:about' %}" class="text-sm font-black uppercase tracking-widest text-slate-900 dark:text-white">About Us</a>
-            <a href="{% url 'portal:support' %}" class="text-sm font-black uppercase tracking-widest text-slate-900 dark:text-white">Support</a>
-            <a href="{% url 'portal:login' %}" class="text-sm font-black uppercase tracking-widest text-slate-900 dark:text-white">Login</a>
+            <a href="{% url 'portal:landing' %}" class="text-sm font-bold uppercase tracking-widest text-slate-900 dark:text-white">Home</a>
+            <a href="{% url 'portal:blog_home' %}" class="text-sm font-bold uppercase tracking-widest text-slate-900 dark:text-white">News</a>
+            <a href="{% url 'portal:pricing' %}" class="text-sm font-bold uppercase tracking-widest text-slate-900 dark:text-white">Pricing</a>
+            <a href="{% url 'swap:swap_index' %}" class="text-sm font-bold uppercase tracking-widest text-indigo-600">Swaps</a>
+            <a href="{% url 'portal:about' %}" class="text-sm font-bold uppercase tracking-widest text-slate-900 dark:text-white">About Us</a>
+            <a href="{% url 'portal:support' %}" class="text-sm font-bold uppercase tracking-widest text-slate-900 dark:text-white">Support</a>
+            {% if request.user.is_authenticated %}
+            <a href="{% url 'portal:dashboard' %}" class="text-sm font-bold uppercase tracking-widest text-indigo-600">Your School Dashboard</a>
+            {% else %}
+            <a href="{% url 'portal:login' %}" class="text-sm font-bold uppercase tracking-widest text-slate-900 dark:text-white">Login</a>
+            {% endif %}
         </div>
     </div>
 </nav>
