@@ -63,7 +63,129 @@
     <!-- Sidebar -->
     {% include "portal/partials/sidebar.html" with active='students' %}
 
-    <div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
+<div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar" x-data="{ showPrintModal: false, showDeleteModal: false }">
+
+    <!-- Bulk Delete Modal -->
+    <div x-show="showDeleteModal" 
+         x-cloak
+         class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div @click.outside="showDeleteModal = false" 
+             class="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden animate-fade-up">
+            <div class="p-8 border-b border-rose-100 bg-rose-50">
+                <h3 class="text-xl font-black text-rose-900">Bulk Student Deletion</h3>
+                <p class="text-xs text-rose-500 font-bold uppercase tracking-widest mt-1">Dangerous Operation - Use with Caution</p>
+            </div>
+            
+            <form action="{% url 'portal:bulk_delete' %}" method="POST" class="p-8 space-y-6" x-data="{ target: 'all' }">
+                {% csrf_token %}
+
+                <div class="p-4 bg-rose-100/50 border border-rose-200 rounded-2xl flex items-start gap-4">
+                    <span class="text-xl">⚠️</span>
+                    <p class="text-xs font-bold text-rose-800 leading-relaxed">
+                        Deleting students will permanently remove their records, including marks and finance history. This action <span class="underline">cannot be undone</span>.
+                    </p>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Deletion Target</label>
+                        <select name="target" x-model="target" class="w-full mt-2 app-input">
+                            <option value="all">Every Student in Registry</option>
+                            <option value="grade">Specific Grades</option>
+                            <option value="stream">Specific Streams</option>
+                        </select>
+                    </div>
+
+                    <div x-show="target === 'grade'" class="space-y-2 max-h-40 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-100">
+                        {% for grade in grades %}
+                        <label class="flex items-center gap-3 p-2 hover:bg-white rounded-lg cursor-pointer transition-colors">
+                            <input type="checkbox" name="grade_ids" value="{{ grade.id }}" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500">
+                            <span class="text-sm font-bold text-slate-700">{{ grade.name }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+
+                    <div x-show="target === 'stream'" class="space-y-2 max-h-40 overflow-y-auto p-2 bg-slate-50 rounded-xl border border-slate-100">
+                        {% for grade in grades %}
+                            {% for stream in grade.streams.all %}
+                            <label class="flex items-center gap-3 p-2 hover:bg-white rounded-lg cursor-pointer transition-colors">
+                                <input type="checkbox" name="stream_ids" value="{{ stream.id }}" class="w-4 h-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500">
+                                <span class="text-sm font-bold text-slate-700">{{ grade.name }} - {{ stream.name }}</span>
+                            </label>
+                            {% endfor %}
+                        {% endfor %}
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] font-black text-rose-600 uppercase tracking-widest ml-1">Type 'DELETE' to confirm</label>
+                        <input type="text" name="confirmation_text" required placeholder="DELETE" 
+                            class="w-full mt-2 app-input border-rose-200 focus:border-rose-500 focus:ring-rose-500/10 placeholder-rose-200">
+                    </div>
+                </div>
+
+                <div class="flex gap-4 pt-4">
+                    <button type="button" @click="showDeleteModal = false" 
+                        class="flex-1 py-4 text-slate-400 font-black text-[10px] uppercase tracking-widest hover:text-slate-600">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                        class="flex-1 py-4 bg-rose-600 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl shadow-lg shadow-rose-100 active:scale-95 transition-all">
+                        Delete Permanently
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Print Settings Modal -->
+    <div x-show="showPrintModal" 
+         x-cloak
+         class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div @click.outside="showPrintModal = false" 
+             class="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden animate-fade-up">
+            <div class="p-8 border-b border-slate-100 bg-slate-50">
+                <h3 class="text-xl font-black text-slate-900">Registry Print Settings</h3>
+                <p class="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">Configure your export parameters</p>
+            </div>
+            
+            <form action="{% url 'portal:print_registry' %}" method="GET" class="p-8 space-y-6">
+                <!-- Keep existing filters if applied -->
+                <input type="hidden" name="grade" value="{{ selected_grade }}">
+                <input type="hidden" name="stream" value="{{ selected_stream }}">
+                <input type="hidden" name="search" value="{{ search_query }}">
+                <input type="hidden" name="sort" value="{{ sort_by }}">
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Gender Filter</label>
+                        <select name="gender" class="w-full mt-2 app-input">
+                            <option value="">All Genders</option>
+                            <option value="M">Boys Only</option>
+                            <option value="F">Girls Only</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Specific ADM Numbers (Optional)</label>
+                        <textarea name="adms" placeholder="e.g. 101, 105, 110 (comma or space separated)" 
+                            class="w-full mt-2 app-input h-24 pt-4 resize-none"></textarea>
+                        <p class="text-[9px] text-slate-400 font-bold mt-2 italic">If provided, only these specific students will be printed.</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-4 pt-4">
+                    <button type="button" @click="showPrintModal = false" 
+                        class="flex-1 py-4 text-slate-400 font-black text-[10px] uppercase tracking-widest hover:text-slate-600">
+                        Cancel
+                    </button>
+                    <button type="submit" @click="showPrintModal = false"
+                        class="flex-1 py-4 bg-indigo-600 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl shadow-lg shadow-indigo-100 active:scale-95 transition-all">
+                        Generate PDF
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Assign Fee Context Tooltip -->
     <div x-data="{ show: new URLSearchParams(window.location.search).has('assign_fees') }" 
@@ -109,11 +231,15 @@
                         class="flex items-center justify-center gap-2 px-6 py-4 bg-white hover:bg-indigo-50 border border-slate-200 rounded-2xl text-slate-600 font-black text-[10px] uppercase tracking-wider transition-all active:scale-95 shadow-sm">
                         🏅 Alumni
                     </a>
-                    <button id="printBtn" 
+                    <button @click="showPrintModal = true"
                         class="flex items-center justify-center gap-2 px-6 py-4 bg-white hover:bg-indigo-50 border border-slate-200 rounded-2xl text-slate-600 font-black text-[10px] uppercase tracking-wider transition-all active:scale-95 shadow-sm">
                         🖨️ Print
                     </button>
                     {% if request.user.role == "ADMIN" %}
+                    <button @click="showDeleteModal = true"
+                        class="flex items-center justify-center gap-2 px-6 py-4 bg-rose-50 text-rose-600 font-black text-[10px] uppercase tracking-wider rounded-2xl transition-all hover:bg-rose-100 active:scale-95 shadow-sm border border-rose-100">
+                        🗑️ Bulk Delete
+                    </button>
                     <div class="flex items-center gap-2 col-span-2 sm:col-auto">
                         <form action="{% url 'portal:promote_students' %}" method="POST" onsubmit="return confirm('⚠️ PROMOTION ALERT: Move all students to their next grade? Graduating students will become Alumni. Proceed?')">
                             {% csrf_token %}
@@ -198,6 +324,7 @@
                         <th class="px-6 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest cursor-pointer hover:text-indigo-600 transition-colors" onclick="setSort('assessment')">
                             Assessment # {% if sort_by == 'assessment' %}↓{% endif %}
                         </th>
+                        <th class="px-6 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest">Gender</th>
                         <th class="px-6 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest">Grade</th>
                         <th class="px-6 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest">Stream</th>
                         <th class="px-6 py-4 text-[10px] font-black text-slate-500 uppercase tracking-widest text-right">Actions</th>
@@ -222,6 +349,9 @@
                         </td>
                         <td class="px-6 py-4">
                             <span class="font-mono text-sm font-black text-slate-500">{{ student.assessment_number|default:"---" }}</span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="text-slate-600 text-sm font-bold">{{ student.get_gender_display|default:"---" }}</span>
                         </td>
                         <td class="px-6 py-4">
                             <span class="inline-flex px-3 py-1 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 border border-emerald-100">

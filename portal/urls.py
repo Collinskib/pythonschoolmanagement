@@ -68,6 +68,7 @@ urlpatterns = [
     path('students/<int:pk>/edit/', views.edit_student, name='edit_student'),
     path('students/<int:pk>/delete/', views.delete_student, name='delete_student'),
     path('students/bulk-upload/', views.bulk_upload_students, name='bulk_upload'),
+    path('students/bulk-delete/', views.bulk_delete_students, name='bulk_delete'),
     path('students/template/download/', views.download_student_template, name='download_template'),
     path('students/registry/print/', views.print_student_registry, name='print_registry'),
     

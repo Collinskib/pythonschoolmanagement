@@ -56,6 +56,14 @@ def academic_info(request):
         'academic_display': f"{year} {term_name}"
     }
 
+def school_info(request):
+    """
+    Ensures the school object is globally available to templates
+    for authenticated users.
+    """
+    if request.user.is_authenticated and hasattr(request.user, 'school') and request.user.school:
+        return {'school': request.user.school}
+    return {}
 
 def breadcrumbs(request):
     """

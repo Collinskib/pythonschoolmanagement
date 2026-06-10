@@ -2,65 +2,16 @@
 
 {% block extra_css %}
 <style>
-    /* ===== ANIMATED BLUE MESH GRADIENT BACKGROUND ===== */
-    @keyframes gradientShift {
-        0% { background-position: 0% 50%; }
-        50% { background-position: 100% 50%; }
-        100% { background-position: 0% 50%; }
-    }
-    .animated-bg {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: -2;
-        background: linear-gradient(125deg,
-            #0b3b5e,
-            #1b4f72,
-            #2c6e9e,
-            #1b4f72,
-            #0b3b5e);
-        background-size: 400% 400%;
-        animation: gradientShift 15s ease infinite;
-    }
-    .grid-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        z-index: -1;
-        background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
-                          linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
-        background-size: 40px 40px;
-        pointer-events: none;
-    }
-    .orb {
-        position: fixed;
-        border-radius: 50%;
-        filter: blur(80px);
-        opacity: 0.2;
-        pointer-events: none;
-        animation: floatOrb 20s ease-in-out infinite;
-    }
-    .orb-1 { width: 400px; height: 400px; background: #38bdf8; top: -100px; left: -100px; }
-    .orb-2 { width: 500px; height: 500px; background: #0284c7; bottom: -150px; right: -100px; animation-delay: -5s; }
-    @keyframes floatOrb {
-        0%, 100% { transform: translate(0, 0) scale(1); }
-        50% { transform: translate(30px, -30px) scale(1.1); }
-    }
-
     /* ===== LIGHT CARDS ===== */
     .light-card {
-        background: rgba(255, 255, 255, 0.96);
+        background: rgba(255, 255, 255, 0.98);
         border-radius: 1.5rem;
         border: 1px solid rgba(0, 0, 0, 0.05);
-        box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.15);
+        box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.1);
         transition: all 0.2s ease;
     }
     .light-card:hover {
-        box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.15);
         transform: translateY(-2px);
     }
     .light-card, .light-card * {
@@ -116,17 +67,12 @@
 {% endblock %}
 
 {% block content %}
-<div class="animated-bg"></div>
-<div class="grid-overlay"></div>
-<div class="orb orb-1"></div>
-<div class="orb orb-2"></div>
-
 <div class="relative z-10 min-h-screen w-full p-6 lg:p-12">
     <div class="max-w-7xl mx-auto">
         <div class="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6 animate-fade-up">
             <div>
-                <h1 class="text-4xl font-black text-white drop-shadow-md tracking-tight">Review Uploaded Students</h1>
-                <p class="text-white/80 text-sm mt-2">Please verify the details below. Rows with <span class="text-red-400 font-bold">errors</span> cannot be saved.</p>
+                <h1 class="text-4xl font-black text-slate-900 drop-shadow-sm tracking-tight">Review Uploaded Students</h1>
+                <p class="text-slate-500 font-medium text-sm mt-2">Please verify the details below. Rows with <span class="text-red-500 font-bold underline decoration-2">errors</span> cannot be saved.</p>
             </div>
             <div class="flex gap-4">
                 <a href="{% url 'portal:bulk_upload' %}" class="px-6 py-4 light-card hover:shadow-xl text-slate-700 text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all">
@@ -147,6 +93,7 @@
                                 <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">#</th>
                                 <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">First Name</th>
                                 <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Last Name</th>
+                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Gender</th>
                                 <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">ADM No.</th>
                                 <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">ASM No.</th>
                                 <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Class (Grade Stream)</th>
@@ -166,6 +113,15 @@
                                     <input type="text" name="last_name" value="{{ s.last_name }}" 
                                         @input="edited = true"
                                         class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none">
+                                </td>
+                                <td class="px-6 py-4">
+                                    <select name="gender" 
+                                        @change="edited = true"
+                                        class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none">
+                                        <option value="">Select</option>
+                                        <option value="M" {% if s.gender == 'M' %}selected{% endif %}>Male</option>
+                                        <option value="F" {% if s.gender == 'F' %}selected{% endif %}>Female</option>
+                                    </select>
                                 </td>
                                 <td class="px-6 py-4">
                                     <input type="text" name="admission_number" value="{{ s.admission_number }}" 
