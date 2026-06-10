@@ -20,7 +20,7 @@ from .models import (
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
     SubjectAssignment, GradeCategory, Book, BookCategory, Borrowing,
     FeeCategory, FeeStructure, StudentFee, Transaction,
-    BlogCategory, BlogPost, UpgradeRequest, AcademicTerm
+    BlogCategory, BlogPost, UpgradeRequest, AcademicTerm, GradeScale
 )
 
 from reportlab.lib.pagesizes import letter, landscape
@@ -1557,17 +1557,17 @@ def download_student_template(request):
     ws = wb.active
     ws.title = "Students Template"
 
-    headers = ["First Name", "Last Name", "Admission Number", "Assessment Number"]
+    headers = ["First Name", "Last Name", "Gender", "Admission Number", "Assessment Number"]
     ws.append(headers)
 
     # Add an example
-    ws.append(["John", "Doe", "ADM/001", "123456789"])
+    ws.append(["John", "Doe", "M", "ADM/001", "123456789"])
 
     # Freeze header
     ws.freeze_panes = "A2"
 
     # Adjust widths
-    for i, width in enumerate([15, 15, 20, 20], 1):
+    for i, width in enumerate([15, 15, 10, 20, 20], 1):
         ws.column_dimensions[get_column_letter(i)].width = width
 
     buffer = BytesIO()
@@ -1597,6 +1597,7 @@ def bulk_upload_students(request):
         if 'confirm_save' in request.POST:
             first_names = request.POST.getlist('first_name')
             last_names = request.POST.getlist('last_name')
+            genders = request.POST.getlist('gender')
             admission_numbers = request.POST.getlist('admission_number')
             assessment_numbers = request.POST.getlist('assessment_number')
             stream_ids = request.POST.getlist('stream_id')
@@ -1613,6 +1614,7 @@ def bulk_upload_students(request):
                     Student.objects.create(
                         first_name=first_names[i],
                         last_name=last_names[i],
+                        gender=genders[i] if i < len(genders) else None,
                         admission_number=admission_numbers[i],
                         assessment_number=assessment_numbers[i],
                         grade=stream.grade,
@@ -1654,12 +1656,98 @@ def bulk_upload_students(request):
             return redirect('portal:bulk_upload')
 
         try:
-            import openpyxl
-            wb = openpyxl.load_workbook(excel_file)
-            ws = wb.active
+            import openpyxl, csv, json, io, xlrd, re
+            
+            # Content-based recognition (Sniffing)
+            # Read first 1024 bytes to identify the file type
+            head = excel_file.read(1024)
+            excel_file.seek(0) # Reset pointer
+            
+            raw_data = []
+            headers = []
+            parsed_type = ""
 
-            # Identify columns by headers
-            headers = [str(cell.value).strip().lower() if cell.value else "" for cell in ws[1]]
+            # 1. Check for XLSX (starts with PK signature for zip)
+            if head.startswith(b'PK\x03\x04'):
+                parsed_type = "xlsx"
+                wb = openpyxl.load_workbook(excel_file, data_only=True)
+                ws = wb.active
+                for row in ws.iter_rows(values_only=True):
+                    if any(row): raw_data.append(list(row))
+                if raw_data:
+                    headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
+                    raw_data = raw_data[1:]
+
+            # 2. Check for legacy XLS (starts with D0 CF 11 E0)
+            elif head.startswith(b'\xd0\xcf\x11\xe0'):
+                parsed_type = "xls"
+                # xlrd expects bytes for open_workbook(file_contents=...)
+                wb = xlrd.open_workbook(file_contents=excel_file.read())
+                ws = wb.sheet_by_index(0)
+                for r_idx in range(ws.nrows):
+                    row = ws.row_values(r_idx)
+                    if any(row): raw_data.append(row)
+                if raw_data:
+                    headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
+                    raw_data = raw_data[1:]
+
+            # 3. Check for HTML Table (often used as fake XLS)
+            elif b'<table' in head.lower() or b'<html' in head.lower() or b'<!doctype html' in head.lower():
+                parsed_type = "html_xls"
+                excel_file.seek(0)
+                try:
+                    content = excel_file.read().decode('utf-8')
+                except UnicodeDecodeError:
+                    excel_file.seek(0)
+                    content = excel_file.read().decode('latin-1')
+                
+                # Simple but effective regex parsing for HTML tables
+                rows = re.findall(r'<tr[^>]*>(.*?)</tr>', content, re.DOTALL | re.IGNORECASE)
+                for row in rows:
+                    cells = re.findall(r'<t[dh][^>]*>(.*?)</t[dh]>', row, re.DOTALL | re.IGNORECASE)
+                    clean_cells = [re.sub(r'<[^>]+>', '', cell).replace('&nbsp;', ' ').strip() for cell in cells]
+                    if any(clean_cells):
+                        raw_data.append(clean_cells)
+                
+                if raw_data:
+                    headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
+                    raw_data = raw_data[1:]
+
+            else:
+                # 4. Check for JSON (starts with [ or { after optional BOM/whitespace)
+                decoded_head = head.decode('utf-8-sig', errors='ignore').strip()
+                if decoded_head.startswith(('[', '{')):
+                    try:
+                        raw_data = json.load(excel_file)
+                        if isinstance(raw_data, list):
+                            parsed_type = "json"
+                    except json.JSONDecodeError:
+                        excel_file.seek(0) # Reset for CSV attempt
+
+                # 4. Fallback to CSV
+                if not parsed_type:
+                    parsed_type = "csv"
+                    # CSV sniffer to handle different delimiters
+                    try:
+                        content = excel_file.read().decode('utf-8-sig')
+                        excel_file.seek(0)
+                        dialect = csv.Sniffer().sniff(content[:2048])
+                        reader = csv.reader(io.StringIO(content), dialect)
+                    except:
+                        # Fallback to standard comma if sniffer fails
+                        excel_file.seek(0)
+                        content = excel_file.read().decode('utf-8-sig')
+                        reader = csv.reader(io.StringIO(content))
+                    
+                    for row in reader:
+                        if any(row): raw_data.append(row)
+                    if raw_data:
+                        headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
+                        raw_data = raw_data[1:]
+
+            if not raw_data:
+                messages.error(request, "The file appears to be empty or invalid.")
+                return redirect('portal:bulk_upload')
 
             def find_idx(keywords):
                 for i, h in enumerate(headers):
@@ -1669,100 +1757,96 @@ def bulk_upload_students(request):
 
             idx_f_name = find_idx(['first name', 'fname', 'first_name'])
             idx_l_name = find_idx(['last name', 'lname', 'surname', 'last_name'])
-            idx_full_name = find_idx(['full name', 'name', 'student name', 'names'])
-            idx_adm = find_idx(['admission', 'adm'])
-            idx_asm = find_idx(['assessment', 'asm'])
+            idx_full_name = find_idx(['full name', 'name', 'student name', 'names', 'student_name'])
+            idx_gender = find_idx(['gender', 'sex', 'gender_'])
+            idx_adm = find_idx(['admission no', 'adm no', 'admission number', 'admission', 'adm', 'adm_no'])
+            idx_asm = find_idx(['ass no', 'assessment number', 'assessment no', 'assessment', 'asm', 'asm_no'])
 
-            # 1. Determine the starting point for auto-generated admission numbers
-            # We first scan the database, then scan the file for numeric ADMs.
+            # Determine next ADM
             existing_adms = Student.objects.filter(school=school).values_list('admission_number', flat=True)
             next_adm_int = 0
             for adm in existing_adms:
                 try:
                     num = int(str(adm).strip())
-                    if num > next_adm_int:
-                        next_adm_int = num
-                except (ValueError, TypeError):
-                    continue
+                    if num > next_adm_int: next_adm_int = num
+                except: continue
 
-            # Scan the file for any manually entered numeric ADMs to avoid collisions
-            if idx_adm != -1:
-                for row_idx, row_cells in enumerate(ws.iter_rows(min_row=2), start=2):
-                    row_vals = [cell.value for cell in row_cells]
-                    if not any(row_vals): continue
+            # Pre-scan for manual ADMs
+            if parsed_type != "json":
+                for row in raw_data:
                     try:
-                        adm_val = row_vals[idx_adm]
-                        if adm_val:
-                            num = int(str(adm_val).strip())
-                            if num > next_adm_int:
-                                next_adm_int = num
-                    except (ValueError, TypeError, IndexError):
-                        continue
+                        val = row[idx_adm] if idx_adm != -1 else None
+                        if val:
+                            num = int(str(val).strip())
+                            if num > next_adm_int: next_adm_int = num
+                    except: continue
+            else:
+                for entry in raw_data:
+                    val = next((v for k, v in entry.items() if any(kw in k.lower() for kw in ['admission', 'adm'])), None)
+                    if val:
+                        try:
+                            num = int(str(val).strip())
+                            if num > next_adm_int: next_adm_int = num
+                        except: continue
 
             next_adm_int += 1
-
             students_data = []
             has_errors = False
 
-            # Iterate starting from row 2
-            for row_idx, row_cells in enumerate(ws.iter_rows(min_row=2), start=2):
-                row = [cell.value for cell in row_cells]
-                if not any(row): continue
+            for i, item in enumerate(raw_data, start=2):
+                f_name, l_name, gender, adm_no, asm_no = "", "", "", "", ""
+                
+                if parsed_type == "json":
+                    def get_json_val(kws):
+                        for k, v in item.items():
+                            if any(kw in k.lower() for kw in kws): return str(v).strip()
+                        return ""
+                    f_name = get_json_val(['first name', 'fname', 'first_name'])
+                    l_name = get_json_val(['last name', 'lname', 'surname', 'last_name'])
+                    if not f_name or not l_name:
+                        full_name = get_json_val(['full name', 'name', 'student name', 'names', 'student_name'])
+                        if full_name:
+                            parts = full_name.split()
+                            if len(parts) >= 1: f_name = parts[0]
+                            if len(parts) >= 2: l_name = parts[1]
+                    gender_val = get_json_val(['gender', 'sex', 'gender_']).upper()
+                    adm_no = get_json_val(['admission no', 'adm no', 'admission number', 'admission', 'adm', 'adm_no'])
+                    asm_no = get_json_val(['ass no', 'assessment number', 'assessment no', 'assessment', 'asm', 'asm_no'])
+                else:
+                    if idx_f_name != -1: f_name = str(item[idx_f_name]).strip() if item[idx_f_name] else ""
+                    if idx_l_name != -1: l_name = str(item[idx_l_name]).strip() if item[idx_l_name] else ""
+                    if (not f_name or not l_name) and idx_full_name != -1:
+                        full_name = str(item[idx_full_name]).strip() if item[idx_full_name] else ""
+                        if full_name:
+                            parts = full_name.split()
+                            if len(parts) >= 1: f_name = parts[0]
+                            if len(parts) >= 2: l_name = parts[1]
+                    gender_val = str(item[idx_gender]).strip().upper() if idx_gender != -1 and item[idx_gender] else ""
+                    if idx_adm != -1: adm_no = str(item[idx_adm]).strip() if item[idx_adm] else ""
+                    if idx_asm != -1: asm_no = str(item[idx_asm]).strip() if item[idx_asm] else ""
 
-                f_name = ""
-                l_name = ""
-                adm_no = ""
-                asm_no = ""
+                if gender_val in ['MALE', 'M', 'BOY']: gender = 'M'
+                elif gender_val in ['FEMALE', 'F', 'GIRL']: gender = 'F'
 
-                # Extract Names
-                if idx_f_name != -1 and idx_l_name != -1:
-                    f_name = str(row[idx_f_name]).strip() if row[idx_f_name] is not None else ""
-                    l_name = str(row[idx_l_name]).strip() if row[idx_l_name] is not None else ""
-
-                # If separate names missing, try full name
-                if (not f_name or not l_name) and idx_full_name != -1:
-                    full_name = str(row[idx_full_name]).strip() if row[idx_full_name] is not None else ""
-                    if full_name:
-                        parts = full_name.split()
-                        if len(parts) >= 1:
-                            f_name = parts[0]
-                        if len(parts) >= 2:
-                            l_name = parts[1]
-                        # Third name and beyond are ignored as per request
-
-                # Extract ADM and ASM
-                if idx_adm != -1:
-                    adm_no = str(row[idx_adm]).strip() if row[idx_adm] is not None else ""
-                if idx_asm != -1:
-                    asm_no = str(row[idx_asm]).strip() if row[idx_asm] is not None else ""
-
-                # Auto-populate ADM if missing
                 is_auto_adm = False
-                if not adm_no or str(adm_no).strip() == "":
+                if not adm_no:
                     adm_no = str(next_adm_int)
                     next_adm_int += 1
                     is_auto_adm = True
 
                 error = None
-
-                if not f_name or not l_name:
-                    error = "Missing required fields (First and Last Name)."
+                if not f_name or not l_name: error = "Missing Name."
                 elif Student.objects.filter(admission_number=adm_no, school=school).exists():
-                    error = f"ADM {adm_no} already exists in this school."
-
+                    error = f"ADM {adm_no} exists."
+                
                 if error: has_errors = True
 
                 students_data.append({
-                    'row_idx': row_idx,
-                    'first_name': f_name,
-                    'last_name': l_name,
-                    'admission_number': adm_no,
-                    'assessment_number': asm_no,
-                    'grade_name': stream.grade.name,
-                    'stream_name': stream.name,
-                    'stream_id': stream.id,
-                    'error': error,
-                    'is_auto_adm': is_auto_adm
+                    'row_idx': i,
+                    'first_name': f_name, 'last_name': l_name, 'gender': gender,
+                    'admission_number': adm_no, 'assessment_number': asm_no,
+                    'grade_name': stream.grade.name, 'stream_name': stream.name, 'stream_id': stream.id,
+                    'error': error, 'is_auto_adm': is_auto_adm
                 })
 
             return render(request, 'portal/students/bulk_upload_confirm.html', {
@@ -1937,6 +2021,7 @@ def add_student(request):
         Student.objects.create(
             first_name=f_name,
             last_name=l_name,
+            gender=request.POST.get('gender'),
             admission_number=request.POST.get('admission_number'),
             assessment_number=request.POST.get('assessment_number'),
             grade=selected_stream.grade,
@@ -2031,6 +2116,7 @@ def edit_student(request, pk):
     if request.method == 'POST':
         student.first_name = request.POST.get('first_name')
         student.last_name = request.POST.get('last_name')
+        student.gender = request.POST.get('gender')
         student.admission_number = request.POST.get('admission_number')
         student.assessment_number = request.POST.get('assessment_number')
         
@@ -2062,17 +2148,66 @@ def delete_student(request, pk):
     RESTRICTED: Admins or the student's Class Teacher can delete a student record.
     """
     student = get_object_or_404(Student, pk=pk, school=request.user.school)
-    
+
     # Permission Check
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
         if not (teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id):
             messages.error(request, "Access Denied: You can only delete students in your own class.")
             return redirect('portal:student_list')
-        
+
     name = f"{student.first_name} {student.last_name}"
     student.delete()
     messages.success(request, f"Student {name} has been removed from the registry.")
+    return redirect('portal:student_list')
+
+@login_required
+def bulk_delete_students(request):
+    """
+    RESTRICTED: Only administrators can perform bulk deletions.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can perform bulk deletions.")
+        return redirect('portal:student_list')
+
+    school = request.user.school
+
+    if request.method == 'POST':
+        target = request.POST.get('target', 'specific') # 'all', 'grade', 'stream'
+        grade_ids = request.POST.getlist('grade_ids')
+        stream_ids = request.POST.getlist('stream_ids')
+        confirmation = request.POST.get('confirmation_text', '').strip().upper()
+
+        if confirmation != "DELETE":
+            messages.error(request, "Bulk deletion cancelled: Confirmation text 'DELETE' was not entered correctly.")
+            return redirect('portal:student_list')
+
+        queryset = Student.objects.filter(school=school, is_alumni=False)
+
+        if target == 'grade' and grade_ids:
+            queryset = queryset.filter(grade_id__in=grade_ids)
+        elif target == 'stream' and stream_ids:
+            queryset = queryset.filter(stream_id__in=stream_ids)
+        elif target == 'all':
+            # No additional filtering needed
+            pass
+        else:
+            if target != 'all':
+                messages.error(request, "Please select at least one grade or stream.")
+                return redirect('portal:student_list')
+
+        count = queryset.count()
+        if count == 0:
+            messages.info(request, "No students found matching the selected criteria.")
+            return redirect('portal:student_list')
+
+        # Perform deletion
+        with transaction.atomic():
+            queryset.delete()
+
+        messages.success(request, f"Successfully deleted {count} student records.")
+        return redirect('portal:student_list')
+
     return redirect('portal:student_list')
 
 @login_required
@@ -2092,10 +2227,27 @@ def print_student_registry(request):
     
     grade_id = request.GET.get('grade')
     stream_id = request.GET.get('stream')
+    gender = request.GET.get('gender')
+    adm_range = request.GET.get('adms')
+
     if grade_id:
         students = students.filter(grade_id=grade_id)
     if stream_id:
         students = students.filter(stream_id=stream_id)
+    if gender:
+        students = students.filter(gender=gender)
+    if adm_range:
+        # Support comma or space separated list of admission numbers
+        adms = [a.strip() for a in adm_range.replace(',', ' ').split() if a.strip()]
+        if adms:
+            students = students.filter(admission_number__in=adms)
+
+    # Sorting
+    sort_by = request.GET.get('sort', 'name')
+    if sort_by == 'admission':
+        students = students.order_by('admission_number')
+    else:
+        students = students.order_by('first_name', 'last_name')
 
     # PDF Generation
     from django.http import HttpResponse
@@ -2143,8 +2295,8 @@ def print_student_registry(request):
     c.line(0.75 * inch, y + 0.18 * inch, width - 0.75 * inch, y + 0.18 * inch)
     
     # Table Header
-    headers = ["#", "Admission No", "Student Name", "Grade", "Stream"]
-    cols = [0.75, 1.2, 2.5, 5.0, 6.5]
+    headers = ["#", "Admission No", "Student Name", "Gender", "Grade", "Stream"]
+    cols = [0.75, 1.2, 2.3, 4.3, 5.3, 6.8]
     c.setFont("Helvetica-Bold", 9)
     for i, h in enumerate(headers):
         c.drawString(cols[i] * inch, y, h)
@@ -2162,8 +2314,9 @@ def print_student_registry(request):
         c.drawString(cols[0] * inch, y, str(idx))
         c.drawString(cols[1] * inch, y, s.admission_number)
         c.drawString(cols[2] * inch, y, f"{s.first_name} {s.last_name}")
-        c.drawString(cols[3] * inch, y, s.grade.name)
-        c.drawString(cols[4] * inch, y, s.stream.name)
+        c.drawString(cols[3] * inch, y, s.get_gender_display() or "-")
+        c.drawString(cols[4] * inch, y, s.grade.name)
+        c.drawString(cols[5] * inch, y, s.stream.name)
         y -= 0.2 * inch
 
     add_pdf_watermark_and_footer(c, school)
@@ -4085,14 +4238,23 @@ def broadsheet_view(request):
     grade_id = request.GET.get('grade_id')
     stream_id = request.GET.get('stream_id')
     assessment_id = request.GET.get('assessment_id')
+    sort_by = request.GET.get('sort', 'name')
+    is_json = request.GET.get('format') == 'json'
 
     grades = GradeDefinition.objects.filter(school=school)
     assessments = Assessment.objects.filter(school=school)
 
-    # Get streams for the selected grade to populate the dropdown via JS or initial load
+    # Get streams for the selected grade to populate the dropdown
     available_streams = []
     if grade_id:
         available_streams = StreamDefinition.objects.filter(grade_id=grade_id, school=school)
+
+    if is_json and request.GET.get('type') == 'metadata':
+        return JsonResponse({
+            'grades': [{'id': g.id, 'name': g.name} for g in grades],
+            'assessments': [{'id': a.id, 'name': a.name} for a in assessments],
+            'streams': [{'id': s.id, 'name': s.name} for s in available_streams]
+        })
 
     data = []
     subjects = []
@@ -4106,7 +4268,7 @@ def broadsheet_view(request):
         assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
         selected_assessment_name = assessment.name
 
-        students = Student.objects.filter(grade=grade, school=school, is_alumni=False).order_by('last_name')
+        students = Student.objects.filter(grade=grade, school=school, is_alumni=False)
         if stream_id:
             stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
             students = students.filter(stream=stream)
@@ -4116,18 +4278,73 @@ def broadsheet_view(request):
         subjects = Subject.objects.filter(school=school, grade_categories=grade.category)\
             .exclude(name__icontains="test")
 
+        # PRE-FETCH: Bulk fetch all relevant marks for this assessment and these students
+        all_marks = Mark.objects.filter(
+            student__in=students,
+            assessment=assessment,
+            subject__in=subjects
+        ).values('student_id', 'subject_id', 'score')
+
+        # Structure marks for O(1) lookup: {student_id: {subject_id: score}}
+        marks_lookup = {}
+        for m in all_marks:
+            sid, sub_id = m['student_id'], m['subject_id']
+            if sid not in marks_lookup: marks_lookup[sid] = {}
+            marks_lookup[sid][sub_id] = m['score']
+
         for student in students:
             row = {'student': student, 'marks': [], 'total': 0, 'avg': 0}
             count = 0
+            student_marks = marks_lookup.get(student.id, {})
             for sub in subjects:
-                mark = Mark.objects.filter(student=student, subject=sub, assessment=assessment).first()
-                score = mark.score if mark else "-"
+                score = student_marks.get(sub.id, "-")
                 row['marks'].append(score)
-                if mark and mark.score >= 0:
-                    row['total'] += mark.score
+                if score != "-" and score >= 0:
+                    row['total'] += float(score)
                     count += 1
             row['avg'] = row['total'] / count if count > 0 else 0
             data.append(row)
+
+        # Sorting logic
+        if sort_by == 'ranked':
+            data = sorted(data, key=lambda x: x['avg'], reverse=True)
+        elif sort_by == 'admission':
+            data = sorted(data, key=lambda x: x['student'].admission_number)
+        else: # Default: name
+            data = sorted(data, key=lambda x: (x['student'].first_name, x['student'].last_name))
+
+    if is_json:
+        branding = getattr(school, 'branding', None)
+        logo_url = branding.logo.url if branding and branding.logo else None
+        
+        # Pre-fetch grade scales for performance levels to avoid per-student queries
+        scales = list(GradeScale.objects.filter(school=school))
+        def get_level(avg):
+            if avg == 0 and not data: return "N/A"
+            for scale in scales:
+                if scale.min_score <= avg <= scale.max_score:
+                    return scale.grade_letter
+            return "Unknown"
+
+        json_data = {
+            'school_name': branding.report_card_name if branding and branding.report_card_name else school.name,
+            'logo_url': logo_url,
+            'grade_name': selected_grade_name,
+            'stream_name': selected_stream_name,
+            'assessment_name': selected_assessment_name,
+            'subjects': [sub.name for sub in subjects],
+            'students': []
+        }
+        for row in data:
+            json_data['students'].append({
+                'name': f"{row['student'].first_name} {row['student'].last_name}",
+                'adm': row['student'].admission_number,
+                'marks': row['marks'],
+                'total': round(row['total'], 1),
+                'avg': round(row['avg'], 1),
+                'grade': get_level(row['avg'])
+            })
+        return JsonResponse(json_data)
 
     return render(request, 'portal/reports/broadsheet.html', {
         'grades': grades,

@@ -82,8 +82,13 @@ class StreamDefinition(SchoolOwnedModel):
 # 4. Students
 # ----------------------------------------------------------------------
 class Student(SchoolOwnedModel):
+    GENDER_CHOICES = [
+        ('M', 'Male'),
+        ('F', 'Female'),
+    ]
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
+    gender = models.CharField(max_length=1, choices=GENDER_CHOICES, blank=True, null=True)
     admission_number = models.CharField(max_length=50)
     assessment_number = models.CharField(max_length=50, blank=True, null=True)
     

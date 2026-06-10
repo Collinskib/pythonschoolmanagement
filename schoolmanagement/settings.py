@@ -133,6 +133,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'portal.context_processors.academic_info',
+                'portal.context_processors.school_info',
                 'portal.context_processors.breadcrumbs',
             ],
         },
