@@ -116,7 +116,7 @@ class Student(SchoolOwnedModel):
 
     def get_performance_level(self):
         from django.db.models import Avg
-        avg = Mark.objects.filter(student=self).aggregate(Avg('score'))['score__avg']
+        avg = Mark.objects.filter(student=self, school=self.school).aggregate(Avg('score'))['score__avg']
         if avg is None: return "N/A"
         
         scale = GradeScale.objects.filter(
@@ -201,8 +201,18 @@ class Mark(SchoolOwnedModel):
     subject = models.ForeignKey(Subject, on_delete=models.CASCADE, null=True)
     max_score = models.IntegerField(default=100)
     # -1 is used as a marker for Y (Cancelled)
-    score = models.DecimalField(max_digits=5, decimal_places=2, validators=[MinValueValidator(-1), MaxValueValidator(100)])
+    score = models.DecimalField(max_digits=5, decimal_places=2, validators=[MinValueValidator(-1)])
     date_modified = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        super().clean()
+        if self.score > self.max_score:
+            from django.core.exceptions import ValidationError
+            raise ValidationError({'score': f"Score ({self.score}) cannot exceed maximum score ({self.max_score})."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.student.last_name} - {self.subject.name} - {self.score}/{self.max_score}"
@@ -421,14 +431,13 @@ class Transaction(SchoolOwnedModel):
 
     def save(self, *args, **kwargs):
         is_new = self.pk is None
-        with transaction.atomic():
-            super().save(*args, **kwargs)
-            if is_new:
-                # Lock the parent record to prevent race conditions
-                fee = StudentFee.objects.select_for_update().get(pk=self.student_fee_id)
-                fee.amount_paid += self.amount
-                fee.update_status()
-                fee.save()
+        super().save(*args, **kwargs)
+        if is_new:
+            # Lock the parent record to prevent race conditions
+            # Note: Caller should use transaction.atomic()
+            fee = StudentFee.objects.select_for_update().get(pk=self.student_fee_id)
+            fee.amount_paid += self.amount
+            fee.update_status()
 
     def __str__(self):
         return f"{self.student_fee.student.first_name} - {self.amount} via {self.method}"

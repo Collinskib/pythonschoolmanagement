@@ -213,7 +213,7 @@ SOCIALACCOUNT_PROVIDERS = {
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'Africa/Nairobi'  # Updated to local Kenyan time!
 USE_I18N = True
-USE_TZ = False
+USE_TZ = True
 
 
 
