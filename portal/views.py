@@ -1,8 +1,17 @@
 import os
 import random
 import string
+import csv
+import json
+import io
+import xlrd
+import re
+import openpyxl
+from io import BytesIO
 from decimal import Decimal
 from datetime import timedelta
+from PIL import Image
+from openpyxl.utils import get_column_letter
 
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.db import models, transaction
@@ -15,6 +24,20 @@ from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.urls import reverse_lazy, reverse
 from django.views.generic import ListView, DetailView
+from django.core.mail import EmailMessage, send_mail
+from django.conf import settings
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes
+from django.template.loader import render_to_string
+from django.core.cache import cache
+
+try:
+    from allauth.socialaccount.models import SocialAccount
+except ImportError:
+    SocialAccount = None
+
 from .models import (
     School, GradeDefinition, StreamDefinition, Student, 
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
@@ -22,6 +45,7 @@ from .models import (
     FeeCategory, FeeStructure, StudentFee, Transaction,
     BlogCategory, BlogPost, UpgradeRequest, AcademicTerm, GradeScale
 )
+from .forms import PasswordResetRequestForm
 
 from reportlab.lib.pagesizes import letter, landscape
 from reportlab.pdfgen import canvas
@@ -173,7 +197,7 @@ def edit_book(request, pk):
         diff = new_total - old_total
         
         book.total_copies = new_total
-        book.available_copies += diff # Adjust available copies based on change in total
+        book.available_copies = max(0, book.available_copies + diff) # Adjust available copies based on change in total, clamped to 0
         book.location = request.POST.get('location')
         
         if category_id:
@@ -241,8 +265,25 @@ def issue_book(request):
         
         book = get_object_or_404(Book, id=book_id, school=school)
 
+        if book.available_copies <= 0:
+            messages.error(request, "No copies available of this book.")
+            return redirect('portal:issue_book')
+
         if not borrower_id:
             messages.error(request, "Please select a borrower.")
+            return redirect('portal:issue_book')
+        
+        # Check if borrower already has an active borrowing for this book
+        active_borrowing_exists = Borrowing.objects.filter(
+            school=school,
+            book=book,
+            status__in=[Borrowing.Status.ISSUED, Borrowing.Status.OVERDUE]
+        ).filter(
+            models.Q(student_id=borrower_id) if borrower_type == 'student' else models.Q(teacher_id=borrower_id)
+        ).exists()
+
+        if active_borrowing_exists:
+            messages.error(request, "This borrower already has an active borrowing for this book.")
             return redirect('portal:issue_book')
         
         borrowing = Borrowing(
@@ -256,11 +297,11 @@ def issue_book(request):
         else:
             borrowing.teacher = get_object_or_404(TeacherProfile, id=borrower_id, school=school)
             
-        borrowing.save()
-        
-        # Update book availability
-        book.available_copies -= 1
-        book.save()
+        with transaction.atomic():
+            borrowing.save()
+            # Update book availability
+            book.available_copies -= 1
+            book.save()
         
         messages.success(request, f"Book '{book.title}' issued successfully.")
         return redirect('portal:borrowing_list')
@@ -312,6 +353,7 @@ def borrowing_list(request):
     })
 
 @login_required
+@require_POST
 def return_book(request, pk):
     borrowing = get_object_or_404(Borrowing, pk=pk, school=request.user.school)
     if borrowing.status == Borrowing.Status.ISSUED or borrowing.status == Borrowing.Status.OVERDUE:
@@ -695,6 +737,7 @@ def assign_fee_individual(request, student_id):
     return redirect('portal:student_finance_detail', student_id=student.id)
 
 @login_required
+@transaction.atomic
 def record_payment(request):
     """
     RESTRICTED: Admins or the student's Class Teacher can record a payment transaction.
@@ -837,7 +880,8 @@ def revert_promotions_view(request):
 
             # Reset life-cycle
             student.is_alumni = student.previous_is_alumni
-            student.graduation_year = None
+            if not student.is_alumni:
+                student.graduation_year = None
 
             # IMPORTANT: Clear the history so we don't revert again to the same thing
             student.previous_grade = None
@@ -892,7 +936,6 @@ def pricing_page(request):
 @login_required
 def support_page(request):
     # 0. User-based Rate Limiting (Abuse Prevention)
-    from django.core.cache import cache
     rate_limit_key = f"support_rate_limit_{request.user.id}"
     request_count = cache.get(rate_limit_key, 0)
     
@@ -932,10 +975,6 @@ def support_page(request):
                 })
             
             # Compress using Pillow
-            from io import BytesIO
-            from PIL import Image
-            import os
-            
             try:
                 img = Image.open(screenshot)
                 # Convert to RGB (JPEG doesn't support RGBA)
@@ -964,9 +1003,6 @@ def support_page(request):
                 attached_content_type = screenshot.content_type
         
         # 2. Construct and send email
-        from django.core.mail import EmailMessage
-        from django.conf import settings
-        
         email_subject = f"[Mwalimu Ease Support] {subject}"
         email_body = (
             f"Mwalimu Ease Support Inquiry\n"
@@ -1055,28 +1091,14 @@ def subject_teachers_setup(request):
     })
 
 @login_required
+@require_POST
 def delete_subject_teacher(request, assignment_id):
-    if request.method == 'POST':
-        assignment = get_object_or_404(SubjectAssignment, id=assignment_id, school=request.user.school)
-        assignment.delete()
-        messages.success(request, "Subject assignment removed.")
+    assignment = get_object_or_404(SubjectAssignment, id=assignment_id, school=request.user.school)
+    assignment.delete()
+    messages.success(request, "Subject assignment removed.")
     return redirect('portal:subject_teachers_setup')
 
-import openpyxl
-from io import BytesIO
-from openpyxl.utils import get_column_letter
-
 # --- AUTHENTICATION VIEWS ---
-
-from django.contrib.auth import authenticate, login
-from django.contrib import messages
-from django.contrib.auth import authenticate, login
-from django.contrib.auth.tokens import default_token_generator
-from django.utils.http import urlsafe_base64_encode
-from django.utils.encoding import force_bytes
-from django.core.mail import send_mail
-from django.template.loader import render_to_string
-from .forms import PasswordResetRequestForm
 
 class CustomLoginView(LoginView):
     template_name = 'portal/login.html'
@@ -1113,7 +1135,6 @@ class CustomLogoutView(LogoutView):
     def dispatch(self, request, *args, **kwargs):
         # Support logout via GET for mobile links
         if request.method == 'GET':
-            from django.contrib.auth import logout
             logout(request)
             return redirect(self.next_page)
         return super().dispatch(request, *args, **kwargs)
@@ -1121,7 +1142,6 @@ class CustomLogoutView(LogoutView):
 def password_reset_request(request):
     if request.method == "POST":
         # Rate Limiting
-        from django.core.cache import cache
         from .middleware import RateLimitMiddleware
         ip = RateLimitMiddleware(None).get_client_ip(request)
         cache_key = f"reset_limit_{ip}"
@@ -1197,13 +1217,6 @@ def generate_temp_password(length=10):
     """Generates a secure-ish random temporary password."""
     characters = string.ascii_letters + string.digits + "@#$%"
     return ''.join(random.choice(characters) for i in range(length))
-from django.http import HttpResponse
-from reportlab.lib.pagesizes import letter, landscape
-from reportlab.pdfgen import canvas
-from reportlab.lib import colors
-from reportlab.lib.units import inch
-
-from django.contrib.auth import update_session_auth_hash
 
 @login_required
 def admin_profile(request):
@@ -1240,11 +1253,19 @@ def admin_profile(request):
             
         messages.success(request, "Settings updated successfully!")
         
-        # Pass the plain password to context just for this once to allow PDF download/copy
-        context['new_password'] = new_password
-        context['updated'] = True
-        return render(request, 'portal/admin_profile.html', context)
+        if new_password:
+            # Pass via session (flash) instead of context to prevent leaking in logs/DevTools
+            request.session['setup_u'] = request.user.username
+            request.session['setup_p'] = new_password
+            request.session['setup_s'] = school.name
+            request.session['setup_c'] = school.code
+            request.session['new_password_flash'] = new_password
 
+        return redirect(reverse('portal:admin_profile') + '?updated=1')
+
+    new_password = request.session.pop('new_password_flash', None)
+    context['new_password'] = new_password
+    context['updated'] = new_password is not None or request.GET.get('updated') == '1'
     return render(request, 'portal/admin_profile.html', context)
 
 @login_required
@@ -1324,8 +1345,7 @@ def school_setup(request):
         school = user.school
 
         # Check if this is a Google/social user (not a local credential user)
-        from allauth.socialaccount.models import SocialAccount
-        is_social_user = SocialAccount.objects.filter(user=user).exists()
+        is_social_user = SocialAccount and SocialAccount.objects.filter(user=user).exists()
 
         if is_social_user:
             # Find the real local admin account for this school
@@ -1402,8 +1422,7 @@ def school_setup(request):
         # Ensure we have an email even if request.user.email is empty (source from social extra data if needed)
         user_email = user.email
         if not user_email:
-            from allauth.socialaccount.models import SocialAccount
-            social_acc = SocialAccount.objects.filter(user=user).first()
+            social_acc = SocialAccount and SocialAccount.objects.filter(user=user).first()
             if social_acc:
                 user_email = social_acc.extra_data.get('email', '')
 
@@ -1475,8 +1494,7 @@ def dashboard_view(request):
         # Source email from user model OR social account extra data
         user_email = user.email
         if not user_email:
-            from allauth.socialaccount.models import SocialAccount
-            social_acc = SocialAccount.objects.filter(user=user).first()
+            social_acc = SocialAccount and SocialAccount.objects.filter(user=user).first()
             if social_acc:
                 user_email = social_acc.extra_data.get('email', '')
         
@@ -1516,8 +1534,7 @@ def dashboard_view(request):
 
     if not user.has_completed_setup:
         # If this is a Google/social user who has a school, they're done — mark complete and proceed
-        from allauth.socialaccount.models import SocialAccount
-        if SocialAccount.objects.filter(user=user).exists():
+        if SocialAccount and SocialAccount.objects.filter(user=user).exists():
             user.has_completed_setup = True
             user.save(update_fields=['has_completed_setup'])
         # Only redirect local admin users who still have credentials to be shown
@@ -1656,8 +1673,6 @@ def bulk_upload_students(request):
             return redirect('portal:bulk_upload')
 
         try:
-            import openpyxl, csv, json, io, xlrd, re
-            
             # Content-based recognition (Sniffing)
             # Read first 1024 bytes to identify the file type
             head = excel_file.read(1024)
@@ -2158,6 +2173,10 @@ def delete_student(request, pk):
 
     name = f"{student.first_name} {student.last_name}"
     student.delete()
+    
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse({'success': True, 'message': f"Student {name} has been removed."})
+
     messages.success(request, f"Student {name} has been removed from the registry.")
     return redirect('portal:student_list')
 
@@ -2327,12 +2346,104 @@ def print_student_registry(request):
 def structure_view(request):
     """
     Shows the school grades and streams. Teachers can view, but only admins can modify.
+    Supports JSON for React frontend.
     """
-    grades = GradeDefinition.objects.filter(school=request.user.school).prefetch_related('streams')
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.GET.get('format') == 'json':
+        from django.db.models import Count
+        data = []
+        # Annotate with student count and mark count
+        grades_annotated = grades.annotate(
+            student_count=Count('student', distinct=True),
+            mark_count=Count('student__mark', distinct=True)
+        )
+        for g in grades_annotated:
+            data.append({
+                'id': g.id,
+                'name': g.name,
+                'category_code': g.category.code if g.category else None,
+                'streams': [{'id': s.id, 'name': s.name} for s in g.streams.all()],
+                'student_count': g.student_count,
+                'mark_count': g.mark_count
+            })
+        
+        # Also return standard grades for the selector
+        standard_grades = [
+            {"name": "PP1", "cat": "KINDERGARTEN"}, {"name": "PP2", "cat": "KINDERGARTEN"},
+            {"name": "Grade 1", "cat": "LOWER_PRIMARY"}, {"name": "Grade 2", "cat": "LOWER_PRIMARY"}, {"name": "Grade 3", "cat": "LOWER_PRIMARY"},
+            {"name": "Grade 4", "cat": "UPPER_PRIMARY"}, {"name": "Grade 5", "cat": "UPPER_PRIMARY"}, {"name": "Grade 6", "cat": "UPPER_PRIMARY"},
+            {"name": "Grade 7", "cat": "JSS"}, {"name": "Grade 8", "cat": "JSS"}, {"name": "Grade 9", "cat": "JSS"},
+            {"name": "Grade 10", "cat": "SS_CBC"}, {"name": "Grade 11", "cat": "SS_CBC"}, {"name": "Grade 12", "cat": "SS_CBC"},
+            {"name": "Form 3", "cat": "SS_844"}, {"name": "Form 4", "cat": "SS_844"}
+        ]
+        
+        return JsonResponse({
+            'grades': data,
+            'standard_grades': standard_grades,
+            'is_admin': request.user.role == User.Role.ADMIN
+        })
+
     return render(request, 'portal/structure.html', {
         'grades': grades,
         'is_admin': request.user.role == User.Role.ADMIN
     })
+
+@login_required
+@require_POST
+def save_structure(request):
+    """
+    Asynchronous endpoint to save the entire school structure (Grades & Streams).
+    """
+    if request.user.role != User.Role.ADMIN:
+        return JsonResponse({'error': 'Access Denied'}, status=403)
+
+    try:
+        import json
+        data = json.loads(request.body)
+        grades_data = data.get('grades', [])
+        school = request.user.school
+
+        with transaction.atomic():
+            active_grade_ids = []
+            
+            for index, g_data in enumerate(grades_data):
+                grade_name = g_data.get('name')
+                cat_code = g_data.get('category_code')
+                
+                cat = None
+                if cat_code:
+                    cat, _ = GradeCategory.objects.get_or_create(code=cat_code, defaults={'name': cat_code.replace('_', ' ').title()})
+                
+                grade, _ = GradeDefinition.objects.update_or_create(
+                    school=school,
+                    name=grade_name,
+                    defaults={'sequence': index, 'category': cat}
+                )
+                active_grade_ids.append(grade.id)
+                
+                # Sync streams for this grade
+                stream_names = [s.get('name').strip() for s in g_data.get('streams', []) if s.get('name', '').strip()]
+                active_stream_ids = []
+                
+                for s_name in stream_names:
+                    stream, _ = StreamDefinition.objects.get_or_create(
+                        school=school,
+                        grade=grade,
+                        name=s_name
+                    )
+                    active_stream_ids.append(stream.id)
+                
+                # Remove streams no longer in the list
+                StreamDefinition.objects.filter(grade=grade, school=school).exclude(id__in=active_stream_ids).delete()
+
+            # Remove grades no longer in the list
+            GradeDefinition.objects.filter(school=school).exclude(id__in=active_grade_ids).delete()
+
+        return JsonResponse({'success': True, 'message': 'Structure saved successfully.'})
+    except Exception as e:
+        return JsonResponse({'success': False, 'error': str(e)}, status=400)
 
 @login_required
 def initialize_standard_structure(request):
@@ -2374,18 +2485,26 @@ def initialize_standard_structure(request):
             import json
             data = json.loads(request.body)
             selected_names = data.get('selected_grades', [])
+            streams = data.get('streams', [])
         else:
             selected_names = request.POST.getlist('selected_grades')
+            streams = request.POST.get('streams', '').split(',')
+            streams = [s.strip() for s in streams if s.strip()]
 
         # 1. Create/Ensure selected ones exist
         for index, (name, cat_code) in enumerate(standard_grades_data):
             if name in selected_names:
                 cat = GradeCategory.objects.get(code=cat_code)
-                GradeDefinition.objects.update_or_create(
+                grade, _ = GradeDefinition.objects.update_or_create(
                     name=name,
                     school=school,
                     defaults={'sequence': index, 'category': cat}
                 )
+                
+                # Sync streams for this grade
+                for s_name in streams:
+                    StreamDefinition.objects.get_or_create(grade=grade, school=school, name=s_name)
+                StreamDefinition.objects.filter(grade=grade, school=school).exclude(name__in=streams).delete()
 
         # 2. Remove ones that were deselected (Sync)
         standard_names = [d[0] for d in standard_grades_data]
@@ -2402,12 +2521,14 @@ def initialize_standard_structure(request):
 
     # For GET: show which ones already exist
     existing_grades = GradeDefinition.objects.filter(school=request.user.school).values_list('name', flat=True)
+    existing_streams = StreamDefinition.objects.filter(school=request.user.school).values_list('name', flat=True).distinct()
     standard_names = [d[0] for d in standard_grades_data]
 
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.GET.get('format') == 'json':
         return JsonResponse({
             'standard_grades': standard_names,
-            'existing_grades': list(existing_grades)
+            'existing_grades': list(existing_grades),
+            'existing_streams': list(existing_streams)
         })
 
     return render(request, 'portal/init_structure.html', {
@@ -2735,6 +2856,15 @@ def get_students_for_marks(request):
         students = students.order_by('admission_number', 'first_name', 'last_name')
     elif sort_by == 'assessment':
         students = students.order_by('assessment_number', 'first_name', 'last_name')
+    elif sort_by == 'score':
+        from django.db.models import OuterRef, Subquery
+        score_subquery = Mark.objects.filter(
+            student=OuterRef('pk'),
+            assessment_id=assessment_id,
+            subject_id=subject_id,
+            school=school
+        ).values('score')[:1]
+        students = students.annotate(current_score=Subquery(score_subquery)).order_by('-current_score', 'first_name', 'last_name')
     else:
         students = students.order_by('first_name', 'last_name')
 
@@ -4024,23 +4154,46 @@ def generate_reports_html(request):
         except ValueError: continue
     total_weight = sum(weights.values()) or 1
 
-    # 3. Pre-calculate Subject Rankings for the Grade/School
+    # 3. Pre-fetch Data to avoid N+1 queries
+    ranking_students = all_students.filter(grade_id=grade_id) if grade_id else all_students
+    all_marks_raw = Mark.objects.filter(
+        student__in=ranking_students,
+        assessment_id__in=weights.keys()
+    ).values('student_id', 'subject_id', 'assessment_id', 'score')
+    
+    marks_lookup = {}
+    for m in all_marks_raw:
+        sid = m['student_id']
+        sub_id = m['subject_id']
+        aid = m['assessment_id']
+        if sid not in marks_lookup: marks_lookup[sid] = {}
+        if sub_id not in marks_lookup[sid]: marks_lookup[sid][sub_id] = {}
+        marks_lookup[sid][sub_id][aid] = m['score']
+
+    stream_ids = ranking_students.values_list('stream_id', flat=True).distinct()
+    all_assignments = SubjectAssignment.objects.filter(
+        stream_id__in=stream_ids
+    ).select_related('subject', 'teacher')
+    
+    assignments_lookup = {}
+    for sa in all_assignments:
+        if sa.stream_id not in assignments_lookup: assignments_lookup[sa.stream_id] = []
+        assignments_lookup[sa.stream_id].append(sa)
+
+    # 4. Pre-calculate Subject Rankings for the Grade/School
     # We need to know the rank of EVERY student in EVERY subject to display on the report.
     # subject_ranks[subject_id][student_id] = rank
     subject_ranks = {}
     subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
     for sub in subjects:
-        # Get all marks for this subject and the selected assessments for all students in the grade
         student_scores = []
-        students_in_grade = all_students.filter(grade_id=grade_id) if grade_id else all_students
-        
-        for s in students_in_grade:
+        for s in ranking_students:
             weighted_score = Decimal('0')
             has_any = False
             for aid, w in weights.items():
-                m = Mark.objects.filter(student=s, subject=sub, assessment_id=aid).first()
-                if m and m.score >= 0: # score -1 is Y (Cancelled), we treat it as 0 for rank but mark it Y
-                    weighted_score += (m.score * Decimal(str(w / total_weight)))
+                score = marks_lookup.get(s.id, {}).get(sub.id, {}).get(aid)
+                if score is not None and score >= 0:
+                    weighted_score += (Decimal(str(score)) * Decimal(str(w / total_weight)))
                     has_any = True
             if has_any:
                 student_scores.append({'id': s.id, 'score': weighted_score})
@@ -4052,30 +4205,30 @@ def generate_reports_html(request):
         for rank, item in enumerate(student_scores, 1):
             subject_ranks[sub.id][item['id']] = f"{rank}/{total_sub}"
 
-    # 4. Pre-calculate Stream and Grade Rankings
+    # 5. Pre-calculate Stream and Grade Rankings
     # stream_ranks[stream_id][student_id] = rank
     # grade_ranks[student_id] = rank
     grade_ranks_data = []
-    stream_ranks = {}
+    stream_ranks_data = {}
     
-    students_for_overall = all_students.filter(grade_id=grade_id) if grade_id else all_students
-    for s in students_for_overall:
+    for s in ranking_students:
         total_score_acc = Decimal('0')
         has_any = False
-        assigned_subjects = SubjectAssignment.objects.filter(stream=s.stream).count()
         
-        all_marks = Mark.objects.filter(student=s, assessment_id__in=weights.keys())
-        for m in all_marks:
-            w = weights.get(m.assessment_id, 0)
-            if m.score >= 0:
-                total_score_acc += (m.score * Decimal(str(w / total_weight)))
-                has_any = True
+        # Get all marks for this student across all subjects and assessments
+        student_marks = marks_lookup.get(s.id, {})
+        for sub_id, a_marks in student_marks.items():
+            for aid, score in a_marks.items():
+                if score >= 0:
+                    w = weights.get(aid, 0)
+                    total_score_acc += (Decimal(str(score)) * Decimal(str(w / total_weight)))
+                    has_any = True
         
         if has_any:
             entry = {'id': s.id, 'stream_id': s.stream_id, 'score': total_score_acc}
             grade_ranks_data.append(entry)
-            if s.stream_id not in stream_ranks: stream_ranks[s.stream_id] = []
-            stream_ranks[s.stream_id].append(entry)
+            if s.stream_id not in stream_ranks_data: stream_ranks_data[s.stream_id] = []
+            stream_ranks_data[s.stream_id].append(entry)
 
     # Sort Grade
     grade_ranks_data.sort(key=lambda x: x['score'], reverse=True)
@@ -4084,12 +4237,12 @@ def generate_reports_html(request):
 
     # Sort Streams
     stream_final_ranks = {}
-    for st_id, entries in stream_ranks.items():
+    for st_id, entries in stream_ranks_data.items():
         entries.sort(key=lambda x: x['score'], reverse=True)
         total_st = len(entries)
         stream_final_ranks[st_id] = {item['id']: f"{rank}/{total_st}" for rank, item in enumerate(entries, 1)}
 
-    # 5. Build Final Reports
+    # 6. Build Final Reports
     reports_data = []
     assessment_names = ", ".join([a.name for a in Assessment.objects.filter(id__in=selected_assessment_ids)])
     
@@ -4112,6 +4265,10 @@ def generate_reports_html(request):
         'A': "Matokeo bora sana. Endelea hivi hivi.", 'B': "Kazi nzuri. Una uwezo wa kufanya vyema zaidi.", 'C': "Jaribio zuri lakini unaweza kuboresha matokeo yako.", 'D': "Matokeo ya wastani. Tia bidii zaidi muhula ujao.", 'E': "Matokeo si ya kuridhisha. Rejelea kazi yako kwa makini."
     }
 
+    # Pre-calculate class teacher map to avoid N+1
+    class_teachers = TeacherProfile.objects.filter(is_class_teacher=True, school=school).select_related('assigned_stream')
+    class_teacher_map = {ct.assigned_stream_id: ct for ct in class_teachers}
+
     for student in target_students:
         report = {
             'student': student, 'marks': [], 'total_score': 0, 'subject_count': 0,
@@ -4120,8 +4277,8 @@ def generate_reports_html(request):
         }
         
         assigned_subjects = []
-        if hasattr(student, 'stream') and hasattr(student.stream, 'id') and student.stream.id:
-            assigned_subjects = list(SubjectAssignment.objects.filter(stream=student.stream).select_related('subject', 'teacher'))
+        if hasattr(student, 'stream_id') and student.stream_id:
+            assigned_subjects = assignments_lookup.get(student.stream_id, [])
         
         if is_sample and not assigned_subjects:
             # Fallback for sample: find any subjects in school or create mock ones
@@ -4138,21 +4295,20 @@ def generate_reports_html(request):
 
         for ass in assigned_subjects:
             sub = ass.subject
-            weighted_score = 0
+            weighted_score = Decimal('0')
             has_marks = False
             is_cancelled = False
             
             for aid, weight in weights.items():
-                m = Mark.objects.filter(student=student, subject=sub, assessment_id=aid).first()
-                if m:
-                    if m.score == -1: is_cancelled = True
+                score = marks_lookup.get(student.id, {}).get(sub.id, {}).get(aid)
+                if score is not None:
+                    if score == -1: is_cancelled = True
                     else:
-                        weighted_score += (m.score * Decimal(str(weight / total_weight)))
+                        weighted_score += (Decimal(str(score)) * Decimal(str(weight / total_weight)))
                         has_marks = True
             
             if is_sample and not has_marks and not is_cancelled:
                 # Random sample scores for the preview (60-95 range for good looks)
-                import random
                 sample_val = random.randint(60, 95)
                 weighted_score = Decimal(str(sample_val))
                 has_marks = True
@@ -4197,7 +4353,7 @@ def generate_reports_html(request):
             report['ct_remarks'] = random.choice(remarks_cbc.get(g_code, ["Meeting expectations."]))
             report['ht_remarks'] = random.choice(remarks_cbc.get(g_code, ["Well done."]))
             
-        report['class_teacher'] = TeacherProfile.objects.filter(assigned_stream=student.stream, is_class_teacher=True, school=school).first()
+        report['class_teacher'] = class_teacher_map.get(student.stream_id)
         reports_data.append(report)
 
     return render(request, 'portal/reports/report_card_print.html', {
@@ -4488,10 +4644,6 @@ def upgrade_page(request):
     last_request = UpgradeRequest.objects.filter(user=request.user).first()
     
     if request.method == 'POST':
-        import json
-        from django.core.mail import send_mail
-        from django.conf import settings
-        
         try:
             data = json.loads(request.body)
             full_name = data.get('full_name')

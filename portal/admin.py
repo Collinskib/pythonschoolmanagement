@@ -171,3 +171,8 @@ class StudentFeeAdmin(admin.ModelAdmin):
 class TransactionAdmin(admin.ModelAdmin):
     list_display = ('student_fee', 'amount', 'date', 'method', 'reference')
     list_filter = ('method', 'date', 'student_fee__school')
+
+    def save_model(self, request, obj, form, change):
+        from django.db import transaction
+        with transaction.atomic():
+            super().save_model(request, obj, form, change)

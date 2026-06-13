@@ -56,6 +56,7 @@ urlpatterns = [
     path('dashboard/', views.dashboard_view, name='dashboard'),
     path('profile/', views.admin_profile, name='admin_profile'),
     path('structure/', views.structure_view, name='structure'),
+    path('structure/save/', views.save_structure, name='save_structure'),
     path('init-structure/', views.initialize_standard_structure, name='init_structure'),
     path('structure/bulk-streams/', views.bulk_manage_streams, name='bulk_streams'),
     path('structure/grade/delete/<int:grade_id>/', views.delete_grade, name='delete_grade'),

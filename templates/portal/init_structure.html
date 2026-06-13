@@ -51,6 +51,8 @@
         const [standardGrades, setStandardGrades] = useState([]);
         const [existingGrades, setExistingGrades] = useState([]);
         const [selected, setSelected] = useState([]);
+        const [streams, setStreams] = useState([]);
+        const [newStream, setNewStream] = useState('');
         const [loading, setLoading] = useState(true);
         const [saving, setSaving] = useState(false);
         const [message, setMessage] = useState(null);
@@ -68,6 +70,7 @@
                 setStandardGrades(data.standard_grades);
                 setExistingGrades(data.existing_grades);
                 setSelected(data.existing_grades);
+                setStreams(data.existing_streams || []);
                 setLoading(false);
             } catch (error) {
                 console.error('Error fetching data:', error);
@@ -85,6 +88,17 @@
 
         const selectAll = () => setSelected([...standardGrades]);
         const deselectAll = () => setSelected([]);
+
+        const addStream = () => {
+            if (newStream.trim() && !streams.includes(newStream.trim())) {
+                setStreams([...streams, newStream.trim()]);
+                setNewStream('');
+            }
+        };
+
+        const removeStream = (name) => {
+            setStreams(streams.filter(s => s !== name));
+        };
 
         const handleSave = async () => {
             const removedGrades = existingGrades.filter(g => !selected.includes(g));
@@ -105,7 +119,10 @@
                         'Content-Type': 'application/json',
                         'X-CSRFToken': '{{ csrf_token }}'
                     },
-                    body: JSON.stringify({ selected_grades: selected })
+                    body: JSON.stringify({ 
+                        selected_grades: selected,
+                        streams: streams
+                    })
                 });
                 
                 const data = await response.json();
@@ -125,8 +142,8 @@
 
         if (loading) {
             return (
-                <div class="flex items-center justify-center p-12">
-                    <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+                <div className="flex items-center justify-center p-12">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
                 </div>
             );
         }
@@ -137,9 +154,9 @@
                     <div className="inline-flex items-center justify-center w-20 h-20 bg-indigo-50 rounded-3xl mb-6 border border-indigo-100 shadow-sm">
                         <span className="text-4xl">📐</span>
                     </div>
-                    <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Define Your Grades</h1>
+                    <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Setup School Structure</h1>
                     <p className="text-slate-500 text-sm mt-3 max-w-md mx-auto leading-relaxed">
-                        Select the grades active in your school. <br />
+                        Define the grades and streams active in your school. <br />
                         <span className="text-rose-500 font-bold">Important:</span> Removing a grade deletes all its students and data permanently.
                     </p>
                 </div>
@@ -150,12 +167,60 @@
                     </div>
                 )}
 
-                <div className="flex justify-end gap-6 mb-8 px-2">
-                    <button onClick={selectAll} className="text-[10px] font-black text-indigo-600 uppercase tracking-widest hover:text-indigo-700 transition-all">Select All</button>
-                    <button onClick={deselectAll} className="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-rose-600 transition-all">Clear All</button>
+                {/* Streams Section */}
+                <div className="mb-12 p-8 bg-slate-50 rounded-3xl border border-slate-100">
+                    <h3 className="text-lg font-black text-slate-900 mb-4 flex items-center gap-2">
+                        <span>🌊</span> Define Global Streams
+                    </h3>
+                    <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mb-6">
+                        These streams (e.g. North, South, A, B) will be created for each selected grade.
+                    </p>
+                    
+                    <div className="flex gap-4 mb-6">
+                        <input 
+                            type="text" 
+                            value={newStream}
+                            onChange={(e) => setNewStream(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && addStream()}
+                            placeholder="e.g. North, Stream A, etc."
+                            className="flex-1 px-5 py-4 bg-white border-2 border-slate-200 rounded-2xl focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all text-slate-900 placeholder-slate-400 font-bold"
+                        />
+                        <button 
+                            onClick={addStream}
+                            className="px-8 py-4 bg-indigo-600 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl shadow-lg shadow-indigo-100 hover:bg-indigo-700 transition-all active:scale-95"
+                        >
+                            Add Stream
+                        </button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-3">
+                        {streams.length > 0 ? streams.map(stream => (
+                            <div key={stream} className="px-5 py-2.5 bg-white border border-indigo-100 rounded-xl flex items-center gap-3 shadow-sm group">
+                                <span className="text-sm font-bold text-slate-700">{stream}</span>
+                                <button 
+                                    onClick={() => removeStream(stream)}
+                                    className="text-slate-400 hover:text-rose-500 transition-colors text-xs font-black"
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                        )) : (
+                            <p className="text-sm text-slate-400 italic">No streams defined yet. Most schools use at least one (e.g. "Main").</p>
+                        )}
+                    </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                <div className="mb-6 flex justify-between items-center px-2">
+                    <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                        <span>🏫</span> Select Active Grades
+                    </h3>
+                    <div className="flex gap-6">
+                        <button onClick={selectAll} className="text-[10px] font-black text-indigo-600 uppercase tracking-widest hover:text-indigo-700 transition-all">Select All</button>
+                        <button onClick={deselectAll} className="text-[10px] font-black text-slate-400 uppercase tracking-widest hover:text-rose-600 transition-all">Clear All</button>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mb-12">
                     {standardGrades.map(grade => {
                         const isSelected = selected.includes(grade);
                         const isExisting = existingGrades.includes(grade);
@@ -195,9 +260,9 @@
 
                 <div className="flex flex-col md:flex-row items-center justify-between gap-6 pt-10 border-t border-slate-100">
                     <div className="text-center md:text-left">
-                        <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest mb-1">Active Grades</p>
+                        <p className="text-[10px] text-slate-400 font-black uppercase tracking-widest mb-1">Configuration Summary</p>
                         <p className="text-slate-900 text-sm font-medium">
-                            <span className="text-indigo-600 font-black text-xl mr-1">{selected.length}</span> grades will be enabled.
+                            <span className="text-indigo-600 font-black text-xl mr-1">{selected.length}</span> grades and <span className="text-indigo-600 font-black text-xl mr-1">{streams.length}</span> streams.
                         </p>
                     </div>
 

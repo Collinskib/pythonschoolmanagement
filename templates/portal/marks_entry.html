@@ -358,7 +358,7 @@
         <div class="app-card overflow-hidden shadow-xl mb-8" id="tableCard">
             <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-50">
                 <h3 class="text-slate-900 font-black uppercase tracking-widest text-[10px]">Student Registry & Marks</h3>
-                <input type="text" id="studentSearch" placeholder="Filter students..." 
+                <input type="text" id="studentSearch" placeholder="Search students by name or ADM..." 
                        class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-600 outline-none w-full sm:w-64 focus:ring-2 focus:ring-indigo-500/20">
             </div>
             <div class="marks-table-container">
@@ -368,7 +368,7 @@
                             <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('admission')">ADM</th>
                             <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('assessment')">Assessment #</th>
                             <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('name')">Student Name</th>
-                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right">Score / Marker</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('score')">Score / Marker</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-50" id="studentBody">
@@ -583,6 +583,17 @@
         currentSort = s;
         loadStudents();
     }
+
+    // Functional Search
+    studentSearch.addEventListener('input', () => {
+        const query = studentSearch.value.toLowerCase();
+        const rows = studentBody.querySelectorAll('tr');
+        rows.forEach(row => {
+            if (row.cells.length < 3) return; // Skip "Loading..." or empty messages
+            const text = row.textContent.toLowerCase();
+            row.style.display = text.includes(query) ? '' : 'none';
+        });
+    });
 
     // Store all subjects once
     const allSubjectOptions = Array.from(subjectSelect.options).slice(1).map(opt => ({
@@ -851,6 +862,11 @@
                 });
                 updateAnalytics();
                 
+                // Re-apply search filter if query exists
+                if (studentSearch.value) {
+                    studentSearch.dispatchEvent(new Event('input'));
+                }
+
                 const container = document.querySelector('.marks-table-container');
                 animateScroll(container);
             });
