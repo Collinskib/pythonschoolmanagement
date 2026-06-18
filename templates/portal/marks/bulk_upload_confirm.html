@@ -1,0 +1,129 @@
+{% extends "portal/base.html" %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 pt-12 pb-24">
+    <div class="mb-8 flex justify-between items-center">
+        <a href="{% url 'portal:bulk_upload_marks' %}?grade_id={{ stream.grade.id }}&stream_id={{ stream.id }}&assessment_id={{ assessment.id }}&subject_mode={{ subject_mode }}{% if single_subject %}&subject_id={{ single_subject.id }}{% endif %}" class="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-indigo-600 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            Re-upload
+        </a>
+        <div class="text-right">
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Review Upload</h1>
+            <p class="text-[10px] text-slate-500 font-black uppercase tracking-widest">{{ assessment.name }} • {{ stream.grade.name }} {{ stream.name }}</p>
+        </div>
+    </div>
+
+    <div class="app-card overflow-hidden">
+        <div class="p-4 bg-slate-50 border-b border-slate-100 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <span class="px-3 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-black rounded-full uppercase tracking-widest">Previewing Data</span>
+                <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest">{{ records|length }} Records Identified</p>
+            </div>
+        </div>
+
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="confirm_save" value="1">
+            <input type="hidden" name="assessment_id" value="{{ assessment.id }}">
+            <input type="hidden" name="stream_id" value="{{ stream.id }}">
+            <input type="hidden" name="subject_mode" value="{{ subject_mode }}">
+            {% if single_subject %}
+            <input type="hidden" name="single_subject_id" value="{{ single_subject.id }}">
+            {% endif %}
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/50">
+                            <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">ADM</th>
+                            <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Student Name</th>
+                            <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Subject</th>
+                            <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Score</th>
+                            <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                        {% for rec in records %}
+                        <tr class="hover:bg-slate-50/50 transition-colors">
+                            <td class="px-6 py-4 text-sm font-mono text-slate-500">{{ rec.adm }}</td>
+                            <td class="px-6 py-4">
+                                {% if rec.student_id %}
+                                <span class="text-sm font-bold text-slate-900">{{ rec.name }}</span>
+                                <input type="hidden" name="student_id" value="{{ rec.student_id }}">
+                                {% else %}
+                                <div class="space-y-1">
+                                    <span class="text-xs font-medium text-slate-400">Uploaded: {{ rec.name }}</span>
+                                    <select name="student_id" class="w-full text-xs font-bold p-2 bg-rose-50 border border-rose-100 rounded-lg outline-none focus:border-rose-400">
+                                        <option value="">-- Match Manually --</option>
+                                        {% for student in stream.student_set.all %}
+                                        <option value="{{ student.id }}">{{ student.first_name }} {{ student.last_name }} ({{ student.admission_number }})</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="text-sm font-medium text-slate-600">{{ rec.subject_name|default:"---" }}</span>
+                                {% if rec.subject_id %}
+                                <input type="hidden" name="subject_id" value="{{ rec.subject_id }}">
+                                {% else %}
+                                <select name="subject_id" class="w-full text-xs font-bold p-2 bg-slate-50 border border-slate-100 rounded-lg outline-none">
+                                    <option value="">-- Select Subject --</option>
+                                    {% for subject in assessment.school.subject_set.all %}
+                                    <option value="{{ subject.id }}" {% if single_subject and single_subject.id == subject.id %}selected{% endif %}>{{ subject.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4 text-right">
+                                <input type="number" step="0.5" name="score" value="{% if rec.status == 'success' %}{{ rec.score }}{% endif %}" 
+                                       class="w-20 px-3 py-2 bg-slate-100 border border-slate-200 rounded-lg text-sm font-black text-slate-900 text-right outline-none focus:border-indigo-400">
+                                <input type="hidden" name="max_score" value="100">
+                            </td>
+                            <td class="px-6 py-4">
+                                {% if rec.status == 'success' %}
+                                <div class="flex items-center gap-2 text-emerald-600">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+                                    <span class="text-[10px] font-black uppercase tracking-widest">Ready</span>
+                                </div>
+                                {% else %}
+                                <div class="flex items-center gap-2 text-rose-500">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>
+                                    <span class="text-[10px] font-black uppercase tracking-widest">{{ rec.error }}</span>
+                                </div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="p-8 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row gap-4 justify-between items-center">
+                <p class="text-xs text-slate-500 font-medium">Please review the records carefully. Only "Ready" records will be saved.</p>
+                <div class="flex gap-4 w-full sm:w-auto">
+                    <a href="{% url 'portal:bulk_upload_marks' %}?grade_id={{ stream.grade.id }}&stream_id={{ stream.id }}&assessment_id={{ assessment.id }}&subject_mode={{ subject_mode }}{% if single_subject %}&subject_id={{ single_subject.id }}{% endif %}" class="flex-1 sm:flex-none px-10 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">Re-upload</a>
+                    <button type="submit" class="flex-1 sm:flex-none px-10 py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
+                        Save Valid Marks
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -136,6 +136,9 @@
                     <div>
                         <h1 class="text-2xl font-black theme-accent uppercase tracking-tight">{{ branding.report_card_name|default:school.name }}</h1>
                         <p class="text-xs font-bold text-slate-500 mt-0.5">{{ school.address|default:"Official Student Progress Report" }}</p>
+                        {% if school.motto %}
+                        <p class="text-[10px] italic font-semibold text-slate-400 mt-0.5">Motto: {{ school.motto }}</p>
+                        {% endif %}
                         <div class="flex gap-4 mt-0.5">
                             {% if school.phone %}<p class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Tel: {{ school.phone }}</p>{% endif %}
                             {% if school.email %}<p class="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Email: {{ school.email }}</p>{% endif %}
@@ -165,6 +168,10 @@
                     <div class="flex items-center gap-3">
                         <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest w-20">Adm Number</span>
                         <span class="text-sm font-black text-slate-800">{{ report.student.admission_number }}</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest w-20">Gender</span>
+                        <span class="text-sm font-black text-slate-800 uppercase">{{ report.student.get_gender_display|default:"---" }}</span>
                     </div>
                 </div>
                 <div class="space-y-2">
@@ -214,12 +221,12 @@
                                 <span class="font-black theme-accent text-xs">{{ mark.grade }}</span>
                             </td>
                             <td class="px-3 py-1.5 text-center font-bold text-[10px] text-slate-500">{{ mark.rank }}</td>
-                            <td class="px-3 py-1.5 text-[10px] italic font-medium text-slate-500 leading-tight">
+                            <td class="px-3 py-1.5 text-[10px] italic font-bold text-slate-900 leading-tight">
                                 {{ mark.comment }}
                                 {% if mark.teacher %}
-                                <div class="mt-1 flex items-center gap-1.5 opacity-60 not-italic">
-                                    <span class="text-[7px] font-black uppercase tracking-widest text-slate-400">Tr.</span>
-                                    <span class="text-[8px] font-black uppercase tracking-widest text-indigo-900/40">{{ mark.teacher.first_name }} {{ mark.teacher.last_name }}</span>
+                                <div class="mt-1 flex items-center gap-1.5 not-italic">
+                                    <span class="text-[7px] font-black uppercase tracking-widest text-slate-500">Tr.</span>
+                                    <span class="text-[8px] font-black uppercase tracking-widest text-indigo-950">{{ mark.teacher.first_name }} {{ mark.teacher.last_name }}</span>
                                 </div>
                                 {% endif %}
                             </td>
@@ -254,7 +261,7 @@
                     <div class="relative">
                         <span class="text-[9px] font-black theme-accent uppercase tracking-widest block mb-1.5 ml-1">Class Teacher's Remarks</span>
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 min-h-[60px] flex items-center justify-center">
-                            <p class="text-[11px] font-medium text-slate-600 italic leading-tight text-center">"{{ report.ct_remarks }}"</p>
+                            <p class="text-[11px] font-bold text-slate-900 italic leading-tight text-center">"{{ report.ct_remarks }}"</p>
                         </div>
                     </div>
                     
@@ -283,7 +290,7 @@
                     <div class="relative">
                         <span class="text-[9px] font-black theme-accent uppercase tracking-widest block mb-1.5 ml-1">{{ branding.get_head_designation_display|default:"Head of Institution" }}'s Remarks</span>
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 min-h-[60px] flex items-center justify-center">
-                            <p class="text-[11px] font-medium text-slate-600 italic leading-tight text-center">"{{ report.ht_remarks }}"</p>
+                            <p class="text-[11px] font-bold text-slate-900 italic leading-tight text-center">"{{ report.ht_remarks }}"</p>
                         </div>
                     </div>
                     

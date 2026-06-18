@@ -28,17 +28,6 @@ urlpatterns = [
     path('news/category/<slug:slug>/', views.BlogCategoryListView.as_view(), name='blog_category'),
     path('news/<slug:slug>/', views.BlogPostDetailView.as_view(), name='blog_detail'),
 
-    # SEO Automation
-    path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='sitemap'),
-    path('robots.txt', lambda r: HttpResponse(
-        "User-agent: *\n"
-        "Disallow: /admin/\n"
-        "Disallow: /library/ajax/\n"
-        "Disallow: /marks/get-students/\n"
-        "Sitemap: " + r.build_absolute_uri(reverse('portal:sitemap')),
-        content_type="text/plain"
-    ), name='robots'),
-
     # 2. Authentication
     path('login/', views.CustomLoginView.as_view(), name='login'),
     path('logout/', views.CustomLogoutView.as_view(), name='logout'),
@@ -55,6 +44,8 @@ urlpatterns = [
     # 3. Core Dashboards
     path('dashboard/', views.dashboard_view, name='dashboard'),
     path('profile/', views.admin_profile, name='admin_profile'),
+    path('profile/address/', views.school_address, name='school_address'),
+    path('profile/motto/', views.school_motto, name='school_motto'),
     path('structure/', views.structure_view, name='structure'),
     path('structure/save/', views.save_structure, name='save_structure'),
     path('init-structure/', views.initialize_standard_structure, name='init_structure'),
@@ -93,6 +84,7 @@ urlpatterns = [
     # 7. Marks Entry
     path('marks/entry/', views.marks_entry, name='marks_entry'),
     path('marks/get-students/', views.get_students_for_marks, name='get_students_for_marks'),
+    path('marks/bulk-upload/', views.bulk_upload_marks, name='bulk_upload_marks'),
     
     # 8. Reports
     path('reports/', views.reports_home, name='reports_home'),
@@ -104,7 +96,6 @@ urlpatterns = [
     path('reports/branding/', views.branding_setup, name='branding_setup'),
     path('reports/broadsheet/', views.broadsheet_view, name='broadsheet'),
     path('reports/view-rankings/', views.view_rankings, name='view_rankings'),
-    path('reports/view-rankings/export/', views.download_rankings_pdf, name='rankings_pdf_export'),
     path('reports/completion/', views.marks_completion_view, name='marks_completion'),
     path('reports/progress/', views.progress_report_view, name='progress_report'),
     path('reports/subject-teachers/', views.subject_teachers_setup, name='subject_teachers_setup'),

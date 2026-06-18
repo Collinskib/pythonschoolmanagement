@@ -6,15 +6,11 @@
 {% block meta_description %}{{ post.summary }}{% endblock %}
 {% block og_title %}{{ post.title }} | Mwalimu Ease{% endblock %}
 {% block og_description %}{{ post.summary }}{% endblock %}
-{% if post.featured_image %}
-    {% block og_image %}{{ request.scheme }}://{{ request.get_host }}{{ post.featured_image.url }}{% endblock %}
-{% endif %}
+{% block og_image %}{% if post.featured_image %}{{ request.scheme }}://{{ request.get_host }}{{ post.featured_image.url }}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block twitter_title %}{{ post.title }} | Mwalimu Ease{% endblock %}
 {% block twitter_description %}{{ post.summary }}{% endblock %}
-{% if post.featured_image %}
-    {% block twitter_image %}{{ request.scheme }}://{{ request.get_host }}{{ post.featured_image.url }}{% endblock %}
-{% endif %}
+{% block twitter_image %}{% if post.featured_image %}{{ request.scheme }}://{{ request.get_host }}{{ post.featured_image.url }}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -62,9 +58,11 @@
 
 {% block content %}
 <div class="min-h-screen news-bg">
-    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
+    <div class="custom-scrollbar">
         {% if not request.user.is_authenticated %}
-            {% include "portal/partials/navbar_public.html" %}
+            <div class="max-w-7xl mx-auto px-4 md:px-8 pt-8">
+                {% include "portal/partials/navbar_public.html" %}
+            </div>
         {% endif %}
 
         <!-- Progress Bar -->
@@ -73,8 +71,8 @@
         </div>
 
         <!-- Article Header -->
-        <header class="{% if request.user.is_authenticated %}pt-12 pb-12{% else %}pt-36 pb-20{% endif %} px-6 animate-fade-up">
-            <div class="max-w-7xl mx-auto">
+        <header class="{% if request.user.is_authenticated %}pt-12 pb-12{% else %}pt-24 pb-20{% endif %} px-6 animate-fade-up">
+            <div class="max-w-[90rem] mx-auto">
                 <nav class="flex items-center gap-2 mb-8 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
                     <a href="{% url 'portal:blog_home' %}" class="hover:text-indigo-600 transition-colors">Insights Hub</a>
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
@@ -103,17 +101,17 @@
         </header>
 
         <!-- Main Content -->
-        <div class="max-w-7xl mx-auto px-6 py-12 pb-32">
+        <div class="max-w-[90rem] mx-auto px-6 py-12 pb-32">
             <div class="flex flex-col lg:flex-row gap-12 xl:gap-20">
-                <main class="flex-1 min-w-0 max-w-4xl animate-fade-up" style="animation-delay: 200ms">
+                <main class="flex-1 min-w-0 animate-fade-up" style="animation-delay: 200ms">
                     <!-- Summary Card -->
-                    <div class="mb-20 p-12 bg-indigo-600 rounded-[3rem] shadow-2xl shadow-indigo-200 transform -rotate-1 hover:rotate-0 transition-transform duration-500">
+                    <div class="mb-20 p-8 md:p-12 bg-indigo-600 rounded-[3rem] shadow-2xl shadow-indigo-200 transform -rotate-1 hover:rotate-0 transition-transform duration-500">
                         <p class="text-2xl md:text-3xl text-white font-black leading-tight italic tracking-tight">
                             "{{ post.summary }}"
                         </p>
                     </div>
 
-                    <div class="blog-content bg-white/90 backdrop-blur-md p-8 md:p-12 rounded-[3rem] shadow-xl text-slate-900 border border-white/50">
+                    <div class="blog-content bg-white/90 backdrop-blur-md p-4 md:p-6 lg:p-10 rounded-[3rem] shadow-xl text-slate-900 border border-white/50 overflow-hidden">
                         {{ post.content|safe }}
                     </div>
 
