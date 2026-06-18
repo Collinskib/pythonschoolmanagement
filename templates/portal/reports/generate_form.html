@@ -103,14 +103,30 @@
                         <div class="space-y-4">
                             <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Grade Level</label>
                             <div class="relative">
-                                <select name="grade_id" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
+                                <select name="grade_id" id="grade_select" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
                                         hx-get="{% url 'portal:get_filtered_students' %}"
                                         hx-target="#student_dropdown"
-                                        hx-vals='js:{"grade_filter": event.target.value}'>
+                                        hx-vals='js:{"grade_id": event.target.value}'>
                                     <option value="">-- Select Grade --</option>
                                     {% for grade in grades %}
                                     <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
                                     {% endfor %}
+                                </select>
+                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Stream Selection -->
+                        <div class="space-y-4">
+                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Stream (Optional)</label>
+                            <div class="relative">
+                                <select name="stream_id" id="stream_select" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
+                                        hx-get="{% url 'portal:get_filtered_students' %}"
+                                        hx-target="#student_dropdown"
+                                        hx-vals='js:{"grade_id": document.getElementById("grade_select").value, "stream_id": event.target.value}'>
+                                    <option value="">-- All Streams --</option>
                                 </select>
                                 <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -224,6 +240,36 @@
                 </a>
             </div>
         </div>
-    </main>
+    </div>
 </div>
+
+<script>
+    const gradeStreamsReport = {
+        {% for grade in grades %}
+        "{{ grade.id }}": [
+            {% for stream in grade.streams.all %}
+            {id: "{{ stream.id }}", name: "{{ stream.name }}"},
+            {% endfor %}
+        ],
+        {% endfor %}
+    };
+
+    function updateStreamsReport() {
+        const gradeId = document.getElementById('grade_select').value;
+        const streamSelect = document.getElementById('stream_select');
+        const streams = gradeStreamsReport[gradeId] || [];
+        streamSelect.innerHTML = '<option value="">-- All Streams --</option>';
+        streams.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = s.name;
+            streamSelect.appendChild(opt);
+        });
+        
+        // When grade changes, also reset student dropdown
+        document.getElementById('student_dropdown').innerHTML = '<option value="">-- All Students in Grade --</option>';
+    }
+
+    document.getElementById('grade_select').addEventListener('change', updateStreamsReport);
+</script>
 {% endblock %}

@@ -51,6 +51,9 @@ from reportlab.lib.pagesizes import letter, landscape
 from reportlab.pdfgen import canvas
 from reportlab.lib.units import inch
 from reportlab.lib import colors
+from reportlab.graphics.shapes import Drawing
+from reportlab.graphics.charts.barcharts import VerticalBarChart
+from reportlab.graphics import renderPDF
 
 def add_pdf_watermark_and_footer(c, school):
     """
@@ -1233,7 +1236,6 @@ def admin_profile(request):
         new_username = request.POST.get('username')
         new_password = request.POST.get('password')
         school_name = request.POST.get('school_name')
-        school_address = request.POST.get('school_address')
         
         if new_username:
             request.user.username = new_username
@@ -1247,8 +1249,6 @@ def admin_profile(request):
 
         if school_name:
             school.name = school_name
-        if school_address:
-            school.address = school_address
         school.save()
             
         messages.success(request, "Settings updated successfully!")
@@ -1267,6 +1267,48 @@ def admin_profile(request):
     context['new_password'] = new_password
     context['updated'] = new_password is not None or request.GET.get('updated') == '1'
     return render(request, 'portal/admin_profile.html', context)
+
+@login_required
+def school_address(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+    
+    school = request.user.school
+    context = {
+        'school': school,
+        'user': request.user
+    }
+
+    if request.method == 'POST':
+        address = request.POST.get('address', '').strip()
+        school.address = address
+        school.save()
+        messages.success(request, "School address updated successfully!")
+        return redirect(reverse('portal:school_address') + '?updated=1')
+
+    context['updated'] = request.GET.get('updated') == '1'
+    return render(request, 'portal/settings_address.html', context)
+
+@login_required
+def school_motto(request):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+    
+    school = request.user.school
+    context = {
+        'school': school,
+        'user': request.user
+    }
+
+    if request.method == 'POST':
+        motto = request.POST.get('motto', '').strip()
+        school.motto = motto
+        school.save()
+        messages.success(request, "School motto updated successfully!")
+        return redirect(reverse('portal:school_motto') + '?updated=1')
+
+    context['updated'] = request.GET.get('updated') == '1'
+    return render(request, 'portal/settings_motto.html', context)
 
 @login_required
 def download_credentials(request):
@@ -1398,65 +1440,78 @@ def school_setup(request):
 
     if request.method == 'POST':
         school_name = request.POST.get('school_name')
-        school_code = request.POST.get('school_code').upper()
+        school_code = request.POST.get('school_code').strip().upper()
         recovery_email = request.POST.get('recovery_email')
 
-        # 3. Create the School
-        new_school = School.objects.create(
-            name=school_name,
-            code=school_code,
-            recovery_email=recovery_email
-        )
+        if School.objects.filter(code=school_code).exists():
+            messages.error(request, f"The school code '{school_code}' is already taken. Please choose another one.")
+            return render(request, 'portal/setup_school.html')
 
-        # 4. Generate Credentials
-        prefix = "".join([word[0] for word in school_name.split()]).upper()
-        generated_username = f"{prefix}{random.randint(1000, 9999)}"
-        temp_password = generate_temp_password()
-        
-        # Store them temporarily in the school object
-        new_school.temp_admin_username = generated_username
-        new_school.temp_admin_password = temp_password
-        new_school.save()
+        try:
+            with transaction.atomic():
+                # 3. Create the School
+                new_school = School.objects.create(
+                    name=school_name,
+                    code=school_code,
+                    recovery_email=recovery_email
+                )
 
-        # 5. Create the Local Admin User
-        # Ensure we have an email even if request.user.email is empty (source from social extra data if needed)
-        user_email = user.email
-        if not user_email:
-            social_acc = SocialAccount and SocialAccount.objects.filter(user=user).first()
-            if social_acc:
-                user_email = social_acc.extra_data.get('email', '')
+                # 4. Generate Credentials
+                prefix = "".join([word[0] for word in school_name.split() if word]).upper()
+                if not prefix: prefix = "SCH"
+                generated_username = f"{prefix}{random.randint(1000, 9999)}"
+                # Ensure username uniqueness
+                while User.objects.filter(username=generated_username).exists():
+                    generated_username = f"{prefix}{random.randint(1000, 9999)}"
+                
+                temp_password = generate_temp_password()
+                
+                # Store them temporarily in the school object
+                new_school.temp_admin_username = generated_username
+                new_school.temp_admin_password = temp_password
+                new_school.save()
 
-        new_admin = User.objects.create_user(
-            username=generated_username,
-            password=temp_password,
-            email=user_email,
-            school=new_school
-        )
-        new_admin.role = 'ADMIN'
-        new_admin.is_staff = True
-        new_admin.has_completed_setup = True  # This user is ready to go!
-        new_admin.save()
-        
-        # 6. Link CURRENT Google user to the school as an admin too
-        user.school = new_school
-        user.role = 'ADMIN'
-        user.has_completed_setup = False # Explicitly false until they click 'Enter'
-        if user_email and not user.email:
-            user.email = user_email
-        user.save()
+                # 5. Create the Local Admin User
+                user_email = user.email
+                if not user_email:
+                    social_acc = SocialAccount and SocialAccount.objects.filter(user=user).first()
+                    if social_acc:
+                        user_email = social_acc.extra_data.get('email', '')
 
-        # Securely store setup credentials in session for the PDF download
-        request.session['setup_u'] = generated_username
-        request.session['setup_p'] = temp_password
-        request.session['setup_s'] = school_name
-        request.session['setup_c'] = school_code
+                new_admin = User.objects.create_user(
+                    username=generated_username,
+                    password=temp_password,
+                    email=user_email,
+                    school=new_school
+                )
+                new_admin.role = 'ADMIN'
+                new_admin.is_staff = True
+                new_admin.has_completed_setup = True
+                new_admin.save()
+                
+                # 6. Link CURRENT Google user to the school as an admin too
+                user.school = new_school
+                user.role = 'ADMIN'
+                user.has_completed_setup = False
+                if user_email and not user.email:
+                    user.email = user_email
+                user.save()
 
-        return render(request, 'portal/setup_success.html', {
-            'username': generated_username,
-            'password': temp_password,
-            'school_name': school_name,
-            'school_code': school_code
-        })
+                # Securely store setup credentials in session for the PDF download
+                request.session['setup_u'] = generated_username
+                request.session['setup_p'] = temp_password
+                request.session['setup_s'] = school_name
+                request.session['setup_c'] = school_code
+
+                return render(request, 'portal/setup_success.html', {
+                    'username': generated_username,
+                    'password': temp_password,
+                    'school_name': school_name,
+                    'school_code': school_code
+                })
+        except Exception as e:
+            messages.error(request, f"An error occurred during setup: {str(e)}. Please try again.")
+            return render(request, 'portal/setup_school.html')
 
     return render(request, 'portal/setup_school.html')
 
@@ -1520,13 +1575,13 @@ def dashboard_view(request):
             messages.error(request, "Access Denied: Your account is not linked to any school.")
             return redirect('portal:login')
 
-    # 60-Day Free Trial Activation (Runs once on first dashboard sign-in)
+    # 40-Day Free Trial Activation (Runs once on first dashboard sign-in)
     if not school.is_paid and school.pro_expiry_date is None:
         try:
             school.is_paid = True
-            school.pro_expiry_date = timezone.now().date() + timedelta(days=60)
+            school.pro_expiry_date = timezone.now().date() + timedelta(days=40)
             school.save(update_fields=['is_paid', 'pro_expiry_date'])
-            messages.success(request, f"Welcome! We've activated a 60-day free Pro trial for {school.name}.")
+            messages.success(request, f"Welcome! We've activated a 40-day free Pro trial for {school.name}.")
         except Exception:
             pass
 
@@ -2033,7 +2088,7 @@ def add_student(request):
                 messages.error(request, "Access Denied: You can only enroll students in your own class.")
                 return redirect('portal:add_student')
 
-        Student.objects.create(
+        student = Student.objects.create(
             first_name=f_name,
             last_name=l_name,
             gender=request.POST.get('gender'),
@@ -2043,8 +2098,24 @@ def add_student(request):
             stream=selected_stream,
             school=school
         )
-        messages.success(request, f"Student {f_name} enrolled successfully.")
 
+        # Handle Photo
+        photo_file = request.FILES.get('photo')
+        photo_base64 = request.POST.get('photo_base64')
+
+        if photo_file:
+            student.photo = photo_file
+            student.save()
+        elif photo_base64 and photo_base64.startswith('data:image'):
+            import base64
+            from django.core.files.base import ContentFile
+            format, imgstr = photo_base64.split(';base64,')
+            ext = format.split('/')[-1]
+            data = ContentFile(base64.b64decode(imgstr), name=f"student_{student.id}.{ext}")
+            student.photo = data
+            student.save()
+
+        messages.success(request, f"Student {f_name} enrolled successfully.")
         return redirect('portal:student_list')
 
     return render(request, 'portal/students/add_student_form.html', {'grades': grades})
@@ -2061,14 +2132,26 @@ def student_list(request):
     students = Student.objects.filter(school=school, is_alumni=False).select_related('grade', 'stream')
 
     # 1. Search Logic
-    search_query = request.GET.get('search', '')
+    search_query = request.GET.get('search', '').strip()
     if search_query:
         from django.db.models import Q
-        students = students.filter(
-            Q(first_name__icontains=search_query) |
-            Q(last_name__icontains=search_query) |
-            Q(admission_number__icontains=search_query)
-        )
+        tokens = search_query.split()
+        if len(tokens) > 1:
+            # Tokenized search for better name matching (e.g., "Chebet Ann" matches "Ann Chebet")
+            query_filter = Q()
+            for token in tokens:
+                query_filter &= (
+                    Q(first_name__icontains=token) |
+                    Q(last_name__icontains=token) |
+                    Q(admission_number__icontains=token)
+                )
+            students = students.filter(query_filter)
+        else:
+            students = students.filter(
+                Q(first_name__icontains=search_query) |
+                Q(last_name__icontains=search_query) |
+                Q(admission_number__icontains=search_query)
+            )
     
     # 2. Filter Logic
     grade_id = request.GET.get('grade')
@@ -2134,11 +2217,11 @@ def edit_student(request, pk):
         student.gender = request.POST.get('gender')
         student.admission_number = request.POST.get('admission_number')
         student.assessment_number = request.POST.get('assessment_number')
-        
+
         stream_id = request.POST.get('stream')
         if stream_id:
             stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
-            
+
             # Security check for teacher: can't move student out of their class
             if request.user.role != User.Role.ADMIN and stream.id != teacher.assigned_stream_id:
                 messages.error(request, "Access Denied: You cannot move students to other classes.")
@@ -2146,7 +2229,24 @@ def edit_student(request, pk):
 
             student.stream = stream
             student.grade = stream.grade
-            
+
+        # Handle Photo Update/Removal
+        photo_file = request.FILES.get('photo')
+        photo_base64 = request.POST.get('photo_base64')
+        remove_photo = request.POST.get('remove_photo') == 'true'
+
+        if remove_photo:
+            student.photo = None
+        elif photo_file:
+            student.photo = photo_file
+        elif photo_base64 and photo_base64.startswith('data:image'):
+            import base64
+            from django.core.files.base import ContentFile
+            format, imgstr = photo_base64.split(';base64,')
+            ext = format.split('/')[-1]
+            data = ContentFile(base64.b64decode(imgstr), name=f"student_{student.id}.{ext}")
+            student.photo = data
+
         student.save()
         messages.success(request, f"Student {student.first_name} updated successfully.")
         return redirect('portal:student_list')
@@ -2235,19 +2335,38 @@ def print_student_registry(request):
     students = Student.objects.filter(school=school).select_related('grade', 'stream')
     
     # Apply same filters as main list
-    search_query = request.GET.get('search', '')
+    search_query = request.GET.get('search', '').strip()
     if search_query:
         from django.db.models import Q
-        students = students.filter(
-            Q(first_name__icontains=search_query) |
-            Q(last_name__icontains=search_query) |
-            Q(admission_number__icontains=search_query)
-        )
+        tokens = search_query.split()
+        if len(tokens) > 1:
+            query_filter = Q()
+            for token in tokens:
+                query_filter &= (
+                    Q(first_name__icontains=token) |
+                    Q(last_name__icontains=token) |
+                    Q(admission_number__icontains=token)
+                )
+            students = students.filter(query_filter)
+        else:
+            students = students.filter(
+                Q(first_name__icontains=search_query) |
+                Q(last_name__icontains=search_query) |
+                Q(admission_number__icontains=search_query)
+            )
     
     grade_id = request.GET.get('grade')
     stream_id = request.GET.get('stream')
     gender = request.GET.get('gender')
     adm_range = request.GET.get('adms')
+
+    # Sanitize IDs to avoid "None" string or non-numeric values
+    if grade_id == 'None' or not (grade_id or '').isdigit():
+        grade_id = None
+    if stream_id == 'None' or not (stream_id or '').isdigit():
+        stream_id = None
+    if gender == 'None':
+        gender = None
 
     if grade_id:
         students = students.filter(grade_id=grade_id)
@@ -2276,7 +2395,7 @@ def print_student_registry(request):
 
     response = HttpResponse(content_type='application/pdf')
     filename = f"Student_Registry_{school.code}.pdf"
-    
+
     if stream_id:
         stream = StreamDefinition.objects.get(id=stream_id, school=school)
         filename = f"Registry_{stream.grade.name}_{stream.name}.pdf"
@@ -2306,37 +2425,81 @@ def print_student_registry(request):
         grade = GradeDefinition.objects.get(id=grade_id, school=school)
         filter_text = f"Grade: {grade.name}"
     
+    if gender:
+        gender_label = "Male" if gender == 'M' else "Female"
+        filter_text += f" | Gender: {gender_label}"
+
     c.setFont("Helvetica-Bold", 10)
-    c.drawString(0.75 * inch, y, filter_text)
-    c.drawRightString(width - 0.75 * inch, y, f"Total: {students.count()}")
+    c.drawString(0.5 * inch, y, filter_text)
+    c.drawRightString(width - 0.5 * inch, y, f"Total: {students.count()}")
     
-    y -= 0.4 * inch
-    c.line(0.75 * inch, y + 0.18 * inch, width - 0.75 * inch, y + 0.18 * inch)
+    y -= 0.3 * inch
     
     # Table Header
-    headers = ["#", "Admission No", "Student Name", "Gender", "Grade", "Stream"]
-    cols = [0.75, 1.2, 2.3, 4.3, 5.3, 6.8]
-    c.setFont("Helvetica-Bold", 9)
-    for i, h in enumerate(headers):
-        c.drawString(cols[i] * inch, y, h)
+    headers = ["#", "ADM No", "Student Name", "Gender", "Grade", "Stream", "        ", "        "]
+    cols = [0.5, 0.9, 1.7, 3.7, 4.3, 5.3, 6.3, 7.3]
+    col_widths = [0.4, 0.8, 2.0, 0.6, 1.0, 1.0, 1.0, 1.0]
     
-    c.line(0.75 * inch, y - 0.05 * inch, width - 0.75 * inch, y - 0.05 * inch)
+    c.setFont("Helvetica-Bold", 9)
+    # Draw header background
+    c.setFillColorRGB(0.95, 0.95, 0.95)
+    c.rect(0.5 * inch, y - 0.1 * inch, 7.8 * inch, 0.3 * inch, fill=1)
+    c.setFillColorRGB(0, 0, 0)
+    
+    for i, h in enumerate(headers):
+        c.drawString(cols[i] * inch + 2, y, h)
+    
+    y -= 0.1 * inch
+    # Vertical lines for header
+    for x in cols:
+        c.line(x * inch, y + 0.3 * inch, x * inch, y)
+    c.line(8.3 * inch, y + 0.3 * inch, 8.3 * inch, y)
+    
     y -= 0.25 * inch
     c.setFont("Helvetica", 9)
     
+    row_height = 0.3
     for idx, s in enumerate(students, 1):
         if y < 1 * inch:
+            # Close the bottom of the current page's grid
+            c.line(0.5 * inch, y + row_height * inch, 8.3 * inch, y + row_height * inch)
             c.showPage()
             y = height - 0.8 * inch
             c.setFont("Helvetica", 9)
+            # Redraw headers on new page if needed? (Usually yes for grid)
+            c.setFont("Helvetica-Bold", 9)
+            c.setFillColorRGB(0.95, 0.95, 0.95)
+            c.rect(0.5 * inch, y - 0.1 * inch, 7.8 * inch, 0.3 * inch, fill=1)
+            c.setFillColorRGB(0, 0, 0)
+            for i, h in enumerate(headers):
+                c.drawString(cols[i] * inch + 2, y, h)
+            # Vertical lines for header on new page
+            for x in cols:
+                c.line(x * inch, y + 0.2 * inch, x * inch, y - 0.1 * inch)
+            c.line(8.3 * inch, y + 0.2 * inch, 8.3 * inch, y - 0.1 * inch)
+            y -= 0.35 * inch
+            c.setFont("Helvetica", 9)
             
-        c.drawString(cols[0] * inch, y, str(idx))
-        c.drawString(cols[1] * inch, y, s.admission_number)
-        c.drawString(cols[2] * inch, y, f"{s.first_name} {s.last_name}")
-        c.drawString(cols[3] * inch, y, s.get_gender_display() or "-")
-        c.drawString(cols[4] * inch, y, s.grade.name)
-        c.drawString(cols[5] * inch, y, s.stream.name)
-        y -= 0.2 * inch
+        # Draw horizontal line above the row
+        c.line(0.5 * inch, y + 0.2 * inch, 8.3 * inch, y + 0.2 * inch)
+        
+        c.drawString(cols[0] * inch + 2, y, str(idx))
+        c.drawString(cols[1] * inch + 2, y, s.admission_number)
+        c.drawString(cols[2] * inch + 2, y, f"{s.first_name} {s.last_name}")
+        c.drawString(cols[3] * inch + 2, y, s.get_gender_display() or "-")
+        c.drawString(cols[4] * inch + 2, y, s.grade.name if s.grade else "-")
+        c.drawString(cols[5] * inch + 2, y, s.stream.name if s.stream else "-")
+        # Blank columns 6 and 7 don't need drawing
+        
+        # Vertical lines for the row
+        for x in cols:
+            c.line(x * inch, y + 0.2 * inch, x * inch, y - 0.1 * inch)
+        c.line(8.3 * inch, y + 0.2 * inch, 8.3 * inch, y - 0.1 * inch)
+        
+        y -= row_height * inch
+
+    # Bottom line for the last row
+    c.line(0.5 * inch, y + 0.2 * inch, 8.3 * inch, y + 0.2 * inch)
 
     add_pdf_watermark_and_footer(c, school)
     c.save()
@@ -2351,6 +2514,15 @@ def structure_view(request):
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
     
+    standard_grades = [
+        {"name": "PP1", "cat": "KINDERGARTEN"}, {"name": "PP2", "cat": "KINDERGARTEN"},
+        {"name": "Grade 1", "cat": "LOWER_PRIMARY"}, {"name": "Grade 2", "cat": "LOWER_PRIMARY"}, {"name": "Grade 3", "cat": "LOWER_PRIMARY"},
+        {"name": "Grade 4", "cat": "UPPER_PRIMARY"}, {"name": "Grade 5", "cat": "UPPER_PRIMARY"}, {"name": "Grade 6", "cat": "UPPER_PRIMARY"},
+        {"name": "Grade 7", "cat": "JSS"}, {"name": "Grade 8", "cat": "JSS"}, {"name": "Grade 9", "cat": "JSS"},
+        {"name": "Grade 10", "cat": "SS_CBC"}, {"name": "Grade 11", "cat": "SS_CBC"}, {"name": "Grade 12", "cat": "SS_CBC"},
+        {"name": "Form 3", "cat": "SS_844"}, {"name": "Form 4", "cat": "SS_844"}
+    ]
+
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.GET.get('format') == 'json':
         from django.db.models import Count
         data = []
@@ -2368,17 +2540,7 @@ def structure_view(request):
                 'student_count': g.student_count,
                 'mark_count': g.mark_count
             })
-        
-        # Also return standard grades for the selector
-        standard_grades = [
-            {"name": "PP1", "cat": "KINDERGARTEN"}, {"name": "PP2", "cat": "KINDERGARTEN"},
-            {"name": "Grade 1", "cat": "LOWER_PRIMARY"}, {"name": "Grade 2", "cat": "LOWER_PRIMARY"}, {"name": "Grade 3", "cat": "LOWER_PRIMARY"},
-            {"name": "Grade 4", "cat": "UPPER_PRIMARY"}, {"name": "Grade 5", "cat": "UPPER_PRIMARY"}, {"name": "Grade 6", "cat": "UPPER_PRIMARY"},
-            {"name": "Grade 7", "cat": "JSS"}, {"name": "Grade 8", "cat": "JSS"}, {"name": "Grade 9", "cat": "JSS"},
-            {"name": "Grade 10", "cat": "SS_CBC"}, {"name": "Grade 11", "cat": "SS_CBC"}, {"name": "Grade 12", "cat": "SS_CBC"},
-            {"name": "Form 3", "cat": "SS_844"}, {"name": "Form 4", "cat": "SS_844"}
-        ]
-        
+
         return JsonResponse({
             'grades': data,
             'standard_grades': standard_grades,
@@ -2387,9 +2549,9 @@ def structure_view(request):
 
     return render(request, 'portal/structure.html', {
         'grades': grades,
+        'standard_grades': standard_grades,
         'is_admin': request.user.role == User.Role.ADMIN
     })
-
 @login_required
 @require_POST
 def save_structure(request):
@@ -2843,15 +3005,25 @@ def get_students_for_marks(request):
     stream_id = request.GET.get('stream_id')
     assessment_id = request.GET.get('assessment_id')
     subject_id = request.GET.get('subject_id')
+    missing_only = request.GET.get('missing_only') == 'true'
 
     if not all([stream_id, assessment_id, subject_id]):
         return JsonResponse({'students': []})
 
     school = request.user.school
     sort_by = request.GET.get('sort', 'name')
-    
+
     students = Student.objects.filter(stream_id=stream_id, school=school)
-    
+
+    if missing_only:
+        # Exclude students who already have a mark for this assessment and subject
+        marked_student_ids = Mark.objects.filter(
+            assessment_id=assessment_id,
+            subject_id=subject_id,
+            school=school
+        ).values_list('student_id', flat=True)
+        students = students.exclude(id__in=marked_student_ids)
+
     if sort_by == 'admission':
         students = students.order_by('admission_number', 'first_name', 'last_name')
     elif sort_by == 'assessment':
@@ -2883,6 +3055,7 @@ def get_students_for_marks(request):
             'id': student.id,
             'name': f"{student.first_name} {student.last_name}",
             'adm': student.admission_number,
+            'gender': student.get_gender_display() or student.gender or "N/A",
             'assessment_no': student.assessment_number,
             'score': marks_map.get(student.id, "")
         })
@@ -3086,6 +3259,354 @@ def marks_entry(request):
         'grade_cat_map': grade_cat_map,
         'subject_cat_map': subject_cat_map,
         'students_exist': students_exist
+    })
+
+@login_required
+def bulk_upload_marks(request):
+    """
+    Handles bulk uploading of marks via CSV, JSON, or PDF.
+    """
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    assessments = Assessment.objects.filter(school=school, is_active=True).order_by('-created_at')
+    all_subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
+
+    if request.method == 'POST':
+        if 'confirm_save' in request.POST:
+            # Final step: Save the marks
+            assessment_id = request.POST.get('assessment_id')
+            subject_mode = request.POST.get('subject_mode')
+            single_subject_id = request.POST.get('single_subject_id')
+            
+            student_ids = request.POST.getlist('student_id')
+            subject_ids = request.POST.getlist('subject_id')
+            scores = request.POST.getlist('score')
+            max_scores = request.POST.getlist('max_score')
+
+            assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
+            
+            created_count = 0
+            for i in range(len(student_ids)):
+                try:
+                    student = Student.objects.get(id=student_ids[i], school=school)
+                    subject = Subject.objects.get(id=subject_ids[i], school=school)
+                    score_val = scores[i]
+                    max_val = int(max_scores[i]) if max_scores[i] else 100
+
+                    if score_val == "" or score_val is None:
+                        continue
+
+                    numeric_score = float(score_val)
+                    Mark.objects.update_or_create(
+                        student=student, assessment=assessment, subject=subject, school=school,
+                        defaults={'score': numeric_score, 'max_score': max_val}
+                    )
+                    created_count += 1
+                except Exception as e:
+                    continue
+
+            messages.success(request, f"Successfully uploaded {created_count} marks.")
+            return redirect('portal:marks_entry')
+
+        # Step 1: Process Uploaded File
+        file = request.FILES.get('file')
+        assessment_id = request.POST.get('assessment_id')
+        stream_id = request.POST.get('stream_id')
+        subject_mode = request.POST.get('subject_mode') # 'single' or 'all'
+        single_subject_id = request.POST.get('single_subject_id')
+
+        if not file or not assessment_id or not stream_id:
+            messages.error(request, "Please fill in all required fields and upload a file.")
+            return redirect('portal:bulk_upload_marks')
+
+        assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
+        stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+        
+        single_subject = None
+        if subject_mode == 'single':
+            single_subject = get_object_or_404(Subject, id=single_subject_id, school=school)
+
+        raw_data = []
+        headers = []
+        file_ext = os.path.splitext(file.name)[1].lower()
+
+        try:
+            if file_ext == '.csv':
+                content = file.read().decode('utf-8-sig')
+                reader = csv.reader(io.StringIO(content))
+                raw_data = list(reader)
+                if raw_data:
+                    headers = [h.strip().lower() for h in raw_data[0]]
+                    raw_data = raw_data[1:]
+            
+            elif file_ext == '.json':
+                raw_data = json.load(file)
+                if isinstance(raw_data, list):
+                    # For JSON, we expect a list of objects
+                    pass
+                else:
+                    messages.error(request, "JSON file must be a list of student records.")
+                    return redirect('portal:bulk_upload_marks')
+
+            elif file_ext == '.pdf':
+                try:
+                    import pdfplumber
+                    with pdfplumber.open(file) as pdf:
+                        for page in pdf.pages:
+                            table = page.extract_table()
+                            if table:
+                                if not headers:
+                                    headers = [str(h).strip().lower() if h else "" for h in table[0]]
+                                    raw_data.extend(table[1:])
+                                else:
+                                    raw_data.extend(table)
+                except ImportError:
+                    messages.error(request, "PDF parsing is not supported on this server.")
+                    return redirect('portal:bulk_upload_marks')
+
+            else:
+                messages.error(request, "Unsupported file format. Please use CSV, JSON, or PDF.")
+                return redirect('bulk_upload_marks')
+
+            # Match Logic
+            processed_records = []
+            
+            def find_idx(keywords):
+                # Priority 1: Exact matches
+                for i, h in enumerate(headers):
+                    if h in keywords:
+                        return i
+                # Priority 2: Keyword is in header
+                for i, h in enumerate(headers):
+                    if any(k in h for k in keywords):
+                        return i
+                return -1
+
+            idx_adm = find_idx(['adm', 'admission', 'no', 'number', 'adm no', 'adm number'])
+            idx_name = find_idx(['name', 'student', 'full name', 'names', 'student name', 'student names', 'names of student'])
+            
+            def map_header_to_subject(h):
+                h_clean = h.strip().lower()
+                # 1. Exact match with name or code
+                subj = all_subjects.filter(Q(name__iexact=h_clean) | Q(code__iexact=h_clean)).first()
+                if subj: return subj
+                
+                # 2. Common aliases
+                aliases = {
+                    'mathematics': ['mat', 'math', 'maths'],
+                    'mathematical activities': ['mat', 'math', 'maths'],
+                    'english': ['eng'],
+                    'kiswahili': ['kis', 'kisw'],
+                    'integrated science': ['sci', 'science'],
+                    'social studies': ['ss', 'soc', 'social'],
+                    'religious education activities': ['cre', 'religious', 'ire', 'hre'],
+                    'cre': ['religious'],
+                    'physical education': ['pe', 'phys ed'],
+                    'psychomotor activities': ['pe', 'phys ed', 'psych'],
+                }
+                for official, alias_list in aliases.items():
+                    if h_clean in alias_list:
+                        s = all_subjects.filter(name__iexact=official).first()
+                        if s: return s
+                
+                # 3. Fuzzy/Contains
+                if len(h_clean) >= 3:
+                    for s in all_subjects:
+                        if h_clean in s.name.lower() or s.name.lower() in h_clean:
+                            return s
+                return None
+
+            # Subject Mapping (for 'all' subjects mode)
+            subject_map = {}
+            if subject_mode == 'all':
+                for i, h in enumerate(headers):
+                    if i == idx_adm or i == idx_name: continue
+                    subj = map_header_to_subject(h)
+                    if subj:
+                        subject_map[i] = subj
+
+            students_in_stream = list(Student.objects.filter(stream=stream, school=school))
+            
+            # Prepare fuzzy matching
+            import difflib
+# Prepare fuzzy matching
+            from .utils import names_match
+            def get_best_match(name_query):
+                name_query = name_query.lower().strip()
+                if not name_query:
+                    return None, 0
+
+                exact_matches = []
+                best_ratio = 0
+                best_student = None
+
+                for s in students_in_stream:
+                    full_name = f"{s.first_name} {s.last_name}"
+                    is_match, score = names_match(name_query, full_name, threshold=0.85)
+
+                    if score == 1.0:
+                        exact_matches.append(s)
+                    elif is_match and score > best_ratio:
+                        best_ratio = score
+                        best_student = s
+
+                if len(exact_matches) > 1:
+                    return exact_matches, 1.0  # collision
+                if len(exact_matches) == 1:
+                    return exact_matches[0], 1.0
+
+                if best_student:
+                    return best_student, best_ratio
+                return None, 0
+
+            if file_ext == '.json':
+                for entry in raw_data:
+                    adm_no = None
+                    name_val = None
+                    for k, v in entry.items():
+                        kl = k.lower()
+                        if any(kw in kl for kw in ['adm', 'admission']):
+                            adm_no = str(v).strip()
+                        elif any(kw in kl for kw in ['name', 'student', 'full name', 'student name']):
+                            name_val = str(v).strip()
+                    
+                    student = None
+                    match_error = None
+                    
+                    if adm_no:
+                        student = next((s for s in students_in_stream if s.admission_number == adm_no), None)
+                    
+                    if not student and name_val:
+                        match_res, ratio = get_best_match(name_val)
+                        if isinstance(match_res, list):
+                            match_error = "COLLISION"
+                        elif match_res:
+                            student = match_res
+                        else:
+                            match_error = "NOT_FOUND"
+                    
+                    if not student and not match_error:
+                        match_error = "NO_IDENTIFIER"
+
+                    # Extraction logic (similar to before but using identified student)
+                    if student:
+                        if subject_mode == 'single':
+                            score = entry.get('score') or entry.get(single_subject.name) or entry.get(single_subject.code)
+                            if score is not None:
+                                processed_records.append({
+                                    'student_id': student.id, 'adm': student.admission_number, 'name': f"{student.first_name} {student.last_name}",
+                                    'subject_id': single_subject.id, 'subject_name': single_subject.name,
+                                    'score': score, 'status': 'success'
+                                })
+                        else:
+                            for k, v in entry.items():
+                                if any(kw in k.lower() for kw in ['adm', 'admission', 'name']): continue
+                                subj = map_header_to_subject(k)
+                                if subj:
+                                    processed_records.append({
+                                        'student_id': student.id, 'adm': student.admission_number, 'name': f"{student.first_name} {student.last_name}",
+                                        'subject_id': subj.id, 'subject_name': subj.name,
+                                        'score': v, 'status': 'success'
+                                    })
+                    else:
+                        processed_records.append({
+                            'adm': adm_no or '---', 'name': name_val or 'Unknown', 
+                            'status': 'failed', 'error': 'Name collision found. Please enter manually.' if match_error == 'COLLISION' else f'Student not found: {name_val}'
+                        })
+            else:
+                for row in raw_data:
+                    adm_no = str(row[idx_adm]).strip() if idx_adm != -1 and idx_adm < len(row) else None
+                    name_val = str(row[idx_name]).strip() if idx_name != -1 and idx_name < len(row) else None
+                    
+                    student = None
+                    match_error = None
+
+                    if adm_no:
+                        student = next((s for s in students_in_stream if s.admission_number == adm_no), None)
+                    
+                    if not student and name_val:
+                        match_res, ratio = get_best_match(name_val)
+                        if isinstance(match_res, list):
+                            match_error = "COLLISION"
+                        elif match_res:
+                            student = match_res
+                        else:
+                            match_error = "NOT_FOUND"
+
+                    if student:
+                        if subject_mode == 'single':
+                            # Try to find a column that isn't ADM or Name
+                            score = None
+                            for i, val in enumerate(row):
+                                if i != idx_adm and i != idx_name:
+                                    score = val
+                                    break
+                            if score is not None:
+                                processed_records.append({
+                                    'student_id': student.id, 'adm': student.admission_number, 'name': f"{student.first_name} {student.last_name}",
+                                    'subject_id': single_subject.id, 'subject_name': single_subject.name,
+                                    'score': score, 'status': 'success'
+                                })
+                        else:
+                            for i, subj in subject_map.items():
+                                if i < len(row):
+                                    score = row[i]
+                                    if score:
+                                        processed_records.append({
+                                            'student_id': student.id, 'adm': student.admission_number, 'name': f"{student.first_name} {student.last_name}",
+                                            'subject_id': subj.id, 'subject_name': subj.name,
+                                            'score': score, 'status': 'success'
+                                        })
+                    else:
+                         processed_records.append({
+                            'adm': adm_no or '---', 'name': name_val or 'Unknown', 
+                            'status': 'failed', 'error': 'Multiple students with this name. Match manually.' if match_error == 'COLLISION' else f'Student not found'
+                        })
+
+            # Clean and validate scores
+            final_records = []
+            for rec in processed_records:
+                if rec['status'] == 'failed':
+                    final_records.append(rec)
+                    continue
+                
+                score_raw = str(rec['score']).strip().upper()
+                if not score_raw: continue
+
+                if score_raw == 'X':
+                    continue # Skip X (delete handled by manual entry, bulk usually means adding)
+                elif score_raw == 'Y':
+                    rec['score'] = -1
+                else:
+                    try:
+                        rec['score'] = float(score_raw)
+                    except ValueError:
+                        rec['status'] = 'failed'
+                        rec['error'] = f"Invalid score: {score_raw}"
+                
+                final_records.append(rec)
+
+            return render(request, 'portal/marks/bulk_upload_confirm.html', {
+                'records': final_records,
+                'assessment': assessment,
+                'subject_mode': subject_mode,
+                'single_subject': single_subject,
+                'stream': stream
+            })
+
+        except Exception as e:
+            messages.error(request, f"Error processing file: {str(e)}")
+            return redirect('portal:bulk_upload_marks')
+
+    return render(request, 'portal/marks/bulk_upload_form.html', {
+        'grades': grades,
+        'assessments': assessments,
+        'subjects': all_subjects,
+        'pre_grade_id': request.GET.get('grade_id'),
+        'pre_stream_id': request.GET.get('stream_id'),
+        'pre_assessment_id': request.GET.get('assessment_id'),
+        'pre_subject_id': request.GET.get('subject_id'),
+        'pre_subject_mode': request.GET.get('subject_mode', 'single'),
     })
 
 @login_required
@@ -3359,7 +3880,7 @@ def class_teachers_setup(request):
 def view_rankings(request):
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
-    assessments = Assessment.objects.filter(school=school)
+    assessments = Assessment.objects.filter(school=school).order_by('-id')
     
     grade_id = request.GET.get('grade')
     stream_id = request.GET.get('stream')
@@ -3367,228 +3888,252 @@ def view_rankings(request):
     grading_system = request.GET.get('grading_system', 'CBC')
     
     rankings = []
+    subjects = []
+    summary = {
+        'subject_stats': {},
+        'stream_stats': {},
+        'grade_counts': {}
+    }
     valid_assessment_ids = []
+    
     if grade_id and selected_assessment_ids:
         grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
-        students = Student.objects.filter(grade=grade, school=school)
+        all_students_in_grade = Student.objects.filter(grade=grade, school=school)
+        
+        # Determine the target students for the display (might be filtered by stream)
+        display_students = all_students_in_grade
         if stream_id:
-            students = students.filter(stream_id=stream_id)
+            display_students = display_students.filter(stream_id=stream_id)
 
+        # Filter subjects relevant to this grade's category
         subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
+        if grade.category:
+            subjects = subjects.filter(grade_categories=grade.category)
 
         # Get weights
         weights = {}
+        raw_weight_sum = 0
         for aid in selected_assessment_ids:
             if not aid: continue
             try:
-                weight = request.GET.get(f'weight_{aid}', 100)
-                weights[int(aid)] = float(weight) if weight else 100.0
+                w_val = float(request.GET.get(f'weight_{aid}', 100))
+                weights[int(aid)] = w_val
+                raw_weight_sum += w_val
                 valid_assessment_ids.append(int(aid))
-            except ValueError:
+            except (ValueError, TypeError):
                 continue
             
-        total_weight = sum(weights.values())
-        if total_weight == 0: total_weight = 1 # Prevent division by zero
+        # Normalize weights so they sum to 100%
+        if raw_weight_sum > 0:
+            for aid in weights:
+                weights[aid] = (weights[aid] / raw_weight_sum) * 100.0
+        else:
+            # Fallback for selected assessments with no weights
+            if valid_assessment_ids:
+                w = 100.0 / len(valid_assessment_ids)
+                for aid in valid_assessment_ids:
+                    weights[aid] = w
         
-        # PRE-FETCH: Get all marks for these students/assessments in one go
+        # PRE-FETCH: Get all marks for all students in the grade (to compute overall rank)
         all_marks = Mark.objects.filter(
-            student__in=students, 
+            student__in=all_students_in_grade, 
             assessment_id__in=valid_assessment_ids
         ).values('student_id', 'subject_id', 'assessment_id', 'score')
         
-        # Structure marks for O(1) lookup: marks_lookup[student_id][subject_id][assessment_id] = score
         marks_lookup = {}
         for m in all_marks:
             sid, sub_id, aid = m['student_id'], m['subject_id'], m['assessment_id']
             if sid not in marks_lookup: marks_lookup[sid] = {}
             if sub_id not in marks_lookup[sid]: marks_lookup[sid][sub_id] = {}
-            marks_lookup[sid][sub_id][aid] = m['score']
+            marks_lookup[sid][sub_id][aid] = float(m['score'])
 
-        for student in students:
-            student_total = 0
-            subject_averages = []
+        # PREVIOUS POINTS LOGIC
+        previous_avg_lookup = {}
+        earliest_selected_id = min(valid_assessment_ids) if valid_assessment_ids else 0
+        prev_assessment = Assessment.objects.filter(
+            school=school,
+            id__lt=earliest_selected_id
+        ).order_by('-id').first()
+        
+        if prev_assessment:
+            prev_marks = Mark.objects.filter(
+                student__in=all_students_in_grade,
+                assessment=prev_assessment
+            ).values('student_id', 'subject_id', 'score')
             
+            temp_prev = {}
+            for pm in prev_marks:
+                sid = pm['student_id']
+                if sid not in temp_prev: temp_prev[sid] = []
+                temp_prev[sid].append(pm['score'])
+            
+            for sid, scores in temp_prev.items():
+                if scores:
+                    previous_avg_lookup[sid] = round(sum(scores) / len(scores), 2)
+
+        # Compute results for ALL students in the grade to get ranks
+        all_rankings = []
+        for student in all_students_in_grade:
+            subject_results = {}
+            subject_averages = []
             student_marks = marks_lookup.get(student.id, {})
             
             for subject in subjects:
-                weighted_score = Decimal('0')
-                has_any_mark = False
+                weighted_score = 0
+                subject_weight_total = 0
                 subject_marks = student_marks.get(subject.id, {})
+                
                 for aid, weight in weights.items():
                     mark_score = subject_marks.get(aid)
                     if mark_score is not None:
-                        weighted_score += (mark_score * Decimal(str(weight / total_weight)))
-                        has_any_mark = True
+                        # Use the normalized weight
+                        weighted_score += (mark_score * (weight / 100.0))
+                        subject_weight_total += weight
                 
-                if has_any_mark:
-                    subject_averages.append(weighted_score)
+                if subject_weight_total > 0:
+                    # If student only sat for some exams, normalize their subject score to 100%
+                    # based on the exams they actually did
+                    normalized_subject_score = round(weighted_score * (100.0 / subject_weight_total), 1)
+                    subject_results[subject.id] = normalized_subject_score
+                    subject_averages.append(normalized_subject_score)
+                else:
+                    subject_results[subject.id] = None
             
             avg = sum(subject_averages) / len(subject_averages) if subject_averages else 0
-            rankings.append({
+            prev_avg = previous_avg_lookup.get(student.id, 0)
+            
+            # Count missing subjects (X/Y results)
+            missing_count = 0
+            for sub in subjects:
+                if subject_results.get(sub.id) is None:
+                    missing_count += 1
+
+            all_rankings.append({
                 'student': student,
+                'subject_results': subject_results,
                 'total_avg': round(avg, 2),
-                'grade': get_844_grade(avg) if grading_system == '844' else get_cbc_grade(avg)[0]
+                'prev_avg': prev_avg if prev_avg > 0 else None,
+                'deviation': round(float(avg) - float(prev_avg), 2) if prev_avg > 0 else None,
+                'grade': get_844_grade(avg) if grading_system == '844' else get_cbc_grade(avg)[0],
+                'stream_id': student.stream_id,
+                'missing_count': missing_count
             })
             
-        rankings = sorted(rankings, key=lambda x: x['total_avg'], reverse=True)
-        # Assign rank numbers
-        for idx, item in enumerate(rankings):
-            item['rank'] = idx + 1
+        # Sort Logic: 
+        # 1. Primary: missing_count (0 missing subjects first)
+        # 2. Secondary: total_avg (highest first)
+        all_rankings = sorted(all_rankings, key=lambda x: (x['missing_count'], -x['total_avg']))
+        
+        # Assign Overall Ranks
+        for idx, item in enumerate(all_rankings):
+            item['overall_rank'] = idx + 1
+
+        # Assign Stream Ranks
+        stream_counters = {}
+        for item in all_rankings:
+            sid = item['stream_id']
+            if sid not in stream_counters: stream_counters[sid] = 0
+            stream_counters[sid] += 1
+            item['stream_rank'] = stream_counters[sid]
+
+        # Filter for display (if stream_id is set)
+        if stream_id:
+            rankings = [r for r in all_rankings if str(r['stream_id']) == str(stream_id)]
+        else:
+            rankings = all_rankings
+
+        # COMPUTE SUMMARY STATISTICS
+        if rankings:
+            # 1. Subject Stats
+            subject_assignments = SubjectAssignment.objects.filter(
+                school=school,
+                stream__grade=grade,
+                subject__in=subjects
+            ).select_related('teacher')
+            
+            # Map assignments for easy lookup [subject_id][stream_id] -> teacher_name
+            teacher_map = {}
+            for sa in subject_assignments:
+                sub_id = sa.subject_id
+                str_id = sa.stream_id
+                if sub_id not in teacher_map: teacher_map[sub_id] = {}
+                teacher_map[sub_id][str_id] = f"{sa.teacher.first_name} {sa.teacher.last_name}"
+
+            for subject in subjects:
+                scores = [r['subject_results'][subject.id] for r in rankings if r['subject_results'][subject.id] is not None]
+                if scores:
+                    subj_avg = sum(scores) / len(scores)
+                    # Find top student(s) for this subject
+                    max_score = max(scores)
+                    
+                    # Get top 3 students for this subject
+                    subject_rankings = [
+                        {'student': r['student'], 'score': r['subject_results'][subject.id]}
+                        for r in rankings if r['subject_results'][subject.id] is not None
+                    ]
+                    subject_rankings = sorted(subject_rankings, key=lambda x: x['score'], reverse=True)
+                    top_3 = subject_rankings[:3]
+
+                    # Determine teacher(s) for this subject
+                    assigned_teachers = []
+                    if stream_id:
+                        t_name = teacher_map.get(subject.id, {}).get(int(stream_id))
+                        if t_name: assigned_teachers.append(t_name)
+                    else:
+                        # Institutional view: collect all teachers for this subject in this grade
+                        t_names = list(set(teacher_map.get(subject.id, {}).values()))
+                        assigned_teachers = t_names
+
+                    summary['subject_stats'][subject.id] = {
+                        'avg': round(subj_avg, 2),
+                        'max': max_score,
+                        'top_students': [ts['student'] for ts in top_3],
+                        'top_scores': [ts['score'] for ts in top_3],
+                        'teachers': assigned_teachers
+                    }
+            
+            # Rank Subjects by Performance
+            summary['ranked_subjects'] = sorted(
+                [{'id': sid, **data} for sid, data in summary['subject_stats'].items()],
+                key=lambda x: x['avg'],
+                reverse=True
+            )
+            for idx, item in enumerate(summary['ranked_subjects']):
+                item['rank'] = idx + 1
+            
+            # 2. Grade Counts
+            for r in rankings:
+                g = r['grade']
+                summary['grade_counts'][g] = summary['grade_counts'].get(g, 0) + 1
+            
+            # 3. Stream Stats (only if showing institutional view)
+            if not stream_id:
+                for s in grade.streams.all():
+                    s_results = [r['total_avg'] for r in all_rankings if r['stream_id'] == s.id]
+                    if s_results:
+                        summary['stream_stats'][s.id] = {
+                            'avg': round(sum(s_results) / len(s_results), 2),
+                            'count': len(s_results)
+                        }
+
+    branding = SchoolBranding.objects.filter(school=school).first()
+    selected_assessment_objects = Assessment.objects.filter(id__in=valid_assessment_ids)
 
     return render(request, 'portal/reports/view_rankings.html', {
         'grades': grades,
         'assessments': assessments,
         'rankings': rankings,
+        'subjects': subjects,
+        'summary': summary,
         'selected_grade': grade_id,
         'selected_stream': stream_id,
         'selected_assessments': valid_assessment_ids,
+        'selected_assessment_objects': selected_assessment_objects,
+        'branding': branding,
         'grading_system': grading_system,
-        'request_get': request.GET
+        'request_get': request.GET,
+        'active': 'rankings'
     })
-
-@login_required
-def download_rankings_pdf(request):
-    school = request.user.school
-    grade_id = request.GET.get('grade')
-    stream_id = request.GET.get('stream')
-    selected_assessment_ids = request.GET.getlist('assessments')
-    grading_system = request.GET.get('grading_system', 'CBC')
-    
-    if not grade_id or not selected_assessment_ids:
-        return HttpResponse("Missing required parameters")
-        
-    grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
-    students = Student.objects.filter(grade=grade, school=school)
-    if stream_id:
-        students = students.filter(stream_id=stream_id)
-    
-    subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
-    
-    weights = {}
-    for aid in selected_assessment_ids:
-        if not aid: continue
-        try:
-            weight = request.GET.get(f'weight_{aid}', 100)
-            weights[int(aid)] = float(weight) if weight else 100.0
-        except ValueError:
-            continue
-            
-    total_weight = sum(weights.values())
-    if total_weight == 0: total_weight = 1
-    
-    # PRE-FETCH: Bulk fetch all relevant marks
-    assessment_ids = [int(aid) for aid in weights.keys()]
-    all_marks = Mark.objects.filter(
-        student__in=students, 
-        assessment_id__in=assessment_ids
-    ).values('student_id', 'subject_id', 'assessment_id', 'score')
-    
-    # Structure marks for O(1) lookup
-    marks_lookup = {}
-    for m in all_marks:
-        sid, sub_id, aid = m['student_id'], m['subject_id'], m['assessment_id']
-        if sid not in marks_lookup: marks_lookup[sid] = {}
-        if sub_id not in marks_lookup[sid]: marks_lookup[sid][sub_id] = {}
-        marks_lookup[sid][sub_id][aid] = m['score']
-
-    rankings = []
-    for student in students:
-        student_row = {
-            'student': student,
-            'subject_scores': {},
-            'subject_averages': []
-        }
-        student_marks = marks_lookup.get(student.id, {})
-        for subject in subjects:
-            weighted_score = Decimal('0')
-            has_any_mark = False
-            subject_marks = student_marks.get(subject.id, {})
-            for aid, weight in weights.items():
-                mark_score = subject_marks.get(aid)
-                if mark_score is not None:
-                    weighted_score += (mark_score * Decimal(str(weight / total_weight)))
-                    has_any_mark = True
-            if has_any_mark:
-                student_row['subject_scores'][subject.id] = round(weighted_score, 1)
-                student_row['subject_averages'].append(weighted_score)
-            else:
-                student_row['subject_scores'][subject.id] = "-"
-        
-        avg = sum(student_row['subject_averages']) / len(student_row['subject_averages']) if student_row['subject_averages'] else 0
-        student_row['total_avg'] = round(avg, 2)
-        student_row['grade'] = get_844_grade(avg) if grading_system == '844' else get_cbc_grade(avg)[0]
-        rankings.append(student_row)
-        
-    rankings = sorted(rankings, key=lambda x: x['total_avg'], reverse=True)
-    
-    response = HttpResponse(content_type='application/pdf')
-    title_suffix = f"{grade.name}"
-    if stream_id:
-        stream = StreamDefinition.objects.get(id=stream_id, school=school)
-        title_suffix += f"_{stream.name}"
-    response['Content-Disposition'] = f'attachment; filename="Rankings_{title_suffix}.pdf"'
-    
-    c = canvas.Canvas(response, pagesize=landscape(letter))
-    width, height = landscape(letter)
-    
-    def draw_header(canvas_obj):
-        add_pdf_watermark_and_footer(canvas_obj, school)
-        canvas_obj.setFont("Helvetica-Bold", 16)
-        canvas_obj.drawCentredString(width/2, height - 0.8*inch, f"{school.name.upper()}")
-        canvas_obj.setFont("Helvetica-Bold", 12)
-        canvas_obj.drawCentredString(width/2, height - 1.1*inch, f"OFFICIAL MERIT LIST - {title_suffix.upper()}")
-        canvas_obj.setFont("Helvetica", 9)
-        canvas_obj.drawCentredString(width/2, height - 1.3*inch, f"Grading System: {'8-4-4' if grading_system == '844' else 'CBE'}")
-        
-        y_header = height - 1.8*inch
-        canvas_obj.setFont("Helvetica-Bold", 8)
-        canvas_obj.drawString(0.5*inch, y_header, "POS")
-        canvas_obj.drawString(0.9*inch, y_header, "ADM")
-        canvas_obj.drawString(1.6*inch, y_header, "NAME")
-        
-        x_col = 3.5*inch
-        col_width = (width - 5.0*inch) / len(subjects) if subjects else 1
-        for sub in subjects:
-            canvas_obj.saveState()
-            canvas_obj.translate(x_col + col_width/2, y_header + 0.1*inch)
-            canvas_obj.rotate(45)
-            canvas_obj.setFont("Helvetica-Bold", 7)
-            canvas_obj.drawString(0, 0, sub.name[:12])
-            canvas_obj.restoreState()
-            x_col += col_width
-            
-        canvas_obj.drawRightString(width - 0.9*inch, y_header, "MEAN %")
-        canvas_obj.drawCentredString(width - 0.4*inch, y_header, "GRD")
-        
-        canvas_obj.line(0.5*inch, y_header - 0.05*inch, width - 0.3*inch, y_header - 0.05*inch)
-        return y_header - 0.25*inch
-
-    y = draw_header(c)
-    
-    c.setFont("Helvetica", 8)
-    for idx, item in enumerate(rankings):
-        if y < 1*inch:
-            c.showPage()
-            y = draw_header(c)
-            c.setFont("Helvetica", 8)
-
-        c.drawString(0.5*inch, y, str(idx+1))
-        c.drawString(0.9*inch, y, item['student'].admission_number)
-        c.drawString(1.6*inch, y, f"{item['student'].first_name} {item['student'].last_name}"[:25])
-        
-        x_col = 3.5*inch
-        col_width = (width - 5.0*inch) / len(subjects) if subjects else 1
-        for sub in subjects:
-            score = item['subject_scores'].get(sub.id, "-")
-            c.drawCentredString(x_col + col_width/2, y, str(score))
-            x_col += col_width
-            
-        c.drawRightString(width - 0.9*inch, y, f"{item['total_avg']}%")
-        c.drawCentredString(width - 0.4*inch, y, item['grade'])
-        y -= 0.2*inch
-        
-    c.save()
-    return response
 
 @login_required
 def generate_reports(request):
@@ -3778,6 +4323,7 @@ def download_report_pdf(request):
     school = request.user.school
     selected_assessment_ids = request.GET.getlist('assessment_id')
     grade_id = request.GET.get('grade_id')
+    stream_id = request.GET.get('stream_id')
     student_id = request.GET.get('student_id')
     system = request.GET.get('system', '844') # '844' or 'CBC'
 
@@ -3789,6 +4335,8 @@ def download_report_pdf(request):
     students = Student.objects.filter(school=school)
     if student_id:
         students = students.filter(id=student_id)
+    elif stream_id:
+        students = students.filter(stream_id=stream_id)
     elif grade_id:
         students = students.filter(grade_id=grade_id)
 
@@ -3873,7 +4421,14 @@ def download_report_pdf(request):
         c.setFont("Helvetica", 10)
         c.setFillColor(SLATE_500)
         c.drawCentredString(width/2, y, school.address or "Official Student Progress Report")
-        y -= 0.3 * inch
+        y -= 0.15 * inch
+        if school.motto:
+            c.setFont("Helvetica-Oblique", 9)
+            c.setFillColor(SLATE_500)
+            c.drawCentredString(width/2, y, f"Motto: {school.motto}")
+            y -= 0.15 * inch
+        else:
+            y -= 0.15 * inch
 
         c.setStrokeColor(SKY)
         c.setLineWidth(2)
@@ -3893,13 +4448,27 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_50)
         c.roundRect(0.75 * inch, y - 0.8 * inch, width - 1.5 * inch, 0.8 * inch, 10, fill=1)
         
+        # Draw Student Photo if available
+        if student.photo:
+            try:
+                # Circular clipping path for student photo
+                c.saveState()
+                path = c.beginPath()
+                path.circle(width - 1.25 * inch, y - 0.4 * inch, 0.3 * inch)
+                c.clipPath(path, stroke=0)
+                c.drawImage(student.photo.path, width - 1.55 * inch, y - 0.7 * inch, width=0.6 * inch, height=0.6 * inch, mask='auto', preserveAspectRatio=True)
+                c.restoreState()
+            except:
+                pass
+
         c.setFillColor(SLATE_900)
         c.setFont("Helvetica-Bold", 10)
         c.drawString(1 * inch, y - 0.25 * inch, f"NAME: {student.first_name} {student.last_name}".upper())
         c.drawString(4.5 * inch, y - 0.25 * inch, f"ADM NO: {student.admission_number}")
-        c.drawString(1 * inch, y - 0.5 * inch, f"GRADE: {student.grade.name}".upper())
-        c.drawString(3.5 * inch, y - 0.5 * inch, f"STREAM: {student.stream.name}".upper())
-        c.drawString(5.5 * inch, y - 0.5 * inch, f"YEAR: {timezone.now().year}")
+        c.drawString(1 * inch, y - 0.5 * inch, f"GENDER: {student.get_gender_display() or 'N/A'}".upper())
+        c.drawString(3 * inch, y - 0.5 * inch, f"GRADE: {student.grade.name}".upper())
+        c.drawString(4.5 * inch, y - 0.5 * inch, f"STREAM: {student.stream.name}".upper())
+        c.drawString(6 * inch, y - 0.5 * inch, f"YEAR: {timezone.now().year}")
         y -= 1.2 * inch
 
         # Marks Table Header
@@ -3962,8 +4531,10 @@ def download_report_pdf(request):
             c.drawString(cols[0] * inch, y, sub.name)
             c.drawString(cols[1] * inch, y, str(score_val))
             c.drawString(cols[2] * inch, y, grade_val)
+            c.setFont("Helvetica-Bold", 9)
             c.drawString(cols[3] * inch, y, comment_val)
             c.drawString(cols[4] * inch, y, teacher)
+            c.setFont("Helvetica", 9)
             y -= 0.25 * inch
             row_idx += 1
 
@@ -3988,8 +4559,44 @@ def download_report_pdf(request):
         c.setFillColor(EMERALD)
         c.drawString(5 * inch, y, f"MEAN GRADE: {m_grade}")
         
-        y -= 0.8 * inch
+        y -= 0.6 * inch
+
+        # --- PERFORMANCE GRAPH (TRENDS) ---
+        historical_marks = Mark.objects.filter(student=student, school=school).exclude(score=-1).values('assessment__name', 'assessment__created_at').annotate(avg_score=Avg(models.F('score') * 100 / models.F('max_score'))).order_by('assessment__created_at')
         
+        if historical_marks.exists():
+            # Small Header
+            c.setFont("Helvetica-Bold", 7)
+            c.setFillColor(SLATE_500)
+            c.drawString(0.75 * inch, y + 0.1 * inch, "ACADEMIC PERFORMANCE TRENDS (%)")
+            
+            # Prepare data
+            graph_data = [([float(m['avg_score']) for m in historical_marks])]
+            graph_labels = [m['assessment__name'][:10] for m in historical_marks]
+            
+            drawing = Drawing(width - 1.5 * inch, 1 * inch)
+            bc = VerticalBarChart()
+            bc.x = 30
+            bc.y = 20
+            bc.height = 0.6 * inch
+            bc.width = width - 2.5 * inch
+            bc.data = graph_data
+            bc.strokeColor = colors.white
+            bc.valueAxis.valueMin = 0
+            bc.valueAxis.valueMax = 100
+            bc.valueAxis.valueStep = 25
+            bc.valueAxis.labels.fontSize = 6
+            bc.categoryAxis.labels.fontSize = 6
+            bc.categoryAxis.labels.angle = 15
+            bc.categoryAxis.labels.boxAnchor = 'ne'
+            bc.categoryAxis.categoryNames = graph_labels
+            bc.bars[0].fillColor = SKY
+            bc.bars[0].strokeWidth = 0
+            
+            drawing.add(bc)
+            renderPDF.draw(drawing, c, 0.75 * inch, y - 0.8 * inch)
+            y -= 1.0 * inch
+
         # Dynamic Remarks based on performance
         ct_remarks = ""
         ht_remarks = ""
@@ -4036,7 +4643,7 @@ def download_report_pdf(request):
             c.drawString(0.85 * inch, y + 0.15 * inch, label)
             
             c.setFillColor(SLATE_900)
-            c.setFont("Helvetica", 10)
+            c.setFont("Helvetica-Bold", 10)
             remark_text = ht_remarks if label_type == head_label else ct_remarks
             c.drawString(3 * inch, y + 0.15 * inch, remark_text)
             
@@ -4090,10 +4697,14 @@ def download_report_pdf(request):
             try:
                 c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y + 0.4 * inch, width=1.4 * inch, height=1.4 * inch, mask='auto', preserveAspectRatio=True)
             except: pass
-        
+
+        # Official Disclaimer Note
+        c.setFont("Helvetica-BoldOblique", 7)
+        c.setFillColor(SLATE_500)
+        c.drawCentredString(width/2, 0.7 * inch, "This report has been issued without erasure, alteration and is only valid with official school stamp.")
+
         add_pdf_watermark_and_footer(c, school)
         c.showPage()
-
     c.save()
     return response
 @login_required
@@ -4101,6 +4712,7 @@ def generate_reports_html(request):
     school = request.user.school
     selected_assessment_ids = request.GET.getlist('assessment_id')
     grade_id = request.GET.get('grade_id')
+    stream_id = request.GET.get('stream_id')
     student_id = request.GET.get('student_id')
     system = request.GET.get('system', '844')
     is_sample = request.GET.get('is_sample') == 'true'
@@ -4139,6 +4751,8 @@ def generate_reports_html(request):
             )]
     elif student_id:
         target_students = all_students.filter(id=student_id)
+    elif stream_id:
+        target_students = all_students.filter(stream_id=stream_id)
     elif grade_id:
         target_students = all_students.filter(grade_id=grade_id)
     else:
@@ -4388,134 +5002,163 @@ def preview_report_pdf(request):
     query_params = f"?assessment_id={assessment.id}&grade_id={grade.id}&system=CBC&is_sample={is_sample}"
 
     return redirect(preview_url + query_params)
+from decimal import Decimal, InvalidOperation
+
 @login_required
 def broadsheet_view(request):
-    school = request.user.school
-    grade_id = request.GET.get('grade_id')
-    stream_id = request.GET.get('stream_id')
-    assessment_id = request.GET.get('assessment_id')
-    sort_by = request.GET.get('sort', 'name')
-    is_json = request.GET.get('format') == 'json'
+    try:
+        school = request.user.school
+        grade_id = request.GET.get('grade_id')
+        stream_id = request.GET.get('stream_id')
+        assessment_id = request.GET.get('assessment_id')
+        sort_by = request.GET.get('sort', 'name')
+        is_json = request.GET.get('format') == 'json'
 
-    grades = GradeDefinition.objects.filter(school=school)
-    assessments = Assessment.objects.filter(school=school)
+        grades = GradeDefinition.objects.filter(school=school)
+        assessments = Assessment.objects.filter(school=school)
 
-    # Get streams for the selected grade to populate the dropdown
-    available_streams = []
-    if grade_id:
-        available_streams = StreamDefinition.objects.filter(grade_id=grade_id, school=school)
+        # Get streams for the selected grade to populate the dropdown
+        available_streams = []
+        if grade_id:
+            available_streams = StreamDefinition.objects.filter(grade_id=grade_id, school=school)
 
-    if is_json and request.GET.get('type') == 'metadata':
-        return JsonResponse({
-            'grades': [{'id': g.id, 'name': g.name} for g in grades],
-            'assessments': [{'id': a.id, 'name': a.name} for a in assessments],
-            'streams': [{'id': s.id, 'name': s.name} for s in available_streams]
-        })
-
-    data = []
-    subjects = []
-    selected_grade_name = ""
-    selected_stream_name = "All Streams"
-    selected_assessment_name = ""
-
-    if grade_id and assessment_id:
-        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
-        selected_grade_name = grade.name
-        assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
-        selected_assessment_name = assessment.name
-
-        students = Student.objects.filter(grade=grade, school=school, is_alumni=False)
-        if stream_id:
-            stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
-            students = students.filter(stream=stream)
-            selected_stream_name = stream.name
-
-        # Filter out subjects with "test" in their name
-        subjects = Subject.objects.filter(school=school, grade_categories=grade.category)\
-            .exclude(name__icontains="test")
-
-        # PRE-FETCH: Bulk fetch all relevant marks for this assessment and these students
-        all_marks = Mark.objects.filter(
-            student__in=students,
-            assessment=assessment,
-            subject__in=subjects
-        ).values('student_id', 'subject_id', 'score')
-
-        # Structure marks for O(1) lookup: {student_id: {subject_id: score}}
-        marks_lookup = {}
-        for m in all_marks:
-            sid, sub_id = m['student_id'], m['subject_id']
-            if sid not in marks_lookup: marks_lookup[sid] = {}
-            marks_lookup[sid][sub_id] = m['score']
-
-        for student in students:
-            row = {'student': student, 'marks': [], 'total': 0, 'avg': 0}
-            count = 0
-            student_marks = marks_lookup.get(student.id, {})
-            for sub in subjects:
-                score = student_marks.get(sub.id, "-")
-                row['marks'].append(score)
-                if score != "-" and score >= 0:
-                    row['total'] += float(score)
-                    count += 1
-            row['avg'] = row['total'] / count if count > 0 else 0
-            data.append(row)
-
-        # Sorting logic
-        if sort_by == 'ranked':
-            data = sorted(data, key=lambda x: x['avg'], reverse=True)
-        elif sort_by == 'admission':
-            data = sorted(data, key=lambda x: x['student'].admission_number)
-        else: # Default: name
-            data = sorted(data, key=lambda x: (x['student'].first_name, x['student'].last_name))
-
-    if is_json:
-        branding = getattr(school, 'branding', None)
-        logo_url = branding.logo.url if branding and branding.logo else None
-        
-        # Pre-fetch grade scales for performance levels to avoid per-student queries
-        scales = list(GradeScale.objects.filter(school=school))
-        def get_level(avg):
-            if avg == 0 and not data: return "N/A"
-            for scale in scales:
-                if scale.min_score <= avg <= scale.max_score:
-                    return scale.grade_letter
-            return "Unknown"
-
-        json_data = {
-            'school_name': branding.report_card_name if branding and branding.report_card_name else school.name,
-            'logo_url': logo_url,
-            'grade_name': selected_grade_name,
-            'stream_name': selected_stream_name,
-            'assessment_name': selected_assessment_name,
-            'subjects': [sub.name for sub in subjects],
-            'students': []
-        }
-        for row in data:
-            json_data['students'].append({
-                'name': f"{row['student'].first_name} {row['student'].last_name}",
-                'adm': row['student'].admission_number,
-                'marks': row['marks'],
-                'total': round(row['total'], 1),
-                'avg': round(row['avg'], 1),
-                'grade': get_level(row['avg'])
+        if is_json and request.GET.get('type') == 'metadata':
+            return JsonResponse({
+                'grades': [{'id': g.id, 'name': g.name} for g in grades],
+                'assessments': [{'id': a.id, 'name': a.name} for a in assessments],
+                'streams': [{'id': s.id, 'name': s.name} for s in available_streams]
             })
-        return JsonResponse(json_data)
 
-    return render(request, 'portal/reports/broadsheet.html', {
-        'grades': grades,
-        'streams': available_streams,
-        'assessments': assessments,
-        'subjects': subjects,
-        'data': data,
-        'selected_grade': grade_id,
-        'selected_stream': stream_id,
-        'selected_assessment': assessment_id,
-        'selected_grade_name': selected_grade_name,
-        'selected_stream_name': selected_stream_name,
-        'selected_assessment_name': selected_assessment_name,
-        'school': school
-    })
+        data = []
+        subjects = []
+        selected_grade_name = ""
+        selected_stream_name = "All Streams"
+        selected_assessment_name = ""
+
+        if grade_id and assessment_id:
+            grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+            selected_grade_name = grade.name
+            assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
+            selected_assessment_name = assessment.name
+
+            students = Student.objects.filter(grade=grade, school=school, is_alumni=False)
+            if stream_id:
+                stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+                students = students.filter(stream=stream)
+                selected_stream_name = stream.name
+
+            # Filter out subjects with "test" in their name
+            subject_filter = Q(school=school)
+            if grade.category:
+                subject_filter &= Q(grade_categories=grade.category)
+            
+            subjects = Subject.objects.filter(subject_filter).exclude(name__icontains="test").distinct()
+
+            # PRE-FETCH: Bulk fetch all relevant marks for this assessment and these students
+            all_marks = Mark.objects.filter(
+                student__in=students,
+                assessment=assessment,
+                subject__in=subjects
+            ).values('student_id', 'subject_id', 'score')
+
+            # Structure marks for O(1) lookup: {student_id: {subject_id: score}}
+            marks_lookup = {}
+            for m in all_marks:
+                sid, sub_id = m['student_id'], m['subject_id']
+                if sid not in marks_lookup: marks_lookup[sid] = {}
+                marks_lookup[sid][sub_id] = m['score']
+
+            for student in students:
+                row = {'student': student, 'marks': [], 'total': Decimal('0'), 'avg': Decimal('0')}
+                count = 0
+                student_marks = marks_lookup.get(student.id, {})
+                for sub in subjects:
+                    score = student_marks.get(sub.id, "-")
+                    row['marks'].append(score)
+                    if score != "-" and score is not None:
+                        try:
+                            val = Decimal(str(score))
+                            if val >= 0:
+                                row['total'] += val
+                                count += 1
+                        except (ValueError, TypeError, InvalidOperation):
+                            pass
+                row['avg'] = row['total'] / Decimal(str(count)) if count > 0 else Decimal('0')
+                data.append(row)
+
+            # Sorting logic
+            if sort_by == 'ranked':
+                data = sorted(data, key=lambda x: x['avg'], reverse=True)
+            elif sort_by == 'admission':
+                data = sorted(data, key=lambda x: x['student'].admission_number or '')
+            else: # Default: name
+                data = sorted(data, key=lambda x: (x['student'].first_name or '', x['student'].last_name or ''))
+
+        if is_json:
+            branding = SchoolBranding.objects.filter(school=school).first()
+            logo_url = branding.logo.url if branding and branding.logo else None
+            
+            # Pre-fetch grade scales for performance levels to avoid per-student queries
+            scales = list(GradeScale.objects.filter(school=school))
+            def get_level(avg):
+                if avg == 0 and not data: return "N/A"
+                for scale in scales:
+                    if scale.min_score <= avg <= scale.max_score:
+                        return scale.grade_letter
+                return "Unknown"
+
+            json_data = {
+                'school_name': branding.report_card_name if branding and branding.report_card_name else school.name,
+                'logo_url': logo_url,
+                'grade_name': selected_grade_name,
+                'stream_name': selected_stream_name,
+                'assessment_name': selected_assessment_name,
+                'subjects': [sub.name for sub in subjects],
+                'students': []
+            }
+            for row in data:
+                # Round average to whole number for display as requested
+                rounded_avg = int(round(row['avg'], 0))
+                
+                # Determine grading system based on grade category
+                # CBE system (Rubrics: EE, ME, AE, BE) for Kindergarten, Primary, JSS
+                # 8-4-4 system (A, B, C, D, E) for Senior Secondary
+                category_code = grade.category.code if grade.category else ""
+                if category_code in ['KINDERGARTEN', 'LOWER_PRIMARY', 'UPPER_PRIMARY', 'JSS', 'SS_CBC']:
+                    grade_val = get_cbc_grade(rounded_avg)[0]
+                else:
+                    grade_val = get_844_grade(rounded_avg)
+
+                json_data['students'].append({
+                    'name': f"{row['student'].first_name} {row['student'].last_name}",
+                    'adm': row['student'].admission_number,
+                    'gender': row['student'].get_gender_display() or row['student'].gender or "N/A",
+                    'marks': [str(m) if isinstance(m, Decimal) else m for m in row['marks']],
+                    'total': float(row['total']),
+                    'avg': rounded_avg,
+                    'grade': grade_val
+                })
+            return JsonResponse(json_data)
+
+        return render(request, 'portal/reports/broadsheet.html', {
+            'grades': grades,
+            'streams': available_streams,
+            'assessments': assessments,
+            'subjects': subjects,
+            'data': data,
+            'selected_grade': grade_id,
+            'selected_stream': stream_id,
+            'selected_assessment': assessment_id,
+            'selected_grade_name': selected_grade_name,
+            'selected_stream_name': selected_stream_name,
+            'selected_assessment_name': selected_assessment_name,
+            'school': school
+        })
+    except Exception as e:
+        if request.GET.get('format') == 'json':
+            return JsonResponse({'error': str(e)}, status=500)
+        raise e
+
 
     # ----------------------------------------------------------------------
     # 13. Blogging System Views
@@ -4618,7 +5261,12 @@ class PortalSitemap(Sitemap):
     changefreq = 'monthly'
 
     def items(self):
-        return ['portal:landing', 'portal:blog_home', 'portal:about', 'portal:support', 'portal:terms', 'portal:privacy', 'portal:login', 'swap:swap_index']
+        return [
+            'portal:landing', 'portal:blog_home', 'portal:about', 
+            'portal:support', 'portal:terms', 'portal:privacy', 
+            'portal:login', 'portal:pricing', 'portal:upgrade',
+            'swap:swap_index'
+        ]
 
     def location(self, item):
         return reverse(item)

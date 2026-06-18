@@ -51,18 +51,19 @@
 <div class="min-h-screen bg-transparent">
     <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
         <div id="broadsheet-root" class="max-w-7xl mx-auto">
-            <!-- React mounts here -->
-            <div class="flex items-center justify-center p-20">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+            <!-- Initial Loader -->
+            <div id="initial-loader" class="flex flex-col items-center justify-center p-20">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
+                <p class="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Initializing System...</p>
             </div>
         </div>
     </div>
 </div>
 
 <!-- React Dependencies -->
-<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.22.20/babel.min.js"></script>
 
 <script type="text/babel">
     const { useState, useEffect } = React;
@@ -82,6 +83,7 @@
         const [data, setData] = useState(null);
         const [loading, setLoading] = useState(false);
         const [metaLoading, setMetaLoading] = useState(true);
+        const [error, setError] = useState(null);
 
         useEffect(() => {
             fetchMetadata();
@@ -91,15 +93,20 @@
             try {
                 const url = `?format=json&type=metadata${gradeId ? '&grade_id=' + gradeId : ''}`;
                 const response = await fetch(url);
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.error || `Server returned ${response.status}`);
+                }
                 const result = await response.json();
                 if (!gradeId) {
                     setGrades(result.grades || []);
                     setAssessments(result.assessments || []);
                 }
                 setStreams(result.streams || []);
-                setMetaLoading(false);
-            } catch (error) {
-                console.error('Error fetching metadata:', error);
+            } catch (err) {
+                console.error('Metadata Error:', err);
+                setError(`Failed to load metadata: ${err.message}`);
+            } finally {
                 setMetaLoading(false);
             }
         };
@@ -123,17 +130,22 @@
             }
 
             setLoading(true);
+            setError(null);
             try {
                 const query = new URLSearchParams({
                     ...filters,
                     format: 'json'
                 }).toString();
                 const response = await fetch(`?${query}`);
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    throw new Error(errData.error || `Server returned ${response.status}`);
+                }
                 const result = await response.json();
                 setData(result);
-            } catch (error) {
-                console.error('Error fetching broadsheet:', error);
-                alert("Failed to load records.");
+            } catch (err) {
+                console.error('Broadsheet Error:', err);
+                setError(`Failed to load broadsheet: ${err.message}`);
             } finally {
                 setLoading(false);
             }
@@ -141,84 +153,120 @@
 
         const downloadPDF = () => {
             if (!data) return;
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({
-                orientation: 'landscape',
-                unit: 'mm',
-                format: 'a4'
-            });
+            try {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({
+                    orientation: 'landscape',
+                    unit: 'mm',
+                    format: 'a4'
+                });
 
-            doc.setFontSize(22);
-            doc.setTextColor(15, 23, 42); 
-            doc.setFont('helvetica', 'bold');
-            doc.text(data.school_name || "SCHOOL SCORESHEET", 14, 18);
-            
-            doc.setFontSize(11);
-            doc.setTextColor(79, 70, 229); 
-            doc.text(`${data.grade_name} ${data.stream_name ? '- ' + data.stream_name : ''}`, 14, 25);
+                doc.setFontSize(22);
+                doc.setTextColor(15, 23, 42); 
+                doc.setFont('helvetica', 'bold');
+                doc.text(data.school_name || "SCHOOL SCORESHEET", 14, 18);
+                
+                doc.setFontSize(11);
+                doc.setTextColor(79, 70, 229); 
+                doc.text(`${data.grade_name} ${data.stream_name ? '- ' + data.stream_name : ''}`, 14, 25);
 
-            doc.setFontSize(10);
-            doc.setTextColor(100, 116, 139); 
-            doc.text(`Assessment: ${data.assessment_name}`, 14, 31);
-            
-            doc.setFontSize(9);
-            doc.setTextColor(148, 163, 184); 
-            doc.setFont('helvetica', 'normal');
-            doc.text(`Official Academic Mark Sheet • Sorted by ${filters.sort}`, 283, 31, { align: 'right' });
+                doc.setFontSize(10);
+                doc.setTextColor(100, 116, 139); 
+                doc.text(`Assessment: ${data.assessment_name}`, 14, 31);
+                
+                doc.setFontSize(9);
+                doc.setTextColor(148, 163, 184); 
+                doc.setFont('helvetica', 'normal');
+                doc.text(`Official Academic Mark Sheet • Sorted by ${filters.sort}`, 283, 31, { align: 'right' });
 
-            const tableHeaders = [['#', 'ADM', 'Student Name', ...data.subjects, 'Total', 'Avg', 'Grd']];
-            const tableRows = data.students.map((s, index) => [
-                index + 1,
-                s.adm,
-                s.name,
-                ...s.marks,
-                s.total,
-                s.avg + '%',
-                s.grade
-            ]);
+                const tableHeaders = [['#', 'ADM', 'Student Name', 'Gender', ...data.subjects, 'Total', 'Avg', 'Grd']];
+                const tableRows = data.students.map((s, index) => [
+                    index + 1,
+                    s.adm,
+                    (s.name || '').toUpperCase(),
+                    s.gender,
+                    ...s.marks,
+                    s.total,
+                    s.avg + '%',
+                    s.grade
+                ]);
 
-            doc.autoTable({
-                head: tableHeaders,
-                body: tableRows,
-                startY: 38,
-                theme: 'striped',
-                headStyles: { 
-                    fillColor: [79, 70, 229], 
-                    textColor: 255, 
-                    fontSize: 7, 
-                    fontStyle: 'bold',
-                    halign: 'center'
-                },
-                styles: { 
-                    fontSize: 7, 
-                    cellPadding: 2,
-                    valign: 'middle'
-                },
-                columnStyles: {
-                    0: { halign: 'center', cellWidth: 8 }, 
-                    1: { halign: 'left', cellWidth: 15 }, 
-                    2: { halign: 'left', fontStyle: 'bold', cellWidth: 45 }, 
-                },
-                didParseCell: function(cellData) {
-                    if (cellData.column.index > 2) {
-                        cellData.cell.styles.halign = 'center';
+                doc.autoTable({
+                    head: tableHeaders,
+                    body: tableRows,
+                    startY: 38,
+                    theme: 'striped',
+                    headStyles: { 
+                        fillColor: [79, 70, 229], 
+                        textColor: 255, 
+                        fontSize: 7, 
+                        fontStyle: 'bold',
+                        halign: 'center'
+                    },
+                    styles: { 
+                        fontSize: 7, 
+                        cellPadding: 2,
+                        valign: 'middle'
+                    },
+                    columnStyles: {
+                        0: { halign: 'center', cellWidth: 8 }, 
+                        1: { halign: 'left', cellWidth: 15 }, 
+                        2: { halign: 'left', fontStyle: 'bold', cellWidth: 40 }, 
+                        3: { halign: 'center', cellWidth: 15 },
+                    },
+                    didParseCell: function(cellData) {
+                        if (cellData.column.index > 3) {
+                            cellData.cell.styles.halign = 'center';
+                        }
+                    },
+                    margin: { top: 35, bottom: 20 },
+                    didDrawPage: function(drawData) {
+                        const pageHeight = doc.internal.pageSize.height;
+                        const pageWidth = doc.internal.pageSize.width;
+                        doc.setFontSize(8);
+                        doc.setTextColor(148, 163, 184);
+                        doc.text(
+                            `© ${new Date().getFullYear()} mwalimuease.com • Excellence in Education Management • Page ${drawData.pageNumber}`,
+                            pageWidth / 2,
+                            pageHeight - 10,
+                            { align: 'center' }
+                        );
                     }
-                },
-                margin: { top: 35, bottom: 20 },
-                didDrawPage: function(drawData) {
-                    doc.setFontSize(8);
-                    doc.setTextColor(148, 163, 184);
-                    doc.text(
-                        `© ${new Date().getFullYear()} mwalimuease.com • Excellence in Education Management • Page ${drawData.pageNumber}`,
-                        doc.internal.pageSize.width / 2,
-                        doc.internal.pageSize.height - 10,
-                        { align: 'center' }
-                    );
-                }
-            });
+                });
 
-            doc.save(`MarkSheet_${data.grade_name.replace(/\s+/g, '_')}_${data.assessment_name.replace(/\s+/g, '_')}.pdf`);
+                doc.save(`MarkSheet_${data.grade_name.replace(/\s+/g, '_')}_${data.assessment_name.replace(/\s+/g, '_')}.pdf`);
+            } catch (err) {
+                console.error('PDF Error:', err);
+                alert("Failed to generate PDF. Check console for details.");
+            }
         };
+
+        if (error) {
+            return (
+                <div className="white-card p-10 md:p-20 text-center border-rose-200 bg-rose-50/30 mb-12">
+                    <div className="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-rose-100">
+                        <span className="text-3xl">⚠️</span>
+                    </div>
+                    <h2 className="text-2xl font-black text-rose-800 mb-2">System Error</h2>
+                    <p className="text-rose-600 max-w-md mx-auto font-medium mb-8">{error}</p>
+                    <button 
+                        onClick={() => window.location.reload()}
+                        className="px-10 py-4 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all shadow-lg active:scale-95"
+                    >
+                        Try Again
+                    </button>
+                </div>
+            );
+        }
+
+        if (metaLoading) {
+            return (
+                <div className="flex flex-col items-center justify-center p-20">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
+                    <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Loading Core Systems...</p>
+                </div>
+            );
+        }
 
         return (
             <div className="animate-fade-up">
@@ -339,6 +387,7 @@
                                         <tr className="bg-slate-50/50 border-b border-slate-100">
                                             <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">#</th>
                                             <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Student</th>
+                                            <th className="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Gender</th>
                                             {data.subjects.map(sub => (
                                                 <th key={sub} className="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest min-w-[80px]">{sub}</th>
                                             ))}
@@ -354,13 +403,16 @@
                                                 <td className="px-6 py-5">
                                                     <div className="flex items-center gap-3">
                                                         <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-[10px] font-black text-slate-500 border border-slate-200 group-hover:bg-indigo-600 group-hover:text-white transition-all">
-                                                            {row.name.charAt(0)}
+                                                            {(row.name || '').charAt(0)}
                                                         </div>
                                                         <div>
                                                             <div className="text-sm font-black text-slate-800">{row.name}</div>
                                                             <div className="text-[9px] text-slate-400 font-bold tracking-wider">{row.adm}</div>
                                                         </div>
                                                     </div>
+                                                </td>
+                                                <td className="px-6 py-5 text-center">
+                                                    <span className="text-[10px] font-black text-slate-500 uppercase">{row.gender}</span>
                                                 </td>
                                                 {row.marks.map((mark, mIdx) => (
                                                     <td key={mIdx} className="px-6 py-5 text-center">
@@ -392,11 +444,12 @@
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-4">
                                             <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 font-black border border-indigo-100 shadow-sm">
-                                                {row.name.split(' ').map(n => n[0]).join('')}
+                                                {(row.name || '').split(' ').filter(n => n).map(n => n[0]).join('')}
                                             </div>
                                             <div>
                                                 <div className="text-base font-black text-slate-800">{row.name}</div>
                                                 <div className="text-[10px] text-slate-400 font-bold tracking-wider uppercase">{row.adm}</div>
+                                                <div className="text-[9px] text-indigo-600 font-black uppercase mt-1">{row.gender}</div>
                                             </div>
                                         </div>
                                         <div className="text-right">
@@ -446,6 +499,21 @@
                 </div>
             </div>
         );
+    };
+
+    // Global error listener to catch transpilation or runtime errors before React mounts
+    window.onerror = function(message, source, lineno, colno, error) {
+        const root = document.getElementById('broadsheet-root');
+        if (root && root.innerHTML.includes('animate-spin')) {
+            root.innerHTML = `
+                <div class="white-card p-10 text-center border-rose-200 bg-rose-50 mb-12">
+                    <h2 class="text-xl font-black text-rose-800 mb-2">Critical Initialization Error</h2>
+                    <p class="text-rose-600 font-medium mb-4">${message}</p>
+                    <button onclick="window.location.reload()" class="px-6 py-2 bg-rose-600 text-white rounded-xl font-bold text-xs uppercase tracking-widest">Retry</button>
+                </div>
+            `;
+        }
+        return false;
     };
 
     const root = ReactDOM.createRoot(document.getElementById('broadsheet-root'));

@@ -168,6 +168,7 @@ DATABASES = {
 if DATABASES['default'] and 'mysql' in DATABASES['default'].get('ENGINE', ''):
     DATABASES['default']['OPTIONS'] = {
         'init_command': "SET sql_mode='STRICT_TRANS_TABLES', time_zone='+03:00';",
+        'charset': 'utf8mb4',
     }
 
 AUTHENTICATION_BACKENDS = [
@@ -246,3 +247,6 @@ AUTH_USER_MODEL = 'portal.User'
 LOGIN_URL = 'portal:login'
 LOGIN_REDIRECT_URL = 'portal:dashboard'
 LOGOUT_REDIRECT_URL = 'portal:login'
+
+# Bulk Upload Settings
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000  # Increase to handle large bulk uploads

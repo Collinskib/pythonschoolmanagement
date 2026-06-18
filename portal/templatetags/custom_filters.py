@@ -45,3 +45,53 @@ def sum_balance(fees):
     if not fees:
         return 0
     return sum(fee.balance for fee in fees)
+
+@register.filter
+def get_stream_name(grades, stream_id):
+    if not grades or not stream_id:
+        return "N/A"
+    for g in grades:
+        for s in g.streams.all():
+            if str(s.id) == str(stream_id):
+                return s.name
+    return "Unknown"
+
+@register.filter
+def get_subject_name(subjects, subject_id):
+    if not subjects or not subject_id:
+        return "N/A"
+    for s in subjects:
+        if str(s.id) == str(subject_id):
+            return s.name
+    return "Unknown"
+
+@register.filter
+def get_subject_scores(rankings, subject_id):
+    """Extracts all scores for a specific subject from the rankings list."""
+    if not rankings:
+        return []
+    scores = []
+    for r in rankings:
+        score = r.get('subject_results', {}).get(subject_id)
+        if score is not None and score != "-":
+            try:
+                scores.append(float(score))
+            except (ValueError, TypeError):
+                continue
+    return scores
+
+@register.filter
+def count_in_range(scores, range_str):
+    """
+    Counts how many scores fall within a specific range.
+    Usage: {{ scores|count_in_range:"0,39" }}
+    """
+    if not scores or not range_str:
+        return 0
+    try:
+        parts = range_str.split(',')
+        min_val = float(parts[0])
+        max_val = float(parts[1])
+        return sum(1 for s in scores if min_val <= s <= max_val)
+    except (ValueError, IndexError, TypeError):
+        return 0

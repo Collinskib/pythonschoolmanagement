@@ -187,14 +187,8 @@
 {% endblock %}
 
 {% block content %}
-<div class="flex flex-col lg:flex-row min-h-screen bg-transparent">
-    <!-- Sidebar -->
-    {% include "portal/partials/sidebar.html" with active='marks' %}
-
-    <div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
-
-    <!-- Header -->
-    <div class="mb-16 animate-fade-up">
+<div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16">
+    <div class="animate-fade-up">
         <div class="app-card bg-violet-50 border-violet-100 shadow-2xl relative group z-30">
             <div class="absolute inset-0 rounded-[1.5rem] overflow-hidden pointer-events-none">
                 <div class="absolute inset-0 opacity-40 bg-[radial-gradient(circle_at_50%_120%,#f5f3ff,transparent)]"></div>
@@ -217,25 +211,69 @@
                         </div>
                     </div>
                 </div>
-                <div class="flex flex-col sm:flex-row gap-4 items-center">
-                    <div class="relative group">
-                        <button type="button" onclick="downloadScoresheet()" class="flex items-center gap-3 px-8 py-4 bg-indigo-600 hover:bg-indigo-700 border border-indigo-500 rounded-2xl text-white transition-all font-black text-[10px] uppercase tracking-widest shadow-xl active:scale-95">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
-                            Download Scoresheet
-                        </button>
-                        <div class="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-200 rounded-xl shadow-2xl p-2 hidden group-hover:block z-50 min-w-[180px]">
-                            <p class="text-[8px] font-black text-slate-400 uppercase tracking-widest p-2 border-b border-slate-50">Sort Results By:</p>
-                            <button type="button" onclick="downloadScoresheet('name')" class="w-full text-left px-4 py-3 text-[10px] font-bold text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 rounded-lg transition-all flex items-center justify-between">
-                                Name (A-Z) <span class="text-[8px] opacity-40">Default</span>
-                            </button>
-                            <button type="button" onclick="downloadScoresheet('ranked')" class="w-full text-left px-4 py-3 text-[10px] font-bold text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 rounded-lg transition-all flex items-center justify-between">
-                                Ranking <span class="text-[8px] opacity-40">Mean %</span>
-                            </button>
-                            <button type="button" onclick="downloadScoresheet('admission')" class="w-full text-left px-4 py-3 text-[10px] font-bold text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 rounded-lg transition-all flex items-center justify-between">
-                                Admission # <span class="text-[8px] opacity-40">ADM</span>
-                            </button>
+                <div class="flex flex-col sm:flex-row gap-4 items-center" x-data="{ showDownloadModal: false }">
+                    <a href="{% url 'portal:bulk_upload_marks' %}" id="bulkUploadLink" class="flex items-center gap-3 px-8 py-4 bg-emerald-600 hover:bg-emerald-700 border border-emerald-500 rounded-2xl text-white transition-all font-black text-[10px] uppercase tracking-widest shadow-xl active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        Bulk Upload
+                    </a>
+                    <button type="button" id="downloadScoresheetBtn" @click="showDownloadModal = true" class="flex items-center gap-3 px-8 py-4 bg-indigo-600 hover:bg-indigo-700 border border-indigo-500 rounded-2xl text-white transition-all font-black text-[10px] uppercase tracking-widest shadow-xl active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+                        Download Scoresheet
+                    </button>
+
+                    <!-- Download Options Modal -->
+                    <div x-show="showDownloadModal" 
+                         x-cloak
+                         class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+                        <div @click.outside="showDownloadModal = false" 
+                             class="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-fade-up">
+                            <div class="p-8 border-b border-slate-100 bg-slate-50">
+                                <div class="w-12 h-12 bg-indigo-100 rounded-2xl flex items-center justify-center text-2xl mb-4">📄</div>
+                                <h3 class="text-xl font-black text-slate-900">Scoresheet Export</h3>
+                                <p class="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">Configure your document parameters</p>
+                            </div>
+                            
+                            <div class="p-8 space-y-6">
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Sort Students By</label>
+                                        <select id="downloadSort" class="w-full mt-2 app-input">
+                                            <option value="name">Name (A-Z)</option>
+                                            <option value="admission">Admission Number</option>
+                                            <option value="ranked">Ranked (Performance)</option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Template Type</label>
+                                        <select id="downloadType" class="w-full mt-2 app-input">
+                                            <option value="subject_specific">Individual Subject Sheets</option>
+                                            <option value="broadsheet">Full Class Broadsheet (With Marks)</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="p-4 bg-indigo-50 border border-indigo-100 rounded-2xl">
+                                        <p class="text-[9px] font-bold text-indigo-600 leading-relaxed uppercase tracking-wider">
+                                            💡 "Individual Subject Sheets" will generate a portrait PDF with one page for each subject, including name, gender, and score columns.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="flex gap-4 pt-4">
+                                    <button type="button" @click="showDownloadModal = false" 
+                                        class="flex-1 py-4 text-slate-400 font-black text-[10px] uppercase tracking-widest hover:text-slate-600">
+                                        Cancel
+                                    </button>
+                                    <button type="button" 
+                                        @click="const sort = document.getElementById('downloadSort').value; const type = document.getElementById('downloadType').value; downloadScoresheet(sort, type); showDownloadModal = false;"
+                                        class="flex-1 py-4 bg-indigo-600 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl shadow-lg shadow-indigo-100 active:scale-95 transition-all">
+                                        Generate PDF
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
+
                     <button type="button" onclick="startMarksGuide()" class="flex items-center gap-3 px-8 py-4 bg-white hover:bg-violet-50 border border-slate-200 rounded-2xl text-slate-600 transition-all font-black text-[10px] uppercase tracking-widest shadow-xl active:scale-95 group">
                         <svg class="w-4 h-4 text-violet-600 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                         Need a Hint?
@@ -357,7 +395,13 @@
         <!-- Student Marks Table -->
         <div class="app-card overflow-hidden shadow-xl mb-8" id="tableCard">
             <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-50">
-                <h3 class="text-slate-900 font-black uppercase tracking-widest text-[10px]">Student Registry & Marks</h3>
+                <div class="flex items-center gap-4">
+                    <h3 class="text-slate-900 font-black uppercase tracking-widest text-[10px]">Student Registry & Marks</h3>
+                    <label class="flex items-center gap-2 cursor-pointer group">
+                        <input type="checkbox" id="missingOnly" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 transition-all">
+                        <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest group-hover:text-indigo-600 transition-colors">Missing Marks Only</span>
+                    </label>
+                </div>
                 <input type="text" id="studentSearch" placeholder="Search students by name or ADM..." 
                        class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-600 outline-none w-full sm:w-64 focus:ring-2 focus:ring-indigo-500/20">
             </div>
@@ -367,6 +411,7 @@
                         <tr class="bg-slate-50">
                             <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('admission')">ADM</th>
                             <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('assessment')">Assessment #</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Gender</th>
                             <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('name')">Student Name</th>
                             <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('score')">Score / Marker</th>
                         </tr>
@@ -422,7 +467,6 @@
                 </div>
             </div>
         </div>
-    </div>
     </div>
 </div>
 
@@ -536,6 +580,7 @@
     const yearFilter = document.getElementById('yearFilter');
     const termFilter = document.getElementById('termFilter');
     const subjectSelect = document.getElementById('subjectSelect');
+    const missingOnly = document.getElementById('missingOnly');
 
     // Store all assessment options (ensure we capture them before filtering)
     const allAssessmentOptions = Array.from(assessmentSelect.options)
@@ -666,9 +711,23 @@
             subject: subjectSelect.value,
             max_score: document.querySelector('input[name="max_score"]').value,
             year: yearFilter.value,
-            term: termFilter.value
+            term: termFilter.value,
+            missing_only: missingOnly.checked
         };
         localStorage.setItem(PERSIST_KEY, JSON.stringify(filters));
+        
+        // Update Bulk Upload link with current selections
+        const bulkUploadLink = document.getElementById('bulkUploadLink');
+        if (bulkUploadLink) {
+            const params = new URLSearchParams({
+                grade_id: filters.grade,
+                stream_id: filters.stream,
+                assessment_id: filters.assessment,
+                subject_id: filters.subject,
+                subject_mode: filters.subject_mode || 'single'
+            });
+            bulkUploadLink.href = `{% url 'portal:bulk_upload_marks' %}?${params.toString()}`;
+        }
     }
 
     function filterSubjects() {
@@ -722,6 +781,7 @@
     streamSelect.addEventListener('change', handleFilterChange);
     assessmentSelect.addEventListener('change', handleFilterChange);
     subjectSelect.addEventListener('change', handleFilterChange);
+    missingOnly.addEventListener('change', handleFilterChange);
     yearFilter.addEventListener('change', async () => { filterAssessments(); await handleFilterChange(); });
     termFilter.addEventListener('change', async () => { filterAssessments(); await handleFilterChange(); });
     document.querySelector('input[name="max_score"]').addEventListener('input', saveFilters);
@@ -750,6 +810,7 @@
         if (f.assessment) assessmentSelect.value = f.assessment;
         if (f.subject) subjectSelect.value = f.subject;
         if (f.max_score) document.querySelector('input[name="max_score"]').value = f.max_score;
+        if (f.missing_only !== undefined) missingOnly.checked = f.missing_only;
 
         loadStudents();
     }
@@ -791,58 +852,59 @@
         const term = termFilter.value;
         const tableCard = document.getElementById('tableCard');
         
-        if (!term) {
-            tableCard.style.opacity = '0.5';
-            tableCard.style.pointerEvents = 'none';
-            studentBody.innerHTML = `<tr><td colspan="3" class="px-6 py-12 text-center text-slate-500 italic font-bold">
-                <span class="block text-2xl mb-2">🔒</span>
-                Marks entry is disabled for "All Terms".<br>
-                <span class="text-[10px] uppercase tracking-widest text-indigo-600">Please select a specific Term to continue.</span>
-            </td></tr>`;
-            return;
-        } else {
-            tableCard.style.opacity = '1';
-            tableCard.style.pointerEvents = 'auto';
-        }
+            if (!term) {
+                tableCard.style.opacity = '0.5';
+                tableCard.style.pointerEvents = 'none';
+                studentBody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500 italic font-bold">
+                    <span class="block text-2xl mb-2">🔒</span>
+                    Marks entry is disabled for "All Terms".<br>
+                    <span class="text-[10px] uppercase tracking-widest text-indigo-600">Please select a specific Term to continue.</span>
+                </td></tr>`;
+                return;
+            } else {
+                tableCard.style.opacity = '1';
+                tableCard.style.pointerEvents = 'auto';
+            }
 
-        if (!streamId || !assessmentId || !subjectId) {
-            let missing = [];
-            if (!streamId) missing.push("stream");
-            if (!assessmentId) missing.push("assessment");
-            if (!subjectId) missing.push("subject");
-            studentBody.innerHTML = `<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic font-bold">Please select ${missing.join(", ")} to load students.</td></tr>`;
-            return;
-        }
+            if (!streamId || !assessmentId || !subjectId) {
+                let missing = [];
+                if (!streamId) missing.push("stream");
+                if (!assessmentId) missing.push("assessment");
+                if (!subjectId) missing.push("subject");
+                studentBody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic font-bold">Please select ${missing.join(", ")} to load students.</td></tr>`;
+                return;
+            }
 
-        studentBody.innerHTML = '<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic">Loading students...</td></tr>';
-        fetch(`{% url "portal:get_students_for_marks" %}?stream_id=${streamId}&assessment_id=${assessmentId}&subject_id=${subjectId}&sort=${currentSort}`)
-            .then(res => res.json())
-            .then(data => {
-                studentBody.innerHTML = '';
-                if (data.students.length === 0) {
-                    studentBody.innerHTML = '<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic">No students found.</td></tr>';
-                    return;
-                }
-                data.students.forEach(s => {
-                    const cacheKey = `marks_cache_${assessmentId}_${subjectId}_${s.id}`;
-                    const cachedValue = localStorage.getItem(cacheKey);
-                    let finalScore = cachedValue !== null ? cachedValue : s.score;
-                    
-                    let displayValue = finalScore;
-                    if (finalScore === -1 || finalScore === "-1") displayValue = "Y";
-                    if (finalScore === null || finalScore === "" || finalScore === undefined) displayValue = "";
+            studentBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">Loading students...</td></tr>';
+            fetch(`{% url "portal:get_students_for_marks" %}?stream_id=${streamId}&assessment_id=${assessmentId}&subject_id=${subjectId}&sort=${currentSort}&missing_only=${missingOnly.checked}`)
+                .then(res => res.json())
+                .then(data => {
+                    studentBody.innerHTML = '';
+                    if (data.students.length === 0) {
+                        studentBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">No students found.</td></tr>';
+                        return;
+                    }
+                    data.students.forEach(s => {
+                        const cacheKey = `marks_cache_${assessmentId}_${subjectId}_${s.id}`;
+                        const cachedValue = localStorage.getItem(cacheKey);
+                        let finalScore = cachedValue !== null ? cachedValue : s.score;
+                        
+                        let displayValue = finalScore;
+                        if (finalScore === -1 || finalScore === "-1") displayValue = "Y";
+                        if (finalScore === null || finalScore === "" || finalScore === undefined) displayValue = "";
 
-                    const tr = document.createElement('tr');
-                    tr.className = 'hover:bg-slate-50 transition-all';
-                    const maxScore = document.querySelector('input[name="max_score"]').value || 100;
-                    tr.innerHTML = `
-                        <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.adm}</td>
-                        <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.assessment_no || '---'}</td>
-                        <td class="px-6 py-4">
-                            <div class="text-slate-900 font-bold">${s.name}</div>
-                            <input type="hidden" name="student_id" value="${s.id}">
-                        </td>
-                        <td class="px-6 py-4">
+                        const tr = document.createElement('tr');
+                        tr.className = 'hover:bg-slate-50 transition-all';
+                        const maxScore = document.querySelector('input[name="max_score"]').value || 100;
+                        tr.innerHTML = `
+                            <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.adm}</td>
+                            <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.assessment_no || '---'}</td>
+                            <td class="px-6 py-4 text-slate-500 font-bold text-xs uppercase">${s.gender}</td>
+                            <td class="px-6 py-4">
+                                <div class="text-slate-900 font-bold">${s.name}</div>
+                                <input type="hidden" name="student_id" value="${s.id}">
+                            </td>
+                            <td class="px-6 py-4">
                             <div class="flex items-center justify-end gap-2">
                                 <div class="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
                                     <button type="button" onclick="setMarker(this, 'Y')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${displayValue === 'Y' ? 'bg-white shadow-sm text-amber-600' : 'text-slate-400'}">Y</button>
@@ -1047,7 +1109,7 @@
         });
     });
 
-    async function downloadScoresheet(sortOrder = 'name') {
+    async function downloadScoresheet(sortOrder = 'name', type = 'broadsheet') {
         const gradeId = gradeSelect.value;
         const streamId = streamSelect.value;
         const assessmentId = assessmentSelect.value;
@@ -1057,7 +1119,7 @@
             return;
         }
 
-        const btn = document.querySelector('button[onclick^="downloadScoresheet"]');
+        const btn = document.getElementById('downloadScoresheetBtn');
         const originalContent = btn.innerHTML;
         btn.disabled = true;
         btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white inline-block mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Preparing...`;
@@ -1075,89 +1137,175 @@
             }
 
             const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({
-                orientation: 'landscape',
-                unit: 'mm',
-                format: 'a4'
-            });
-
-            // Branding & Header
-            doc.setFontSize(22);
-            doc.setTextColor(15, 23, 42); 
-            doc.setFont('helvetica', 'bold');
-            doc.text(data.school_name || "SCHOOL SCORESHEET", 14, 18);
             
-            doc.setFontSize(11);
-            doc.setTextColor(79, 70, 229); 
-            doc.text(`${data.grade_name} ${data.stream_name ? '- ' + data.stream_name : ''}`, 14, 25);
+            if (type === 'subject_specific') {
+                const doc = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
 
-            doc.setFontSize(10);
-            doc.setTextColor(100, 116, 139); 
-            doc.text(`Assessment: ${data.assessment_name}`, 14, 31);
-            
-            doc.setFontSize(9);
-            doc.setTextColor(148, 163, 184); 
-            doc.setFont('helvetica', 'normal');
-            doc.text(`Official Academic Scoresheet • Sorted by ${sortOrder.charAt(0).toUpperCase() + sortOrder.slice(1)}`, 283, 31, { align: 'right' });
+                data.subjects.forEach((subjectName, subjectIndex) => {
+                    if (subjectIndex > 0) doc.addPage();
 
-            // Table Setup
-            const tableHeaders = [['#', 'ADM', 'Student Name', ...data.subjects, 'Total', 'Avg', 'Grd']];
-            const tableRows = data.students.map((s, index) => [
-                index + 1,
-                s.adm,
-                s.name,
-                ...s.marks,
-                s.total,
-                s.avg + '%',
-                s.grade
-            ]);
+                    // Branding & Header
+                    doc.setFontSize(22);
+                    doc.setTextColor(15, 23, 42); 
+                    doc.setFont('helvetica', 'bold');
+                    doc.text(data.school_name || "SCHOOL SCORESHEET", 14, 18);
+                    
+                    doc.setFontSize(14);
+                    doc.setTextColor(79, 70, 229); 
+                    doc.text(subjectName.toUpperCase(), 14, 26);
 
-            doc.autoTable({
-                head: tableHeaders,
-                body: tableRows,
-                startY: 38,
-                theme: 'striped',
-                headStyles: { 
-                    fillColor: [79, 70, 229], 
-                    textColor: 255, 
-                    fontSize: 7, 
-                    fontStyle: 'bold',
-                    halign: 'center'
-                },
-                styles: { 
-                    fontSize: 7, 
-                    cellPadding: 2,
-                    valign: 'middle'
-                },
-                columnStyles: {
-                    0: { halign: 'center', cellWidth: 8 }, 
-                    1: { halign: 'left', cellWidth: 15 }, 
-                    2: { halign: 'left', fontStyle: 'bold', cellWidth: 45 }, 
-                },
-                didParseCell: function(cellData) {
-                    if (cellData.column.index > 2) {
-                        cellData.cell.styles.halign = 'center';
+                    doc.setFontSize(10);
+                    doc.setTextColor(100, 116, 139); 
+                    doc.text(`${data.grade_name} ${data.stream_name ? '- ' + data.stream_name : ''} • Assessment: ${data.assessment_name}`, 14, 32);
+                    
+                    doc.setFontSize(9);
+                    doc.setTextColor(148, 163, 184); 
+                    doc.setFont('helvetica', 'normal');
+                    doc.text(`Official Subject Scoresheet • Sorted by ${sortOrder}`, 196, 32, { align: 'right' });
+
+                    // Table Setup for Single Subject
+                    const tableHeaders = [['#', 'ADM', 'Student Name', 'Gender', 'Score']];
+                    const tableRows = data.students.map((s, index) => [
+                        index + 1,
+                        s.adm,
+                        s.name,
+                        s.gender,
+                        s.marks[subjectIndex] || ''
+                    ]);
+
+                    doc.autoTable({
+                        head: tableHeaders,
+                        body: tableRows,
+                        startY: 38,
+                        theme: 'striped',
+                        headStyles: { 
+                            fillColor: [79, 70, 229], 
+                            textColor: 255, 
+                            fontSize: 9, 
+                            fontStyle: 'bold',
+                            halign: 'center'
+                        },
+                        styles: { 
+                            fontSize: 9, 
+                            cellPadding: 3,
+                            valign: 'middle'
+                        },
+                        columnStyles: {
+                            0: { halign: 'center', cellWidth: 10 }, 
+                            1: { halign: 'left', cellWidth: 25 }, 
+                            2: { halign: 'left', fontStyle: 'bold' }, 
+                            3: { halign: 'center', cellWidth: 20 },
+                            4: { halign: 'center', cellWidth: 30 }
+                        },
+                        margin: { top: 35, bottom: 20 },
+                        didDrawPage: function(drawData) {
+                            const pageHeight = doc.internal.pageSize.height;
+                            const pageWidth = doc.internal.pageSize.width;
+                            doc.setFontSize(8);
+                            doc.setTextColor(148, 163, 184);
+                            doc.text(
+                                `© ${new Date().getFullYear()} mwalimuease.com • Page ${drawData.pageNumber} • ${subjectName}`,
+                                pageWidth / 2,
+                                pageHeight - 10,
+                                { align: 'center' }
+                            );
+                        }
+                    });
+                });
+
+                doc.save(`Subject_Scoresheets_${data.grade_name.replace(/\s+/g, '_')}.pdf`);
+
+            } else {
+                const doc = new jsPDF({
+                    orientation: 'landscape',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                // Branding & Header
+                doc.setFontSize(22);
+                doc.setTextColor(15, 23, 42); 
+                doc.setFont('helvetica', 'bold');
+                doc.text(data.school_name || "SCHOOL SCORESHEET", 14, 18);
+                
+                doc.setFontSize(11);
+                doc.setTextColor(79, 70, 229); 
+                doc.text(`${data.grade_name} ${data.stream_name ? '- ' + data.stream_name : ''}`, 14, 25);
+
+                doc.setFontSize(10);
+                doc.setTextColor(100, 116, 139); 
+                doc.text(`Assessment: ${data.assessment_name}`, 14, 31);
+                
+                doc.setFontSize(9);
+                doc.setTextColor(148, 163, 184); 
+                doc.setFont('helvetica', 'normal');
+                doc.text(`Official Academic Scoresheet • Sorted by ${sortOrder.charAt(0).toUpperCase() + sortOrder.slice(1)}`, 283, 31, { align: 'right' });
+
+                // Table Setup
+                const tableHeaders = [['#', 'ADM', 'Student Name', 'Gender', ...data.subjects, 'Total', 'Avg', 'Grd']];
+                const tableRows = data.students.map((s, index) => [
+                    index + 1,
+                    s.adm,
+                    s.name,
+                    s.gender,
+                    ...s.marks,
+                    s.total,
+                    s.avg + '%',
+                    s.grade
+                ]);
+
+                doc.autoTable({
+                    head: tableHeaders,
+                    body: tableRows,
+                    startY: 38,
+                    theme: 'striped',
+                    headStyles: { 
+                        fillColor: [79, 70, 229], 
+                        textColor: 255, 
+                        fontSize: 7, 
+                        fontStyle: 'bold',
+                        halign: 'center'
+                    },
+                    styles: { 
+                        fontSize: 7, 
+                        cellPadding: 2,
+                        valign: 'middle'
+                    },
+                    columnStyles: {
+                        0: { halign: 'center', cellWidth: 8 }, 
+                        1: { halign: 'left', cellWidth: 15 }, 
+                        2: { halign: 'left', fontStyle: 'bold', cellWidth: 40 }, 
+                        3: { halign: 'center', cellWidth: 15 },
+                    },
+                    didParseCell: function(cellData) {
+                        if (cellData.column.index > 3) {
+                            cellData.cell.styles.halign = 'center';
+                        }
+                        if (cellData.section === 'body' && cellData.column.index >= tableHeaders[0].length - 3) {
+                             cellData.cell.styles.fontStyle = 'bold';
+                        }
+                    },
+                    margin: { top: 35, bottom: 20 },
+                    didDrawPage: function(drawData) {
+                        const pageHeight = doc.internal.pageSize.height;
+                        const pageWidth = doc.internal.pageSize.width;
+                        doc.setFontSize(8);
+                        doc.setTextColor(148, 163, 184);
+                        doc.text(
+                            `© ${new Date().getFullYear()} mwalimuease.com • Excellence in Education Management • Page ${drawData.pageNumber}`,
+                            pageWidth / 2,
+                            pageHeight - 10,
+                            { align: 'center' }
+                        );
                     }
-                    if (cellData.section === 'body' && cellData.column.index >= tableHeaders[0].length - 3) {
-                         cellData.cell.styles.fontStyle = 'bold';
-                    }
-                },
-                margin: { top: 35, bottom: 20 },
-                didDrawPage: function(drawData) {
-                    const pageHeight = doc.internal.pageSize.height;
-                    const pageWidth = doc.internal.pageSize.width;
-                    doc.setFontSize(8);
-                    doc.setTextColor(148, 163, 184);
-                    doc.text(
-                        `© ${new Date().getFullYear()} mwalimuease.com • Excellence in Education Management • Page ${drawData.pageNumber}`,
-                        pageWidth / 2,
-                        pageHeight - 10,
-                        { align: 'center' }
-                    );
-                }
-            });
+                });
 
-            doc.save(`Scoresheet_${data.grade_name.replace(/\s+/g, '_')}_${data.assessment_name.replace(/\s+/g, '_')}.pdf`);
+                doc.save(`Scoresheet_${data.grade_name.replace(/\s+/g, '_')}_${data.assessment_name.replace(/\s+/g, '_')}.pdf`);
+            }
 
         } catch (error) {
             console.error('Download failed:', error);

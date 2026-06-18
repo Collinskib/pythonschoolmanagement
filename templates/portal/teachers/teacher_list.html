@@ -42,226 +42,158 @@
         border-color: #d1fae5;
     }
 
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+        animation: fadeInUp 0.5s ease-out forwards;
+    }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex flex-col lg:flex-row min-h-screen bg-[#f8fafc]">
-    <!-- Sidebar -->
-    {% include "portal/partials/sidebar.html" with active='teachers' %}
-
-    <!-- Main Content -->
-    <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar relative">
-        <div id="teacher-root" class="max-w-7xl mx-auto">
-            <div class="flex flex-col items-center justify-center py-20">
-                <div class="w-16 h-16 bg-indigo-100 rounded-2xl flex items-center justify-center text-indigo-600 mb-4 animate-pulse">
-                    <svg class="w-8 h-8 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+<div class="min-h-screen bg-[#f8fafc]">
+    <!-- Main Content (Full Width, No Sidebar) -->
+    <main class="w-full p-4 md:p-8 lg:p-12 custom-scrollbar relative">
+        <div class="max-w-[1400px] mx-auto animate-fade-up">
+            
+            <!-- Header Section -->
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6 mb-10">
+                <div>
+                    <div class="flex items-center gap-4 mb-2">
+                        <div class="w-14 h-14 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200">
+                            <span class="text-2xl text-white">👩‍🏫</span>
+                        </div>
+                        <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Staff Registry</h1>
+                    </div>
+                    <p class="text-slate-500 font-medium ml-1">Managing {{ teachers|length }} staff members</p>
                 </div>
-                <p class="text-slate-400 font-black text-xs uppercase tracking-widest">Loading Registry...</p>
+                <div class="flex w-full md:w-auto gap-3">
+                    <a href="{% url 'portal:add_teacher' %}" class="flex-1 md:flex-none flex items-center justify-center gap-2 px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-indigo-100 transition-all active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4"></path></svg>
+                        Add New Teacher
+                    </a>
+                </div>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="teacher-card p-6 mb-8">
+                <div class="relative w-full">
+                    <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    <input 
+                        type="text" 
+                        id="teacherSearch"
+                        placeholder="Search by name or identifier..."
+                        class="w-full pl-12 pr-6 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold text-slate-900"
+                    />
+                </div>
+            </div>
+
+            <!-- Teachers Grid -->
+            <div id="teacherGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {% for t in teachers %}
+                <div class="teacher-card p-6 flex flex-col h-full teacher-item" data-name="{{ t.first_name }} {{ t.last_name }}" data-username="{{ t.user.username }}">
+                    <div class="flex items-center gap-4 mb-6">
+                        {% with initials=t.first_name|slice:":1"|add:t.last_name|slice:":1" %}
+                        <div class="w-14 h-14 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-lg">
+                            {{ initials|upper }}
+                        </div>
+                        {% endwith %}
+                        <div class="flex-1 overflow-hidden">
+                            <h3 class="text-lg font-black text-slate-900 truncate tracking-tight">{{ t.first_name }} {{ t.last_name }}</h3>
+                            <p class="text-[10px] font-mono font-bold text-slate-400 tracking-tight truncate">{{ t.user.username }}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between mb-8 pb-4 border-b border-slate-50">
+                        <span class="status-badge status-active">{{ t.user.get_role_display }}</span>
+                        <div class="flex gap-2">
+                            <a href="{% url 'portal:edit_teacher' t.id %}" 
+                               title="Edit Staff Member"
+                               class="group relative p-2.5 bg-slate-50 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 rounded-xl transition-all border border-slate-100">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-slate-900 text-white text-[10px] font-black uppercase rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                                    Edit Teacher
+                                </span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="mt-auto">
+                        <form action="{% url 'portal:delete_teacher' t.id %}" method="POST" onsubmit="return confirm('Are you sure you want to PERMANENTLY delete this teacher and their associated user account? This cannot be undone.');">
+                            {% csrf_token %}
+                            <button 
+                                type="submit"
+                                class="w-full py-3 bg-white border-2 border-slate-100 hover:border-rose-500 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all text-center block"
+                            >
+                                Remove Staff
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-span-full py-20 text-center bg-white rounded-[2.5rem] border border-dashed border-slate-200">
+                    <div class="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <span class="text-4xl opacity-20">👨‍🏫</span>
+                    </div>
+                    <h3 class="text-xl font-black text-slate-900 mb-2">No teachers found</h3>
+                    <p class="text-slate-500 max-w-xs mx-auto">Try adjusting your search or add a new teacher to your registry.</p>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div id="noResults" class="hidden col-span-full py-20 text-center bg-white rounded-[2.5rem] border border-dashed border-slate-200">
+                <div class="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <span class="text-4xl opacity-20">🔍</span>
+                </div>
+                <h3 class="text-xl font-black text-slate-900 mb-2">No results matching your search</h3>
+                <p class="text-slate-500 max-w-xs mx-auto">Try a different keyword or check the spelling.</p>
+            </div>
+
+            <!-- Return Home link -->
+            <div class="mt-12 text-center">
+                <a href="{% url 'portal:dashboard' %}" class="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] hover:text-indigo-600 transition-colors">
+                    ← Return to Dashboard
+                </a>
             </div>
         </div>
     </main>
 </div>
 
-<!-- Teachers Data -->
-<script id="teachers-data" type="application/json">
-    [
-        {% for t in teachers %}
-        {
-            "id": "{{ t.id|escapejs }}",
-            "firstName": "{{ t.first_name|escapejs }}",
-            "lastName": "{{ t.last_name|escapejs }}",
-            "username": "{{ t.user.username|escapejs }}",
-            "role": "{{ t.user.get_role_display|escapejs }}",
-            "initials": "{{ t.first_name|slice:':1'|escapejs }}{{ t.last_name|slice:':1'|escapejs }}",
-            "editUrl": "{% url 'portal:edit_teacher' t.id %}",
-            "deleteUrl": "{% url 'portal:delete_teacher' t.id %}"
-        }{% if not forloop.last %},{% endif %}
-        {% endfor %}
-    ]
-</script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const searchInput = document.getElementById('teacherSearch');
+        const teacherItems = document.querySelectorAll('.teacher-item');
+        const noResults = document.getElementById('noResults');
+        const teacherGrid = document.getElementById('teacherGrid');
 
-<!-- React & Babel CDNs -->
-<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+        if (searchInput) {
+            searchInput.addEventListener('input', function() {
+                const query = this.value.toLowerCase().trim();
+                let visibleCount = 0;
 
-<script type="text/babel">
-    const { useState, useEffect, useMemo } = React;
-
-    const gradients = [
-        "from-indigo-500 to-purple-600",
-        "from-emerald-500 to-teal-600",
-        "from-amber-500 to-orange-600",
-        "from-rose-500 to-pink-600",
-        "from-sky-500 to-blue-600",
-        "from-violet-500 to-fuchsia-600"
-    ];
-
-    const TeacherList = () => {
-        const [teachers, setTeachers] = useState([]);
-        const [search, setSearch] = useState("");
-        const [sortBy, setSortBy] = useState("name"); // "name" or "id" or "username"
-        const [isLoaded, setIsLoaded] = useState(false);
-
-        useEffect(() => {
-            try {
-                const data = JSON.parse(document.getElementById('teachers-data').textContent);
-                // Assign gradients in JS
-                const teachersWithGradients = data.map((t, index) => ({
-                    ...t,
-                    gradient: gradients[index % gradients.length]
-                }));
-                setTeachers(teachersWithGradients);
-                setIsLoaded(true);
-            } catch (err) {
-                console.error("Error parsing teachers data:", err);
-            }
-        }, []);
-
-        const filteredTeachers = useMemo(() => {
-            let result = teachers.filter(t => 
-                `${t.firstName} ${t.lastName}`.toLowerCase().includes(search.toLowerCase()) ||
-                t.username.toLowerCase().includes(search.toLowerCase())
-            );
-
-            if (sortBy === "name") {
-                result.sort((a, b) => {
-                    const nameA = `${a.firstName} ${a.lastName}`.toLowerCase();
-                    const nameB = `${b.firstName} ${b.lastName}`.toLowerCase();
-                    return nameA.localeCompare(nameB);
+                teacherItems.forEach(item => {
+                    const name = item.getAttribute('data-name').toLowerCase();
+                    const username = item.getAttribute('data-username').toLowerCase();
+                    
+                    if (name.includes(query) || username.includes(query)) {
+                        item.style.display = '';
+                        visibleCount++;
+                    } else {
+                        item.style.display = 'none';
+                    }
                 });
-            } else if (sortBy === "username") {
-                result.sort((a, b) => a.username.localeCompare(b.username));
-            }
 
-            return result;
-        }, [search, teachers, sortBy]);
-
-        if (!isLoaded) return null;
-
-        return (
-            <div className="animate-fade-up">
-                {/* Header Section */}
-                <div className="flex flex-col md:flex-row justify-between items-center gap-6 mb-10">
-                    <div>
-                        <div className="flex items-center gap-4 mb-2">
-                            <div className="w-14 h-14 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200">
-                                <span className="text-2xl text-white">👩‍🏫</span>
-                            </div>
-                            <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Staff Registry</h1>
-                        </div>
-                        <p className="text-slate-500 font-medium ml-1">Managing {teachers.length} staff members</p>
-                    </div>
-                    <div className="flex w-full md:w-auto gap-3">
-                        <a href="{% url 'portal:add_teacher' %}" className="flex-1 md:flex-none flex items-center justify-center gap-2 px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-indigo-100 transition-all active:scale-95">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M12 4v16m8-8H4"></path></svg>
-                            Add New Teacher
-                        </a>
-                    </div>
-                </div>
-
-                {/* Search & Stats */}
-                <div className="teacher-card p-6 mb-8 flex flex-col md:flex-row items-center gap-6">
-                    <div className="relative w-full md:flex-1">
-                        <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                        <input 
-                            type="text" 
-                            placeholder="Search by name or identifier..."
-                            className="w-full pl-12 pr-6 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold text-slate-900"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                        />
-                    </div>
-                    <div className="flex items-center gap-4 w-full md:w-auto">
-                        <div className="flex-1 md:w-48 relative">
-                            <select 
-                                className="w-full pl-4 pr-10 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-black text-[10px] uppercase tracking-widest appearance-none cursor-pointer"
-                                value={sortBy}
-                                onChange={(e) => setSortBy(e.target.value)}
-                            >
-                                <option value="name">Sort by: Name</option>
-                                <option value="username">Sort by: Username</option>
-                            </select>
-                            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                                <svg className="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
-                        </div>
-                        <div className="flex gap-4">
-                            <div className="md:w-24 bg-indigo-50 p-4 rounded-2xl text-center border border-indigo-100 hidden sm:block">
-                                <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-1">Total</p>
-                                <p className="text-2xl font-black text-indigo-700 leading-none">{teachers.length}</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Teachers Grid */}
-                <div 
-                    id="cards-container"
-                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 custom-scrollbar"
-                >
-                    {filteredTeachers.length > 0 ? filteredTeachers.map(t => (
-                        <div key={t.id} className="teacher-card p-6 flex flex-col h-full animate-slide-in">
-                            <div className="flex items-center gap-4 mb-6">
-                                <div className={`w-14 h-14 bg-gradient-to-br ${t.gradient} rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-lg`}>
-                                    {t.initials}
-                                </div>
-                                <div className="flex-1 overflow-hidden">
-                                    <h3 className="text-lg font-black text-slate-900 truncate tracking-tight">{t.firstName} {t.lastName}</h3>
-                                    <p className="text-[10px] font-mono font-bold text-slate-400 tracking-tight truncate">{t.username}</p>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-50">
-                                <span className="status-badge status-active">{t.role}</span>
-                                <div className="flex gap-2">
-                                    <a href={t.editUrl} 
-                                       title="Edit Staff Member"
-                                       className="group relative p-2.5 bg-slate-50 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 rounded-xl transition-all border border-slate-100">
-                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                                        <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-slate-900 text-white text-[10px] font-black uppercase rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                                            Edit Teacher
-                                        </span>
-                                    </a>
-                                </div>
-                            </div>
-
-                            <div className="mt-auto">
-                                <form action={t.deleteUrl} method="POST" onSubmit={(e) => { if(!window.confirm('Are you sure you want to PERMANENTLY delete this teacher and their associated user account? This cannot be undone.')) e.preventDefault(); }}>
-                                    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}" />
-                                    <button 
-                                        type="submit"
-                                        className="w-full py-3 bg-white border-2 border-slate-100 hover:border-rose-500 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all text-center block"
-                                    >
-                                        Remove Staff
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    )) : (
-                        <div className="col-span-full py-20 text-center bg-white rounded-[2.5rem] border border-dashed border-slate-200">
-                            <div className="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                                <span className="text-4xl opacity-20">👨‍🏫</span>
-                            </div>
-                            <h3 className="text-xl font-black text-slate-900 mb-2">No teachers found</h3>
-                            <p className="text-slate-500 max-w-xs mx-auto">Try adjusting your search or add a new teacher to your registry.</p>
-                        </div>
-                    )}
-                </div>
-            </div>
-        );
-    };
-
-    try {
-        const rootElement = document.getElementById('teacher-root');
-        if (rootElement) {
-            const root = ReactDOM.createRoot(rootElement);
-            root.render(<TeacherList />);
-            console.log("Teacher Registry initialized successfully");
+                if (visibleCount === 0 && query !== '') {
+                    noResults.classList.remove('hidden');
+                    teacherGrid.classList.add('hidden');
+                } else {
+                    noResults.classList.add('hidden');
+                    teacherGrid.classList.remove('hidden');
+                }
+            });
         }
-    } catch (err) {
-        console.error("Failed to render Teacher Registry:", err);
-    }
+    });
 </script>
 {% endblock %}

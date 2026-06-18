@@ -9,34 +9,14 @@ from django.contrib import admin
 from django.urls import path, include, re_path
 
 # --- SITEMAP FRAMEWORK IMPORTS ---
-from django.contrib.sitemaps import Sitemap
 from django.contrib.sitemaps.views import sitemap
-
-# Self-contained Static Sitemap that uses direct hardcoded paths to avoid NoReverseMatch errors
-class ProductionStaticSitemap(Sitemap):
-    priority = 0.8
-    changefreq = 'weekly'
-
-    def items(self):
-        # Explicit path routing relative to your domain root
-        return [
-            '/',                  # Core Landing Page
-            '/about/',            # About Us
-            '/support/',          # Support / Contact Hub
-            '/upgrade/',          # Upgrade / Pricing
-            '/privacy/',          # Privacy Statement
-            '/terms/',            # Terms of Service
-            '/login/',            # User Login
-            '/swap/',             # Swap Hub
-            '/swap/standards/',   # Swap Standards
-        ]
-
-    def location(self, item):
-        # Simply return the string paths defined above directly to the XML schema
-        return item
+from portal.views import BlogSitemap, PortalSitemap, CategorySitemap, SwapSitemap
 
 sitemaps = {
-    'static': ProductionStaticSitemap,
+    'blog': BlogSitemap,
+    'categories': CategorySitemap,
+    'pages': PortalSitemap,
+    'swaps': SwapSitemap,
 }
 
 def google_verify(request):
@@ -90,8 +70,8 @@ def robots_txt(request):
         "Allow: /terms/\n"
         "Allow: /login/\n\n"
         "# Host and Sitemap integration\n"
-        "Host: https://mwalimuease.comn"
-        "Sitemap: https://mwalimuease.com/sitemap.xmln"
+        "Host: https://mwalimuease.com\n"
+        "Sitemap: https://mwalimuease.com/sitemap.xml\n"
     )
     return HttpResponse(content, content_type="text/plain")
 
@@ -102,7 +82,7 @@ urlpatterns = [
     path('robots.txt', robots_txt, name='robots_txt'),
     
     # SEO & Discoverability Maps
-    path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='django.contrib.sitemaps.views.sitemap'),
+    path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='sitemap'),
 
     # Application System Core Paths
     path('admin/', admin.site.urls),
