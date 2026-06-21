@@ -1,4 +1,5 @@
 import os
+import sys
 import subprocess
 import zipfile
 
@@ -6,48 +7,59 @@ def generate_requirements():
     """Runs pip freeze specifically using the project's venv pip."""
     print("📋 Generating requirements.txt via project venv...")
     
-    # Path to your local virtual environment's pip binary on Linux
-    venv_pip_path = os.path.join('.', 'venv', 'bin', 'pip')
+    # Auto-detect if the local venv is named 'venv' or '.venv'
+    venv_folder = 'venv'
+    if not os.path.exists(os.path.join('.', venv_folder)) and os.path.exists(os.path.join('.', '.venv')):
+        venv_folder = '.venv'
+
+    if sys.platform == "win32":
+        venv_pip_path = os.path.join('.', venv_folder, 'Scripts', 'pip.exe')
+    else:
+        venv_pip_path = os.path.join('.', venv_folder, 'bin', 'pip')
     
     if os.path.exists(venv_pip_path):
         try:
-            # Run pip freeze using the virtual environment's pip directly
             result = subprocess.run([venv_pip_path, 'freeze'], capture_output=True, text=True, check=True)
-            
             with open('requirements.txt', 'w') as f:
                 f.write(result.stdout)
-            print("✅ requirements.txt successfully created from venv!")
+            print(f"✅ requirements.txt successfully created from {venv_folder}!")
         except Exception as e:
             print(f"❌ Error running venv pip freeze: {e}")
     else:
         print(f"⚠️ Could not find a venv at {venv_pip_path}.")
-        print("💡 Make sure your local virtual environment folder is named 'venv' and lives in this directory.")
         print("Falling back to standard pip freeze...")
         try:
             result = subprocess.run(['pip', 'freeze'], capture_output=True, text=True, check=True)
             with open('requirements.txt', 'w') as f:
                 f.write(result.stdout)
+            print("✅ requirements.txt created using fallback pip.")
         except Exception as f_edge:
             print(f"Error: {f_edge}")
 
 def create_production_zip():
-    # Freeze the venv dependencies first
     generate_requirements()
     
     zip_filename = "mwalimu_ease.zip"
     
-    # ADDED: '.env' to ignored_patterns so your local secrets don't leak online
-    ignored_patterns = {'venv', '.git', '__pycache__', 'mwalimu_ease.zip', '.env','repomix-output.xml'}
+    # Kept 'screenshot' out of here so your landing page images remain intact.
+    # Excluded 'media' (user uploads) and 'tmp' (temp system files).
+    ignored_patterns = {
+        'venv', '.venv', '.git', '__pycache__', 'mwalimu_ease.zip', 
+        '.env', 'repomix-output.xml', 'media', 'tmp'
+    }
     
     print("\n⚡ Starting compression for Mwalimu Ease...")
     
     with zipfile.ZipFile(zip_filename, 'w', zipfile.ZIP_DEFLATED) as zipf:
         for root, dirs, files in os.walk('.'):
-            dirs[:] = [d for d in dirs if d not in ignored_patterns]
+            # Prune directories matching ignored patterns
+            dirs[:] = [d for d in dirs if d not in ignored_patterns] 
+            
             for file in files:
-                # Also checks here to ensure '.env' file names are explicitly bypassed
+                # Bypass database files or custom exclusions
                 if file.endswith('.sqlite3') or file in ignored_patterns:
                     continue
+                
                 file_path = os.path.join(root, file)
                 archive_name = os.path.relpath(file_path, '.')
                 zipf.write(file_path, archive_name)

@@ -89,6 +89,7 @@ urlpatterns = [
     # 8. Reports
     path('reports/', views.reports_home, name='reports_home'),
     path('reports/generate/', views.generate_reports, name='generate_reports'),
+    path('reports/check-requirements/', views.check_report_requirements, name='check_report_requirements'),
     path('reports/preview/pdf/', views.preview_report_pdf, name='preview_report_pdf'),
     path('reports/download/pdf/', views.download_report_pdf, name='download_report_pdf'),
     path('reports/generate/html/', views.generate_reports_html, name='generate_reports_html'),

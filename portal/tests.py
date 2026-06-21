@@ -1,4 +1,5 @@
 # portal/tests.py
+import os
 from django.test import TestCase
 from django.urls import reverse
 from django.contrib.auth import get_user_model
@@ -156,3 +157,191 @@ class PasswordResetTests(TestCase):
 
 
 # Other tests removed because they rely on non-existent models/fields (Grade, marks, etc.)
+
+from .models import Assessment
+
+class ReportCardTests(TestCase):
+    """Tests for report card rendering and photo support."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.school = School.objects.create(name="Report School", code="REP001")
+        cls.admin_user = User.objects.create_user(
+            username="rep_admin", password="adminpass", role=User.Role.ADMIN, school=cls.school
+        )
+        cls.grade = GradeDefinition.objects.create(
+            name="Grade 1", school=cls.school, sequence=1
+        )
+        cls.stream = StreamDefinition.objects.create(
+            name="North", grade=cls.grade, school=cls.school
+        )
+        cls.student = Student.objects.create(
+            first_name="John", last_name="Doe", admission_number="1234",
+            grade=cls.grade, stream=cls.stream, school=cls.school
+        )
+        cls.assessment = Assessment.objects.create(
+            name="End Term 1", school=cls.school, academic_year=2026
+        )
+
+    def setUp(self):
+        self.client.login(username="rep_admin", password="adminpass")
+
+    def test_generate_reports_html_sample(self):
+        # Test previewing the report card layout with sample data
+        response = self.client.get(
+            reverse('portal:generate_reports_html'),
+            {
+                'assessment_id': [self.assessment.id],
+                'grade_id': self.grade.id,
+                'is_sample': 'true'
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'portal/reports/report_card_print.html')
+
+    def test_generate_reports_html_real_student_no_photo(self):
+        # Test rendering report card for real student without a photo
+        response = self.client.get(
+            reverse('portal:generate_reports_html'),
+            {
+                'assessment_id': [self.assessment.id],
+                'student_id': self.student.id
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'portal/reports/report_card_print.html')
+        # Check that the student details are present in the response
+        self.assertContains(response, "John Doe")
+        self.assertContains(response, "1234")
+        # Layout should not have a student photo image element
+        self.assertNotContains(response, "alt=\"Student Photo\"")
+
+    def test_generate_reports_html_real_student_with_photo(self):
+        # Test rendering report card for real student with a photo
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        
+        # Create a dummy image file
+        dummy_image = SimpleUploadedFile(
+            name='test_photo.jpg',
+            content=b'\x47\x49\x46\x38\x39\x61\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff\x21\xf9\x04\x01\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00\x3b',
+            content_type='image/jpeg'
+        )
+        self.student.photo = dummy_image
+        self.student.save()
+
+        try:
+            response = self.client.get(
+                reverse('portal:generate_reports_html'),
+                {
+                    'assessment_id': [self.assessment.id],
+                    'student_id': self.student.id
+                }
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertTemplateUsed(response, 'portal/reports/report_card_print.html')
+            self.assertContains(response, "alt=\"Student Photo\"")
+            self.assertContains(response, self.student.photo.url)
+        finally:
+            # Clean up the created photo file if it exists
+            if self.student.photo and os.path.exists(self.student.photo.path):
+                os.remove(self.student.photo.path)
+
+
+from .models import Subject, SubjectAssignment, SchoolBranding, GradeCategory
+
+class ReportSetupCheckTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.school = School.objects.create(name="Report Check School", code="CHK001")
+        cls.admin_user = User.objects.create_user(
+            username="chk_admin", password="adminpass", role=User.Role.ADMIN, school=cls.school
+        )
+        cls.grade = GradeDefinition.objects.create(
+            name="Grade 7", school=cls.school, sequence=7
+        )
+        cls.stream = StreamDefinition.objects.create(
+            name="East", grade=cls.grade, school=cls.school
+        )
+        
+        cls.category = GradeCategory.objects.create(name="JSS", code="JSS")
+        cls.grade.category = cls.category
+        cls.grade.save()
+
+        cls.subject = Subject.objects.create(
+            name="Mathematics", code="MATH", school=cls.school, system="CBC"
+        )
+        cls.subject.grade_categories.add(cls.category)
+
+        cls.teacher_user = User.objects.create_user(
+            username="teacher_check", password="teacherpass", role=User.Role.TEACHER, school=cls.school
+        )
+        cls.teacher_profile = TeacherProfile.objects.create(
+            user=cls.teacher_user, school=cls.school, first_name="John", last_name="Mwalimu"
+        )
+
+    def test_missing_branding(self):
+        # By default, SchoolBranding doesn't exist for this school yet.
+        self.client.login(username="chk_admin", password="adminpass")
+        response = self.client.get(
+            reverse('portal:check_report_requirements'),
+            {'grade_id': self.grade.id}
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data['has_missing'])
+        self.assertTrue(data['missing_branding']['missing_name'])
+
+    def test_missing_subject_and_class_teachers(self):
+        # Create branding so branding warning is resolved
+        SchoolBranding.objects.create(
+            school=self.school,
+            head_name="Head Teacher Name",
+            head_signature="signatures/heads/test_sig.jpg"
+        )
+        self.client.login(username="chk_admin", password="adminpass")
+        response = self.client.get(
+            reverse('portal:check_report_requirements'),
+            {'grade_id': self.grade.id}
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data['has_missing'])
+        self.assertEqual(len(data['missing_subjects']), 1)
+        self.assertEqual(data['missing_subjects'][0]['subject_name'], "Mathematics")
+        self.assertEqual(len(data['missing_class_teachers']), 1)
+        self.assertEqual(data['missing_class_teachers'][0]['stream_name'], "Grade 7 East")
+
+    def test_all_setup_resolved(self):
+        # Create branding
+        SchoolBranding.objects.create(
+            school=self.school,
+            head_name="Head Teacher Name",
+            head_signature="signatures/heads/test_sig.jpg"
+        )
+        # Assign class teacher
+        self.teacher_profile.is_class_teacher = True
+        self.teacher_profile.assigned_stream = self.stream
+        self.teacher_profile.assigned_grade = self.grade
+        self.teacher_profile.save()
+
+        # Assign subject teacher
+        SubjectAssignment.objects.create(
+            school=self.school,
+            teacher=self.teacher_profile,
+            subject=self.subject,
+            stream=self.stream
+        )
+
+        self.client.login(username="chk_admin", password="adminpass")
+        response = self.client.get(
+            reverse('portal:check_report_requirements'),
+            {'grade_id': self.grade.id}
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertFalse(data['has_missing'])
+        self.assertEqual(len(data['missing_subjects']), 0)
+        self.assertEqual(len(data['missing_class_teachers']), 0)
+
+

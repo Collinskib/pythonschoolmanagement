@@ -201,39 +201,32 @@
                     </div>
                 </div>
 
-                <!-- Resources - Reduced Icon Size -->
-                <div class="relative group/menu" @mouseenter="activeMenu = 'resources'" @mouseleave.delay.100ms="activeMenu = null">
-                    <button class="flex flex-row items-center gap-2 px-5 py-2.5 rounded-[1.2rem] text-[13px] font-bold uppercase tracking-wide transition-all duration-300 hover:bg-white hover:shadow-md hover:text-indigo-600 text-slate-600" :class="activeMenu === 'resources' ? 'text-indigo-600 bg-white shadow-md ring-1 ring-slate-200/50' : ''">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
-                        <span class="whitespace-nowrap">Resources</span>
+                <!-- Quick Links - Added for easier navigation -->
+                <div class="relative group/menu" @mouseenter="activeMenu = 'quicklinks'" @mouseleave.delay.100ms="activeMenu = null">
+                    <button class="flex flex-row items-center gap-2 px-5 py-2.5 rounded-[1.2rem] text-[13px] font-bold uppercase tracking-wide transition-all duration-300 hover:bg-white hover:shadow-md hover:text-indigo-600 text-slate-600" :class="activeMenu === 'quicklinks' ? 'text-indigo-600 bg-white shadow-md ring-1 ring-slate-200/50' : ''">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14"></path><path d="M12 5l7 7-7 7"></path></svg>
+                        <span class="whitespace-nowrap">Quick Links</span>
                     </button>
-                    <div x-show="activeMenu === 'resources'" x-cloak x-transition class="absolute top-full left-1/2 -translate-x-1/2 w-[700px] z-[110] pt-5">
-                        <div class="bg-white rounded-[3rem] shadow-xl border border-slate-100 overflow-hidden">
-                            <div class="flex flex-row h-[380px]">
-                                <div class="w-52 bg-slate-50/70 border-r border-slate-100 p-8 flex flex-col gap-2">
-                                    <div @mouseenter="resTab = 'finance'" :class="resTab === 'finance' ? 'bg-indigo-600 text-white' : 'text-slate-500'" class="px-6 py-4 rounded-2xl cursor-pointer font-bold text-[11px] uppercase">Finance</div>
-                                    <div @mouseenter="resTab = 'library'" :class="resTab === 'library' ? 'bg-indigo-600 text-white' : 'text-slate-500'" class="px-6 py-4 rounded-2xl cursor-pointer font-bold text-[11px] uppercase">Library</div>
-                                </div>
-                                <div class="flex-1 p-10 bg-white">
-                                    <div x-show="resTab === 'finance'" x-transition>
-                                        <div class="grid grid-cols-1 gap-3">
-                                            <a href="{% url 'portal:finance_dashboard' %}" class="p-4 bg-slate-50 rounded-2xl font-bold text-[10px] uppercase whitespace-nowrap">Dashboard</a>
-                                            <a href="{% url 'portal:assign_fees_bulk' %}" class="p-4 bg-slate-50 rounded-2xl font-bold text-[10px] uppercase whitespace-nowrap">Billing Hub</a>
-                                        </div>
-                                    </div>
-                                    <div x-show="resTab === 'library'" x-transition>
-                                        <div class="grid grid-cols-1 gap-3">
-                                            <a href="{% url 'portal:library_dashboard' %}" class="p-4 bg-slate-50 rounded-2xl font-bold text-[10px] uppercase whitespace-nowrap">Overview</a>
-                                            <a href="{% url 'portal:book_list' %}" class="p-4 bg-slate-50 rounded-2xl font-bold text-[10px] uppercase whitespace-nowrap">Catalog</a>
-                                        </div>
-                                    </div>
-                                </div>
+                    <div x-show="activeMenu === 'quicklinks'" x-cloak x-transition class="absolute top-full left-1/2 -translate-x-1/2 w-[680px] z-[110] pt-5">
+                        <div class="bg-white rounded-[3rem] shadow-xl border border-slate-100 overflow-hidden p-8">
+                            <div class="grid grid-cols-2 gap-4">
+                                <a href="{% url 'portal:dashboard' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">Dashboard</a>
+                                <a href="{% url 'portal:admin_profile' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">Profile</a>
+                                <a href="{% url 'portal:structure' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">School Structure</a>
+                                <a href="{% url 'portal:student_list' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">Students</a>
+                                <a href="{% url 'portal:marks_entry' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">Marks Entry</a>
+                                <a href="{% url 'portal:reports_home' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">Reports</a>
+                                <a href="{% url 'portal:broadsheet' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">Marksheet</a>
+                                <a href="{% url 'portal:view_rankings' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">Rankings</a>
+                                <a href="{% url 'portal:library_dashboard' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">Library</a>
+                                <a href="{% url 'portal:finance_dashboard' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">Finance</a>
+                                <a href="{% url 'portal:upgrade' %}" class="p-4 rounded-3xl border border-slate-100 hover:bg-slate-50 font-bold text-[11px] uppercase">Upgrade</a>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Settings - Reduced Icon Size -->
+                <!-- Resources - Reduced Icon Size -->
                 <div class="relative group/menu" @mouseenter="activeMenu = 'admin'" @mouseleave.delay.100ms="activeMenu = null">
                     <button class="flex flex-row items-center gap-2 px-5 py-2.5 rounded-[1.2rem] text-[10px] font-bold uppercase tracking-wider transition-all duration-300 hover:bg-white hover:shadow-md hover:text-indigo-600 text-slate-600" :class="activeMenu === 'admin' ? 'text-indigo-600 bg-white shadow-md ring-1 ring-slate-200/50' : ''">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>

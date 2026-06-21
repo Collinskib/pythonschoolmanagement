@@ -169,9 +169,10 @@
                             </div>
                         </div>
                         <div class="flex flex-col lg:flex-row items-center gap-12">
-                            <div class="w-full lg:w-96 h-32 bg-white rounded-3xl border-2 border-dashed border-violet-200 flex items-center justify-center p-6 shadow-inner transition-all overflow-hidden">
+                            <div class="w-full lg:w-96 h-32 rounded-3xl border-2 border-dashed flex items-center justify-center p-6 shadow-inner transition-all overflow-hidden"
+                             :class="sigPreview ? 'bg-slate-100 border-violet-300' : 'bg-white border-violet-200'">
                                 <img :src="sigPreview" id="sig-display" x-show="sigPreview" class="max-w-full max-h-full object-contain filter contrast-125">
-                                <svg x-show="!sigPreview" class="w-12 h-12 text-violet-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                <svg id="sig-placeholder" x-show="!sigPreview" class="w-12 h-12 text-violet-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                             </div>
                             <div class="flex-1 space-y-4">
                                 <input type="hidden" name="signature_base64" id="signature_base64">
@@ -264,12 +265,28 @@
         const trimmedCanvas = trimCanvas(canvas);
         const dataUrl = trimmedCanvas.toDataURL();
         
-        document.getElementById('signature_base64').value = dataUrl;
+        const signatureInput = document.getElementById('signature_base64');
+        if (signatureInput) {
+            signatureInput.value = dataUrl;
+        }
         
-        // Update Alpine state
-        const alpineData = document.querySelector('[x-data]').__x.$data;
-        alpineData.sigPreview = dataUrl;
-        alpineData.clearSig = false;
+        // Update Alpine state if available
+        const root = document.querySelector('[x-data]');
+        if (root && root.__x && root.__x.$data) {
+            root.__x.$data.sigPreview = dataUrl;
+            root.__x.$data.clearSig = false;
+        }
+        
+        // Fallback preview update for direct DOM if Alpine data isn't available yet
+        const sigDisplay = document.getElementById('sig-display');
+        const sigPlaceholder = document.getElementById('sig-placeholder');
+        if (sigDisplay) {
+            sigDisplay.src = dataUrl;
+            sigDisplay.classList.remove('hidden');
+        }
+        if (sigPlaceholder) {
+            sigPlaceholder.classList.add('hidden');
+        }
         
         closeSignatureModal();
     }
@@ -304,6 +321,8 @@
         trimmed.width = trimWidth;
         trimmed.height = trimHeight;
         const copy = trimmed.getContext('2d');
+        copy.fillStyle = '#ffffff';
+        copy.fillRect(0, 0, trimWidth, trimHeight);
         copy.putImageData(ctx.getImageData(bound.left, bound.top, trimWidth, trimHeight), 0, 0);
         return trimmed;
     }
