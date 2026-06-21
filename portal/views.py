@@ -51,9 +51,6 @@ from reportlab.lib.pagesizes import letter, landscape
 from reportlab.pdfgen import canvas
 from reportlab.lib.units import inch
 from reportlab.lib import colors
-from reportlab.graphics.shapes import Drawing
-from reportlab.graphics.charts.barcharts import VerticalBarChart
-from reportlab.graphics import renderPDF
 
 def add_pdf_watermark_and_footer(c, school):
     """
@@ -1077,6 +1074,18 @@ def subject_teachers_setup(request):
         subject = get_object_or_404(Subject, id=subject_id, school=school)
         stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
         
+        # Check if this subject is already assigned to another teacher in this stream
+        existing = SubjectAssignment.objects.filter(
+            subject=subject,
+            stream=stream,
+            school=school
+        ).exclude(teacher=teacher).first()
+        
+        if existing:
+            messages.error(request, f"{subject.name} is already assigned to {existing.teacher.first_name} in {stream.grade.name} {stream.name}. Each learning area can only have one teacher per stream.")
+            return redirect('portal:subject_teachers_setup')
+        
+        # Create or update the assignment for this teacher
         SubjectAssignment.objects.update_or_create(
             subject=subject,
             stream=stream,
@@ -3892,7 +3901,8 @@ def view_rankings(request):
     summary = {
         'subject_stats': {},
         'stream_stats': {},
-        'grade_counts': {}
+        'grade_counts': {},
+        'comparison_data': []
     }
     valid_assessment_ids = []
     
@@ -3998,6 +4008,24 @@ def view_rankings(request):
                     subject_averages.append(normalized_subject_score)
                 else:
                     subject_results[subject.id] = None
+
+                # Prepare a display string combining score and grade (e.g. "90 EE")
+                # Keep numeric in `subject_results` for calculations; add `subject_display` for UI/pdf.
+                if 'subject_display' not in locals():
+                    subject_display = {}
+                if subject_results.get(subject.id) is not None:
+                    score_val = subject_results[subject.id]
+                    if grading_system == 'CBC':
+                        grade_code = get_cbc_grade(score_val)[0]
+                    else:
+                        grade_code = get_844_grade(score_val)
+                    try:
+                        score_str = f"{int(round(float(score_val))):02d}"
+                    except Exception:
+                        score_str = str(score_val)
+                    subject_display[subject.id] = f"{score_str} {grade_code}"
+                else:
+                    subject_display[subject.id] = None
             
             avg = sum(subject_averages) / len(subject_averages) if subject_averages else 0
             prev_avg = previous_avg_lookup.get(student.id, 0)
@@ -4011,6 +4039,7 @@ def view_rankings(request):
             all_rankings.append({
                 'student': student,
                 'subject_results': subject_results,
+                'subject_display': subject_display,
                 'total_avg': round(avg, 2),
                 'prev_avg': prev_avg if prev_avg > 0 else None,
                 'deviation': round(float(avg) - float(prev_avg), 2) if prev_avg > 0 else None,
@@ -4116,8 +4145,49 @@ def view_rankings(request):
                             'count': len(s_results)
                         }
 
+            # 4. Comparison chart data: compare current computed average to the previous assessment
+            summary['comparison_data'] = []
+            if rankings:
+                current_avg = round(sum(r['total_avg'] for r in rankings) / len(rankings), 2)
+                previous_values = [r['prev_avg'] for r in rankings if r.get('prev_avg') is not None]
+                if previous_values:
+                    previous_avg = round(sum(previous_values) / len(previous_values), 2)
+                    summary['comparison_data'].append({
+                        'label': prev_assessment.name if prev_assessment else 'Previous Assessment',
+                        'value': previous_avg
+                    })
+                summary['comparison_data'].append({
+                    'label': 'Current Selection',
+                    'value': current_avg
+                })
+
     branding = SchoolBranding.objects.filter(school=school).first()
     selected_assessment_objects = Assessment.objects.filter(id__in=valid_assessment_ids)
+
+    grade_scale_844 = [
+        {'grade': 'A', 'range': '80 - 100'},
+        {'grade': 'A-', 'range': '75 - 79'},
+        {'grade': 'B+', 'range': '70 - 74'},
+        {'grade': 'B', 'range': '65 - 69'},
+        {'grade': 'B-', 'range': '60 - 64'},
+        {'grade': 'C+', 'range': '55 - 59'},
+        {'grade': 'C', 'range': '50 - 54'},
+        {'grade': 'C-', 'range': '45 - 49'},
+        {'grade': 'D+', 'range': '40 - 44'},
+        {'grade': 'D', 'range': '35 - 39'},
+        {'grade': 'D-', 'range': '30 - 34'},
+        {'grade': 'E', 'range': '0 - 29'}
+    ]
+    grade_scale_cbc = [
+        {'grade': 'EE1', 'range': '90 - 100'},
+        {'grade': 'EE2', 'range': '75 - 89'},
+        {'grade': 'ME1', 'range': '58 - 74'},
+        {'grade': 'ME2', 'range': '41 - 57'},
+        {'grade': 'AE1', 'range': '31 - 40'},
+        {'grade': 'AE2', 'range': '21 - 30'},
+        {'grade': 'BE1', 'range': '11 - 20'},
+        {'grade': 'BE2', 'range': '0 - 10'}
+    ]
 
     return render(request, 'portal/reports/view_rankings.html', {
         'grades': grades,
@@ -4131,6 +4201,8 @@ def view_rankings(request):
         'selected_assessment_objects': selected_assessment_objects,
         'branding': branding,
         'grading_system': grading_system,
+        'grade_scale_844': grade_scale_844,
+        'grade_scale_cbc': grade_scale_cbc,
         'request_get': request.GET,
         'active': 'rankings'
     })
@@ -4172,11 +4244,86 @@ def generate_reports(request):
         'system': request.GET.get('system', 'CBC'),
         'request_get': request.GET
     })
+
+@login_required
+def check_report_requirements(request):
+    school = request.user.school
+    grade_id = request.GET.get('grade_id')
+    stream_id = request.GET.get('stream_id')
+
+    if not grade_id and not stream_id:
+        return JsonResponse({'has_missing': False})
+
+    streams = StreamDefinition.objects.filter(school=school)
+    selected_grade = None
+
+    if stream_id and stream_id.isdigit():
+        streams = streams.filter(id=int(stream_id))
+        if streams.exists():
+            selected_grade = streams.first().grade
+    elif grade_id and grade_id.isdigit():
+        streams = streams.filter(grade_id=int(grade_id))
+        selected_grade = GradeDefinition.objects.filter(id=int(grade_id), school=school).first()
+    else:
+        return JsonResponse({'has_missing': False})
+
+    if not selected_grade:
+        return JsonResponse({'has_missing': False})
+
+    if selected_grade.category:
+        subjects = Subject.objects.filter(school=school, grade_categories=selected_grade.category).distinct()
+    else:
+        subjects = Subject.objects.filter(school=school).distinct()
+    
+    subjects = subjects.exclude(name__icontains="test")
+
+    missing_subjects = []
+    missing_class_teachers = []
+    missing_branding = {}
+
+    assignments = SubjectAssignment.objects.filter(school=school, stream__in=streams, subject__in=subjects)
+    assigned_map = {(a.stream_id, a.subject_id) for a in assignments}
+
+    for stream in streams:
+        for subject in subjects:
+            if (stream.id, subject.id) not in assigned_map:
+                missing_subjects.append({
+                    'stream_name': f"{stream.grade.name} {stream.name}",
+                    'subject_name': subject.name
+                })
+
+        has_ct = TeacherProfile.objects.filter(school=school, is_class_teacher=True, assigned_stream=stream).exists()
+        if not has_ct:
+            missing_class_teachers.append({
+                'stream_name': f"{stream.grade.name} {stream.name}"
+            })
+
+    branding = SchoolBranding.objects.filter(school=school).first()
+    missing_branding_name = not branding or not branding.head_name
+    missing_branding_sig = not branding or not branding.head_signature
+
+    if missing_branding_name or missing_branding_sig:
+        missing_branding = {
+            'missing_name': missing_branding_name,
+            'missing_signature': missing_branding_sig,
+            'head_designation': branding.get_head_designation_display() if (branding and branding.head_designation) else "Headteacher"
+        }
+
+    has_missing = bool(missing_subjects or missing_class_teachers or missing_branding)
+
+    return JsonResponse({
+        'has_missing': has_missing,
+        'missing_subjects': missing_subjects,
+        'missing_class_teachers': missing_class_teachers,
+        'missing_branding': missing_branding
+    })
+
 @login_required
 def download_reports_xlsx(request):
     school = request.user.school
     selected_aid_strings = request.GET.getlist('assessment_id')
     grade_id = request.GET.get('grade_id')
+    stream_id = request.GET.get('stream_id')
     system = request.GET.get('system', '844')
 
     if not selected_aid_strings:
@@ -4201,13 +4348,21 @@ def download_reports_xlsx(request):
 
     # Base query
     query = Student.objects.filter(school=school)
+    if stream_id:
+        query = query.filter(stream_id=stream_id)
     if grade_id:
         query = query.filter(grade_id=grade_id)
         selected_grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
-        # Filter subjects applicable to this grade category
         subjects = Subject.objects.filter(school=school, grade_categories=selected_grade.category)
+    elif stream_id:
+        selected_stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+        if selected_stream.grade and selected_stream.grade.category:
+            subjects = Subject.objects.filter(school=school, grade_categories=selected_stream.grade.category)
+        else:
+            subjects = Subject.objects.filter(school=school)
     else:
         subjects = Subject.objects.filter(school=school)
+    subjects = subjects.exclude(name__icontains="test")
 
     # Prepare data per stream
     stream_ids = query.values_list('stream_id', flat=True).distinct()
@@ -4313,10 +4468,14 @@ def get_844_comment(grade):
     return comments.get(grade, "")
 
 def get_cbc_grade(score):
-    if score >= 80: return "EE", "Exceeding Expectation"
-    if score >= 60: return "ME", "Meeting Expectation"
-    if score >= 40: return "AE", "Approaching Expectation"
-    return "BE", "Below Expectation"
+    if score >= 90: return "EE1", "Exceeding Expectation"
+    if score >= 75: return "EE2", "Exceeding Expectation"
+    if score >= 58: return "ME1", "Meeting Expectation"
+    if score >= 41: return "ME2", "Meeting Expectation"
+    if score >= 31: return "AE1", "Approaching Expectation"
+    if score >= 21: return "AE2", "Approaching Expectation"
+    if score >= 11: return "BE1", "Below Expectation"
+    return "BE2", "Below Expectation"
 
 @login_required
 def download_report_pdf(request):
@@ -4383,6 +4542,7 @@ def download_report_pdf(request):
 
     # Structure marks for O(1) lookup: marks_lookup[student_id][subject_id][assessment_id] = score
     marks_lookup = {}
+    student_subject_ids = {}
     for m in all_marks:
         sid = m['student_id']
         sub_id = m['subject_id']
@@ -4390,6 +4550,9 @@ def download_report_pdf(request):
         if sid not in marks_lookup: marks_lookup[sid] = {}
         if sub_id not in marks_lookup[sid]: marks_lookup[sid][sub_id] = {}
         marks_lookup[sid][sub_id][aid] = m['score']
+        if sub_id:
+            if sid not in student_subject_ids: student_subject_ids[sid] = set()
+            student_subject_ids[sid].add(sub_id)
 
     # PRE-FETCH: Get ALL subject assignments for the streams of these students
     stream_ids = students.values_list('stream_id', flat=True).distinct()
@@ -4401,6 +4564,22 @@ def download_report_pdf(request):
     for sa in all_assignments:
         if sa.stream_id not in assignments_lookup: assignments_lookup[sa.stream_id] = []
         assignments_lookup[sa.stream_id].append(sa)
+
+    # PRE-FETCH: Get subjects configured for each student's grade category
+    students = list(students)
+    grade_category_ids = {
+        s.grade.category_id for s in students
+        if hasattr(s, 'grade') and s.grade and getattr(s.grade, 'category_id', None)
+    }
+    grade_subjects = Subject.objects.filter(
+        school=school,
+        grade_categories__id__in=grade_category_ids
+    ).distinct().prefetch_related('grade_categories') if grade_category_ids else []
+    subjects_by_category = {}
+    for sub in grade_subjects:
+        for category in sub.grade_categories.all():
+            if category.id in grade_category_ids:
+                subjects_by_category.setdefault(category.id, []).append(sub)
 
     # PRE-FETCH: Get all class teachers for the school to avoid N+1 in student loop
     class_teachers = TeacherProfile.objects.filter(is_class_teacher=True, school=school).select_related('assigned_stream')
@@ -4487,8 +4666,38 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_900)
 
         # Marks Rows
-        # ONLY show subjects assigned to this stream/grade
-        assigned_subjects = assignments_lookup.get(student.stream_id, [])
+        # Build the report subject list from grade subjects, stream assignments, and any subjects with marks.
+        grade_subjects_for_student = []
+        if getattr(student, 'grade', None) and getattr(student.grade, 'category', None):
+            grade_subjects_for_student = subjects_by_category.get(student.grade.category_id, [])
+
+        stream_assignments = {ass.subject_id: ass for ass in assignments_lookup.get(student.stream_id, [])}
+        marked_subject_ids = student_subject_ids.get(student.id, set())
+
+        ordered_subject_ids = []
+        for subject in grade_subjects_for_student:
+            if subject.id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject.id)
+        for subject_id in stream_assignments:
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
+        for subject_id in marked_subject_ids:
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
+
+        assigned_subjects = []
+        for subject_id in ordered_subject_ids:
+            assignment = stream_assignments.get(subject_id)
+            if assignment:
+                assigned_subjects.append(assignment)
+            else:
+                subject = Subject.objects.filter(id=subject_id, school=school).first()
+                if subject:
+                    class ExtraAssignment:
+                        def __init__(self, subject):
+                            self.subject = subject
+                            self.teacher = None
+                    assigned_subjects.append(ExtraAssignment(subject))
         c.setFont("Helvetica", 9)
         total_score_acc = 0
         subject_count = 0
@@ -4565,36 +4774,48 @@ def download_report_pdf(request):
         historical_marks = Mark.objects.filter(student=student, school=school).exclude(score=-1).values('assessment__name', 'assessment__created_at').annotate(avg_score=Avg(models.F('score') * 100 / models.F('max_score'))).order_by('assessment__created_at')
         
         if historical_marks.exists():
-            # Small Header
             c.setFont("Helvetica-Bold", 7)
             c.setFillColor(SLATE_500)
             c.drawString(0.75 * inch, y + 0.1 * inch, "ACADEMIC PERFORMANCE TRENDS (%)")
-            
-            # Prepare data
-            graph_data = [([float(m['avg_score']) for m in historical_marks])]
+
+            graph_values = [max(0, min(100, float(m['avg_score']))) for m in historical_marks]
             graph_labels = [m['assessment__name'][:10] for m in historical_marks]
-            
-            drawing = Drawing(width - 1.5 * inch, 1 * inch)
-            bc = VerticalBarChart()
-            bc.x = 30
-            bc.y = 20
-            bc.height = 0.6 * inch
-            bc.width = width - 2.5 * inch
-            bc.data = graph_data
-            bc.strokeColor = colors.white
-            bc.valueAxis.valueMin = 0
-            bc.valueAxis.valueMax = 100
-            bc.valueAxis.valueStep = 25
-            bc.valueAxis.labels.fontSize = 6
-            bc.categoryAxis.labels.fontSize = 6
-            bc.categoryAxis.labels.angle = 15
-            bc.categoryAxis.labels.boxAnchor = 'ne'
-            bc.categoryAxis.categoryNames = graph_labels
-            bc.bars[0].fillColor = SKY
-            bc.bars[0].strokeWidth = 0
-            
-            drawing.add(bc)
-            renderPDF.draw(drawing, c, 0.75 * inch, y - 0.8 * inch)
+            graph_width = width - 2.5 * inch
+            graph_height = 0.7 * inch
+            graph_x = 0.75 * inch
+            graph_y = y - 0.8 * inch
+            point_radius = 2
+
+            c.setStrokeColor(SLATE_500)
+            c.setLineWidth(0.5)
+            c.line(graph_x, graph_y, graph_x, graph_y + graph_height)
+            c.line(graph_x, graph_y, graph_x + graph_width, graph_y)
+
+            if len(graph_values) > 1:
+                x_step = graph_width / (len(graph_values) - 1)
+            else:
+                x_step = graph_width
+
+            points = []
+            for idx, value in enumerate(graph_values):
+                px = graph_x + x_step * idx
+                py = graph_y + (graph_height * (value / 100))
+                points.append((px, py))
+
+            c.setStrokeColor(SKY)
+            c.setLineWidth(1.5)
+            for start, end in zip(points, points[1:]):
+                c.line(start[0], start[1], end[0], end[1])
+
+            c.setFillColor(SKY)
+            for px, py in points:
+                c.circle(px, py, point_radius, stroke=0, fill=1)
+
+            c.setFont("Helvetica", 6)
+            for idx, label in enumerate(graph_labels):
+                px = graph_x + x_step * idx
+                c.drawCentredString(px, graph_y - 0.12 * inch, label)
+
             y -= 1.0 * inch
 
         # Dynamic Remarks based on performance
@@ -4747,7 +4968,8 @@ def generate_reports_html(request):
                 admission_number="ABC-123",
                 grade=real_grade or MockObj(name="Sample Grade"),
                 stream=real_stream or MockObj(name="Sample Stream"),
-                stream_id=real_stream.id if real_stream else 0
+                stream_id=real_stream.id if real_stream else 0,
+                photo=None
             )]
     elif student_id:
         target_students = all_students.filter(id=student_id)
@@ -4757,6 +4979,16 @@ def generate_reports_html(request):
         target_students = all_students.filter(grade_id=grade_id)
     else:
         target_students = all_students
+
+    # Ensure we operate on a concrete list of student instances here
+    # so later ORM filters don't embed a sliced QuerySet (which can
+    # generate subqueries with LIMIT that older MariaDB versions reject).
+    try:
+        target_students = list(target_students)
+    except Exception:
+        # If target_students is already a list-like or cannot be iterated,
+        # leave it as-is; subsequent code handles mock lists.
+        pass
 
     # 2. Get weights
     weights = {}
@@ -4776,6 +5008,7 @@ def generate_reports_html(request):
     ).values('student_id', 'subject_id', 'assessment_id', 'score')
     
     marks_lookup = {}
+    student_subject_ids = {}
     for m in all_marks_raw:
         sid = m['student_id']
         sub_id = m['subject_id']
@@ -4783,6 +5016,10 @@ def generate_reports_html(request):
         if sid not in marks_lookup: marks_lookup[sid] = {}
         if sub_id not in marks_lookup[sid]: marks_lookup[sid][sub_id] = {}
         marks_lookup[sid][sub_id][aid] = m['score']
+        if sub_id:
+            if sid not in student_subject_ids:
+                student_subject_ids[sid] = set()
+            student_subject_ids[sid].add(sub_id)
 
     stream_ids = ranking_students.values_list('stream_id', flat=True).distinct()
     all_assignments = SubjectAssignment.objects.filter(
@@ -4794,7 +5031,41 @@ def generate_reports_html(request):
         if sa.stream_id not in assignments_lookup: assignments_lookup[sa.stream_id] = []
         assignments_lookup[sa.stream_id].append(sa)
 
-    # 4. Pre-calculate Subject Rankings for the Grade/School
+    # 3b. Pre-fetch subjects configured for each student's grade category
+    grade_category_ids = {
+        s.grade.category_id for s in target_students
+        if hasattr(s, 'grade') and s.grade and getattr(s.grade, 'category_id', None)
+    }
+    grade_subjects = Subject.objects.filter(
+        school=school,
+        grade_categories__id__in=grade_category_ids
+    ).distinct().prefetch_related('grade_categories') if grade_category_ids else []
+    subjects_by_category = {}
+    for sub in grade_subjects:
+        for category in sub.grade_categories.all():
+            if category.id in grade_category_ids:
+                subjects_by_category.setdefault(category.id, []).append(sub)
+
+    # 4. Previous assessment history for trend bars
+    selected_assessment_ints = [int(aid) for aid in selected_assessment_ids if aid]
+    history_assessments = list(Assessment.objects.filter(
+        school=school
+    ).exclude(id__in=selected_assessment_ints)
+     .order_by('-created_at', '-id')[:5])
+    history_assessments.reverse()
+
+    history_marks_lookup = {}
+    if history_assessments:
+        history_marks = Mark.objects.filter(
+            student__in=target_students,
+            assessment__in=history_assessments
+        ).values('student_id', 'assessment_id', 'score')
+        for hm in history_marks:
+            sid = hm['student_id']
+            aid = hm['assessment_id']
+            history_marks_lookup.setdefault(sid, {}).setdefault(aid, []).append(hm['score'])
+
+    # 5. Pre-calculate Subject Rankings for the Grade/School
     # We need to know the rank of EVERY student in EVERY subject to display on the report.
     # subject_ranks[subject_id][student_id] = rank
     subject_ranks = {}
@@ -4889,18 +5160,55 @@ def generate_reports_html(request):
             'grade_rank': grade_ranks.get(student.id, "-"),
             'stream_rank': stream_final_ranks.get(student.stream_id, {}).get(student.id, "-")
         }
-        
+
+        # Marks Rows
+        # Build the report subject list from grade subjects, stream assignments, and any subjects with marks.
+        grade_subjects_for_student = []
+        if getattr(student, 'grade', None) and getattr(student.grade, 'category', None):
+            grade_subjects_for_student = subjects_by_category.get(student.grade.category_id, [])
+
+        stream_assignments = {ass.subject_id: ass for ass in assignments_lookup.get(student.stream_id, [])}
+        marked_subject_ids = student_subject_ids.get(student.id, set())
+
+        ordered_subject_ids = []
+        for subject in grade_subjects_for_student:
+            if subject.id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject.id)
+        for subject_id in stream_assignments:
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
+        for subject_id in marked_subject_ids:
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
+
         assigned_subjects = []
-        if hasattr(student, 'stream_id') and student.stream_id:
-            assigned_subjects = assignments_lookup.get(student.stream_id, [])
+        for subject_id in ordered_subject_ids:
+            assignment = stream_assignments.get(subject_id)
+            if assignment:
+                assigned_subjects.append(assignment)
+            else:
+                subject = Subject.objects.filter(id=subject_id, school=school).first()
+                if subject:
+                    class ExtraAssignment:
+                        def __init__(self, subject):
+                            self.subject = subject
+                            self.teacher = None
+                    assigned_subjects.append(ExtraAssignment(subject))
         
         if is_sample and not assigned_subjects:
             # Fallback for sample: find any subjects in school or create mock ones
             sample_subjects = list(Subject.objects.filter(school=school)[:8])
             if not sample_subjects:
                 class MockS:
-                    def __init__(self, n): self.name = n
-                sample_subjects = [MockS("Mathematics"), MockS("English"), MockS("Kiswahili"), MockS("Science")]
+                    def __init__(self, id, name):
+                        self.id = id
+                        self.name = name
+                sample_subjects = [
+                    MockS(1, "Mathematics"),
+                    MockS(2, "English"),
+                    MockS(3, "Kiswahili"),
+                    MockS(4, "Science")
+                ]
             
             sample_teacher = TeacherProfile.objects.filter(school=school).first()
             class MockAss:
@@ -4940,7 +5248,13 @@ def generate_reports_html(request):
                 if system == 'CBC':
                     g_code, g_desc = get_cbc_grade(weighted_score)
                     grade_val = g_code
-                    comment_val = swahili_remarks.get(g_code, random.choice(remarks_cbc.get(g_code, [g_desc]))) if "kiswahili" in sub.name.lower() else random.choice(remarks_cbc.get(g_code, [g_desc]))
+                    cbc_key = g_code[:2] if g_code else g_code
+                    comment_choices = remarks_cbc.get(g_code) or remarks_cbc.get(cbc_key, [g_desc])
+                    swahili_comment = swahili_remarks.get(g_code, swahili_remarks.get(cbc_key))
+                    if "kiswahili" in sub.name.lower():
+                        comment_val = swahili_comment if swahili_comment else random.choice(comment_choices)
+                    else:
+                        comment_val = random.choice(comment_choices)
                 else:
                     grade_val = get_844_grade(weighted_score)
                     rem_key = grade_val[0] if grade_val != 'E' else 'E'
@@ -4955,6 +5269,33 @@ def generate_reports_html(request):
             
         avg = report['total_score'] / report['subject_count'] if report['subject_count'] > 0 else 0
         report['avg'] = avg
+
+        report['trend_stats'] = []
+        if history_assessments:
+            for assessment in history_assessments:
+                past_scores = history_marks_lookup.get(student.id, {}).get(assessment.id, [])
+                if past_scores:
+                    valid_scores = [float(s) for s in past_scores if s is not None and s >= 0]
+                    if valid_scores:
+                        report['trend_stats'].append({
+                            'label': assessment.name,
+                            'value': round(sum(valid_scores) / len(valid_scores), 1)
+                        })
+
+        if report['avg'] > 0:
+            report['trend_stats'].append({
+                'label': 'Current',
+                'value': round(float(report['avg']), 1)
+            })
+
+        if is_sample and not report['trend_stats'] and report['avg'] > 0:
+            report['trend_stats'] = [
+                {'label': 'P1', 'value': round(max(0, float(report['avg']) - random.uniform(10.0, 16.0)), 1)},
+                {'label': 'P2', 'value': round(max(0, float(report['avg']) - random.uniform(6.0, 10.0)), 1)},
+                {'label': 'P3', 'value': round(max(0, float(report['avg']) - random.uniform(3.0, 6.0)), 1)},
+                {'label': 'Current', 'value': round(float(report['avg']), 1)}
+            ]
+
         if system == '844':
             m_grade = get_844_grade(avg)
             report['mean_grade'] = m_grade
@@ -4963,9 +5304,10 @@ def generate_reports_html(request):
             report['ht_remarks'] = random.choice(remarks_844.get(rem_key, ["Keep pushing."]))
         else:
             g_code, _ = get_cbc_grade(avg)
+            cbc_key = g_code[:2] if g_code else g_code
             report['mean_grade'] = g_code
-            report['ct_remarks'] = random.choice(remarks_cbc.get(g_code, ["Meeting expectations."]))
-            report['ht_remarks'] = random.choice(remarks_cbc.get(g_code, ["Well done."]))
+            report['ct_remarks'] = random.choice(remarks_cbc.get(g_code) or remarks_cbc.get(cbc_key, ["Meeting expectations."]))
+            report['ht_remarks'] = random.choice(remarks_cbc.get(g_code) or remarks_cbc.get(cbc_key, ["Well done."]))
             
         report['class_teacher'] = class_teacher_map.get(student.stream_id)
         reports_data.append(report)
@@ -5124,16 +5466,33 @@ def broadsheet_view(request):
                 # CBE system (Rubrics: EE, ME, AE, BE) for Kindergarten, Primary, JSS
                 # 8-4-4 system (A, B, C, D, E) for Senior Secondary
                 category_code = grade.category.code if grade.category else ""
-                if category_code in ['KINDERGARTEN', 'LOWER_PRIMARY', 'UPPER_PRIMARY', 'JSS', 'SS_CBC']:
+                cbc_system = category_code in ['KINDERGARTEN', 'LOWER_PRIMARY', 'UPPER_PRIMARY', 'JSS', 'SS_CBC']
+                if cbc_system:
                     grade_val = get_cbc_grade(rounded_avg)[0]
                 else:
                     grade_val = get_844_grade(rounded_avg)
+
+                display_marks = []
+                for mark in row['marks']:
+                    if mark == "-" or mark is None:
+                        display_marks.append("-")
+                        continue
+                    try:
+                        mark_val = Decimal(str(mark))
+                        score_int = int(round(mark_val))
+                        if cbc_system:
+                            subject_grade = get_cbc_grade(score_int)[0]
+                        else:
+                            subject_grade = get_844_grade(score_int)
+                        display_marks.append(f"{score_int} {subject_grade}")
+                    except (InvalidOperation, ValueError, TypeError):
+                        display_marks.append(str(mark))
 
                 json_data['students'].append({
                     'name': f"{row['student'].first_name} {row['student'].last_name}",
                     'adm': row['student'].admission_number,
                     'gender': row['student'].get_gender_display() or row['student'].gender or "N/A",
-                    'marks': [str(m) if isinstance(m, Decimal) else m for m in row['marks']],
+                    'marks': display_marks,
                     'total': float(row['total']),
                     'avg': rounded_avg,
                     'grade': grade_val
@@ -5353,19 +5712,26 @@ def academic_term_settings(request):
         if action == 'create':
             name = request.POST.get('name')
             year = request.POST.get('year', timezone.now().year)
+            try:
+                year = int(year)
+            except (TypeError, ValueError):
+                year = timezone.now().year
             start_date = request.POST.get('start_date')
             end_date = request.POST.get('end_date')
             is_active = request.POST.get('is_active') == 'on'
-
-            AcademicTerm.objects.create(
-                school=school,
-                name=name,
-                year=year,
-                start_date=start_date if start_date else None,
-                end_date=end_date if end_date else None,
-                is_active=is_active
-            )
-            messages.success(request, f"Academic term '{name} {year}' created.")
+            # Prevent duplicate term for same school/year (case-insensitive name)
+            if AcademicTerm.objects.filter(school=school, name__iexact=(name or '').strip(), year=year).exists():
+                messages.error(request, f"Academic term '{(name or '').strip()} {year}' already exists for this school.")
+            else:
+                AcademicTerm.objects.create(
+                    school=school,
+                    name=name.strip() if name else name,
+                    year=year,
+                    start_date=start_date if start_date else None,
+                    end_date=end_date if end_date else None,
+                    is_active=is_active
+                )
+                messages.success(request, f"Academic term '{name} {year}' created.")
             
         elif action == 'set_active':
             term_id = request.POST.get('term_id')

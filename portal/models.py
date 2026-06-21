@@ -245,6 +245,8 @@ class AcademicTerm(SchoolOwnedModel):
 
     def __str__(self):
         return f"{self.name} {self.year}"
+    class Meta:
+        unique_together = (('school', 'name', 'year'),)
 
 class Assessment(SchoolOwnedModel):
     class Type(models.TextChoices):

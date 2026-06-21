@@ -367,7 +367,15 @@
                                 
                                 {% for subject in subjects %}
                                 <td class="px-4 py-4 text-center border-l border-slate-50 font-bold text-xs {% if item.subject_results|dict_get:subject.id < 40 %}text-red-500{% elif item.subject_results|dict_get:subject.id >= 75 %}text-emerald-600{% else %}text-slate-600{% endif %}">
-                                    {{ item.subject_results|dict_get:subject.id|default:"-" }}
+                                    {% with raw=item.subject_results|dict_get:subject.id display=item.subject_display|dict_get:subject.id %}
+                                        {% if display %}
+                                            {{ display }}
+                                        {% elif raw is not None %}
+                                            {{ raw|floatformat:1 }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    {% endwith %}
                                 </td>
                                 {% endfor %}
 
@@ -402,24 +410,39 @@
                 </div>
             </div>
 
-            <!-- Subject Performance Insights (Charts) -->
-            <div class="white-card p-10 border-2 border-slate-200 shadow-xl" id="subjectChartsCard">
-                <h3 class="text-2xl font-black text-slate-900 mb-10 flex items-center gap-3">
-                    <span class="p-2 bg-rose-100 rounded-lg text-xl">📈</span>
-                    Subject Performance Distribution
-                </h3>
-                <div class="grid grid-cols-1 xl:grid-cols-2 gap-12">
-                    {% for subject in subjects %}
-                    <div class="space-y-4">
-                        <div class="flex justify-between items-center px-2">
-                            <h4 class="text-sm font-black text-slate-700 uppercase tracking-widest">{{ subject.name }}</h4>
-                            <span class="text-[10px] font-bold text-slate-400">Score Frequency</span>
-                        </div>
-                        <div class="bg-slate-50 rounded-2xl p-6 border border-slate-100 h-[300px] relative">
-                            <canvas id="chart-{{ subject.id }}"></canvas>
-                        </div>
+            <!-- Comparison and Subject Performance Insights -->
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
+                <div class="white-card p-10 border-2 border-slate-200 shadow-xl xl:col-span-1">
+                    <h3 class="text-2xl font-black text-slate-900 mb-6 flex items-center gap-3">
+                        <span class="p-2 bg-amber-100 rounded-lg text-xl">📉</span>
+                        Assessment Trend Compare
+                    </h3>
+                    <p class="text-sm text-slate-500 mb-6">Shows the current average against the previous assessment if available. If no prior assessment exists, this is the first recorded result.</p>
+                    <div class="h-48 bg-slate-50 rounded-3xl p-6 border border-slate-100 flex items-center justify-center">
+                        <canvas id="comparisonChart"></canvas>
                     </div>
-                    {% endfor %}
+                    {% if not summary.comparison_data %}
+                    <p class="text-[10px] text-slate-400 mt-4">No prior assessment found. This report will present the first available record.</p>
+                    {% endif %}
+                </div>
+                <div class="white-card p-10 border-2 border-slate-200 shadow-xl xl:col-span-2" id="subjectChartsCard">
+                    <h3 class="text-2xl font-black text-slate-900 mb-10 flex items-center gap-3">
+                        <span class="p-2 bg-rose-100 rounded-lg text-xl">📈</span>
+                        Subject Performance Distribution
+                    </h3>
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-12">
+                        {% for subject in subjects %}
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center px-2">
+                                <h4 class="text-sm font-black text-slate-700 uppercase tracking-widest">{{ subject.name }}</h4>
+                                <span class="text-[10px] font-bold text-slate-400">Score Frequency</span>
+                            </div>
+                            <div class="bg-slate-50 rounded-2xl p-6 border border-slate-100 h-[300px] relative">
+                                <canvas id="chart-{{ subject.id }}"></canvas>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
                 </div>
             </div>
 
@@ -516,6 +539,32 @@
 
             <!-- Grade Analysis Grid -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
+                <!-- Grade Scale Reference -->
+                <div class="white-card p-10 border-2 border-slate-200">
+                    <h3 class="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
+                        <span class="p-2 bg-slate-100 rounded-lg text-xl">🧾</span>
+                        Grade Calculation Reference
+                    </h3>
+                    <p class="text-sm text-slate-500 mb-6">Displayed vertical grade thresholds for the selected grading system.</p>
+                    <div class="grid grid-cols-1 gap-3">
+                        {% if grading_system == 'CBC' %}
+                            {% for grade in grade_scale_cbc %}
+                            <div class="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
+                                <span class="font-black text-slate-900">{{ grade.grade }}</span>
+                                <span class="text-sm text-slate-500">{{ grade.range }}%</span>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            {% for grade in grade_scale_844 %}
+                            <div class="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
+                                <span class="font-black text-slate-900">{{ grade.grade }}</span>
+                                <span class="text-sm text-slate-500">{{ grade.range }}%</span>
+                            </div>
+                            {% endfor %}
+                        {% endif %}
+                    </div>
+                </div>
+
                 <!-- Overall Grade Distribution -->
                 <div class="white-card p-10 border-2 border-slate-200">
                     <h3 class="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
@@ -594,6 +643,11 @@
                     "{{ sub_id }}": "{{ score|default:'-' }}"{% if not forloop.last %},{% endif %}
                     {% endfor %}
                 },
+                "subject_display": {
+                    {% for sub_id, score in item.subject_display.items %}
+                    "{{ sub_id }}": {% if score %}"{{ score }}"{% else %}null{% endif %}{% if not forloop.last %},{% endif %}
+                    {% endfor %}
+                },
                 "prev_avg": "{{ item.prev_avg|default:'-' }}",
                 "deviation": "{{ item.deviation|default:'-' }}",
                 "total_avg": "{{ item.total_avg }}%",
@@ -604,6 +658,11 @@
         "subjects": [
             {% for subject in subjects %}
             {"id": "{{ subject.id }}", "name": "{{ subject.name }}"}{% if not forloop.last %},{% endif %}
+            {% endfor %}
+        ],
+        "comparison_data": [
+            {% for item in summary.comparison_data %}
+            {"label": "{{ item.label|escapejs }}", "value": {{ item.value }}}{% if not forloop.last %},{% endif %}
             {% endfor %}
         ],
         "school": {
@@ -669,6 +728,7 @@
     }
 
     // Chart.js Initialization
+    const chartInstances = {};
     {% if rankings %}
     document.addEventListener('DOMContentLoaded', () => {
         const subjectData = {
@@ -702,10 +762,12 @@
             {% endfor %}
         };
 
+        const rankingsData = JSON.parse(document.getElementById('rankings-data').textContent);
+
         Object.keys(subjectData).forEach(subId => {
             const ctx = document.getElementById(`chart-${subId}`);
             if (ctx) {
-                new Chart(ctx, {
+                chartInstances[`chart-${subId}`] = new Chart(ctx, {
                     type: 'bar',
                     data: {
                         labels: subjectData[subId].labels,
@@ -739,6 +801,43 @@
                 });
             }
         });
+
+        // Comparison chart
+        const comparisonCtx = document.getElementById('comparisonChart');
+        if (comparisonCtx && rankingsData.comparison_data && rankingsData.comparison_data.length > 0) {
+            chartInstances['comparisonChart'] = new Chart(comparisonCtx, {
+                type: 'bar',
+                data: {
+                    labels: rankingsData.comparison_data.map(item => item.label),
+                    datasets: [{
+                        label: 'Average %',
+                        data: rankingsData.comparison_data.map(item => item.value),
+                        backgroundColor: ['rgba(59, 130, 246, 0.8)', 'rgba(16, 185, 129, 0.8)'],
+                        borderColor: ['rgba(59, 130, 246, 1)', 'rgba(16, 185, 129, 1)'],
+                        borderWidth: 2,
+                        borderRadius: 8,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            ticks: { font: { weight: 'bold' } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { weight: 'black' } }
+                        }
+                    }
+                }
+            });
+        }
     });
 
     // Themed PDF Generation (High Fidelity)
@@ -764,6 +863,60 @@
 
         const pageWidth = doc.internal.pageSize.width;
         const pageHeight = doc.internal.pageSize.height;
+
+        const getChartImage = (chartKey) => {
+            const chart = chartInstances[chartKey];
+            if (chart && typeof chart.toBase64Image === 'function') {
+                return chart.toBase64Image();
+            }
+            const canvas = document.getElementById(chartKey);
+            if (canvas && typeof canvas.toDataURL === 'function') {
+                return canvas.toDataURL('image/png');
+            }
+            return null;
+        };
+
+        const addChartPage = (charts) => {
+            if (!charts.length) return;
+            doc.addPage();
+            let y = 18;
+            doc.setFontSize(16);
+            doc.setFont('helvetica', 'bold');
+            doc.text('GRAPHS & PERFORMANCE DISTRIBUTIONS', pageWidth / 2, y, { align: 'center' });
+            y += 10;
+
+            const chartWidth = (pageWidth - 40) / 2;
+            const chartHeight = 60;
+            let x = 20;
+            let rowY = y;
+
+            charts.forEach((chartInfo, index) => {
+                const image = getChartImage(chartInfo.key);
+                if (!image) return;
+
+                doc.setFontSize(9);
+                doc.setFont('helvetica', 'bold');
+                doc.text(chartInfo.title, x, rowY);
+                doc.addImage(image, 'PNG', x, rowY + 4, chartWidth, chartHeight);
+
+                if (x + chartWidth + 10 >= pageWidth - 10) {
+                    x = 20;
+                    rowY += chartHeight + 24;
+                } else {
+                    x += chartWidth + 10;
+                }
+
+                if (rowY + chartHeight + 24 > pageHeight - 20 && index < charts.length - 1) {
+                    doc.addPage();
+                    x = 20;
+                    rowY = 18;
+                    doc.setFontSize(16);
+                    doc.setFont('helvetica', 'bold');
+                    doc.text('GRAPHS & PERFORMANCE DISTRIBUTIONS (continued)', pageWidth / 2, rowY, { align: 'center' });
+                    rowY += 10;
+                }
+            });
+        };
 
         // Helper to load image
         const loadImage = (url) => {
@@ -844,7 +997,7 @@
             r.admission_number,
             r.name.toUpperCase(),
             r.gender.substring(0, 1).toUpperCase(),
-            ...data.subjects.map(s => r.subject_results[s.id] || '-'),
+            ...data.subjects.map(s => (r.subject_display && r.subject_display[s.id]) ? r.subject_display[s.id] : (r.subject_results[s.id] || '-')),
             r.prev_avg,
             r.deviation,
             r.total_avg,
@@ -942,6 +1095,15 @@
             tableWidth: 80,
             margin: { left: 20 }
         });
+
+        // Add the charts rendered on the rankings page to the PDF
+        const chartPages = [
+            { key: 'comparisonChart', title: 'Comparison Trend' },
+            {% for subject in subjects %}
+            { key: 'chart-{{ subject.id }}', title: '{{ subject.name|escapejs }} Distribution' }{% if not forloop.last %},{% endif %}
+            {% endfor %}
+        ];
+        addChartPage(chartPages);
 
         const filename = `Merit_List_${data.metadata.grade_name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0,10)}.pdf`;
         doc.save(filename);
