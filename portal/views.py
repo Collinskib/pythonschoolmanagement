@@ -10,11 +10,11 @@ import openpyxl
 from io import BytesIO
 from decimal import Decimal
 from datetime import timedelta
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from openpyxl.utils import get_column_letter
 
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.db.models import Q, Avg, Sum, Count
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib import messages
@@ -41,9 +41,10 @@ except ImportError:
 from .models import (
     School, GradeDefinition, StreamDefinition, Student, 
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
-    SubjectAssignment, GradeCategory, Book, BookCategory, Borrowing,
+    SubjectAssignment, GradeCategory, Pathway, Book, BookCategory, Borrowing,
     FeeCategory, FeeStructure, StudentFee, Transaction,
-    BlogCategory, BlogPost, UpgradeRequest, AcademicTerm, GradeScale
+    BlogCategory, BlogPost, UpgradeRequest, AcademicTerm, GradeScale, Track,
+    SchoolEnabledPathway
 )
 from .forms import PasswordResetRequestForm
 
@@ -83,6 +84,47 @@ def add_pdf_watermark_and_footer(c, school):
         c.setFillAlpha(0.6)
         c.drawCentredString(width/2, 0.4 * inch, "Powered by Mwalimu Ease - The Future of Stress-Free School Management")
         c.restoreState()
+
+
+def parse_assessment_weights(request, assessment_ids, default_weight=100.0):
+    weights = {}
+    valid_ids = []
+    for aid in assessment_ids:
+        if not aid:
+            continue
+        try:
+            raw_val = request.GET.get(f'weight_{aid}', default_weight)
+            if raw_val is None or str(raw_val).strip() == "":
+                raw_val = default_weight
+            weight = float(raw_val)
+            weights[int(aid)] = weight
+            valid_ids.append(int(aid))
+        except (ValueError, TypeError):
+            continue
+    return weights, valid_ids
+
+
+def get_pathway_enabled_subjects(school, pathway):
+    subject_ids = []
+    seen_ids = set()
+
+    if not pathway:
+        return Subject.objects.none()
+
+    for track in pathway.tracks.all():
+        for subject_id in track.available_subjects or []:
+            try:
+                subject_id = int(subject_id)
+            except (TypeError, ValueError):
+                continue
+            if subject_id not in seen_ids:
+                seen_ids.add(subject_id)
+                subject_ids.append(subject_id)
+
+    return Subject.objects.filter(
+        school=school,
+        id__in=subject_ids
+    ).exclude(name__icontains="test").order_by('name')
 
 # ----------------------------------------------------------------------
 # 11. Library Management Views
@@ -319,12 +361,15 @@ def get_filtered_students(request):
     school = request.user.school
     grade_id = request.GET.get('grade_filter') or request.GET.get('grade_id')
     stream_id = request.GET.get('stream_filter') or request.GET.get('stream_id')
+    pathway_id = request.GET.get('pathway_id') or request.GET.get('pathway')
 
     students = Student.objects.filter(school=school)
     if grade_id:
         students = students.filter(grade_id=grade_id)
     if stream_id:
         students = students.filter(stream_id=stream_id)
+    if pathway_id and pathway_id != 'all':
+        students = students.filter(pathway_id=pathway_id)
 
     return render(request, 'portal/library/partials/student_options.html', {'students': students})
 
@@ -481,12 +526,17 @@ def fee_structure(request):
     structures = FeeStructure.objects.filter(school=school).select_related('category', 'grade')
     categories = FeeCategory.objects.filter(school=school)
     grades = GradeDefinition.objects.filter(school=school)
+    active_term = AcademicTerm.objects.filter(school=school, is_active=True).first()
     
     if request.method == 'POST':
+        if not active_term:
+            messages.error(request, "Set an active academic term before creating a fee structure.")
+            return redirect('portal:academic_term_settings')
+
         category_id = request.POST.get('category')
         grade_id = request.POST.get('grade')
         amount = request.POST.get('amount')
-        term = request.POST.get('term')
+        term = str(active_term)
         
         category = get_object_or_404(FeeCategory, id=category_id, school=school)
         grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
@@ -504,7 +554,8 @@ def fee_structure(request):
     return render(request, 'portal/finance/structure.html', {
         'structures': structures,
         'categories': categories,
-        'grades': grades
+        'grades': grades,
+        'active_term': active_term
     })
 
 @login_required
@@ -577,7 +628,7 @@ def stream_finance_view(request):
             return redirect('portal:dashboard')
         
         # If they are a class teacher, enforce that they only see THEIR stream
-        if not selected_stream_id or int(selected_stream_id) != teacher.assigned_stream.id:
+        if selected_stream_id != str(teacher.assigned_stream.id):
             messages.warning(request, "Access restricted to your assigned class.")
             return redirect(f"{reverse('portal:stream_finance_view')}?stream={teacher.assigned_stream.id}")
 
@@ -589,8 +640,8 @@ def stream_finance_view(request):
         
         # Optimized: Use annotate to fetch totals in one query
         students = Student.objects.filter(school=school, stream=selected_stream).order_by('first_name', 'last_name').annotate(
-            total_due_annotated=Sum('studentfee__amount_due'),
-            total_paid_annotated=Sum('studentfee__transactions__amount')
+            total_due_annotated=Sum('fees__amount_due'),
+            total_paid_annotated=Sum('fees__transactions__amount')
         )
         
         for student in students:
@@ -629,8 +680,8 @@ def download_stream_finance_xlsx(request, stream_id):
     
     # Data (Optimized with annotations)
     students = Student.objects.filter(school=school, stream=stream).order_by('first_name', 'last_name').annotate(
-        total_due_annotated=Sum('studentfee__amount_due'),
-        total_paid_annotated=Sum('studentfee__transactions__amount')
+        total_due_annotated=Sum('fees__amount_due'),
+        total_paid_annotated=Sum('fees__transactions__amount')
     )
     for student in students:
         total_due = student.total_due_annotated or 0
@@ -683,9 +734,8 @@ def student_finance_detail(request, student_id):
     # Fees that can still be assigned (those not already assigned)
     assigned_structure_ids = fees.values_list('fee_structure_id', flat=True)
     available_structures = FeeStructure.objects.filter(
-        school=school, 
-        grade=student.grade
-    ).exclude(id__in=assigned_structure_ids).select_related('category')
+        school=school
+    ).exclude(id__in=assigned_structure_ids).select_related('category', 'grade').order_by('grade__name', 'category__name', 'term')
     
     # Determine if the current user has modification rights (Admin or Class Teacher for this student)
     can_modify = request.user.role == User.Role.ADMIN
@@ -929,6 +979,8 @@ def landing_page(request):
 
 def about_page(request):
     return render(request, 'portal/public/about.html')
+def contact_page(request):
+    return render(request, 'portal/public/contact.html')
 
 def pricing_page(request):
     return render(request, 'portal/public/pricing.html')
@@ -1003,12 +1055,13 @@ def support_page(request):
                 attached_content_type = screenshot.content_type
         
         # 2. Construct and send email
-        email_subject = f"[Mwalimu Ease Support] {subject}"
+        display_email = email or "Not provided on account"
+        email_subject = f"[Mwalimu Ease Support] {subject} (from {email or name})"
         email_body = (
             f"Mwalimu Ease Support Inquiry\n"
             f"=============================\n\n"
             f"Name: {name}\n"
-            f"Email: {email}\n"
+            f"Email: {display_email}\n"
             f"User ID: {request.user.id}\n"
             f"School: {request.user.school.name if request.user.school else 'N/A'} ({request.user.school.code if request.user.school else 'N/A'})\n"
             f"Subject: {subject}\n"
@@ -1024,8 +1077,8 @@ def support_page(request):
                 subject=email_subject,
                 body=email_body,
                 from_email=settings.DEFAULT_FROM_EMAIL,
-                to=['support@mwalimuease.com'],
-                reply_to=[email]
+                to=['support@mwalimuease.com', 'wecarecenter790@gmail.com'],
+                reply_to=[email] if email else None
             )
             
             if attached_file:
@@ -1328,60 +1381,72 @@ def download_credentials(request):
     school_name = request.session.get('setup_s') or (request.user.school.name if request.user.school else "Mwalimu Ease")
     school_code = request.session.get('setup_c') or (request.user.school.code if request.user.school else "N/A")
 
-    response = HttpResponse(content_type='application/pdf')
-    response['Content-Disposition'] = f'attachment; filename="{school_code}_credentials.pdf"'
+    width, height = 1200, 1600
+    background = (15, 23, 42)
+    accent = (79, 70, 229)
+    white = (255, 255, 255)
+    light = (226, 232, 240)
+    gold = (251, 191, 36)
 
-    p = canvas.Canvas(response, pagesize=letter)
-    width, height = letter
+    image = Image.new('RGB', (width, height), background)
+    draw = ImageDraw.Draw(image)
 
-    # Header
-    p.setFont("Helvetica-Bold", 24)
-    p.drawCentredString(width / 2, height - 1 * inch, "Mwalimu Ease Management System")
-    
-    p.setFont("Helvetica", 12)
-    p.drawCentredString(width / 2, height - 1.3 * inch, "Official Login Details")
-    
-    p.line(1 * inch, height - 1.5 * inch, width - 1 * inch, height - 1.5 * inch)
+    try:
+        title_font = ImageFont.truetype('arialbd.ttf', 64)
+        subtitle_font = ImageFont.truetype('arial.ttf', 32)
+        body_font = ImageFont.truetype('arial.ttf', 28)
+        small_font = ImageFont.truetype('arial.ttf', 22)
+    except Exception:
+        title_font = ImageFont.load_default()
+        subtitle_font = ImageFont.load_default()
+        body_font = ImageFont.load_default()
+        small_font = ImageFont.load_default()
 
-    # Content Box
-    p.setFont("Helvetica-Bold", 14)
-    p.drawString(1.2 * inch, height - 2.2 * inch, f"School Name: {school_name}")
-    p.drawString(1.2 * inch, height - 2.5 * inch, f"School Code: {school_code}")
-    
-    p.setStrokeColor(colors.lightgrey)
-    p.rect(1 * inch, height - 4 * inch, width - 2 * inch, 1.2 * inch)
-    
-    p.setFont("Helvetica-Bold", 12)
-    p.drawString(1.5 * inch, height - 3.2 * inch, "ADMINISTRATOR LOGIN DETAILS")
-    
-    p.setFont("Helvetica", 11)
-    p.drawString(1.5 * inch, height - 3.5 * inch, f"Username: {username}")
-    p.drawString(1.5 * inch, height - 3.7 * inch, f"Temporary Password: {password}")
+    padding = 80
+    draw.rectangle([(0, 0), (width, height)], fill=background)
+    draw.rectangle([(padding, padding), (width - padding, 420)], fill=accent)
 
-    # Instructions
-    p.setFont("Helvetica-Oblique", 10)
-    p.drawString(1 * inch, height - 4.5 * inch, "IMPORTANT INSTRUCTIONS:")
-    
-    instructions = [
-        "1. Go to the login page of the Mwalimu Ease portal.",
-        f"2. Enter your School Code: {school_code}",
-        "3. Enter the Username and Password written above.",
-        "4. After logging in, we recommend you change your password in settings.",
-        "5. Keep this document safe. It has your access information."
+    draw.text((padding + 20, padding + 20), 'Welcome to Mwalimu Ease', font=title_font, fill=white)
+    draw.text((padding + 20, padding + 110), 'Your school admin account is ready.', font=subtitle_font, fill=light)
+    draw.text((padding + 20, padding + 180), 'Save this image and return anytime to keep your school running smoothly.', font=body_font, fill=light)
+
+    card_top = 460
+    card_left = padding
+    card_right = width - padding
+    card_bottom = 1120
+    draw.rounded_rectangle([(card_left, card_top), (card_right, card_bottom)], radius=40, fill=light)
+
+    draw.text((card_left + 40, card_top + 40), 'School Information', font=subtitle_font, fill=background)
+    draw.text((card_left + 40, card_top + 110), f'School Name: {school_name}', font=body_font, fill=background)
+    draw.text((card_left + 40, card_top + 160), f'School Code: {school_code}', font=body_font, fill=background)
+
+    draw.text((card_left + 40, card_top + 240), 'Administrator Login', font=subtitle_font, fill=background)
+    draw.text((card_left + 40, card_top + 310), f'Username: {username}', font=body_font, fill=background)
+    draw.text((card_left + 40, card_top + 360), f'Temporary Password: {password}', font=body_font, fill=background)
+
+    draw.line((card_left + 40, card_top + 430, card_right - 40, card_top + 430), fill=background, width=3)
+
+    marketing_texts = [
+        'Return to Mwalimu Ease anytime to complete setup, manage teachers,',
+        'upload students, and generate beautiful report cards for your school.',
+        'Your school is now one step closer to being paper-free and fully organised.'
     ]
-    
-    y = height - 4.8 * inch
-    for line in instructions:
-        p.drawString(1.2 * inch, y, line)
-        y -= 0.2 * inch
 
-    # Footer and Watermark logic
-    school_obj = request.user.school
-    if school_obj:
-        add_pdf_watermark_and_footer(p, school_obj)
+    y_text = card_top + 470
+    for line in marketing_texts:
+        draw.text((card_left + 40, y_text), line, font=small_font, fill=(55, 65, 81))
+        y_text += 42
 
-    p.showPage()
-    p.save()
+    footer_top = card_bottom + 40
+    draw.text((padding + 20, footer_top), 'Keep this image safe and share it only with your trusted school administrator.', font=small_font, fill=gold)
+    draw.text((padding + 20, footer_top + 50), 'Mwalimu Ease • Stress-free school management for Kenyan schools', font=small_font, fill=light)
+
+    output = io.BytesIO()
+    image.save(output, format='PNG')
+    output.seek(0)
+
+    response = HttpResponse(output.getvalue(), content_type='image/png')
+    response['Content-Disposition'] = f'attachment; filename="{school_code}_credentials.png"'
     return response
 @login_required
 def school_setup(request):
@@ -1451,6 +1516,7 @@ def school_setup(request):
         school_name = request.POST.get('school_name')
         school_code = request.POST.get('school_code').strip().upper()
         recovery_email = request.POST.get('recovery_email')
+        school_phone = request.POST.get('school_phone', '').strip()
 
         if School.objects.filter(code=school_code).exists():
             messages.error(request, f"The school code '{school_code}' is already taken. Please choose another one.")
@@ -1463,30 +1529,41 @@ def school_setup(request):
                     name=school_name,
                     code=school_code,
                     recovery_email=recovery_email
+                    ,
+                    phone=school_phone
                 )
 
                 # 4. Generate Credentials
-                prefix = "".join([word[0] for word in school_name.split() if word]).upper()
-                if not prefix: prefix = "SCH"
-                generated_username = f"{prefix}{random.randint(1000, 9999)}"
-                # Ensure username uniqueness
-                while User.objects.filter(username=generated_username).exists():
-                    generated_username = f"{prefix}{random.randint(1000, 9999)}"
-                
-                temp_password = generate_temp_password()
-                
-                # Store them temporarily in the school object
-                new_school.temp_admin_username = generated_username
-                new_school.temp_admin_password = temp_password
-                new_school.save()
-
-                # 5. Create the Local Admin User
                 user_email = user.email
                 if not user_email:
                     social_acc = SocialAccount and SocialAccount.objects.filter(user=user).first()
                     if social_acc:
                         user_email = social_acc.extra_data.get('email', '')
 
+                if user_email:
+                    generated_username = user_email.strip().lower()
+                else:
+                    prefix = "".join([word[0] for word in school_name.split() if word]).upper()
+                    if not prefix:
+                        prefix = "SCH"
+                    generated_username = f"{prefix}{random.randint(1000, 9999)}"
+
+                # Ensure username uniqueness
+                base_username = generated_username
+                counter = 1
+                while User.objects.filter(username=generated_username).exists():
+                    generated_username = f"{base_username}{counter}"
+                    counter += 1
+
+                cleaned_school_name = re.sub(r'[^a-z0-9]', '', school_name.lower())
+                temp_password = cleaned_school_name or generate_temp_password()
+
+                # Store them temporarily in the school object
+                new_school.temp_admin_username = generated_username
+                new_school.temp_admin_password = temp_password
+                new_school.save()
+
+                # 5. Create the Local Admin User
                 new_admin = User.objects.create_user(
                     username=generated_username,
                     password=temp_password,
@@ -1634,22 +1711,36 @@ def dashboard_view(request):
 
 @login_required
 def download_student_template(request):
+    template_type = request.GET.get('type')
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.title = "Students Template"
 
-    headers = ["First Name", "Last Name", "Gender", "Admission Number", "Assessment Number"]
-    ws.append(headers)
+    if template_type == 'senior':
+        ws.title = "Senior Students Template"
+        headers = ["First Name", "Last Name", "Gender", "Admission Number", "Assessment Number", "Pathway"]
+        ws.append(headers)
+        # Add 3 examples with different Kenyan CBE pathways (STEM, Social Sciences, Arts and Sports Science)
+        ws.append(["Jane", "Smith", "F", "ADM/101", "A100000001", "STEM"])
+        ws.append(["James", "Karanja", "M", "ADM/102", "A100000002", "Social Sciences"])
+        ws.append(["Mercy", "Achieng", "F", "ADM/103", "A100000003", "Arts and Sports Science"])
 
-    # Add an example
-    ws.append(["John", "Doe", "M", "ADM/001", "123456789"])
+        for i, width in enumerate([15, 15, 10, 20, 20, 25], 1):
+            ws.column_dimensions[get_column_letter(i)].width = width
+
+        filename = "senior_student_upload_template.xlsx"
+    else:
+        ws.title = "Students Template"
+        headers = ["First Name", "Last Name", "Gender", "Admission Number", "Assessment Number"]
+        ws.append(headers)
+        ws.append(["John", "Doe", "M", "ADM/001", "123456789"])
+
+        for i, width in enumerate([15, 15, 10, 20, 20], 1):
+            ws.column_dimensions[get_column_letter(i)].width = width
+
+        filename = "student_upload_template.xlsx"
 
     # Freeze header
     ws.freeze_panes = "A2"
-
-    # Adjust widths
-    for i, width in enumerate([15, 15, 10, 20, 20], 1):
-        ws.column_dimensions[get_column_letter(i)].width = width
 
     buffer = BytesIO()
     wb.save(buffer)
@@ -1659,7 +1750,7 @@ def download_student_template(request):
         buffer.getvalue(),
         content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     )
-    response['Content-Disposition'] = 'attachment; filename="student_upload_template.xlsx"'
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
 
 @login_required
@@ -1674,32 +1765,71 @@ def bulk_upload_students(request):
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
 
+
     if request.method == 'POST':
         if 'confirm_save' in request.POST:
+            from .models import Pathway
+
             first_names = request.POST.getlist('first_name')
             last_names = request.POST.getlist('last_name')
             genders = request.POST.getlist('gender')
             admission_numbers = request.POST.getlist('admission_number')
             assessment_numbers = request.POST.getlist('assessment_number')
             stream_ids = request.POST.getlist('stream_id')
+            grade_ids = request.POST.getlist('grade_id')
+            pathway_ids = request.POST.getlist('pathway_id')
 
             created_count = 0
             failed_rows = []
             for i in range(len(first_names)):
-                if not first_names[i] or not last_names[i] or not admission_numbers[i] or not stream_ids[i]:
+                # If stream_id provided use it; otherwise try grade_id for grades without streams
+                if not first_names[i] or not last_names[i] or not admission_numbers[i]:
                     failed_rows.append(f"Row {i+1}: Missing required fields.")
                     continue
 
                 try:
-                    stream = StreamDefinition.objects.get(id=stream_ids[i], school=school)
+                    pathway = None
+                    if stream_ids and i < len(stream_ids) and stream_ids[i]:
+                        # Stream provided
+                        stream = StreamDefinition.objects.get(id=stream_ids[i], school=school)
+                        target_grade = stream.grade
+                        target_stream = stream
+                    else:
+                        # Expect grade_id to be provided for grade-only registration
+                        if not grade_ids or i >= len(grade_ids) or not grade_ids[i]:
+                            failed_rows.append(f"Row {i+1} ({admission_numbers[i]}): Missing class assignment (stream or grade).")
+                            continue
+                        try:
+                            target_grade = GradeDefinition.objects.get(id=grade_ids[i], school=school)
+                        except GradeDefinition.DoesNotExist:
+                            failed_rows.append(f"Row {i+1} ({admission_numbers[i]}): Selected Grade not found.")
+                            continue
+                        # Ensure grade has no streams (students must go to streams if streams exist)
+                        if target_grade.streams.exists():
+                            failed_rows.append(f"Row {i+1} ({admission_numbers[i]}): Grade {target_grade.name} has defined streams; select a stream instead.")
+                            continue
+                        target_stream = None
+
+                    # Check if pathway is required for this grade
+                    if target_grade.requires_pathway:
+                        if i >= len(pathway_ids) or not pathway_ids[i]:
+                            failed_rows.append(f"Row {i+1} ({admission_numbers[i]}): Pathway is required for {target_grade.name}.")
+                            continue
+                        try:
+                            pathway = Pathway.objects.get(id=pathway_ids[i])
+                        except Pathway.DoesNotExist:
+                            failed_rows.append(f"Row {i+1} ({admission_numbers[i]}): Selected pathway not found.")
+                            continue
+
                     Student.objects.create(
                         first_name=first_names[i],
                         last_name=last_names[i],
                         gender=genders[i] if i < len(genders) else None,
                         admission_number=admission_numbers[i],
                         assessment_number=assessment_numbers[i],
-                        grade=stream.grade,
-                        stream=stream,
+                        grade=target_grade,
+                        stream=target_stream,
+                        pathway=pathway,
                         school=school
                     )
                     created_count += 1
@@ -1720,109 +1850,140 @@ def bulk_upload_students(request):
             return redirect('portal:student_list')            
 
         excel_file = request.FILES.get('file')
+        paste_data = request.POST.get('paste_data', '').strip()
         stream_id = request.POST.get('stream_id')
+        grade_id = request.POST.get('grade_id')
 
-        if not excel_file:
-            messages.error(request, "No file uploaded.")
+        if not paste_data and not excel_file:
+            messages.error(request, "Please upload a file or paste CSV/JSON text.")
             return redirect('portal:bulk_upload')
 
-        if not stream_id:
-            messages.error(request, "Please select a Grade and Stream first.")
+        # Allow either a stream selection OR a grade-only selection (for schools without streams)
+        if not stream_id and not grade_id:
+            messages.error(request, "Please select a Stream or a Grade (if the grade has no streams).")
             return redirect('portal:bulk_upload')
+
+        batch_stream = None
+        batch_grade = None
+        if stream_id:
+            try:
+                batch_stream = StreamDefinition.objects.get(id=stream_id, school=school)
+                batch_grade = batch_stream.grade
+            except StreamDefinition.DoesNotExist:
+                messages.error(request, "Selected Stream not found.")
+                return redirect('portal:bulk_upload')
+        else:
+            try:
+                batch_grade = GradeDefinition.objects.get(id=grade_id, school=school)
+            except GradeDefinition.DoesNotExist:
+                messages.error(request, "Selected Grade not found.")
+                return redirect('portal:bulk_upload')
+            # If grade actually has streams, require selecting a stream instead
+            if batch_grade.streams.exists():
+                messages.error(request, f"Grade {batch_grade.name} has defined streams; please select a specific stream.")
+                return redirect('portal:bulk_upload')
 
         try:
-            stream = StreamDefinition.objects.get(id=stream_id, school=school)
-        except StreamDefinition.DoesNotExist:
-            messages.error(request, "Selected Stream not found.")
-            return redirect('portal:bulk_upload')
-
-        try:
-            # Content-based recognition (Sniffing)
-            # Read first 1024 bytes to identify the file type
-            head = excel_file.read(1024)
-            excel_file.seek(0) # Reset pointer
-            
             raw_data = []
             headers = []
             parsed_type = ""
 
-            # 1. Check for XLSX (starts with PK signature for zip)
-            if head.startswith(b'PK\x03\x04'):
-                parsed_type = "xlsx"
-                wb = openpyxl.load_workbook(excel_file, data_only=True)
-                ws = wb.active
-                for row in ws.iter_rows(values_only=True):
-                    if any(row): raw_data.append(list(row))
-                if raw_data:
-                    headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
-                    raw_data = raw_data[1:]
-
-            # 2. Check for legacy XLS (starts with D0 CF 11 E0)
-            elif head.startswith(b'\xd0\xcf\x11\xe0'):
-                parsed_type = "xls"
-                # xlrd expects bytes for open_workbook(file_contents=...)
-                wb = xlrd.open_workbook(file_contents=excel_file.read())
-                ws = wb.sheet_by_index(0)
-                for r_idx in range(ws.nrows):
-                    row = ws.row_values(r_idx)
-                    if any(row): raw_data.append(row)
-                if raw_data:
-                    headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
-                    raw_data = raw_data[1:]
-
-            # 3. Check for HTML Table (often used as fake XLS)
-            elif b'<table' in head.lower() or b'<html' in head.lower() or b'<!doctype html' in head.lower():
-                parsed_type = "html_xls"
-                excel_file.seek(0)
+            if paste_data:
+                # Try JSON first, then fallback to CSV
                 try:
-                    content = excel_file.read().decode('utf-8')
-                except UnicodeDecodeError:
-                    excel_file.seek(0)
-                    content = excel_file.read().decode('latin-1')
-                
-                # Simple but effective regex parsing for HTML tables
-                rows = re.findall(r'<tr[^>]*>(.*?)</tr>', content, re.DOTALL | re.IGNORECASE)
-                for row in rows:
-                    cells = re.findall(r'<t[dh][^>]*>(.*?)</t[dh]>', row, re.DOTALL | re.IGNORECASE)
-                    clean_cells = [re.sub(r'<[^>]+>', '', cell).replace('&nbsp;', ' ').strip() for cell in cells]
-                    if any(clean_cells):
-                        raw_data.append(clean_cells)
-                
-                if raw_data:
-                    headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
-                    raw_data = raw_data[1:]
-
+                    parsed = json.loads(paste_data)
+                    if not isinstance(parsed, list):
+                        raise ValueError("JSON text must be a list of student records.")
+                    raw_data = parsed
+                    parsed_type = "json"
+                except (json.JSONDecodeError, ValueError):
+                    try:
+                        reader = csv.reader(io.StringIO(paste_data))
+                        for row in reader:
+                            if any(cell.strip() for cell in row):
+                                raw_data.append(row)
+                        if raw_data:
+                            headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
+                            raw_data = raw_data[1:]
+                            parsed_type = "csv"
+                        else:
+                            raise ValueError("No CSV rows found in pasted content.")
+                    except Exception:
+                        messages.error(request, "Could not parse pasted content. Please provide valid CSV or JSON.")
+                        return redirect('portal:bulk_upload')
             else:
-                # 4. Check for JSON (starts with [ or { after optional BOM/whitespace)
-                decoded_head = head.decode('utf-8-sig', errors='ignore').strip()
-                if decoded_head.startswith(('[', '{')):
-                    try:
-                        raw_data = json.load(excel_file)
-                        if isinstance(raw_data, list):
-                            parsed_type = "json"
-                    except json.JSONDecodeError:
-                        excel_file.seek(0) # Reset for CSV attempt
+                # Content-based recognition (Sniffing)
+                head = excel_file.read(1024)
+                excel_file.seek(0) # Reset pointer
 
-                # 4. Fallback to CSV
-                if not parsed_type:
-                    parsed_type = "csv"
-                    # CSV sniffer to handle different delimiters
-                    try:
-                        content = excel_file.read().decode('utf-8-sig')
-                        excel_file.seek(0)
-                        dialect = csv.Sniffer().sniff(content[:2048])
-                        reader = csv.reader(io.StringIO(content), dialect)
-                    except:
-                        # Fallback to standard comma if sniffer fails
-                        excel_file.seek(0)
-                        content = excel_file.read().decode('utf-8-sig')
-                        reader = csv.reader(io.StringIO(content))
-                    
-                    for row in reader:
+                # 1. Check for XLSX (starts with PK signature for zip)
+                if head.startswith(b'PK\x03\x04'):
+                    parsed_type = "xlsx"
+                    wb = openpyxl.load_workbook(excel_file, data_only=True)
+                    ws = wb.active
+                    for row in ws.iter_rows(values_only=True):
+                        if any(row): raw_data.append(list(row))
+                    if raw_data:
+                        headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
+                        raw_data = raw_data[1:]
+
+                # 2. Check for legacy XLS (starts with D0 CF 11 E0)
+                elif head.startswith(b'\xd0\xcf\x11\xe0'):
+                    parsed_type = "xls"
+                    wb = xlrd.open_workbook(file_contents=excel_file.read())
+                    ws = wb.sheet_by_index(0)
+                    for r_idx in range(ws.nrows):
+                        row = ws.row_values(r_idx)
                         if any(row): raw_data.append(row)
                     if raw_data:
                         headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
                         raw_data = raw_data[1:]
+
+                # 3. Check for HTML Table (often used as fake XLS)
+                elif b'<table' in head.lower() or b'<html' in head.lower() or b'<!doctype html' in head.lower():
+                    parsed_type = "html_xls"
+                    excel_file.seek(0)
+                    try:
+                        content = excel_file.read().decode('utf-8')
+                    except UnicodeDecodeError:
+                        excel_file.seek(0)
+                        content = excel_file.read().decode('latin-1')
+                    rows = re.findall(r'<tr[^>]*>(.*?)</tr>', content, re.DOTALL | re.IGNORECASE)
+                    for row in rows:
+                        cells = re.findall(r'<t[dh][^>]*>(.*?)</t[dh]>', row, re.DOTALL | re.IGNORECASE)
+                        clean_cells = [re.sub(r'<[^>]+>', '', cell).replace(' ', ' ').strip() for cell in cells]
+                        if any(clean_cells):
+                            raw_data.append(clean_cells)
+                    if raw_data:
+                        headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
+                        raw_data = raw_data[1:]
+
+                else:
+                    decoded_head = head.decode('utf-8-sig', errors='ignore').strip()
+                    if decoded_head.startswith(('[', '{')):
+                        try:
+                            raw_data = json.load(excel_file)
+                            if isinstance(raw_data, list):
+                                parsed_type = "json"
+                        except json.JSONDecodeError:
+                            excel_file.seek(0)
+
+                    if not parsed_type:
+                        parsed_type = "csv"
+                        try:
+                            content = excel_file.read().decode('utf-8-sig')
+                            excel_file.seek(0)
+                            dialect = csv.Sniffer().sniff(content[:2048])
+                            reader = csv.reader(io.StringIO(content), dialect)
+                        except Exception:
+                            excel_file.seek(0)
+                            content = excel_file.read().decode('utf-8-sig')
+                            reader = csv.reader(io.StringIO(content))
+                        for row in reader:
+                            if any(row): raw_data.append(row)
+                        if raw_data:
+                            headers = [str(h).strip().lower() if h else "" for h in raw_data[0]]
+                            raw_data = raw_data[1:]
 
             if not raw_data:
                 messages.error(request, "The file appears to be empty or invalid.")
@@ -1840,6 +2001,7 @@ def bulk_upload_students(request):
             idx_gender = find_idx(['gender', 'sex', 'gender_'])
             idx_adm = find_idx(['admission no', 'adm no', 'admission number', 'admission', 'adm', 'adm_no'])
             idx_asm = find_idx(['ass no', 'assessment number', 'assessment no', 'assessment', 'asm', 'asm_no'])
+            idx_pathway = find_idx(['pathway', 'path', 'specialization', 'stream_pathway', 'track'])
 
             # Determine next ADM
             existing_adms = Student.objects.filter(school=school).values_list('admission_number', flat=True)
@@ -1873,7 +2035,7 @@ def bulk_upload_students(request):
             has_errors = False
 
             for i, item in enumerate(raw_data, start=2):
-                f_name, l_name, gender, adm_no, asm_no = "", "", "", "", ""
+                f_name, l_name, gender, adm_no, asm_no, pathway_name = "", "", "", "", "", ""
                 
                 if parsed_type == "json":
                     def get_json_val(kws):
@@ -1891,18 +2053,24 @@ def bulk_upload_students(request):
                     gender_val = get_json_val(['gender', 'sex', 'gender_']).upper()
                     adm_no = get_json_val(['admission no', 'adm no', 'admission number', 'admission', 'adm', 'adm_no'])
                     asm_no = get_json_val(['ass no', 'assessment number', 'assessment no', 'assessment', 'asm', 'asm_no'])
+                    pathway_name = get_json_val(['pathway', 'path', 'specialization', 'stream_pathway', 'track'])
                 else:
-                    if idx_f_name != -1: f_name = str(item[idx_f_name]).strip() if item[idx_f_name] else ""
-                    if idx_l_name != -1: l_name = str(item[idx_l_name]).strip() if item[idx_l_name] else ""
+                    def get_item_val(idx):
+                        if idx != -1 and idx < len(item) and item[idx] is not None:
+                            return str(item[idx]).strip()
+                        return ""
+                    f_name = get_item_val(idx_f_name)
+                    l_name = get_item_val(idx_l_name)
                     if (not f_name or not l_name) and idx_full_name != -1:
-                        full_name = str(item[idx_full_name]).strip() if item[idx_full_name] else ""
+                        full_name = get_item_val(idx_full_name)
                         if full_name:
                             parts = full_name.split()
                             if len(parts) >= 1: f_name = parts[0]
                             if len(parts) >= 2: l_name = parts[1]
-                    gender_val = str(item[idx_gender]).strip().upper() if idx_gender != -1 and item[idx_gender] else ""
-                    if idx_adm != -1: adm_no = str(item[idx_adm]).strip() if item[idx_adm] else ""
-                    if idx_asm != -1: asm_no = str(item[idx_asm]).strip() if item[idx_asm] else ""
+                    gender_val = get_item_val(idx_gender).upper()
+                    adm_no = get_item_val(idx_adm)
+                    asm_no = get_item_val(idx_asm)
+                    pathway_name = get_item_val(idx_pathway)
 
                 if gender_val in ['MALE', 'M', 'BOY']: gender = 'M'
                 elif gender_val in ['FEMALE', 'F', 'GIRL']: gender = 'F'
@@ -1918,20 +2086,48 @@ def bulk_upload_students(request):
                 elif Student.objects.filter(admission_number=adm_no, school=school).exists():
                     error = f"ADM {adm_no} exists."
                 
+                # Resilient pathway resolution
+                pathway_id = None
+                pathway_obj = None
+                if pathway_name:
+                    from django.db.models import Q
+                    from .models import Pathway
+                    pathway_obj = Pathway.objects.filter(
+                        Q(name__iexact=pathway_name) | 
+                        Q(code__iexact=pathway_name) |
+                        Q(name__icontains=pathway_name) |
+                        Q(code__icontains=pathway_name)
+                    ).first()
+                    if pathway_obj:
+                        pathway_id = pathway_obj.id
+                        pathway_name = pathway_obj.name
+
+                if batch_grade.requires_pathway:
+                    if not pathway_obj:
+                        if pathway_name:
+                            error = f"Pathway '{pathway_name}' not found. Use: STEM, Social Sciences, or Arts and Sports Science."
+                        else:
+                            error = "Pathway is required for this grade."
+                
                 if error: has_errors = True
 
                 students_data.append({
                     'row_idx': i,
                     'first_name': f_name, 'last_name': l_name, 'gender': gender,
                     'admission_number': adm_no, 'assessment_number': asm_no,
-                    'grade_name': stream.grade.name, 'stream_name': stream.name, 'stream_id': stream.id,
+                    'grade_name': batch_grade.name, 'stream_name': batch_stream.name if batch_stream else '', 'stream_id': batch_stream.id if batch_stream else '',
+                    'grade_id': batch_grade.id, 'pathway_name': pathway_name, 'pathway_id': pathway_id,
                     'error': error, 'is_auto_adm': is_auto_adm
                 })
 
+            has_pathways_in_upload = any(s.get('pathway_name') or s.get('pathway_id') for s in students_data)
+
             return render(request, 'portal/students/bulk_upload_confirm.html', {
                 'students': students_data,
-                'has_errors': has_errors
+                'has_errors': has_errors,
+                'has_pathways': has_pathways_in_upload or batch_grade.requires_pathway
             })
+
 
         except Exception as e:
             messages.error(request, f"File error: {str(e)}")
@@ -2066,6 +2262,8 @@ def add_student(request):
     - Admins: Can add students to any grade/stream.
     - Class Teachers: Can only add students to their assigned stream.
     """
+    from .models import Pathway
+    
     school = request.user.school
     
     # Permission & Data Scope Check
@@ -2079,6 +2277,13 @@ def add_student(request):
         else:
             messages.error(request, "Access Denied: You are not authorized to enroll students or your class assignment is missing.")
             return redirect('portal:dashboard')
+    from .models import SchoolEnabledPathway
+    pathways = Pathway.objects.filter(
+        schoolenabledpathway__school=school,
+        schoolenabledpathway__enabled=True
+        ).distinct()
+
+    
 
     if request.method == 'POST':
         f_name = request.POST.get('first_name', '').strip()
@@ -2089,24 +2294,62 @@ def add_student(request):
             return redirect('portal:add_student')
 
         stream_id = request.POST.get('stream')
-        selected_stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+        grade_id = request.POST.get('grade_id')
 
-        # Security check for teacher POST
-        if request.user.role != User.Role.ADMIN:
-            if selected_stream.id != teacher.assigned_stream_id:
-                messages.error(request, "Access Denied: You can only enroll students in your own class.")
+        selected_stream = None
+        target_grade = None
+
+        if stream_id:
+            selected_stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+            target_grade = selected_stream.grade
+
+            # Security check for teacher POST
+            if request.user.role != User.Role.ADMIN:
+                if selected_stream.id != teacher.assigned_stream_id:
+                    messages.error(request, "Access Denied: You can only enroll students in your own class.")
+                    return redirect('portal:add_student')
+        else:
+            # grade-only enrollment
+            if not grade_id:
+                messages.error(request, "Please select a Stream or Grade.")
+                return redirect('portal:add_student')
+            target_grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+            # If grade has streams, require selecting a stream
+            if target_grade.streams.exists():
+                messages.error(request, f"Grade {target_grade.name} has defined streams; please select a stream.")
                 return redirect('portal:add_student')
 
-        student = Student.objects.create(
-            first_name=f_name,
-            last_name=l_name,
-            gender=request.POST.get('gender'),
-            admission_number=request.POST.get('admission_number'),
-            assessment_number=request.POST.get('assessment_number'),
-            grade=selected_stream.grade,
-            stream=selected_stream,
-            school=school
-        )
+        # Check if pathway is required for this grade
+        if target_grade and target_grade.requires_pathway:
+            pathway_id = request.POST.get('pathway')
+            if not pathway_id:
+                messages.error(request, f"Pathway selection is required for {target_grade.name}.")
+                return redirect('portal:add_student')
+            try:
+                pathway = Pathway.objects.get(id=pathway_id)
+            except Pathway.DoesNotExist:
+                messages.error(request, "Selected pathway not found.")
+                return redirect('portal:add_student')
+        else:
+            pathway = None
+
+        try:
+            student = Student.objects.create(
+                first_name=f_name,
+                last_name=l_name,
+                gender=request.POST.get('gender'),
+                admission_number=request.POST.get('admission_number'),
+                assessment_number=request.POST.get('assessment_number'),
+                grade=target_grade,
+                stream=selected_stream,
+                pathway=pathway,
+                school=school
+            )
+        except IntegrityError as exc:
+            if 'unique_adm_per_school' in str(exc):
+                messages.error(request, "Duplicate admission number for this school. Please use a different admission number.")
+                return redirect('portal:add_student')
+            raise
 
         # Handle Photo
         photo_file = request.FILES.get('photo')
@@ -2127,7 +2370,7 @@ def add_student(request):
         messages.success(request, f"Student {f_name} enrolled successfully.")
         return redirect('portal:student_list')
 
-    return render(request, 'portal/students/add_student_form.html', {'grades': grades})
+    return render(request, 'portal/students/add_student_form.html', {'grades': grades, 'pathways': pathways})
 
 @login_required
 def teacher_list(request):
@@ -2561,6 +2804,34 @@ def structure_view(request):
         'standard_grades': standard_grades,
         'is_admin': request.user.role == User.Role.ADMIN
     })
+
+@login_required
+@require_POST
+def pathway_create_api(request):
+    """AJAX: create a new custom pathway for this school."""
+    import json as _json
+    try:
+        data = _json.loads(request.body)
+    except Exception:
+        return JsonResponse({'error': 'Invalid JSON'}, status=400)
+
+    name = data.get('name', '').strip()
+    if not name:
+        return JsonResponse({'error': 'Pathway name is required'}, status=400)
+
+    # Generate a code from the name
+    import re
+    code = re.sub(r'[^A-Z0-9]', '_', name.upper())[:20]
+    # Ensure uniqueness
+    if Pathway.objects.filter(code=code).exists():
+        code = code[:15] + '_' + str(Pathway.objects.count())
+
+    if Pathway.objects.filter(name=name).exists():
+        return JsonResponse({'error': f'A pathway named "{name}" already exists'}, status=400)
+
+    pathway = Pathway.objects.create(name=name, code=code)
+    return JsonResponse({'id': pathway.id, 'name': pathway.name, 'code': pathway.code})
+
 @login_required
 @require_POST
 def save_structure(request):
@@ -2706,8 +2977,39 @@ def initialize_standard_structure(request):
         'standard_grades': standard_names,
         'existing_grades': existing_grades
     })
+def _ensure_default_pathways():
+    """Auto-seed the three Kenyan CBE pathways + tracks on first visit to subject setup."""
+    import os as _os, json as _j
+    data_path = _os.path.join(_os.path.dirname(__file__), 'pathway_data.json')
+    try:
+        with open(data_path) as f:
+            pathways_data = _j.load(f)
+    except FileNotFoundError:
+        return  # gracefully do nothing if file is missing
+
+    for pd in pathways_data:
+        pathway, _ = Pathway.objects.update_or_create(
+            code=pd['pathway_code'],
+            defaults={
+                'name': pd['pathway_name'],
+                'description': _j.dumps({'compulsory_subjects': pd.get('compulsory_subjects', [])}),
+            }
+        )
+        active_names = []
+        for td in pd.get('tracks', []):
+            Track.objects.update_or_create(
+                pathway=pathway,
+                name=td['track_name'],
+                defaults={'suggested_subjects': td.get('subjects', [])},
+            )
+            active_names.append(td['track_name'])
+        Track.objects.filter(pathway=pathway).exclude(name__in=active_names).delete()
+
 @login_required
 def subject_setup(request):
+    from .models import Track
+    import json as _json
+    
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school).select_related('category')
     
@@ -2715,6 +3017,14 @@ def subject_setup(request):
         messages.warning(request, "Please set up your school grades first before adding subjects.")
         return redirect('portal:structure')
     
+    # Check if school has grade 10, 11, or 12 (requires pathway)
+    has_senior_secondary = grades.filter(requires_pathway=True).exists()
+    
+    # Auto-seed the three CBE pathways if they don't exist yet
+    if has_senior_secondary and not Pathway.objects.exists():
+        _ensure_default_pathways()
+    
+    # ... rest of the view unchanged ...
     # Get active categories for this school (those with grades OR subjects)
     active_categories = GradeCategory.objects.filter(
         Q(gradedefinition__school=school) | Q(subjects__school=school)
@@ -2742,8 +3052,40 @@ def subject_setup(request):
             "Life Skills Education", "Computer Science"
         ],
         'SS_CBC': [
-            "English", "Kiswahili", "Mathematics", "Biology", "Physics", "Chemistry", 
-            "History and Citizenship", "Geography", "Business Studies", "Agriculture"
+            "English",
+            "Kiswahili (or Kenyan Sign Language)",
+            "Mathematics",
+            "Physical Education (PE)",
+            "Community Service Learning (CSL) - structured as a project-based portfolio assessment",
+            "Physics",
+            "Chemistry",
+            "Biology",
+            "Agriculture",
+            "Home Science",
+            "Computer Science",
+            "Aviation Technology",
+            "Building & Construction",
+            "Electrical Technology",
+            "Metalwork",
+            "Power Mechanics",
+            "Woodwork",
+            "Advanced Computing",
+            "Mathematical Frameworks",
+            "History & Citizenship",
+            "Geography",
+            "Religious Education (CRE / IRE / HRE)",
+            "Accounting",
+            "Entrepreneurship",
+            "Commerce-related areas",
+            "Literature in English",
+            "Fasihi ya Kiswahili",
+            "Foreign Languages (French, German, Arabic, Mandarin)",
+            "Indigenous Languages",
+            "Fine Art & Design",
+            "Music & Dance",
+            "Theatre & Film",
+            "Sports and Recreation",
+            "Physical Education & Sports Training"
         ],
         'SS_844': [
             "Mathematics", "English", "Kiswahili", "Biology", "Physics", "Chemistry", 
@@ -2751,6 +3093,17 @@ def subject_setup(request):
             "Computer Studies", "Home Science", "Art and Design", "Music"
         ]
     }
+
+    if has_senior_secondary:
+        # Automatically ensure all SS_CBC predefined subjects are created for the school
+        # and associated with the SS_CBC GradeCategory
+        ss_cbc_cat, _ = GradeCategory.objects.get_or_create(code='SS_CBC', defaults={'name': 'Senior Secondary (CBE)'})
+        for sub_name in PREDEFINED_SUBJECTS['SS_CBC']:
+            subject = Subject.objects.filter(name__iexact=sub_name, school=school).first()
+            if not subject:
+                subject = Subject.objects.create(name=sub_name, school=school, system='CBC')
+            if ss_cbc_cat not in subject.grade_categories.all():
+                subject.grade_categories.add(ss_cbc_cat)
 
     if request.method == 'POST':
         action = request.POST.get('action')
@@ -2811,6 +3164,90 @@ def subject_setup(request):
                 persist_url += f"?{query_string}"
             return redirect(persist_url)
         
+        elif action == 'configure_track':
+            # Handle track subject configuration
+            track_id = request.POST.get('track_id')
+            compulsory_ids = request.POST.getlist('compulsory_subjects')
+            available_ids = request.POST.getlist('available_subjects')
+            
+            try:
+                track = Track.objects.get(id=track_id)
+                # Only save IDs for subjects that belong to this school
+                available_subject_ids = [int(id_) for id_ in available_ids if Subject.objects.filter(id=id_, school=school).exists()]
+                compulsory_subject_ids = [int(id_) for id_ in compulsory_ids if id_ in [str(x) for x in available_subject_ids]]
+                
+                track.available_subjects = available_subject_ids
+                track.compulsory_subjects = compulsory_subject_ids
+                track.save()
+                messages.success(request, f"Updated subjects for {track.pathway.name} - {track.name}")
+            except Track.DoesNotExist:
+                messages.error(request, "Invalid track selected.")
+            return redirect('portal:subject_setup')
+        
+        elif action == 'enable_pathway':
+            # Handle pathway enabling/disabling
+            pathway_id = request.POST.get('pathway_id')
+            enabled = request.POST.get('enabled') == 'true'
+            
+            try:
+                pathway = Pathway.objects.get(id=pathway_id)
+                school_pathway, created = SchoolEnabledPathway.objects.get_or_create(
+                    school=school,
+                    pathway=pathway
+                )
+                school_pathway.enabled = enabled
+                school_pathway.save()
+                status = "enabled" if enabled else "disabled"
+                messages.success(request, f"Pathway '{pathway.name}' {status} for your school.")
+            except Pathway.DoesNotExist:
+                messages.error(request, "Invalid pathway selected.")
+            return redirect('portal:subject_setup')
+        
+        elif action == 'save_pathway_subjects':
+            # Handle saving all subjects (compulsory + track-specific) for a pathway
+            pathway_id = request.POST.get('pathway_id')
+            
+            try:
+                pathway = Pathway.objects.get(id=pathway_id)
+                
+                # Process each track in the pathway
+                all_compulsory = set()
+                all_available = set()
+                
+                for track in pathway.tracks.all():
+                    # Get compulsory subjects for this track
+                    compulsory_ids = request.POST.getlist(f'track_{track.id}_compulsory')
+                    available_ids = request.POST.getlist(f'track_{track.id}_available')
+                    
+                    # Validate and convert to integers
+                    compulsory_subject_ids = [
+                        int(id_) for id_ in compulsory_ids 
+                        if Subject.objects.filter(id=id_, school=school).exists()
+                    ]
+                    available_subject_ids = [
+                        int(id_) for id_ in available_ids 
+                        if Subject.objects.filter(id=id_, school=school).exists()
+                    ]
+                    
+                    # Ensure compulsory subjects are in available subjects
+                    compulsory_subject_ids = [
+                        id_ for id_ in compulsory_subject_ids 
+                        if id_ in available_subject_ids
+                    ]
+                    
+                    # Update track
+                    track.compulsory_subjects = compulsory_subject_ids
+                    track.available_subjects = available_subject_ids
+                    track.save()
+                    
+                    all_compulsory.update(compulsory_subject_ids)
+                    all_available.update(available_subject_ids)
+                
+                messages.success(request, f"Saved all subjects for {pathway.name} pathway and its tracks.")
+            except Pathway.DoesNotExist:
+                messages.error(request, "Invalid pathway selected.")
+            return redirect('portal:subject_setup')
+        
         return redirect('portal:subject_setup')
 
     # Get subjects already offered grouped by category
@@ -2821,7 +3258,63 @@ def subject_setup(request):
         offered_subjects[cat.id] = subs
         offered_names[cat.id] = list(subs.values_list('name', flat=True))
 
+    # Pathways and offered subjects list for pathway configuration
+    from .models import SchoolEnabledPathway
+    pathways = Pathway.objects.filter(
+        schoolenabledpathway__school=school,
+        schoolenabledpathway__enabled=True
+        ).distinct()
+
+    all_offered_subjects = Subject.objects.filter(school=school).order_by('name')
+    
+    pathway_subject_ids = {p.id: list(p.subjects.filter(school=school).values_list('id', flat=True)) for p in pathways}
+    pathway_subject_ids_json = _json.dumps(pathway_subject_ids)
+    
+    # Create JSON-serializable structure for pathways with their tracks and subject configuration
+    pathways_with_tracks = {}
+    for p in pathways:
+        tracks_data = []
+        for t in p.tracks.all():
+            tracks_data.append({
+                'id': t.id,
+                'name': t.name,
+                'code': t.code,
+                'compulsory_subjects': t.compulsory_subjects or [],
+                'available_subjects': t.available_subjects or []
+            })
+        pathways_with_tracks[p.id] = {
+            'id': p.id,
+            'name': p.name,
+            'code': p.code,
+            'tracks': tracks_data
+        }
+    pathways_with_tracks_json = _json.dumps(pathways_with_tracks)
+
     persisted_categories = request.GET.getlist('c')
+
+    # Get enabled pathways for this school
+    enabled_pathways = SchoolEnabledPathway.objects.filter(school=school, enabled=True).values_list('pathway_id', flat=True)
+    all_pathways = Pathway.objects.all()
+    school_pathways = []
+    for p in all_pathways:
+        school_pathways.append({
+            'pathway': p,
+            'enabled': p.id in enabled_pathways
+        })
+
+    # Prepare pathway data for React
+    school_pathways_json_data = []
+    for item in school_pathways:
+        school_pathways_json_data.append({
+            'pathway': {
+                'id': item['pathway'].id,
+                'name': item['pathway'].name,
+                'code': item['pathway'].code,
+                'tracks': [{'id': t.id, 'name': t.name} for t in item['pathway'].tracks.all()]
+            },
+            'enabled': item['enabled']
+        })
+    school_pathways_json = _json.dumps(school_pathways_json_data)
 
     return render(request, 'portal/subject_setup.html', {
         'active_categories': active_categories,
@@ -2829,7 +3322,15 @@ def subject_setup(request):
         'offered_subjects': offered_subjects,
         'offered_names': offered_names,
         'all_categories': GradeCategory.objects.all(),
-        'persisted_categories': persisted_categories
+        'persisted_categories': persisted_categories,
+        'pathways': pathways,
+        'school_pathways': school_pathways,
+        'school_pathways_json': school_pathways_json,
+        'all_offered_subjects': all_offered_subjects,
+        'pathway_subject_ids': pathway_subject_ids,
+        'pathway_subject_ids_json': pathway_subject_ids_json,
+        'pathways_with_tracks_json': pathways_with_tracks_json,
+        'has_senior_secondary': has_senior_secondary,
     })
 
 @login_required
@@ -3011,18 +3512,30 @@ from django.http import JsonResponse
 
 @login_required
 def get_students_for_marks(request):
+    grade_id = request.GET.get('grade_id')
     stream_id = request.GET.get('stream_id')
+    pathway_id = request.GET.get('pathway_id')
     assessment_id = request.GET.get('assessment_id')
     subject_id = request.GET.get('subject_id')
     missing_only = request.GET.get('missing_only') == 'true'
 
-    if not all([stream_id, assessment_id, subject_id]):
+    if not all([assessment_id, subject_id]) or not (stream_id or grade_id):
         return JsonResponse({'students': []})
 
     school = request.user.school
     sort_by = request.GET.get('sort', 'name')
 
-    students = Student.objects.filter(stream_id=stream_id, school=school)
+    students = Student.objects.filter(school=school)
+    if stream_id:
+        students = students.filter(stream_id=stream_id)
+    else:
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        if grade.streams.exists():
+            return JsonResponse({'students': []})
+        students = students.filter(grade=grade, stream__isnull=True)
+
+    if pathway_id and pathway_id != 'all':
+        students = students.filter(pathway_id=pathway_id)
 
     if missing_only:
         # Exclude students who already have a mark for this assessment and subject
@@ -3256,6 +3769,14 @@ def marks_entry(request):
         messages.success(request, "Academic records updated successfully! Sawa.")
         return redirect('portal:marks_entry')
 
+    # Pathways (for grades that require a pathway selection)
+    from .models import Pathway
+    from .models import SchoolEnabledPathway
+    pathways = Pathway.objects.filter(
+        schoolenabledpathway__school=school,
+        schoolenabledpathway__enabled=True
+        ).distinct()
+
     # Mapping for frontend filtering
     grade_cat_map = {str(g.id): g.category.code if g.category else "" for g in grades}
     subject_cat_map = {str(s.id): [c.code for c in s.grade_categories.all()] for s in subjects}
@@ -3265,9 +3786,214 @@ def marks_entry(request):
         'grades': grades,
         'assessments': assessments,
         'subjects': subjects,
+        'pathways': pathways,
         'grade_cat_map': grade_cat_map,
         'subject_cat_map': subject_cat_map,
         'students_exist': students_exist
+    })
+
+
+@login_required
+def pathway_subjects(request):
+    """AJAX endpoint: return JSON list of subjects and guidance for a given pathway.
+    Expects GET parameter `pathway_id` (or `code`). Optionally `track_id` to filter by track.
+    Returns subjects for the requesting user's school, plus curriculum guidance.
+    """
+    school = request.user.school
+    pid = request.GET.get('pathway_id') or request.GET.get('code')
+    grade_id = request.GET.get('grade_id')
+    track_id = request.GET.get('track_id')
+    pathway_info = {}
+
+    if not pid:
+        return JsonResponse({'subjects': [], 'tracks': [], 'compulsory': []})
+
+    try:
+        enabled_pathways = Pathway.objects.filter(
+            schoolenabledpathway__school=school,
+            schoolenabledpathway__enabled=True,
+        )
+        if pid.isdigit():
+            pathway = enabled_pathways.get(id=int(pid))
+        else:
+            pathway = enabled_pathways.get(code=pid)
+        
+        # Get compulsory subjects from pathway description
+        compulsory = []
+        if pathway.description:
+            try:
+                desc_data = json.loads(pathway.description)
+                compulsory = desc_data.get('compulsory_subjects', [])
+            except:
+                pass
+        
+        # Get tracks with their configurations
+        tracks = []
+        for track in pathway.tracks.all():
+            tracks.append({
+                'id': track.id,
+                'name': track.name,
+                'code': track.code,
+                'description': track.description,
+                'suggested_subjects': track.suggested_subjects or [],
+                'compulsory_subjects': track.compulsory_subjects or [],
+                'available_subjects': track.available_subjects or []
+            })
+        
+        pathway_info = {
+            'id': pathway.id,
+            'name': pathway.name,
+            'code': pathway.code,
+            'compulsory_subjects': compulsory,
+            'tracks': tracks
+        }
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=400)
+
+    if track_id:
+        track = get_object_or_404(Track, id=track_id, pathway=pathway)
+        configured_subject_ids = [
+            int(subject_id)
+            for subject_id in (track.available_subjects or [])
+            if str(subject_id).isdigit()
+        ]
+        subjects_qs = Subject.objects.filter(
+            school=school,
+            id__in=configured_subject_ids,
+        ).exclude(name__icontains="test").order_by('name')
+    else:
+        subjects_qs = get_pathway_enabled_subjects(school, pathway)
+
+    if grade_id and str(grade_id).isdigit():
+        grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+        grade_subject_ids = list(grade.available_subjects.values_list('id', flat=True))
+        if grade_subject_ids:
+            subjects_qs = subjects_qs.filter(id__in=grade_subject_ids)
+
+    subject_list = list(subjects_qs.values('id', 'name', 'system', 'code'))
+    
+    return JsonResponse({
+        'pathway': pathway_info,
+        'subjects': subject_list
+    })
+
+
+@login_required
+def save_pathway_subjects_api(request):
+    """AJAX API endpoint to save pathway subjects configuration (JSON POST)"""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+    
+    school = request.user.school
+    
+    try:
+        data = json.loads(request.body)
+        pathway_id = data.get('pathway_id')
+        enabled = data.get('enabled', True)
+        tracks_config = data.get('tracks', {})
+        
+        pathway = Pathway.objects.get(id=pathway_id)
+        
+        # Save enabled status
+        school_pathway, created = SchoolEnabledPathway.objects.get_or_create(
+            school=school,
+            pathway=pathway
+        )
+        school_pathway.enabled = enabled
+        school_pathway.save()
+        
+        for track in pathway.tracks.all():
+            track_id = str(track.id)
+            if track_id in tracks_config:
+                config = tracks_config[track_id]
+                compulsory_ids = config.get('compulsory', [])
+                available_ids = config.get('available', [])
+                
+                # Validate subjects belong to this school
+                compulsory_subject_ids = [
+                    int(id_) for id_ in compulsory_ids 
+                    if Subject.objects.filter(id=id_, school=school).exists()
+                ]
+                available_subject_ids = [
+                    int(id_) for id_ in available_ids 
+                    if Subject.objects.filter(id=id_, school=school).exists()
+                ]
+                
+                # Ensure compulsory subjects are in available subjects
+                compulsory_subject_ids = [
+                    id_ for id_ in compulsory_subject_ids 
+                    if id_ in available_subject_ids
+                ]
+                
+                track.compulsory_subjects = compulsory_subject_ids
+                track.available_subjects = available_subject_ids
+                track.save()
+        
+        return JsonResponse({'success': True, 'message': f'Saved all subjects for {pathway.name} pathway'})
+    except Pathway.DoesNotExist:
+        return JsonResponse({'error': 'Pathway not found'}, status=404)
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=400)
+
+@login_required
+def save_grade_subject_configuration(request):
+    """AJAX endpoint to validate and save grade subject selections for CBC."""
+    if request.method != 'POST':
+        return JsonResponse({'error': 'Method not allowed'}, status=405)
+
+    school = request.user.school
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except ValueError:
+        return JsonResponse({'error': 'Invalid JSON payload'}, status=400)
+
+    grade_id = payload.get('grade_id')
+    subject_ids = payload.get('subject_ids', [])
+
+    if not grade_id or not isinstance(subject_ids, list):
+        return JsonResponse({'error': 'grade_id and subject_ids are required'}, status=400)
+
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+    allowed_subjects = Subject.objects.filter(id__in=grade.available_subjects.all(), school=school)
+    valid_subject_ids = set(allowed_subjects.values_list('id', flat=True))
+    chosen_subject_ids = [int(sid) for sid in subject_ids if isinstance(sid, int) or (isinstance(sid, str) and sid.isdigit())]
+
+    invalid_subjects = [sid for sid in chosen_subject_ids if sid not in valid_subject_ids]
+    if invalid_subjects:
+        return JsonResponse({'error': 'Invalid subject selections', 'invalid_subject_ids': invalid_subjects}, status=400)
+
+    compulsory_subjects = Subject.objects.filter(
+        school=school,
+        learning_stage=grade.learning_stage,
+        pathway=grade.pathway,
+        is_compulsory=True
+    ).values_list('id', flat=True)
+
+    missing_compulsory = [sid for sid in compulsory_subjects if sid not in chosen_subject_ids]
+    if missing_compulsory:
+        missing_names = list(Subject.objects.filter(id__in=missing_compulsory).values_list('name', flat=True))
+        return JsonResponse({
+            'error': 'Missing compulsory subjects for this grade configuration',
+            'missing_compulsory': missing_names
+        }, status=400)
+
+    if not (grade.min_subjects <= len(chosen_subject_ids) <= grade.max_subjects):
+        return JsonResponse({
+            'error': 'Subject count outside allowed range',
+            'min_subjects': grade.min_subjects,
+            'max_subjects': grade.max_subjects,
+            'selected_subjects': len(chosen_subject_ids)
+        }, status=400)
+
+    # Save the subject selection as a configuration record.
+    grade.available_subjects.set(chosen_subject_ids)
+    grade.save()
+
+    return JsonResponse({
+        'success': True,
+        'message': 'Grade subject configuration saved successfully',
+        'grade_id': grade.id,
+        'selected_subject_ids': chosen_subject_ids
     })
 
 @login_required
@@ -3317,15 +4043,20 @@ def bulk_upload_marks(request):
             messages.success(request, f"Successfully uploaded {created_count} marks.")
             return redirect('portal:marks_entry')
 
-        # Step 1: Process Uploaded File
+        # Step 1: Process Uploaded Data
         file = request.FILES.get('file')
+        paste_data = request.POST.get('paste_data', '').strip()
         assessment_id = request.POST.get('assessment_id')
         stream_id = request.POST.get('stream_id')
         subject_mode = request.POST.get('subject_mode') # 'single' or 'all'
         single_subject_id = request.POST.get('single_subject_id')
 
-        if not file or not assessment_id or not stream_id:
-            messages.error(request, "Please fill in all required fields and upload a file.")
+        if not assessment_id or not stream_id:
+            messages.error(request, "Please fill in all required fields.")
+            return redirect('portal:bulk_upload_marks')
+
+        if not paste_data and not file:
+            messages.error(request, "Please upload a CSV or JSON file, or paste CSV/JSON text.")
             return redirect('portal:bulk_upload_marks')
 
         assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
@@ -3337,45 +4068,52 @@ def bulk_upload_marks(request):
 
         raw_data = []
         headers = []
-        file_ext = os.path.splitext(file.name)[1].lower()
+        data_format = None
 
         try:
-            if file_ext == '.csv':
-                content = file.read().decode('utf-8-sig')
-                reader = csv.reader(io.StringIO(content))
-                raw_data = list(reader)
-                if raw_data:
-                    headers = [h.strip().lower() for h in raw_data[0]]
-                    raw_data = raw_data[1:]
-            
-            elif file_ext == '.json':
-                raw_data = json.load(file)
-                if isinstance(raw_data, list):
-                    # For JSON, we expect a list of objects
-                    pass
-                else:
-                    messages.error(request, "JSON file must be a list of student records.")
-                    return redirect('portal:bulk_upload_marks')
-
-            elif file_ext == '.pdf':
+            if paste_data:
+                # Try JSON first, then fall back to CSV
                 try:
-                    import pdfplumber
-                    with pdfplumber.open(file) as pdf:
-                        for page in pdf.pages:
-                            table = page.extract_table()
-                            if table:
-                                if not headers:
-                                    headers = [str(h).strip().lower() if h else "" for h in table[0]]
-                                    raw_data.extend(table[1:])
-                                else:
-                                    raw_data.extend(table)
-                except ImportError:
-                    messages.error(request, "PDF parsing is not supported on this server.")
+                    parsed = json.loads(paste_data)
+                    if not isinstance(parsed, list):
+                        raise ValueError("JSON pasted data must be a list of student records.")
+                    raw_data = parsed
+                    data_format = 'json'
+                except (json.JSONDecodeError, ValueError):
+                    try:
+                        content = paste_data
+                        reader = csv.reader(io.StringIO(content))
+                        raw_data = list(reader)
+                        if raw_data:
+                            headers = [h.strip().lower() for h in raw_data[0]]
+                            raw_data = raw_data[1:]
+                        data_format = 'csv'
+                    except Exception:
+                        messages.error(request, "Could not parse pasted content. Please provide valid CSV or JSON.")
+                        return redirect('portal:bulk_upload_marks')
+            else:
+                file_ext = os.path.splitext(file.name)[1].lower()
+                if file_ext == '.csv':
+                    content = file.read().decode('utf-8-sig')
+                    reader = csv.reader(io.StringIO(content))
+                    raw_data = list(reader)
+                    if raw_data:
+                        headers = [h.strip().lower() for h in raw_data[0]]
+                        raw_data = raw_data[1:]
+                    data_format = 'csv'
+                elif file_ext == '.json':
+                    raw_data = json.load(file)
+                    if not isinstance(raw_data, list):
+                        messages.error(request, "JSON file must be a list of student records.")
+                        return redirect('portal:bulk_upload_marks')
+                    data_format = 'json'
+                else:
+                    messages.error(request, "Unsupported file format. Please use CSV or JSON.")
                     return redirect('portal:bulk_upload_marks')
 
-            else:
-                messages.error(request, "Unsupported file format. Please use CSV, JSON, or PDF.")
-                return redirect('bulk_upload_marks')
+            if data_format == 'json' and not isinstance(raw_data, list):
+                messages.error(request, "JSON upload must contain a list of student records.")
+                return redirect('portal:bulk_upload_marks')
 
             # Match Logic
             processed_records = []
@@ -3468,8 +4206,15 @@ def bulk_upload_marks(request):
                     return best_student, best_ratio
                 return None, 0
 
-            if file_ext == '.json':
+            if data_format == 'json':
                 for entry in raw_data:
+                    if not isinstance(entry, dict):
+                        processed_records.append({
+                            'adm': '---', 'name': 'Invalid record',
+                            'status': 'failed', 'error': 'JSON list must contain objects with student fields.'
+                        })
+                        continue
+
                     adm_no = None
                     name_val = None
                     for k, v in entry.items():
@@ -3893,7 +4638,10 @@ def view_rankings(request):
     
     grade_id = request.GET.get('grade')
     stream_id = request.GET.get('stream')
+    selected_pathway_id = request.GET.get('pathway')
     selected_assessment_ids = request.GET.getlist('assessments')
+    if not selected_assessment_ids:
+        selected_assessment_ids = request.GET.getlist('assessment_id')
     grading_system = request.GET.get('grading_system', 'CBC')
     
     rankings = []
@@ -3904,11 +4652,22 @@ def view_rankings(request):
         'grade_counts': {},
         'comparison_data': []
     }
+    pathway_rankings = []
     valid_assessment_ids = []
-    
+    selected_pathway_context = ''
+    enabled_pathways = Pathway.objects.filter(
+        schoolenabledpathway__school=school,
+        schoolenabledpathway__enabled=True
+    ).distinct().order_by('name')
+
     if grade_id and selected_assessment_ids:
         grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
         all_students_in_grade = Student.objects.filter(grade=grade, school=school)
+        selected_pathway = None
+        if getattr(grade, 'requires_pathway', False) and selected_pathway_id:
+            selected_pathway = enabled_pathways.filter(id=selected_pathway_id).first()
+            if selected_pathway:
+                selected_pathway_context = str(selected_pathway.id)
         
         # Determine the target students for the display (might be filtered by stream)
         display_students = all_students_in_grade
@@ -3920,42 +4679,26 @@ def view_rankings(request):
         if grade.category:
             subjects = subjects.filter(grade_categories=grade.category)
 
-        # Get weights
-        weights = {}
-        raw_weight_sum = 0
-        for aid in selected_assessment_ids:
-            if not aid: continue
-            try:
-                w_val = float(request.GET.get(f'weight_{aid}', 100))
-                weights[int(aid)] = w_val
-                raw_weight_sum += w_val
-                valid_assessment_ids.append(int(aid))
-            except (ValueError, TypeError):
-                continue
-            
-        # Normalize weights so they sum to 100%
-        if raw_weight_sum > 0:
-            for aid in weights:
-                weights[aid] = (weights[aid] / raw_weight_sum) * 100.0
-        else:
-            # Fallback for selected assessments with no weights
-            if valid_assessment_ids:
-                w = 100.0 / len(valid_assessment_ids)
-                for aid in valid_assessment_ids:
-                    weights[aid] = w
+        # Get weights as direct percentage contributions.
+        weights, valid_assessment_ids = parse_assessment_weights(request, selected_assessment_ids)
+        total_weight = sum(weights.values())
+        if total_weight > 100.0:
+            messages.error(request, "Total selected assessment weights cannot exceed 100%. Please adjust the weights.")
+            weights = {}
+            valid_assessment_ids = []
         
         # PRE-FETCH: Get all marks for all students in the grade (to compute overall rank)
         all_marks = Mark.objects.filter(
-            student__in=all_students_in_grade, 
+            student__in=all_students_in_grade,
             assessment_id__in=valid_assessment_ids
-        ).values('student_id', 'subject_id', 'assessment_id', 'score')
-        
+        ).values('student_id', 'subject_id', 'assessment_id', 'score', 'max_score')
+
         marks_lookup = {}
         for m in all_marks:
             sid, sub_id, aid = m['student_id'], m['subject_id'], m['assessment_id']
             if sid not in marks_lookup: marks_lookup[sid] = {}
             if sub_id not in marks_lookup[sid]: marks_lookup[sid][sub_id] = {}
-            marks_lookup[sid][sub_id][aid] = float(m['score'])
+            marks_lookup[sid][sub_id][aid] = normalize_score(float(m['score']), m['max_score'])
 
         # PREVIOUS POINTS LOGIC
         previous_avg_lookup = {}
@@ -3969,107 +4712,138 @@ def view_rankings(request):
             prev_marks = Mark.objects.filter(
                 student__in=all_students_in_grade,
                 assessment=prev_assessment
-            ).values('student_id', 'subject_id', 'score')
-            
+            ).values('student_id', 'subject_id', 'score', 'max_score')
+
             temp_prev = {}
             for pm in prev_marks:
                 sid = pm['student_id']
                 if sid not in temp_prev: temp_prev[sid] = []
-                temp_prev[sid].append(pm['score'])
+                temp_prev[sid].append(normalize_score(pm['score'], pm['max_score']))
             
             for sid, scores in temp_prev.items():
                 if scores:
                     previous_avg_lookup[sid] = round(sum(scores) / len(scores), 2)
 
-        # Compute results for ALL students in the grade to get ranks
-        all_rankings = []
-        for student in all_students_in_grade:
-            subject_results = {}
-            subject_averages = []
-            student_marks = marks_lookup.get(student.id, {})
-            
-            for subject in subjects:
-                weighted_score = 0
-                subject_weight_total = 0
-                subject_marks = student_marks.get(subject.id, {})
-                
-                for aid, weight in weights.items():
-                    mark_score = subject_marks.get(aid)
-                    if mark_score is not None:
-                        # Use the normalized weight
-                        weighted_score += (mark_score * (weight / 100.0))
-                        subject_weight_total += weight
-                
-                if subject_weight_total > 0:
-                    # If student only sat for some exams, normalize their subject score to 100%
-                    # based on the exams they actually did
-                    normalized_subject_score = round(weighted_score * (100.0 / subject_weight_total), 1)
-                    subject_results[subject.id] = normalized_subject_score
-                    subject_averages.append(normalized_subject_score)
-                else:
-                    subject_results[subject.id] = None
+        # Helper: compute rankings for a given student queryset/list
+        def compute_rankings(student_iterable, ranking_subjects=None):
+            ranking_subjects = list(subjects if ranking_subjects is None else ranking_subjects)
+            results = []
+            for student in student_iterable:
+                subject_results = {}
+                subject_averages = []
+                student_marks = marks_lookup.get(student.id, {})
 
-                # Prepare a display string combining score and grade (e.g. "90 EE")
-                # Keep numeric in `subject_results` for calculations; add `subject_display` for UI/pdf.
-                if 'subject_display' not in locals():
-                    subject_display = {}
-                if subject_results.get(subject.id) is not None:
-                    score_val = subject_results[subject.id]
-                    if grading_system == 'CBC':
-                        grade_code = get_cbc_grade(score_val)[0]
+                # per-subject weighted score
+                for subject in ranking_subjects:
+                    weighted_score = 0
+                    subject_weight_total = 0
+                    subject_marks = student_marks.get(subject.id, {})
+                    for aid, weight in weights.items():
+                        mark_score = subject_marks.get(aid)
+                        if mark_score is not None:
+                            weighted_score += (mark_score * (weight / 100.0))
+                            subject_weight_total += weight
+                    if subject_weight_total > 0:
+                        subject_results[subject.id] = round(weighted_score, 1)
+                        subject_averages.append(subject_results[subject.id])
                     else:
-                        grade_code = get_844_grade(score_val)
-                    try:
-                        score_str = f"{int(round(float(score_val))):02d}"
-                    except Exception:
-                        score_str = str(score_val)
-                    subject_display[subject.id] = f"{score_str} {grade_code}"
-                else:
-                    subject_display[subject.id] = None
-            
-            avg = sum(subject_averages) / len(subject_averages) if subject_averages else 0
-            prev_avg = previous_avg_lookup.get(student.id, 0)
-            
-            # Count missing subjects (X/Y results)
-            missing_count = 0
-            for sub in subjects:
-                if subject_results.get(sub.id) is None:
-                    missing_count += 1
+                        subject_results[subject.id] = None
 
-            all_rankings.append({
-                'student': student,
-                'subject_results': subject_results,
-                'subject_display': subject_display,
-                'total_avg': round(avg, 2),
-                'prev_avg': prev_avg if prev_avg > 0 else None,
-                'deviation': round(float(avg) - float(prev_avg), 2) if prev_avg > 0 else None,
-                'grade': get_844_grade(avg) if grading_system == '844' else get_cbc_grade(avg)[0],
-                'stream_id': student.stream_id,
-                'missing_count': missing_count
-            })
-            
-        # Sort Logic: 
-        # 1. Primary: missing_count (0 missing subjects first)
-        # 2. Secondary: total_avg (highest first)
-        all_rankings = sorted(all_rankings, key=lambda x: (x['missing_count'], -x['total_avg']))
-        
-        # Assign Overall Ranks
-        for idx, item in enumerate(all_rankings):
-            item['overall_rank'] = idx + 1
+                # display maps
+                subject_display = {}
+                subject_score_map = {}
+                subject_grade_map = {}
+                for subject in ranking_subjects:
+                    if subject_results.get(subject.id) is not None:
+                        score_val = subject_results[subject.id]
+                        if grading_system == 'CBC':
+                            grade_code = get_cbc_grade(score_val)[0]
+                        else:
+                            grade_code = get_844_grade(score_val)
+                        try:
+                            score_int = int(round(float(score_val)))
+                            score_str = f"{score_int:02d}"
+                        except Exception:
+                            score_str = str(score_val)
+                            score_int = score_val
+                        subject_display[subject.id] = f"{score_str} {grade_code}"
+                        subject_score_map[subject.id] = score_int
+                        subject_grade_map[subject.id] = grade_code
+                    else:
+                        subject_display[subject.id] = None
+                        subject_score_map[subject.id] = None
+                        subject_grade_map[subject.id] = None
 
-        # Assign Stream Ranks
-        stream_counters = {}
-        for item in all_rankings:
-            sid = item['stream_id']
-            if sid not in stream_counters: stream_counters[sid] = 0
-            stream_counters[sid] += 1
-            item['stream_rank'] = stream_counters[sid]
+                avg = sum(subject_averages) / len(subject_averages) if subject_averages else 0
+                prev_avg = previous_avg_lookup.get(student.id, 0)
+
+                missing_count = sum(1 for sub in ranking_subjects if subject_results.get(sub.id) is None)
+
+                results.append({
+                    'student': student,
+                    'subject_results': subject_results,
+                    'subject_display': subject_display,
+                    'subject_score_map': subject_score_map,
+                    'subject_grade_map': subject_grade_map,
+                    'total_avg': round(avg, 2),
+                    'prev_avg': prev_avg if prev_avg > 0 else None,
+                    'deviation': round(float(avg) - float(prev_avg), 2) if prev_avg > 0 else None,
+                    'grade': get_844_grade(avg) if grading_system == '844' else get_cbc_grade(avg)[0],
+                    'stream_id': student.stream_id,
+                    'missing_count': missing_count
+                })
+
+            # Sort and assign overall/stream ranks
+            results = sorted(results, key=lambda x: (x['missing_count'], -x['total_avg']))
+            for idx, item in enumerate(results):
+                item['overall_rank'] = idx + 1
+
+            stream_counters_local = {}
+            for item in results:
+                sid = item['stream_id']
+                if sid not in stream_counters_local: stream_counters_local[sid] = 0
+                stream_counters_local[sid] += 1
+                item['stream_rank'] = stream_counters_local[sid]
+
+            return results
+
+        # Compute rankings for the whole grade (institutional) as before
+        all_rankings = compute_rankings(all_students_in_grade)
+
+        # Also compute per-pathway rankings for senior grades that require pathways
+        pathway_rankings = []
+        if getattr(grade, 'requires_pathway', False):
+            enabled = SchoolEnabledPathway.objects.filter(school=school, enabled=True).select_related('pathway')
+            if selected_pathway:
+                enabled = enabled.filter(pathway=selected_pathway)
+            for ep in enabled:
+                p = ep.pathway
+                students_in_pathway = all_students_in_grade.filter(pathway=p)
+                if students_in_pathway.exists():
+                    pathway_subjects = list(get_pathway_enabled_subjects(school, p))
+                    pr = compute_rankings(students_in_pathway, pathway_subjects)
+                    pathway_rankings.append({'pathway': p, 'subjects': pathway_subjects, 'rankings': pr})
 
         # Filter for display (if stream_id is set)
         if stream_id:
             rankings = [r for r in all_rankings if str(r['stream_id']) == str(stream_id)]
         else:
             rankings = all_rankings
+        if selected_pathway and pathway_rankings:
+            selected_pathway_table = pathway_rankings[0]
+            rankings = selected_pathway_table['rankings']
+            subjects = selected_pathway_table['subjects']
+            if stream_id:
+                rankings = [r for r in rankings if str(r['stream_id']) == str(stream_id)]
+                selected_pathway_table['rankings'] = rankings
+        elif selected_pathway:
+            subjects = list(get_pathway_enabled_subjects(school, selected_pathway))
+            rankings = []
+            pathway_rankings = [{
+                'pathway': selected_pathway,
+                'subjects': subjects,
+                'rankings': rankings
+            }]
 
         # COMPUTE SUMMARY STATISTICS
         if rankings:
@@ -4114,6 +4888,8 @@ def view_rankings(request):
                         assigned_teachers = t_names
 
                     summary['subject_stats'][subject.id] = {
+                        'id': subject.id,
+                        'name': subject.name,
                         'avg': round(subj_avg, 2),
                         'max': max_score,
                         'top_students': [ts['student'] for ts in top_3],
@@ -4123,7 +4899,7 @@ def view_rankings(request):
             
             # Rank Subjects by Performance
             summary['ranked_subjects'] = sorted(
-                [{'id': sid, **data} for sid, data in summary['subject_stats'].items()],
+                [data for sid, data in summary['subject_stats'].items()],
                 key=lambda x: x['avg'],
                 reverse=True
             )
@@ -4138,7 +4914,8 @@ def view_rankings(request):
             # 3. Stream Stats (only if showing institutional view)
             if not stream_id:
                 for s in grade.streams.all():
-                    s_results = [r['total_avg'] for r in all_rankings if r['stream_id'] == s.id]
+                    stream_rank_source = rankings if selected_pathway else all_rankings
+                    s_results = [r['total_avg'] for r in stream_rank_source if r['stream_id'] == s.id]
                     if s_results:
                         summary['stream_stats'][s.id] = {
                             'avg': round(sum(s_results) / len(s_results), 2),
@@ -4195,8 +4972,11 @@ def view_rankings(request):
         'rankings': rankings,
         'subjects': subjects,
         'summary': summary,
+        'pathway_rankings': pathway_rankings,
+        'enabled_pathways': enabled_pathways,
         'selected_grade': grade_id,
         'selected_stream': stream_id,
+        'selected_pathway': selected_pathway_context,
         'selected_assessments': valid_assessment_ids,
         'selected_assessment_objects': selected_assessment_objects,
         'branding': branding,
@@ -4213,6 +4993,11 @@ def generate_reports(request):
     grades = GradeDefinition.objects.filter(school=school)
     streams = StreamDefinition.objects.filter(school=school).select_related('grade')
     academic_terms = AcademicTerm.objects.filter(school=school).order_by('-year', '-is_active', 'name')
+    fee_structures = FeeStructure.objects.filter(school=school).select_related('category', 'grade').order_by('category__name', 'grade__name', 'term')
+    enabled_pathways = Pathway.objects.filter(
+        schoolenabledpathway__school=school,
+        schoolenabledpathway__enabled=True
+    ).distinct().order_by('name')
     
     selected_term_id = request.GET.get('term_id')
     assessments = Assessment.objects.filter(school=school)
@@ -4238,8 +5023,13 @@ def generate_reports(request):
         'streams': streams,
         'assessments': assessments,
         'academic_terms': academic_terms,
+        'enabled_pathways': enabled_pathways,
         'selected_term_id': selected_term_id,
         'selected_grade': request.GET.get('grade_id'),
+        'selected_stream': request.GET.get('stream_id'),
+        'selected_pathway': request.GET.get('pathway_id', ''),
+        'selected_fee': request.GET.get('outstanding_fee_id', 'all'),
+        'fee_structures': fee_structures,
         'selected_assessments': valid_aids,
         'system': request.GET.get('system', 'CBC'),
         'request_get': request.GET
@@ -4250,6 +5040,7 @@ def check_report_requirements(request):
     school = request.user.school
     grade_id = request.GET.get('grade_id')
     stream_id = request.GET.get('stream_id')
+    pathway_id = request.GET.get('pathway_id')
 
     if not grade_id and not stream_id:
         return JsonResponse({'has_missing': False})
@@ -4270,7 +5061,26 @@ def check_report_requirements(request):
     if not selected_grade:
         return JsonResponse({'has_missing': False})
 
-    if selected_grade.category:
+    selected_pathway = None
+    if selected_grade.requires_pathway and pathway_id and pathway_id != 'all':
+        selected_pathway = Pathway.objects.filter(
+            id=pathway_id,
+            schoolenabledpathway__school=school,
+            schoolenabledpathway__enabled=True
+        ).first()
+
+    if selected_pathway:
+        subjects = get_pathway_enabled_subjects(school, selected_pathway)
+    elif selected_grade.requires_pathway:
+        enabled_pathways = Pathway.objects.filter(
+            schoolenabledpathway__school=school,
+            schoolenabledpathway__enabled=True
+        ).prefetch_related('tracks').distinct()
+        pathway_subject_ids = set()
+        for pathway in enabled_pathways:
+            pathway_subject_ids.update(get_pathway_enabled_subjects(school, pathway).values_list('id', flat=True))
+        subjects = Subject.objects.filter(school=school, id__in=pathway_subject_ids)
+    elif selected_grade.category:
         subjects = Subject.objects.filter(school=school, grade_categories=selected_grade.category).distinct()
     else:
         subjects = Subject.objects.filter(school=school).distinct()
@@ -4324,24 +5134,19 @@ def download_reports_xlsx(request):
     selected_aid_strings = request.GET.getlist('assessment_id')
     grade_id = request.GET.get('grade_id')
     stream_id = request.GET.get('stream_id')
-    system = request.GET.get('system', '844')
+    pathway_id = request.GET.get('pathway_id')
+    system = request.GET.get('system', 'CBC')
 
     if not selected_aid_strings:
         messages.error(request, "Select at least one assessment.")
         return redirect('portal:generate_reports')
 
     # Get weights logic consistent with generate_reports_html
-    weights = {}
-    valid_aids = []
-    for aid in selected_aid_strings:
-        if not aid: continue
-        try:
-            w_val = request.GET.get(f'weight_{aid}', 100)
-            weights[int(aid)] = float(w_val) if w_val else 100.0
-            valid_aids.append(int(aid))
-        except ValueError: continue
-    
-    total_weight = sum(weights.values()) or 1
+    weights, valid_aids = parse_assessment_weights(request, selected_aid_strings)
+    total_weight = sum(weights.values())
+    if total_weight > 100.0:
+        messages.error(request, "Total selected assessment weights cannot exceed 100%. Please adjust the weights.")
+        return redirect('portal:generate_reports')
 
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
@@ -4353,7 +5158,27 @@ def download_reports_xlsx(request):
     if grade_id:
         query = query.filter(grade_id=grade_id)
         selected_grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
-        subjects = Subject.objects.filter(school=school, grade_categories=selected_grade.category)
+        selected_pathway = None
+        if selected_grade.requires_pathway and pathway_id and pathway_id != 'all':
+            selected_pathway = Pathway.objects.filter(
+                id=pathway_id,
+                schoolenabledpathway__school=school,
+                schoolenabledpathway__enabled=True
+            ).first()
+        if selected_pathway:
+            query = query.filter(pathway=selected_pathway)
+            subjects = get_pathway_enabled_subjects(school, selected_pathway)
+        elif selected_grade.requires_pathway:
+            enabled_pathways = Pathway.objects.filter(
+                schoolenabledpathway__school=school,
+                schoolenabledpathway__enabled=True
+            ).prefetch_related('tracks').distinct()
+            pathway_subject_ids = set()
+            for pathway in enabled_pathways:
+                pathway_subject_ids.update(get_pathway_enabled_subjects(school, pathway).values_list('id', flat=True))
+            subjects = Subject.objects.filter(school=school, id__in=pathway_subject_ids)
+        else:
+            subjects = Subject.objects.filter(school=school, grade_categories=selected_grade.category)
     elif stream_id:
         selected_stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
         if selected_stream.grade and selected_stream.grade.category:
@@ -4377,16 +5202,16 @@ def download_reports_xlsx(request):
 
         # PRE-FETCH: Bulk fetch marks for all students in this stream
         stream_marks = Mark.objects.filter(
-            student__in=students, 
+            student__in=students,
             assessment_id__in=valid_aids
-        ).values('student_id', 'subject_id', 'assessment_id', 'score')
+        ).values('student_id', 'subject_id', 'assessment_id', 'score', 'max_score')
 
         marks_lookup = {}
         for m in stream_marks:
             sid, sub_id, aid = m['student_id'], m['subject_id'], m['assessment_id']
             if sid not in marks_lookup: marks_lookup[sid] = {}
             if sub_id not in marks_lookup[sid]: marks_lookup[sid][sub_id] = {}
-            marks_lookup[sid][sub_id][aid] = m['score']
+            marks_lookup[sid][sub_id][aid] = normalize_score(m['score'], m['max_score'])
 
         student_data = []
 
@@ -4406,7 +5231,7 @@ def download_reports_xlsx(request):
                 for aid, weight in weights.items():
                     m_score = subject_marks.get(aid)
                     if m_score is not None and m_score >= 0:
-                        weighted_score += (m_score * Decimal(str(weight / total_weight)))
+                        weighted_score += (m_score * Decimal(str(weight / 100.0)))
                         has_mark = True
 
                 if has_mark:
@@ -4444,6 +5269,31 @@ def download_reports_xlsx(request):
     response = HttpResponse(buffer.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
+
+def normalize_score(score, max_score):
+    """Return score normalized to a 0-100 scale.
+
+    If max_score is already 100 (or missing), return score as-is.
+    A cancelled mark (score == -1) is returned unchanged.
+    """
+    if score is None:
+        return None
+    try:
+        s = float(score)
+    except (TypeError, ValueError):
+        return score
+    if s == -1:
+        return -1  # cancelled / Y mark — leave unchanged
+    try:
+        ms = float(max_score) if max_score else 100.0
+        if ms <= 0:
+            ms = 100.0
+        if ms == 100.0:
+            return s   # already out of 100 — no-op
+        return s / ms * 100.0
+    except (TypeError, ValueError, ZeroDivisionError):
+        return s
+
 
 def get_844_grade(score):
     if score >= 80: return "A"
@@ -4499,27 +5349,20 @@ def download_report_pdf(request):
     elif grade_id:
         students = students.filter(grade_id=grade_id)
 
-    # Get weights
-    weights = {}
-    for aid in selected_assessment_ids:
-        if not aid: continue
-        try:
-            weight = request.GET.get(f'weight_{aid}', 100)
-            weights[int(aid)] = float(weight) if weight else 100.0
-        except ValueError:
-            continue
-            
+    # Get weights as direct percentage contributions.
+    weights, valid_assessment_ids = parse_assessment_weights(request, selected_assessment_ids)
     if not weights:
         return HttpResponse("No valid assessments selected")
-        
+
     total_weight = sum(weights.values())
-    if total_weight == 0: total_weight = 1
+    if total_weight > 100.0:
+        return HttpResponse("Total selected assessment weights cannot exceed 100%.", status=400)
 
     response = HttpResponse(content_type='application/pdf')
     # Optimized: Fetch assessment names in bulk
     all_selected_assessments = Assessment.objects.filter(id__in=selected_assessment_ids)
     assessment_names_list = [a.name for a in all_selected_assessments]
-    assessment_names = "_".join(assessment_names_list)
+    assessment_names = "Combined_Exam" if len(assessment_names_list) > 1 else (assessment_names_list[0] if assessment_names_list else "Report")
     response['Content-Disposition'] = f'attachment; filename="Reports_{assessment_names}.pdf"'
 
     c = canvas.Canvas(response, pagesize=letter)
@@ -4538,7 +5381,7 @@ def download_report_pdf(request):
     all_marks = Mark.objects.filter(
         student__in=students,
         assessment_id__in=weights.keys()
-    ).values('student_id', 'subject_id', 'assessment_id', 'score')
+    ).values('student_id', 'subject_id', 'assessment_id', 'score', 'max_score')
 
     # Structure marks for O(1) lookup: marks_lookup[student_id][subject_id][assessment_id] = score
     marks_lookup = {}
@@ -4549,7 +5392,7 @@ def download_report_pdf(request):
         aid = m['assessment_id']
         if sid not in marks_lookup: marks_lookup[sid] = {}
         if sub_id not in marks_lookup[sid]: marks_lookup[sid][sub_id] = {}
-        marks_lookup[sid][sub_id][aid] = m['score']
+        marks_lookup[sid][sub_id][aid] = normalize_score(m['score'], m['max_score'])
         if sub_id:
             if sid not in student_subject_ids: student_subject_ids[sid] = set()
             student_subject_ids[sid].add(sub_id)
@@ -4580,6 +5423,32 @@ def download_report_pdf(request):
         for category in sub.grade_categories.all():
             if category.id in grade_category_ids:
                 subjects_by_category.setdefault(category.id, []).append(sub)
+
+    ranking_pathway_ids = set()
+    try:
+        ranking_pathway_ids = {
+            pid for pid in ranking_students.values_list('pathway_id', flat=True)
+            if pid
+        }
+    except Exception:
+        ranking_pathway_ids = set()
+
+    target_pathway_ids = {
+        getattr(s, 'pathway_id', None) for s in target_students
+        if getattr(s, 'pathway_id', None)
+    }
+    pathway_subjects_by_id = {
+        pathway.id: list(get_pathway_enabled_subjects(school, pathway))
+        for pathway in Pathway.objects.filter(id__in=(ranking_pathway_ids | target_pathway_ids)).prefetch_related('tracks')
+    }
+    pathway_subject_ids_by_id = {
+        pathway_id: {subject.id for subject in subjects}
+        for pathway_id, subjects in pathway_subjects_by_id.items()
+    }
+    all_subjects_by_id = {
+        subject.id: subject
+        for subject in Subject.objects.filter(school=school).exclude(name__icontains="test")
+    }
 
     # PRE-FETCH: Get all class teachers for the school to avoid N+1 in student loop
     class_teachers = TeacherProfile.objects.filter(is_class_teacher=True, school=school).select_related('assigned_stream')
@@ -4718,7 +5587,7 @@ def download_report_pdf(request):
             for aid, weight in weights.items():
                 mark_score = student_marks.get(sub.id, {}).get(aid)
                 if mark_score is not None:
-                    weighted_score += (Decimal(str(mark_score)) * Decimal(str(weight / total_weight)))
+                    weighted_score += (Decimal(str(mark_score)) * Decimal(str(weight / 100.0)))
                     has_marks = True
 
             teacher = f"{assignment.teacher.last_name[0]}. {assignment.teacher.first_name}" if assignment.teacher else "-"
@@ -4935,13 +5804,18 @@ def generate_reports_html(request):
     grade_id = request.GET.get('grade_id')
     stream_id = request.GET.get('stream_id')
     student_id = request.GET.get('student_id')
-    system = request.GET.get('system', '844')
+    pathway_id = request.GET.get('pathway_id')
+    system = request.GET.get('system', 'CBC')
     is_sample = request.GET.get('is_sample') == 'true'
 
     if not selected_assessment_ids:
         return HttpResponse("At least one Assessment ID required")
 
     branding = SchoolBranding.objects.filter(school=school).first()
+    closing_date = request.GET.get('closing_date', '')
+    opening_date = request.GET.get('opening_date', '')
+    include_fee_balances = request.GET.get('include_fee_balances') == 'on'
+    selected_fee_id = request.GET.get('outstanding_fee_id', 'all')
     
     # 1. Base Query for Students
     all_students = Student.objects.filter(school=school)
@@ -4980,6 +5854,25 @@ def generate_reports_html(request):
     else:
         target_students = all_students
 
+    selected_grade = None
+    selected_pathway = None
+    if grade_id:
+        selected_grade = GradeDefinition.objects.filter(id=grade_id, school=school).first()
+    if selected_grade and selected_grade.requires_pathway and pathway_id and pathway_id != 'all':
+        selected_pathway = Pathway.objects.filter(
+            id=pathway_id,
+            schoolenabledpathway__school=school,
+            schoolenabledpathway__enabled=True
+        ).first()
+        if selected_pathway:
+            try:
+                target_students = target_students.filter(pathway=selected_pathway)
+            except AttributeError:
+                target_students = [
+                    student for student in target_students
+                    if getattr(student, 'pathway_id', None) == selected_pathway.id
+                ]
+
     # Ensure we operate on a concrete list of student instances here
     # so later ORM filters don't embed a sliced QuerySet (which can
     # generate subqueries with LIMIT that older MariaDB versions reject).
@@ -4990,23 +5883,23 @@ def generate_reports_html(request):
         # leave it as-is; subsequent code handles mock lists.
         pass
 
-    # 2. Get weights
-    weights = {}
-    for aid in selected_assessment_ids:
-        if not aid: continue
-        try:
-            weight = request.GET.get(f'weight_{aid}', 100)
-            weights[int(aid)] = float(weight) if weight else 100.0
-        except ValueError: continue
-    total_weight = sum(weights.values()) or 1
+    # 2. Get weights as direct percentage contributions.
+    weights, valid_assessment_ids = parse_assessment_weights(request, selected_assessment_ids)
+    total_weight = sum(weights.values())
+    if not weights:
+        return HttpResponse("No valid assessment weights provided.", status=400)
+    if total_weight > 100.0:
+        return HttpResponse("Total selected assessment weights cannot exceed 100%.", status=400)
 
     # 3. Pre-fetch Data to avoid N+1 queries
     ranking_students = all_students.filter(grade_id=grade_id) if grade_id else all_students
+    if selected_pathway:
+        ranking_students = ranking_students.filter(pathway=selected_pathway)
     all_marks_raw = Mark.objects.filter(
         student__in=ranking_students,
         assessment_id__in=weights.keys()
-    ).values('student_id', 'subject_id', 'assessment_id', 'score')
-    
+    ).values('student_id', 'subject_id', 'assessment_id', 'score', 'max_score')
+
     marks_lookup = {}
     student_subject_ids = {}
     for m in all_marks_raw:
@@ -5015,7 +5908,7 @@ def generate_reports_html(request):
         aid = m['assessment_id']
         if sid not in marks_lookup: marks_lookup[sid] = {}
         if sub_id not in marks_lookup[sid]: marks_lookup[sid][sub_id] = {}
-        marks_lookup[sid][sub_id][aid] = m['score']
+        marks_lookup[sid][sub_id][aid] = normalize_score(m['score'], m['max_score'])
         if sub_id:
             if sid not in student_subject_ids:
                 student_subject_ids[sid] = set()
@@ -5046,6 +5939,27 @@ def generate_reports_html(request):
             if category.id in grade_category_ids:
                 subjects_by_category.setdefault(category.id, []).append(sub)
 
+    ranking_pathway_ids = {
+        pid for pid in ranking_students.values_list('pathway_id', flat=True)
+        if pid
+    }
+    target_pathway_ids = {
+        getattr(s, 'pathway_id', None) for s in target_students
+        if getattr(s, 'pathway_id', None)
+    }
+    pathway_subjects_by_id = {
+        pathway.id: list(get_pathway_enabled_subjects(school, pathway))
+        for pathway in Pathway.objects.filter(id__in=(ranking_pathway_ids | target_pathway_ids)).prefetch_related('tracks')
+    }
+    pathway_subject_ids_by_id = {
+        pathway_id: {subject.id for subject in subjects}
+        for pathway_id, subjects in pathway_subjects_by_id.items()
+    }
+    all_subjects_by_id = {
+        subject.id: subject
+        for subject in Subject.objects.filter(school=school).exclude(name__icontains="test")
+    }
+
     # 4. Previous assessment history for trend bars
     selected_assessment_ints = [int(aid) for aid in selected_assessment_ids if aid]
     history_assessments = list(Assessment.objects.filter(
@@ -5069,16 +5983,20 @@ def generate_reports_html(request):
     # We need to know the rank of EVERY student in EVERY subject to display on the report.
     # subject_ranks[subject_id][student_id] = rank
     subject_ranks = {}
-    subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
+    subjects = list(all_subjects_by_id.values())
     for sub in subjects:
         student_scores = []
         for s in ranking_students:
+            if getattr(getattr(s, 'grade', None), 'requires_pathway', False):
+                pathway_subject_ids = pathway_subject_ids_by_id.get(s.pathway_id, set())
+                if sub.id not in pathway_subject_ids:
+                    continue
             weighted_score = Decimal('0')
             has_any = False
             for aid, w in weights.items():
                 score = marks_lookup.get(s.id, {}).get(sub.id, {}).get(aid)
                 if score is not None and score >= 0:
-                    weighted_score += (Decimal(str(score)) * Decimal(str(w / total_weight)))
+                    weighted_score += (Decimal(str(score)) * Decimal(str(w / 100.0)))
                     has_any = True
             if has_any:
                 student_scores.append({'id': s.id, 'score': weighted_score})
@@ -5099,20 +6017,26 @@ def generate_reports_html(request):
     for s in ranking_students:
         total_score_acc = Decimal('0')
         has_any = False
+        ranking_subject_ids = None
+        if getattr(getattr(s, 'grade', None), 'requires_pathway', False):
+            ranking_subject_ids = pathway_subject_ids_by_id.get(s.pathway_id, set())
         
         # Get all marks for this student across all subjects and assessments
         student_marks = marks_lookup.get(s.id, {})
         for sub_id, a_marks in student_marks.items():
+            if ranking_subject_ids is not None and sub_id not in ranking_subject_ids:
+                continue
             for aid, score in a_marks.items():
                 if score >= 0:
                     w = weights.get(aid, 0)
-                    total_score_acc += (Decimal(str(score)) * Decimal(str(w / total_weight)))
+                    total_score_acc += (Decimal(str(score)) * Decimal(str(w / 100.0)))
                     has_any = True
-        
+
         if has_any:
             entry = {'id': s.id, 'stream_id': s.stream_id, 'score': total_score_acc}
             grade_ranks_data.append(entry)
-            if s.stream_id not in stream_ranks_data: stream_ranks_data[s.stream_id] = []
+            if s.stream_id not in stream_ranks_data:
+                stream_ranks_data[s.stream_id] = []
             stream_ranks_data[s.stream_id].append(entry)
 
     # Sort Grade
@@ -5129,7 +6053,8 @@ def generate_reports_html(request):
 
     # 6. Build Final Reports
     reports_data = []
-    assessment_names = ", ".join([a.name for a in Assessment.objects.filter(id__in=selected_assessment_ids)])
+    selected_assessments = Assessment.objects.filter(id__in=selected_assessment_ids)
+    assessment_names = "Combined Exam" if len(selected_assessment_ids) > 1 else (selected_assessments[0].name if selected_assessments else "Report")
     
     # Remark options (same as before)
     remarks_844 = {
@@ -5154,32 +6079,66 @@ def generate_reports_html(request):
     class_teachers = TeacherProfile.objects.filter(is_class_teacher=True, school=school).select_related('assigned_stream')
     class_teacher_map = {ct.assigned_stream_id: ct for ct in class_teachers}
 
+    fee_balance_lookup = {}
+    selected_fee_label = ""
+    if include_fee_balances:
+        selected_fee_structure = None
+        target_student_ids = [
+            student.id for student in target_students
+            if getattr(student, 'id', None)
+        ]
+        fee_filter = Q(school=school, student_id__in=target_student_ids)
+        if selected_fee_id and selected_fee_id != 'all' and selected_fee_id.isdigit():
+            selected_fee_structure = FeeStructure.objects.filter(id=selected_fee_id, school=school).select_related('category', 'grade').first()
+            if selected_fee_structure:
+                fee_filter &= Q(fee_structure=selected_fee_structure)
+
+        selected_fee_label = str(selected_fee_structure) if selected_fee_structure else "All enabled fees"
+        if target_student_ids:
+            student_fees = StudentFee.objects.filter(fee_filter).select_related('fee_structure__category')
+            for student_fee in student_fees:
+                balance = student_fee.balance
+                if balance > 0:
+                    fee_balance_lookup[student_fee.student_id] = fee_balance_lookup.get(student_fee.student_id, Decimal('0')) + balance
+
     for student in target_students:
+        student_pathway = getattr(student, 'pathway', None)
         report = {
             'student': student, 'marks': [], 'total_score': 0, 'subject_count': 0,
             'grade_rank': grade_ranks.get(student.id, "-"),
-            'stream_rank': stream_final_ranks.get(student.stream_id, {}).get(student.id, "-")
+            'stream_rank': stream_final_ranks.get(student.stream_id, {}).get(student.id, "-"),
+            'closing_date': closing_date,
+            'opening_date': opening_date,
+            'pathway': student_pathway,
+            'include_fee_balances': include_fee_balances,
+            'fee_balance': fee_balance_lookup.get(student.id, Decimal('0')),
+            'fee_balance_label': selected_fee_label
         }
 
         # Marks Rows
         # Build the report subject list from grade subjects, stream assignments, and any subjects with marks.
         grade_subjects_for_student = []
-        if getattr(student, 'grade', None) and getattr(student.grade, 'category', None):
+        senior_pathway_subjects = []
+        is_senior_pathway_grade = getattr(getattr(student, 'grade', None), 'requires_pathway', False)
+        if is_senior_pathway_grade:
+            senior_pathway_subjects = pathway_subjects_by_id.get(student.pathway_id, [])
+        elif getattr(student, 'grade', None) and getattr(student.grade, 'category', None):
             grade_subjects_for_student = subjects_by_category.get(student.grade.category_id, [])
 
         stream_assignments = {ass.subject_id: ass for ass in assignments_lookup.get(student.stream_id, [])}
         marked_subject_ids = student_subject_ids.get(student.id, set())
 
         ordered_subject_ids = []
-        for subject in grade_subjects_for_student:
+        for subject in senior_pathway_subjects or grade_subjects_for_student:
             if subject.id not in ordered_subject_ids:
                 ordered_subject_ids.append(subject.id)
-        for subject_id in stream_assignments:
-            if subject_id not in ordered_subject_ids:
-                ordered_subject_ids.append(subject_id)
-        for subject_id in marked_subject_ids:
-            if subject_id not in ordered_subject_ids:
-                ordered_subject_ids.append(subject_id)
+        if not is_senior_pathway_grade:
+            for subject_id in stream_assignments:
+                if subject_id not in ordered_subject_ids:
+                    ordered_subject_ids.append(subject_id)
+            for subject_id in marked_subject_ids:
+                if subject_id not in ordered_subject_ids:
+                    ordered_subject_ids.append(subject_id)
 
         assigned_subjects = []
         for subject_id in ordered_subject_ids:
@@ -5187,7 +6146,7 @@ def generate_reports_html(request):
             if assignment:
                 assigned_subjects.append(assignment)
             else:
-                subject = Subject.objects.filter(id=subject_id, school=school).first()
+                subject = all_subjects_by_id.get(subject_id)
                 if subject:
                     class ExtraAssignment:
                         def __init__(self, subject):
@@ -5226,7 +6185,7 @@ def generate_reports_html(request):
                 if score is not None:
                     if score == -1: is_cancelled = True
                     else:
-                        weighted_score += (Decimal(str(score)) * Decimal(str(weight / total_weight)))
+                        weighted_score += (Decimal(str(score)) * Decimal(str(weight / 100.0)))
                         has_marks = True
             
             if is_sample and not has_marks and not is_cancelled:
@@ -5352,29 +6311,56 @@ def broadsheet_view(request):
         school = request.user.school
         grade_id = request.GET.get('grade_id')
         stream_id = request.GET.get('stream_id')
+        pathway_id = request.GET.get('pathway_id')
         assessment_id = request.GET.get('assessment_id')
         sort_by = request.GET.get('sort', 'name')
         is_json = request.GET.get('format') == 'json'
 
         grades = GradeDefinition.objects.filter(school=school)
-        assessments = Assessment.objects.filter(school=school)
+        assessments = Assessment.objects.filter(school=school).distinct().order_by('-created_at')
+        enabled_pathway_queryset = Pathway.objects.filter(
+            schoolenabledpathway__school=school,
+            schoolenabledpathway__enabled=True
+        ).distinct().order_by('name')
 
-        # Get streams for the selected grade to populate the dropdown
+        def serialize_unique_pathways(pathways):
+            seen = set()
+            data = []
+            for pathway in pathways:
+                key = (pathway.name or '').strip().lower() or str(pathway.id)
+                if key in seen:
+                    continue
+                seen.add(key)
+                data.append({'id': pathway.id, 'name': pathway.name})
+            return data
+        
+
+        # Get streams and pathways for the selected grade to populate the dropdowns
         available_streams = []
+        available_pathways = Pathway.objects.none()
         if grade_id:
             available_streams = StreamDefinition.objects.filter(grade_id=grade_id, school=school)
+            # If this grade requires pathways (senior secondary) provide configured pathways for the school
+            try:
+                gobj = GradeDefinition.objects.get(id=grade_id, school=school)
+                if gobj.requires_pathway:
+                    available_pathways = enabled_pathway_queryset
+            except GradeDefinition.DoesNotExist:
+                available_pathways = Pathway.objects.none()
 
         if is_json and request.GET.get('type') == 'metadata':
             return JsonResponse({
-                'grades': [{'id': g.id, 'name': g.name} for g in grades],
-                'assessments': [{'id': a.id, 'name': a.name} for a in assessments],
-                'streams': [{'id': s.id, 'name': s.name} for s in available_streams]
+                'grades': [{'id': g.id, 'name': g.name, 'requires_pathway': g.requires_pathway} for g in grades],
+                'assessments': [{'id': a.id, 'name': a.name} for a in assessments],  # already distinct now
+                'streams': [{'id': s.id, 'name': s.name} for s in available_streams],
+                'pathways': serialize_unique_pathways(available_pathways)
             })
 
         data = []
         subjects = []
         selected_grade_name = ""
         selected_stream_name = "All Streams"
+        selected_pathway_name = "All Pathways"
         selected_assessment_name = ""
 
         if grade_id and assessment_id:
@@ -5389,26 +6375,46 @@ def broadsheet_view(request):
                 students = students.filter(stream=stream)
                 selected_stream_name = stream.name
 
-            # Filter out subjects with "test" in their name
-            subject_filter = Q(school=school)
-            if grade.category:
-                subject_filter &= Q(grade_categories=grade.category)
-            
-            subjects = Subject.objects.filter(subject_filter).exclude(name__icontains="test").distinct()
+            # If this grade requires pathways, handle pathway filtering or 'all' grouping
+            grade_requires_pathway = grade.requires_pathway
+            if grade_requires_pathway:
+                enabled_pathways = list(enabled_pathway_queryset)
+
+                if pathway_id and pathway_id != 'all':
+                    try:
+                        pathway = enabled_pathway_queryset.get(id=pathway_id)
+                        students = students.filter(pathway=pathway)
+                        selected_pathway_name = pathway.name
+                    except Pathway.DoesNotExist:
+                        pass
+
+            # Determine subjects list: if grade requires pathway and a specific pathway selected, use pathway subjects
+            if grade.requires_pathway and pathway_id and pathway_id != 'all':
+                try:
+                    pathway = Pathway.objects.get(id=pathway_id)
+                    subjects = pathway.subjects.filter(school=school).exclude(name__icontains="test").distinct()
+                except Pathway.DoesNotExist:
+                    subjects = Subject.objects.filter(school=school).exclude(name__icontains="test").distinct()
+            else:
+                # Filter out subjects with "test" in their name
+                subject_filter = Q(school=school)
+                if grade.category:
+                    subject_filter &= Q(grade_categories=grade.category)
+                subjects = Subject.objects.filter(subject_filter).exclude(name__icontains="test").distinct()
 
             # PRE-FETCH: Bulk fetch all relevant marks for this assessment and these students
             all_marks = Mark.objects.filter(
                 student__in=students,
                 assessment=assessment,
                 subject__in=subjects
-            ).values('student_id', 'subject_id', 'score')
+            ).values('student_id', 'subject_id', 'score', 'max_score')
 
-            # Structure marks for O(1) lookup: {student_id: {subject_id: score}}
+            # Structure marks for O(1) lookup: {student_id: {subject_id: normalized_score}}
             marks_lookup = {}
             for m in all_marks:
                 sid, sub_id = m['student_id'], m['subject_id']
                 if sid not in marks_lookup: marks_lookup[sid] = {}
-                marks_lookup[sid][sub_id] = m['score']
+                marks_lookup[sid][sub_id] = normalize_score(m['score'], m['max_score'])
 
             for student in students:
                 row = {'student': student, 'marks': [], 'total': Decimal('0'), 'avg': Decimal('0')}
@@ -5436,6 +6442,46 @@ def broadsheet_view(request):
             else: # Default: name
                 data = sorted(data, key=lambda x: (x['student'].first_name or '', x['student'].last_name or ''))
 
+            # If grade requires pathway and pathway_id == 'all', build separate tables per pathway
+            pathway_tables = None
+            if grade.requires_pathway and pathway_id == 'all':
+                pathway_tables = []
+                seen_names = set()
+                for p in enabled_pathway_queryset:
+                    pathway_key = (p.name or '').strip().lower() or str(p.id)
+                    if pathway_key in seen_names:
+                        continue
+                    seen_names.add(pathway_key)
+                    p_students = Student.objects.filter(grade=grade, school=school, is_alumni=False, pathway=p)
+                    # fetch marks for these students for this assessment and pathway subjects
+                    p_subjects = p.subjects.filter(school=school).exclude(name__icontains="test").distinct()
+                    p_marks = Mark.objects.filter(student__in=p_students, assessment=assessment, subject__in=p_subjects).values('student_id', 'subject_id', 'score', 'max_score')
+                    p_marks_lookup = {}
+                    for m in p_marks:
+                        sid, sub_id = m['student_id'], m['subject_id']
+                        if sid not in p_marks_lookup: p_marks_lookup[sid] = {}
+                        p_marks_lookup[sid][sub_id] = normalize_score(m['score'], m['max_score'])
+
+                    p_rows = []
+                    for student in p_students:
+                        prow = {'student': student, 'marks': [], 'total': Decimal('0'), 'avg': Decimal('0')}
+                        count = 0
+                        student_marks = p_marks_lookup.get(student.id, {})
+                        for sub in p_subjects:
+                            score = student_marks.get(sub.id, "-")
+                            prow['marks'].append(score)
+                            if score != "-" and score is not None:
+                                try:
+                                    val = Decimal(str(score))
+                                    if val >= 0:
+                                        prow['total'] += val
+                                        count += 1
+                                except (ValueError, TypeError, InvalidOperation):
+                                    pass
+                        prow['avg'] = prow['total'] / Decimal(str(count)) if count > 0 else Decimal('0')
+                        p_rows.append(prow)
+                    pathway_tables.append({'pathway': p.name, 'subjects': [s.name for s in p_subjects], 'rows': p_rows})
+
         if is_json:
             branding = SchoolBranding.objects.filter(school=school).first()
             logo_url = branding.logo.url if branding and branding.logo else None
@@ -5454,9 +6500,11 @@ def broadsheet_view(request):
                 'logo_url': logo_url,
                 'grade_name': selected_grade_name,
                 'stream_name': selected_stream_name,
+                'pathway_name': selected_pathway_name,
                 'assessment_name': selected_assessment_name,
                 'subjects': [sub.name for sub in subjects],
-                'students': []
+                'students': [],
+                'pathway_tables': pathway_tables
             }
             for row in data:
                 # Round average to whole number for display as requested
@@ -5497,6 +6545,56 @@ def broadsheet_view(request):
                     'avg': rounded_avg,
                     'grade': grade_val
                 })
+
+            # Serialize pathway_tables if present (for 'All Pathways' option)
+            if pathway_tables:
+                serialized_tables = []
+                for tbl in pathway_tables:
+                    tbl_students = []
+                    tbl_subjects = tbl.get('subjects', [])
+                    for prow in tbl.get('rows', []):
+                        rounded_avg = int(round(prow['avg'], 0)) if prow.get('avg') is not None else 0
+                        category_code = grade.category.code if grade.category else ""
+                        cbc_system = category_code in ['KINDERGARTEN', 'LOWER_PRIMARY', 'UPPER_PRIMARY', 'JSS', 'SS_CBC']
+                        if cbc_system:
+                            grade_val = get_cbc_grade(rounded_avg)[0]
+                        else:
+                            grade_val = get_844_grade(rounded_avg)
+
+                        display_marks = []
+                        for mark in prow.get('marks', []):
+                            if mark == "-" or mark is None:
+                                display_marks.append("-")
+                                continue
+                            try:
+                                mark_val = Decimal(str(mark))
+                                score_int = int(round(mark_val))
+                                if cbc_system:
+                                    subject_grade = get_cbc_grade(score_int)[0]
+                                else:
+                                    subject_grade = get_844_grade(score_int)
+                                display_marks.append(f"{score_int} {subject_grade}")
+                            except (InvalidOperation, ValueError, TypeError):
+                                display_marks.append(str(mark))
+
+                        student = prow['student']
+                        tbl_students.append({
+                            'name': f"{student.first_name} {student.last_name}",
+                            'adm': student.admission_number,
+                            'gender': student.get_gender_display() or student.gender or "N/A",
+                            'marks': display_marks,
+                            'total': float(prow['total']),
+                            'avg': rounded_avg,
+                            'grade': grade_val
+                        })
+
+                    serialized_tables.append({
+                        'pathway': tbl.get('pathway'),
+                        'subjects': tbl_subjects,
+                        'students': tbl_students
+                    })
+                json_data['pathway_tables'] = serialized_tables
+
             return JsonResponse(json_data)
 
         return render(request, 'portal/reports/broadsheet.html', {
@@ -5620,12 +6718,12 @@ class PortalSitemap(Sitemap):
     changefreq = 'monthly'
 
     def items(self):
-        return [
-            'portal:landing', 'portal:blog_home', 'portal:about', 
-            'portal:support', 'portal:terms', 'portal:privacy', 
-            'portal:login', 'portal:pricing', 'portal:upgrade',
-            'swap:swap_index'
-        ]
+     return [
+        'portal:landing', 'portal:blog_home', 'portal:about',
+        'portal:support', 'portal:contact', 'portal:terms', 'portal:privacy',   # add contact
+        'portal:login', 'portal:pricing', 'portal:upgrade',
+        'swap:swap_index'
+    ]
 
     def location(self, item):
         return reverse(item)

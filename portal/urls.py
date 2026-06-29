@@ -19,6 +19,7 @@ urlpatterns = [
     path('', views.landing_page, name='landing'),
     path('about/', views.about_page, name='about'),
     path('support/', views.support_page, name='support'),
+    path('contact/', views.contact_page, name='contact'),
     path('privacy/', views.privacy_page, name='privacy'),
     path('terms/', views.terms_page, name='terms'),
     path('pricing/', views.pricing_page, name='pricing'),
@@ -78,8 +79,12 @@ urlpatterns = [
     # 6. Academic Setup
     path('academics/subjects/', views.subject_setup, name='subject_setup'),
     path('academics/subjects/delete/<int:subject_id>/', views.delete_subject, name='delete_subject'),
+    path('academics/pathway-subjects/', views.pathway_subjects, name='pathway_subjects'),
+    path('api/save-pathway-subjects/', views.save_pathway_subjects_api, name='save_pathway_subjects_api'),
+    path('api/save-grade-subject-configuration/', views.save_grade_subject_configuration, name='save_grade_subject_configuration'),
     path('academics/assessments/', views.assessment_settings, name='assessment_settings'),
     path('academics/assessments/delete/<int:assessment_id>/', views.delete_assessment, name='delete_assessment'),
+    path('api/pathway/create/', views.pathway_create_api, name='pathway_create_api'),
     
     # 7. Marks Entry
     path('marks/entry/', views.marks_entry, name='marks_entry'),

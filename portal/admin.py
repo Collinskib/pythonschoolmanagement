@@ -6,7 +6,8 @@ from .models import (
     Mark, Subject, SchoolBranding, SubjectAssignment,
     Attendance, Book, BookCategory, Borrowing,
     FeeCategory, FeeStructure, StudentFee, Transaction,
-    BlogCategory, BlogPost, AcademicTerm, UpgradeRequest
+    BlogCategory, BlogPost, AcademicTerm, UpgradeRequest,
+    Pathway, Track, SchoolEnabledPathway
 )
 
 @admin.register(AcademicTerm)
@@ -57,6 +58,32 @@ class BlogPostAdmin(admin.ModelAdmin):
 @admin.register(GradeCategory)
 class GradeCategoryAdmin(admin.ModelAdmin):
     list_display = ('name', 'code')
+
+
+# Pathway and Track Admin
+class TrackInline(admin.TabularInline):
+    model = Track
+    extra = 1
+    fields = ('name', 'code', 'description')
+
+
+@admin.register(Pathway)
+class PathwayAdmin(admin.ModelAdmin):
+    list_display = ('name', 'code')
+    inlines = [TrackInline]
+
+
+@admin.register(Track)
+class TrackAdmin(admin.ModelAdmin):
+    list_display = ('pathway', 'name', 'code')
+    list_filter = ('pathway',)
+
+
+@admin.register(SchoolEnabledPathway)
+class SchoolEnabledPathwayAdmin(admin.ModelAdmin):
+    list_display = ('school', 'pathway', 'enabled')
+    list_filter = ('school', 'pathway', 'enabled')
+    list_editable = ('enabled',)
 
 
 # 1. User Admin

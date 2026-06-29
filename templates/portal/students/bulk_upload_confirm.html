@@ -97,6 +97,9 @@
                                 <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">ADM No.</th>
                                 <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">ASM No.</th>
                                 <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Class (Grade Stream)</th>
+                                {% if has_pathways %}
+                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Pathway</th>
+                                {% endif %}
                                 <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600 text-center">Status</th>
                             </tr>
                         </thead>
@@ -136,6 +139,7 @@
                                 </td>
                                 <td class="px-6 py-4">
                                     <input type="hidden" name="stream_id" value="{{ s.stream_id|default:'' }}">
+                                    <input type="hidden" name="grade_id" value="{{ s.grade_id|default:'' }}">
                                     <div class="text-slate-700 text-sm">
                                         {{ s.grade_name }} {{ s.stream_name }}
                                         {% if not s.stream_id %}
@@ -143,6 +147,23 @@
                                         {% endif %}
                                     </div>
                                 </td>
+                                {% if has_pathways %}
+                                <td class="px-6 py-4">
+                                    <input type="hidden" name="pathway_id" value="{{ s.pathway_id|default:'' }}">
+                                    <div class="text-slate-700 text-sm">
+                                        {% if s.pathway_name %}
+                                            {{ s.pathway_name }}
+                                        {% else %}
+                                            <span class="text-slate-400 italic">—</span>
+                                        {% endif %}
+                                        {% if s.error and 'Pathway' in s.error %}
+                                        <span class="block text-[10px] text-red-500 font-bold uppercase tracking-tighter">{{ s.error }}</span>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                {% else %}
+                                    <input type="hidden" name="pathway_id" value="">
+                                {% endif %}
                                 <td class="px-6 py-4 text-center">
                                     <template x-if="'{{ s.error|default:'' }}' != '' && !edited">
                                         <div>

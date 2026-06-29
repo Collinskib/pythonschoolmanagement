@@ -231,7 +231,9 @@
                     <button class="flex flex-row items-center gap-2 px-5 py-2.5 rounded-[1.2rem] text-[10px] font-bold uppercase tracking-wider transition-all duration-300 hover:bg-white hover:shadow-md hover:text-indigo-600 text-slate-600" :class="activeMenu === 'admin' ? 'text-indigo-600 bg-white shadow-md ring-1 ring-slate-200/50' : ''">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                         <span class="whitespace-nowrap">Settings</span>
+                       
                     </button>
+                    
                     <div x-show="activeMenu === 'admin'" x-cloak x-transition class="absolute top-full left-1/2 -translate-x-1/2 w-[550px] z-[110] pt-5">
                         <div class="bg-white rounded-[3rem] shadow-xl border border-slate-100 p-8 flex flex-row gap-8">
                             <div class="flex-1">
@@ -241,7 +243,7 @@
                                     <a href="{% url 'portal:academic_term_settings' %}" class="px-4 py-3 bg-slate-50 rounded-xl font-bold text-[10px] uppercase whitespace-nowrap hover:bg-slate-100">Terms</a>
                                 </div>
                             </div>
-                            <div class="flex-1">
+                                                        <div class="flex-1">
                                 <h4 class="text-[11px] font-bold text-amber-600 uppercase mb-4 flex flex-row items-center gap-2"><span class="w-2 h-2 bg-amber-600 rounded-full"></span> Admin</h4>
                                 <div class="flex flex-col gap-2">
                                     <a href="{% url 'portal:branding_setup' %}" class="px-4 py-3 bg-slate-50 rounded-xl font-bold text-[10px] uppercase whitespace-nowrap hover:bg-slate-100">Branding</a>
@@ -253,14 +255,16 @@
                 </div>
             </nav>
         </div>
-
+ <a href="{% url 'portal:support' %}" class="flex flex-row items-center gap-2 px-5 py-2.5 rounded-[1.2rem] text-[10px] font-bold uppercase tracking-wider hover:bg-white hover:shadow-md hover:text-indigo-600 text-slate-600 transition-all">
+    🛠️ Support
+</a>
         <!-- Right Side with Reduced Icon Size -->
         <div class="flex flex-row items-center gap-6">
             <a href="{% url 'swap:swap_index' %}" class="relative group">
                 <div class="w-8 h-8 rounded-full bg-slate-100 flex flex-row items-center justify-center text-slate-500 hover:bg-indigo-600 hover:text-white transition-all shadow-sm">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
                 </div>
-                <span class="absolute -top-1 -right-1 px-1.5 py-0.5 bg-rose-500 text-white text-[8px] font-bold rounded-full border-2 border-white shadow-sm">NEW</span>
+                <span class="absolute -top-1 -right-1 px-1.5 py-0.5 bg-rose-500 text-white text-[8px] font-bold rounded-full border-2 border-white shadow-sm">SWAP</span>
             </a>
 
             <div x-data="{ open: false }" class="relative" @click.outside="open = false">
@@ -283,6 +287,9 @@
                             📥 Install App
                         </button>
                         <a href="{% url 'portal:admin_profile' %}" class="flex flex-row items-center gap-4 px-4 py-2.5 rounded-2xl hover:bg-slate-50 text-[10px] font-bold text-slate-600 uppercase tracking-widest transition-all">⚙️ Settings</a>
+                        <a href="{% url 'portal:support' %}" class="flex flex-row items-center gap-2 px-5 py-2.5 rounded-[1.2rem] text-[10px] font-bold uppercase tracking-wider hover:bg-white hover:shadow-md hover:text-indigo-600 text-slate-600 transition-all">
+    🛠️ Support
+</a>
                         <a href="{% url 'portal:logout' %}" class="flex flex-row items-center gap-4 px-4 py-2.5 rounded-2xl hover:bg-rose-50 text-[10px] font-bold text-rose-500 uppercase tracking-widest transition-all">🚪 Sign Out</a>
                     </div>
                 </div>

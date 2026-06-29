@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 
 from .models import (
     School, TeacherProfile, Student,
-    GradeDefinition, StreamDefinition
+    GradeDefinition, StreamDefinition, Pathway
 )
 
 User = get_user_model()
@@ -343,5 +343,75 @@ class ReportSetupCheckTests(TestCase):
         self.assertFalse(data['has_missing'])
         self.assertEqual(len(data['missing_subjects']), 0)
         self.assertEqual(len(data['missing_class_teachers']), 0)
+
+
+class StudentBulkUploadTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.school = School.objects.create(name="Upload School", code="UPL001")
+        cls.admin_user = User.objects.create_user(
+            username="upload_admin", password="adminpass", role=User.Role.ADMIN, school=cls.school
+        )
+        # Create standard pathways
+        cls.pathway_stem = Pathway.objects.create(name="Science, Technology, Engineering, and Mathematics (STEM)", code="STEM")
+        cls.pathway_social = Pathway.objects.create(name="Social Sciences", code="SOCIAL_SCIENCES")
+        cls.pathway_arts = Pathway.objects.create(name="Arts and Sports Science", code="ARTS_SPORTS")
+
+        # Create grades (Grade 9 standard, Grade 10 requires pathway)
+        cls.grade9 = GradeDefinition.objects.create(school=cls.school, name="Grade 9", requires_pathway=False)
+        cls.grade10 = GradeDefinition.objects.create(school=cls.school, name="Grade 10", requires_pathway=True)
+
+        cls.stream9 = StreamDefinition.objects.create(school=cls.school, grade=cls.grade9, name="East")
+        cls.stream10 = StreamDefinition.objects.create(school=cls.school, grade=cls.grade10, name="Alpha")
+
+    def test_download_standard_template(self):
+        self.client.login(username="upload_admin", password="adminpass")
+        response = self.client.get(reverse('portal:download_template'))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('attachment; filename="student_upload_template.xlsx"', response['Content-Disposition'])
+
+    def test_download_senior_template(self):
+        self.client.login(username="upload_admin", password="adminpass")
+        response = self.client.get(reverse('portal:download_template') + "?type=senior")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('attachment; filename="senior_student_upload_template.xlsx"', response['Content-Disposition'])
+
+    def test_parse_standard_upload_no_pathway_required(self):
+        self.client.login(username="upload_admin", password="adminpass")
+        import json
+        pasted_data = json.dumps([
+            {"first name": "John", "last name": "Doe", "gender": "M", "admission number": "ADM001", "assessment number": "1234"}
+        ])
+        
+        response = self.client.post(reverse('portal:bulk_upload'), {
+            'paste_data': pasted_data,
+            'stream_id': self.stream9.id
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Review Uploaded Students")
+        self.assertNotContains(response, 'text-[10px] font-black uppercase tracking-widest text-indigo-600">Pathway</th>')
+
+    def test_parse_senior_upload_with_pathways(self):
+        self.client.login(username="upload_admin", password="adminpass")
+        import json
+        pasted_data = json.dumps([
+            {"first name": "Jane", "last name": "Smith", "gender": "F", "admission number": "ADM101", "assessment number": "A001", "pathway": "STEM"},
+            {"first name": "James", "last name": "Karanja", "gender": "M", "admission number": "ADM102", "assessment number": "A002", "pathway": "Social Sciences"},
+            {"first name": "Mercy", "last name": "Achieng", "gender": "F", "admission number": "ADM103", "assessment number": "A003", "pathway": "Arts and Sports"}
+        ])
+
+        response = self.client.post(reverse('portal:bulk_upload'), {
+            'paste_data': pasted_data,
+            'stream_id': self.stream10.id
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Review Uploaded Students")
+        self.assertContains(response, 'text-[10px] font-black uppercase tracking-widest text-indigo-600">Pathway</th>')
+        
+        # Verify pathway names were resolved and passed correctly
+        self.assertContains(response, "Science, Technology, Engineering, and Mathematics (STEM)")
+        self.assertContains(response, "Social Sciences")
+        self.assertContains(response, "Arts and Sports Science")
+
 
 

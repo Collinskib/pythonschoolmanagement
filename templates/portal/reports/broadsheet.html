@@ -7,516 +7,563 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
 <style>
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
-    }
-    .animated-bg, .grid-overlay, .orb {
-        display: none !important;
-    }
-    .white-card {
-        background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 1.5rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        transition: all 0.3s ease;
-    }
-    .white-card:hover {
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-    }
-    .mark-input-custom {
-        width: 100%;
-        padding: 0.75rem 1.25rem;
-        background-color: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.75rem;
-        outline: none;
-        transition: all 0.2s;
-        color: #0f172a;
-        font-weight: 500;
-        font-size: 0.875rem;
-    }
-    .mark-input-custom:focus {
-        border-color: #6366f1;
-        box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
-    }
-    .hero-gradient {
-        background: radial-gradient(circle at top right, rgba(14, 165, 233, 0.05), transparent),
-                    radial-gradient(circle at bottom left, rgba(99, 102, 241, 0.05), transparent);
-    }
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .white-card { background: white; border: 1px solid #e2e8f0; border-radius: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); transition: all 0.3s ease; }
+    .white-card:hover { box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+    .mark-input-custom { width:100%; padding:0.75rem 1.25rem; background:#fff; border:1px solid #e2e8f0; border-radius:0.75rem; outline:none; transition:all .15s; color:#0f172a; font-weight:500 }
+    .mark-input-custom:focus { border-color:#6366f1; box-shadow:0 0 0 2px rgba(99,102,241,0.08); }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="min-h-screen bg-transparent">
-    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
-        <div id="broadsheet-root" class="max-w-7xl mx-auto">
-            <!-- Initial Loader -->
-            <div id="initial-loader" class="flex flex-col items-center justify-center p-20">
-                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
-                <p class="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Initializing System...</p>
-            </div>
+  <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
+    <div id="broadsheet-root" class="max-w-7xl mx-auto" x-data="broadsheetApp()" x-cloak>
+      
+      <div x-show="metaLoading" class="flex flex-col items-center justify-center p-20">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
+        <p class="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Loading Core Systems...</p>
+      </div>
+
+      <div x-show="!metaLoading" class="animate-fade-up">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12">
+          <div>
+            <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-6 transition-colors group">
+              <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+              <span class="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
+            </a>
+            <h1 class="text-4xl font-black text-slate-900 tracking-tight mb-2">Official <span class="text-indigo-600">Mark Sheet</span></h1>
+            <p class="text-slate-600 font-medium">Detailed performance matrix for your students and subjects.</p>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <button x-show="data" @click="downloadPDF" class="w-full md:w-auto px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all shadow-lg flex items-center justify-center gap-3 active:scale-95">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+              Export PDF
+            </button>
+          </div>
         </div>
+
+        <div class="white-card p-6 md:p-8 mb-12">
+          <form @submit.prevent="fetchBroadsheet" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+            <div class="space-y-2">
+              <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Grade Level</label>
+              <select x-model="filters.grade_id" @change="onGradeChange" class="mark-input-custom" required>
+                <option value="">Select Grade</option>
+                <template x-for="g in grades" :key="g.id"><option :value="g.id" x-text="g.name"></option></template>
+              </select>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Stream (Optional)</label>
+              <select x-model="filters.stream_id" class="mark-input-custom">
+                <option value="">All Streams</option>
+                <template x-for="s in streams" :key="s.id"><option :value="s.id" x-text="s.name"></option></template>
+              </select>
+            </div>
+
+            <div class="space-y-2" x-show="isSeniorGrade()" x-ref="pathwayField"></div>
+
+            <div class="space-y-2">
+              <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Assessment Type</label>
+              <select x-model="filters.assessment_id" class="mark-input-custom" required>
+                <option value="">Select Assessment</option>
+                <template x-for="a in assessments" :key="a.id"><option :value="a.id" x-text="a.name"></option></template>
+              </select>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Sort By</label>
+              <select x-model="filters.sort" class="mark-input-custom">
+                <option value="name">Name (A-Z)</option>
+                <option value="ranked">Ranked (Mean %)</option>
+                <option value="admission">Admission #</option>
+              </select>
+            </div>
+
+            <div class="flex items-end">
+              <button type="submit" :class="{'opacity-70': loading}" class="w-full py-4 bg-slate-900 hover:bg-black text-white font-black rounded-xl transition-all uppercase text-[10px] tracking-widest shadow-lg flex items-center justify-center gap-3 active:scale-95">
+                <span x-show="!loading">Generate Matrix</span>
+                <span x-show="loading">Generating...</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div id="results">
+          <div x-show="loading" class="white-card p-20 text-center mb-12 flex flex-col items-center">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
+            <p class="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Processing Results...</p>
+          </div>
+
+          <div x-show="data" class="space-y-6">
+            <template x-if="data && data.pathway_tables && data.pathway_tables.length">
+              <div class="space-y-8">
+                <template x-for="(tbl, tIdx) in data.pathway_tables" :key="tIdx">
+                  <div class="white-card overflow-hidden">
+                    <div class="p-8 border-b border-slate-50 bg-slate-50/50">
+                      <div class="flex items-center justify-between">
+                        <div>
+                          <h2 class="text-xl font-black text-slate-900"><span x-text="data.school_name"></span> • <span x-text="tbl.pathway"></span></h2>
+                          <p class="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">Academic Mark Sheet - <span x-text="data.assessment_name"></span></p>
+                        </div>
+                        <div class="text-right">
+                          <span class="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black uppercase tracking-widest border border-indigo-100"><span x-text="data.grade_name"></span></span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                      <table class="w-full border-collapse">
+                        <thead>
+                          <tr class="bg-slate-50/50 border-b border-slate-100">
+                            <th class="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">#</th>
+                            <th class="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Student</th>
+                            <th class="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Gender</th>
+                            <template x-for="sub in tbl.subjects"><th class="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest min-w-[80px]" x-text="sub"></th></template>
+                            <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Total</th>
+                            <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Mean</th>
+                            <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Grade</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                          <template x-for="(row, idx) in tbl.students" :key="idx">
+                            <tr class="hover:bg-slate-50/80 transition-colors group">
+                              <td class="px-6 py-5 text-xs font-bold text-slate-300" x-text="idx + 1"></td>
+                              <td class="px-6 py-5">
+                                <div class="flex items-center gap-3">
+                                  <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-[10px] font-black text-slate-500 border border-slate-200 group-hover:bg-indigo-600 group-hover:text-white transition-all" x-text="(row.name||'').charAt(0)"></div>
+                                  <div>
+                                    <div class="text-sm font-black text-slate-800" x-text="row.name"></div>
+                                    <div class="text-[9px] text-slate-400 font-bold tracking-wider" x-text="row.adm"></div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td class="px-6 py-5 text-center"><span class="text-[10px] font-black text-slate-500 uppercase" x-text="row.gender"></span></td>
+                              <template x-for="(mark, mIdx) in row.marks"><td class="px-6 py-5 text-center"><span class="text-sm font-bold" x-text="mark"></span></td></template>
+                              <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="text-sm font-black text-indigo-600" x-text="row.total"></span></td>
+                              <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="text-sm font-black text-indigo-600" x-text="row.avg + '%' "></span></td>
+                              <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="px-3 py-1 bg-white border border-indigo-100 rounded-lg text-[10px] font-black text-indigo-600 shadow-sm" x-text="row.grade"></span></td>
+                            </tr>
+                          </template>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+
+            <div x-show="data && !(data.pathway_tables && data.pathway_tables.length)" class="hidden lg:block white-card overflow-hidden mb-12">
+              <div class="p-8 border-b border-slate-50 bg-slate-50/50">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h2 class="text-xl font-black text-slate-900" x-text="data.school_name"></h2>
+                    <p class="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">Academic Mark Sheet - <span x-text="data.assessment_name"></span></p>
+                  </div>
+                  <div class="text-right">
+                    <span class="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black uppercase tracking-widest border border-indigo-100">
+                      <span x-text="data.grade_name"></span> <span x-text="data.stream_name !== 'All Streams' ? '- ' + data.stream_name : ''"></span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full border-collapse">
+                  <thead>
+                    <tr class="bg-slate-50/50 border-b border-slate-100">
+                      <th class="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">#</th>
+                      <th class="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Student</th>
+                      <th class="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Gender</th>
+                      <template x-for="sub in data.subjects"><th class="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest min-w-[80px]" x-text="sub"></th></template>
+                      <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Total</th>
+                      <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Mean</th>
+                      <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    <template x-for="(row, idx) in data.students" :key="idx">
+                      <tr class="hover:bg-slate-50/80 transition-colors group">
+                        <td class="px-6 py-5 text-xs font-bold text-slate-300" x-text="idx + 1"></td>
+                        <td class="px-6 py-5">
+                          <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-[10px] font-black text-slate-500 border border-slate-200 group-hover:bg-indigo-600 group-hover:text-white transition-all" x-text="(row.name||'').charAt(0)"></div>
+                            <div>
+                              <div class="text-sm font-black text-slate-800" x-text="row.name"></div>
+                              <div class="text-[9px] text-slate-400 font-bold tracking-wider" x-text="row.adm"></div>
+                            </div>
+                          </div>
+                        </td>
+                        <td class="px-6 py-5 text-center"><span class="text-[10px] font-black text-slate-500 uppercase" x-text="row.gender"></span></td>
+                        <template x-for="(mark, mIdx) in row.marks"><td class="px-6 py-5 text-center"><span class="text-sm font-bold" x-text="mark"></span></td></template>
+                        <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="text-sm font-black text-indigo-600" x-text="row.total"></span></td>
+                        <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="text-sm font-black text-indigo-600" x-text="row.avg + '%' "></span></td>
+                        <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="px-3 py-1 bg-white border border-indigo-100 rounded-lg text-[10px] font-black text-indigo-600 shadow-sm" x-text="row.grade"></span></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="lg:hidden space-y-6 mb-12">
+              <template x-if="data && data.pathway_tables && data.pathway_tables.length">
+                <template x-for="(tbl, tIdx) in data.pathway_tables" :key="tIdx">
+                  <div>
+                    <h3 class="text-lg font-black mb-3" x-text="tbl.pathway"></h3>
+                    <template x-for="(row, idx) in tbl.students" :key="idx">
+                      <div class="white-card p-6 space-y-6 hover:scale-[1.02] transition-all">
+                        <div class="flex items-center justify-between">
+                          <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 font-black border border-indigo-100 shadow-sm" x-text="(row.name||'').split(' ').filter(n => n).map(n => n[0]).join('')"></div>
+                            <div>
+                              <div class="text-base font-black text-slate-800" x-text="row.name"></div>
+                              <div class="text-[10px] text-slate-400 font-bold tracking-wider uppercase" x-text="row.adm"></div>
+                              <div class="text-[9px] text-indigo-600 font-black uppercase mt-1" x-text="row.gender"></div>
+                            </div>
+                          </div>
+                          <div class="text-right"><span class="px-3 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-black uppercase tracking-widest shadow-lg shadow-indigo-100" x-text="row.grade"></span></div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          <template x-for="(sub, mIdx) in tbl.subjects" :key="mIdx">
+                            <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center justify-center text-center">
+                              <span class="text-[8px] text-slate-400 font-black uppercase tracking-widest mb-1" x-text="sub"></span>
+                              <span class="text-sm font-black text-slate-700" x-text="row.marks[mIdx]"></span>
+                            </div>
+                          </template>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50">
+                          <div class="text-center">
+                            <span class="text-[9px] text-slate-400 font-black uppercase tracking-widest block mb-1">Total Marks</span>
+                            <span class="text-lg font-black text-indigo-600" x-text="row.total"></span>
+                          </div>
+                          <div class="text-center">
+                            <span class="text-[9px] text-slate-400 font-black uppercase tracking-widest block mb-1">Mean Score</span>
+                            <span class="text-lg font-black text-indigo-600" x-text="row.avg + '%' "></span>
+                          </div>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+              </template>
+
+              <template x-if="data && !(data.pathway_tables && data.pathway_tables.length)">
+                <template x-for="(row, idx) in data.students" :key="idx">
+                  <div class="white-card p-6 space-y-6 hover:scale-[1.02] transition-all">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 font-black border border-indigo-100 shadow-sm" x-text="(row.name||'').split(' ').filter(n => n).map(n => n[0]).join('')"></div>
+                        <div>
+                          <div class="text-base font-black text-slate-800" x-text="row.name"></div>
+                          <div class="text-[10px] text-slate-400 font-bold tracking-wider uppercase" x-text="row.adm"></div>
+                          <div class="text-[9px] text-indigo-600 font-black uppercase mt-1" x-text="row.gender"></div>
+                        </div>
+                      </div>
+                      <div class="text-right"><span class="px-3 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-black uppercase tracking-widest shadow-lg shadow-indigo-100" x-text="row.grade"></span></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <template x-for="(sub, mIdx) in data.subjects" :key="mIdx">
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center justify-center text-center">
+                          <span class="text-[8px] text-slate-400 font-black uppercase tracking-widest mb-1" x-text="sub"></span>
+                          <span class="text-sm font-black text-slate-700" x-text="row.marks[mIdx]"></span>
+                        </div>
+                      </template>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50">
+                      <div class="text-center">
+                        <span class="text-[9px] text-slate-400 font-black uppercase tracking-widest block mb-1">Total Marks</span>
+                        <span class="text-lg font-black text-indigo-600" x-text="row.total"></span>
+                      </div>
+                      <div class="text-center">
+                        <span class="text-[9px] text-slate-400 font-black uppercase tracking-widest block mb-1">Mean Score</span>
+                        <span class="text-lg font-black text-indigo-600" x-text="row.avg + '%' "></span>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </template>
+            </div>
+          </div>
+
+          <div class="flex justify-center pb-12">
+            <a href="{% url 'portal:reports_home' %}" class="px-8 py-4 bg-indigo-600 hover:bg-indigo-700 rounded-2xl text-[10px] font-black text-white transition-all uppercase tracking-[0.2em] shadow-xl active:scale-95">Return to Hub</a>
+          </div>
+
+        </div>
+      </div>
+
     </div>
+  </div>
 </div>
 
-<!-- React Dependencies -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.22.20/babel.min.js"></script>
+<script src="https://unpkg.com/alpinejs@3.12.0/dist/cdn.min.js" defer></script>
+<script>
+function broadsheetApp(){
+  return {
+    grades: [], 
+    assessments: [], 
+    streams: [], 
+    pathways: [],
+    filters: { grade_id: '', stream_id: '', pathway_id: '', assessment_id: '', sort: 'name' },
+    data: null, 
+    loading: false, 
+    metaLoading: true, 
+    error: null, 
+    _metaAbort: null,
 
-<script type="text/babel">
-    const { useState, useEffect } = React;
+    init() { 
+      this.fetchMetadata(); 
+    },
 
-    const BroadsheetApp = () => {
-        const [grades, setGrades] = useState([]);
-        const [assessments, setAssessments] = useState([]);
-        const [streams, setStreams] = useState([]);
+    async fetchMetadata(gradeId = '') { 
+      if (this._metaAbort) this._metaAbort.abort();
+      this._metaAbort = new AbortController();
+      try {
+        const url = `?format=json&type=metadata${gradeId ? '&grade_id=' + gradeId : ''}`;
+        const resp = await fetch(url, { signal: this._metaAbort.signal });
+        if (!resp.ok) { 
+          const err = await resp.json().catch(() => ({})); 
+          throw new Error(err.error || 'Server ' + resp.status); 
+        }
+        const r = await resp.json();
         
-        const [filters, setFilters] = useState({
-            grade_id: '',
-            stream_id: '',
-            assessment_id: '',
-            sort: 'name'
+        if (!gradeId) { 
+          this.grades = r.grades || []; 
+          this.assessments = r.assessments || []; 
+        }
+        this.streams = r.streams || [];
+        
+        this.pathways = this.uniquePathways(r.pathways || []);
+        this.rebuildPathwayDropdown();
+      } catch (e) { 
+        if (e.name !== 'AbortError') { 
+          console.error(e); 
+          this.error = 'Failed to load metadata: ' + e.message; 
+        }
+      } finally { 
+        this.metaLoading = false; 
+      }
+    },
+
+    normalizePathwayName(name) {
+      return String(name || '')
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    },
+
+    uniquePathways(rawPathways) {
+      const seen = new Set();
+      return (rawPathways || []).filter((pathway) => {
+        const key = this.normalizePathwayName(pathway.name) || String(pathway.id || '');
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    },
+
+    rebuildPathwayDropdown() {
+      this.$nextTick(() => {
+        const host = this.$refs.pathwayField;
+        if (!host) return;
+
+        host.replaceChildren();
+        if (!this.isSeniorGrade()) {
+          this.filters.pathway_id = '';
+          return;
+        }
+
+        const label = document.createElement('label');
+        label.className = 'text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2';
+        label.textContent = 'Pathway (Senior Only)';
+
+        const select = document.createElement('select');
+        select.className = 'mark-input-custom';
+        select.value = this.filters.pathway_id || '';
+        select.addEventListener('change', (event) => {
+          this.filters.pathway_id = event.target.value;
+          this.data = null;
         });
 
-        const [data, setData] = useState(null);
-        const [loading, setLoading] = useState(false);
-        const [metaLoading, setMetaLoading] = useState(true);
-        const [error, setError] = useState(null);
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = '-- Select Pathway --';
+        select.appendChild(placeholder);
 
-        useEffect(() => {
-            fetchMetadata();
-        }, []);
+        const allOption = document.createElement('option');
+        allOption.value = 'all';
+        allOption.textContent = 'All Pathways';
+        select.appendChild(allOption);
 
-        const fetchMetadata = async (gradeId = '') => {
-            try {
-                const url = `?format=json&type=metadata${gradeId ? '&grade_id=' + gradeId : ''}`;
-                const response = await fetch(url);
-                if (!response.ok) {
-                    const errData = await response.json().catch(() => ({}));
-                    throw new Error(errData.error || `Server returned ${response.status}`);
-                }
-                const result = await response.json();
-                if (!gradeId) {
-                    setGrades(result.grades || []);
-                    setAssessments(result.assessments || []);
-                }
-                setStreams(result.streams || []);
-            } catch (err) {
-                console.error('Metadata Error:', err);
-                setError(`Failed to load metadata: ${err.message}`);
-            } finally {
-                setMetaLoading(false);
+        this.pathways.forEach((pathway) => {
+          const option = document.createElement('option');
+          option.value = pathway.id;
+          option.textContent = pathway.name;
+          select.appendChild(option);
+        });
+
+        host.appendChild(label);
+        host.appendChild(select);
+      });
+    },
+
+    onGradeChange() { 
+      this.filters.stream_id = ''; 
+      this.filters.pathway_id = '';
+      this.pathways = [];
+      this.rebuildPathwayDropdown();
+      this.fetchMetadata(this.filters.grade_id);
+      if (!this.isSeniorGrade()) {
+        this.filters.pathway_id = '';
+      }
+      this.data = null; // Clear marks component layout instantly on grade switch
+    },
+
+    isSeniorGrade() {
+      if (!this.filters.grade_id) return false;
+      const grade = this.grades.find(g => g.id == this.filters.grade_id);
+      if (!grade) return false;
+      if (typeof grade.requires_pathway !== 'undefined') return Boolean(grade.requires_pathway);
+      const name = grade.name || '';
+      return name.includes('10') || name.includes('11') || name.includes('12');
+    },
+
+    async fetchBroadsheet(e) { 
+      if (e && e.preventDefault) e.preventDefault(); 
+      if (!this.filters.grade_id || !this.filters.assessment_id) { 
+        alert('Please select Grade and Assessment.'); 
+        return; 
+      }
+      
+      this.data = null; // Fix: Clear previous matrix arrays cleanly before loading new parameters
+      this.loading = true; 
+      this.error = null; 
+      try { 
+        const q = new URLSearchParams({ ...this.filters, format: 'json' }).toString(); 
+        const resp = await fetch('?' + q); 
+        if (!resp.ok) { 
+          const err = await resp.json().catch(() => ({})); 
+          throw new Error(err.error || 'Server ' + resp.status); 
+        } 
+        this.data = await resp.json(); 
+        setTimeout(() => { 
+          const el = document.getElementById('results'); 
+          if (el) el.scrollIntoView({ behavior: 'smooth' }); 
+        }, 120);
+      } catch (e) { 
+        console.error(e); 
+        this.error = 'Failed to load broadsheet: ' + e.message; 
+      } finally { 
+        this.loading = false; 
+      } 
+    },
+
+    downloadPDF() { 
+      if (!this.data) return; 
+      try { 
+        const { jsPDF } = window.jspdf; 
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }); 
+        
+        let currentY = 38;
+        const schoolName = this.data.school_name || 'SCHOOL SCORESHEET';
+        const gradeInfo = `${this.data.grade_name} ${this.data.stream_name && this.data.stream_name !== 'All Streams' ? '- ' + this.data.stream_name : ''}`;
+        const assessmentInfo = `Assessment: ${this.data.assessment_name}`;
+
+        const drawHeader = (docInstance, titleSuffix = '') => {
+          docInstance.setFontSize(22); 
+          docInstance.setTextColor(15, 23, 42); 
+          docInstance.setFont('helvetica', 'bold'); 
+          docInstance.text(titleSuffix ? `${schoolName} • ${titleSuffix}` : schoolName, 14, 18); 
+          
+          docInstance.setFontSize(11); 
+          docInstance.setTextColor(79, 70, 229); 
+          docInstance.text(gradeInfo, 14, 25); 
+          
+          docInstance.setFontSize(10); 
+          docInstance.setTextColor(100, 116, 139); 
+          docInstance.text(assessmentInfo, 14, 31);
+        };
+
+        if (this.data.pathway_tables && this.data.pathway_tables.length > 0) {
+          this.data.pathway_tables.forEach((tbl, tIdx) => {
+            if (tIdx > 0) {
+              doc.addPage();
+              currentY = 38;
             }
-        };
+            drawHeader(doc, tbl.pathway);
 
-        const handleGradeChange = (e) => {
-            const val = e.target.value;
-            setFilters(prev => ({ ...prev, grade_id: val, stream_id: '' }));
-            fetchMetadata(val);
-        };
+            const head = [['#', 'ADM', 'Student', 'Gender', ...(tbl.subjects || []), 'Total', 'Avg', 'Grd']]; 
+            const rows = (tbl.students || []).map((s, i) => [
+              i + 1, 
+              s.adm, 
+              (s.name || '').toUpperCase(), 
+              s.gender, 
+              ...(s.marks || []), 
+              s.total, 
+              s.avg + '%', 
+              s.grade
+            ]); 
 
-        const handleFilterChange = (e) => {
-            const { name, value } = e.target;
-            setFilters(prev => ({ ...prev, [name]: value }));
-        };
-
-        const fetchBroadsheet = async (e) => {
-            if (e) e.preventDefault();
-            if (!filters.grade_id || !filters.assessment_id) {
-                alert("Please select Grade and Assessment.");
-                return;
-            }
-
-            setLoading(true);
-            setError(null);
-            try {
-                const query = new URLSearchParams({
-                    ...filters,
-                    format: 'json'
-                }).toString();
-                const response = await fetch(`?${query}`);
-                if (!response.ok) {
-                    const errData = await response.json().catch(() => ({}));
-                    throw new Error(errData.error || `Server returned ${response.status}`);
-                }
-                const result = await response.json();
-                setData(result);
-            } catch (err) {
-                console.error('Broadsheet Error:', err);
-                setError(`Failed to load broadsheet: ${err.message}`);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        const downloadPDF = () => {
-            if (!data) return;
-            try {
-                const { jsPDF } = window.jspdf;
-                const doc = new jsPDF({
-                    orientation: 'landscape',
-                    unit: 'mm',
-                    format: 'a4'
-                });
-
-                doc.setFontSize(22);
-                doc.setTextColor(15, 23, 42); 
-                doc.setFont('helvetica', 'bold');
-                doc.text(data.school_name || "SCHOOL SCORESHEET", 14, 18);
-                
-                doc.setFontSize(11);
-                doc.setTextColor(79, 70, 229); 
-                doc.text(`${data.grade_name} ${data.stream_name ? '- ' + data.stream_name : ''}`, 14, 25);
-
-                doc.setFontSize(10);
-                doc.setTextColor(100, 116, 139); 
-                doc.text(`Assessment: ${data.assessment_name}`, 14, 31);
-                
-                doc.setFontSize(9);
+            doc.autoTable({ 
+              head, 
+              body: rows, 
+              startY: currentY, 
+              theme: 'striped', 
+              headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 7, fontStyle: 'bold', halign: 'center' }, 
+              styles: { fontSize: 7, cellPadding: 2, valign: 'middle' }, 
+              margin: { top: 35, bottom: 20 }, 
+              didDrawPage: function(drawData) { 
+                const ph = doc.internal.pageSize.height, pw = doc.internal.pageSize.width; 
+                doc.setFontSize(8); 
                 doc.setTextColor(148, 163, 184); 
-                doc.setFont('helvetica', 'normal');
-                doc.text(`Official Academic Mark Sheet • Sorted by ${filters.sort}`, 283, 31, { align: 'right' });
+                doc.text(`© ${new Date().getFullYear()} mwalimuease.com • Page ${drawData.pageNumber}`, pw / 2, ph - 10, { align: 'center' }); 
+              } 
+            }); 
+          });
+        } else {
+          drawHeader(doc);
+          
+          const head = [['#', 'ADM', 'Student', 'Gender', ...(this.data.subjects || []), 'Total', 'Avg', 'Grd']]; 
+          const rows = (this.data.students || []).map((s, i) => [
+            i + 1, 
+            s.adm, 
+            (s.name || '').toUpperCase(), 
+            s.gender, 
+            ...(s.marks || []), 
+            s.total, 
+            s.avg + '%', 
+            s.grade
+          ]); 
 
-                const tableHeaders = [['#', 'ADM', 'Student Name', 'Gender', ...data.subjects, 'Total', 'Avg', 'Grd']];
-                const tableRows = data.students.map((s, index) => [
-                    index + 1,
-                    s.adm,
-                    (s.name || '').toUpperCase(),
-                    s.gender,
-                    ...s.marks,
-                    s.total,
-                    s.avg + '%',
-                    s.grade
-                ]);
-
-                doc.autoTable({
-                    head: tableHeaders,
-                    body: tableRows,
-                    startY: 38,
-                    theme: 'striped',
-                    headStyles: { 
-                        fillColor: [79, 70, 229], 
-                        textColor: 255, 
-                        fontSize: 7, 
-                        fontStyle: 'bold',
-                        halign: 'center'
-                    },
-                    styles: { 
-                        fontSize: 7, 
-                        cellPadding: 2,
-                        valign: 'middle'
-                    },
-                    columnStyles: {
-                        0: { halign: 'center', cellWidth: 8 }, 
-                        1: { halign: 'left', cellWidth: 15 }, 
-                        2: { halign: 'left', fontStyle: 'bold', cellWidth: 40 }, 
-                        3: { halign: 'center', cellWidth: 15 },
-                    },
-                    didParseCell: function(cellData) {
-                        if (cellData.column.index > 3) {
-                            cellData.cell.styles.halign = 'center';
-                        }
-                    },
-                    margin: { top: 35, bottom: 20 },
-                    didDrawPage: function(drawData) {
-                        const pageHeight = doc.internal.pageSize.height;
-                        const pageWidth = doc.internal.pageSize.width;
-                        doc.setFontSize(8);
-                        doc.setTextColor(148, 163, 184);
-                        doc.text(
-                            `© ${new Date().getFullYear()} mwalimuease.com • Excellence in Education Management • Page ${drawData.pageNumber}`,
-                            pageWidth / 2,
-                            pageHeight - 10,
-                            { align: 'center' }
-                        );
-                    }
-                });
-
-                doc.save(`MarkSheet_${data.grade_name.replace(/\s+/g, '_')}_${data.assessment_name.replace(/\s+/g, '_')}.pdf`);
-            } catch (err) {
-                console.error('PDF Error:', err);
-                alert("Failed to generate PDF. Check console for details.");
-            }
-        };
-
-        if (error) {
-            return (
-                <div className="white-card p-10 md:p-20 text-center border-rose-200 bg-rose-50/30 mb-12">
-                    <div className="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-rose-100">
-                        <span className="text-3xl">⚠️</span>
-                    </div>
-                    <h2 className="text-2xl font-black text-rose-800 mb-2">System Error</h2>
-                    <p className="text-rose-600 max-w-md mx-auto font-medium mb-8">{error}</p>
-                    <button 
-                        onClick={() => window.location.reload()}
-                        className="px-10 py-4 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all shadow-lg active:scale-95"
-                    >
-                        Try Again
-                    </button>
-                </div>
-            );
+          doc.autoTable({ 
+            head, 
+            body: rows, 
+            startY: currentY, 
+            theme: 'striped', 
+            headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 7, fontStyle: 'bold', halign: 'center' }, 
+            styles: { fontSize: 7, cellPadding: 2, valign: 'middle' }, 
+            margin: { top: 35, bottom: 20 }, 
+            didDrawPage: function(drawData) { 
+              const ph = doc.internal.pageSize.height, pw = doc.internal.pageSize.width; 
+              doc.setFontSize(8); 
+              doc.setTextColor(148, 163, 184); 
+              doc.text(`© ${new Date().getFullYear()} mwalimuease.com • Page ${drawData.pageNumber}`, pw / 2, ph - 10, { align: 'center' }); 
+            } 
+          }); 
         }
 
-        if (metaLoading) {
-            return (
-                <div className="flex flex-col items-center justify-center p-20">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
-                    <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Loading Core Systems...</p>
-                </div>
-            );
-        }
-
-        return (
-            <div className="animate-fade-up">
-                {/* Header */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12">
-                    <div>
-                        <a href="{% url 'portal:reports_home' %}" className="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-6 transition-colors group">
-                            <svg className="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                            <span className="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
-                        </a>
-                        <h1 className="text-4xl font-black text-slate-900 tracking-tight mb-2">
-                            Official <span className="text-indigo-600">Mark Sheet</span>
-                        </h1>
-                        <p className="text-slate-600 font-medium">Detailed performance matrix for your students and subjects.</p>
-                    </div>
-
-                    {data && (
-                        <div className="flex items-center gap-3">
-                            <button onClick={downloadPDF} className="w-full md:w-auto px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all shadow-lg shadow-indigo-100 flex items-center justify-center gap-3 active:scale-95">
-                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
-                                Export PDF
-                            </button>
-                        </div>
-                    )}
-                </div>
-
-                {/* Filters */}
-                <div className="white-card p-6 md:p-8 mb-12">
-                    <form onSubmit={fetchBroadsheet} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-                        <div className="space-y-2">
-                            <label className="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Grade Level</label>
-                            <select 
-                                name="grade_id" 
-                                value={filters.grade_id} 
-                                onChange={handleGradeChange}
-                                className="mark-input-custom" 
-                                required
-                            >
-                                <option value="">Select Grade</option>
-                                {grades.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-                            </select>
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Stream (Optional)</label>
-                            <select 
-                                name="stream_id" 
-                                value={filters.stream_id} 
-                                onChange={handleFilterChange}
-                                className="mark-input-custom"
-                            >
-                                <option value="">All Streams</option>
-                                {streams.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                            </select>
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Assessment Type</label>
-                            <select 
-                                name="assessment_id" 
-                                value={filters.assessment_id} 
-                                onChange={handleFilterChange}
-                                className="mark-input-custom" 
-                                required
-                            >
-                                <option value="">Select Assessment</option>
-                                {assessments.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                            </select>
-                        </div>
-                        <div className="space-y-2">
-                            <label className="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Sort By</label>
-                            <select 
-                                name="sort" 
-                                value={filters.sort} 
-                                onChange={handleFilterChange}
-                                className="mark-input-custom"
-                            >
-                                <option value="name">Name (A-Z)</option>
-                                <option value="ranked">Ranked (Mean %)</option>
-                                <option value="admission">Admission #</option>
-                            </select>
-                        </div>
-                        <div className="flex items-end">
-                            <button 
-                                type="submit" 
-                                disabled={loading}
-                                className={`w-full py-4 bg-slate-900 hover:bg-black text-white font-black rounded-xl transition-all uppercase text-[10px] tracking-widest shadow-lg flex items-center justify-center gap-3 active:scale-95 ${loading ? 'opacity-70' : ''}`}
-                            >
-                                {loading ? 'Generating...' : 'Generate Matrix'}
-                            </button>
-                        </div>
-                    </form>
-                </div>
-
-                {loading ? (
-                    <div className="white-card p-20 text-center mb-12 flex flex-col items-center">
-                         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
-                         <p className="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Processing Results...</p>
-                    </div>
-                ) : data ? (
-                    <>
-                        {/* Desktop Table */}
-                        <div className="hidden lg:block white-card overflow-hidden mb-12">
-                            <div className="p-8 border-b border-slate-50 bg-slate-50/50">
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <h2 className="text-xl font-black text-slate-900">{data.school_name}</h2>
-                                        <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">Academic Mark Sheet - {data.assessment_name}</p>
-                                    </div>
-                                    <div className="text-right">
-                                        <span className="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black uppercase tracking-widest border border-indigo-100">
-                                            {data.grade_name} {data.stream_name !== 'All Streams' ? '- ' + data.stream_name : ''}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="overflow-x-auto">
-                                <table className="w-full border-collapse">
-                                    <thead>
-                                        <tr className="bg-slate-50/50 border-b border-slate-100">
-                                            <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">#</th>
-                                            <th className="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Student</th>
-                                            <th className="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Gender</th>
-                                            {data.subjects.map(sub => (
-                                                <th key={sub} className="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest min-w-[80px]">{sub}</th>
-                                            ))}
-                                            <th className="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Total</th>
-                                            <th className="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Mean</th>
-                                            <th className="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Grade</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100">
-                                        {data.students.map((row, idx) => (
-                                            <tr key={idx} className="hover:bg-slate-50/80 transition-colors group">
-                                                <td className="px-6 py-5 text-xs font-bold text-slate-300">{idx + 1}</td>
-                                                <td className="px-6 py-5">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-[10px] font-black text-slate-500 border border-slate-200 group-hover:bg-indigo-600 group-hover:text-white transition-all">
-                                                            {(row.name || '').charAt(0)}
-                                                        </div>
-                                                        <div>
-                                                            <div className="text-sm font-black text-slate-800">{row.name}</div>
-                                                            <div className="text-[9px] text-slate-400 font-bold tracking-wider">{row.adm}</div>
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-5 text-center">
-                                                    <span className="text-[10px] font-black text-slate-500 uppercase">{row.gender}</span>
-                                                </td>
-                                                {row.marks.map((mark, mIdx) => (
-                                                    <td key={mIdx} className="px-6 py-5 text-center">
-                                                        <span className={`text-sm font-bold ${mark === '-' ? 'text-slate-200' : 'text-slate-700'}`}>{mark}</span>
-                                                    </td>
-                                                ))}
-                                                <td className="px-6 py-5 text-center bg-indigo-50/20">
-                                                    <span className="text-sm font-black text-indigo-600">{row.total}</span>
-                                                </td>
-                                                <td className="px-6 py-5 text-center bg-indigo-50/20">
-                                                    <span className="text-sm font-black text-indigo-600">{row.avg}%</span>
-                                                </td>
-                                                <td className="px-6 py-5 text-center bg-indigo-50/20">
-                                                    <span className="px-3 py-1 bg-white border border-indigo-100 rounded-lg text-[10px] font-black text-indigo-600 shadow-sm">
-                                                        {row.grade}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        {/* Mobile Cards */}
-                        <div className="lg:hidden space-y-6 mb-12">
-                            {data.students.map((row, idx) => (
-                                <div key={idx} className="white-card p-6 space-y-6 hover:scale-[1.02] transition-all">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-4">
-                                            <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 font-black border border-indigo-100 shadow-sm">
-                                                {(row.name || '').split(' ').filter(n => n).map(n => n[0]).join('')}
-                                            </div>
-                                            <div>
-                                                <div className="text-base font-black text-slate-800">{row.name}</div>
-                                                <div className="text-[10px] text-slate-400 font-bold tracking-wider uppercase">{row.adm}</div>
-                                                <div className="text-[9px] text-indigo-600 font-black uppercase mt-1">{row.gender}</div>
-                                            </div>
-                                        </div>
-                                        <div className="text-right">
-                                            <span className="px-3 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-black uppercase tracking-widest shadow-lg shadow-indigo-100">
-                                                {row.grade}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                                        {data.subjects.map((sub, mIdx) => (
-                                            <div key={mIdx} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center justify-center text-center">
-                                                <span className="text-[8px] text-slate-400 font-black uppercase tracking-widest mb-1">{sub}</span>
-                                                <span className="text-sm font-black text-slate-700">{row.marks[mIdx]}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                    
-                                    <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50">
-                                        <div className="text-center">
-                                            <span className="text-[9px] text-slate-400 font-black uppercase tracking-widest block mb-1">Total Marks</span>
-                                            <span className="text-lg font-black text-indigo-600">{row.total}</span>
-                                        </div>
-                                        <div className="text-center">
-                                            <span className="text-[9px] text-slate-400 font-black uppercase tracking-widest block mb-1">Mean Score</span>
-                                            <span className="text-lg font-black text-indigo-600">{row.avg}%</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </>
-                ) : (
-                    <div className="white-card p-20 text-center border-dashed border-2 border-slate-200 bg-slate-50/30 mb-12">
-                        <div className="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-slate-100">
-                            <span className="text-3xl opacity-40">📊</span>
-                        </div>
-                        <h2 className="text-2xl font-black text-slate-800 mb-2">Ready to Generate</h2>
-                        <p className="text-slate-500 max-w-md mx-auto font-medium">Select a grade and assessment to view the academic performance matrix.</p>
-                    </div>
-                )}
-
-                <div className="flex justify-center pb-12">
-                    <a href="{% url 'portal:reports_home' %}" className="px-8 py-4 bg-indigo-600 hover:bg-indigo-700 rounded-2xl text-[10px] font-black text-white transition-all uppercase tracking-[0.2em] shadow-xl active:scale-95">
-                        Return to Hub
-                    </a>
-                </div>
-            </div>
-        );
-    };
-
-    // Global error listener to catch transpilation or runtime errors before React mounts
-    window.onerror = function(message, source, lineno, colno, error) {
-        const root = document.getElementById('broadsheet-root');
-        if (root && root.innerHTML.includes('animate-spin')) {
-            root.innerHTML = `
-                <div class="white-card p-10 text-center border-rose-200 bg-rose-50 mb-12">
-                    <h2 class="text-xl font-black text-rose-800 mb-2">Critical Initialization Error</h2>
-                    <p class="text-rose-600 font-medium mb-4">${message}</p>
-                    <button onclick="window.location.reload()" class="px-6 py-2 bg-rose-600 text-white rounded-xl font-bold text-xs uppercase tracking-widest">Retry</button>
-                </div>
-            `;
-        }
-        return false;
-    };
-
-    const root = ReactDOM.createRoot(document.getElementById('broadsheet-root'));
-    root.render(<BroadsheetApp />);
+        doc.save(`MarkSheet_${this.data.grade_name.replace(/\s+/g, '_')}_${this.data.assessment_name.replace(/\s+/g, '_')}.pdf`);
+      } catch (e) { 
+        console.error(e); 
+        alert('Failed to generate PDF.'); 
+      } 
+    }
+  }
+}
 </script>
 {% endblock %}

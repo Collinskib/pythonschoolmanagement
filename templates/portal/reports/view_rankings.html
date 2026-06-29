@@ -5,1113 +5,1470 @@
 
 {% block extra_css %}
 <style>
+    /* ── Reset & Base ── */
     body {
-        background: #f8fafc !important;
+        background: #f1f5f9 !important;
         color: #0f172a !important;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
     }
     .animated-bg, .grid-overlay, .orb {
         display: none !important;
     }
-    .white-card {
-        background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 1.5rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-        transition: all 0.3s ease;
+
+    /* ── Glass Card ── */
+    .glass-card {
+        background: rgba(255, 255, 255, 0.75);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+        border-radius: 2rem;
+        transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .white-card:hover {
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-    }
-    .ranking-input {
-        @apply w-full px-5 py-4 bg-white border-2 border-slate-300 rounded-2xl focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 outline-none transition-all text-slate-900 placeholder-slate-400 font-bold shadow-sm hover:shadow-md;
-        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
-        background-position: right 1rem center;
-        background-repeat: no-repeat;
-        background-size: 1.5em 1.5em;
+    .glass-card:hover {
+        box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.15);
+        transform: translateY(-2px);
     }
 
-    /* Theme Overrides for PDF */
-    .theme-professional { color: #1e293b !important; }
-    .theme-modern { color: #4338ca !important; }
-    .theme-classic { font-family: 'Times New Roman', serif !important; }
-
-    [x-cloak] { display: none !important; }
-
-    /* Custom Scrollbar */
+    /* ── Custom Scrollbar ── */
     .custom-scrollbar::-webkit-scrollbar {
         height: 8px;
         width: 8px;
     }
     .custom-scrollbar::-webkit-scrollbar-track {
-        background: #f1f5f9;
-        border-radius: 10px;
+        background: #e9edf2;
+        border-radius: 12px;
     }
     .custom-scrollbar::-webkit-scrollbar-thumb {
         background: #cbd5e1;
-        border-radius: 10px;
+        border-radius: 12px;
         border: 2px solid #f1f5f9;
     }
     .custom-scrollbar::-webkit-scrollbar-thumb:hover {
         background: #94a3b8;
     }
+
+    /* ── Rank Badges ── */
+    .rank-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.2rem;
+        height: 2.2rem;
+        border-radius: 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 800;
+        transition: all 0.2s;
+    }
+    .rank-badge.top-1 {
+        background: #fef3c7;
+        color: #b45309;
+        border: 2px solid #f59e0b;
+        box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.15);
+    }
+    .rank-badge.top-2 {
+        background: #e5e7eb;
+        color: #4b5563;
+        border: 2px solid #9ca3af;
+        box-shadow: 0 0 0 4px rgba(156, 163, 175, 0.12);
+    }
+    .rank-badge.top-3 {
+        background: #fde68a;
+        color: #92400e;
+        border: 2px solid #d97706;
+        box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.12);
+    }
+    .rank-badge.default {
+        background: #f1f5f9;
+        color: #64748b;
+        border: 1px solid #e2e8f0;
+    }
+
+    /* ── Enhanced Inputs & Dropdowns ── */
+    .input-modern {
+        width: 100%;
+        padding: 1rem 1.25rem;
+        background: #ffffff;
+        border: 2px solid #d1d5db;
+        border-radius: 1rem;
+        font-weight: 600;
+        color: #0f172a;
+        outline: none;
+        transition: all 0.2s;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        appearance: none;
+        -webkit-appearance: none;
+    }
+    .input-modern:hover {
+        border-color: #a5b4fc;
+        background: #fafbff;
+    }
+    .input-modern:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
+        background: #ffffff;
+    }
+    /* Custom dropdown arrow */
+    .select-wrapper {
+        position: relative;
+    }
+    .select-wrapper::after {
+        content: '';
+        position: absolute;
+        right: 1.25rem;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 0.75rem;
+        height: 0.75rem;
+        background: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e") no-repeat center;
+        background-size: contain;
+        pointer-events: none;
+        transition: transform 0.2s;
+    }
+    .select-wrapper:hover::after {
+        stroke: #4f46e5;
+    }
+    .input-modern:focus + .select-wrapper::after {
+        transform: translateY(-50%) rotate(180deg);
+    }
+
+    /* ── Primary Button (highly visible) ── */
+    .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        padding: 1rem 2rem;
+        background: linear-gradient(135deg, #4f46e5, #4338ca);
+        color: #ffffff;
+        font-weight: 700;
+        font-size: 0.75rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        border: none;
+        border-radius: 1.25rem;
+        box-shadow: 0 8px 24px -6px rgba(79, 70, 229, 0.4);
+        transition: all 0.25s ease;
+        cursor: pointer;
+        width: 100%;
+    }
+    .btn-primary:hover:not(:disabled) {
+        background: linear-gradient(135deg, #4338ca, #3730a3);
+        transform: translateY(-2px);
+        box-shadow: 0 12px 32px -6px rgba(79, 70, 229, 0.5);
+    }
+    .btn-primary:active:not(:disabled) {
+        transform: scale(0.97);
+    }
+    .btn-primary:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        transform: none;
+        box-shadow: none;
+    }
+    .btn-primary svg {
+        width: 1.25rem;
+        height: 1.25rem;
+        stroke: currentColor;
+        flex-shrink: 0;
+    }
+
+    /* ── Table Enhancements ── */
+    .merit-table th {
+        background: #f8fafc;
+        font-size: 0.6rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #475569;
+        font-weight: 800;
+        padding: 1rem 0.75rem;
+        border-bottom: 2px solid #e2e8f0;
+    }
+    .merit-table td {
+        padding: 0.8rem 0.75rem;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 0.8rem;
+        vertical-align: middle;
+    }
+    .merit-table tbody tr {
+        transition: background 0.15s;
+    }
+    .merit-table tbody tr:hover {
+        background: #f8fafc;
+    }
+
+    /* ── Misc ── */
+    .gradient-border {
+        position: relative;
+        background: white;
+        border-radius: 2rem;
+        padding: 2px;
+        background-clip: padding-box;
+        border: 2px solid transparent;
+    }
+    .gradient-border::before {
+        content: '';
+        position: absolute;
+        inset: -2px;
+        border-radius: 2rem;
+        padding: 2px;
+        background: linear-gradient(135deg, #818cf8, #f59e0b);
+        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        pointer-events: none;
+    }
+
+    /* ── Alpine Cloak ── */
+    [x-cloak] { display: none !important; }
+
+    /* ── Animations ── */
+    @keyframes fadeSlideUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-slide-up {
+        animation: fadeSlideUp 0.5s ease-out forwards;
+    }
 </style>
+
+<!-- External Libraries -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
 {% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-slate-50/50" x-data="{ loaded: false, pdfTheme: 'light' }" x-init="setTimeout(() => loaded = true, 50)">
-    <div class="w-full mx-auto px-4 md:px-10 pt-8 pb-16">
-        <div class="max-w-[140rem] mx-auto" id="reportContent">
-            
-            {% if rankings %}
-            <!-- School Branding Header (Captured in PDF) -->
-            <div class="white-card p-10 mb-12 border-2 border-slate-200 shadow-lg text-center relative overflow-hidden" id="reportBranding">
-                <div class="absolute top-0 right-0 w-32 h-32 bg-amber-500/5 rounded-full -mr-16 -mt-16 blur-2xl"></div>
-                <div class="absolute bottom-0 left-0 w-48 h-48 bg-indigo-500/5 rounded-full -ml-24 -mb-24 blur-3xl"></div>
-                
+<div 
+    class="min-h-screen py-8 px-4 md:px-10"
+    x-data="rankingsApp()"
+    x-init="init()"
+>
+    <div class="max-w-[1440px] mx-auto space-y-10" id="reportContent">
+
+        <!-- ─── BRANDING HEADER (shown when rankings exist) ─── -->
+        <template x-if="rankingsExist">
+            <div class="glass-card p-8 md:p-12 text-center relative overflow-hidden">
+                <div class="absolute -top-20 -right-20 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl"></div>
+                <div class="absolute -bottom-20 -left-20 w-64 h-64 bg-amber-500/5 rounded-full blur-3xl"></div>
+
                 <div class="relative z-10 flex flex-col items-center">
                     {% if branding.logo %}
-                    <img src="{{ branding.logo.url }}" class="h-24 w-auto mb-6 object-contain" alt="School Logo">
+                        <img src="{{ branding.logo.url }}" class="h-20 w-auto mb-5 object-contain" alt="School Logo">
                     {% else %}
-                    <div class="w-20 h-20 bg-slate-100 rounded-3xl flex items-center justify-center mb-6 shadow-inner">
-                        <span class="text-4xl">🏫</span>
-                    </div>
+                        <div class="w-20 h-20 bg-slate-100 rounded-2xl flex items-center justify-center mb-5 shadow-inner">
+                            <span class="text-4xl">🏫</span>
+                        </div>
                     {% endif %}
 
-                    <h2 class="text-3xl font-black text-slate-900 tracking-tighter uppercase mb-1">
+                    <h2 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight uppercase">
                         {{ branding.report_card_name|default:request.user.school.name }}
                     </h2>
-                    
                     {% if branding.motto %}
-                    <p class="text-[10px] font-black text-amber-600 uppercase tracking-[0.4em] mb-3 italic">"{{ branding.motto }}"</p>
+                        <p class="text-xs font-bold text-amber-600 uppercase tracking-[0.3em] mt-1 italic">
+                            “{{ branding.motto }}”
+                        </p>
                     {% endif %}
 
-                    <div class="w-24 h-1 bg-slate-200 rounded-full mb-4"></div>
+                    <div class="w-20 h-1 bg-slate-200 rounded-full my-5"></div>
 
-                    <div class="space-y-1">
-                        <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">{{ request.user.school.address }}</p>
-                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Official Institutional Academic Record</p>
+                    <div class="text-sm text-slate-500 font-semibold">
+                        {{ request.user.school.address }}
+                    </div>
+                    <div class="text-[0.6rem] font-bold text-slate-400 uppercase tracking-[0.2em] mt-1">
+                        Official Institutional Academic Record
                     </div>
 
-                    <div class="mt-8 pt-8 border-t border-slate-100 w-full flex flex-col md:flex-row justify-between items-center gap-4">
+                    <div class="mt-8 pt-6 border-t border-slate-200/60 w-full grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div class="text-left">
-                            <span class="text-[8px] font-black text-slate-400 uppercase tracking-[0.2em] block mb-1">Exam Reference</span>
-                            <h3 class="text-xl font-black text-slate-900">
-                                {% if selected_assessment_objects.count > 1 %}
-                                    Combined Report
-                                {% else %}
-                                    {{ selected_assessment_objects.first.name|default:"General Merit List" }}
-                                {% endif %}
-                            </h3>
-                            {% if selected_assessment_objects.count > 1 %}
-                            <div class="flex flex-wrap gap-2 mt-2">
-                                {% for ass in selected_assessment_objects %}
-                                <span class="text-[7px] font-black px-2 py-0.5 bg-slate-100 text-slate-500 rounded uppercase">{{ ass.name }}</span>
-                                {% endfor %}
-                            </div>
-                            {% endif %}
-                        </div>
-
-                        <div class="text-center bg-slate-900 text-white px-8 py-3 rounded-2xl shadow-xl">
-                            <span class="text-[8px] font-black text-slate-400 uppercase tracking-[0.2em] block mb-1">Grade Level</span>
-                            <span class="text-lg font-black uppercase tracking-widest">
-                                {% for grade in grades %}
-                                    {% if selected_grade == grade.id|stringformat:"s" %}{{ grade.name }}{% endif %}
-                                {% endfor %}
-                                {% if selected_stream %}
-                                    - {{ grades|get_stream_name:selected_stream }}
-                                {% endif %}
+                            <span class="text-[0.6rem] font-bold text-slate-400 uppercase tracking-[0.2em] block">
+                                Exam Reference
                             </span>
+                            <h3 class="text-lg font-black text-slate-900" x-text="assessmentName"></h3>
+                            <div class="flex flex-wrap gap-2 mt-1">
+                                <template x-for="ass in selectedAssessments" :key="ass.id">
+                                    <span class="text-[0.5rem] font-black px-2 py-0.5 bg-slate-100 text-slate-500 rounded uppercase" x-text="ass.name"></span>
+                                </template>
+                            </div>
                         </div>
-
+                        <div class="text-center bg-slate-900 text-white px-6 py-4 rounded-2xl shadow-lg">
+                            <span class="text-[0.6rem] font-bold text-slate-400 uppercase tracking-[0.2em] block">
+                                Grade Level
+                            </span>
+                            <span class="text-lg font-black uppercase tracking-widest" x-text="gradeDisplay"></span>
+                        </div>
                         <div class="text-right">
-                            <span class="text-[8px] font-black text-slate-400 uppercase tracking-[0.2em] block mb-1">Date Generated</span>
-                            <p class="text-xs font-black text-slate-700">{% now "F j, Y" %}</p>
+                            <span class="text-[0.6rem] font-bold text-slate-400 uppercase tracking-[0.2em] block">
+                                Date Generated
+                            </span>
+                            <p class="text-sm font-black text-slate-700">{% now "F j, Y" %}</p>
                         </div>
                     </div>
                 </div>
             </div>
+        </template>
 
-            <!-- Results Table -->
-                    <div class="relative group">
-                        <input type="text" id="tableSearch" placeholder="Search by name or ADM..." class="pl-10 pr-6 py-4 bg-white border-2 border-slate-200 rounded-xl focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 outline-none transition-all text-sm font-bold w-64 shadow-sm">
-                        <svg class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-amber-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <!-- ─── CONFIGURATION FORM ─── -->
+        <div class="glass-card p-8 md:p-10" id="configFormCard">
+            <form method="GET" @submit.prevent="validateAndSubmit" class="space-y-10">
+                <!-- Row 1: Grade, Stream, Pathway, Grading System -->
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                    <!-- Grade -->
+                    <div class="space-y-2">
+                        <label class="text-[0.65rem] font-bold text-slate-500 uppercase tracking-[0.15em] flex items-center gap-2">
+                            <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center text-[0.6rem]">1</span>
+                            Select Grade
+                        </label>
+                        <div class="select-wrapper">
+                            <select name="grade" id="gradeSelect" x-model="selectedGradeId" @change="handleGradeChange(); updateMetadata()" class="input-modern cursor-pointer">
+                                <option value="">Choose Grade…</option>
+                                {% for grade in grades %}
+                                    <option value="{{ grade.id }}">{{ grade.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
                     </div>
 
-                    <button @click="generateThemedPDF" class="px-8 py-4 bg-slate-900 hover:bg-black text-white font-black rounded-xl transition-all uppercase text-[10px] tracking-widest shadow-lg flex items-center gap-3 active:scale-95 group">
-                        <svg class="w-5 h-5 group-hover:animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    <!-- Stream -->
+                    <div class="space-y-2">
+                        <label class="text-[0.65rem] font-bold text-slate-500 uppercase tracking-[0.15em] flex items-center gap-2">
+                            <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center text-[0.6rem]">2</span>
+                            Stream Filter
+                        </label>
+                        <div class="select-wrapper">
+                            <select name="stream" id="streamSelect" x-model="selectedStreamId" @change="updateMetadata()" class="input-modern cursor-pointer">
+                                <option value="">All Streams</option>
+                                <template x-for="stream in availableStreams" :key="stream.id">
+                                    <option :value="stream.id" x-text="stream.name"></option>
+                                </template>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Pathway -->
+                    <div class="space-y-2" x-show="selectedGradeRequiresPathway" x-cloak>
+                        <label class="text-[0.65rem] font-bold text-slate-500 uppercase tracking-[0.15em] flex items-center gap-2">
+                            <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center text-[0.6rem]">3</span>
+                            Pathway Filter
+                        </label>
+                        <div class="select-wrapper">
+                            <select name="pathway" id="pathwaySelect" x-model="selectedPathwayId" :disabled="!selectedGradeRequiresPathway" @change="updateMetadata()" class="input-modern cursor-pointer">
+                                <option value="">All Pathways</option>
+                                {% for pathway in enabled_pathways %}
+                                    <option value="{{ pathway.id }}">{{ pathway.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Grading System -->
+                    <div class="space-y-2">
+                        <label class="text-[0.65rem] font-bold text-slate-500 uppercase tracking-[0.15em] flex items-center gap-2">
+                            <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center text-[0.6rem]">4</span>
+                            Grading Standard
+                        </label>
+                        <div class="flex bg-slate-100/80 p-1.5 rounded-2xl border border-slate-200/60 shadow-inner">
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="grading_system" value="CBC" x-model="gradingSystem" class="hidden peer">
+                                <span class="block px-4 py-3 rounded-xl text-center text-[0.6rem] font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-md transition-all">CBC/CBE</span>
+                            </label>
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="grading_system" value="844" x-model="gradingSystem" class="hidden peer">
+                                <span class="block px-4 py-3 rounded-xl text-center text-[0.6rem] font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-md transition-all">8-4-4</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Assessments & Weighting -->
+                <div class="space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <label class="text-[0.65rem] font-bold text-slate-900 uppercase tracking-[0.15em]">
+                                5. Assessments & Weighting
+                            </label>
+                            <p class="text-[0.55rem] text-slate-400 font-bold mt-1 uppercase tracking-wider">
+                                Selected weights must total exactly 100%
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-4 px-5 py-2.5 bg-indigo-50/80 rounded-2xl border border-indigo-100/60">
+                            <span class="text-[0.6rem] font-bold text-indigo-400 uppercase tracking-wider">Cumulative</span>
+                            <span class="text-xl font-black text-indigo-600" x-text="totalWeight"></span>
+                            <span class="text-xl font-black text-indigo-200">/</span>
+                            <span class="text-[0.6rem] font-bold text-indigo-400 uppercase tracking-wider" x-text="totalWeight === 100 ? '✓ Balanced' : 'Must equal 100%'"></span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                        {% for assessment in assessments %}
+                            <div 
+                                class="bg-white/80 border-2 rounded-2xl p-5 transition-all duration-200"
+                                :class="assessmentChecks.includes('{{ assessment.id }}') ? 'border-indigo-500 bg-indigo-50/30 shadow-md' : 'border-slate-200/80 hover:border-indigo-300'"
+                            >
+                                <div class="flex items-start gap-3 mb-4">
+                                    <input 
+                                        type="checkbox" 
+                                        name="assessments" 
+                                        value="{{ assessment.id }}"
+                                        x-model="assessmentChecks"
+                                        @change="updateWeights(); updateMetadata()"
+                                        class="w-6 h-6 rounded-lg border-2 border-slate-300 text-indigo-600 focus:ring-2 focus:ring-indigo-500/20 transition-all cursor-pointer"
+                                    >
+                                    <div>
+                                        <span class="text-sm font-black text-slate-800 block uppercase tracking-tight">{{ assessment.name }}</span>
+                                        <span class="text-[0.5rem] font-bold text-slate-400 uppercase tracking-widest">{{ assessment.get_type_display }}</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-3 pt-3 border-t border-slate-100">
+                                    <span class="text-[0.55rem] font-bold text-slate-400 uppercase tracking-wider">Weight %</span>
+                                    <input 
+                                        type="number" 
+                                        name="weight_{{ assessment.id }}"
+                                        x-model="weights['{{ assessment.id }}']"
+                                        @input="updateWeights()"
+                                        min="0"
+                                        max="100"
+                                        class="w-full bg-slate-50/80 border-2 border-slate-200/80 px-3 py-2.5 rounded-xl text-center text-sm font-bold text-slate-800 focus:border-indigo-500 focus:bg-white outline-none transition-all"
+                                        placeholder="100"
+                                    >
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Submit Button - Now Highly Visible -->
+                <button 
+                    type="submit" 
+                    :disabled="submitting"
+                    class="btn-primary"
+                >
+                    <template x-if="!submitting">
+                        <>
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                            <span>Generate Rankings</span>
+                        </>
+                    </template>
+                    <template x-if="submitting">
+                        <>
+                            <svg class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <span>Processing Performance Data…</span>
+                        </>
+                    </template>
+                </button>
+            </form>
+        </div>
+
+        <!-- ─── RESULTS SECTION ─── -->
+        <template x-if="rankingsExist">
+            <div class="space-y-12 animate-fade-slide-up">
+                <!-- Toolbar: Search + Export -->
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div class="relative group flex-1 max-w-xs">
+                        <input 
+                            type="text" 
+                            id="tableSearch" 
+                            placeholder="Search by name or ADM…" 
+                            class="w-full pl-11 pr-5 py-3.5 bg-white/80 border-2 border-slate-200/80 rounded-2xl focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none transition-all text-sm font-semibold shadow-sm"
+                        >
+                        <svg class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </div>
+                    <button 
+                        @click="generateThemedPDF" 
+                        class="px-8 py-3.5 bg-slate-900 hover:bg-black text-white font-bold uppercase text-[0.6rem] tracking-[0.15em] rounded-2xl transition-all shadow-lg flex items-center gap-3 active:scale-95"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                         Export Official Merit List
                     </button>
                 </div>
-                {% endif %}
-            </div>
 
-            <div class="space-y-16">
-                <!-- Configuration Form -->
-                <div class="white-card p-8 md:p-12 border-2 border-slate-200 shadow-xl bg-white relative overflow-visible" id="configFormCard" x-data="{ 
-                    submitting: false,
-                    totalWeight: 0,
-                    validateForm(e) {
-                        const grade = document.getElementById('gradeSelect').value;
-                        const assessments = document.querySelectorAll('input[name=\'assessments\']:checked');
-                        
-                        if (!grade) {
-                            alert('⚠️ Please select a Grade Level to continue.');
-                            e.preventDefault();
-                            return false;
-                        }
-                        if (assessments.length === 0) {
-                            alert('⚠️ Please select at least one Assessment to compute rankings.');
-                            e.preventDefault();
-                            return false;
-                        }
-
-                        // Check weights
-                        let sum = 0;
-                        assessments.forEach(cb => {
-                            const weightInput = document.querySelector(`input[name='weight_${cb.value}']`);
-                            sum += parseFloat(weightInput.value || 0);
-                        });
-
-                        if (sum <= 0) {
-                            alert('⚠️ Total weight must be greater than 0.');
-                            e.preventDefault();
-                            return false;
-                        }
-
-                        this.submitting = true;
-                        return true;
-                    },
-                    calculateTotal() {
-                        let sum = 0;
-                        const assessments = document.querySelectorAll('input[name=\'assessments\']:checked');
-                        assessments.forEach(cb => {
-                            const weightInput = document.querySelector(`input[name='weight_${cb.value}']`);
-                            sum += parseFloat(weightInput.value || 0);
-                        });
-                        this.totalWeight = sum;
-                    }
-                }" x-init="calculateTotal()">
-                    
-                <form method="GET" id="rankingsForm" @submit="validateForm($event)" class="space-y-12">
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                        <div class="space-y-4">
-                            <label class="text-[11px] text-slate-500 font-black uppercase tracking-[0.2em] flex items-center gap-2">
-                                <span class="w-5 h-5 bg-indigo-600 text-white rounded-full flex items-center justify-center text-[10px]">1</span>
-                                Select Grade Level
-                            </label>
-                            <div class="relative group">
-                                <select name="grade" id="gradeSelect" required class="w-full px-6 py-5 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-indigo-600 focus:ring-8 focus:ring-indigo-600/5 outline-none transition-all text-slate-900 font-black text-sm appearance-none cursor-pointer group-hover:border-slate-300">
-                                    <option value="">Choose Grade...</option>
-                                    {% for grade in grades %}
-                                    <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
-                                    {% endfor %}
-                                </select>
-                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-hover:text-indigo-600 transition-colors">
-                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"/></svg>
-                                </div>
+                <!-- Merit Table -->
+                <div class="glass-card overflow-hidden p-0 border-0">
+                    <div class="overflow-x-auto custom-scrollbar relative">
+                        {% if not request.user.school.is_paid %}
+                            <div class="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden z-10 opacity-[0.04]">
+                                <div class="text-[10rem] font-black -rotate-12 uppercase whitespace-nowrap">Trial Version • Trial Version</div>
                             </div>
-                        </div>
-
-                        <div class="space-y-4">
-                            <label class="text-[11px] text-slate-500 font-black uppercase tracking-[0.2em] flex items-center gap-2">
-                                <span class="w-5 h-5 bg-indigo-600 text-white rounded-full flex items-center justify-center text-[10px]">2</span>
-                                Stream Filter
-                            </label>
-                            <div class="relative group">
-                                <select name="stream" id="streamSelect" class="w-full px-6 py-5 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-indigo-600 focus:ring-8 focus:ring-indigo-600/5 outline-none transition-all text-slate-900 font-black text-sm appearance-none cursor-pointer group-hover:border-slate-300">
-                                    <option value="">Institutional (All Streams)</option>
-                                </select>
-                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 group-hover:text-indigo-600 transition-colors">
-                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"/></svg>
-                                </div>
-                            </div>
-                        </div>
-                        
-                        <div class="space-y-4">
-                            <label class="text-[11px] text-slate-500 font-black uppercase tracking-[0.2em] flex items-center gap-2">
-                                <span class="w-5 h-5 bg-indigo-600 text-white rounded-full flex items-center justify-center text-[10px]">3</span>
-                                Grading Standard
-                            </label>
-                            <div class="flex bg-slate-100 p-2 rounded-2xl border-2 border-slate-200 shadow-inner">
-                                <label class="flex-1 cursor-pointer">
-                                    <input type="radio" name="grading_system" value="CBC" {% if grading_system == 'CBC' %}checked{% endif %} class="hidden peer">
-                                    <span class="block px-6 py-4 rounded-xl text-center text-[11px] font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-lg transition-all">CBC/CBE</span>
-                                </label>
-                                <label class="flex-1 cursor-pointer">
-                                    <input type="radio" name="grading_system" value="844" {% if grading_system != 'CBC' %}checked{% endif %} class="hidden peer">
-                                    <span class="block px-6 py-4 rounded-xl text-center text-[11px] font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-lg transition-all">8-4-4</span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="space-y-8 pt-4">
-                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                            <div>
-                                <label class="text-[11px] text-slate-900 font-black uppercase tracking-[0.2em]">4. Assessments & Weighting</label>
-                                <p class="text-[10px] text-slate-400 font-bold mt-1 uppercase">Weights will be normalized to 100% during computation</p>
-                            </div>
-                            <div class="px-6 py-3 bg-indigo-50 border border-indigo-100 rounded-2xl flex items-center gap-4">
-                                <span class="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Cumulative Weight</span>
-                                <span class="text-xl font-black text-indigo-600" x-text="totalWeight"></span>
-                                <span class="text-xl font-black text-indigo-200">/</span>
-                                <span class="text-[10px] font-black text-indigo-400 uppercase tracking-widest" x-text="totalWeight > 0 ? 'Normalized to 100%' : 'Required'"></span>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {% for assessment in assessments %}
-                            <div class="relative bg-white border-2 border-slate-100 rounded-[2rem] p-6 hover:border-indigo-400 transition-all group/card shadow-sm hover:shadow-xl"
-                                 :class="document.querySelector('input[value=\'{{ assessment.id }}\']')?.checked ? 'border-indigo-600 bg-indigo-50/30' : ''">
-                                <div class="flex items-start justify-between mb-4">
-                                    <div class="flex items-center gap-4">
-                                        <div class="relative">
-                                            <input type="checkbox" name="assessments" value="{{ assessment.id }}" 
-                                                {% if assessment.id in selected_assessments %}checked{% endif %}
-                                                @change="calculateTotal()"
-                                                class="w-8 h-8 rounded-xl border-2 border-slate-200 text-indigo-600 focus:ring-indigo-600 transition-all cursor-pointer peer">
-                                            <div class="absolute inset-0 bg-indigo-600 rounded-xl opacity-0 peer-checked:opacity-10 pointer-events-none"></div>
-                                        </div>
-                                        <div>
-                                            <span class="text-slate-900 text-sm font-black block uppercase tracking-tight">{{ assessment.name }}</span>
-                                            <span class="text-[8px] text-slate-400 font-black uppercase tracking-widest">{{ assessment.get_type_display }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="flex items-center gap-4 pt-4 border-t border-slate-100">
-                                    <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Weight (%)</span>
-                                    {% with w_key="weight_"|add:assessment.id|stringformat:"s" %}
-                                    <input type="number" name="weight_{{ assessment.id }}" 
-                                           value="{{ request_get|dict_get:w_key|default:100 }}" 
-                                           @input="calculateTotal()"
-                                           class="w-full bg-slate-50 border-2 border-slate-100 px-4 py-3 rounded-xl text-center text-sm font-black text-slate-800 focus:border-indigo-500 focus:bg-white outline-none transition-all" 
-                                           placeholder="100">
-                                    {% endwith %}
-                                </div>
-                            </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-
-                    <button type="submit" :disabled="submitting" class="w-full py-6 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-400 text-white font-black uppercase tracking-[0.3em] text-[11px] rounded-[2rem] transition-all shadow-2xl shadow-indigo-100 active:scale-95 flex items-center justify-center gap-6 group">
-                        <template x-if="!submitting">
-                            <div class="flex items-center gap-6">
-                                <svg class="w-6 h-6 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                                <span>Compute Academic Merit Hierarchy</span>
-                            </div>
-                        </template>
-                        <template x-if="submitting">
-                            <div class="flex items-center gap-4">
-                                <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                                <span>Processing Performance Data...</span>
-                            </div>
-                        </template>
-                    </button>
-                </form>
-            </div>
-
-            {% if rankings %}
-            <!-- Results Table -->
-            <div class="white-card overflow-hidden border-2 border-slate-200 relative shadow-2xl" id="meritTableCard">
-                {% if not request.user.school.is_paid %}
-                <div class="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden z-10 opacity-[0.03]">
-                    <div class="text-[12rem] font-black -rotate-12 uppercase whitespace-nowrap">Trial Version • Trial Version • Trial Version</div>
-                </div>
-                {% endif %}
-                
-                <div class="overflow-x-auto custom-scrollbar relative">
-                    <!-- Scroll Hint for Mobile -->
-                    <div class="md:hidden absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white/80 to-transparent pointer-events-none z-20 flex items-center justify-center">
-                        <svg class="w-4 h-4 text-slate-400 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    </div>
-                    <table class="w-full text-left border-collapse min-w-max" id="rankingsTable">
-                        <thead>
-                            <tr class="bg-slate-50 border-b-2 border-slate-100">
-                                <th class="px-6 py-6 text-[10px] font-black uppercase tracking-widest text-slate-600">S.Rank</th>
-                                <th class="px-6 py-6 text-[10px] font-black uppercase tracking-widest text-slate-600">O.Rank</th>
-                                <th class="px-6 py-6 text-[10px] font-black uppercase tracking-widest text-slate-600">Adm</th>
-                                <th class="px-6 py-6 text-[10px] font-black uppercase tracking-widest text-slate-600">Student Name</th>
-                                
-                                {% for subject in subjects %}
-                                <th class="px-4 py-6 text-[9px] font-black uppercase tracking-tighter text-slate-500 text-center border-l border-slate-100">{{ subject.name|truncatechars:10 }}</th>
-                                {% endfor %}
-
-                                <th class="px-6 py-6 text-[10px] font-black uppercase tracking-widest text-slate-600 text-right border-l-2 border-slate-100">Prev %</th>
-                                <th class="px-6 py-6 text-[10px] font-black uppercase tracking-widest text-slate-600 text-right">Dev.</th>
-                                <th class="px-6 py-6 text-[10px] font-black uppercase tracking-widest text-slate-600 text-right">Avg %</th>
-                                <th class="px-6 py-6 text-[10px] font-black uppercase tracking-widest text-slate-600 text-center">Grade</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            {% for item in rankings %}
-                            <tr class="hover:bg-slate-50/80 transition-colors group">
-                                <td class="px-6 py-4">
-                                    <div class="inline-flex items-center justify-center w-8 h-8 rounded-lg {% if item.stream_rank <= 3 %}bg-indigo-100 text-indigo-600 border border-indigo-200 font-black{% else %}bg-slate-50 text-slate-400 border border-slate-100{% endif %} text-xs">
-                                        {{ item.stream_rank }}
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <div class="inline-flex items-center justify-center w-8 h-8 rounded-lg {% if item.overall_rank <= 3 %}bg-amber-100 text-amber-600 border border-amber-200 font-black shadow-sm{% else %}bg-slate-100 text-slate-400 border border-slate-200{% endif %} text-xs">
-                                        {{ item.overall_rank }}
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <span class="text-slate-900 font-mono text-[10px] font-bold px-2 py-0.5 bg-slate-100 rounded border border-slate-200">{{ item.student.admission_number }}</span>
-                                </td>
-                                <td class="px-6 py-4 min-w-[200px]">
-                                    <div class="text-slate-800 font-black group-hover:text-amber-600 transition-colors text-sm uppercase">{{ item.student.first_name }} {{ item.student.last_name }}</div>
-                                </td>
-                                
-                                {% for subject in subjects %}
-                                <td class="px-4 py-4 text-center border-l border-slate-50 font-bold text-xs {% if item.subject_results|dict_get:subject.id < 40 %}text-red-500{% elif item.subject_results|dict_get:subject.id >= 75 %}text-emerald-600{% else %}text-slate-600{% endif %}">
-                                    {% with raw=item.subject_results|dict_get:subject.id display=item.subject_display|dict_get:subject.id %}
-                                        {% if display %}
-                                            {{ display }}
-                                        {% elif raw is not None %}
-                                            {{ raw|floatformat:1 }}
-                                        {% else %}
-                                            -
-                                        {% endif %}
-                                    {% endwith %}
-                                </td>
-                                {% endfor %}
-
-                                <td class="px-6 py-4 text-right border-l-2 border-slate-50 text-slate-400 font-bold text-xs">
-                                    {{ item.prev_avg|default:"-" }}
-                                </td>
-                                <td class="px-6 py-4 text-right font-black text-xs">
-                                    {% if item.deviation is not None %}
-                                        {% if item.deviation > 0 %}
-                                        <span class="text-emerald-600">+{{ item.deviation }}</span>
-                                        {% elif item.deviation < 0 %}
-                                        <span class="text-red-600">{{ item.deviation }}</span>
-                                        {% else %}
-                                        <span class="text-slate-300">0.0</span>
-                                        {% endif %}
-                                    {% else %}
-                                        <span class="text-slate-300">-</span>
-                                    {% endif %}
-                                </td>
-                                <td class="px-6 py-4 text-right">
-                                    <span class="text-sm font-black text-slate-900">{{ item.total_avg }}%</span>
-                                </td>
-                                <td class="px-6 py-4 text-center">
-                                    <span class="px-3 py-1 bg-white border border-slate-200 rounded-lg text-[10px] font-black text-amber-600 group-hover:border-amber-400 transition-all shadow-sm">
-                                        {{ item.grade }}
-                                    </span>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Comparison and Subject Performance Insights -->
-            <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                <div class="white-card p-10 border-2 border-slate-200 shadow-xl xl:col-span-1">
-                    <h3 class="text-2xl font-black text-slate-900 mb-6 flex items-center gap-3">
-                        <span class="p-2 bg-amber-100 rounded-lg text-xl">📉</span>
-                        Assessment Trend Compare
-                    </h3>
-                    <p class="text-sm text-slate-500 mb-6">Shows the current average against the previous assessment if available. If no prior assessment exists, this is the first recorded result.</p>
-                    <div class="h-48 bg-slate-50 rounded-3xl p-6 border border-slate-100 flex items-center justify-center">
-                        <canvas id="comparisonChart"></canvas>
-                    </div>
-                    {% if not summary.comparison_data %}
-                    <p class="text-[10px] text-slate-400 mt-4">No prior assessment found. This report will present the first available record.</p>
-                    {% endif %}
-                </div>
-                <div class="white-card p-10 border-2 border-slate-200 shadow-xl xl:col-span-2" id="subjectChartsCard">
-                    <h3 class="text-2xl font-black text-slate-900 mb-10 flex items-center gap-3">
-                        <span class="p-2 bg-rose-100 rounded-lg text-xl">📈</span>
-                        Subject Performance Distribution
-                    </h3>
-                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-12">
-                        {% for subject in subjects %}
-                        <div class="space-y-4">
-                            <div class="flex justify-between items-center px-2">
-                                <h4 class="text-sm font-black text-slate-700 uppercase tracking-widest">{{ subject.name }}</h4>
-                                <span class="text-[10px] font-bold text-slate-400">Score Frequency</span>
-                            </div>
-                            <div class="bg-slate-50 rounded-2xl p-6 border border-slate-100 h-[300px] relative">
-                                <canvas id="chart-{{ subject.id }}"></canvas>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
-
-            <!-- Summary Reports Grid -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
-                <!-- Subject Merit List (NEW) -->
-                <div class="white-card p-10 border-2 border-slate-200">
-                    <h3 class="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
-                        <span class="p-2 bg-emerald-100 rounded-lg text-xl">📊</span>
-                        Subject Merit Hierarchy
-                    </h3>
-                    <div class="overflow-x-auto custom-scrollbar rounded-2xl border border-slate-100">
-                        <table class="w-full text-left min-w-max">
-                            <thead>
-                                <tr class="bg-slate-50 border-b border-slate-100">
-                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Rank</th>
-                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Subject</th>
-                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right">Mean Points</th>
-                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Assigned Teacher(s)</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                {% for item in summary.ranked_subjects %}
-                                <tr class="hover:bg-slate-50/50 transition-colors">
-                                    <td class="px-6 py-4">
-                                        <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-black text-slate-600">
-                                            {{ item.rank }}
-                                        </div>
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        {% with subject_name=subjects|get_subject_name:item.id %}
-                                        <span class="text-sm font-black text-slate-800">{{ subject_name }}</span>
-                                        {% endwith %}
-                                    </td>
-                                    <td class="px-6 py-4 text-right">
-                                        <span class="text-sm font-black text-emerald-600">{{ item.avg }}%</span>
-                                    </td>
-                                    <td class="px-6 py-4">
-                                        <div class="flex flex-wrap gap-1">
-                                            {% for teacher in item.teachers %}
-                                            <span class="text-[9px] font-bold px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded-md border border-indigo-100">{{ teacher }}</span>
-                                            {% empty %}
-                                            <span class="text-[9px] font-bold text-slate-400 italic">No Teacher Assigned</span>
-                                            {% endfor %}
-                                        </div>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Subject Champions -->
-                <div class="white-card p-10 border-2 border-slate-200">
-                    <h3 class="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
-                        <span class="p-2 bg-amber-100 rounded-lg text-xl">🏆</span>
-                        Subject Champions (Top 3)
-                    </h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {% for subject in subjects %}
-                        {% with stats=summary.subject_stats|dict_get:subject.id %}
-                        {% if stats %}
-                        <div class="bg-slate-50 rounded-2xl p-6 border border-slate-100 hover:border-amber-200 transition-all group">
-                            <div class="flex justify-between items-start mb-6">
-                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">{{ subject.name }}</span>
-                                <div class="text-right">
-                                    <div class="text-lg font-black text-amber-600 leading-none">{{ stats.max }}%</div>
-                                    <div class="text-[8px] font-black text-slate-400 uppercase mt-1">Class Max</div>
-                                </div>
-                            </div>
-                            <div class="space-y-3">
-                                {% for student in stats.top_students %}
-                                <div class="flex items-center justify-between p-2 bg-white rounded-xl border border-slate-100 shadow-sm">
-                                    <div class="flex items-center gap-3">
-                                        <div class="w-6 h-6 rounded-full {% if forloop.counter == 1 %}bg-amber-600{% elif forloop.counter == 2 %}bg-slate-400{% else %}bg-amber-800/60{% endif %} text-white text-[8px] flex items-center justify-center font-black">
-                                            {{ forloop.counter }}
-                                        </div>
-                                        <span class="text-[10px] font-black text-slate-700 truncate max-w-[100px]">{{ student.first_name }} {{ student.last_name }}</span>
-                                    </div>
-                                    {% with scores=stats.top_scores %}
-                                    <span class="text-[10px] font-bold text-slate-500">{{ scores|dict_get_index:forloop.counter0 }}%</span>
-                                    {% endwith %}
-                                </div>
-                                {% endfor %}
-                            </div>
-                        </div>
                         {% endif %}
-                        {% endwith %}
-                        {% endfor %}
-                    </div>
-                </div>
-            </div>
 
-            <!-- Grade Analysis Grid -->
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
-                <!-- Grade Scale Reference -->
-                <div class="white-card p-10 border-2 border-slate-200">
-                    <h3 class="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
-                        <span class="p-2 bg-slate-100 rounded-lg text-xl">🧾</span>
-                        Grade Calculation Reference
-                    </h3>
-                    <p class="text-sm text-slate-500 mb-6">Displayed vertical grade thresholds for the selected grading system.</p>
-                    <div class="grid grid-cols-1 gap-3">
-                        {% if grading_system == 'CBC' %}
-                            {% for grade in grade_scale_cbc %}
-                            <div class="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
-                                <span class="font-black text-slate-900">{{ grade.grade }}</span>
-                                <span class="text-sm text-slate-500">{{ grade.range }}%</span>
-                            </div>
+                        <!-- Pathway Rankings -->
+                        {% if pathway_rankings %}
+                            {% for pr in pathway_rankings %}
+                                <div class="p-4 border-b border-slate-100">
+                                    <h3 class="text-lg font-black">Pathway: {{ pr.pathway.name }}</h3>
+                                </div>
+                                <table class="merit-table w-full min-w-max" id="rankingsTable-{{ pr.pathway.id }}">
+                                    <thead>
+                                        <tr>
+                                            <th>S.Rank</th>
+                                            <th>O.Rank</th>
+                                            <th>Adm</th>
+                                            <th>Student Name</th>
+                                            {% for subject in pr.subjects %}
+                                                <th class="text-center border-l border-slate-200/60">{{ subject.name|truncatechars:10 }}</th>
+                                            {% endfor %}
+                                            <th class="text-right border-l-2 border-slate-200">Prev %</th>
+                                            <th class="text-right">Dev.</th>
+                                            <th class="text-right">Avg %</th>
+                                            <th class="text-center">Grade</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for item in pr.rankings %}
+                                            <tr>
+                                                <td><span class="rank-badge {% if item.stream_rank <= 3 %}top-{{ item.stream_rank }}{% else %}default{% endif %}">{{ item.stream_rank }}</span></td>
+                                                <td><span class="rank-badge {% if item.overall_rank <= 3 %}top-{{ item.overall_rank }}{% else %}default{% endif %}">{{ item.overall_rank }}</span></td>
+                                                <td><span class="font-mono text-[0.65rem] font-bold px-2 py-0.5 bg-slate-100 rounded border border-slate-200">{{ item.student.admission_number }}</span></td>
+                                                <td class="font-black text-slate-800 uppercase text-sm">{{ item.student.first_name }} {{ item.student.last_name }}</td>
+                                                {% for subject in pr.subjects %}
+                                                    <td class="text-center border-l border-slate-100 font-bold">
+                                                        {% with raw=item.subject_results|dict_get:subject.id %}
+                                                            {% if raw is not None %}
+                                                                <div class="text-sm font-black {% if raw < 40 %}text-red-500{% elif raw >= 75 %}text-emerald-600{% else %}text-slate-700{% endif %}">{{ raw|floatformat:1 }}</div>
+                                                                <div class="mt-0.5 text-[0.55rem] font-black px-1.5 py-0.5 bg-white rounded border border-slate-200 inline-block">{{ item.subject_grade_map|dict_get:subject.id }}</div>
+                                                            {% else %}
+                                                                <span class="text-slate-300">—</span>
+                                                            {% endif %}
+                                                        {% endwith %}
+                                                    </td>
+                                                {% endfor %}
+                                                <td class="text-right border-l-2 border-slate-100 text-slate-400 font-bold text-xs">{{ item.prev_avg|default:"-" }}</td>
+                                                <td class="text-right font-bold text-xs">
+                                                    {% if item.deviation is not None %}
+                                                        {% if item.deviation > 0 %}
+                                                            <span class="text-emerald-600">+{{ item.deviation }}</span>
+                                                        {% elif item.deviation < 0 %}
+                                                            <span class="text-red-600">{{ item.deviation }}</span>
+                                                        {% else %}
+                                                            <span class="text-slate-300">0.0</span>
+                                                        {% endif %}
+                                                    {% else %}
+                                                        <span class="text-slate-300">-</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td class="text-right font-black text-slate-900 text-sm">{{ item.total_avg }}%</td>
+                                                <td class="text-center"><span class="px-3 py-1 bg-white border border-slate-200 rounded-xl text-[0.65rem] font-black text-amber-600 shadow-sm">{{ item.grade }}</span></td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
                             {% endfor %}
                         {% else %}
-                            {% for grade in grade_scale_844 %}
-                            <div class="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
-                                <span class="font-black text-slate-900">{{ grade.grade }}</span>
-                                <span class="text-sm text-slate-500">{{ grade.range }}%</span>
-                            </div>
-                            {% endfor %}
+                            <!-- Standard Rankings -->
+                            <table class="merit-table w-full min-w-max" id="rankingsTable">
+                                <thead>
+                                    <tr>
+                                        <th>S.Rank</th>
+                                        <th>O.Rank</th>
+                                        <th>Adm</th>
+                                        <th>Student Name</th>
+                                        {% for subject in subjects %}
+                                            <th class="text-center border-l border-slate-200/60">{{ subject.name|truncatechars:10 }}</th>
+                                        {% endfor %}
+                                        <th class="text-right border-l-2 border-slate-200">Prev %</th>
+                                        <th class="text-right">Dev.</th>
+                                        <th class="text-right">Avg %</th>
+                                        <th class="text-center">Grade</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in rankings %}
+                                        <tr>
+                                            <td><span class="rank-badge {% if item.stream_rank <= 3 %}top-{{ item.stream_rank }}{% else %}default{% endif %}">{{ item.stream_rank }}</span></td>
+                                            <td><span class="rank-badge {% if item.overall_rank <= 3 %}top-{{ item.overall_rank }}{% else %}default{% endif %}">{{ item.overall_rank }}</span></td>
+                                            <td><span class="font-mono text-[0.65rem] font-bold px-2 py-0.5 bg-slate-100 rounded border border-slate-200">{{ item.student.admission_number }}</span></td>
+                                            <td class="font-black text-slate-800 uppercase text-sm">{{ item.student.first_name }} {{ item.student.last_name }}</td>
+                                            {% for subject in subjects %}
+                                                <td class="text-center border-l border-slate-100 font-bold">
+                                                    {% with raw=item.subject_results|dict_get:subject.id %}
+                                                        {% if raw is not None %}
+                                                            <div class="text-sm font-black {% if raw < 40 %}text-red-500{% elif raw >= 75 %}text-emerald-600{% else %}text-slate-700{% endif %}">{{ raw|floatformat:1 }}</div>
+                                                            <div class="mt-0.5 text-[0.55rem] font-black px-1.5 py-0.5 bg-white rounded border border-slate-200 inline-block">{{ item.subject_grade_map|dict_get:subject.id }}</div>
+                                                        {% else %}
+                                                            <span class="text-slate-300">—</span>
+                                                        {% endif %}
+                                                    {% endwith %}
+                                                </td>
+                                            {% endfor %}
+                                            <td class="text-right border-l-2 border-slate-100 text-slate-400 font-bold text-xs">{{ item.prev_avg|default:"-" }}</td>
+                                            <td class="text-right font-bold text-xs">
+                                                {% if item.deviation is not None %}
+                                                    {% if item.deviation > 0 %}
+                                                        <span class="text-emerald-600">+{{ item.deviation }}</span>
+                                                    {% elif item.deviation < 0 %}
+                                                        <span class="text-red-600">{{ item.deviation }}</span>
+                                                    {% else %}
+                                                        <span class="text-slate-300">0.0</span>
+                                                    {% endif %}
+                                                {% else %}
+                                                    <span class="text-slate-300">-</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-right font-black text-slate-900 text-sm">{{ item.total_avg }}%</td>
+                                            <td class="text-center"><span class="px-3 py-1 bg-white border border-slate-200 rounded-xl text-[0.65rem] font-black text-amber-600 shadow-sm">{{ item.grade }}</span></td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
                         {% endif %}
                     </div>
                 </div>
 
-                <!-- Overall Grade Distribution -->
-                <div class="white-card p-10 border-2 border-slate-200">
-                    <h3 class="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
-                        <span class="p-2 bg-indigo-100 rounded-lg text-xl">📊</span>
-                        Institutional Grade Analysis
-                    </h3>
-                    <div class="flex flex-wrap gap-4">
-                        {% for grade_letter, count in summary.grade_counts.items %}
-                        <div class="flex-1 min-w-[100px] bg-slate-50 rounded-2xl p-6 border border-slate-100 text-center hover:border-indigo-200 transition-all">
-                            <div class="text-2xl font-black text-indigo-600 mb-1">{{ grade_letter }}</div>
-                            <div class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Frequency</div>
-                            <div class="text-lg font-black text-slate-900 mt-2">{{ count }}</div>
+                <!-- Charts & Summaries -->
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
+                    <!-- Comparison Chart -->
+                    <div class="glass-card p-8">
+                        <h3 class="text-xl font-black text-slate-900 flex items-center gap-3 mb-6">
+                            <span class="p-2 bg-amber-100 rounded-xl text-lg">📉</span>
+                            Assessment Trend Compare
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-6">Shows the current average against the previous assessment if available.</p>
+                        <div class="h-48 bg-slate-50/80 rounded-2xl p-4 border border-slate-200/60">
+                            <canvas id="comparisonChart"></canvas>
                         </div>
-                        {% endfor %}
+                        {% if not summary.comparison_data %}
+                            <p class="text-[0.55rem] text-slate-400 mt-4">No prior assessment found. This report presents the first available record.</p>
+                        {% endif %}
+                    </div>
+
+                    <!-- Subject Charts -->
+                    <div class="glass-card p-8 xl:col-span-2">
+                        <h3 class="text-xl font-black text-slate-900 flex items-center gap-3 mb-8">
+                            <span class="p-2 bg-rose-100 rounded-xl text-lg">📈</span>
+                            Subject Performance Distribution
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            {% for subject in subjects %}
+                                <div>
+                                    <div class="flex justify-between items-center px-1 mb-3">
+                                        <h4 class="text-sm font-black text-slate-700 uppercase tracking-wider">{{ subject.name }}</h4>
+                                        <span class="text-[0.55rem] font-bold text-slate-400">Score Frequency</span>
+                                    </div>
+                                    <div class="bg-slate-50/80 rounded-2xl p-4 border border-slate-200/60 h-[280px]">
+                                        <canvas id="chart-{{ subject.id }}"></canvas>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
                     </div>
                 </div>
 
-                {% if summary.stream_stats %}
-                <div class="white-card p-10 border-2 border-slate-200">
-                    <h3 class="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
-                        <span class="p-2 bg-emerald-100 rounded-lg text-xl">📈</span>
-                        Stream Performance Benchmarking
-                    </h3>
-                    <div class="space-y-4">
-                        {% for stream_id, stats in summary.stream_stats.items %}
-                        {% with stream_name=grades|get_stream_name:stream_id %}
-                        <div class="flex items-center justify-between p-5 bg-slate-50 rounded-2xl border border-slate-100 hover:border-emerald-200 transition-all">
-                            <div>
-                                <div class="text-sm font-black text-slate-800">{{ stream_name }}</div>
-                                <div class="text-[9px] font-black text-slate-400 uppercase tracking-widest">{{ stats.count }} Students Enrolled</div>
-                            </div>
-                            <div class="text-right">
-                                <div class="text-lg font-black text-emerald-600">{{ stats.avg }}%</div>
-                                <div class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Stream Aggregate</div>
-                            </div>
+                <!-- Subject Merit & Champions -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Subject Merit List -->
+                    <div class="glass-card p-8">
+                        <h3 class="text-xl font-black text-slate-900 flex items-center gap-3 mb-6">
+                            <span class="p-2 bg-emerald-100 rounded-xl text-lg">📊</span>
+                            Subject Merit Hierarchy
+                        </h3>
+                        <div class="overflow-x-auto custom-scrollbar rounded-xl border border-slate-200/60">
+                            <table class="w-full text-left text-sm">
+                                <thead class="bg-slate-50 border-b border-slate-200/60">
+                                    <tr>
+                                        <th class="px-4 py-3 text-[0.6rem] font-black uppercase tracking-wider text-slate-500">Rank</th>
+                                        <th class="px-4 py-3 text-[0.6rem] font-black uppercase tracking-wider text-slate-500">Subject</th>
+                                        <th class="px-4 py-3 text-[0.6rem] font-black uppercase tracking-wider text-slate-500 text-right">Mean %</th>
+                                        <th class="px-4 py-3 text-[0.6rem] font-black uppercase tracking-wider text-slate-500">Teacher(s)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    {% for item in summary.ranked_subjects %}
+                                        <tr class="hover:bg-slate-50/60 transition-colors">
+                                            <td class="px-4 py-3"><span class="rank-badge default text-[0.6rem] w-7 h-7">{{ item.rank }}</span></td>
+                                            <td class="px-4 py-3 font-bold text-slate-800">
+                                                {% with subject_name=subjects|get_subject_name:item.id %}
+                                                    {{ subject_name }}
+                                                {% endwith %}
+                                            </td>
+                                            <td class="px-4 py-3 text-right font-black text-emerald-600">{{ item.avg }}%</td>
+                                            <td class="px-4 py-3">
+                                                <div class="flex flex-wrap gap-1">
+                                                    {% for teacher in item.teachers %}
+                                                        <span class="text-[0.55rem] font-bold px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded-md border border-indigo-100">{{ teacher }}</span>
+                                                    {% empty %}
+                                                        <span class="text-[0.55rem] font-bold text-slate-400 italic">No Teacher Assigned</span>
+                                                    {% endfor %}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
                         </div>
-                        {% endwith %}
-                        {% endfor %}
+                    </div>
+
+                    <!-- Subject Champions -->
+                    <div class="glass-card p-8">
+                        <h3 class="text-xl font-black text-slate-900 flex items-center gap-3 mb-6">
+                            <span class="p-2 bg-amber-100 rounded-xl text-lg">🏆</span>
+                            Subject Champions (Top 3)
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            {% for subject in subjects %}
+                                {% with stats=summary.subject_stats|dict_get:subject.id %}
+                                    {% if stats %}
+                                        <div class="bg-slate-50/80 rounded-2xl p-5 border border-slate-200/60 hover:border-amber-200 transition-all">
+                                            <div class="flex justify-between items-start mb-4">
+                                                <span class="text-[0.6rem] font-bold text-slate-400 uppercase tracking-wider">{{ subject.name }}</span>
+                                                <div class="text-right">
+                                                    <div class="text-lg font-black text-amber-600 leading-none">{{ stats.max }}%</div>
+                                                    <div class="text-[0.5rem] font-bold text-slate-400 uppercase mt-0.5">Class Max</div>
+                                                </div>
+                                            </div>
+                                            <div class="space-y-2.5">
+                                                {% for student in stats.top_students|slice:":3" %}
+                                                    <div class="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-200/60 shadow-sm">
+                                                        <div class="flex items-center gap-2.5">
+                                                            <div class="w-6 h-6 rounded-full {% if forloop.counter == 1 %}bg-amber-600{% elif forloop.counter == 2 %}bg-slate-400{% else %}bg-amber-800/60{% endif %} text-white text-[0.55rem] flex items-center justify-center font-black">
+                                                                {{ forloop.counter }}
+                                                            </div>
+                                                            <span class="text-[0.7rem] font-black text-slate-700 truncate max-w-[100px]">{{ student.first_name }} {{ student.last_name }}</span>
+                                                        </div>
+                                                        {% with scores=stats.top_scores %}
+                                                            <span class="text-[0.65rem] font-bold text-slate-500">{{ scores|dict_get_index:forloop.counter0 }}%</span>
+                                                        {% endwith %}
+                                                    </div>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                {% endwith %}
+                            {% endfor %}
+                        </div>
                     </div>
                 </div>
-                {% endif %}
+
+                <!-- Grade Analysis -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Grade Scale Reference -->
+                    <div class="glass-card p-8">
+                        <h3 class="text-xl font-black text-slate-900 flex items-center gap-3 mb-6">
+                            <span class="p-2 bg-slate-100 rounded-xl text-lg">🧾</span>
+                            Grade Calculation Reference
+                        </h3>
+                        <p class="text-xs text-slate-500 mb-6">Displayed vertical grade thresholds for the selected grading system.</p>
+                        <div class="grid grid-cols-1 gap-2.5">
+                            {% if grading_system == 'CBC' %}
+                                {% for grade in grade_scale_cbc %}
+                                    <div class="flex items-center justify-between rounded-xl border border-slate-200/60 bg-slate-50/80 px-4 py-3">
+                                        <span class="font-black text-slate-900">{{ grade.grade }}</span>
+                                        <span class="text-sm text-slate-500">{{ grade.range }}%</span>
+                                    </div>
+                                {% endfor %}
+                            {% else %}
+                                {% for grade in grade_scale_844 %}
+                                    <div class="flex items-center justify-between rounded-xl border border-slate-200/60 bg-slate-50/80 px-4 py-3">
+                                        <span class="font-black text-slate-900">{{ grade.grade }}</span>
+                                        <span class="text-sm text-slate-500">{{ grade.range }}%</span>
+                                    </div>
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Grade Distribution -->
+                    <div class="glass-card p-8">
+                        <h3 class="text-xl font-black text-slate-900 flex items-center gap-3 mb-6">
+                            <span class="p-2 bg-indigo-100 rounded-xl text-lg">📊</span>
+                            Institutional Grade Analysis
+                        </h3>
+                        <div class="flex flex-wrap gap-4">
+                            {% for grade_letter, count in summary.grade_counts.items %}
+                                <div class="flex-1 min-w-[80px] bg-slate-50/80 rounded-2xl p-5 border border-slate-200/60 text-center hover:border-indigo-200 transition-all">
+                                    <div class="text-2xl font-black text-indigo-600 mb-1">{{ grade_letter }}</div>
+                                    <div class="text-[0.5rem] font-bold text-slate-400 uppercase tracking-wider">Frequency</div>
+                                    <div class="text-lg font-black text-slate-900 mt-1">{{ count }}</div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Stream Stats -->
+                    {% if summary.stream_stats %}
+                        <div class="glass-card p-8 lg:col-span-2">
+                            <h3 class="text-xl font-black text-slate-900 flex items-center gap-3 mb-6">
+                                <span class="p-2 bg-emerald-100 rounded-xl text-lg">📈</span>
+                                Stream Performance Benchmarking
+                            </h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                                {% for stream_id, stats in summary.stream_stats.items %}
+                                    {% with stream_name=grades|get_stream_name:stream_id %}
+                                        <div class="bg-slate-50/80 rounded-2xl p-5 border border-slate-200/60 hover:border-emerald-200 transition-all">
+                                            <div class="text-sm font-black text-slate-800">{{ stream_name }}</div>
+                                            <div class="text-[0.55rem] font-bold text-slate-400 uppercase tracking-wider">{{ stats.count }} Students</div>
+                                            <div class="text-lg font-black text-emerald-600 mt-1">{{ stats.avg }}%</div>
+                                            <div class="text-[0.5rem] font-bold text-slate-400 uppercase tracking-wider">Stream Aggregate</div>
+                                        </div>
+                                    {% endwith %}
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
             </div>
-            {% elif selected_grade %}
-            <div class="white-card p-20 text-center border-dashed border-2 border-slate-200 bg-slate-50/30">
-                <div class="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-slate-100">
-                    <span class="text-3xl opacity-40">📊</span>
+        </template>
+
+        <!-- ─── NO RANKINGS MESSAGE ─── -->
+        <template x-if="!rankingsExist && selectedGradeId">
+            <div class="glass-card p-20 text-center border-dashed border-2 border-slate-200/60 bg-slate-50/30">
+                <div class="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-slate-200/60">
+                    <span class="text-4xl opacity-40">📊</span>
                 </div>
                 <h2 class="text-2xl font-black text-slate-800 mb-2">No Rankings Computed</h2>
                 <p class="text-slate-600 max-w-md mx-auto leading-relaxed">Ensure marks have been committed for the selected assessments and grade level.</p>
             </div>
-            {% endif %}
+        </template>
 
-            </div> <!-- Close space-y-16 -->
-
-            <div class="mt-20 flex justify-center pb-12" id="footerControls">
-                <a href="{% url 'portal:reports_home' %}" class="px-10 py-4 bg-white border-2 border-slate-200 rounded-2xl text-[11px] font-black text-slate-600 hover:text-amber-600 hover:border-amber-100 transition-all uppercase tracking-[0.2em] shadow-sm hover:shadow-md">
-                    Return to Reports Hub
-                </a>
-            </div>
+        <!-- ─── FOOTER ─── -->
+        <div class="flex justify-center pt-8 pb-6">
+            <a href="{% url 'portal:reports_home' %}" class="px-10 py-4 bg-white/80 border-2 border-slate-200/80 rounded-2xl text-[0.65rem] font-bold text-slate-600 hover:text-amber-600 hover:border-amber-200/80 transition-all uppercase tracking-[0.15em] shadow-sm backdrop-blur-sm">
+                Return to Reports Hub
+            </a>
         </div>
     </div>
 </div>
 
+<!-- ─── DATA FOR JAVASCRIPT ─── -->
 <script id="rankings-data" type="application/json">
-    {
-        "rankings": [
-            {% for item in rankings %}
-            {
-                "stream_rank": "{{ item.stream_rank }}",
-                "overall_rank": "{{ item.overall_rank }}",
-                "admission_number": "{{ item.student.admission_number }}",
-                "name": "{{ item.student.first_name }} {{ item.student.last_name }}",
-                "gender": "{{ item.student.get_gender_display|default:'-' }}",
-                "subject_results": {
-                    {% for sub_id, score in item.subject_results.items %}
-                    "{{ sub_id }}": "{{ score|default:'-' }}"{% if not forloop.last %},{% endif %}
-                    {% endfor %}
-                },
-                "subject_display": {
-                    {% for sub_id, score in item.subject_display.items %}
-                    "{{ sub_id }}": {% if score %}"{{ score }}"{% else %}null{% endif %}{% if not forloop.last %},{% endif %}
-                    {% endfor %}
-                },
-                "prev_avg": "{{ item.prev_avg|default:'-' }}",
-                "deviation": "{{ item.deviation|default:'-' }}",
-                "total_avg": "{{ item.total_avg }}%",
-                "grade": "{{ item.grade }}"
-            }{% if not forloop.last %},{% endif %}
-            {% endfor %}
-        ],
-        "subjects": [
-            {% for subject in subjects %}
-            {"id": "{{ subject.id }}", "name": "{{ subject.name }}"}{% if not forloop.last %},{% endif %}
-            {% endfor %}
-        ],
-        "comparison_data": [
-            {% for item in summary.comparison_data %}
-            {"label": "{{ item.label|escapejs }}", "value": {{ item.value }}}{% if not forloop.last %},{% endif %}
-            {% endfor %}
-        ],
-        "school": {
-            "name": "{{ request.user.school.name|escapejs }}",
-            "report_card_name": "{{ branding.report_card_name|default:request.user.school.name|escapejs }}",
-            "motto": "{{ branding.motto|escapejs }}",
-            "address": "{{ request.user.school.address|escapejs }}",
-            "logo": "{% if branding.logo %}{{ branding.logo.url }}{% endif %}"
-        },
-        "metadata": {
-            "grade_name": "{% for grade in grades %}{% if selected_grade == grade.id|stringformat:'s' %}{{ grade.name|escapejs }}{% endif %}{% endfor %}",
-            "stream_name": "{% if selected_stream %}{{ grades|get_stream_name:selected_stream|escapejs }}{% endif %}",
-            "assessment_name": "{% if selected_assessment_objects.count > 1 %}Combined Report{% else %}{{ selected_assessment_objects.first.name|default:'General Merit List'|escapejs }}{% endif %}",
-            "date": "{% now 'F j, Y' %}",
-            "grading_system": "{{ grading_system }}"
-        }
+{
+    "rankings": [
+        {% for item in rankings %}
+        {
+            "stream_rank": "{{ item.stream_rank }}",
+            "overall_rank": "{{ item.overall_rank }}",
+            "admission_number": "{{ item.student.admission_number }}",
+            "name": "{{ item.student.first_name }} {{ item.student.last_name }}",
+            "gender": "{{ item.student.get_gender_display|default:'-' }}",
+            "subject_results": {
+                {% for sub_id, score in item.subject_results.items %}
+                "{{ sub_id }}": "{{ score|default:'-' }}"{% if not forloop.last %},{% endif %}
+                {% endfor %}
+            },
+            "subject_display": {
+                {% for sub_id, score in item.subject_display.items %}
+                "{{ sub_id }}": {% if score %}"{{ score }}"{% else %}null{% endif %}{% if not forloop.last %},{% endif %}
+                {% endfor %}
+            },
+            "prev_avg": "{{ item.prev_avg|default:'-' }}",
+            "deviation": "{{ item.deviation|default:'-' }}",
+            "total_avg": "{{ item.total_avg }}%",
+            "grade": "{{ item.grade }}"
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ],
+    "subjects": [
+        {% for subject in subjects %}
+        {"id": "{{ subject.id }}", "name": "{{ subject.name }}"}{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ],
+    "pathway_rankings": [
+        {% for pr in pathway_rankings %}
+        {
+            "pathway": {"id": "{{ pr.pathway.id }}", "name": "{{ pr.pathway.name|escapejs }}"},
+            "enabled_subjects": [
+                {% for subject in pr.subjects %}
+                {"id": "{{ subject.id }}", "name": "{{ subject.name|escapejs }}"}{% if not forloop.last %},{% endif %}
+                {% endfor %}
+            ],
+            "rankings": [
+                {% for item in pr.rankings %}
+                {
+                    "stream_rank": "{{ item.stream_rank }}",
+                    "overall_rank": "{{ item.overall_rank }}",
+                    "admission_number": "{{ item.student.admission_number|escapejs }}",
+                    "name": "{{ item.student.first_name|escapejs }} {{ item.student.last_name|escapejs }}",
+                    "gender": "{{ item.student.get_gender_display|default:'-'|escapejs }}",
+                    "subject_results": {
+                        {% for sub_id, score in item.subject_results.items %}
+                        "{{ sub_id }}": "{{ score|default:'-' }}"{% if not forloop.last %},{% endif %}
+                        {% endfor %}
+                    },
+                    "subject_display": {
+                        {% for sub_id, score in item.subject_display.items %}
+                        "{{ sub_id }}": {% if score %}"{{ score|escapejs }}"{% else %}null{% endif %}{% if not forloop.last %},{% endif %}
+                        {% endfor %}
+                    },
+                    "prev_avg": "{{ item.prev_avg|default:'-' }}",
+                    "deviation": "{{ item.deviation|default:'-' }}",
+                    "total_avg": "{{ item.total_avg }}",
+                    "grade": "{{ item.grade }}"
+                }{% if not forloop.last %},{% endif %}
+                {% endfor %}
+            ]
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ],
+    "comparison_data": [
+        {% for item in summary.comparison_data %}
+        {"label": "{{ item.label|escapejs }}", "value": {{ item.value }}}{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ],
+    "school": {
+        "name": "{{ request.user.school.name|escapejs }}",
+        "report_card_name": "{{ branding.report_card_name|default:request.user.school.name|escapejs }}",
+        "motto": "{{ branding.motto|escapejs }}",
+        "address": "{{ request.user.school.address|escapejs }}",
+        "logo": "{% if branding.logo %}{{ branding.logo.url }}{% endif %}"
+    },
+    "metadata": {
+        "grade_name": "{% for grade in grades %}{% if selected_grade == grade.id|stringformat:'s' %}{{ grade.name|escapejs }}{% endif %}{% endfor %}",
+        "stream_name": "{% if selected_stream %}{{ grades|get_stream_name:selected_stream|escapejs }}{% endif %}",
+        "assessment_name": "{% if selected_assessment_objects.count > 1 %}Combined Report{% else %}{{ selected_assessment_objects.first.name|default:'General Merit List'|escapejs }}{% endif %}",
+        "date": "{% now 'F j, Y' %}",
+        "grading_system": "{{ grading_system }}"
     }
+}
 </script>
 
 <script>
+    // ─── GRADE / STREAM DYNAMIC ───
     const gradeStreams = {
         {% for grade in grades %}
         "{{ grade.id }}": [
             {% for stream in grade.streams.all %}
-            {id: "{{ stream.id }}", name: "{{ stream.name }}"},
+            {id: "{{ stream.id }}", name: "{{ stream.name }}"}{% if not forloop.last %},{% endif %}
             {% endfor %}
         ],
         {% endfor %}
     };
 
-    const gradeSelect = document.getElementById('gradeSelect');
-    const streamSelect = document.getElementById('streamSelect');
-    const currentStreamId = "{{ selected_stream|default:'' }}";
+    const gradeRequiresPathway = {
+        {% for grade in grades %}
+        "{{ grade.id }}": {% if grade.requires_pathway %}true{% else %}false{% endif %}{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    };
 
-    function updateStreams() {
-        const gradeId = gradeSelect.value;
-        const streams = gradeStreams[gradeId] || [];
-        streamSelect.innerHTML = '<option value="">All Streams</option>';
-        streams.forEach(s => {
-            const opt = document.createElement('option');
-            opt.value = s.id;
-            opt.textContent = s.name;
-            if (s.id.toString() === currentStreamId) opt.selected = true;
-            streamSelect.appendChild(opt);
-        });
-    }
-
-    if (gradeSelect) gradeSelect.addEventListener('change', updateStreams);
-    if (gradeSelect && gradeSelect.value) updateStreams();
-
-    // Table Search Logic
-    const searchInput = document.getElementById('tableSearch');
-    if (searchInput) {
-        searchInput.addEventListener('keyup', function() {
-            const filter = this.value.toUpperCase();
-            const rows = document.querySelectorAll('#rankingsTable tbody tr');
-            
-            rows.forEach(row => {
-                const text = row.innerText.toUpperCase();
-                row.style.display = text.includes(filter) ? '' : 'none';
-            });
-        });
-    }
-
-    // Chart.js Initialization
-    const chartInstances = {};
-    {% if rankings %}
-    document.addEventListener('DOMContentLoaded', () => {
-        const subjectData = {
-            {% for subject in subjects %}
-            "{{ subject.id }}": {
-                {% if grading_system == 'CBC' %}
-                labels: ['BE', 'AE', 'ME', 'EE'],
-                data: [
-                    {% with scores=rankings|get_subject_scores:subject.id %}
-                    {{ scores|count_in_range:"0,39.9" }},
-                    {{ scores|count_in_range:"40,59.9" }},
-                    {{ scores|count_in_range:"60,79.9" }},
-                    {{ scores|count_in_range:"80,100" }}
-                    {% endwith %}
-                ],
-                colors: ['rgba(239, 68, 68, 0.6)', 'rgba(245, 158, 11, 0.6)', 'rgba(59, 130, 246, 0.6)', 'rgba(16, 185, 129, 0.6)']
-                {% else %}
-                labels: ['E', 'D', 'C', 'B', 'A'],
-                data: [
-                    {% with scores=rankings|get_subject_scores:subject.id %}
-                    {{ scores|count_in_range:"0,29.9" }},
-                    {{ scores|count_in_range:"30,49.9" }},
-                    {{ scores|count_in_range:"50,64.9" }},
-                    {{ scores|count_in_range:"65,79.9" }},
-                    {{ scores|count_in_range:"80,100" }}
-                    {% endwith %}
-                ],
-                colors: 'rgba(245, 158, 11, 0.6)'
-                {% endif %}
+    // ─── ALPINE APP ───
+    function rankingsApp() {
+        return {
+            selectedGradeId: "{{ selected_grade|default:'' }}",
+            selectedStreamId: "{{ selected_stream|default:'' }}",
+            selectedPathwayId: "{{ selected_pathway|default:'' }}",
+            gradingSystem: "{{ grading_system|default:'CBC' }}",
+            assessmentChecks: [
+                {% for ass in assessments %}
+                    {% if ass.id in selected_assessments %}'{{ ass.id }}'{% endif %}{% if not forloop.last and ass.id in selected_assessments %},{% endif %}
+                {% endfor %}
+            ],
+            weights: {
+                {% for ass in assessments %}
+                    "{{ ass.id }}": "{{ request_get|dict_get:'weight_'|add:ass.id|default:'100' }}",
+                {% endfor %}
             },
-            {% endfor %}
-        };
+            submitting: false,
+            rankingsExist: {% if rankings %}true{% else %}false{% endif %},
+            selectedAssessments: [],
+            availableStreams: [],
+            selectedGradeRequiresPathway: false,
+            gradeDisplay: '',
+            assessmentName: '',
+            totalWeight: 0,
 
-        const rankingsData = JSON.parse(document.getElementById('rankings-data').textContent);
+            init() {
+                this.updateStreams();
+                this.updatePathwayVisibility();
+                this.updateWeights();
+                this.updateMetadata();
+                // Set up search
+                const searchInput = document.getElementById('tableSearch');
+                if (searchInput) {
+                    searchInput.addEventListener('keyup', function() {
+                        const filter = this.value.toUpperCase();
+                        const rows = document.querySelectorAll('#rankingsTable tbody tr');
+                        rows.forEach(row => {
+                            row.style.display = row.innerText.toUpperCase().includes(filter) ? '' : 'none';
+                        });
+                    });
+                }
+                // Initialize charts if rankings exist
+                if (this.rankingsExist) {
+                    this.$nextTick(() => this.initCharts());
+                }
+            },
 
-        Object.keys(subjectData).forEach(subId => {
-            const ctx = document.getElementById(`chart-${subId}`);
-            if (ctx) {
-                chartInstances[`chart-${subId}`] = new Chart(ctx, {
-                    type: 'bar',
-                    data: {
-                        labels: subjectData[subId].labels,
-                        datasets: [{
-                            label: 'Number of Students',
-                            data: subjectData[subId].data,
-                            backgroundColor: subjectData[subId].colors,
-                            borderColor: Array.isArray(subjectData[subId].colors) ? subjectData[subId].colors.map(c => c.replace('0.6', '1')) : subjectData[subId].colors.replace('0.6', '1'),
-                            borderWidth: 2,
-                            borderRadius: 8,
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: { display: false }
-                        },
-                        scales: {
-                            y: { 
-                                beginAtZero: true, 
-                                grid: { display: false },
-                                ticks: { stepSize: 1, font: { weight: 'bold' } } 
-                            },
-                            x: { 
-                                grid: { display: false },
-                                ticks: { font: { weight: 'black' } }
-                            }
+            updateStreams() {
+                const gradeId = this.selectedGradeId;
+                const streams = gradeStreams[gradeId] || [];
+                this.availableStreams = streams;
+                // If current stream not in list, reset
+                if (!streams.some(s => s.id == this.selectedStreamId)) {
+                    this.selectedStreamId = '';
+                }
+            },
+
+            updatePathwayVisibility() {
+                this.selectedGradeRequiresPathway = Boolean(gradeRequiresPathway[this.selectedGradeId]);
+                if (!this.selectedGradeRequiresPathway) {
+                    this.selectedPathwayId = '';
+                }
+            },
+
+            handleGradeChange() {
+                this.updateStreams();
+                this.updatePathwayVisibility();
+            },
+
+            updateWeights() {
+                // Build selectedAssessments from checks
+                const assElements = document.querySelectorAll('input[name="assessments"]');
+                this.selectedAssessments = [];
+                assElements.forEach((el) => {
+                    if (this.assessmentChecks.includes(el.value)) {
+                        this.selectedAssessments.push({
+                            id: el.value,
+                            name: el.closest('.border-2').querySelector('.text-sm.font-black')?.textContent?.trim() || 'Assessment'
+                        });
+                    }
+                });
+                // Compute total weight
+                let sum = 0;
+                assElements.forEach((el) => {
+                    if (this.assessmentChecks.includes(el.value)) {
+                        const weightInput = document.querySelector(`input[name="weight_${el.value}"]`);
+                        if (weightInput) {
+                            sum += parseFloat(weightInput.value) || 0;
                         }
                     }
                 });
-            }
-        });
+                this.totalWeight = sum;
+            },
 
-        // Comparison chart
-        const comparisonCtx = document.getElementById('comparisonChart');
-        if (comparisonCtx && rankingsData.comparison_data && rankingsData.comparison_data.length > 0) {
-            chartInstances['comparisonChart'] = new Chart(comparisonCtx, {
-                type: 'bar',
-                data: {
-                    labels: rankingsData.comparison_data.map(item => item.label),
-                    datasets: [{
-                        label: 'Average %',
-                        data: rankingsData.comparison_data.map(item => item.value),
-                        backgroundColor: ['rgba(59, 130, 246, 0.8)', 'rgba(16, 185, 129, 0.8)'],
-                        borderColor: ['rgba(59, 130, 246, 1)', 'rgba(16, 185, 129, 1)'],
-                        borderWidth: 2,
-                        borderRadius: 8,
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            max: 100,
-                            ticks: { font: { weight: 'bold' } }
-                        },
-                        x: {
-                            grid: { display: false },
-                            ticks: { font: { weight: 'black' } }
+            updateMetadata() {
+                // Set gradeDisplay
+                const gradeSelect = document.getElementById('gradeSelect');
+                if (gradeSelect) {
+                    const selectedOption = gradeSelect.options[gradeSelect.selectedIndex];
+                    if (selectedOption && selectedOption.value) {
+                        let display = selectedOption.text;
+                        if (this.selectedStreamId) {
+                            const stream = this.availableStreams.find(s => s.id == this.selectedStreamId);
+                            if (stream) display += ' - ' + stream.name;
                         }
+                        this.gradeDisplay = display;
                     }
                 }
+                // assessmentName
+                const assNames = this.selectedAssessments.map(a => a.name);
+                this.assessmentName = assNames.length > 1 ? 'Combined Report' : (assNames[0] || 'General Merit List');
+            },
+
+            validateAndSubmit() {
+                // Validate
+                if (!this.selectedGradeId) {
+                    alert('⚠️ Please select a Grade Level to continue.');
+                    return;
+                }
+                if (this.assessmentChecks.length === 0) {
+                    alert('⚠️ Please select at least one Assessment to compute rankings.');
+                    return;
+                }
+                if (this.totalWeight !== 100) {
+                    alert('⚠️ Total selected assessment weights must equal exactly 100%.');
+                    return;
+                }
+                this.submitting = true;
+                // Submit the form
+                document.getElementById('configFormCard').querySelector('form').submit();
+            },
+
+            // ─── CHART INITIALIZATION ───
+            initCharts() {
+                const rankingsData = JSON.parse(document.getElementById('rankings-data').textContent);
+                const subjects = rankingsData.subjects;
+                const comparisonData = rankingsData.comparison_data;
+                const gradingSystem = this.gradingSystem;
+
+                // Subject distribution charts
+                subjects.forEach(sub => {
+                    const canvas = document.getElementById(`chart-${sub.id}`);
+                    if (!canvas) return;
+                    const ctx = canvas.getContext('2d');
+                    // Prepare data: we need to extract scores for this subject from rankings
+                    const scores = rankingsData.rankings.map(r => {
+                        const val = r.subject_results[sub.id];
+                        return val !== '-' ? parseFloat(val) : null;
+                    }).filter(v => v !== null);
+                    // Build grade ranges based on grading system
+                    let labels, ranges;
+                    if (gradingSystem === 'CBC') {
+                        labels = ['BE', 'AE', 'ME', 'EE'];
+                        ranges = [
+                            [0, 39.9],
+                            [40, 59.9],
+                            [60, 79.9],
+                            [80, 100]
+                        ];
+                    } else {
+                        labels = ['E', 'D', 'C', 'B', 'A'];
+                        ranges = [
+                            [0, 29.9],
+                            [30, 49.9],
+                            [50, 64.9],
+                            [65, 79.9],
+                            [80, 100]
+                        ];
+                    }
+                    const data = ranges.map(([low, high]) => {
+                        return scores.filter(s => s >= low && s <= high).length;
+                    });
+                    const colors = gradingSystem === 'CBC' ?
+                        ['rgba(239,68,68,0.7)', 'rgba(245,158,11,0.7)', 'rgba(59,130,246,0.7)', 'rgba(16,185,129,0.7)'] :
+                        ['rgba(239,68,68,0.7)', 'rgba(251,146,60,0.7)', 'rgba(251,191,36,0.7)', 'rgba(74,222,128,0.7)', 'rgba(52,211,153,0.7)'];
+
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: 'Students',
+                                data: data,
+                                backgroundColor: colors,
+                                borderColor: colors.map(c => c.replace('0.7', '1')),
+                                borderWidth: 2,
+                                borderRadius: 6,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: { beginAtZero: true, grid: { display: false }, ticks: { stepSize: 1, font: { weight: 'bold' } } },
+                                x: { grid: { display: false }, ticks: { font: { weight: 'bold' } } }
+                            }
+                        }
+                    });
+                });
+
+                // Comparison chart
+                const compCanvas = document.getElementById('comparisonChart');
+                if (compCanvas && comparisonData && comparisonData.length > 0) {
+                    const ctx = compCanvas.getContext('2d');
+                    new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: comparisonData.map(d => d.label),
+                            datasets: [{
+                                label: 'Average %',
+                                data: comparisonData.map(d => d.value),
+                                backgroundColor: ['rgba(59,130,246,0.8)', 'rgba(16,185,129,0.8)'],
+                                borderColor: ['rgba(59,130,246,1)', 'rgba(16,185,129,1)'],
+                                borderWidth: 2,
+                                borderRadius: 6,
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                y: { beginAtZero: true, max: 100, ticks: { font: { weight: 'bold' } } },
+                                x: { grid: { display: false }, ticks: { font: { weight: 'bold' } } }
+                            }
+                        }
+                    });
+                }
+            },
+
+            // ─── PDF GENERATION ───
+            generateThemedPDF() {
+                const { jsPDF } = window.jspdf;
+                const dataElement = document.getElementById('rankings-data');
+                if (!dataElement) {
+                    alert("Please select a grade and compute rankings first.");
+                    return;
+                }
+                const data = JSON.parse(dataElement.textContent);
+                const pathwayTables = data.pathway_rankings || [];
+                const hasPathwayTables = pathwayTables.some(tbl => tbl.rankings && tbl.rankings.length > 0);
+                if ((!data.rankings || data.rankings.length === 0) && !hasPathwayTables) {
+                    alert("No rankings available to export. Please select a grade and compute merit hierarchy first.");
+                    return;
+                }
+
+                const doc = new jsPDF({
+                    orientation: 'landscape',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+                const pageWidth = doc.internal.pageSize.width;
+                const pageHeight = doc.internal.pageSize.height;
+
+                const loadImage = (url) => {
+                    return new Promise((resolve, reject) => {
+                        const img = new Image();
+                        img.crossOrigin = 'Anonymous';
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = url;
+                    });
+                };
+
+                const getChartImage = (chartKey) => {
+                    const canvas = document.getElementById(chartKey);
+                    if (canvas && typeof canvas.toDataURL === 'function') {
+                        return canvas.toDataURL('image/png');
+                    }
+                    return null;
+                };
+
+                const addFooter = (pageNumber) => {
+                    doc.setFontSize(8);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setTextColor(148, 163, 184);
+                    doc.text(`Page ${pageNumber}`, pageWidth - 20, pageHeight - 10, { align: 'right' });
+                    doc.text('Generated by Mwalimu Ease', 20, pageHeight - 10);
+                };
+
+                const addChartPage = (charts) => {
+                    if (!charts.length) return;
+                    doc.addPage();
+                    let y = 18;
+                    doc.setFontSize(16);
+                    doc.setFont('helvetica', 'bold');
+                    doc.text('GRAPHS & PERFORMANCE DISTRIBUTIONS', pageWidth / 2, y, { align: 'center' });
+                    y += 10;
+                    const chartWidth = (pageWidth - 40) / 2;
+                    const chartHeight = 62;
+                    let x = 20;
+                    let rowY = y;
+
+                    charts.forEach((chartInfo, index) => {
+                        const image = getChartImage(chartInfo.key);
+                        if (!image) return;
+                        doc.setFontSize(9);
+                        doc.setFont('helvetica', 'bold');
+                        doc.text(chartInfo.title, x, rowY);
+                        doc.addImage(image, 'PNG', x, rowY + 4, chartWidth, chartHeight);
+                        if (x + chartWidth + 10 >= pageWidth - 10) {
+                            x = 20;
+                            rowY += chartHeight + 26;
+                        } else {
+                            x += chartWidth + 10;
+                        }
+                        if (rowY + chartHeight + 24 > pageHeight - 20 && index < charts.length - 1) {
+                            addFooter(doc.internal.getNumberOfPages());
+                            doc.addPage();
+                            x = 20;
+                            rowY = 18;
+                            doc.setFontSize(16);
+                            doc.setFont('helvetica', 'bold');
+                            doc.text('GRAPHS & PERFORMANCE DISTRIBUTIONS (continued)', pageWidth / 2, rowY, { align: 'center' });
+                            rowY += 10;
+                        }
+                    });
+                    addFooter(doc.internal.getNumberOfPages());
+                };
+
+                let currentY = 15;
+
+                // Branding
+                if (data.school.logo) {
+                    loadImage(data.school.logo).then(img => {
+                        doc.addImage(img, 'PNG', pageWidth / 2 - 12.5, currentY, 25, 25);
+                        currentY += 30;
+                    }).catch(() => { currentY += 5; });
+                } else {
+                    currentY += 5;
+                }
+
+                doc.setFontSize(22);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(15, 23, 42);
+                doc.text(data.school.report_card_name.toUpperCase(), pageWidth / 2, currentY, { align: 'center' });
+                currentY += 8;
+                if (data.school.motto) {
+                    doc.setFontSize(10);
+                    doc.setFont('helvetica', 'italic');
+                    doc.setTextColor(217, 119, 6);
+                    doc.text(`"${data.school.motto}"`, pageWidth / 2, currentY, { align: 'center' });
+                    currentY += 6;
+                }
+                doc.setFontSize(9);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(100, 116, 139);
+                doc.text(data.school.address.toUpperCase(), pageWidth / 2, currentY, { align: 'center' });
+                currentY += 5;
+                doc.setFontSize(8);
+                doc.setFont('helvetica', 'normal');
+                doc.text('OFFICIAL INSTITUTIONAL ACADEMIC RECORD', pageWidth / 2, currentY, { align: 'center' });
+                currentY += 8;
+                doc.setDrawColor(226, 232, 240);
+                doc.setLineWidth(0.5);
+                doc.line(20, currentY, pageWidth - 20, currentY);
+                currentY += 10;
+
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(15, 23, 42);
+                doc.text(`EXAM: ${data.metadata.assessment_name.toUpperCase()}`, 20, currentY);
+                doc.text(`GRADE: ${data.metadata.grade_name.toUpperCase()}${data.metadata.stream_name ? ' - ' + data.metadata.stream_name.toUpperCase() : ''}`, pageWidth / 2, currentY, { align: 'center' });
+                doc.text(`DATE: ${data.metadata.date.toUpperCase()}`, pageWidth - 20, currentY, { align: 'right' });
+                currentY += 10;
+
+                const formatAvg = (value) => {
+                    if (value === null || value === undefined || value === '-') return '-';
+                    return String(value).includes('%') ? String(value) : `${value}%`;
+                };
+
+                const addRankingTable = (title, subjects, rankings, startY) => {
+                    doc.setFontSize(11);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setTextColor(15, 23, 42);
+                    doc.text(title.toUpperCase(), 20, startY);
+
+                    const headers = [
+                        ['S.R', 'O.R', 'ADM', 'STUDENT NAME', 'SEX', ...subjects.map(s => s.name.substring(0, 10).toUpperCase()), 'PREV%', 'DEV', 'AVG%', 'GRD']
+                    ];
+                    const body = rankings.map(r => [
+                        r.stream_rank,
+                        r.overall_rank,
+                        r.admission_number,
+                        r.name.toUpperCase(),
+                        r.gender ? r.gender.substring(0, 1).toUpperCase() : '-',
+                        ...subjects.map(s => {
+                            const display = r.subject_display ? r.subject_display[s.id] : null;
+                            return display || (r.subject_results && r.subject_results[s.id] != null ? `${r.subject_results[s.id]}` : '-');
+                        }),
+                        r.prev_avg != null ? r.prev_avg : '-',
+                        r.deviation != null ? r.deviation : '-',
+                        formatAvg(r.total_avg),
+                        r.grade
+                    ]);
+
+                    doc.autoTable({
+                        startY: startY + 4,
+                        head: headers,
+                        body: body,
+                        theme: 'grid',
+                        tableWidth: 'auto',
+                        styles: {
+                            fontSize: 6,
+                            cellPadding: 1.8,
+                            halign: 'center',
+                            valign: 'middle',
+                            font: 'helvetica',
+                            lineWidth: 0.1,
+                            lineColor: [226, 232, 240]
+                        },
+                        headStyles: {
+                            fillColor: [15, 23, 42],
+                            textColor: [255, 255, 255],
+                            fontStyle: 'bold',
+                            fontSize: 6
+                        },
+                        columnStyles: {
+                            3: { halign: 'left', fontStyle: 'bold', cellWidth: 40 },
+                            4: { cellWidth: 8 }
+                        },
+                        alternateRowStyles: { fillColor: [248, 250, 252] },
+                        didDrawPage: (dataArg) => addFooter(dataArg.pageNumber)
+                    });
+                };
+
+                if (hasPathwayTables) {
+                    pathwayTables.filter(tbl => tbl.rankings && tbl.rankings.length > 0).forEach((tbl, index) => {
+                        if (index > 0) {
+                            doc.addPage();
+                            currentY = 20;
+                        }
+                        addRankingTable(`Pathway: ${tbl.pathway.name}`, tbl.enabled_subjects || [], tbl.rankings || [], currentY);
+                    });
+                } else {
+                    addRankingTable('Overall Merit List', data.subjects, data.rankings, currentY);
+                }
+
+                // Compute subject averages from rankings
+                const analysisRows = hasPathwayTables ? pathwayTables.flatMap(tbl => tbl.rankings || []) : data.rankings;
+                const analysisSubjects = hasPathwayTables
+                    ? Array.from(new Map(pathwayTables.flatMap(tbl => tbl.enabled_subjects || []).map(s => [s.id, s])).values())
+                    : data.subjects;
+                const subjectAverages = analysisSubjects.map(sub => {
+                    const scores = analysisRows.map(r => {
+                        const val = r.subject_results[sub.id];
+                        return val !== '-' ? parseFloat(val) : null;
+                    }).filter(v => v !== null);
+                    const avg = scores.length ? (scores.reduce((a,b) => a+b, 0) / scores.length) : 0;
+                    return { id: sub.id, name: sub.name, avg: avg };
+                }).sort((a,b) => b.avg - a.avg);
+
+                // Subject Merit page
+                doc.addPage();
+                let yPos = 20;
+                doc.setFontSize(16);
+                doc.setFont('helvetica', 'bold');
+                doc.text('SUBJECT MERIT HIERARCHY', pageWidth / 2, yPos, { align: 'center' });
+                yPos += 10;
+                const meritHeaders = [['RANK', 'SUBJECT', 'MEAN %']];
+                const meritBody = subjectAverages.map((s, idx) => [idx+1, s.name, s.avg.toFixed(1)+'%']);
+                doc.autoTable({
+                    startY: yPos,
+                    head: meritHeaders,
+                    body: meritBody,
+                    theme: 'striped',
+                    headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 8 },
+                    styles: { fontSize: 8, cellPadding: 2, halign: 'center' },
+                    columnStyles: { 1: { halign: 'left' } },
+                    didDrawPage: (dataArg) => addFooter(dataArg.pageNumber)
+                });
+
+                // Grade distribution
+                const gradeCounts = {};
+                analysisRows.forEach(r => {
+                    const grade = r.grade;
+                    gradeCounts[grade] = (gradeCounts[grade] || 0) + 1;
+                });
+                const gradeDistBody = Object.entries(gradeCounts).map(([grade, count]) => [grade, count]);
+                doc.addPage();
+                yPos = 20;
+                doc.setFontSize(16);
+                doc.text('GRADE DISTRIBUTION', pageWidth / 2, yPos, { align: 'center' });
+                yPos += 10;
+                doc.autoTable({
+                    startY: yPos,
+                    head: [['GRADE', 'COUNT']],
+                    body: gradeDistBody,
+                    theme: 'grid',
+                    headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8 },
+                    styles: { fontSize: 8, cellPadding: 2, halign: 'center' },
+                    didDrawPage: (dataArg) => addFooter(dataArg.pageNumber)
+                });
+
+                // Charts page
+                const chartKeys = ['comparisonChart', ...analysisSubjects.map(s => `chart-${s.id}`)];
+                const chartTitles = ['Comparison Trend', ...analysisSubjects.map(s => `${s.name} Distribution`)];
+                const charts = chartKeys.map((key, idx) => ({ key, title: chartTitles[idx] }));
+                addChartPage(charts);
+
+                const filename = `Merit_List_${data.metadata.grade_name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0,10)}.pdf`;
+                doc.save(filename);
+            }
+        }
+    }
+
+    // ─── STREAMS UPDATE ON PAGE LOAD ───
+    document.addEventListener('DOMContentLoaded', function() {
+        const gradeSelect = document.getElementById('gradeSelect');
+        const streamSelect = document.getElementById('streamSelect');
+        if (gradeSelect) {
+            gradeSelect.addEventListener('change', function() {
+                const gradeId = this.value;
+                const streams = gradeStreams[gradeId] || [];
+                streamSelect.innerHTML = '<option value="">All Streams</option>';
+                streams.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = s.name;
+                    streamSelect.appendChild(opt);
+                });
+                // Trigger Alpine update
+                const app = document.querySelector('[x-data]')?.__x?.$data;
+                if (app) app.updateStreams();
             });
         }
     });
-
-    // Themed PDF Generation (High Fidelity)
-    window.generateThemedPDF = async function() {
-        const { jsPDF } = window.jspdf;
-        const dataElement = document.getElementById('rankings-data');
-        if (!dataElement) {
-            alert("Please select a grade and compute rankings first.");
-            return;
-        }
-
-        const data = JSON.parse(dataElement.textContent);
-        if (!data.rankings || data.rankings.length === 0) {
-            alert("No rankings available to export. Please select a grade and compute merit hierarchy first.");
-            return;
-        }
-
-        const doc = new jsPDF({
-            orientation: 'landscape',
-            unit: 'mm',
-            format: 'a4'
-        });
-
-        const pageWidth = doc.internal.pageSize.width;
-        const pageHeight = doc.internal.pageSize.height;
-
-        const getChartImage = (chartKey) => {
-            const chart = chartInstances[chartKey];
-            if (chart && typeof chart.toBase64Image === 'function') {
-                return chart.toBase64Image();
-            }
-            const canvas = document.getElementById(chartKey);
-            if (canvas && typeof canvas.toDataURL === 'function') {
-                return canvas.toDataURL('image/png');
-            }
-            return null;
-        };
-
-        const addChartPage = (charts) => {
-            if (!charts.length) return;
-            doc.addPage();
-            let y = 18;
-            doc.setFontSize(16);
-            doc.setFont('helvetica', 'bold');
-            doc.text('GRAPHS & PERFORMANCE DISTRIBUTIONS', pageWidth / 2, y, { align: 'center' });
-            y += 10;
-
-            const chartWidth = (pageWidth - 40) / 2;
-            const chartHeight = 60;
-            let x = 20;
-            let rowY = y;
-
-            charts.forEach((chartInfo, index) => {
-                const image = getChartImage(chartInfo.key);
-                if (!image) return;
-
-                doc.setFontSize(9);
-                doc.setFont('helvetica', 'bold');
-                doc.text(chartInfo.title, x, rowY);
-                doc.addImage(image, 'PNG', x, rowY + 4, chartWidth, chartHeight);
-
-                if (x + chartWidth + 10 >= pageWidth - 10) {
-                    x = 20;
-                    rowY += chartHeight + 24;
-                } else {
-                    x += chartWidth + 10;
-                }
-
-                if (rowY + chartHeight + 24 > pageHeight - 20 && index < charts.length - 1) {
-                    doc.addPage();
-                    x = 20;
-                    rowY = 18;
-                    doc.setFontSize(16);
-                    doc.setFont('helvetica', 'bold');
-                    doc.text('GRAPHS & PERFORMANCE DISTRIBUTIONS (continued)', pageWidth / 2, rowY, { align: 'center' });
-                    rowY += 10;
-                }
-            });
-        };
-
-        // Helper to load image
-        const loadImage = (url) => {
-            return new Promise((resolve, reject) => {
-                const img = new Image();
-                img.crossOrigin = 'Anonymous';
-                img.onload = () => resolve(img);
-                img.onerror = reject;
-                img.src = url;
-            });
-        };
-
-        let currentY = 15;
-        
-        // 1. Add Branding
-        if (data.school.logo) {
-            try {
-                const img = await loadImage(data.school.logo);
-                doc.addImage(img, 'PNG', pageWidth/2 - 12.5, currentY, 25, 25);
-                currentY += 30;
-            } catch (e) {
-                console.warn("Logo could not be added to PDF:", e);
-                currentY += 5;
-            }
-        }
-
-        // School Name
-        doc.setFontSize(22);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(15, 23, 42);
-        doc.text(data.school.report_card_name.toUpperCase(), pageWidth/2, currentY, { align: 'center' });
-        currentY += 8;
-
-        // Motto
-        if (data.school.motto) {
-            doc.setFontSize(10);
-            doc.setFont("helvetica", "italic");
-            doc.setTextColor(217, 119, 6);
-            doc.text(`"${data.school.motto}"`, pageWidth/2, currentY, { align: 'center' });
-            currentY += 6;
-        }
-
-        // Address & Record Type
-        doc.setFontSize(9);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(100, 116, 139);
-        doc.text(data.school.address.toUpperCase(), pageWidth/2, currentY, { align: 'center' });
-        currentY += 5;
-        doc.setFontSize(8);
-        doc.setFont("helvetica", "normal");
-        doc.text("OFFICIAL INSTITUTIONAL ACADEMIC RECORD", pageWidth/2, currentY, { align: 'center' });
-        currentY += 8;
-
-        // Separator
-        doc.setDrawColor(226, 232, 240);
-        doc.setLineWidth(0.5);
-        doc.line(20, currentY, pageWidth - 20, currentY);
-        currentY += 10;
-
-        // Metadata (Grade, Assessment, Date)
-        doc.setFontSize(10);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(15, 23, 42);
-        
-        doc.text(`EXAM: ${data.metadata.assessment_name.toUpperCase()}`, 20, currentY);
-        doc.text(`GRADE: ${data.metadata.grade_name.toUpperCase()}${data.metadata.stream_name ? ' - ' + data.metadata.stream_name.toUpperCase() : ''}`, pageWidth/2, currentY, { align: 'center' });
-        doc.text(`DATE: ${data.metadata.date.toUpperCase()}`, pageWidth - 20, currentY, { align: 'right' });
-        currentY += 10;
-
-        // 2. Build Table
-        const headers = [
-            ['S.R', 'O.R', 'ADM', 'STUDENT NAME', 'SEX', ...data.subjects.map(s => s.name.substring(0, 10).toUpperCase()), 'PREV%', 'DEV', 'AVG%', 'GRD']
-        ];
-
-        const body = data.rankings.map(r => [
-            r.stream_rank,
-            r.overall_rank,
-            r.admission_number,
-            r.name.toUpperCase(),
-            r.gender.substring(0, 1).toUpperCase(),
-            ...data.subjects.map(s => (r.subject_display && r.subject_display[s.id]) ? r.subject_display[s.id] : (r.subject_results[s.id] || '-')),
-            r.prev_avg,
-            r.deviation,
-            r.total_avg,
-            r.grade
-        ]);
-
-        doc.autoTable({
-            startY: currentY,
-            head: headers,
-            body: body,
-            theme: 'grid',
-            styles: { 
-                fontSize: 6, 
-                cellPadding: 1.5, 
-                halign: 'center', 
-                valign: 'middle',
-                font: 'helvetica',
-                lineWidth: 0.1,
-                lineColor: [226, 232, 240]
-            },
-            headStyles: { 
-                fillColor: [15, 23, 42], 
-                textColor: [255, 255, 255], 
-                fontStyle: 'bold',
-                fontSize: 6
-            },
-            columnStyles: {
-                3: { halign: 'left', fontStyle: 'bold', cellWidth: 40 },
-                4: { cellWidth: 8 }
-            },
-            alternateRowStyles: {
-                fillColor: [248, 250, 252]
-            },
-            didDrawPage: function (d) {
-                doc.setFontSize(8);
-                doc.setFont("helvetica", "normal");
-                doc.setTextColor(148, 163, 184);
-                doc.text(`Page ${d.pageNumber}`, pageWidth - 20, pageHeight - 10, { align: 'right' });
-                doc.text("Generated by Mwalimu Ease", 20, pageHeight - 10);
-            }
-        });
-
-        // 3. Add Subject Analysis & Champions Page
-        doc.addPage();
-        currentY = 20;
-        doc.setFontSize(16);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(15, 23, 42);
-        doc.text("SUBJECT PERFORMANCE INSIGHTS & CHAMPIONS", pageWidth/2, currentY, { align: 'center' });
-        currentY += 15;
-
-        // Subject Champions Table
-        const championHeaders = [['SUBJECT', 'TOP STUDENT', 'SCORE', 'TEACHER(S)']];
-        const championBody = [];
-        
-        {% for subject in subjects %}
-            {% with stats=summary.subject_stats|dict_get:subject.id %}
-            {% if stats %}
-                championBody.push([
-                    "{{ subject.name|escapejs }}",
-                    "{{ stats.top_students.0.first_name|escapejs }} {{ stats.top_students.0.last_name|escapejs }}",
-                    "{{ stats.max }}%",
-                    "{{ stats.teachers|join:', '|escapejs }}"
-                ]);
-            {% endif %}
-            {% endwith %}
-        {% endfor %}
-
-        doc.autoTable({
-            startY: currentY,
-            head: championHeaders,
-            body: championBody,
-            theme: 'striped',
-            headStyles: { fillColor: [245, 158, 11] },
-            styles: { fontSize: 8, cellPadding: 3 }
-        });
-
-        // Add Charts as Images if possible, or just summary stats
-        currentY = doc.lastAutoTable.finalY + 20;
-        doc.setFontSize(14);
-        doc.text("GRADE DISTRIBUTION SUMMARY", 20, currentY);
-        currentY += 10;
-
-        const gradeBody = [];
-        {% for grade_letter, count in summary.grade_counts.items %}
-            gradeBody.push(["{{ grade_letter }}", "{{ count }} Students"]);
-        {% endfor %}
-
-        doc.autoTable({
-            startY: currentY,
-            head: [['GRADE', 'COUNT']],
-            body: gradeBody,
-            theme: 'plain',
-            styles: { fontSize: 9, cellPadding: 2 },
-            tableWidth: 80,
-            margin: { left: 20 }
-        });
-
-        // Add the charts rendered on the rankings page to the PDF
-        const chartPages = [
-            { key: 'comparisonChart', title: 'Comparison Trend' },
-            {% for subject in subjects %}
-            { key: 'chart-{{ subject.id }}', title: '{{ subject.name|escapejs }} Distribution' }{% if not forloop.last %},{% endif %}
-            {% endfor %}
-        ];
-        addChartPage(chartPages);
-
-        const filename = `Merit_List_${data.metadata.grade_name.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0,10)}.pdf`;
-        doc.save(filename);
-    };
-{% endif %}
-
-    // Cleanup: Remove old event listener for downloadPdfBtn if it exists
-    document.getElementById('downloadPdfBtn')?.remove();
 </script>
 {% endblock %}
-}

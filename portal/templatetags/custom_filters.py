@@ -1,4 +1,5 @@
 from django import template
+import json
 
 register = template.Library()
 
@@ -28,6 +29,17 @@ def dict_get(dictionary, key):
         return dictionary.get(int(key))
     except (ValueError, TypeError):
         return None
+
+@register.filter
+def parse_json_compulsory(json_str):
+    """Parse compulsory_subjects from pathway description JSON"""
+    if not json_str:
+        return []
+    try:
+        data = json.loads(json_str)
+        return data.get('compulsory_subjects', [])
+    except (json.JSONDecodeError, TypeError):
+        return []
 
 @register.filter
 def dict_get_index(lst, index):
