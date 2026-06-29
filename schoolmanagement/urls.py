@@ -34,7 +34,7 @@ def google_verify(request):
             except Exception:
                 continue
                 
-    return HttpResponse("Verification file not found on server. Checked: " + str(possible_paths), status=404)
+    return HttpResponse("Verification file not found.", status=404)
 
 def indexnow_verify(request):
     """Serve the IndexNow verification key."""
