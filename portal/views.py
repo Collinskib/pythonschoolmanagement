@@ -32,6 +32,9 @@ from django.utils.http import urlsafe_base64_encode
 from django.utils.encoding import force_bytes
 from django.template.loader import render_to_string
 from django.core.cache import cache
+import logging
+
+logger = logging.getLogger(__name__)
 
 try:
     from allauth.socialaccount.models import SocialAccount
@@ -1092,7 +1095,8 @@ def support_page(request):
             messages.success(request, "Your support request has been sent successfully. We will get back to you shortly!")
             return redirect('portal:support')
         except Exception as e:
-            messages.error(request, f"There was an error sending your message: {str(e)}. Please try again later.")
+            logger.exception('support email send error')
+            messages.error(request, "There was an error sending your message. Please try again later.")
             return render(request, 'portal/public/support.html', {
                 'name': name,
                 'email': email
@@ -1596,7 +1600,8 @@ def school_setup(request):
                     'school_code': school_code
                 })
         except Exception as e:
-            messages.error(request, f"An error occurred during setup: {str(e)}. Please try again.")
+            logger.exception('school_setup error')
+            messages.error(request, "An error occurred during setup. Please try again.")
             return render(request, 'portal/setup_school.html')
 
     return render(request, 'portal/setup_school.html')
@@ -2130,7 +2135,8 @@ def bulk_upload_students(request):
 
 
         except Exception as e:
-            messages.error(request, f"File error: {str(e)}")
+            logger.exception('bulk_upload_students file error')
+            messages.error(request, "There was an error processing the uploaded file.")
             return redirect('portal:bulk_upload')
 
     return render(request, 'portal/students/bulk_upload_form.html', {'grades': grades})
@@ -2885,7 +2891,8 @@ def save_structure(request):
 
         return JsonResponse({'success': True, 'message': 'Structure saved successfully.'})
     except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)}, status=400)
+        logger.exception('save_structure error')
+        return JsonResponse({'success': False, 'error': 'An unexpected error occurred.'}, status=400)
 
 @login_required
 def initialize_standard_structure(request):
@@ -3848,7 +3855,8 @@ def pathway_subjects(request):
             'tracks': tracks
         }
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=400)
+        logger.exception('pathway_subjects error')
+        return JsonResponse({'error': 'An unexpected error occurred.'}, status=400)
 
     if track_id:
         track = get_object_or_404(Track, id=track_id, pathway=pathway)
@@ -3933,7 +3941,8 @@ def save_pathway_subjects_api(request):
     except Pathway.DoesNotExist:
         return JsonResponse({'error': 'Pathway not found'}, status=404)
     except Exception as e:
-        return JsonResponse({'error': str(e)}, status=400)
+        logger.exception('save_pathway_subjects_api error')
+        return JsonResponse({'error': 'An unexpected error occurred.'}, status=400)
 
 @login_required
 def save_grade_subject_configuration(request):
@@ -4349,7 +4358,8 @@ def bulk_upload_marks(request):
             })
 
         except Exception as e:
-            messages.error(request, f"Error processing file: {str(e)}")
+            logger.exception('bulk_upload_marks file error')
+            messages.error(request, "There was an error processing the marks file.")
             return redirect('portal:bulk_upload_marks')
 
     return render(request, 'portal/marks/bulk_upload_form.html', {
@@ -6612,8 +6622,9 @@ def broadsheet_view(request):
             'school': school
         })
     except Exception as e:
+        logger.exception('broadsheet_view error')
         if request.GET.get('format') == 'json':
-            return JsonResponse({'error': str(e)}, status=500)
+            return JsonResponse({'error': 'An unexpected error occurred.'}, status=500)
         raise e
 
 
@@ -6783,7 +6794,8 @@ def upgrade_page(request):
             
             return JsonResponse({'status': 'success', 'message': 'Request sent! We will contact you shortly.'})
         except Exception as e:
-            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+            logger.exception('upgrade_page error')
+            return JsonResponse({'status': 'error', 'message': 'An unexpected error occurred.'}, status=400)
 
     context = {
         'last_request': last_request,

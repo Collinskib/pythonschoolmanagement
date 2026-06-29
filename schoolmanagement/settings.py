@@ -8,6 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 import pymysql
 import environ  # Import django-environ
+from django.core.exceptions import ImproperlyConfigured
 
 pymysql.install_as_MySQLdb()
 
@@ -18,12 +19,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv()
 
 # SECURITY WARNING: keep the secret key used in production secret!
-# It will read from .env; falls back to a development key if .env doesn't exist locally
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-mk(&r&+_*-$pf^13x4fhfmbex8&d++ycbutf(xeqg%q&)morqo')
+# Must be set via the DJANGO_SECRET_KEY environment variable.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        'The DJANGO_SECRET_KEY environment variable is not set. '
+        'Add it to your .env file or export it before running the server.'
+    )
 
 # SECURITY WARNING: don't run with debug turned on in production!
-# It reads from .env. If 'False', DEBUG becomes False.
-DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+# Defaults to False for safety; set DEBUG=True in .env for local development.
+DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
 env = environ.Env(
     # set casting and default values
@@ -49,6 +55,10 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
     
     # Force Allauth to use HTTPS only on the live production server
     ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'https'
@@ -61,6 +71,11 @@ else:
     # Allow local HTTP traffic for testing
     OAUTHLIB_INSECURE_TRANSPORT = 1
     ACCOUNT_DEFAULT_HTTP_PROTOCOL = 'http'  # ← Force plain HTTP locally
+
+# Cookie hardening (applies in all environments)
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_HTTPONLY = True
 
 INSTALLED_APPS = [
     'whitenoise.runserver_nostatic',
@@ -152,7 +167,7 @@ EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'mail.mwalimuease.com')
 EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 465))
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', 'support@mwalimuease.com')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', 'REMOVED_SMTP_PASSWORD')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'True') == 'True'
 EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'False') == 'True'
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Mwalimu Ease Support <support@mwalimuease.com>')
@@ -196,7 +211,7 @@ AUTH_PASSWORD_VALIDATORS = [
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
         'APP': {
-            'client_id': os.environ.get('GOOGLE_CLIENT_ID', 'REMOVED_GOOGLE_CLIENT_ID.apps.googleusercontent.com'),
+            'client_id': os.environ.get('GOOGLE_CLIENT_ID', ''),
             'secret': os.environ.get('GOOGLE_SECRET'),
             'key': ''
         },

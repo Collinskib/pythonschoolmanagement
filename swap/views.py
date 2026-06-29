@@ -1,4 +1,5 @@
 import json
+import logging
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse, HttpResponse
 from django.db.models import Q, Count
@@ -7,6 +8,8 @@ from django.utils import timezone
 from .models import SwapperUser, SwapRequest, SwapMessage
 from .auth import issue_swap_token, require_swapper_auth
 from .locations import KENYA_LOCATIONS
+
+logger = logging.getLogger(__name__)
 
 
 @csrf_exempt
@@ -225,7 +228,8 @@ def swap_api_like(request):
     except SwapRequest.DoesNotExist:
         return JsonResponse({'detail': 'not_found'}, status=404)
     except Exception as e:
-        return JsonResponse({'detail': str(e)}, status=400)
+        logger.exception('swap_api_like error')
+        return JsonResponse({'detail': 'server_error'}, status=400)
 
 
 @csrf_exempt
@@ -379,7 +383,8 @@ def swap_api_messages(request):
             )
             return JsonResponse({'status': 'sent', 'message_id': msg.id})
         except Exception as e:
-            return JsonResponse({'detail': str(e)}, status=400)
+            logger.exception('swap_api_messages POST error')
+            return JsonResponse({'detail': 'server_error'}, status=400)
 
 
 @csrf_exempt
@@ -397,7 +402,9 @@ def swap_api_toggle_block(request):
             request.swapper.blocked_users.add(peer)
             blocked = True
         return JsonResponse({'blocked': blocked})
-    except Exception as e: return JsonResponse({'detail': str(e)}, status=400)
+    except Exception as e:
+        logger.exception('swap_api_toggle_block error')
+        return JsonResponse({'detail': 'server_error'}, status=400)
 
 
 @csrf_exempt
@@ -415,7 +422,9 @@ def swap_api_toggle_pin(request):
             request.swapper.pinned_peers.add(peer)
             pinned = True
         return JsonResponse({'pinned': pinned})
-    except Exception as e: return JsonResponse({'detail': str(e)}, status=400)
+    except Exception as e:
+        logger.exception('swap_api_toggle_pin error')
+        return JsonResponse({'detail': 'server_error'}, status=400)
 
 
 @csrf_exempt
@@ -435,7 +444,9 @@ def swap_api_typing_status(request):
             swapper.typing_to = None
         swapper.save(update_fields=['typing_to', 'last_typing_at'])
         return JsonResponse({'status': 'ok'})
-    except Exception as e: return JsonResponse({'detail': str(e)}, status=400)
+    except Exception as e:
+        logger.exception('swap_api_typing_status error')
+        return JsonResponse({'detail': 'server_error'}, status=400)
 
 
 @csrf_exempt
@@ -456,7 +467,9 @@ def swap_api_report(request):
             reason=reason
         )
         return JsonResponse({'status': 'reported'})
-    except Exception as e: return JsonResponse({'detail': str(e)}, status=400)
+    except Exception as e:
+        logger.exception('swap_api_report error')
+        return JsonResponse({'detail': 'server_error'}, status=400)
 
 
 def swap_standards(request):

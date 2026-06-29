@@ -42,9 +42,12 @@ def absolute_reset():
     # Ensure Google Login doesn't return a "Plain HTML" or "Failure" page
     site, _ = Site.objects.get_or_create(pk=1, defaults={'domain': '127.0.0.1:8000', 'name': '127.0.0.1'})
     
-    # Replace these with your actual keys
-    CID = 'REMOVED_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
-    SEC = 'REMOVED_GOOGLE_OAUTH_SECRET'
+    # Read credentials from environment variables — never hardcode them.
+    CID = os.environ.get('GOOGLE_CLIENT_ID', '')
+    SEC = os.environ.get('GOOGLE_SECRET', '')
+    if not CID or not SEC:
+        print("ERROR: GOOGLE_CLIENT_ID and GOOGLE_SECRET must be set in the environment.")
+        return
 
     app, created = SocialApp.objects.get_or_create(
         provider='google',
