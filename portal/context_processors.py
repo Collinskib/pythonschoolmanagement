@@ -214,7 +214,7 @@ def breadcrumbs(request):
                 if grade.category:
                     add_crumb(grade.category.name)
                 add_crumb(grade.name)
-        except Exception:
+        except (ValueError, GradeDefinition.DoesNotExist):
             pass
 
     if stream_id:
@@ -222,7 +222,7 @@ def breadcrumbs(request):
             stream = StreamDefinition.objects.filter(id=stream_id, school=request.user.school).first()
             if stream:
                 add_crumb(stream.name)
-        except Exception:
+        except (ValueError, StreamDefinition.DoesNotExist):
             pass
 
     if term_id:
@@ -230,7 +230,7 @@ def breadcrumbs(request):
             term = AcademicTerm.objects.filter(id=term_id, school=request.user.school).first()
             if term:
                 add_crumb(f"{term.name} {term.year}")
-        except Exception:
+        except (ValueError, AcademicTerm.DoesNotExist):
             pass
 
     if assessment_id:
@@ -238,7 +238,7 @@ def breadcrumbs(request):
             assessment = Assessment.objects.filter(id=assessment_id, school=request.user.school).first()
             if assessment:
                 add_crumb(assessment.name)
-        except Exception:
+        except (ValueError, Assessment.DoesNotExist):
             pass
 
     if student_id and url_name in ['edit_student', 'delete_student', 'student_finance_detail']:
@@ -246,7 +246,7 @@ def breadcrumbs(request):
             student = Student.objects.filter(id=student_id, school=request.user.school).first()
             if student:
                 add_crumb(f"{student.first_name} {student.last_name}")
-        except Exception:
+        except (ValueError, Student.DoesNotExist):
             pass
 
     return {'breadcrumbs': crumbs}

@@ -1,9 +1,12 @@
 """
 URL configuration for schoolmanagement project.
 """
+import logging
 import os
 from django.http import HttpResponse
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include, re_path
@@ -31,7 +34,8 @@ def google_verify(request):
             try:
                 with open(file_path, 'rb') as f:
                     return HttpResponse(f.read(), content_type="text/html")
-            except Exception:
+            except (IOError, OSError) as e:
+                logger.warning("Failed to read Google verification file at %s: %s", file_path, e)
                 continue
                 
     return HttpResponse("Verification file not found on server. Checked: " + str(possible_paths), status=404)
