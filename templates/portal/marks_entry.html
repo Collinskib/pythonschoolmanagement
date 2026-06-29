@@ -221,7 +221,6 @@
                         Download Scoresheet
                     </button>
 
-                    <!-- Download Options Modal -->
                     <div x-show="showDownloadModal" 
                          x-cloak
                          class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
@@ -283,7 +282,6 @@
         </div>
     </div>
 
-    <!-- Configuration Warnings -->
     {% if not grades or not subjects or not assessments or not students_exist %}
     <div class="mb-8 animate-fade-up">
         <div class="app-card p-6 border-amber-200 bg-amber-50/50">
@@ -323,15 +321,14 @@
     <form method="POST" id="marksForm">
         {% csrf_token %}
         
-        <!-- Filters Section -->
         <div id="step-filters" class="app-card p-5 md:p-6 mb-8 shadow-xl">
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                 <div class="space-y-1">
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Grade</label>
-                    <select id="gradeSelect" class="app-input w-full px-4 py-3 outline-none">
+                    <select id="gradeSelect" name="grade_id" class="app-input w-full px-4 py-3 outline-none">
                         <option value="">-- Select Grade --</option>
                         {% for grade in grades %}
-                        <option value="{{ grade.id }}">{{ grade.name }}</option>
+                        <option value="{{ grade.id }}" data-requires-pathway="{{ grade.requires_pathway|yesno:'1,0' }}">{{ grade.name }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -339,6 +336,21 @@
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Stream</label>
                     <select id="streamSelect" name="stream" class="app-input w-full px-4 py-3 outline-none">
                         <option value="">-- Select Stream --</option>
+                    </select>
+                </div>
+                <div class="space-y-1" id="pathwayContainer" style="display:none;">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Pathway</label>
+                    <select id="pathwaySelect" name="pathway_id" class="app-input w-full px-4 py-3 outline-none">
+                        <option value="">-- Select Pathway --</option>
+                        {% for p in pathways %}
+                        <option value="{{ p.id }}" data-code="{{ p.code }}">{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="space-y-1" id="trackContainer" style="display:none;">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Track (Optional)</label>
+                    <select id="trackSelect" class="app-input w-full px-4 py-3 outline-none">
+                        <option value="">-- All Subjects --</option>
                     </select>
                 </div>
                 <div class="space-y-1">
@@ -374,7 +386,6 @@
             </div>
         </div>
 
-        <!-- Subject Selection -->
         <div id="step-subject" class="app-card p-5 md:p-6 mb-8 shadow-xl">
             <div class="space-y-1">
                 <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Subject</label>
@@ -392,7 +403,6 @@
             </div>
         </div>
 
-        <!-- Student Marks Table -->
         <div class="app-card overflow-hidden shadow-xl mb-8" id="tableCard">
             <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-50">
                 <div class="flex items-center gap-4">
@@ -418,23 +428,20 @@
                     </thead>
                     <tbody class="divide-y divide-slate-50" id="studentBody">
                         <tr>
-                            <td colspan="3" class="px-6 py-12 text-center text-slate-400 italic font-bold">Select stream and subject to load students.</td>
+                            <td colspan="5" class="px-6 py-12 text-center text-slate-400 italic font-bold">Select stream and subject to load students.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-            <div class="fixed inset-x-6 bottom-6 z-50">
-                <div class="mx-auto max-w-4xl rounded-3xl bg-white/95 backdrop-blur-xl border border-slate-200 shadow-2xl p-4 flex justify-end">
-                    <button type="submit" class="w-full sm:w-auto px-10 py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
-                        Save All Marks
-                    </button>
-                </div>
-            </div>
+        </div>
+
+        <div id="step-save" class="flex justify-end mb-8">
+            <button type="submit" class="w-full sm:w-auto px-10 py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
+                Save All Marks
+            </button>
         </div>
     </form>
-    <div class="h-28"></div>
 
-    <!-- Analytics Section -->
     <div id="step-analytics" class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
         <div class="lg:col-span-2 app-card p-6">
             <div class="flex flex-col sm:flex-row items-center justify-between mb-8 gap-4">
@@ -479,21 +486,18 @@
     function startMarksGuide() {
         const isMobile = window.innerWidth < 768;
         const tour = new Shepherd.Tour({
-            useModalOverlay: false, // Disables modal backdrop trap to prevent locking views
+            useModalOverlay: false, 
             defaultStepOptions: {
                 classes: 'shadow-md',
                 scrollTo: { behavior: 'smooth', block: 'center' },
-                cancelIcon: { enabled: true } // Adds 'X' close button to top corner of steps
+                cancelIcon: { enabled: true } 
             }
         });
 
         tour.addStep({
             id: 'welcome',
             text: 'Karibu! Hapa ndio walimu huweka alama za wanafunzi. It\'s very easy, acha nikuonyeshe.',
-            attachTo: { 
-                element: '#page-header-title', 
-                on: 'bottom' 
-            },
+            attachTo: { element: '#page-header-title', on: 'bottom' },
             buttons: [
                 { text: 'Later', action: tour.cancel, classes: 'shepherd-button-secondary' },
                 { text: 'Nionyeshe', action: tour.next }
@@ -503,10 +507,7 @@
         tour.addStep({
             id: 'filters',
             text: 'Kwanza, chagua Grade, Stream, na Assessment unataka ku-record. Make sure "Out Of" iko sawa.',
-            attachTo: { 
-                element: '#step-filters', 
-                on: isMobile ? 'top' : 'bottom' 
-            },
+            attachTo: { element: '#step-filters', on: isMobile ? 'top' : 'bottom' },
             buttons: [
                 { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
                 { text: 'Next', action: tour.next }
@@ -516,10 +517,7 @@
         tour.addStep({
             id: 'subject',
             text: 'Kisha chagua somo (Subject). Kumbuka lazima uchague Grade kwanza ndio masomo yatokee hapa.',
-            attachTo: { 
-                element: '#step-subject', 
-                on: isMobile ? 'top' : 'bottom' 
-            },
+            attachTo: { element: '#step-subject', on: isMobile ? 'top' : 'bottom' },
             buttons: [
                 { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
                 { text: 'Next', action: tour.next }
@@ -529,10 +527,7 @@
         tour.addStep({
             id: 'markers',
             text: 'Hapa kwa table, unaweza weka alama. Tumia "Y" kama mwanafunzi alifuta mtihani (Cancelled) au "X" kama hakuonekana.',
-            attachTo: { 
-                element: '#tableCard', 
-                on: 'top' 
-            },
+            attachTo: { element: '#tableCard', on: 'top' },
             buttons: [
                 { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
                 { text: 'Next', action: tour.next }
@@ -542,10 +537,7 @@
         tour.addStep({
             id: 'save',
             text: 'Ukimaliza kila kitu, usisahau ku-click "Save All Marks" hapa chini. Sawa?',
-            attachTo: { 
-                element: '#step-save', 
-                on: 'top' 
-            },
+            attachTo: { element: '#step-save', on: 'top' },
             buttons: [
                 { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
                 { text: 'Next', action: tour.next }
@@ -555,10 +547,7 @@
         tour.addStep({
             id: 'analytics',
             text: 'Mwishowe, unaweza kuona summary ya performance ya darasa lako hapa chini. Inasaidia sana kujua progress ya wanafunzi.',
-            attachTo: { 
-                element: '#step-analytics', 
-                on: 'top' 
-            },
+            attachTo: { element: '#step-analytics', on: 'top' },
             buttons: [
                 { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
                 { text: 'Finish', action: tour.complete }
@@ -568,7 +557,6 @@
         tour.start();
     }
 
-    // Auto-start for first-time visitors
     window.addEventListener('load', () => {
         if (!localStorage.getItem('marks_entry_onboarded')) {
             setTimeout(startMarksGuide, 1000);
@@ -576,7 +564,6 @@
         }
     });
 
-    // Original logic maintained
     const gradeSelect = document.getElementById('gradeSelect');
     const streamSelect = document.getElementById('streamSelect');
     const assessmentSelect = document.getElementById('assessmentSelect');
@@ -584,10 +571,11 @@
     const termFilter = document.getElementById('termFilter');
     const subjectSelect = document.getElementById('subjectSelect');
     const missingOnly = document.getElementById('missingOnly');
+    const pathwayContainer = document.getElementById('pathwayContainer');
+    const pathwaySelect = document.getElementById('pathwaySelect');
 
-    // Store all assessment options (ensure we capture them before filtering)
     const allAssessmentOptions = Array.from(assessmentSelect.options)
-        .filter(opt => opt.value !== "") // Skip placeholder
+        .filter(opt => opt.value !== "") 
         .map(opt => ({
             id: opt.value,
             name: opt.textContent,
@@ -621,7 +609,6 @@
     yearFilter.addEventListener('change', filterAssessments);
     termFilter.addEventListener('change', filterAssessments);
 
-    // Run once on load
     filterAssessments();
     const studentBody = document.getElementById('studentBody');
     const studentSearch = document.getElementById('studentSearch');
@@ -632,18 +619,16 @@
         loadStudents();
     }
 
-    // Functional Search
     studentSearch.addEventListener('input', () => {
         const query = studentSearch.value.toLowerCase();
         const rows = studentBody.querySelectorAll('tr');
         rows.forEach(row => {
-            if (row.cells.length < 3) return; // Skip "Loading..." or empty messages
+            if (row.cells.length < 3) return; 
             const text = row.textContent.toLowerCase();
             row.style.display = text.includes(query) ? '' : 'none';
         });
     });
 
-    // Store all subjects once
     const allSubjectOptions = Array.from(subjectSelect.options).slice(1).map(opt => ({
         id: opt.value,
         text: opt.dataset.text,
@@ -663,7 +648,6 @@
     const gradeCatMap = {{ grade_cat_map|safe }};
     const PERSIST_KEY = 'marks_entry_filters_{{ request.user.id }}';
 
-    // Auto-save State
     let hasUnsavedChanges = false;
     let changeCount = 0;
     let autoSaveTimeout = null;
@@ -681,8 +665,8 @@
         const form = document.getElementById('marksForm');
         const formData = new FormData(form);
         
-        // Don't save if essential filters are missing
-        if (!formData.get('assessment') || !formData.get('subject') || !formData.get('stream')) return;
+        if (!formData.get('assessment') || !formData.get('subject')) return;
+        if (!formData.get('stream') && !formData.get('grade_id')) return;
 
         showAutoSaveStatus(true);
         try {
@@ -712,6 +696,7 @@
             stream: streamSelect.value,
             assessment: assessmentSelect.value,
             subject: subjectSelect.value,
+            pathway: pathwaySelect ? pathwaySelect.value : '',
             max_score: document.querySelector('input[name="max_score"]').value,
             year: yearFilter.value,
             term: termFilter.value,
@@ -719,12 +704,12 @@
         };
         localStorage.setItem(PERSIST_KEY, JSON.stringify(filters));
         
-        // Update Bulk Upload link with current selections
         const bulkUploadLink = document.getElementById('bulkUploadLink');
         if (bulkUploadLink) {
             const params = new URLSearchParams({
                 grade_id: filters.grade,
                 stream_id: filters.stream,
+                pathway_id: filters.pathway,
                 assessment_id: filters.assessment,
                 subject_id: filters.subject,
                 subject_mode: filters.subject_mode || 'single'
@@ -737,7 +722,6 @@
         const selectedGradeId = gradeSelect.value;
         const selectedCat = gradeCatMap[selectedGradeId] || "";
         
-        // Clear and rebuild options
         subjectSelect.innerHTML = '<option value="">-- Select Subject --</option>';
         
         if (selectedGradeId) {
@@ -756,9 +740,93 @@
         }
     }
 
+    async function loadSubjectsForPathway(pathwayId, trackId = null) {
+        subjectSelect.innerHTML = '<option value="">-- Select Subject --</option>';
+        const trackContainer = document.getElementById('trackContainer');
+        const trackSelect = document.getElementById('trackSelect');
+        
+        try {
+            const params = new URLSearchParams({
+                pathway_id: pathwayId,
+                grade_id: gradeSelect.value
+            });
+            if (trackId) params.set('track_id', trackId);
+            const url = `{% url 'portal:pathway_subjects' %}?${params.toString()}`;
+            const res = await fetch(url);
+            const data = await res.json();
+            
+            // Populate track selector if tracks available
+            if (data.tracks && data.tracks.length) {
+                trackContainer.style.display = '';
+                trackSelect.innerHTML = '<option value="">-- All Subjects --</option>';
+                data.tracks.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.id;
+                    opt.textContent = t.name;
+                    trackSelect.appendChild(opt);
+                });
+            } else {
+                trackContainer.style.display = 'none';
+            }
+            
+            // Load subjects for pathway (optionally filtered by track)
+            if (data.subjects && data.subjects.length) {
+                data.subjects.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = `${s.name} (${s.system})`;
+                    subjectSelect.appendChild(opt);
+                });
+            } else {
+                subjectSelect.innerHTML = '<option value="">-- No subjects configured for this pathway --</option>';
+            }
+        } catch (err) {
+            console.error('Failed to load pathway subjects', err);
+            filterSubjects();
+        }
+    }
+
+    async function loadSubjectsForTrack(trackId) {
+        const pathwayId = document.getElementById('pathwaySelect').value;
+        subjectSelect.innerHTML = '<option value="">-- Select Subject --</option>';
+        
+        try {
+            const params = new URLSearchParams({
+                pathway_id: pathwayId,
+                track_id: trackId,
+                grade_id: gradeSelect.value
+            });
+            const url = `{% url 'portal:pathway_subjects' %}?${params.toString()}`;
+            const res = await fetch(url);
+            const data = await res.json();
+            
+            if (data.subjects && data.subjects.length) {
+                data.subjects.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = `${s.name} (${s.system})`;
+                    subjectSelect.appendChild(opt);
+                });
+            } else {
+                subjectSelect.innerHTML = '<option value="">-- No subjects for this track --</option>';
+            }
+        } catch (err) {
+            console.error('Failed to load track subjects', err);
+            filterSubjects();
+        }
+    }
+
     function updateStreams() {
         const streams = gradeStreams[gradeSelect.value] || [];
         streamSelect.innerHTML = '<option value="">-- Select Stream --</option>';
+        if (gradeSelect.value && streams.length === 0) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = 'Entire Grade (No Streams)';
+            opt.selected = true;
+            streamSelect.appendChild(opt);
+            return;
+        }
         streams.forEach(s => {
             const opt = document.createElement('option');
             opt.value = s.id;
@@ -777,9 +845,56 @@
 
     gradeSelect.addEventListener('change', async function() {
         updateStreams();
-        filterSubjects();
+
+        // Show pathway selector if this grade requires a pathway (e.g., Grade 10-12)
+        const selectedOpt = gradeSelect.options[gradeSelect.selectedIndex];
+        const requiresPathway = selectedOpt ? selectedOpt.dataset.requiresPathway === '1' : false;
+        if (requiresPathway) {
+            pathwayContainer.style.display = '';
+        } else {
+            pathwayContainer.style.display = 'none';
+            pathwaySelect.value = '';
+        }
+
+        // If a pathway is selected, load its subjects; otherwise use category-based filter
+        if (pathwaySelect && pathwaySelect.value) {
+            await loadSubjectsForPathway(pathwaySelect.value);
+        } else {
+            filterSubjects();
+        }
+
         await handleFilterChange();
     });
+
+    if (pathwaySelect) {
+        pathwaySelect.addEventListener('change', async function() {
+            if (this.value) {
+                await loadSubjectsForPathway(this.value);
+            } else {
+                filterSubjects();
+            }
+            subjectSelect.value = '';
+            await handleFilterChange();
+        });
+    }
+
+    const trackSelect = document.getElementById('trackSelect');
+    if (trackSelect) {
+        trackSelect.addEventListener('change', async function() {
+            if (this.value) {
+                await loadSubjectsForTrack(this.value);
+            } else {
+                const pathwayId = document.getElementById('pathwaySelect').value;
+                if (pathwayId) {
+                    await loadSubjectsForPathway(pathwayId);
+                } else {
+                    filterSubjects();
+                }
+            }
+            subjectSelect.value = '';
+            await handleFilterChange();
+        });
+    }
 
     streamSelect.addEventListener('change', handleFilterChange);
     assessmentSelect.addEventListener('change', handleFilterChange);
@@ -789,26 +904,31 @@
     termFilter.addEventListener('change', async () => { filterAssessments(); await handleFilterChange(); });
     document.querySelector('input[name="max_score"]').addEventListener('input', saveFilters);
 
-    // Initial filter & Restoration
     function init() {
         const data = localStorage.getItem(PERSIST_KEY);
         const f = data ? JSON.parse(data) : {};
 
-        // 1. Restore Year & Term first (they affect Assessment filtering)
         if (f.year) yearFilter.value = f.year;
         if (f.term) termFilter.value = f.term;
-        filterAssessments(); // Rebuild assessment dropdown based on year/term
+        filterAssessments(); 
 
-        // 2. Restore Grade (affects Streams & Subject filtering)
         if (f.grade) {
             gradeSelect.value = f.grade;
             updateStreams();
-            filterSubjects();
+            const selOpt = gradeSelect.options[gradeSelect.selectedIndex];
+            if (selOpt && selOpt.dataset.requiresPathway === '1') {
+                pathwayContainer.style.display = '';
+                if (f.pathway) {
+                    pathwaySelect.value = f.pathway;
+                    loadSubjectsForPathway(f.pathway);
+                }
+            } else {
+                filterSubjects();
+            }
         } else {
             filterSubjects();
         }
 
-        // 3. Restore dependent fields
         if (f.stream) streamSelect.value = f.stream;
         if (f.assessment) assessmentSelect.value = f.assessment;
         if (f.subject) subjectSelect.value = f.subject;
@@ -849,92 +969,107 @@
     }
 
     function loadStudents() {
+        const gradeId = gradeSelect.value;
         const streamId = streamSelect.value;
+        const gradeHasStreams = (gradeStreams[gradeId] || []).length > 0;
+        const selectedGradeOpt = gradeSelect.options[gradeSelect.selectedIndex];
+        const gradeRequiresPathway = selectedGradeOpt ? selectedGradeOpt.dataset.requiresPathway === '1' : false;
+        const pathwayId = pathwaySelect ? pathwaySelect.value : '';
         const assessmentId = assessmentSelect.value;
         const subjectId = subjectSelect.value;
         const term = termFilter.value;
         const tableCard = document.getElementById('tableCard');
         
-            if (!term) {
-                tableCard.style.opacity = '0.5';
-                tableCard.style.pointerEvents = 'none';
-                studentBody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500 italic font-bold">
-                    <span class="block text-2xl mb-2">🔒</span>
-                    Marks entry is disabled for "All Terms".<br>
-                    <span class="text-[10px] uppercase tracking-widest text-indigo-600">Please select a specific Term to continue.</span>
-                </td></tr>`;
-                return;
-            } else {
-                tableCard.style.opacity = '1';
-                tableCard.style.pointerEvents = 'auto';
-            }
+        if (!term) {
+            tableCard.style.opacity = '0.5';
+            tableCard.style.pointerEvents = 'none';
+            studentBody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500 italic font-bold">
+                <span class="block text-2xl mb-2">🔒</span>
+                Marks entry is disabled for "All Terms".<br>
+                <span class="text-[10px] uppercase tracking-widest text-indigo-600">Please select a specific Term to continue.</span>
+            </td></tr>`;
+            return;
+        } else {
+            tableCard.style.opacity = '1';
+            tableCard.style.pointerEvents = 'auto';
+        }
 
-            if (!streamId || !assessmentId || !subjectId) {
-                let missing = [];
-                if (!streamId) missing.push("stream");
-                if (!assessmentId) missing.push("assessment");
-                if (!subjectId) missing.push("subject");
-                studentBody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic font-bold">Please select ${missing.join(", ")} to load students.</td></tr>`;
-                return;
-            }
+        if ((!gradeId && !streamId) || (gradeHasStreams && !streamId) || (gradeRequiresPathway && !pathwayId) || !assessmentId || !subjectId) {
+            let missing = [];
+            if (!gradeId) missing.push("grade");
+            else if (gradeHasStreams && !streamId) missing.push("stream");
+            if (gradeRequiresPathway && !pathwayId) missing.push("pathway");
+            if (!assessmentId) missing.push("assessment");
+            if (!subjectId) missing.push("subject");
+            studentBody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic font-bold">Please select ${missing.join(", ")} to load students.</td></tr>`;
+            return;
+        }
 
-            studentBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">Loading students...</td></tr>';
-            fetch(`{% url "portal:get_students_for_marks" %}?stream_id=${streamId}&assessment_id=${assessmentId}&subject_id=${subjectId}&sort=${currentSort}&missing_only=${missingOnly.checked}`)
-                .then(res => res.json())
-                .then(data => {
-                    studentBody.innerHTML = '';
-                    if (data.students.length === 0) {
-                        studentBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">No students found.</td></tr>';
-                        return;
-                    }
-                    data.students.forEach(s => {
-                        const cacheKey = `marks_cache_${assessmentId}_${subjectId}_${s.id}`;
-                        const cachedValue = localStorage.getItem(cacheKey);
-                        let finalScore = cachedValue !== null ? cachedValue : s.score;
-                        
-                        let displayValue = finalScore;
-                        if (finalScore === -1 || finalScore === "-1") displayValue = "Y";
-                        if (finalScore === null || finalScore === "" || finalScore === undefined) displayValue = "";
-
-                        const tr = document.createElement('tr');
-                        tr.className = 'hover:bg-slate-50 transition-all';
-                        const maxScore = document.querySelector('input[name="max_score"]').value || 100;
-                        tr.innerHTML = `
-                            <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.adm}</td>
-                            <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.assessment_no || '---'}</td>
-                            <td class="px-6 py-4 text-slate-500 font-bold text-xs uppercase">${s.gender}</td>
-                            <td class="px-6 py-4">
-                                <div class="text-slate-900 font-bold">${s.name}</div>
-                                <input type="hidden" name="student_id" value="${s.id}">
-                            </td>
-                            <td class="px-6 py-4">
-                            <div class="flex items-center justify-end gap-2">
-                                <div class="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
-                                    <button type="button" onclick="setMarker(this, 'Y')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${displayValue === 'Y' ? 'bg-white shadow-sm text-amber-600' : 'text-slate-400'}">Y</button>
-                                    <button type="button" onclick="setMarker(this, 'X')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${displayValue === '' ? 'bg-white shadow-sm text-rose-600' : 'text-slate-400'}">X</button>
-                                </div>
-                                <input type="number" step="0.5" name="score" value="${displayValue === 'Y' || displayValue === 'X' ? '' : displayValue}" 
-                                    data-student-id="${s.id}"
-                                    placeholder="0.0"
-                                    min="0"
-                                    max="${maxScore}"
-                                    oninput="validateScore(this)"
-                                    class="score-input ${displayValue === 'Y' ? 'opacity-30 pointer-events-none' : ''}">
-                            </div>
-                        </td>
-                    `;
-                    studentBody.appendChild(tr);
-                });
-                updateAnalytics();
-                
-                // Re-apply search filter if query exists
-                if (studentSearch.value) {
-                    studentSearch.dispatchEvent(new Event('input'));
+        studentBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">Loading students...</td></tr>';
+        const params = new URLSearchParams({
+            grade_id: gradeId,
+            stream_id: streamId,
+            pathway_id: pathwayId,
+            assessment_id: assessmentId,
+            subject_id: subjectId,
+            sort: currentSort,
+            missing_only: missingOnly.checked
+        });
+        fetch(`{% url "portal:get_students_for_marks" %}?${params.toString()}`)
+            .then(res => res.json())
+            .then(data => {
+                studentBody.innerHTML = '';
+                if (data.students.length === 0) {
+                    studentBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">No students found.</td></tr>';
+                    return;
                 }
+                data.students.forEach(s => {
+                    const cacheKey = `marks_cache_${assessmentId}_${subjectId}_${s.id}`;
+                    const cachedValue = localStorage.getItem(cacheKey);
+                    let finalScore = cachedValue !== null ? cachedValue : s.score;
+                    
+                    let displayValue = finalScore;
+                    if (finalScore === -1 || finalScore === "-1") displayValue = "Y";
+                    if (finalScore === null || finalScore === "" || finalScore === undefined) displayValue = "";
 
-                const container = document.querySelector('.marks-table-container');
-                animateScroll(container);
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-slate-50 transition-all';
+                    const maxScore = document.querySelector('input[name="max_score"]').value || 100;
+                    tr.innerHTML = `
+                        <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.adm}</td>
+                        <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.assessment_no || '---'}</td>
+                        <td class="px-6 py-4 text-slate-500 font-bold text-xs uppercase">${s.gender}</td>
+                        <td class="px-6 py-4">
+                            <div class="text-slate-900 font-bold">${s.name}</div>
+                            <input type="hidden" name="student_id" value="${s.id}">
+                        </td>
+                        <td class="px-6 py-4">
+                        <div class="flex items-center justify-end gap-2">
+                            <div class="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+                                <button type="button" onclick="setMarker(this, 'Y')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${displayValue === 'Y' ? 'bg-white shadow-sm text-amber-600' : 'text-slate-400'}">Y</button>
+                                <button type="button" onclick="setMarker(this, 'X')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${displayValue === '' ? 'bg-white shadow-sm text-rose-600' : 'text-slate-400'}">X</button>
+                            </div>
+                            <input type="number" step="0.5" name="score" value="${displayValue === 'Y' || displayValue === 'X' ? '' : displayValue}" 
+                                data-student-id="${s.id}"
+                                placeholder="0.0"
+                                min="0"
+                                max="${maxScore}"
+                                oninput="validateScore(this)"
+                                class="score-input ${displayValue === 'Y' ? 'opacity-30 pointer-events-none' : ''}">
+                        </div>
+                    </td>
+                `;
+                studentBody.appendChild(tr);
             });
+            updateAnalytics();
+            
+            if (studentSearch.value) {
+                studentSearch.dispatchEvent(new Event('input'));
+            }
+
+            const container = document.querySelector('.marks-table-container');
+            animateScroll(container);
+        });
     }
 
     function setMarker(btn, type) {
@@ -1058,14 +1193,53 @@
 
     initChart();
 
-    // AJAX Form Submission
+    // ========== MODIFIED SUBMIT HANDLER WITH VALIDATION ==========
     document.getElementById('marksForm').addEventListener('submit', function(e) {
         e.preventDefault();
+
+        // --- Validation: ensure no score exceeds "Out Of" ---
+        const maxScoreInput = document.querySelector('input[name="max_score"]');
+        const maxScore = parseFloat(maxScoreInput.value);
+        if (isNaN(maxScore) || maxScore <= 0) {
+            alert('Please enter a valid "Out Of" value.');
+            maxScoreInput.focus();
+            return;
+        }
+
+        const scoreInputs = document.querySelectorAll('.score-input');
+        let invalidFound = false;
+        let invalidInput = null;
+
+        scoreInputs.forEach(input => {
+            const val = input.value.trim();
+            if (val === '') return; // skip empty values (may be marker Y/X)
+
+            const num = parseFloat(val);
+            if (!isNaN(num) && num > maxScore) {
+                invalidFound = true;
+                invalidInput = input;
+                input.classList.add('border-rose-500', 'text-rose-600');
+            } else {
+                // Clear any previous error styling if now valid
+                input.classList.remove('border-rose-500', 'text-rose-600');
+            }
+        });
+
+        if (invalidFound) {
+            alert(`Some scores exceed the maximum allowed (${maxScore}). Please correct them.`);
+            if (invalidInput) {
+                invalidInput.focus();
+                invalidInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            return;
+        }
+        // --- End validation ---
+
         const form = this;
         const formData = new FormData(form);
         const submitBtn = form.querySelector('button[type="submit"]');
         const originalText = submitBtn.innerHTML;
-        
+
         submitBtn.disabled = true;
         submitBtn.innerHTML = `
             <svg class="animate-spin -ml-1 mr-3 h-4 w-4 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -1151,7 +1325,6 @@
                 data.subjects.forEach((subjectName, subjectIndex) => {
                     if (subjectIndex > 0) doc.addPage();
 
-                    // Branding & Header
                     doc.setFontSize(22);
                     doc.setTextColor(15, 23, 42); 
                     doc.setFont('helvetica', 'bold');
@@ -1170,7 +1343,6 @@
                     doc.setFont('helvetica', 'normal');
                     doc.text(`Official Subject Scoresheet • Sorted by ${sortOrder}`, 196, 32, { align: 'right' });
 
-                    // Table Setup for Single Subject
                     const tableHeaders = [['#', 'ADM', 'Student Name', 'Gender', 'Score']];
                     const tableRows = data.students.map((s, index) => [
                         index + 1,
@@ -1229,7 +1401,6 @@
                     format: 'a4'
                 });
 
-                // Branding & Header
                 doc.setFontSize(22);
                 doc.setTextColor(15, 23, 42); 
                 doc.setFont('helvetica', 'bold');
@@ -1248,7 +1419,6 @@
                 doc.setFont('helvetica', 'normal');
                 doc.text(`Official Academic Scoresheet • Sorted by ${sortOrder.charAt(0).toUpperCase() + sortOrder.slice(1)}`, 283, 31, { align: 'right' });
 
-                // Table Setup
                 const tableHeaders = [['#', 'ADM', 'Student Name', 'Gender', ...data.subjects, 'Total', 'Avg', 'Grd']];
                 const tableRows = data.students.map((s, index) => [
                     index + 1,

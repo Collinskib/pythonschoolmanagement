@@ -74,22 +74,35 @@
                 <span class="text-3xl">📊</span>
             </div>
             <h1 class="text-3xl font-black text-slate-800 tracking-tight">Bulk Student Upload</h1>
-            <p class="text-slate-500 text-sm mt-2">Upload a file to register multiple students at once. Supports XLSX, XLS, CSV, and JSON.</p>
+            <p class="text-slate-500 text-sm mt-2">Upload a file or paste CSV/JSON to register multiple students at once. Supports XLSX, XLS, CSV, and JSON.</p>
         </div>
 
         <div class="space-y-8">
             <!-- Template Download Section -->
-            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 flex items-center justify-between">
-                <div>
-                    <h3 class="text-slate-800 font-bold">Download Template</h3>
-                    <p class="text-xs text-indigo-600">Use our official format for a seamless upload.</p>
-                </div>
-                <div class="flex gap-2">
-                    <a href="{% url 'portal:download_template' %}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all">
-                        .xlsx
-                    </a>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6">
+                <h3 class="text-slate-800 font-bold mb-4">Download Excel Templates</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white border border-slate-100 p-4 rounded-xl flex flex-col justify-between">
+                        <div>
+                            <h4 class="text-xs font-black uppercase tracking-wider text-indigo-600">Standard Template</h4>
+                            <p class="text-[10px] text-slate-500 mt-1">For general grades (does not include Pathway).</p>
+                        </div>
+                        <a href="{% url 'portal:download_template' %}" class="mt-3 text-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all">
+                            .xlsx (Standard)
+                        </a>
+                    </div>
+                    <div class="bg-white border border-slate-100 p-4 rounded-xl flex flex-col justify-between">
+                        <div>
+                            <h4 class="text-xs font-black uppercase tracking-wider text-purple-600">Senior School Template</h4>
+                            <p class="text-[10px] text-slate-500 mt-1">For Grades 10, 11, 12 (includes Pathway column).</p>
+                        </div>
+                        <a href="{% url 'portal:download_template' %}?type=senior" class="mt-3 text-center px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all">
+                            .xlsx (Senior)
+                        </a>
+                    </div>
                 </div>
             </div>
+
 
             <!-- Upload Form -->
             <form method="POST" enctype="multipart/form-data" class="space-y-6">
@@ -98,7 +111,7 @@
                 <div class="space-y-2">
                     <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Target Stream</label>
                     <div class="relative">
-                        <select name="stream_id" required 
+                        <select name="stream_id" 
                             class="w-full px-5 py-4 app-input rounded-2xl appearance-none focus:outline-none transition-all cursor-pointer">
                             <option value="">-- Select Grade & Stream --</option>
                             {% for grade in grades %}
@@ -118,10 +131,39 @@
                     <p class="text-[10px] text-slate-400 mt-1 ml-1 font-medium">All students in the file will be assigned to this stream.</p>
                 </div>
 
-                <div class="space-y-2" x-data="{ fileName: '', fileSelected: false }">
-                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Select Student Data File</label>
+                <!-- Allow selecting a Grade (only for grades without streams) -->
+                {% comment %} Render grades that have no streams so admins can bulk-upload students into grade-level classes without streams. {% endcomment %}
+                {% with grades_without_streams=grades|dictsort:"id" %}
+                <div class="space-y-2 mt-3">
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Or select Grade (no streams)</label>
+                    <div class="relative">
+                        <select name="grade_id" class="w-full px-5 py-4 app-input rounded-2xl appearance-none focus:outline-none transition-all cursor-pointer">
+                            <option value="">-- Select Grade (only if grade has no streams) --</option>
+                            {% for grade in grades %}
+                                {% if not grade.streams.all %}
+                                    <option value="{{ grade.id }}">{{ grade.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-500">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-1 ml-1 font-medium">Use this only when the selected grade has no streams.</p>
+                </div>
+                {% endwith %}
+
+                <div class="space-y-2" x-data="{ fileName: '', fileSelected: false, pasteVisible: false }">
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Student Data</label>
+                    <div class="flex flex-col sm:flex-row items-start gap-3">
+                        <button type="button" @click="pasteVisible = !pasteVisible" class="px-4 py-3 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-[10px] hover:bg-indigo-700 transition-all">
+                            Paste CSV / JSON
+                        </button>
+                        <span class="text-[10px] text-slate-500 italic">Use pasted data instead of a file upload.</span>
+                    </div>
+
                     <div class="relative group">
-                        <input type="file" name="file" required accept=".xlsx,.xls,.csv,.json"
+                        <input type="file" name="file" accept=".xlsx,.xls,.csv,.json"
                             @change="fileSelected = true; fileName = $event.target.files[0].name"
                             class="w-full px-5 py-8 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl text-slate-800 file:hidden cursor-pointer hover:border-indigo-500 transition-all text-center">
                         
@@ -144,6 +186,12 @@
                                 Change File
                             </div>
                         </div>
+                    </div>
+
+                    <div x-show="pasteVisible" x-cloak class="space-y-2 mt-4">
+                        <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Paste CSV or JSON</label>
+                        <textarea name="paste_data" rows="8" class="w-full app-input resize-none" placeholder="Paste raw CSV rows or a JSON list of student records here..."></textarea>
+                        <p class="text-[10px] text-slate-400 italic">If you paste content here, file upload is optional and pasted text will be used first.</p>
                     </div>
                 </div>
 

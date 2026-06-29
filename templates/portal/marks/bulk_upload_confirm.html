@@ -46,6 +46,14 @@
             <input type="hidden" name="single_subject_id" value="{{ single_subject.id }}">
             {% endif %}
 
+            <!-- Floating Save Button -->
+            <button type="submit" class="fixed bottom-6 right-6 md:bottom-8 md:right-8 z-50 px-8 py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-2xl shadow-indigo-600/40 hover:bg-indigo-700 hover:shadow-indigo-600/50 active:scale-95 transition-all flex items-center gap-2 border border-indigo-500/20">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+                Save Valid Marks
+            </button>
+
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
@@ -117,10 +125,7 @@
             <div class="p-8 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row gap-4 justify-between items-center">
                 <p class="text-xs text-slate-500 font-medium">Please review the records carefully. Only "Ready" records will be saved.</p>
                 <div class="flex gap-4 w-full sm:w-auto">
-                    <a href="{% url 'portal:bulk_upload_marks' %}?grade_id={{ stream.grade.id }}&stream_id={{ stream.id }}&assessment_id={{ assessment.id }}&subject_mode={{ subject_mode }}{% if single_subject %}&subject_id={{ single_subject.id }}{% endif %}" class="flex-1 sm:flex-none px-10 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">Re-upload</a>
-                    <button type="submit" class="flex-1 sm:flex-none px-10 py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
-                        Save Valid Marks
-                    </button>
+                    <a href="{% url 'portal:bulk_upload_marks' %}?grade_id={{ stream.grade.id }}&stream_id={{ stream.id }}&assessment_id={{ assessment.id }}&subject_mode={{ subject_mode }}{% if single_subject %}&subject_id={{ single_subject.id }}{% endif %}" class="flex-1 sm:flex-none text-center px-10 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">Re-upload</a>
                 </div>
             </div>
         </form>

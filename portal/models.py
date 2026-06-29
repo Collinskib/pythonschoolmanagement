@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.db.models.functions import Lower
 from django.contrib.auth.models import AbstractUser
 from django.utils.text import slugify
-from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.validators import MinValueValidator, MaxValueValidator, RegexValidator
 
 # ----------------------------------------------------------------------
 # 1. Tenant Base Model
@@ -27,6 +27,13 @@ class School(models.Model):
     address = models.TextField(blank=True)
     motto = models.CharField(max_length=255, blank=True, default="")
     recovery_email = models.EmailField(null=True, blank=True, help_text="Used for password reset recovery and administrative alerts")
+    phone = models.CharField(
+        max_length=20,
+        blank=True,
+        default='',
+        validators=[RegexValidator(r"^\+?[0-9 \-]{7,20}$", message="Enter a valid phone number.")],
+        help_text="Primary school contact phone number"
+    )
     
     # Temporary storage for setup credentials (cleared after first successful dashboard entry)
     temp_admin_username = models.CharField(max_length=100, null=True, blank=True)
@@ -48,6 +55,18 @@ class User(AbstractUser):
     school = models.ForeignKey(School, on_delete=models.CASCADE, null=True, blank=True)
     has_completed_setup = models.BooleanField(default=True)
 
+class LearningStage(models.TextChoices):
+    KINDERGARTEN = 'KINDERGARTEN', 'Kindergarten'
+    PRIMARY = 'PRIMARY', 'Primary'
+    JUNIOR_SCHOOL = 'JUNIOR_SCHOOL', 'Junior School'
+    SENIOR_SCHOOL = 'SENIOR_SCHOOL', 'Senior School'
+
+class SeniorPathway(models.TextChoices):
+    NONE = 'NONE', 'None'
+    STEM = 'STEM', 'STEM'
+    SOCIAL_SCIENCES = 'SOCIAL_SCIENCES', 'Social Sciences'
+    ARTS_SPORTS = 'ARTS_SPORTS', 'Arts and Sports'
+
 # ----------------------------------------------------------------------
 # 3. Academic Structure
 # ----------------------------------------------------------------------
@@ -58,20 +77,102 @@ class GradeCategory(models.Model):
     def __str__(self):
         return self.name
 
-class GradeDefinition(SchoolOwnedModel):
-    name = models.CharField(max_length=50) # e.g., "Grade 7"
-    school = models.ForeignKey(School, on_delete=models.CASCADE)
-    sequence = models.IntegerField(default=0) # For ordering PP1 -> Grade 12
-    category = models.ForeignKey(GradeCategory, on_delete=models.SET_NULL, null=True, blank=True)
 
-    class Meta:
-        ordering = ['sequence']
+# AFTER
+class Pathway(models.Model):
+    name = models.CharField(max_length=150, unique=True)
+    code = models.CharField(max_length=20, unique=True)
+    description = models.TextField(blank=True, null=True)
+
+    # Subjects that belong to this pathway (configured by admin in subject setup)
+    subjects = models.ManyToManyField('Subject', blank=True, related_name='pathways')
 
     def __str__(self):
         return self.name
 
+    class Meta:
+        ordering = ['name']
 
-    
+
+class Track(models.Model):
+    """Track/Specialization within a Pathway (e.g., 'Pure Sciences' within STEM)"""
+    pathway = models.ForeignKey(Pathway, on_delete=models.CASCADE, related_name='tracks')
+    name = models.CharField(max_length=100)  # e.g. "Pure Sciences", "Humanities and Business Studies"
+    code = models.CharField(max_length=20, blank=True)
+    description = models.TextField(blank=True, null=True)
+    # JSON list of suggested subjects for this track
+    suggested_subjects = models.JSONField(default=list, blank=True)
+    # School-specific subject configuration: JSON list of subject IDs (compulsory in this track)
+    compulsory_subjects = models.JSONField(default=list, blank=True, help_text="IDs of subjects that must be taken in this track")
+    # School-specific subject configuration: JSON list of subject IDs (available/elective in this track)
+    available_subjects = models.JSONField(default=list, blank=True, help_text="IDs of all subjects available (compulsory + elective) in this track")
+
+    def __str__(self):
+        return f"{self.pathway.name} - {self.name}"
+
+    class Meta:
+        unique_together = ('pathway', 'name')
+        ordering = ['pathway', 'name']
+
+
+class SchoolEnabledPathway(models.Model):
+    """Track which pathways are enabled for each school"""
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name='enabled_pathways')
+    pathway = models.ForeignKey(Pathway, on_delete=models.CASCADE)
+    enabled = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('school', 'pathway')
+        verbose_name_plural = "School Enabled Pathways"
+
+    def __str__(self):
+        return f"{self.school.name} - {self.pathway.name} ({'Enabled' if self.enabled else 'Disabled'})"
+
+
+class GradeDefinition(SchoolOwnedModel):
+    name = models.CharField(max_length=50) # e.g., "Grade 7"
+    sequence = models.IntegerField(default=0) # For ordering PP1 -> Grade 12
+    category = models.ForeignKey(GradeCategory, on_delete=models.SET_NULL, null=True, blank=True)
+    learning_stage = models.CharField(max_length=20, choices=LearningStage.choices, default=LearningStage.PRIMARY)
+    pathway = models.CharField(max_length=20, choices=SeniorPathway.choices, default=SeniorPathway.NONE)
+    min_subjects = models.PositiveSmallIntegerField(default=0)
+    max_subjects = models.PositiveSmallIntegerField(default=0)
+    available_subjects = models.ManyToManyField('Subject', blank=True, related_name='grade_definitions')
+    requires_pathway = models.BooleanField(default=False) # Set to True for Grade 10, 11, 12
+
+    def clean(self):
+        super().clean()
+        if self.max_subjects < self.min_subjects:
+            raise models.ValidationError({'max_subjects': 'Maximum subjects must be greater than or equal to minimum subjects.'})
+
+    def save(self, *args, **kwargs):
+        if self.category:
+            if self.category.code == 'KINDERGARTEN':
+                self.learning_stage = LearningStage.KINDERGARTEN
+            elif self.category.code in ['LOWER_PRIMARY', 'UPPER_PRIMARY']:
+                self.learning_stage = LearningStage.PRIMARY
+            elif self.category.code == 'JSS':
+                self.learning_stage = LearningStage.JUNIOR_SCHOOL
+            elif self.category.code in ['SS_CBC', 'SS_844']:
+                self.learning_stage = LearningStage.SENIOR_SCHOOL
+
+            if self.category.code == 'SS_CBC':
+                self.requires_pathway = True
+            else:
+                self.requires_pathway = False
+
+        # Fallback based on name to ensure Grade 10, 11, and 12 always require pathway
+        if self.name in ["Grade 10", "Grade 11", "Grade 12"]:
+            self.requires_pathway = True
+            self.learning_stage = LearningStage.SENIOR_SCHOOL
+
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} ({self.get_learning_stage_display()})"
+
 class StreamDefinition(SchoolOwnedModel):
     name = models.CharField(max_length=50) # e.g., "East" or "Blue"
     grade = models.ForeignKey(GradeDefinition, on_delete=models.CASCADE, related_name='streams')
@@ -95,6 +196,7 @@ class Student(SchoolOwnedModel):
     
     grade = models.ForeignKey(GradeDefinition, on_delete=models.SET_NULL, null=True, blank=True)
     stream = models.ForeignKey(StreamDefinition, on_delete=models.SET_NULL, null=True, blank=True)
+    pathway = models.ForeignKey(Pathway, on_delete=models.SET_NULL, null=True, blank=True) # Required for Grade 10, 11, 12
     
     # Life-cycle and Safeguards
     is_alumni = models.BooleanField(default=False)
@@ -138,10 +240,15 @@ class Subject(SchoolOwnedModel):
     name = models.CharField(max_length=100)
     code = models.CharField(max_length=20, blank=True)
     system = models.CharField(max_length=10, choices=SYSTEM_CHOICES, default='CBC')
+    learning_stage = models.CharField(max_length=20, choices=LearningStage.choices, default=LearningStage.PRIMARY)
+    pathway = models.CharField(max_length=20, choices=SeniorPathway.choices, default=SeniorPathway.NONE)
+    is_compulsory = models.BooleanField(default=False)
+    description = models.TextField(blank=True)
     grade_categories = models.ManyToManyField(GradeCategory, related_name='subjects')
+    track = models.ForeignKey('Track', on_delete=models.SET_NULL, null=True, blank=True, related_name='subjects')
 
     def __str__(self):
-        return f"{self.name} ({self.system})"
+        return f"{self.name} ({self.get_learning_stage_display()})"
 
 # ----------------------------------------------------------------------
 # 6. Teachers

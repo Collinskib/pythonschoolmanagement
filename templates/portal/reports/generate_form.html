@@ -50,6 +50,7 @@
      x-data="{ 
          mode: '{{ system|default:'CBC' }}', 
          selectedStudent: '',
+         showFeeBalanceOptions: {% if request_get|dict_get:'include_fee_balances' %}true{% else %}false{% endif %},
          showWarningModal: false,
          isChecking: false,
          warnings: { missing_subjects: [], missing_class_teachers: [], missing_branding: {} },
@@ -60,12 +61,38 @@
              form.action = this.targetAction;
              form.submit();
          },
+         validateWeights() {
+             const selectedCheckboxes = Array.from(document.querySelectorAll('input[name=assessment_id]:checked'));
+             let total = 0;
+             for (const checkbox of selectedCheckboxes) {
+                 const weightInput = document.querySelector(`input[name='weight_${checkbox.value}']`);
+                 if (!weightInput) {
+                     continue;
+                 }
+                 const parsed = parseFloat(weightInput.value);
+                 if (Number.isNaN(parsed) || parsed < 0) {
+                     alert('Each selected assessment weight must be a valid non-negative number.');
+                     return false;
+                 }
+                 total += parsed;
+             }
+             if (total > 100) {
+                 alert('Total selected assessment weights cannot exceed 100%. Please adjust the values.');
+                 return false;
+             }
+             return true;
+         },
          checkRequirements(e, actionUrl) {
              e.preventDefault();
-             const gradeSelect = document.getElementById('grade_select');
-             const streamSelect = document.getElementById('stream_select');
-             const gradeId = gradeSelect ? gradeSelect.value : '';
-             const streamId = streamSelect ? streamSelect.value : '';
+             if (!this.validateWeights()) {
+                 return;
+             }
+	             const gradeSelect = document.getElementById('grade_select');
+	             const streamSelect = document.getElementById('stream_select');
+	             const pathwaySelect = document.getElementById('pathway_select');
+	             const gradeId = gradeSelect ? gradeSelect.value : '';
+	             const streamId = streamSelect ? streamSelect.value : '';
+	             const pathwayId = pathwaySelect && !pathwaySelect.disabled ? pathwaySelect.value : '';
              
              if (!gradeId && !streamId) {
                  const form = document.getElementById('report-generation-form');
@@ -77,7 +104,7 @@
              this.isChecking = true;
              this.targetAction = actionUrl;
              
-             fetch(`{% url 'portal:check_report_requirements' %}?grade_id=${gradeId}&stream_id=${streamId}`)
+	             fetch(`{% url 'portal:check_report_requirements' %}?grade_id=${gradeId}&stream_id=${streamId}&pathway_id=${pathwayId}`)
                  .then(res => res.json())
                  .then(data => {
                      this.isChecking = false;
@@ -123,8 +150,8 @@
             <div class="report-card p-8 md:p-12 mb-10">
                 <form id="report-generation-form" method="GET" action="{% url 'portal:generate_reports_html' %}" class="space-y-12">
                     
-                    <!-- Framework, Grade & Term -->
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-10">
+                    <!-- Framework, Grade, Stream, Pathway & Term -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-10">
                         <!-- Grading Framework -->
                         <div class="space-y-4">
                             <div class="flex items-center gap-2">
@@ -155,10 +182,10 @@
                         <div class="space-y-4">
                             <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Grade Level</label>
                             <div class="relative">
-                                <select name="grade_id" id="grade_select" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
-                                        hx-get="{% url 'portal:get_filtered_students' %}"
-                                        hx-target="#student_dropdown"
-                                        hx-vals='js:{"grade_id": event.target.value}'>
+	                                <select name="grade_id" id="grade_select" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
+	                                        hx-get="{% url 'portal:get_filtered_students' %}"
+	                                        hx-target="#student_dropdown"
+	                                        hx-vals='js:{"grade_id": event.target.value, "pathway_id": document.getElementById("pathway_select") ? document.getElementById("pathway_select").value : ""}'>
                                     <option value="">-- Select Grade --</option>
                                     {% for grade in grades %}
                                     <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
@@ -174,20 +201,39 @@
                         <div class="space-y-4">
                             <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Stream (Optional)</label>
                             <div class="relative">
-                                <select name="stream_id" id="stream_select" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
-                                        hx-get="{% url 'portal:get_filtered_students' %}"
-                                        hx-target="#student_dropdown"
-                                        hx-vals='js:{"grade_id": document.getElementById("grade_select").value, "stream_id": event.target.value}'>
-                                    <option value="">-- All Streams --</option>
-                                </select>
+	                                <select name="stream_id" id="stream_select" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
+	                                        hx-get="{% url 'portal:get_filtered_students' %}"
+	                                        hx-target="#student_dropdown"
+	                                        hx-vals='js:{"grade_id": document.getElementById("grade_select").value, "stream_id": event.target.value, "pathway_id": document.getElementById("pathway_select") ? document.getElementById("pathway_select").value : ""}'>
+	                                    <option value="">-- All Streams --</option>
+	                                </select>
                                 <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </div>
                             </div>
-                        </div>
+	                        </div>
 
-                        <!-- Term Filter -->
-                        <div class="space-y-4">
+	                        <!-- Pathway Selection -->
+	                        <div class="space-y-4" id="pathway_filter_container" style="display: none;">
+	                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Pathway</label>
+	                            <div class="relative">
+	                                <select name="pathway_id" id="pathway_select" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
+	                                        hx-get="{% url 'portal:get_filtered_students' %}"
+	                                        hx-target="#student_dropdown"
+	                                        hx-vals='js:{"grade_id": document.getElementById("grade_select").value, "stream_id": document.getElementById("stream_select").value, "pathway_id": event.target.value}'>
+	                                    <option value="all" {% if selected_pathway == 'all' or not selected_pathway %}selected{% endif %}>All Pathways</option>
+	                                    {% for pathway in enabled_pathways %}
+	                                    <option value="{{ pathway.id }}" {% if selected_pathway == pathway.id|stringformat:"s" %}selected{% endif %}>{{ pathway.name }}</option>
+	                                    {% endfor %}
+	                                </select>
+	                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
+	                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+	                                </div>
+	                            </div>
+	                        </div>
+
+	                        <!-- Term Filter -->
+	                        <div class="space-y-4">
                             <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Academic Term</label>
                             <div class="relative">
                                 <select name="term_id" onchange="this.form.submit()" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all border-indigo-100 bg-indigo-50/30">
@@ -254,6 +300,62 @@
                             </div>
                         </div>
                         <p class="text-[10px] text-slate-600 italic ml-1">Leave as "Generate for All Students" to produce reports for the entire grade level.</p>
+                    </div>
+
+                    <!-- Fee Balance Option -->
+                    <div class="space-y-4 border-t border-slate-200 pt-8">
+                        <div class="flex flex-col lg:flex-row lg:items-end gap-5">
+                            <label class="flex items-center gap-4 cursor-pointer rounded-2xl border-2 border-slate-100 bg-slate-50 px-5 py-4">
+                                <input type="checkbox" name="include_fee_balances" @change="showFeeBalanceOptions = $event.target.checked"
+                                       {% if request_get|dict_get:'include_fee_balances' %}checked{% endif %}
+                                       class="w-6 h-6 rounded-lg border-slate-300 text-indigo-600 focus:ring-indigo-500/50 transition-all cursor-pointer">
+                                <span>
+                                    <span class="block text-slate-900 font-black text-sm">Print outstanding fee balances</span>
+                                    <span class="block text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1">Adds a balance summary to each report</span>
+                                </span>
+                            </label>
+
+                            <div x-show="showFeeBalanceOptions" x-cloak class="flex-1">
+                                {% if fee_structures %}
+                                <label class="block">
+                                    <span class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Fee to Print</span>
+                                    <div class="relative mt-3">
+                                        <select name="outstanding_fee_id" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all">
+                                            <option value="all" {% if selected_fee == 'all' or not selected_fee %}selected{% endif %}>All enabled fees</option>
+                                            {% for fee in fee_structures %}
+                                            <option value="{{ fee.id }}" {% if selected_fee == fee.id|stringformat:"s" %}selected{% endif %}>{{ fee.category.name }} - {{ fee.grade.name }} ({{ fee.term }})</option>
+                                            {% endfor %}
+                                        </select>
+                                        <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                        </div>
+                                    </div>
+                                </label>
+                                {% else %}
+                                <div class="rounded-2xl border-2 border-amber-100 bg-amber-50 px-5 py-4">
+                                    <p class="text-sm font-black text-amber-900">No fee enabled for this school.</p>
+                                    <a href="{% url 'portal:fee_structure' %}" class="inline-flex mt-2 text-[10px] font-black uppercase tracking-widest text-amber-700 hover:text-amber-900 underline">Enable fees</a>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Term Date Inputs -->
+                    <div class="space-y-4 border-t border-slate-200 pt-8">
+                        <div class="text-slate-900 font-black uppercase tracking-widest text-sm">Report Term Dates</div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <label class="block">
+                                <span class="text-slate-900 font-black text-sm">Closing Date</span>
+                                <input type="date" name="closing_date" value="{{ request_get|dict_get:'closing_date'|default:'' }}" 
+                                       class="form-input w-full mt-3 px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-900 font-black outline-none focus:border-indigo-500 focus:bg-white transition-all" />
+                            </label>
+                            <label class="block">
+                                <span class="text-slate-900 font-black text-sm">Next Term Opening Date</span>
+                                <input type="date" name="opening_date" value="{{ request_get|dict_get:'opening_date'|default:'' }}" 
+                                       class="form-input w-full mt-3 px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-900 font-black outline-none focus:border-indigo-500 focus:bg-white transition-all" />
+                            </label>
+                        </div>
                     </div>
 
                     <!-- Actions -->
@@ -410,6 +512,7 @@
                             </div>
                         </div>
                     </div>
+
                 </form>
             </div>
 
@@ -437,32 +540,129 @@
 </div>
 
 <script>
-    const gradeStreamsReport = {
-        {% for grade in grades %}
-        "{{ grade.id }}": [
+	    const gradeStreamsReport = {
+	        {% for grade in grades %}
+	        "{{ grade.id }}": [
             {% for stream in grade.streams.all %}
             {id: "{{ stream.id }}", name: "{{ stream.name }}"},
             {% endfor %}
         ],
-        {% endfor %}
-    };
+	        {% endfor %}
+	    };
 
-    function updateStreamsReport() {
-        const gradeId = document.getElementById('grade_select').value;
-        const streamSelect = document.getElementById('stream_select');
-        const streams = gradeStreamsReport[gradeId] || [];
-        streamSelect.innerHTML = '<option value="">-- All Streams --</option>';
-        streams.forEach(s => {
-            const opt = document.createElement('option');
-            opt.value = s.id;
-            opt.textContent = s.name;
-            streamSelect.appendChild(opt);
-        });
-        
-        // When grade changes, also reset student dropdown
-        document.getElementById('student_dropdown').innerHTML = '<option value="">-- All Students in Grade --</option>';
-    }
+	    const gradeRequiresPathwayReport = {
+	        {% for grade in grades %}
+	        "{{ grade.id }}": {% if grade.requires_pathway %}true{% else %}false{% endif %}{% if not forloop.last %},{% endif %}
+	        {% endfor %}
+	    };
+	    const selectedStreamReport = "{{ selected_stream|default:'' }}";
+	    const selectedPathwayReport = "{{ selected_pathway|default:'' }}";
+	
+	    function updateStreamsReport() {
+	        const gradeId = document.getElementById('grade_select').value;
+	        const streamSelect = document.getElementById('stream_select');
+	        const streams = gradeStreamsReport[gradeId] || [];
+	        streamSelect.innerHTML = '<option value="">-- All Streams --</option>';
+	        streams.forEach(s => {
+	            const opt = document.createElement('option');
+	            opt.value = s.id;
+	            opt.textContent = s.name;
+	            if (s.id === selectedStreamReport) {
+	                opt.selected = true;
+	            }
+	            streamSelect.appendChild(opt);
+	        });
+	    }
 
-    document.getElementById('grade_select').addEventListener('change', updateStreamsReport);
+	    function updatePathwayReport(resetValue = false) {
+	        const gradeId = document.getElementById('grade_select').value;
+	        const pathwayContainer = document.getElementById('pathway_filter_container');
+	        const pathwaySelect = document.getElementById('pathway_select');
+	        const requiresPathway = Boolean(gradeRequiresPathwayReport[gradeId]);
+	        if (!pathwayContainer || !pathwaySelect) return;
+
+	        pathwayContainer.style.display = requiresPathway ? '' : 'none';
+	        pathwaySelect.disabled = !requiresPathway;
+	        if (!requiresPathway) {
+	            pathwaySelect.value = '';
+	        } else if (resetValue || !pathwaySelect.value) {
+	            pathwaySelect.value = 'all';
+	        }
+	    }
+
+	    function refreshStudentDropdownReport() {
+	        const gradeId = document.getElementById('grade_select').value;
+	        const streamId = document.getElementById('stream_select').value;
+	        const pathwaySelect = document.getElementById('pathway_select');
+	        const pathwayId = pathwaySelect && !pathwaySelect.disabled ? pathwaySelect.value : '';
+	        const studentDropdown = document.getElementById('student_dropdown');
+	        if (!studentDropdown) return;
+
+	        if (!gradeId) {
+	            studentDropdown.innerHTML = '<option value="">-- Select Grade First --</option>';
+	            return;
+	        }
+
+	        const params = new URLSearchParams({ grade_id: gradeId });
+	        if (streamId) params.set('stream_id', streamId);
+	        if (pathwayId) params.set('pathway_id', pathwayId);
+
+	        fetch(`{% url 'portal:get_filtered_students' %}?${params.toString()}`)
+	            .then(res => res.text())
+	            .then(html => {
+	                studentDropdown.innerHTML = html;
+	            })
+	            .catch(() => {
+	                studentDropdown.innerHTML = '<option value="">-- Generate for All Students (Default) --</option>';
+	            });
+	    }
+	
+	    document.getElementById('grade_select').addEventListener('change', () => {
+	        updateStreamsReport();
+	        updatePathwayReport(true);
+	        refreshStudentDropdownReport();
+	    });
+	    document.getElementById('stream_select').addEventListener('change', refreshStudentDropdownReport);
+	    document.getElementById('pathway_select').addEventListener('change', refreshStudentDropdownReport);
+	
+	    document.addEventListener('DOMContentLoaded', () => {
+	        updateStreamsReport();
+	        updatePathwayReport(false);
+	        if (selectedPathwayReport) {
+	            const pathwaySelect = document.getElementById('pathway_select');
+	            if (pathwaySelect && !pathwaySelect.disabled) {
+	                pathwaySelect.value = selectedPathwayReport;
+	            }
+	        }
+	        refreshStudentDropdownReport();
+
+	        const closingDateInput = document.querySelector('input[name="closing_date"]');
+        const openingDateInput = document.querySelector('input[name="opening_date"]');
+        const savedClosingDate = localStorage.getItem('report_closing_date');
+        const savedOpeningDate = localStorage.getItem('report_opening_date');
+
+        if (closingDateInput && !closingDateInput.value && savedClosingDate) {
+            closingDateInput.value = savedClosingDate;
+        }
+        if (openingDateInput && !openingDateInput.value && savedOpeningDate) {
+            openingDateInput.value = savedOpeningDate;
+        }
+
+        const persistDateValue = (event) => {
+            if (!event.target) return;
+            if (event.target.name === 'closing_date') {
+                localStorage.setItem('report_closing_date', event.target.value || '');
+            } else if (event.target.name === 'opening_date') {
+                localStorage.setItem('report_opening_date', event.target.value || '');
+            }
+        };
+
+        if (closingDateInput) {
+            closingDateInput.addEventListener('change', persistDateValue);
+        }
+        if (openingDateInput) {
+            openingDateInput.addEventListener('change', persistDateValue);
+        }
+    });
 </script>
 {% endblock %}
