@@ -1,8 +1,11 @@
 import json
+import logging
 from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse, HttpResponse
 from django.db.models import Q, Count
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 from .models import SwapperUser, SwapRequest, SwapMessage
 from .auth import issue_swap_token, require_swapper_auth
@@ -16,7 +19,7 @@ def swap_api_register(request):
 
     try:
         data = json.loads(request.body.decode('utf-8') or '{}')
-    except Exception:
+    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
         return JsonResponse({'detail': 'invalid_json'}, status=400)
 
     full_name = data.get('full_name')
@@ -89,7 +92,7 @@ def swap_api_login(request):
 
     try:
         payload = json.loads(request.body.decode('utf-8') or '{}')
-    except Exception:
+    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
         return JsonResponse({'detail': 'invalid_json'}, status=400)
 
     email = (payload.get('email') or payload.get('username') or '').strip().lower()
@@ -162,8 +165,8 @@ def swap_api_requests(request):
             user_id = payload.get('sub')
             if user_id:
                 swapper_user = SwapperUser.objects.get(id=user_id)
-        except Exception:
-            pass
+        except (SwapperUser.DoesNotExist, ValueError, KeyError) as e:
+            logger.debug("Optional auth token decode failed for swap requests listing: %s", e)
     
     results = []
     for r in requests:

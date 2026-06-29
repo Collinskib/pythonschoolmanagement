@@ -4,6 +4,7 @@ import string
 import csv
 import json
 import io
+import logging
 import xlrd
 import re
 import openpyxl
@@ -12,6 +13,8 @@ from decimal import Decimal
 from datetime import timedelta
 from PIL import Image, ImageDraw, ImageFont
 from openpyxl.utils import get_column_letter
+
+logger = logging.getLogger(__name__)
 
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.db import IntegrityError, models, transaction
@@ -1396,7 +1399,8 @@ def download_credentials(request):
         subtitle_font = ImageFont.truetype('arial.ttf', 32)
         body_font = ImageFont.truetype('arial.ttf', 28)
         small_font = ImageFont.truetype('arial.ttf', 22)
-    except Exception:
+    except (IOError, OSError):
+        logger.warning("Custom fonts not available, falling back to default font")
         title_font = ImageFont.load_default()
         subtitle_font = ImageFont.load_default()
         body_font = ImageFont.load_default()
@@ -1669,7 +1673,8 @@ def dashboard_view(request):
             school.save(update_fields=['is_paid', 'pro_expiry_date'])
             messages.success(request, f"Welcome! We've activated a 40-day free Pro trial for {school.name}.")
         except Exception:
-            pass
+            logger.error("Failed to activate free trial for school %s", school.pk, exc_info=True)
+            messages.warning(request, "We couldn't activate your free trial automatically. Please contact support.")
 
     # If setup not finished, handle appropriately
 
@@ -1908,7 +1913,8 @@ def bulk_upload_students(request):
                             parsed_type = "csv"
                         else:
                             raise ValueError("No CSV rows found in pasted content.")
-                    except Exception:
+                    except (ValueError, csv.Error, json.JSONDecodeError, UnicodeDecodeError) as e:
+                        logger.warning("Failed to parse pasted bulk upload content: %s", e)
                         messages.error(request, "Could not parse pasted content. Please provide valid CSV or JSON.")
                         return redirect('portal:bulk_upload')
             else:
@@ -1975,7 +1981,7 @@ def bulk_upload_students(request):
                             excel_file.seek(0)
                             dialect = csv.Sniffer().sniff(content[:2048])
                             reader = csv.reader(io.StringIO(content), dialect)
-                        except Exception:
+                        except (csv.Error, UnicodeDecodeError):
                             excel_file.seek(0)
                             content = excel_file.read().decode('utf-8-sig')
                             reader = csv.reader(io.StringIO(content))
@@ -2010,7 +2016,8 @@ def bulk_upload_students(request):
                 try:
                     num = int(str(adm).strip())
                     if num > next_adm_int: next_adm_int = num
-                except: continue
+                except (ValueError, TypeError):
+                    continue
 
             # Pre-scan for manual ADMs
             if parsed_type != "json":
@@ -2020,7 +2027,8 @@ def bulk_upload_students(request):
                         if val:
                             num = int(str(val).strip())
                             if num > next_adm_int: next_adm_int = num
-                    except: continue
+                    except (ValueError, TypeError, IndexError):
+                        continue
             else:
                 for entry in raw_data:
                     val = next((v for k, v in entry.items() if any(kw in k.lower() for kw in ['admission', 'adm'])), None)
@@ -2028,7 +2036,8 @@ def bulk_upload_students(request):
                         try:
                             num = int(str(val).strip())
                             if num > next_adm_int: next_adm_int = num
-                        except: continue
+                        except (ValueError, TypeError):
+                            continue
 
             next_adm_int += 1
             students_data = []
@@ -2812,7 +2821,7 @@ def pathway_create_api(request):
     import json as _json
     try:
         data = _json.loads(request.body)
-    except Exception:
+    except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
     name = data.get('name', '').strip()
@@ -3824,8 +3833,8 @@ def pathway_subjects(request):
             try:
                 desc_data = json.loads(pathway.description)
                 compulsory = desc_data.get('compulsory_subjects', [])
-            except:
-                pass
+            except (json.JSONDecodeError, ValueError):
+                logger.warning("Malformed JSON in pathway %s description", pathway.pk)
         
         # Get tracks with their configurations
         tracks = []
@@ -4088,7 +4097,8 @@ def bulk_upload_marks(request):
                             headers = [h.strip().lower() for h in raw_data[0]]
                             raw_data = raw_data[1:]
                         data_format = 'csv'
-                    except Exception:
+                    except (ValueError, csv.Error, UnicodeDecodeError) as e:
+                        logger.warning("Failed to parse pasted bulk marks content: %s", e)
                         messages.error(request, "Could not parse pasted content. Please provide valid CSV or JSON.")
                         return redirect('portal:bulk_upload_marks')
             else:
@@ -4763,7 +4773,7 @@ def view_rankings(request):
                         try:
                             score_int = int(round(float(score_val)))
                             score_str = f"{score_int:02d}"
-                        except Exception:
+                        except (ValueError, TypeError):
                             score_str = str(score_val)
                             score_int = score_val
                         subject_display[subject.id] = f"{score_str} {grade_code}"
@@ -5431,6 +5441,7 @@ def download_report_pdf(request):
             if pid
         }
     except Exception:
+        logger.warning("Failed to fetch ranking pathway IDs", exc_info=True)
         ranking_pathway_ids = set()
 
     target_pathway_ids = {
@@ -5458,8 +5469,10 @@ def download_report_pdf(request):
         # Drawing Header
         y = height - 0.5 * inch
         if branding and branding.logo:
-            try: c.drawImage(branding.logo.path, 0.75 * inch, y - 0.7 * inch, width=0.9 * inch, preserveAspectRatio=True, mask='auto')
-            except: pass
+            try:
+                c.drawImage(branding.logo.path, 0.75 * inch, y - 0.7 * inch, width=0.9 * inch, preserveAspectRatio=True, mask='auto')
+            except (IOError, OSError) as e:
+                logger.warning("Failed to draw school logo in PDF: %s", e)
 
         display_name = (branding.report_card_name or school.name).upper() if branding else school.name.upper()
         c.setFont("Helvetica-Bold", 20)
@@ -5506,8 +5519,9 @@ def download_report_pdf(request):
                 c.clipPath(path, stroke=0)
                 c.drawImage(student.photo.path, width - 1.55 * inch, y - 0.7 * inch, width=0.6 * inch, height=0.6 * inch, mask='auto', preserveAspectRatio=True)
                 c.restoreState()
-            except:
-                pass
+            except (IOError, OSError) as e:
+                c.restoreState()
+                logger.warning("Failed to draw student photo for student %s: %s", student.pk, e)
 
         c.setFillColor(SLATE_900)
         c.setFont("Helvetica-Bold", 10)
@@ -5765,8 +5779,8 @@ def download_report_pdf(request):
                     if os.path.exists(sig_img.path):
                         c.drawImage(sig_img.path, 3 * inch, y - 0.25 * inch, height=0.45 * inch, preserveAspectRatio=True, mask='auto')
                         sig_drawn = True
-                except:
-                    pass
+                except (IOError, OSError) as e:
+                    logger.warning("Failed to draw signature image in PDF: %s", e)
             
             if not sig_drawn:
                 c.setFont("Helvetica-Oblique", 7)
@@ -5786,7 +5800,8 @@ def download_report_pdf(request):
         if branding and branding.school_stamp:
             try:
                 c.drawImage(branding.school_stamp.path, width - 2.5 * inch, y + 0.4 * inch, width=1.4 * inch, height=1.4 * inch, mask='auto', preserveAspectRatio=True)
-            except: pass
+            except (IOError, OSError) as e:
+                logger.warning("Failed to draw school stamp in PDF: %s", e)
 
         # Official Disclaimer Note
         c.setFont("Helvetica-BoldOblique", 7)
@@ -5878,9 +5893,8 @@ def generate_reports_html(request):
     # generate subqueries with LIMIT that older MariaDB versions reject).
     try:
         target_students = list(target_students)
-    except Exception:
-        # If target_students is already a list-like or cannot be iterated,
-        # leave it as-is; subsequent code handles mock lists.
+    except TypeError:
+        # target_students is already a concrete list
         pass
 
     # 2. Get weights as direct percentage contributions.
