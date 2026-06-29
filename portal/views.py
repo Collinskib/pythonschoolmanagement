@@ -47,6 +47,19 @@ from .models import (
     SchoolEnabledPathway
 )
 from .forms import PasswordResetRequestForm
+from .decorators import admin_required, admin_or_class_teacher_required
+from .utils import (
+    update_overdue_borrowings,
+    save_base64_image,
+    filter_students_by_search,
+    get_enabled_pathways,
+    get_school_subjects,
+    workbook_to_response,
+    find_header_index,
+    get_students_with_finance,
+    group_marks_by_assessment,
+    snapshot_student_state,
+)
 
 from reportlab.lib.pagesizes import letter, landscape
 from reportlab.pdfgen import canvas
@@ -134,13 +147,7 @@ def get_pathway_enabled_subjects(school, pathway):
 def library_dashboard(request):
     school = request.user.school
     
-    # Update overdue statuses
-    from django.utils import timezone
-    Borrowing.objects.filter(
-        school=school, 
-        status=Borrowing.Status.ISSUED, 
-        due_date__lt=timezone.now().date()
-    ).update(status=Borrowing.Status.OVERDUE)
+    update_overdue_borrowings(school)
 
     book_count = Book.objects.filter(school=school).count()
     borrowed_count = Borrowing.objects.filter(school=school, status=Borrowing.Status.ISSUED).count()
@@ -185,10 +192,8 @@ def book_list(request):
     })
 
 @login_required
+@admin_required(redirect_url='portal:library_dashboard')
 def add_book(request):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:library_dashboard')
-        
     school = request.user.school
     categories = BookCategory.objects.filter(school=school)
     
@@ -220,10 +225,8 @@ def add_book(request):
     return render(request, 'portal/library/add_book.html', {'categories': categories})
 
 @login_required
+@admin_required(redirect_url='portal:library_dashboard')
 def edit_book(request, pk):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:library_dashboard')
-        
     school = request.user.school
     book = get_object_or_404(Book, pk=pk, school=school)
     categories = BookCategory.objects.filter(school=school)
@@ -258,10 +261,8 @@ def edit_book(request, pk):
 
 @login_required
 @require_POST
+@admin_required(redirect_url='portal:library_dashboard')
 def delete_book(request, pk):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:library_dashboard')
-        
     book = get_object_or_404(Book, pk=pk, school=request.user.school)
     title = book.title
     book.delete()
@@ -269,10 +270,8 @@ def delete_book(request, pk):
     return redirect('portal:book_list')
 
 @login_required
+@admin_required(redirect_url='portal:library_dashboard')
 def manage_categories(request):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:library_dashboard')
-        
     school = request.user.school
     categories = BookCategory.objects.filter(school=school)
     
@@ -377,13 +376,7 @@ def get_filtered_students(request):
 def borrowing_list(request):
     school = request.user.school
     
-    # Update overdue statuses
-    from django.utils import timezone
-    Borrowing.objects.filter(
-        school=school, 
-        status=Borrowing.Status.ISSUED, 
-        due_date__lt=timezone.now().date()
-    ).update(status=Borrowing.Status.OVERDUE)
+    update_overdue_borrowings(school)
 
     borrowings = Borrowing.objects.filter(school=school).order_by('-issue_date')
     
@@ -457,14 +450,8 @@ def finance_dashboard(request):
     return render(request, 'portal/finance/dashboard.html', context)
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can manage fee categories.")
 def fee_categories(request):
-    """
-    RESTRICTED: Only administrators can create new fee categories.
-    """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can manage fee categories.")
-        return redirect('portal:dashboard')
-    
     school = request.user.school
     categories = FeeCategory.objects.filter(school=school)
     
@@ -478,14 +465,8 @@ def fee_categories(request):
     return render(request, 'portal/finance/categories.html', {'categories': categories})
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can modify fee categories.")
 def edit_fee_category(request, pk):
-    """
-    RESTRICTED: Only administrators can edit fee categories.
-    """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can modify fee categories.")
-        return redirect('portal:dashboard')
-    
     category = get_object_or_404(FeeCategory, id=pk, school=request.user.school)
     
     if request.method == 'POST':
@@ -499,14 +480,8 @@ def edit_fee_category(request, pk):
 
 @login_required
 @require_POST
+@admin_required(error_message="Access Denied: Only administrators can delete fee categories.")
 def delete_fee_category(request, pk):
-    """
-    RESTRICTED: Only administrators can delete fee categories.
-    """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can delete fee categories.")
-        return redirect('portal:dashboard')
-    
     category = get_object_or_404(FeeCategory, id=pk, school=request.user.school)
     name = category.name
     category.delete()
@@ -514,14 +489,8 @@ def delete_fee_category(request, pk):
     return redirect('portal:fee_categories')
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can manage the fee structure.")
 def fee_structure(request):
-    """
-    RESTRICTED: Only administrators can define the fee structure for different grades.
-    """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can manage the fee structure.")
-        return redirect('portal:dashboard')
-        
     school = request.user.school
     structures = FeeStructure.objects.filter(school=school).select_related('category', 'grade')
     categories = FeeCategory.objects.filter(school=school)
@@ -559,14 +528,8 @@ def fee_structure(request):
     })
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can perform bulk fee assignments.")
 def assign_fees_bulk(request):
-    """
-    RESTRICTED: Only administrators can assign fees in bulk to entire grades or streams.
-    """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can perform bulk fee assignments.")
-        return redirect('portal:dashboard')
-        
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school)
     structures = FeeStructure.objects.filter(school=school).select_related('category', 'grade')
@@ -638,11 +601,7 @@ def stream_finance_view(request):
     if selected_stream_id:
         selected_stream = get_object_or_404(StreamDefinition, id=selected_stream_id, school=school)
         
-        # Optimized: Use annotate to fetch totals in one query
-        students = Student.objects.filter(school=school, stream=selected_stream).order_by('first_name', 'last_name').annotate(
-            total_due_annotated=Sum('fees__amount_due'),
-            total_paid_annotated=Sum('fees__transactions__amount')
-        )
+        students = get_students_with_finance(school, selected_stream)
         
         for student in students:
             total_due = student.total_due_annotated or 0
@@ -663,10 +622,8 @@ def stream_finance_view(request):
     })
 
 @login_required
+@admin_required()
 def download_stream_finance_xlsx(request, stream_id):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:dashboard')
-        
     school = request.user.school
     stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
     
@@ -674,15 +631,10 @@ def download_stream_finance_xlsx(request, stream_id):
     ws = wb.active
     ws.title = f"Finance - {stream.name}"
     
-    # Headers
     headers = ["ADM No", "Student Name", "Total Due (KSH)", "Total Paid (KSH)", "Balance (KSH)"]
     ws.append(headers)
     
-    # Data (Optimized with annotations)
-    students = Student.objects.filter(school=school, stream=stream).order_by('first_name', 'last_name').annotate(
-        total_due_annotated=Sum('fees__amount_due'),
-        total_paid_annotated=Sum('fees__transactions__amount')
-    )
+    students = get_students_with_finance(school, stream)
     for student in students:
         total_due = student.total_due_annotated or 0
         total_paid = student.total_paid_annotated or 0
@@ -696,19 +648,12 @@ def download_stream_finance_xlsx(request, stream_id):
             float(balance)
         ])
     
-    # Styling (Optional but nice)
     from openpyxl.styles import Font
     for cell in ws[1]:
         cell.font = Font(bold=True)
-        
-    buffer = BytesIO()
-    wb.save(buffer)
-    buffer.seek(0)
-    
+
     filename = f"Finance_{stream.grade.name}_{stream.name}.xlsx".replace(" ", "_")
-    response = HttpResponse(buffer.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
-    return response
+    return workbook_to_response(wb, filename)
 
 @login_required
 def student_finance_detail(request, student_id):
@@ -827,14 +772,8 @@ def record_payment(request):
 
 @login_required
 @transaction.atomic
+@admin_required(error_message="Access Denied: Only administrators can promote students.")
 def promote_students_view(request):
-    """
-    Promotes students based on the sequence defined in GradeDefinition.
-    If a student is in the highest grade, they become ALUMNI.
-    """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can promote students.")
-        return redirect('portal:dashboard')
     
     school = request.user.school
     
@@ -863,6 +802,8 @@ def promote_students_view(request):
             prev_grade = student.grade
             prev_stream = student.stream
 
+            snapshot_student_state(student)
+
             if current_idx + 1 < len(grades):
                 next_grade = grades[current_idx + 1]
                 target_stream = StreamDefinition.objects.filter(school=school, grade=next_grade, name__iexact=student.stream.name).first()
@@ -870,18 +811,11 @@ def promote_students_view(request):
                     target_stream = StreamDefinition.objects.filter(school=school, grade=next_grade).first()
 
                 if target_stream:
-                    student.previous_grade = prev_grade
-                    student.previous_stream = prev_stream
-                    student.previous_is_alumni = student.is_alumni
                     student.grade = next_grade
                     student.stream = target_stream
                     student.save()
                     promotion_count += 1
                 else:
-                    # Next grade exists but has no streams defined - treat as graduation
-                    student.previous_grade = prev_grade
-                    student.previous_stream = prev_stream
-                    student.previous_is_alumni = student.is_alumni
                     student.is_alumni = True
                     student.graduation_year = current_year
                     student.grade = None
@@ -889,10 +823,6 @@ def promote_students_view(request):
                     student.save()
                     graduated_count += 1
             else:
-                # Graduating student -> ALUMNI
-                student.previous_grade = prev_grade
-                student.previous_stream = prev_stream
-                student.previous_is_alumni = student.is_alumni
                 student.is_alumni = True
                 student.graduation_year = current_year
                 student.grade = None
@@ -909,17 +839,10 @@ def promote_students_view(request):
 
 @login_required
 @transaction.atomic
+@admin_required(error_message="Access Denied.")
 def revert_promotions_view(request):
-    """
-    Reverts the last promotion action for all students who have a 'previous_grade' set.
-    """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied.")
-        return redirect('portal:dashboard')
-    
     school = request.user.school
     if request.method == 'POST':
-        # Find ANY student that has history, active or alumni
         students = Student.objects.filter(school=school).exclude(previous_grade__isnull=True)
         revert_count = 0
         
@@ -1113,7 +1036,7 @@ def privacy_page(request):
 def subject_teachers_setup(request):
     school = request.user.school
     teachers = TeacherProfile.objects.filter(school=school).order_by('first_name', 'last_name')
-    subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
+    subjects = get_school_subjects(school)
     streams = StreamDefinition.objects.filter(school=school).select_related('grade')
     assignments = SubjectAssignment.objects.filter(school=school).select_related('teacher', 'subject', 'stream__grade')\
         .exclude(subject__name__icontains="test")
@@ -1284,10 +1207,8 @@ def generate_temp_password(length=10):
     return ''.join(random.choice(characters) for i in range(length))
 
 @login_required
+@admin_required()
 def admin_profile(request):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:dashboard')
-    
     school = request.user.school
     context = {
         'school': school,
@@ -1331,10 +1252,8 @@ def admin_profile(request):
     return render(request, 'portal/admin_profile.html', context)
 
 @login_required
+@admin_required()
 def school_address(request):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:dashboard')
-    
     school = request.user.school
     context = {
         'school': school,
@@ -1352,10 +1271,8 @@ def school_address(request):
     return render(request, 'portal/settings_address.html', context)
 
 @login_required
+@admin_required()
 def school_motto(request):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:dashboard')
-    
     school = request.user.school
     context = {
         'school': school,
@@ -1742,25 +1659,14 @@ def download_student_template(request):
     # Freeze header
     ws.freeze_panes = "A2"
 
-    buffer = BytesIO()
-    wb.save(buffer)
-    buffer.seek(0)
-
-    response = HttpResponse(
-        buffer.getvalue(),
-        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    )
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
-    return response
+    return workbook_to_response(wb, filename)
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can perform bulk uploads.")
 def bulk_upload_students(request):
     """
     RESTRICTED: Only administrators can perform bulk student uploads.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can perform bulk uploads.")
-        return redirect('portal:dashboard')
 
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
@@ -1989,19 +1895,13 @@ def bulk_upload_students(request):
                 messages.error(request, "The file appears to be empty or invalid.")
                 return redirect('portal:bulk_upload')
 
-            def find_idx(keywords):
-                for i, h in enumerate(headers):
-                    if any(k in h for k in keywords):
-                        return i
-                return -1
-
-            idx_f_name = find_idx(['first name', 'fname', 'first_name'])
-            idx_l_name = find_idx(['last name', 'lname', 'surname', 'last_name'])
-            idx_full_name = find_idx(['full name', 'name', 'student name', 'names', 'student_name'])
-            idx_gender = find_idx(['gender', 'sex', 'gender_'])
-            idx_adm = find_idx(['admission no', 'adm no', 'admission number', 'admission', 'adm', 'adm_no'])
-            idx_asm = find_idx(['ass no', 'assessment number', 'assessment no', 'assessment', 'asm', 'asm_no'])
-            idx_pathway = find_idx(['pathway', 'path', 'specialization', 'stream_pathway', 'track'])
+            idx_f_name = find_header_index(headers, ['first name', 'fname', 'first_name'])
+            idx_l_name = find_header_index(headers, ['last name', 'lname', 'surname', 'last_name'])
+            idx_full_name = find_header_index(headers, ['full name', 'name', 'student name', 'names', 'student_name'])
+            idx_gender = find_header_index(headers, ['gender', 'sex', 'gender_'])
+            idx_adm = find_header_index(headers, ['admission no', 'adm no', 'admission number', 'admission', 'adm', 'adm_no'])
+            idx_asm = find_header_index(headers, ['ass no', 'assessment number', 'assessment no', 'assessment', 'asm', 'asm_no'])
+            idx_pathway = find_header_index(headers, ['pathway', 'path', 'specialization', 'stream_pathway', 'track'])
 
             # Determine next ADM
             existing_adms = Student.objects.filter(school=school).values_list('admission_number', flat=True)
@@ -2136,13 +2036,11 @@ def bulk_upload_students(request):
     return render(request, 'portal/students/bulk_upload_form.html', {'grades': grades})
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can add teachers.")
 def add_teacher(request):
     """
     RESTRICTED: Only administrators can add new teachers or staff members to the system.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can add teachers.")
-        return redirect('portal:dashboard')
 
     school = request.user.school
     default_password = f"{school.name.replace(' ', '')}2026"
@@ -2205,10 +2103,8 @@ def add_teacher(request):
     })
 
 @login_required
+@admin_required()
 def edit_teacher(request, pk):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:dashboard')
-
     teacher = get_object_or_404(TeacherProfile, id=pk, school=request.user.school)
     user = teacher.user
 
@@ -2242,10 +2138,8 @@ def edit_teacher(request, pk):
 
 @login_required
 @require_POST
+@admin_required()
 def delete_teacher(request, pk):
-    if request.user.role != User.Role.ADMIN:
-        return redirect('portal:dashboard')
-
     teacher = get_object_or_404(TeacherProfile, id=pk, school=request.user.school)
     user = teacher.user
     
@@ -2277,13 +2171,7 @@ def add_student(request):
         else:
             messages.error(request, "Access Denied: You are not authorized to enroll students or your class assignment is missing.")
             return redirect('portal:dashboard')
-    from .models import SchoolEnabledPathway
-    pathways = Pathway.objects.filter(
-        schoolenabledpathway__school=school,
-        schoolenabledpathway__enabled=True
-        ).distinct()
-
-    
+    pathways = get_enabled_pathways(school)
 
     if request.method == 'POST':
         f_name = request.POST.get('first_name', '').strip()
@@ -2358,14 +2246,11 @@ def add_student(request):
         if photo_file:
             student.photo = photo_file
             student.save()
-        elif photo_base64 and photo_base64.startswith('data:image'):
-            import base64
-            from django.core.files.base import ContentFile
-            format, imgstr = photo_base64.split(';base64,')
-            ext = format.split('/')[-1]
-            data = ContentFile(base64.b64decode(imgstr), name=f"student_{student.id}.{ext}")
-            student.photo = data
-            student.save()
+        else:
+            img = save_base64_image(photo_base64, filename_prefix=f"student_{student.id}")
+            if img:
+                student.photo = img
+                student.save()
 
         messages.success(request, f"Student {f_name} enrolled successfully.")
         return redirect('portal:student_list')
@@ -2385,25 +2270,7 @@ def student_list(request):
 
     # 1. Search Logic
     search_query = request.GET.get('search', '').strip()
-    if search_query:
-        from django.db.models import Q
-        tokens = search_query.split()
-        if len(tokens) > 1:
-            # Tokenized search for better name matching (e.g., "Chebet Ann" matches "Ann Chebet")
-            query_filter = Q()
-            for token in tokens:
-                query_filter &= (
-                    Q(first_name__icontains=token) |
-                    Q(last_name__icontains=token) |
-                    Q(admission_number__icontains=token)
-                )
-            students = students.filter(query_filter)
-        else:
-            students = students.filter(
-                Q(first_name__icontains=search_query) |
-                Q(last_name__icontains=search_query) |
-                Q(admission_number__icontains=search_query)
-            )
+    students = filter_students_by_search(students, search_query)
     
     # 2. Filter Logic
     grade_id = request.GET.get('grade')
@@ -2491,13 +2358,10 @@ def edit_student(request, pk):
             student.photo = None
         elif photo_file:
             student.photo = photo_file
-        elif photo_base64 and photo_base64.startswith('data:image'):
-            import base64
-            from django.core.files.base import ContentFile
-            format, imgstr = photo_base64.split(';base64,')
-            ext = format.split('/')[-1]
-            data = ContentFile(base64.b64decode(imgstr), name=f"student_{student.id}.{ext}")
-            student.photo = data
+        else:
+            img = save_base64_image(photo_base64, filename_prefix=f"student_{student.id}")
+            if img:
+                student.photo = img
 
         student.save()
         messages.success(request, f"Student {student.first_name} updated successfully.")
@@ -2533,13 +2397,11 @@ def delete_student(request, pk):
     return redirect('portal:student_list')
 
 @login_required
+@admin_required(redirect_url='portal:student_list', error_message="Access Denied: Only administrators can perform bulk deletions.")
 def bulk_delete_students(request):
     """
     RESTRICTED: Only administrators can perform bulk deletions.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can perform bulk deletions.")
-        return redirect('portal:student_list')
 
     school = request.user.school
 
@@ -2588,24 +2450,7 @@ def print_student_registry(request):
     
     # Apply same filters as main list
     search_query = request.GET.get('search', '').strip()
-    if search_query:
-        from django.db.models import Q
-        tokens = search_query.split()
-        if len(tokens) > 1:
-            query_filter = Q()
-            for token in tokens:
-                query_filter &= (
-                    Q(first_name__icontains=token) |
-                    Q(last_name__icontains=token) |
-                    Q(admission_number__icontains=token)
-                )
-            students = students.filter(query_filter)
-        else:
-            students = students.filter(
-                Q(first_name__icontains=search_query) |
-                Q(last_name__icontains=search_query) |
-                Q(admission_number__icontains=search_query)
-            )
+    students = filter_students_by_search(students, search_query)
     
     grade_id = request.GET.get('grade')
     stream_id = request.GET.get('stream')
@@ -3260,10 +3105,7 @@ def subject_setup(request):
 
     # Pathways and offered subjects list for pathway configuration
     from .models import SchoolEnabledPathway
-    pathways = Pathway.objects.filter(
-        schoolenabledpathway__school=school,
-        schoolenabledpathway__enabled=True
-        ).distinct()
+    pathways = get_enabled_pathways(school)
 
     all_offered_subjects = Subject.objects.filter(school=school).order_by('name')
     
@@ -3335,13 +3177,11 @@ def subject_setup(request):
 
 @login_required
 @require_POST
+@admin_required(error_message="Access Denied: Only administrators can delete subjects.")
 def delete_subject(request, subject_id):
     """
     RESTRICTED: Only administrators can remove subjects from the school curriculum.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can delete subjects.")
-        return redirect('portal:dashboard')
 
     subject = get_object_or_404(Subject, id=subject_id, school=request.user.school)
     name = subject.name
@@ -3350,13 +3190,11 @@ def delete_subject(request, subject_id):
     return redirect('portal:subject_setup')
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can add streams.")
 def add_stream(request):
     """
     RESTRICTED: Only administrators can add new streams (classes) to a grade.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can add streams.")
-        return redirect('portal:dashboard')
 
     if request.method == 'POST':
         grade_id = request.POST.get('grade_id')
@@ -3374,13 +3212,11 @@ def add_stream(request):
     return redirect('portal:structure')
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can bulk manage streams.")
 def bulk_manage_streams(request):
     """
     RESTRICTED: Only administrators can perform bulk stream creation.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can bulk manage streams.")
-        return redirect('portal:dashboard')
 
     if request.method == 'POST':
         grade_ids = request.POST.getlist('selected_grades')
@@ -3407,13 +3243,11 @@ def bulk_manage_streams(request):
 
 @login_required
 @require_POST
+@admin_required(error_message="Access Denied: Only administrators can delete streams.")
 def delete_stream(request, stream_id):
     """
     RESTRICTED: Only administrators can delete streams.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can delete streams.")
-        return redirect('portal:dashboard')
 
     stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
     grade_name = stream.grade.name
@@ -3423,13 +3257,11 @@ def delete_stream(request, stream_id):
 
 @login_required
 @require_POST
+@admin_required(error_message="Access Denied: Only administrators can delete grades.")
 def delete_grade(request, grade_id):
     """
     RESTRICTED: Only administrators can delete entire grades.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can delete grades.")
-        return redirect('portal:dashboard')
 
     grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
     name = grade.name
@@ -3438,13 +3270,11 @@ def delete_grade(request, grade_id):
     return redirect('portal:structure')
 
 @login_required
+@admin_required(error_message="Access Denied: You do not have permission to configure assessments.")
 def assessment_settings(request):
     """
     RESTRICTED: Only administrators can create or configure new assessment types.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: You do not have permission to configure assessments.")
-        return redirect('portal:dashboard')
 
     school = request.user.school
     assessments = Assessment.objects.filter(school=school).order_by('-created_at')
@@ -3493,13 +3323,11 @@ def assessment_settings(request):
 
 @login_required
 @require_POST
+@admin_required(error_message="Access Denied: You do not have permission to delete assessments.")
 def delete_assessment(request, assessment_id):
     """
     RESTRICTED: Only administrators can delete assessments.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: You do not have permission to delete assessments.")
-        return redirect('portal:dashboard')
 
     assessment = get_object_or_404(Assessment, id=assessment_id, school=request.user.school)
     name = assessment.name
@@ -3769,13 +3597,7 @@ def marks_entry(request):
         messages.success(request, "Academic records updated successfully! Sawa.")
         return redirect('portal:marks_entry')
 
-    # Pathways (for grades that require a pathway selection)
-    from .models import Pathway
-    from .models import SchoolEnabledPathway
-    pathways = Pathway.objects.filter(
-        schoolenabledpathway__school=school,
-        schoolenabledpathway__enabled=True
-        ).distinct()
+    pathways = get_enabled_pathways(school)
 
     # Mapping for frontend filtering
     grade_cat_map = {str(g.id): g.category.code if g.category else "" for g in grades}
@@ -4004,7 +3826,7 @@ def bulk_upload_marks(request):
     school = request.user.school
     grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
     assessments = Assessment.objects.filter(school=school, is_active=True).order_by('-created_at')
-    all_subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
+    all_subjects = get_school_subjects(school)
 
     if request.method == 'POST':
         if 'confirm_save' in request.POST:
@@ -4118,19 +3940,8 @@ def bulk_upload_marks(request):
             # Match Logic
             processed_records = []
             
-            def find_idx(keywords):
-                # Priority 1: Exact matches
-                for i, h in enumerate(headers):
-                    if h in keywords:
-                        return i
-                # Priority 2: Keyword is in header
-                for i, h in enumerate(headers):
-                    if any(k in h for k in keywords):
-                        return i
-                return -1
-
-            idx_adm = find_idx(['adm', 'admission', 'no', 'number', 'adm no', 'adm number'])
-            idx_name = find_idx(['name', 'student', 'full name', 'names', 'student name', 'student names', 'names of student'])
+            idx_adm = find_header_index(headers, ['adm', 'admission', 'no', 'number', 'adm no', 'adm number'])
+            idx_name = find_header_index(headers, ['name', 'student', 'full name', 'names', 'student name', 'student names', 'names of student'])
             
             def map_header_to_subject(h):
                 h_clean = h.strip().lower()
@@ -4407,7 +4218,7 @@ def progress_report_view(request):
     report_type = request.GET.get('type', 'student')
     
     grades = GradeDefinition.objects.filter(school=school)
-    all_subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
+    all_subjects = get_school_subjects(school)
     years = Assessment.objects.filter(school=school).values_list('academic_year', flat=True).distinct().order_by('-academic_year')
     
     selected_grade_id = request.GET.get('grade_id')
@@ -4431,26 +4242,7 @@ def progress_report_view(request):
             marks = Mark.objects.filter(student=student).select_related('assessment').order_by('assessment__academic_year', 'assessment__term', 'assessment__created_at')
             if selected_year:
                 marks = marks.filter(assessment__academic_year=selected_year)
-            
-            # Group marks by assessment
-            assessment_groups = {}
-            for m in marks:
-                if not m.assessment: continue
-                aid = m.assessment.id
-                if aid not in assessment_groups:
-                    assessment_groups[aid] = {'sum': 0, 'count': 0, 'label': f"{m.assessment.name} ({m.assessment.academic_year})"}
-                
-                if m.score >= 0:
-                    # Normalize to 100%
-                    percentage = (m.score / m.max_score * 100) if m.max_score > 0 else 0
-                    assessment_groups[aid]['sum'] += percentage
-                    assessment_groups[aid]['count'] += 1
-            
-            for aid, group in assessment_groups.items():
-                if group['count'] > 0:
-                    avg = group['sum'] / group['count']
-                    data.append({'label': group['label'], 'avg': avg})
-                    table_data.append({'label': group['label'], 'avg': avg, 'count': group['count']})
+            data, table_data = group_marks_by_assessment(marks)
         else:
             error = "Student not found."
 
@@ -4458,24 +4250,7 @@ def progress_report_view(request):
         marks = Mark.objects.filter(student__grade_id=selected_grade_id, school=school).select_related('assessment').order_by('assessment__academic_year', 'assessment__term', 'assessment__created_at')
         if selected_year:
             marks = marks.filter(assessment__academic_year=selected_year)
-            
-        assessment_groups = {}
-        for m in marks:
-            if not m.assessment: continue
-            aid = m.assessment.id
-            if aid not in assessment_groups:
-                assessment_groups[aid] = {'sum': 0, 'count': 0, 'label': f"{m.assessment.name}"}
-            
-            if m.score >= 0:
-                percentage = (m.score / m.max_score * 100) if m.max_score > 0 else 0
-                assessment_groups[aid]['sum'] += percentage
-                assessment_groups[aid]['count'] += 1
-        
-        for aid, group in assessment_groups.items():
-            if group['count'] > 0:
-                avg = group['sum'] / group['count']
-                data.append({'label': group['label'], 'avg': avg})
-                table_data.append({'label': group['label'], 'avg': avg, 'count': group['count']})
+        data, table_data = group_marks_by_assessment(marks)
 
     elif report_type == 'subject' and selected_subject_id:
         marks = Mark.objects.filter(subject_id=selected_subject_id, school=school).select_related('assessment').order_by('assessment__academic_year', 'assessment__term', 'assessment__created_at')
@@ -4483,24 +4258,7 @@ def progress_report_view(request):
             marks = marks.filter(student__grade_id=selected_grade_id)
         if selected_year:
             marks = marks.filter(assessment__academic_year=selected_year)
-            
-        assessment_groups = {}
-        for m in marks:
-            if not m.assessment: continue
-            aid = m.assessment.id
-            if aid not in assessment_groups:
-                assessment_groups[aid] = {'sum': 0, 'count': 0, 'label': f"{m.assessment.name}"}
-            
-            if m.score >= 0:
-                percentage = (m.score / m.max_score * 100) if m.max_score > 0 else 0
-                assessment_groups[aid]['sum'] += percentage
-                assessment_groups[aid]['count'] += 1
-        
-        for aid, group in assessment_groups.items():
-            if group['count'] > 0:
-                avg = group['sum'] / group['count']
-                data.append({'label': group['label'], 'avg': avg})
-                table_data.append({'label': group['label'], 'avg': avg, 'count': group['count']})
+        data, table_data = group_marks_by_assessment(marks)
 
     context = {
         'report_type': report_type,
@@ -4518,13 +4276,11 @@ def progress_report_view(request):
     return render(request, 'portal/reports/progress_report.html', context)
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can modify school branding.")
 def branding_setup(request):
     """
     RESTRICTED: Only Administrators can modify school branding (logos, signatures, stamps).
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can modify school branding.")
-        return redirect('portal:dashboard')
 
     school = request.user.school
     branding, created = SchoolBranding.objects.get_or_create(school=school)
@@ -4555,16 +4311,9 @@ def branding_setup(request):
         
         # Signature Handling (File or Base64)
         sig_base64 = request.POST.get('signature_base64')
-        if sig_base64:
-            from django.core.files.base import ContentFile
-            import base64
-            import uuid
-
-            format, imgstr = sig_base64.split(';base64,')
-            ext = format.split('/')[-1]
-            filename = f"head_sig_{uuid.uuid4()}.{ext}"
-            data = ContentFile(base64.b64decode(imgstr), name=filename)
-            branding.head_signature = data
+        sig_img = save_base64_image(sig_base64, filename_prefix="head_sig")
+        if sig_img:
+            branding.head_signature = sig_img
         elif 'head_signature' in request.FILES:
             branding.head_signature = request.FILES['head_signature']
 
@@ -4576,13 +4325,11 @@ def branding_setup(request):
     return render(request, 'portal/reports/branding_setup.html', {'branding': branding})
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can assign class teachers.")
 def class_teachers_setup(request):
     """
     RESTRICTED: Only Administrators can assign teachers to specific classes.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can assign class teachers.")
-        return redirect('portal:dashboard')
 
     school = request.user.school
     teachers = TeacherProfile.objects.filter(school=school).order_by('first_name', 'last_name')
@@ -4599,16 +4346,9 @@ def class_teachers_setup(request):
 
         # Signature Handling (File or Base64)
         sig_base64 = request.POST.get('signature_base64')
-        if sig_base64:
-            from django.core.files.base import ContentFile
-            import base64
-            import uuid
-
-            format, imgstr = sig_base64.split(';base64,')
-            ext = format.split('/')[-1]
-            filename = f"teacher_sig_{uuid.uuid4()}.{ext}"
-            data = ContentFile(base64.b64decode(imgstr), name=filename)
-            teacher.signature = data
+        sig_img = save_base64_image(sig_base64, filename_prefix="teacher_sig")
+        if sig_img:
+            teacher.signature = sig_img
         elif signature:
             teacher.signature = signature
 
@@ -5261,14 +5001,8 @@ def download_reports_xlsx(request):
             ]
             ws.append(row)
 
-    buffer = BytesIO()
-    wb.save(buffer)
-    buffer.seek(0)
-
     filename = f"Performance_Matrix_{timezone.now().strftime('%Y%m%d')}.xlsx"
-    response = HttpResponse(buffer.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    response['Content-Disposition'] = f'attachment; filename="{filename}"'
-    return response
+    return workbook_to_response(wb, filename)
 
 def normalize_score(score, max_score):
     """Return score normalized to a 0-100 scale.
@@ -6741,9 +6475,8 @@ class SwapSitemap(Sitemap):
     def lastmod(self, obj):
         return obj.created_at
 @login_required
+@admin_required()
 def upgrade_page(request):
-    if request.user.role != User.Role.ADMIN:
-        return HttpResponseForbidden("Only admins can access this page.")
     
     # Get last request for pre-filling
     last_request = UpgradeRequest.objects.filter(user=request.user).first()
@@ -6792,14 +6525,12 @@ def upgrade_page(request):
     return render(request, 'portal/upgrade.html', context)
 
 @login_required
+@admin_required(error_message="Access Denied: Only administrators can manage academic terms.")
 def academic_term_settings(request):
     """
     RESTRICTED: Only administrators can manage academic terms.
     Allows creating terms and setting the active term for the school.
     """
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can manage academic terms.")
-        return redirect('portal:dashboard')
 
     school = request.user.school
     terms = AcademicTerm.objects.filter(school=school).order_by('-year', 'name')
