@@ -1,0 +1,230 @@
+{% extends 'portal/base.html' %}
+{% block title %}Results — {{ election.title }}{% endblock %}
+{% block extra_css %}{% include 'elections/partials/styles.html' %}
+{% if election.status == 'OPEN' %}<meta http-equiv="refresh" content="30">{% endif %}
+<style>
+    .orb, .grid-overlay, .animated-bg, .bg-canvas { display: none !important; }
+    .live-dot { animation: pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .winner-ring { box-shadow: 0 0 0 3px #4f46e5, 0 0 20px rgba(79,70,229,0.35); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-100 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <!-- 1. Top bar -->
+        <div class="el-card p-5 mb-8 flex flex-wrap items-center gap-4 bg-slate-900 !border-slate-800">
+            <div class="flex items-center gap-3">
+                {% if election.status == 'OPEN' %}
+                <span class="flex items-center gap-2 px-4 py-1.5 bg-rose-500/20 border border-rose-400/40 rounded-full">
+                    <span class="live-dot w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-rose-300">Live</span>
+                </span>
+                {% endif %}
+                <h1 class="text-xl font-black text-white tracking-tight">{{ election.title }} — Results</h1>
+            </div>
+            <span class="flex-1"></span>
+            <form method="GET" action="{% url 'elections:results' election.pk %}" class="flex items-center gap-2">
+                <select name="station" class="el-input !py-2 !w-auto text-xs" onchange="this.form.submit()">
+                    <option value="">🏫 All Polling Stations</option>
+                    {% for s in stations %}
+                    <option value="{{ s.key }}" {% if station_filter == s.key %}selected{% endif %}>{{ s.label }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            <a href="{% url 'elections:results_pdf' election.pk %}{% if station_filter %}?station={{ station_filter }}{% endif %}"
+               class="px-4 py-2 bg-indigo-500 hover:bg-indigo-400 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">
+                📄 Save as PDF
+            </a>
+            <a href="{% url 'elections:detail' election.pk %}" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">
+                ← Manage
+            </a>
+        </div>
+
+        <!-- 2. Summary cards -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-5 mb-8">
+            <div class="el-card card-indigo p-6">
+                <p class="text-indigo-600 font-black uppercase tracking-widest text-[10px] mb-2">Voter Registry</p>
+                <h3 class="text-4xl font-black text-slate-900">{{ data.registry }}</h3>
+                <p class="text-xs text-slate-500 mt-1 font-semibold">registered voters</p>
+            </div>
+            <div class="el-card card-emerald p-6">
+                <p class="text-emerald-600 font-black uppercase tracking-widest text-[10px] mb-2">Ballots Cast</p>
+                <h3 class="text-4xl font-black text-slate-900">{{ data.ballots }}</h3>
+                <p class="text-xs text-slate-500 mt-1 font-semibold">in the digital ballot box</p>
+            </div>
+            <div class="el-card card-violet p-6">
+                <p class="text-violet-600 font-black uppercase tracking-widest text-[10px] mb-2">Turnout</p>
+                <h3 class="text-4xl font-black text-slate-900">{{ data.turnout_pct }}%</h3>
+                <p class="text-xs text-slate-500 mt-1 font-semibold">of registry</p>
+            </div>
+            <div class="el-card card-amber p-6">
+                <p class="text-amber-600 font-black uppercase tracking-widest text-[10px] mb-2">Projected Total</p>
+                <h3 class="text-4xl font-black text-slate-900">{{ projected_total|default:"—" }}</h3>
+                <p class="text-xs text-slate-500 mt-1 font-semibold">automatic projection</p>
+            </div>
+        </div>
+
+        <!-- 3. Winners by post -->
+        <div class="mb-8">
+            <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4 ml-1">🏆 Winners by Post</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {% for block in data.positions %}
+                <div class="el-card p-5 text-center">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">{{ block.position.name }}</p>
+                    {% if block.winner %}
+                    {% if block.winner.ballot_photo %}
+                    <img src="{{ block.winner.ballot_photo.url }}" class="winner-ring w-16 h-16 rounded-2xl object-cover mx-auto mb-3">
+                    {% else %}
+                    <div class="avatar-fallback winner-ring !w-16 !h-16 !text-lg mx-auto mb-3">{{ block.winner.student.first_name|slice:":1" }}{{ block.winner.student.last_name|slice:":1" }}</div>
+                    {% endif %}
+                    <p class="font-black text-slate-900">{{ block.winner.student.first_name }} {{ block.winner.student.last_name }}</p>
+                    <p class="text-xs font-bold text-indigo-600 mt-1">{{ block.rows.0.votes }} vote(s)</p>
+                    {% if election.status == 'CLOSED' or election.status == 'DECLARED' %}
+                    <a href="{% url 'elections:certificate_pdf' election.pk block.position.id %}{% if station_filter %}?station={{ station_filter }}{% endif %}"
+                       class="inline-block mt-3 px-4 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all">
+                        📜 Certificate
+                    </a>
+                    {% endif %}
+                    {% elif block.is_tie %}
+                    <div class="avatar-fallback !w-16 !h-16 !text-xl mx-auto mb-3">⚖️</div>
+                    <p class="font-black text-amber-600 text-sm">Tie — no clear winner</p>
+                    {% else %}
+                    <div class="avatar-fallback !w-16 !h-16 !text-xl mx-auto mb-3">?</div>
+                    <p class="font-bold text-slate-400 text-sm">No votes yet</p>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- 4. Instant tally + projection -->
+        <div class="el-card p-6 mb-8">
+            <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">⚡ Instant Tally</h2>
+            <p class="text-[10px] text-slate-400 font-semibold mb-4">Cumulative ballots through the polling window, projected to close{% if projected_total %} (~{{ projected_total }} ballots){% endif %}.</p>
+            <div id="tallyChart" class="w-full"></div>
+        </div>
+
+        <!-- 5. Votes by candidate + 6. registry = 100% -->
+        {% for block in data.positions %}
+        <div class="el-card p-6 mb-6">
+            <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+                <div>
+                    <h2 class="text-base font-black text-slate-900">{{ block.position.name }}</h2>
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{{ block.position.get_scope_display }}</p>
+                </div>
+                <span class="badge badge-slate">{{ block.total_votes }} vote(s) cast · {{ block.abstained }} abstained</span>
+            </div>
+
+            {% for row in block.rows %}
+            <div class="mb-4">
+                <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="font-bold text-sm text-slate-800 truncate">{{ row.candidate.student.first_name }} {{ row.candidate.student.last_name }}</span>
+                        {% if row.winner %}<span class="badge badge-emerald">Winner</span>{% endif %}
+                        {% if row.tied %}<span class="badge badge-amber">Tied</span>{% endif %}
+                    </div>
+                    <span class="text-xs font-black text-slate-600 whitespace-nowrap">{{ row.votes }} · {{ row.pct_cast }}%</span>
+                </div>
+                <div class="h-3 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full {% if row.winner %}bg-indigo-600{% else %}bg-slate-400{% endif %}" style="width: {{ row.pct_cast }}%"></div>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-sm text-slate-400 italic">No shortlisted candidates for this position.</p>
+            {% endfor %}
+
+            {% if block.rows and data.registry %}
+            <!-- Registry = 100% stacked bar -->
+            <div class="mt-5 pt-4 border-t border-slate-100">
+                <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2">Share of full registry ({{ data.registry }} = 100%)</p>
+                <div class="flex h-4 rounded-full overflow-hidden bg-slate-100">
+                    {% for row in block.rows %}
+                    <div class="{% if forloop.first %}bg-indigo-500{% elif forloop.counter0|add:0 == 1 %}bg-sky-400{% elif forloop.counter0|add:0 == 2 %}bg-violet-400{% else %}bg-teal-400{% endif %}"
+                         style="width: {{ row.pct_registry }}%" title="{{ row.candidate.student.first_name }} {{ row.candidate.student.last_name }}: {{ row.pct_registry }}%"></div>
+                    {% endfor %}
+                    {% if block.abstained %}
+                    <div class="bg-amber-300" style="width: {% widthratio block.abstained data.registry 100 %}%" title="Abstained"></div>
+                    {% endif %}
+                    {% if block.not_voted %}
+                    <div class="bg-slate-200" style="width: {% widthratio block.not_voted data.registry 100 %}%" title="Did not vote"></div>
+                    {% endif %}
+                </div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[9px] font-bold text-slate-500">
+                    {% for row in block.rows %}
+                    <span>■ {{ row.candidate.student.first_name }} {{ row.candidate.student.last_name }} ({{ row.pct_registry }}%)</span>
+                    {% endfor %}
+                    <span class="text-amber-600">■ Abstained</span>
+                    <span class="text-slate-400">■ Not voted</span>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <!-- 7. Turnout by polling station -->
+        <div class="el-card p-6 mb-8">
+            <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">📍 Turnout by Polling Station</h2>
+            <p class="text-[10px] text-slate-400 font-semibold mb-5">Each station's registry is its own 100%. Click a station to view its results.</p>
+            <div class="space-y-3">
+                {% for s in station_rows %}
+                <a href="{% url 'elections:results' election.pk %}?station={{ s.key }}" class="block group">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-bold text-sm text-slate-700 group-hover:text-indigo-600 transition-colors">{{ s.label }}</span>
+                        <span class="text-xs font-black text-slate-600">{{ s.cast }}/{{ s.registry }} · {{ s.pct }}%</span>
+                    </div>
+                    <div class="h-3 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-emerald-500 rounded-full" style="width: {{ s.pct }}%"></div>
+                    </div>
+                </a>
+                {% empty %}
+                <p class="text-sm text-slate-400 italic">No polling stations configured (no streams or grades).</p>
+                {% endfor %}
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+// Instant tally chart — cumulative ballots over the polling window
+(function() {
+    const points = {{ tally_series|safe }};
+    const container = document.getElementById('tallyChart');
+    if (!points.length) {
+        container.innerHTML = '<p class="text-sm text-slate-400 italic py-6 text-center">No ballots cast yet.</p>';
+        return;
+    }
+    const W = 800, H = 220, P = 30;
+    const maxY = Math.max(points[points.length-1][1], {{ data.registry }});
+    const x = f => P + f * (W - 2*P);
+    const y = v => H - P - (v / maxY) * (H - 2*P);
+    let path = 'M' + points.map(p => x(p[0]) + ',' + y(p[1])).join(' L');
+    let svg = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto">`;
+    // grid
+    for (let i = 0; i <= 4; i++) {
+        const gy = P + i * (H - 2*P) / 4;
+        svg += `<line x1="${P}" y1="${gy}" x2="${W-P}" y2="${gy}" stroke="#e2e8f0" stroke-width="1"/>`;
+        svg += `<text x="${P-6}" y="${gy+4}" text-anchor="end" font-size="10" fill="#94a3b8" font-weight="700">${Math.round(maxY - i*maxY/4)}</text>`;
+    }
+    // registry line
+    svg += `<line x1="${P}" y1="${y({{ data.registry }})}" x2="${W-P}" y2="${y({{ data.registry }})}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="6,4"/>`;
+    svg += `<text x="${W-P}" y="${y({{ data.registry }}) - 5}" text-anchor="end" font-size="9" fill="#b45309" font-weight="800">REGISTRY ({{ data.registry }})</text>`;
+    // actual cumulative
+    svg += `<path d="${path}" fill="none" stroke="#4f46e5" stroke-width="3" stroke-linecap="round"/>`;
+    // projection to close
+    const last = points[points.length-1];
+    const proj = {{ projected_total|default:'null' }};
+    if (proj && last[0] < 1) {
+        svg += `<line x1="${x(last[0])}" y1="${y(last[1])}" x2="${x(1)}" y2="${y(Math.min(proj, maxY))}" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,5"/>`;
+        svg += `<circle cx="${x(1)}" cy="${y(Math.min(proj, maxY))}" r="4" fill="#94a3b8"/>`;
+    }
+    points.forEach(p => { svg += `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3" fill="#4f46e5"/>`; });
+    svg += '</svg>';
+    svg += '<p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest text-center mt-1">Poll open → close</p>';
+    container.innerHTML = svg;
+})();
+</script>
+{% endblock %}

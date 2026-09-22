@@ -1,0 +1,343 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+{% load static %}
+
+{% block title %}Time Clock | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+<style>
+    .clock-face {
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.03em;
+        font-size: clamp(3rem, 7vw, 4.75rem);
+        line-height: 1;
+    }
+    /* .btn-* set display:inline-flex AFTER .hidden — reassert it here */
+    .btn-primary.hidden, .btn-ghost.hidden { display: none !important; }
+    .btn-punch {
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+        width: 100%; padding: 1rem 2.5rem; border-radius: 1rem;
+        font-weight: 800; font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.08em;
+        color: white; transition: all 0.2s ease;
+    }
+    .btn-punch.in { background: #4f46e5; box-shadow: 0 8px 16px -4px rgba(79,70,229,0.35); }
+    .btn-punch.in:hover { background: #4338ca; transform: translateY(-1px); }
+    .btn-punch.out { background: #f43f5e; box-shadow: 0 8px 16px -4px rgba(244,63,94,0.3); }
+    .btn-punch.out:hover { background: #e11d48; transform: translateY(-1px); }
+    @media (min-width: 640px) { .btn-punch { width: auto; } }
+    .badge-lg { font-size: 0.75rem; padding: 0.5rem 1rem; }
+    .face-ring {
+        position: absolute; inset: 0; border-radius: 9999px;
+        border: 3px solid rgba(99, 102, 241, 0.5);
+        animation: faceScan 1.6s ease-in-out infinite;
+        pointer-events: none;
+    }
+    @keyframes faceScan {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(99,102,241,0.35); }
+        50% { box-shadow: 0 0 0 12px rgba(99,102,241,0); }
+    }
+    #face-video { transform: scaleX(-1); }
+    @media (prefers-reduced-motion: reduce) { .face-ring { animation: none; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
+            <div>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">Time Clock</h1>
+                <p class="text-xs text-slate-400 font-semibold">{% now 'l, d F Y' %}</p>
+            </div>
+            <a href="{% url 'payroll:attendance_history' %}" class="btn-ghost">My Attendance →</a>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            {% include 'payroll/partials/subnav.html' %}
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+                <!-- Clock card -->
+                <div class="lg:col-span-7">
+                    <div class="payroll-card bg-white p-8 text-center">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
+                            {% now 'l' %}, {% now 'd F Y' %}
+                        </p>
+                        <p id="live-clock" class="clock-face font-black text-slate-900">--:--:--</p>
+
+                        <div class="mt-6 flex items-center justify-center gap-3">
+                            {% if clock_state == 'in' %}
+                            <span class="badge badge-emerald badge-lg">On the clock since {{ today_att.clock_in|date:'H:i' }}</span>
+                            {% elif clock_state == 'done' %}
+                            <span class="badge badge-sky badge-lg">Done for today · {{ today_att.working_hours }}h</span>
+                            {% else %}
+                            <span class="badge badge-slate badge-lg">Not clocked in</span>
+                            {% endif %}
+                            {% if clock_unlocked %}<span class="badge badge-violet badge-lg">Unlocked</span>{% endif %}
+                        </div>
+
+                        <div class="mt-6 grid grid-cols-2 gap-4 max-w-sm mx-auto">
+                            <div class="rounded-2xl bg-slate-50 border border-slate-100 py-4">
+                                <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Clock in</p>
+                                <p class="text-2xl font-black text-slate-900 mt-1">{% if today_att.clock_in %}{{ today_att.clock_in|date:'H:i' }}{% else %}—{% endif %}</p>
+                            </div>
+                            <div class="rounded-2xl bg-slate-50 border border-slate-100 py-4">
+                                <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Clock out</p>
+                                <p class="text-2xl font-black text-slate-900 mt-1">{% if today_att.clock_out %}{{ today_att.clock_out|date:'H:i' }}{% else %}—{% endif %}</p>
+                            </div>
+                        </div>
+
+                        <!-- Shared scan stage (shown while a scan runs, in any state) -->
+                        <div id="face-stage" class="hidden mt-8">
+                            <div class="relative w-56 h-56 sm:w-64 sm:h-64 mx-auto rounded-full overflow-hidden bg-slate-900 shadow-inner">
+                                <video id="face-video" autoplay muted playsinline class="w-full h-full object-cover"></video>
+                                <div class="face-ring"></div>
+                            </div>
+                            <p id="face-status" class="text-sm font-bold text-slate-600 mt-4"></p>
+                            <button type="button" id="btn-face-stop" class="btn-ghost hidden mt-3">Cancel</button>
+                        </div>
+
+                        {% if clock_state == 'done' %}
+                        <p class="mt-8 text-sm font-semibold text-slate-500">See you tomorrow. Your attendance is recorded.</p>
+
+                        {% elif clock_unlocked %}
+                        <!-- Unlocked: punch controls -->
+                        <form method="POST" action="{% url 'payroll:clock_punch' %}" class="mt-8">
+                            {% csrf_token %}
+                            {% if clock_state == 'out' %}
+                            <input type="hidden" name="action" value="in">
+                            <button type="submit" class="btn-punch in">● Clock In</button>
+                            {% else %}
+                            <input type="hidden" name="action" value="out">
+                            <button type="submit" class="btn-punch out">■ Clock Out</button>
+                            {% endif %}
+                        </form>
+                        {% if face_enrolled %}
+                        <button type="button" id="btn-face-punch" class="btn-ghost mt-3">
+                            Or scan face to clock {% if clock_state == 'in' %}out{% else %}in{% endif %}
+                        </button>
+                        {% endif %}
+
+                        {% else %}
+                        <!-- Locked: face scan gate -->
+                        <div class="mt-8">
+                            <div id="lock-icon" class="w-16 h-16 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            </div>
+                            <p class="text-sm font-bold text-slate-600 mt-4">
+                                {% if face_enrolled %}Scan your face to unlock the time clock.{% else %}Set up Face ID once — scan your face to capture it and unlock.{% endif %}
+                            </p>
+                            <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
+                                <button type="button" id="btn-face-unlock" class="btn-primary !px-8 !py-3">
+                                    {% if face_enrolled %}Scan Face to Unlock{% else %}Scan Face to Set Up{% endif %}
+                                </button>
+                            </div>
+                            <form method="POST" action="{% url 'payroll:clock_unlock_fallback' %}" class="mt-4">
+                                {% csrf_token %}
+                                <button type="submit" class="text-[11px] font-bold text-slate-400 hover:text-indigo-600 underline underline-offset-2 transition-colors">
+                                    No camera? Continue without Face ID
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Face ID management -->
+                    <div class="payroll-card bg-white p-8 mt-6">
+                        <div class="flex items-start justify-between gap-4 flex-wrap">
+                            <div>
+                                <h2 class="text-lg font-black text-slate-900">Face ID</h2>
+                                <p class="text-sm text-slate-500 font-semibold mt-1">
+                                    {% if face_enrolled %}
+                                    Your face is on file. Scanning it unlocks the clock and can clock you {% if clock_state == 'in' %}out{% else %}in{% endif %} directly.
+                                    {% else %}
+                                    Teachers and support staff scan their face once to register it — after that, a quick scan unlocks this page.
+                                    {% endif %}
+                                </p>
+                            </div>
+                            {% if face_enrolled %}<span class="badge badge-emerald">Enrolled</span>{% else %}<span class="badge badge-slate">Not set up</span>{% endif %}
+                        </div>
+
+                        <div class="mt-6 flex flex-wrap gap-3">
+                            <button type="button" id="btn-face-enroll" class="btn-ghost">
+                                {% if face_enrolled %}Re-scan My Face{% else %}Capture My Face{% endif %}
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-400 font-semibold mt-4">
+                            Face matching runs in your browser — only a mathematical signature is stored, never a photo. Camera access needs HTTPS or localhost.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Recent days -->
+                <div class="lg:col-span-5">
+                    <div class="flex items-center justify-between mb-4 px-1">
+                        <h2 class="text-xl font-black text-slate-800">Recent Days</h2>
+                        <a href="{% url 'payroll:attendance_history' %}" class="text-xs font-black text-indigo-600 uppercase tracking-widest hover:underline">All →</a>
+                    </div>
+                    <div class="payroll-card bg-white overflow-hidden">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100">
+                                    <th class="payroll-th">Date</th>
+                                    <th class="payroll-th">In</th>
+                                    <th class="payroll-th">Out</th>
+                                    <th class="payroll-th">Hours</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-50">
+                                {% for a in recent %}
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-3">
+                                        <p class="font-bold text-slate-900">{{ a.date|date:'D, d M' }}</p>
+                                        <span class="badge badge-{{ a.status|status_color }} mt-1">{{ a.get_status_display }}</span>
+                                    </td>
+                                    <td class="px-6 py-3 text-sm font-semibold text-slate-600">
+                                        {% if a.clock_in %}{{ a.clock_in|date:'H:i' }}{% if a.clock_in_method == 'FACE' %} <span class="badge badge-violet">face</span>{% endif %}{% else %}—{% endif %}
+                                    </td>
+                                    <td class="px-6 py-3 text-sm font-semibold text-slate-600">{{ a.clock_out|date:'H:i'|default:'—' }}</td>
+                                    <td class="px-6 py-3 text-sm font-semibold text-slate-600">{{ a.working_hours|default:'—' }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4" class="px-6 py-12 text-center text-slate-400 italic">No earlier records yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'payroll/face-api.min.js' %}"></script>
+<script>
+(function () {
+    // Live clock
+    const clockEl = document.getElementById('live-clock');
+    function tick() {
+        const d = new Date();
+        clockEl.textContent = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+    tick(); setInterval(tick, 1000);
+
+    const MODELS = "{% static 'payroll/models' %}";
+    const URLS = {
+        verify: "{% url 'payroll:face_verify' %}",
+        enroll: "{% url 'payroll:face_enroll' %}",
+        punch:  "{% url 'payroll:face_punch' %}",
+    };
+    const stage = document.getElementById('face-stage');
+    const lockIcon = document.getElementById('lock-icon');
+    const video = document.getElementById('face-video');
+    const statusEl = document.getElementById('face-status');
+    const btnUnlock = document.getElementById('btn-face-unlock');
+    const btnPunch = document.getElementById('btn-face-punch');
+    const btnEnroll = document.getElementById('btn-face-enroll');
+    const btnStop = document.getElementById('btn-face-stop');
+    const faceEnrolled = {% if face_enrolled %}true{% else %}false{% endif %};
+
+    let stream = null, modelsReady = null, scanning = false;
+
+    function csrftoken() {
+        return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '';
+    }
+    function setStatus(msg, isError) {
+        if (!statusEl) return;
+        statusEl.textContent = msg;
+        statusEl.className = 'text-sm font-bold mt-4 ' + (isError ? 'text-rose-600' : 'text-slate-600');
+    }
+    function loadModels() {
+        if (!modelsReady) {
+            setStatus('Loading face models…');
+            modelsReady = Promise.all([
+                faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),
+                faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS),
+                faceapi.nets.faceRecognitionNet.loadFromUri(MODELS),
+            ]);
+        }
+        return modelsReady;
+    }
+    async function startCamera() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            setStatus('Camera is unavailable — this browser or connection (non-HTTPS) does not allow it.', true);
+            return false;
+        }
+        if (stage) stage.classList.remove('hidden');
+        if (lockIcon) lockIcon.classList.add('hidden');
+        if (btnStop) btnStop.classList.remove('hidden');
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 480 } });
+            video.srcObject = stream;
+            await video.play();
+            return true;
+        } catch (e) {
+            setStatus('Camera permission denied. Allow camera access and try again.', true);
+            return false;
+        }
+    }
+    function stopCamera() {
+        scanning = false;
+        if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+        if (stage) stage.classList.add('hidden');
+        if (lockIcon) lockIcon.classList.remove('hidden');
+        if (btnStop) btnStop.classList.add('hidden');
+    }
+    async function grabDescriptor() {
+        const deadline = Date.now() + 20000;
+        while (scanning && Date.now() < deadline) {
+            const det = await faceapi
+                .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 }))
+                .withFaceLandmarks(true)
+                .withFaceDescriptor();
+            if (det && det.descriptor) return det.descriptor;
+            setStatus('Looking for your face… hold still and face the camera.');
+            await new Promise(r => setTimeout(r, 400));
+        }
+        return null;
+    }
+    async function post(url, descriptor) {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken() },
+            body: JSON.stringify({ descriptor: Array.from(descriptor) }),
+        });
+        return res.json();
+    }
+
+    async function run(mode) {
+        if (scanning) return;
+        scanning = true;
+        try {
+            if (!(await startCamera())) return;
+            await loadModels();
+            setStatus('Scanning…');
+            const descriptor = await grabDescriptor();
+            if (!descriptor) { setStatus('No face detected in time. Try again in better light.', true); return; }
+            setStatus(mode === 'punch' ? 'Verifying…' : 'Checking…');
+            const data = await post(URLS[mode], descriptor);
+            if (data.ok) {
+                setStatus(data.message);
+                setTimeout(() => location.reload(), 900);
+            } else {
+                setStatus(data.message || 'Could not verify your face.', true);
+                if (data.needs_enroll && btnUnlock) btnUnlock.textContent = 'Scan Face to Set Up';
+            }
+        } catch (e) {
+            setStatus('Something went wrong: ' + e.message, true);
+        } finally {
+            scanning = false;
+            stopCamera();
+        }
+    }
+
+    if (btnUnlock) btnUnlock.addEventListener('click', () => run(faceEnrolled ? 'verify' : 'enroll'));
+    if (btnPunch) btnPunch.addEventListener('click', () => run('punch'));
+    if (btnEnroll) btnEnroll.addEventListener('click', () => run('enroll'));
+    if (btnStop) btnStop.addEventListener('click', () => { setStatus('Cancelled.'); stopCamera(); });
+})();
+</script>
+{% endblock %}

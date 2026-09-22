@@ -1,0 +1,71 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Teacher Timetables | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .white-card { background: white; border: 1px solid #e2e8f0; border-radius: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); transition: all 0.3s ease; }
+    .white-card:hover { box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+    @keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+    .animate-fade-in { animation: fadeIn 0.5s ease-out both; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="white-card p-6 md:p-8 mb-6 animate-fade-in">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-black text-slate-900 mb-2">Teacher Timetables</h1>
+                    <p class="text-slate-600 text-sm">Choose a teacher to view their personal timetable. Slots are pulled from the latest school timetable for their level.</p>
+                </div>
+                <a href="{% url 'portal:download_all_teachers_timetable_pdf' %}" onclick="return showDownloadModal(this.href)" class="px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors text-center">Download All</a>
+            </div>
+        </div>
+
+        {% if teachers %}
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for t in teachers %}
+            {% with batch=teacher_batches|get_item:t.id lessons=lesson_counts|get_item:t.id %}
+            <div class="white-card p-4 flex items-center justify-between gap-4 animate-fade-in" style="animation-delay: {{ forloop.counter0 }}0ms">
+                <div>
+                    <p class="font-black text-slate-900">{{ t.first_name }} {{ t.last_name }}</p>
+                    <p class="text-xs text-slate-500 uppercase tracking-wider mt-1">
+                        {% if t.assigned_level %}
+                        {{ t.get_assigned_level_display }}
+                        {% else %}
+                        No level set
+                        {% endif %}
+                    </p>
+                    {% if batch %}
+                    <p class="text-xs {% if batch.status == 'PUBLISHED' %}text-emerald-600{% else %}text-amber-600{% endif %} font-bold mt-1">
+                        {{ batch.academic_term.name }} {{ batch.academic_term.year }} &middot; {{ batch.get_status_display }}
+                    </p>
+                    <p class="text-xs font-bold text-indigo-600 mt-1">{{ lessons }} lesson{{ lessons|pluralize }}</p>
+                    {% endif %}
+                </div>
+                {% if t.assigned_level and batch %}
+                <div class="flex items-center gap-2">
+                    <a href="{% url 'portal:timetable_teacher' t.id %}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">View</a>
+                    <a href="{% url 'portal:download_teacher_timetable_pdf' t.id %}" onclick="return showDownloadModal(this.href)" class="px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">PDF</a>
+                </div>
+                {% else %}
+                <span class="px-4 py-2 bg-slate-100 text-slate-400 rounded-xl font-bold text-xs uppercase tracking-widest">No timetable</span>
+                {% endif %}
+            </div>
+            {% endwith %}
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="white-card p-12 text-center animate-fade-in">
+            <p class="text-slate-600">No teachers have been added yet.</p>
+        </div>
+        {% endif %}
+
+    </div>
+</div>
+{% include 'portal/partials/timetable_download_modal.html' %}
+{% endblock %}

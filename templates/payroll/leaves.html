@@ -1,0 +1,128 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+
+{% block title %}Leave Management | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">{% if is_admin %}Leave Management{% else %}My Leave{% endif %}</h1>
+            {% if is_admin %}
+            <form method="GET" class="flex items-center gap-3">
+                <select name="status" class="payroll-input !w-auto !py-2.5" onchange="this.form.submit()">
+                    <option value="">All statuses</option>
+                    {% for val, label in statuses %}<option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+            </form>
+            {% endif %}
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            {% include 'payroll/partials/subnav.html' %}
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Apply form -->
+                <div class="lg:col-span-1">
+                    <div class="payroll-card p-8 sticky top-0 bg-white">
+                        <h2 class="text-xl font-black text-slate-900 mb-6">Apply for Leave</h2>
+                        <form action="{% url 'payroll:leave_apply' %}" method="POST" class="space-y-5">
+                            {% csrf_token %}
+                            <div>
+                                <label class="payroll-label">Leave Type</label>
+                                <select name="leave_type" class="payroll-input">
+                                    {% for val, label in leave_types %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="payroll-label">Start</label>
+                                    <input type="date" name="start_date" required class="payroll-input">
+                                </div>
+                                <div>
+                                    <label class="payroll-label">End</label>
+                                    <input type="date" name="end_date" required class="payroll-input">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="payroll-label">Reason</label>
+                                <textarea name="reason" rows="3" required placeholder="Why do you need this leave?" class="payroll-input resize-none"></textarea>
+                            </div>
+                            <button type="submit" class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black shadow-lg shadow-indigo-200 transition-all">Submit Request</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Requests table -->
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="payroll-card bg-white overflow-hidden">
+                        <div class="px-6 py-4 bg-slate-50 border-b border-slate-100">
+                            <p class="text-xs font-black uppercase tracking-widest text-slate-500">{% if is_admin %}All Requests{% else %}My Requests{% endif %}</p>
+                        </div>
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-100">
+                                    {% if is_admin %}<th class="payroll-th">Employee</th>{% endif %}
+                                    <th class="payroll-th">Type</th>
+                                    <th class="payroll-th">Dates</th>
+                                    <th class="payroll-th">Days</th>
+                                    <th class="payroll-th">Status</th>
+                                    <th class="payroll-th text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-50">
+                                {% for l in leaves %}
+                                <tr class="hover:bg-slate-50 transition-colors align-top">
+                                    {% if is_admin %}
+                                    <td class="px-6 py-4">
+                                        <p class="font-black text-slate-900">{{ l.employee_name }}</p>
+                                        <p class="text-[10px] text-slate-400 font-bold">{{ l.employee.get_role_display }}</p>
+                                    </td>
+                                    {% endif %}
+                                    <td class="px-6 py-4">
+                                        <p class="font-bold text-slate-900">{{ l.get_leave_type_display }}</p>
+                                        <p class="text-xs text-slate-400 max-w-[200px] truncate" title="{{ l.reason }}">{{ l.reason }}</p>
+                                    </td>
+                                    <td class="px-6 py-4 text-sm font-semibold text-slate-600 whitespace-nowrap">{{ l.start_date|date:'d M' }} → {{ l.end_date|date:'d M Y' }}</td>
+                                    <td class="px-6 py-4 text-sm font-semibold text-slate-600">{{ l.days }}</td>
+                                    <td class="px-6 py-4">
+                                        <span class="badge badge-{{ l.status|status_color }}">{{ l.get_status_display }}</span>
+                                        {% if l.decided_by %}<p class="text-[9px] text-slate-400 mt-1 font-semibold">by {{ l.decided_by.get_full_name|default:l.decided_by.username }}</p>{% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 text-right">
+                                        <div class="flex justify-end gap-2">
+                                            {% if is_admin and l.status == 'PENDING' %}
+                                            <form action="{% url 'payroll:leave_decide' l.pk %}" method="POST" class="inline">
+                                                {% csrf_token %}<input type="hidden" name="action" value="approve">
+                                                <button class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-widest hover:bg-emerald-100 transition-all">Approve</button>
+                                            </form>
+                                            <form action="{% url 'payroll:leave_decide' l.pk %}" method="POST" class="inline" onsubmit="return confirm('Reject this leave request?')">
+                                                {% csrf_token %}<input type="hidden" name="action" value="reject">
+                                                <button class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-black uppercase tracking-widest hover:bg-rose-100 transition-all">Reject</button>
+                                            </form>
+                                            {% endif %}
+                                            {% if l.employee_id == request.user.id and l.status == 'PENDING' %}
+                                            <form action="{% url 'payroll:leave_cancel' l.pk %}" method="POST" class="inline">
+                                                {% csrf_token %}
+                                                <button class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Cancel</button>
+                                            </form>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="6" class="px-6 py-12 text-center text-slate-400 italic">No leave requests found.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

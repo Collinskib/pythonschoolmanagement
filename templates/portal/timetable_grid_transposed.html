@@ -1,0 +1,51 @@
+{% if stream or teacher %}
+<div class="overflow-x-auto w-full min-w-0">
+    <table class="w-full border-collapse">
+        <thead>
+            <tr class="bg-slate-50/50 border-b border-slate-100">
+                <th class="px-6 py-5 text-left text-[10px] font-black text-slate-600 uppercase tracking-widest w-32">Day</th>
+                {% for period in periods %}
+                <th class="px-6 py-5 text-center text-[10px] font-black text-slate-600 uppercase tracking-widest min-w-[160px]">
+                    {{ period.name }}
+                    <span class="block text-[10px] font-normal text-slate-500 normal-case">{{ period.start_time|time:'H:i' }} - {{ period.end_time|time:'H:i' }}</span>
+                </th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for row in transposed_grid %}
+            <tr class="hover:bg-slate-50/80 transition-colors group" style="--row-index: {{ forloop.counter0 }}">
+                <td class="px-6 py-5 font-bold text-slate-700 align-top">{{ row.day_label }}</td>
+                {% for cell in row.cells %}
+                    {% if cell.is_break %}
+                    <td class="px-6 py-5 text-center text-slate-600 font-black uppercase text-xs tracking-widest bg-slate-50/50">{{ cell.name|default:'Break' }}</td>
+                    {% elif cell.skip %}
+                    {% elif cell.entry %}
+                    <td colspan="{{ cell.colspan }}" class="px-4 py-3 align-top border border-slate-100">
+                        <div class="rounded-xl p-3 shadow-md h-full min-h-[80px] flex flex-col justify-center" style="background-color: {{ cell.subject_color }};">
+                            <p class="font-bold text-white text-xs mb-1 drop-shadow-sm">{{ cell.entry.display_subject }}</p>
+                            {% if view_mode == 'teacher' %}
+                            <p class="text-xs text-white/90 mb-1">{{ cell.entry.grade.name }}{% if cell.entry.stream %} - {{ cell.entry.stream.name }}{% endif %}</p>
+                            {% else %}
+                            <p class="text-xs text-white/90 mb-1">{{ cell.entry.teacher_label }}</p>
+                            {% endif %}
+                            {% if cell.entry.room %}
+                            <p class="text-[10px] text-white/80 font-semibold uppercase tracking-wider">Rm {{ cell.entry.room.name }}</p>
+                            {% endif %}
+                        </div>
+                    </td>
+                    {% else %}
+                    <td class="px-4 py-3 align-top border border-slate-100 min-h-[80px] bg-slate-50/30 text-center text-xs text-slate-600 font-semibold">Free</td>
+                    {% endif %}
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="p-12 text-center">
+    <p class="text-slate-500">No timetable data available.</p>
+</div>
+{% endif %}
+{% include 'portal/partials/timetable_print_block.html' %}

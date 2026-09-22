@@ -1,0 +1,190 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
+    }
+    .app-input {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        color: #0f172a !important;
+        border-radius: 0.75rem !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-transparent">
+    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
+        <div class="mb-8">
+            <h1 class="text-3xl font-black text-slate-900">Progress Insights</h1>
+            <p class="text-slate-500">Analyze performance trends over time for students, classes, and subjects.</p>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="flex flex-wrap gap-4 mb-8">
+            <a href="?type=student" class="px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all {% if report_type == 'student' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-white border-2 border-slate-100 text-slate-500 hover:border-indigo-500{% endif %}">
+                Student Progress
+            </a>
+            <a href="?type=class" class="px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all {% if report_type == 'class' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-white border-2 border-slate-100 text-slate-500 hover:border-indigo-500{% endif %}">
+                Class Progress
+            </a>
+            <a href="?type=subject" class="px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all {% if report_type == 'subject' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-white border-2 border-slate-100 text-slate-500 hover:border-indigo-500{% endif %}">
+                Subject Progress
+            </a>
+        </div>
+
+        <!-- Filters -->
+        <div class="app-card p-6 mb-8">
+            <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <input type="hidden" name="type" value="{{ report_type }}">
+                
+                {% if report_type == 'student' %}
+                <div class="md:col-span-2">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Search Student</label>
+                    <input type="text" name="student_query" value="{{ student_query }}" placeholder="Name or Admission No..." class="app-input w-full">
+                </div>
+                {% endif %}
+
+                {% if report_type == 'class' or report_type == 'subject' %}
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Grade</label>
+                    <select name="grade_id" class="app-input w-full">
+                        <option value="">-- All Grades --</option>
+                        {% for grade in grades %}
+                        <option value="{{ grade.id }}" {% if selected_grade_id == grade.id|stringformat:"i" %}selected{% endif %}>{{ grade.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                {% if report_type == 'subject' %}
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Subject</label>
+                    <select name="subject_id" class="app-input w-full">
+                        <option value="">-- Select Subject --</option>
+                        {% for sub in all_subjects %}
+                        <option value="{{ sub.id }}" {% if selected_subject_id == sub.id|stringformat:"i" %}selected{% endif %}>{{ sub.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Year</label>
+                    <select name="year" class="app-input w-full">
+                        <option value="">-- All Years --</option>
+                        {% for y in years %}
+                        <option value="{{ y }}" {% if selected_year == y|stringformat:"i" %}selected{% endif %}>{{ y }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="flex items-end">
+                    <button type="submit" class="w-full bg-slate-900 text-white px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-all">
+                        Generate Report
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        {% if error %}
+        <div class="p-6 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 font-bold mb-8">
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <!-- Visualization -->
+        {% if data %}
+        <div class="app-card p-8 mb-8">
+            <h3 class="text-xl font-black text-slate-900 mb-8 uppercase tracking-tight">Performance Trend</h3>
+            <div class="h-96">
+                <canvas id="progressChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Data Table -->
+        <div class="app-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr>
+                        <th class="px-6 py-4 text-left text-[10px] font-black text-slate-500 uppercase tracking-widest">Timeframe / Assessment</th>
+                        <th class="px-6 py-4 text-center text-[10px] font-black text-slate-500 uppercase tracking-widest">Average Score (%)</th>
+                        <th class="px-6 py-4 text-center text-[10px] font-black text-slate-500 uppercase tracking-widest">Students Count</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                    {% for item in table_data %}
+                    <tr>
+                        <td class="px-6 py-4 font-bold text-slate-700">{{ item.label }}</td>
+                        <td class="px-6 py-4 text-center">
+                            <span class="px-4 py-1 rounded-full bg-indigo-50 text-indigo-600 font-black text-sm">
+                                {{ item.avg|floatformat:1 }}%
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-center text-slate-500 font-medium">{{ item.count }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif report_type %}
+        <div class="py-24 text-center app-card">
+            <div class="text-4xl mb-4">🔍</div>
+            <p class="text-slate-400 font-black uppercase tracking-widest">No data found for the selected filters.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    {% if data %}
+    const ctx = document.getElementById('progressChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [{% for item in data %}"{{ item.label }}"{% if not forloop.last %}, {% endif %}{% endfor %}],
+            datasets: [{
+                label: 'Performance (%)',
+                data: [{% for item in data %}{{ item.avg }}{% if not forloop.last %}, {% endif %}{% endfor %}],
+                borderColor: '#4f46e5',
+                backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                borderWidth: 4,
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#4f46e5',
+                pointRadius: 6,
+                pointHoverRadius: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100,
+                    grid: { color: '#f1f5f9' },
+                    ticks: { font: { weight: 'bold' } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { weight: 'bold' } }
+                }
+            }
+        }
+    });
+    {% endif %}
+</script>
+{% endblock %}

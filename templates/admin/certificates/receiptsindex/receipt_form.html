@@ -1,0 +1,369 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block title %}{{ config.title }} | Receipts & Documents{% endblock %}
+
+{% block extrastyle %}
+<style>
+    .receipt-form-wrap {
+        padding: 24px;
+        background: #f8fafc;
+        min-height: calc(100vh - 60px);
+    }
+    .receipt-form-card {
+        max-width: 1400px;
+        margin: 0 auto;
+        background: #ffffff;
+        border-radius: 18px;
+        box-shadow: 0 16px 40px -14px rgba(15, 23, 42, 0.1);
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+    }
+    .receipt-form-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 22px 26px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .receipt-form-header h1 {
+        margin: 0;
+        font-size: 1.2rem;
+        font-weight: 800;
+        color: #0f172a;
+    }
+    .receipt-form-body {
+        display: grid;
+        grid-template-columns: 420px 1fr;
+        gap: 26px;
+        padding: 26px;
+    }
+    @media (max-width: 1100px) {
+        .receipt-form-body { grid-template-columns: 1fr; }
+    }
+    .receipt-form {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+    }
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+    .form-group label {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #334155;
+    }
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+        padding: 9px 11px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 0.82rem;
+        color: #0f172a;
+        background: #ffffff;
+        outline: none;
+        transition: border-color 0.2s;
+    }
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+        border-color: #4f46e5;
+        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+    }
+    .form-group textarea { min-height: 64px; resize: vertical; }
+    .school-select { background: #eff6ff !important; border-color: #93c5fd !important; }
+    .form-actions {
+        display: flex;
+        gap: 10px;
+        padding-top: 8px;
+    }
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 16px;
+        border: none;
+        border-radius: 8px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+        transition: all 0.2s;
+    }
+    .btn-primary { background: #4f46e5; color: #ffffff; }
+    .btn-primary:hover { background: #4338ca; }
+    .btn-success { background: #10b981; color: #ffffff; }
+    .btn-success:hover { background: #059669; }
+    .btn-secondary { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+    .preview-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+    .receipt-container {
+        position: relative;
+        width: 100%;
+        max-width: 500px;
+        container-type: inline-size;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+        align-self: flex-start;
+    }
+    .receipt-container img {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+    .receipt-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+    }
+    .receipt-field {
+        position: absolute;
+        color: #1a235a;
+        font-family: 'DejaVu Sans', Arial, sans-serif;
+        line-height: 1.1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: grab;
+        user-select: none;
+        border: 1px dashed transparent;
+        border-radius: 4px;
+        padding: 1px 3px;
+        box-sizing: border-box;
+    }
+    .receipt-field:hover,
+    .receipt-field.dragging {
+        border-color: #4f46e5;
+        background: rgba(255, 255, 255, 0.65);
+        z-index: 10;
+    }
+    .receipt-field:active { cursor: grabbing; }
+    .receipt-field.bold { font-weight: 700; }
+    .receipt-field.center { text-align: center; }
+    .receipt-field.right { text-align: right; }
+    .receipt-field.empty::before {
+        content: '…';
+        opacity: 0.4;
+    }
+    .drag-hint {
+        font-size: 0.75rem;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    @media print {
+        body > * { display: none !important; }
+        .receipt-form-wrap { display: block !important; background: white !important; padding: 0 !important; }
+        .receipt-form-card { box-shadow: none !important; border: none !important; max-width: none !important; display: block !important; }
+        .receipt-form-body { grid-template-columns: 1fr !important; padding: 0 !important; display: block !important; }
+        .receipt-form, .receipt-form-header, .drag-hint { display: none !important; }
+        .preview-panel { display: flex !important; width: 100%; align-items: center; justify-content: center; }
+        .receipt-container { max-width: 100% !important; width: 100% !important; border: none !important; border-radius: 0 !important; }
+        .receipt-container img { width: 100% !important; }
+        .receipt-field { border-color: transparent !important; background: transparent !important; color: #1a235a !important; }
+        .receipt-field { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="receipt-form-wrap" id="receipt-print-wrap">
+    <div class="receipt-form-card">
+        <div class="receipt-form-header">
+            <h1>{{ config.title }}</h1>
+            <a href="{% url 'admin:certificates_receiptsindex_changelist' %}" class="btn btn-secondary">← Back to Receipts</a>
+        </div>
+        <div class="receipt-form-body">
+            <form id="receipt-form" action="{{ download_url }}" method="post" class="receipt-form">
+                {% csrf_token %}
+
+                <div class="form-group">
+                    <label for="id_school">Select School (auto-fills details)</label>
+                    <select id="id_school" name="school" class="school-select">
+                        <option value="">-- Choose a school --</option>
+                        {% for s in schools %}
+                        <option value="{{ s.id }}" data-name="{{ s.name }}" data-address="{{ s.address }}" data-phone="{{ s.phone }}" data-email="{{ s.recovery_email|default:'' }}" data-max-teachers="{{ s.max_teachers }}" data-max-students="{{ s.max_students }}">{{ s.name }} ({{ s.code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                {% for key, label, ftype in config.fields %}
+                <div class="form-group">
+                    <label for="id_{{ key }}">{{ label }}</label>
+                    {% if ftype == 'textarea' %}
+                    <textarea id="id_{{ key }}" name="{{ key }}" data-field="{{ key }}"></textarea>
+                    {% else %}
+                    <input type="{{ ftype }}" id="id_{{ key }}" name="{{ key }}" data-field="{{ key }}" {% if ftype == 'date' %}value="{{ today }}"{% endif %}>
+                    {% endif %}
+                </div>
+                {% endfor %}
+
+                <div class="form-actions">
+                    <button type="submit" id="download-btn" class="btn btn-success">Download / Print PDF</button>
+                </div>
+            </form>
+
+            <div class="preview-panel" id="preview-panel">
+                <div class="drag-hint">
+                    <span>🖱</span>
+                    <span>Preview updates automatically. Drag any value on the receipt to reposition it before printing.</span>
+                </div>
+                <div class="receipt-container" id="receipt-container" data-img-width="{{ img_width }}" data-img-height="{{ img_height }}" style="aspect-ratio: {{ img_width }} / {{ img_height }};">
+                    <img src="{{ bg_image }}" alt="{{ config.title }}" id="receipt-image">
+                    <div class="receipt-overlay" id="receipt-overlay">
+                        {% for key, pos in css_positions.items %}
+                        <div id="field-{{ key }}" class="receipt-field {% if pos.bold %}bold{% endif %} {{ pos.align }}"
+                             style="top: {{ pos.top }}%; left: {{ pos.left }}%; width: {{ pos.width }}%; font-size: {{ pos.font_size }}cqi;"
+                             data-key="{{ key }}" title="Drag to adjust position"
+                             draggable="false"></div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const schoolSelect = document.getElementById('id_school');
+
+        function setValue(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.value = value || '';
+        }
+
+        function updateOverlay(key) {
+            const input = document.querySelector('[data-field="' + key + '"]');
+            const span = document.getElementById('field-' + key);
+            if (!input || !span) return;
+            const text = input.value || '';
+            span.textContent = text;
+            span.classList.toggle('empty', !text);
+        }
+
+        document.querySelectorAll('[data-field]').forEach(function(input) {
+            input.addEventListener('input', function() {
+                updateOverlay(this.getAttribute('data-field'));
+            });
+            updateOverlay(input.getAttribute('data-field'));
+        });
+
+        if (schoolSelect) {
+            schoolSelect.addEventListener('change', function() {
+                const opt = this.options[this.selectedIndex];
+                if (!opt.value) return;
+                setValue('id_school_name', opt.dataset.name);
+                setValue('id_address', opt.dataset.address);
+                setValue('id_phone', opt.dataset.phone);
+                setValue('id_email', opt.dataset.email);
+                setValue('id_received_from', opt.dataset.name);
+                setValue('id_max_teachers', opt.dataset.maxTeachers);
+                setValue('id_max_students', opt.dataset.maxStudents);
+                document.querySelectorAll('[data-field]').forEach(function(input) {
+                    updateOverlay(input.getAttribute('data-field'));
+                });
+            });
+        }
+
+        const form = document.getElementById('receipt-form');
+        const receiptContainer = document.getElementById('receipt-container');
+        if (form && receiptContainer) {
+            form.addEventListener('submit', function() {
+                const positions = {};
+                const imgWidth = parseFloat(receiptContainer.dataset.imgWidth);
+                const imgHeight = parseFloat(receiptContainer.dataset.imgHeight);
+                receiptContainer.querySelectorAll('.receipt-field').forEach(function(field) {
+                    const key = field.getAttribute('data-key');
+                    if (!key) return;
+                    const left = parseFloat(field.style.left) || 0;
+                    const top = parseFloat(field.style.top) || 0;
+                    positions[key] = {
+                        x: Math.round((left / 100) * imgWidth),
+                        y: Math.round((top / 100) * imgHeight),
+                    };
+                });
+                let posInput = form.querySelector('input[name="positions"]');
+                if (!posInput) {
+                    posInput = document.createElement('input');
+                    posInput.type = 'hidden';
+                    posInput.name = 'positions';
+                    form.appendChild(posInput);
+                }
+                posInput.value = JSON.stringify(positions);
+            });
+        }
+
+        // Drag-and-drop repositioning for overlay fields
+        const container = document.getElementById('receipt-container');
+        let dragged = null;
+        let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+
+        function toPercent(value, total) {
+            return (value / total) * 100;
+        }
+
+        container.querySelectorAll('.receipt-field').forEach(function(field) {
+            field.addEventListener('mousedown', function(e) {
+                e.preventDefault();
+                dragged = this;
+                dragged.classList.add('dragging');
+                const rect = container.getBoundingClientRect();
+                startX = e.clientX;
+                startY = e.clientY;
+                startLeft = parseFloat(dragged.style.left) || 0;
+                startTop = parseFloat(dragged.style.top) || 0;
+            });
+            field.addEventListener('touchstart', function(e) {
+                const touch = e.touches[0];
+                e.preventDefault();
+                dragged = this;
+                dragged.classList.add('dragging');
+                startX = touch.clientX;
+                startY = touch.clientY;
+                startLeft = parseFloat(dragged.style.left) || 0;
+                startTop = parseFloat(dragged.style.top) || 0;
+            }, {passive: false});
+        });
+
+        function onMove(clientX, clientY) {
+            if (!dragged) return;
+            const rect = container.getBoundingClientRect();
+            const dx = clientX - startX;
+            const dy = clientY - startY;
+            const newLeft = startLeft + toPercent(dx, rect.width);
+            const newTop = startTop + toPercent(dy, rect.height);
+            dragged.style.left = Math.max(0, Math.min(100 - (parseFloat(dragged.style.width) || 20), newLeft)) + '%';
+            dragged.style.top = Math.max(0, Math.min(100, newTop)) + '%';
+        }
+
+        function onUp() {
+            if (dragged) dragged.classList.remove('dragging');
+            dragged = null;
+        }
+
+        document.addEventListener('mousemove', function(e) { onMove(e.clientX, e.clientY); });
+        document.addEventListener('mouseup', onUp);
+        document.addEventListener('touchmove', function(e) {
+            if (dragged) e.preventDefault();
+            onMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, {passive: false});
+        document.addEventListener('touchend', onUp);
+    });
+</script>
+{% endblock %}

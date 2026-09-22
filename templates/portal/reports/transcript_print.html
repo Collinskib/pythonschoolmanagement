@@ -1,0 +1,269 @@
+{% load static %}
+{% load custom_filters %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Transcripts | Mwalimu Ease</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="{% static 'css/fonts.css' %}" rel="stylesheet">
+    <style>
+        :root {
+            --theme-color: #4f46e5;
+            --theme-bg-light: #f5f3ff;
+            --theme-border-light: #e0e7ff;
+        }
+        body { font-family: 'Inter', sans-serif; }
+        h1, h2, h3, .font-black { font-family: 'Inter', sans-serif; }
+
+        @page { size: A4 portrait; margin: 0; }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; padding: 0 !important; margin: 0 !important; }
+            .transcript-page { margin: 0 !important; box-shadow: none !important; border: none !important; width: 210mm !important; height: 297mm !important; break-after: page; page-break-after: always; }
+            .transcript-page:last-child { break-after: auto; page-break-after: auto; }
+        }
+
+        .transcript-page {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 12mm 12mm;
+            margin: 20px auto;
+            background: white;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            position: relative;
+            box-sizing: border-box;
+            overflow: hidden;
+            break-after: page;
+            page-break-after: always;
+        }
+        .transcript-page:last-child { break-after: auto; page-break-after: auto; }
+
+        .theme-header { background-color: var(--theme-color); color: white; }
+        .theme-accent { color: var(--theme-color); }
+        .theme-border { border-color: var(--theme-color); }
+
+        * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; }
+
+        .watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 70px;
+            color: rgba(0,0,0,0.02);
+            pointer-events: none;
+            z-index: 0;
+            white-space: nowrap;
+            font-weight: 900;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 py-6">
+
+    <div class="no-print fixed top-5 right-5 z-50 flex flex-col gap-4 p-4 bg-white/90 backdrop-blur rounded-3xl shadow-2xl border border-white/20">
+        <button onclick="window.print()" class="px-6 py-4 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl hover:bg-indigo-700 transition-all active:scale-95 flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 00-2 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            Print
+        </button>
+        <a href="{% url 'portal:transcripts' %}" class="px-6 py-3 bg-white text-slate-400 font-black text-[10px] uppercase tracking-widest hover:text-slate-600 transition-all text-center">
+            Back to Form
+        </a>
+    </div>
+
+    <div id="transcripts-wrapper">
+        {% for report in reports %}
+        <div class="transcript-page flex flex-col justify-between relative" style="--theme-color: #4f46e5;">
+            <div class="watermark uppercase">{{ school.name }}</div>
+
+            <div class="relative z-10 flex flex-col gap-4 h-full">
+
+                <!-- Header -->
+                <div class="theme-header rounded-2xl p-4 flex items-center justify-between shadow-md">
+                    <div class="flex items-center gap-4">
+                        {% if branding and branding.logo %}
+                        <img src="{{ branding.logo.url }}" class="w-12 h-12 object-contain bg-white rounded-lg p-1" alt="School Logo">
+                        {% endif %}
+                        <div>
+                            <h1 class="text-xl font-black uppercase tracking-tight leading-tight">{% if branding %}{{ branding.report_card_name|default:school.name }}{% else %}{{ school.name }}{% endif %}</h1>
+                            <p class="text-[10px] font-bold text-slate-100 mt-0.5">Official Student Transcript — {{ report.year }}</p>
+                            <p class="text-[8px] text-slate-100/80 mt-0.5">{{ school.address|default:'' }}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[7.5px] font-black uppercase tracking-widest text-slate-100 block">Academic System</span>
+                        <span class="text-sm font-black">{% if report.system == 'CBC' %}CBE{% elif report.system == '844' %}8-4-4{% else %}{{ report.system }}{% endif %}</span>
+                    </div>
+                </div>
+
+                <!-- Student Details -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-100">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div>
+                            <span class="text-[8px] font-black uppercase tracking-widest text-slate-400">Student Name</span>
+                            <p class="text-[11px] font-black text-slate-900 uppercase">{{ report.student.first_name }} {{ report.student.last_name }}</p>
+                        </div>
+                        <div>
+                            <span class="text-[8px] font-black uppercase tracking-widest text-slate-400">Admission No.</span>
+                            <p class="text-[11px] font-black text-slate-900">{{ report.student.admission_number }}</p>
+                        </div>
+                        <div>
+                            <span class="text-[8px] font-black uppercase tracking-widest text-slate-400">Grade / Stream</span>
+                            <p class="text-[11px] font-black text-slate-900">{{ report.student.grade.name|default:'—' }} / {{ report.student.stream.name|default:'—' }}</p>
+                        </div>
+                        <div>
+                            <span class="text-[8px] font-black uppercase tracking-widest text-slate-400">Gender</span>
+                            <p class="text-[11px] font-black text-slate-900">{{ report.student.get_gender_display|default:'---' }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subjects Table -->
+                <div class="overflow-hidden border border-slate-200 rounded-xl flex-grow">
+                    <table class="min-w-full border-collapse table-fixed">
+                        <colgroup>
+                            <col style="width: {{ subject_width }}%" />
+                            {% for term in terms %}
+                                {% for a in term_assessments|get_item:term %}
+                                <col style="width: {{ assessment_width }}%" />
+                                {% endfor %}
+                            {% endfor %}
+                        </colgroup>
+                        <thead>
+                            <tr class="theme-header text-white">
+                                <th rowspan="2" class="px-1 py-1.5 text-left text-[7px] font-black uppercase tracking-widest">Learning Area</th>
+                                {% for term in terms %}
+                                    {% with term_assessments_list=term_assessments|get_item:term %}
+                                    {% if term_assessments_list %}
+                                    <th colspan="{{ term_assessments_list|length }}" class="px-1 py-1 text-center text-[7px] font-black uppercase tracking-widest">{{ term_labels|get_item:term }}</th>
+                                    {% endif %}
+                                    {% endwith %}
+                                {% endfor %}
+                            </tr>
+                            <tr class="theme-header text-white">
+                                {% for term in terms %}
+                                    {% for a in term_assessments|get_item:term %}
+                                    <th class="px-1 py-1 text-center text-[6px] font-black tracking-widest leading-tight normal-case break-words">{{ a.name }}</th>
+                                    {% endfor %}
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700">
+                            {% for row in report.subject_rows %}
+                            <tr class="{% if forloop.counter|divisibleby:2 %}bg-slate-50/40{% endif %}">
+                                <td class="px-2 py-1 font-bold text-[9px] uppercase text-slate-900 truncate">{{ row.subject.name }}</td>
+                                {% for term in terms %}
+                                    {% for a in term_assessments|get_item:term %}
+                                    {% with score_data=row.assessment_scores|get_item:a.id %}
+                                    <td class="px-1 py-1 text-center">
+                                        {% if score_data|get_item:'score' is not None %}
+                                        <span class="block font-black text-[10px] text-slate-900">{{ score_data|get_item:'score' }}</span>
+                                        <span class="text-[7px] font-bold theme-accent">{{ score_data|get_item:'grade' }}</span>
+                                        {% else %}
+                                        <span class="text-slate-300 text-[10px] font-black">—</span>
+                                        {% endif %}
+                                    </td>
+                                    {% endwith %}
+                                    {% endfor %}
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Performance Summary -->
+                <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-4">
+                    <h3 class="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-3">Total Performance Summary</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        {% for term in terms %}
+                        <div class="bg-white rounded-xl p-3 border border-indigo-100 text-center">
+                            <span class="text-[8px] font-black uppercase tracking-widest text-slate-400 block">{{ term_labels|get_item:term }} Mean</span>
+                            <p class="text-xl font-black text-slate-900">
+                                {% if report.term_summaries|get_item:term|get_item:'mean' is not None %}{{ report.term_summaries|get_item:term|get_item:'mean' }}{% else %}—{% endif %}
+                            </p>
+                            <p class="text-[10px] font-black theme-accent">
+                                {{ report.term_summaries|get_item:term|get_item:'grade' }}
+                            </p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% if report.overall_mean is not None %}
+                    <div class="mt-4 text-center">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-slate-500">Yearly Average:</span>
+                        <span class="text-2xl font-black text-slate-900 mx-2">{{ report.overall_mean }}</span>
+                        <span class="text-lg font-black theme-accent">{{ report.overall_grade }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Grading Scale -->
+                <div class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-[8.5px] font-black tracking-wider uppercase flex items-center justify-between shadow-sm">
+                    <span class="text-black font-black">Grading Scale:</span>
+                    <div class="flex flex-wrap justify-end gap-x-2.5 gap-y-0.5 max-w-[85%]">
+                        {% with grade_name=report.student.grade.name|lower %}
+                        {% if grade_name == "form 3" or grade_name == "form 4" %}
+                            <span><b class="text-emerald-700">A:</b> 80-100</span>
+                            <span><b class="text-teal-700">B:</b> 60-79</span>
+                            <span><b class="text-amber-700">C:</b> 40-59</span>
+                            <span><b class="text-orange-700">D:</b> 20-39</span>
+                            <span><b class="text-rose-600">E:</b> 0-19</span>
+                        {% else %}
+                            <span><b class="text-emerald-700">EE1:</b> 90-100</span>
+                            <span><b class="text-emerald-600">EE2:</b> 75-89</span>
+                            <span><b class="text-indigo-700">ME1:</b> 58-74</span>
+                            <span><b class="text-indigo-600">ME2:</b> 41-57</span>
+                            <span><b class="text-amber-600">AE1:</b> 31-40</span>
+                            <span><b class="text-amber-500">AE2:</b> 21-30</span>
+                            <span><b class="text-rose-500">BE1:</b> 11-20</span>
+                            <span><b class="text-rose-600">BE2:</b> 0-10</span>
+                        {% endif %}
+                        {% endwith %}
+                    </div>
+                </div>
+
+                <!-- Signatures -->
+                <div class="grid grid-cols-2 gap-8 pt-6 mt-4 border-t border-slate-200">
+                    <!-- Class Teacher -->
+                    <div class="text-center">
+                        <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2">Class Teacher</p>
+                        {% if report.class_teacher %}
+                            {% if report.class_teacher.signature %}
+                            <img src="{{ report.class_teacher.signature.url }}" class="h-10 mx-auto mb-2 object-contain" alt="Class Teacher Signature">
+                            {% endif %}
+                            <p class="text-[11px] font-black text-slate-900">
+                                {{ report.class_teacher.first_name }} {{ report.class_teacher.last_name }}
+                            </p>
+                            <p class="text-[8px] text-slate-500 font-bold uppercase tracking-widest">{{ report.student.stream.name }}</p>
+                        {% else %}
+                            <p class="text-[11px] font-bold text-rose-500">Class Teacher not assigned</p>
+                        {% endif %}
+                    </div>
+
+                    <!-- Head of Institution -->
+                    <div class="text-center">
+                        <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2">
+                            {% if branding and branding.head_designation %}{{ branding.get_head_designation_display }}{% else %}Head of Institution{% endif %}
+                        </p>
+                        {% if branding and branding.head_signature %}
+                        <img src="{{ branding.head_signature.url }}" class="h-10 mx-auto mb-2 object-contain" alt="Head Signature">
+                        {% endif %}
+                        {% if branding and branding.head_name %}
+                        <p class="text-[11px] font-black text-slate-900">{{ branding.head_name }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <script>
+        function setTheme(color) {
+            document.querySelectorAll('.transcript-page').forEach(p => p.style.setProperty('--theme-color', color));
+        }
+    </script>
+</body>
+</html>

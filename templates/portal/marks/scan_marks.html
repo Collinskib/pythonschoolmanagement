@@ -1,0 +1,192 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
+    }
+    .app-input {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        color: #0f172a !important;
+        border-radius: 0.75rem !important;
+        padding: 0.75rem 1rem;
+        width: 100%;
+        outline: none;
+    }
+    .app-input:focus {
+        border-color: #6366f1 !important;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1) !important;
+    }
+    #smProgressOverlay {
+        display: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 pt-12 pb-24">
+    <div class="mb-8">
+        <a href="{% url 'portal:bulk_upload_marks' %}" class="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-indigo-600 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            Back to Bulk Upload
+        </a>
+    </div>
+
+    <!-- Hidden form so bulk_upload_marks.js can expose the shared matcher -->
+    <form id="bulkUploadForm" data-lookup-url="{% url 'portal:bulk_upload_marks_lookup' %}" class="hidden" method="POST" action="{% url 'portal:bulk_upload_marks' %}"></form>
+
+    <div class="app-card overflow-hidden">
+        <div class="p-8 md:p-12 border-b border-slate-100 bg-slate-50">
+            <div class="w-16 h-16 bg-emerald-100 rounded-[2rem] flex items-center justify-center text-3xl mb-6 shadow-sm border border-emerald-50">📸</div>
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">Scan Marks</h1>
+            <p class="text-slate-500 font-medium mt-2">Take up to 4 photos of a marksheet. OCR extracts the names and scores, then fuzzy-matches them to students.</p>
+        </div>
+
+        <div class="p-8 md:p-12 space-y-8">
+            <form id="smScanForm" method="POST" enctype="multipart/form-data" class="space-y-8">
+                {% csrf_token %}
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-2">
+                        <label for="smGradeSelect" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Grade</label>
+                        <select id="smGradeSelect" class="app-input">
+                            <option value="">-- Select Grade --</option>
+                            {% for grade in grades %}
+                            <option value="{{ grade.id }}">{{ grade.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label for="streamSelect" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Stream</label>
+                        <select id="streamSelect" class="app-input" required disabled>
+                            <option value="">-- Select Stream --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-2">
+                        <label for="assessmentSelect" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Assessment</label>
+                        <select id="assessmentSelect" name="assessment_id" class="app-input" required>
+                            <option value="">-- Select Assessment --</option>
+                            {% for assessment in assessments %}
+                            <option value="{{ assessment.id }}">{{ assessment.name }} ({{ assessment.academic_year }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label for="smSubjectSelect" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Subject</label>
+                        <select id="smSubjectSelect" name="single_subject_id" class="app-input" required disabled>
+                            <option value="">-- Select Subject --</option>
+                            {% for subject in subjects %}
+                            <option value="{{ subject.id }}">{{ subject.name }} ({{ subject.get_system_display }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="space-y-2" id="smOutOfGroup">
+                    <label for="smOutOf" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Out Of</label>
+                    <input type="number" id="smOutOf" name="out_of" value="100" min="1" class="app-input w-32 px-4 py-3 font-bold" required>
+                </div>
+
+                <div id="smPaperConfig" class="hidden space-y-2">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Papers</label>
+                    <div id="smPaperSummary" class="app-input w-full px-4 py-3 text-slate-700 font-medium"></div>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-2">Marksheet Images</label>
+                    <input type="file" id="smPhotoInput" accept="image/png,image/jpeg,image/heic,.heic" multiple class="hidden">
+
+                    <div id="smThumbnails" class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+                        <div class="image-slot aspect-square rounded-2xl bg-slate-100 border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-slate-400 text-xs">
+                            <span class="text-2xl mb-1">📋</span>
+                            <span>Empty slot</span>
+                        </div>
+                    </div>
+
+                    <div id="smCameraPreview" class="hidden mb-4 rounded-2xl overflow-hidden bg-black relative h-64">
+                        <video id="smCameraVideo" class="w-full h-full object-cover" autoplay playsinline></video>
+                        <button type="button" id="smCaptureBtn" class="absolute bottom-4 left-1/2 -translate-x-1/2 px-6 py-3 bg-emerald-500 text-white rounded-full text-[10px] font-black uppercase tracking-widest shadow-lg flex items-center gap-2">
+                            <span>⚡</span> Capture
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap justify-center gap-3">
+                        <button type="button" id="smUploadBtn" class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-600 hover:bg-slate-50 transition-all flex items-center gap-2">
+                            <span>📁</span> Upload Images
+                        </button>
+                        <button type="button" id="smCameraBtn" class="px-4 py-2 bg-indigo-50 border border-indigo-100 rounded-xl text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-indigo-100 transition-all flex items-center gap-2">
+                            <span>📹</span> Use Camera
+                        </button>
+                        <button type="button" id="smStopCameraBtn" class="hidden px-4 py-2 bg-rose-50 border border-rose-100 rounded-xl text-[10px] font-black uppercase tracking-widest text-rose-600 hover:bg-rose-100 transition-all flex items-center gap-2">
+                            <span>✕</span> Close Camera
+                        </button>
+                    </div>
+                    <p class="text-center text-xs text-slate-500 mt-3">Add up to 4 images. PNG, JPEG and HEIC are accepted and converted to JPG on the server before OCR.</p>
+                </div>
+
+                <div class="pt-4 space-y-3">
+                    <button type="button" id="smScanBtn" class="w-full py-5 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
+                        Scan & Match Marks
+                    </button>
+                </div>
+            </form>
+
+            <details class="text-xs text-slate-600">
+                <summary class="cursor-pointer font-bold text-slate-700 hover:text-indigo-600">View extracted raw text</summary>
+                <pre id="smRawPreview" class="mt-2 p-3 bg-slate-50 rounded-xl border border-slate-200 overflow-x-auto text-slate-600 whitespace-pre-wrap">Raw text will appear here after scanning.</pre>
+            </details>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden form used to POST matched records to the normal bulk-upload confirmation flow -->
+<form id="smRecordsForm" method="POST" action="{% url 'portal:bulk_upload_marks' %}" class="hidden">
+    {% csrf_token %}
+    <textarea name="records" id="smRecordsPayload" class="hidden"></textarea>
+</form>
+
+<div id="smProgressOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/80 backdrop-blur-sm">
+    <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 text-center shadow-2xl">
+        <h3 class="text-lg font-black text-slate-900 mb-4" id="smProgressTitle">Preparing...</h3>
+        <div class="w-full bg-slate-200 rounded-full h-4 mb-2 overflow-hidden">
+            <div id="smProgressBar" class="bg-indigo-600 h-4 rounded-full transition-all duration-200" style="width:0%"></div>
+        </div>
+        <p class="text-sm text-slate-600" id="smProgressText"></p>
+    </div>
+</div>
+
+<script>
+    window.gradeStreams = {
+        {% for grade in grades %}"{{ grade.id }}": [
+            {% for stream in grade.streams.all %}{id: "{{ stream.id }}", name: "{{ stream.name }}"},{% endfor %}
+        ],{% endfor %}
+    };
+    window.gradeSubjects = {
+        {% for grade_id, sub_ids in grade_subjects.items %}"{{ grade_id }}": [{% for sid in sub_ids %}"{{ sid }}"{% if not forloop.last %},{% endif %}{% endfor %}]{% if not forloop.last %},{% endif %}{% endfor %}
+    };
+    window.SCAN_MARKS_CONFIG = {
+        ocrUrl: "{% url 'portal:scan_marks' %}",
+        bulkUrl: "{% url 'portal:bulk_upload_marks' %}",
+        getSubjectMaxScoreUrl: "{% url 'portal:get_subject_max_score_ajax' %}",
+        papersConfig: [],
+        isMultiPaper: false,
+        maxScore: null
+    };
+</script>
+<script src="{% static 'js/bulk_upload_marks.min.js' %}?v=4"></script>
+<script src="{% static 'js/scan_marks.min.js' %}?v=3"></script>
+{% endblock %}

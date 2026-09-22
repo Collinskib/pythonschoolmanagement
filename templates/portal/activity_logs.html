@@ -1,0 +1,109 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Activity Logs | {{ school.name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-6">
+        <h1 class="text-2xl font-black text-slate-900 tracking-tight">Activity Logs</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Every change made by members of your school — who did it, what, and when.</p>
+    </div>
+
+    <!-- Filters -->
+    <form method="get" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 mb-6 flex flex-wrap items-end gap-3">
+        <div class="flex-1 min-w-[180px]">
+            <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Member</label>
+            <select name="member" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-indigo-500">
+                <option value="">All members</option>
+                {% for m in members %}
+                <option value="{{ m.id }}" {% if member_id == m.id|stringformat:'s' %}selected{% endif %}>{{ m.get_full_name|default:m.username }} ({{ m.role }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Action type</label>
+            <select name="category" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-indigo-500">
+                <option value="">All</option>
+                <option value="CREATE" {% if category == 'CREATE' %}selected{% endif %}>Creates</option>
+                <option value="UPDATE" {% if category == 'UPDATE' %}selected{% endif %}>Updates</option>
+                <option value="DELETE" {% if category == 'DELETE' %}selected{% endif %}>Deletes</option>
+                <option value="OTHER" {% if category == 'OTHER' %}selected{% endif %}>Other</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">From</label>
+            <input type="date" name="from" value="{{ date_from }}" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-indigo-500">
+        </div>
+        <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">To</label>
+            <input type="date" name="to" value="{{ date_to }}" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-indigo-500">
+        </div>
+        <div class="flex-1 min-w-[160px]">
+            <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Search</label>
+            <input type="text" name="q" value="{{ q }}" placeholder="e.g. marks, delete, student…" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-indigo-500">
+        </div>
+        <button type="submit" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-widest transition-all">Filter</button>
+        <a href="{% url 'portal:activity_logs' %}" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-black uppercase tracking-widest transition-all">Reset</a>
+    </form>
+
+    <!-- Log table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-black tracking-widest">
+                    <tr>
+                        <th class="px-4 py-3">Time</th>
+                        <th class="px-4 py-3">Member</th>
+                        <th class="px-4 py-3">Type</th>
+                        <th class="px-4 py-3">Action</th>
+                        <th class="px-4 py-3">Details</th>
+                        <th class="px-4 py-3">IP</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for log in logs %}
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-4 py-3 text-slate-500 whitespace-nowrap font-semibold text-xs">{{ log.created_at|date:"M d, Y H:i" }}</td>
+                        <td class="px-4 py-3 font-bold text-slate-800 whitespace-nowrap text-xs">
+                            {{ log.actor_name|default:"Unknown user" }}
+                        </td>
+                        <td class="px-4 py-3">
+                            {% if log.category == 'DELETE' %}
+                            <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-rose-100 text-rose-700">Delete</span>
+                            {% elif log.category == 'CREATE' %}
+                            <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-700">Create</span>
+                            {% elif log.category == 'UPDATE' %}
+                            <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-indigo-100 text-indigo-700">Update</span>
+                            {% else %}
+                            <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-slate-100 text-slate-600">Other</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 font-semibold text-slate-700 text-xs">{{ log.action }}</td>
+                        <td class="px-4 py-3 text-slate-400 text-xs max-w-xs truncate" title="{{ log.details }}">{{ log.details|default:"—" }}</td>
+                        <td class="px-4 py-3 text-slate-400 text-xs font-mono">{{ log.ip_address|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6" class="px-4 py-16 text-center text-slate-400 font-semibold text-sm">No activity recorded yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-slate-500">
+            <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} — {{ page_obj.paginator.count }} entries</span>
+            <div class="flex gap-2">
+                {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}&member={{ member_id }}&category={{ category }}&q={{ q }}&from={{ date_from }}&to={{ date_to }}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">← Prev</a>
+                {% endif %}
+                {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}&member={{ member_id }}&category={{ category }}&q={{ q }}&from={{ date_from }}&to={{ date_to }}" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Next →</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

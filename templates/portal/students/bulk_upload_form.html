@@ -1,66 +1,18 @@
 {% extends "portal/base.html" %}
+{% load static %}
 
 {% block extra_css %}
 <style>
-    /* ===== ANIMATED BLUE MESH GRADIENT BACKGROUND ===== */
-    @keyframes gradientShift {
-        0% { background-position: 0% 50%; }
-        50% { background-position: 100% 50%; }
-        100% { background-position: 0% 50%; }
-    }
-    .animated-bg {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: -2;
-        background: linear-gradient(125deg,
-            #0b3b5e,
-            #1b4f72,
-            #2c6e9e,
-            #1b4f72,
-            #0b3b5e);
-        background-size: 400% 400%;
-        animation: gradientShift 15s ease infinite;
-    }
-    .grid-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        z-index: -1;
-        background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
-                          linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
-        background-size: 40px 40px;
-        pointer-events: none;
-    }
-    .orb {
-        position: fixed;
-        border-radius: 50%;
-        filter: blur(80px);
-        opacity: 0.2;
-        pointer-events: none;
-        animation: floatOrb 20s ease-in-out infinite;
-    }
-    .orb-1 { width: 400px; height: 400px; background: #38bdf8; top: -100px; left: -100px; }
-    .orb-2 { width: 500px; height: 500px; background: #0284c7; bottom: -150px; right: -100px; animation-delay: -5s; }
-    @keyframes floatOrb {
-        0%, 100% { transform: translate(0, 0) scale(1); }
-        50% { transform: translate(30px, -30px) scale(1.1); }
-    }
-
     /* ===== LIGHT CARDS ===== */
     .light-card {
-        background: rgba(255, 255, 255, 0.96);
+        background: rgba(255, 255, 255, 0.98);
         border-radius: 1.5rem;
         border: 1px solid rgba(0, 0, 0, 0.05);
-        box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.15);
+        box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.1);
         transition: all 0.2s ease;
     }
     .light-card:hover {
-        box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.15);
         transform: translateY(-2px);
     }
     .light-card, .light-card * {
@@ -116,11 +68,6 @@
 {% endblock %}
 
 {% block content %}
-<div class="animated-bg"></div>
-<div class="grid-overlay"></div>
-<div class="orb orb-1"></div>
-<div class="orb orb-2"></div>
-
 <div class="relative z-10 min-h-screen w-full flex items-center justify-center p-4 md:p-6">
     <div class="w-full max-w-2xl light-card shadow-xl p-8 md:p-10 animate-fade-up">
         <div class="mb-10 text-center">
@@ -128,33 +75,137 @@
                 <span class="text-3xl">📊</span>
             </div>
             <h1 class="text-3xl font-black text-slate-800 tracking-tight">Bulk Student Upload</h1>
-            <p class="text-slate-500 text-sm mt-2">Upload an Excel file to register multiple students at once.</p>
+            <p class="text-slate-500 text-sm mt-2">Upload a file or paste CSV/JSON to register multiple students at once. Supports XLSX, XLS, CSV, and JSON.</p>
         </div>
 
         <div class="space-y-8">
             <!-- Template Download Section -->
-            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 flex items-center justify-between">
-                <div>
-                    <h3 class="text-slate-800 font-bold">Download Template</h3>
-                    <p class="text-xs text-indigo-600">Use our official format for a seamless upload.</p>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6">
+                <h3 class="text-slate-800 font-bold mb-4">Download Excel Templates</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white border border-slate-100 p-4 rounded-xl flex flex-col justify-between">
+                        <div>
+                            <h4 class="text-xs font-black uppercase tracking-wider text-indigo-600">Standard Template</h4>
+                            <p class="text-[10px] text-slate-500 mt-1">For general grades (does not include Pathway).</p>
+                        </div>
+                        <a href="{% url 'portal:download_template' %}" class="mt-3 text-center px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all">
+                            .xlsx (Standard)
+                        </a>
+                    </div>
+                    <div class="bg-white border border-slate-100 p-4 rounded-xl flex flex-col justify-between">
+                        <div>
+                            <h4 class="text-xs font-black uppercase tracking-wider text-purple-600">Senior School Template</h4>
+                            <p class="text-[10px] text-slate-500 mt-1">For Grades 10, 11, 12 (includes Pathway column).</p>
+                        </div>
+                        <a href="{% url 'portal:download_template' %}?type=senior" class="mt-3 text-center px-4 py-2.5 bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all">
+                            .xlsx (Senior)
+                        </a>
+                    </div>
                 </div>
-                <a href="{% url 'portal:download_template' %}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all">
-                    Download .xlsx
+            </div>
+
+            <!-- Scan Register Shortcut -->
+            <div class="bg-emerald-50 border border-emerald-100 rounded-2xl p-6">
+                <h3 class="text-slate-800 font-bold mb-2 flex items-center gap-2">
+                    <span>📸</span> Have a paper class register?
+                </h3>
+                <p class="text-[10px] text-slate-600 mb-4">Skip the spreadsheet and scan the register with your camera. OCR will extract the names for you.</p>
+                <a href="{% url 'portal:scan_student_register' %}" class="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest rounded-xl transition-all shadow-md">
+                    Scan Class Register
                 </a>
             </div>
 
+
             <!-- Upload Form -->
-            <form method="POST" enctype="multipart/form-data" class="space-y-6">
+            <form id="bulk-upload-form" method="POST" enctype="multipart/form-data" class="space-y-6"
+                  data-lookup-url="{% url 'portal:bulk_upload_students_lookup' %}">
                 {% csrf_token %}
+                <textarea id="student-records-field" name="records" style="display:none" aria-hidden="true"></textarea>
+
                 <div class="space-y-2">
-                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Select Excel File</label>
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Target Stream</label>
+                    <div class="relative">
+                        <select id="student-stream-select" name="stream_id"
+                            class="w-full px-5 py-4 app-input rounded-2xl appearance-none focus:outline-none transition-all cursor-pointer">
+                            <option value="">-- Select Grade & Stream --</option>
+                            {% for grade in grades %}
+                                <optgroup label="{{ grade.name }}" class="font-black uppercase text-[10px] tracking-widest">
+                                    {% for stream in grade.streams.all %}
+                                        <option value="{{ stream.id }}">
+                                            {{ grade.name }} {{ stream.name }}
+                                        </option>
+                                    {% endfor %}
+                                </optgroup>
+                            {% endfor %}
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-500">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-1 ml-1 font-medium">All students in the file will be assigned to this stream.</p>
+                </div>
+
+                <!-- Allow selecting a Grade (only for grades without streams) -->
+                {% comment %} Render grades that have no streams so admins can bulk-upload students into grade-level classes without streams. {% endcomment %}
+                {% with grades_without_streams=grades|dictsort:"id" %}
+                <div class="space-y-2 mt-3">
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Or select Grade (no streams)</label>
+                    <div class="relative">
+                        <select id="student-grade-select" name="grade_id" class="w-full px-5 py-4 app-input rounded-2xl appearance-none focus:outline-none transition-all cursor-pointer">
+                            <option value="">-- Select Grade (only if grade has no streams) --</option>
+                            {% for grade in grades %}
+                                {% if not grade.streams.all %}
+                                    <option value="{{ grade.id }}">{{ grade.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-500">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-1 ml-1 font-medium">Use this only when the selected grade has no streams.</p>
+                </div>
+                {% endwith %}
+
+                <div class="space-y-2" x-data="{ fileName: '', fileSelected: false, pasteVisible: false }">
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Student Data</label>
+                    <div class="flex flex-col sm:flex-row items-start gap-3">
+                        <button type="button" @click="pasteVisible = !pasteVisible" class="px-4 py-3 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-[10px] hover:bg-indigo-700 transition-all">
+                            Paste CSV / JSON
+                        </button>
+                        <span class="text-[10px] text-slate-500 italic">Use pasted data instead of a file upload.</span>
+                    </div>
+
                     <div class="relative group">
-                        <input type="file" name="file" required accept=".xlsx"
+                        <input id="student-file-input" type="file" name="file" accept=".xlsx,.xls,.csv,.json"
+                            @change="fileSelected = true; fileName = $event.target.files[0].name"
                             class="w-full px-5 py-8 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl text-slate-800 file:hidden cursor-pointer hover:border-indigo-500 transition-all text-center">
-                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none group-hover:text-indigo-600 text-slate-400">
+                        
+                        <!-- Placeholder State -->
+                        <div x-show="!fileSelected" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none group-hover:text-indigo-600 text-slate-400">
                             <svg class="w-8 h-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
                             <span class="text-xs font-bold uppercase tracking-widest">Click to browse or drag & drop</span>
                         </div>
+
+                        <!-- Selected State -->
+                        <div x-show="fileSelected" x-cloak class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none bg-indigo-50/90 rounded-2xl border-2 border-indigo-500">
+                            <div class="flex items-center gap-3">
+                                <span class="text-2xl">📄</span>
+                                <div class="text-left">
+                                    <p class="text-[10px] font-black text-indigo-600 uppercase tracking-widest mb-1">File Selected</p>
+                                    <p class="text-sm font-bold text-slate-800 truncate max-w-[250px]" x-text="fileName"></p>
+                                </div>
+                            </div>
+                            <div class="mt-3 px-4 py-1.5 bg-indigo-600 text-white text-[9px] font-black uppercase tracking-widest rounded-full shadow-lg shadow-indigo-200 pointer-events-auto cursor-pointer hover:bg-indigo-700">
+                                Change File
+                            </div>
+                        </div>
+                    </div>
+
+                    <div x-show="pasteVisible" x-cloak class="space-y-2 mt-4">
+                        <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Paste CSV or JSON</label>
+                        <textarea id="student-paste-input" name="paste_data" rows="8" class="w-full app-input resize-none" placeholder="Paste raw CSV rows or a JSON list of student records here..."></textarea>
+                        <p class="text-[10px] text-slate-400 italic">If you paste content here, file upload is optional and pasted text will be used first.</p>
                     </div>
                 </div>
 
@@ -172,4 +223,7 @@
         </div>
     </div>
 </div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="{% static 'js/bulk_upload_students.js' %}?v=1"></script>
 {% endblock %}

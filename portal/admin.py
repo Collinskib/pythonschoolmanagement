@@ -1,13 +1,121 @@
+import re
+from urllib.parse import quote
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.urls import path, reverse
+from django.shortcuts import render, get_object_or_404, redirect
+from django.http import HttpResponse
+from django.utils import timezone
+from django.db.models import Count, Q
+import openpyxl
+from io import BytesIO
+from reportlab.lib.pagesizes import landscape, A4
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
+from reportlab.lib import colors
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.units import inch
 from .models import (
     User, School, GradeDefinition, StreamDefinition, 
-    TeacherProfile, Student, GradeCategory
+    TeacherProfile, Student, GradeCategory, Assessment,
+    Mark, Subject, SchoolBranding, SubjectAssignment,
+    Attendance, Book, BookCategory, Borrowing,
+    FeeCategory, FeeStructure, StudentFee, Transaction,
+    BlogCategory, BlogPost, AcademicTerm, UpgradeRequest,
+    Pathway, Track, SchoolEnabledPathway,
+    Room, Period, TimetableBatch, TimetableEntry, TeacherAvailability,
+    TimetableWeights, ElectiveGroup, ElectiveGroupSubject,
+    ParentAccessCode, ParentStudentLink, Referral, ActivityLog
 )
+
+@admin.register(ActivityLog)
+class ActivityLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'school', 'actor_name', 'category', 'action')
+    list_filter = ('school', 'category', 'created_at')
+    search_fields = ('actor_name', 'action', 'details', 'path')
+    readonly_fields = ('school', 'user', 'actor_name', 'action', 'category', 'method', 'path', 'details', 'ip_address', 'created_at')
+    ordering = ('-created_at',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AcademicTerm)
+class AcademicTermAdmin(admin.ModelAdmin):
+    list_display = ('name', 'year', 'is_active', 'school')
+    list_filter = ('school', 'year', 'is_active')
+
+@admin.register(UpgradeRequest)
+class UpgradeRequestAdmin(admin.ModelAdmin):
+    list_display = ('full_name', 'personal_email', 'school', 'created_at')
+    list_filter = ('school', 'created_at')
+    search_fields = ('full_name', 'personal_email', 'school__name', 'school__code')
+
+@admin.register(BlogCategory)
+class BlogCategoryAdmin(admin.ModelAdmin):
+    list_display = ('name', 'slug')
+    prepopulated_fields = {'slug': ('name',)}
+
+@admin.register(BlogPost)
+class BlogPostAdmin(admin.ModelAdmin):
+    list_display = ('title', 'category', 'status', 'is_breaking', 'created_at')
+    list_editable = ['status', 'is_breaking']
+    list_filter = ('status', 'is_breaking', 'category', 'created_at')
+    fields = ('title', 'slug', 'category', 'content', 'summary', 'featured_image', 'status', 'is_breaking')
+    search_fields = ('title', 'content', 'summary')
+    prepopulated_fields = {'slug': ('title',)}
+    # date_hierarchy = 'created_at'  # Disabled to avoid MySQL timezone table errors
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('category')
+
+    class Media:
+        css = {
+            'all': (
+                'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css',
+                'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css',
+            )
+        }
+        js = (
+            'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/xml/xml.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/javascript/javascript.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/css/css.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/htmlmixed/htmlmixed.min.js',
+            'js/admin_blog_editor.js',
+        )
 
 @admin.register(GradeCategory)
 class GradeCategoryAdmin(admin.ModelAdmin):
     list_display = ('name', 'code')
+
+
+# Pathway and Track Admin
+class TrackInline(admin.TabularInline):
+    model = Track
+    extra = 1
+    fields = ('name', 'code', 'description')
+
+
+@admin.register(Pathway)
+class PathwayAdmin(admin.ModelAdmin):
+    list_display = ('name', 'code')
+    inlines = [TrackInline]
+
+
+@admin.register(Track)
+class TrackAdmin(admin.ModelAdmin):
+    list_display = ('pathway', 'name', 'code')
+    list_filter = ('pathway',)
+
+
+@admin.register(SchoolEnabledPathway)
+class SchoolEnabledPathwayAdmin(admin.ModelAdmin):
+    list_display = ('school', 'pathway', 'enabled')
+    list_filter = ('school', 'pathway', 'enabled')
+    list_editable = ('enabled',)
 
 
 # 1. User Admin
@@ -18,41 +126,582 @@ class CustomUserAdmin(UserAdmin):
         ('School Context', {'fields': ('school', 'role')}),
     )
 
-# 2. School Admin (FIXED E108: Removed 'motto' if it doesn't exist in model)
+# 2. School Admin
 @admin.register(School)
 class SchoolAdmin(admin.ModelAdmin):
-    list_display = ('name', 'code') # Removed 'motto' to stop the error
+    list_display = ('name', 'code', 'is_paid', 'approval_status')
+    list_filter = ('approval_status', 'is_paid')
     search_fields = ('name', 'code')
+    change_list_template = 'admin/portal/school/change_list.html'
+    actions = ('approve_schools', 'reject_schools')
 
-# 3. Grade Admin (FIXED E040: Added search_fields for autocomplete)
+    @admin.action(description='Approve selected schools')
+    def approve_schools(self, request, queryset):
+        updated = queryset.update(approval_status=School.ApprovalStatus.APPROVED)
+        self.message_user(request, f"{updated} school(s) approved.")
+
+    @admin.action(description='Reject selected schools')
+    def reject_schools(self, request, queryset):
+        updated = queryset.update(approval_status=School.ApprovalStatus.REJECTED)
+        self.message_user(request, f"{updated} school(s) rejected.")
+
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path('master-schools/', self.admin_site.admin_view(self.master_schools_view), name='master_schools'),
+            path('pending-schools/', self.admin_site.admin_view(self.pending_schools_view), name='pending_schools'),
+            path('activity-logs/', self.admin_site.admin_view(self.school_activity_logs_view), name='school_activity_logs'),
+            path('<int:school_id>/approve/', self.admin_site.admin_view(self.approve_school_view), name='school_approve'),
+            path('<int:school_id>/reject/', self.admin_site.admin_view(self.reject_school_view), name='school_reject'),
+            path('<int:school_id>/download-pdf/', self.admin_site.admin_view(self.download_school_pdf), name='school_pdf'),
+            path('download-pdf/', self.admin_site.admin_view(self.download_all_schools_pdf), name='all_schools_pdf'),
+            path('download-excel/', self.admin_site.admin_view(self.download_all_schools_excel), name='all_schools_excel'),
+        ]
+        return custom_urls + urls
+
+    def _approval_redirect(self, request):
+        return redirect(request.META.get('HTTP_REFERER') or 'admin:master_schools')
+
+    def approve_school_view(self, request, school_id):
+        school = get_object_or_404(School, id=school_id)
+        if request.method == 'POST':
+            school.approval_status = School.ApprovalStatus.APPROVED
+            school.save(update_fields=['approval_status'])
+        return self._approval_redirect(request)
+
+    def reject_school_view(self, request, school_id):
+        school = get_object_or_404(School, id=school_id)
+        if request.method == 'POST':
+            school.approval_status = School.ApprovalStatus.REJECTED
+            school.save(update_fields=['approval_status'])
+        return self._approval_redirect(request)
+
+    def _whatsapp_number(self, phone):
+        digits = re.sub(r'[^\d]', '', phone or '')
+        if not digits:
+            return ''
+        if digits.startswith('254'):
+            return digits
+        if digits.startswith('0'):
+            rest = digits.lstrip('0')
+            if not rest:
+                return ''
+            if rest.startswith('254'):
+                return rest
+            return '254' + rest
+        return digits
+
+    def _master_data(self, school):
+        admin_user = User.objects.filter(school=school, role=User.Role.ADMIN).first()
+        phone_clean = re.sub(r'[^\d+]', '', school.phone or '')
+        phone_wa = self._whatsapp_number(school.phone)
+        parent_count = User.objects.filter(school=school, role=User.Role.PARENT).count()
+        student_count = Student.objects.filter(school=school, is_alumni=False).count()
+        teacher_count = TeacherProfile.objects.filter(school=school).count()
+        mark_count = Mark.objects.filter(school=school).count()
+        referral = Referral.objects.filter(referred_school=school).select_related('referrer').first()
+
+        admin_display = admin_user.get_full_name() or admin_user.username if admin_user else 'there'
+        welcome_msg = (
+            f"Hello {admin_display}! 🎉 A very warm welcome to Mwalimu Ease.\n\n"
+            f"Great news — {school.name} has been approved! You can now continue "
+            f"setting up your school at https://mwalimuease.com/login/ using the "
+            f"admin credentials you received during signup.\n\n"
+            f"Forgot your password? Just reply to this message or email "
+            f"support@mwalimuease.com and we'll help you reset it.\n\n"
+            f"If you need any help getting started, we're always here — "
+            f"happy to walk you through it."
+        )
+
+        return {
+            'school': school,
+            'approval_status': school.approval_status,
+            'welcome_wa': f"https://wa.me/{phone_wa}?text={quote(welcome_msg)}" if phone_wa else '',
+            'phone_clean': phone_clean,
+            'phone_wa': phone_wa,
+            'admin_user': admin_user,
+            'admin_name': admin_user.get_full_name() or admin_user.username if admin_user else '-',
+            'admin_email': admin_user.email if admin_user and admin_user.email else '-',
+            'school_phone': school.phone or '-',
+            'registration_date': school.created_at,
+            'student_count': student_count,
+            'teacher_count': teacher_count,
+            'parent_count': parent_count,
+            'mark_count': mark_count,
+            'last_activity': admin_user.last_login if admin_user and admin_user.last_login else None,
+            'paid_status': 'Paid' if school.is_paid else 'Free',
+            'expiry_date': school.pro_expiry_date,
+            'referral_code': referral.referrer.referral_code if referral and referral.referrer and referral.referrer.referral_code else '-',
+            'referrer': referral.referrer.get_full_name() or referral.referrer.username if referral and referral.referrer else '-',
+        }
+
+    def master_schools_view(self, request):
+        schools = School.objects.all().order_by('-created_at')
+        approval_filter = request.GET.get('approval')
+        if approval_filter in ('PENDING', 'APPROVED', 'REJECTED'):
+            schools = schools.filter(approval_status=approval_filter)
+        rows = [self._master_data(school) for school in schools]
+
+        sort = request.GET.get('sort', 'created_at')
+        direction = request.GET.get('dir', 'desc')
+        reverse = direction == 'desc'
+
+        if sort == 'students':
+            rows.sort(key=lambda x: x['student_count'], reverse=reverse)
+        elif sort == 'teachers':
+            rows.sort(key=lambda x: x['teacher_count'], reverse=reverse)
+        elif sort == 'parents':
+            rows.sort(key=lambda x: x['parent_count'], reverse=reverse)
+        elif sort == 'marks':
+            rows.sort(key=lambda x: x['mark_count'], reverse=reverse)
+        elif sort == 'school':
+            rows.sort(key=lambda x: x['school'].name.lower(), reverse=reverse)
+        else:
+            rows.sort(key=lambda x: x['school'].created_at or timezone.now(), reverse=reverse)
+
+        context = {
+            **self.admin_site.each_context(request),
+            'title': 'Master Schools Table',
+            'rows': rows,
+            'opts': self.model._meta,
+            'sort': sort,
+            'dir': direction,
+            'approval_filter': approval_filter,
+            'pending_count': School.objects.filter(approval_status=School.ApprovalStatus.PENDING).count(),
+        }
+        return render(request, 'admin/portal/school/master_schools.html', context)
+
+    def pending_schools_view(self, request):
+        """Focused queue of schools awaiting approval, styled like master schools."""
+        schools = School.objects.filter(approval_status=School.ApprovalStatus.PENDING).order_by('-created_at')
+        rows = [self._master_data(school) for school in schools]
+        context = {
+            **self.admin_site.each_context(request),
+            'title': 'Pending School Approvals',
+            'rows': rows,
+            'opts': self.model._meta,
+        }
+        return render(request, 'admin/portal/school/pending_schools.html', context)
+
+    def school_activity_logs_view(self, request):
+        """Site-wide audit trail: what members of every school are doing."""
+        from django.core.paginator import Paginator
+
+        logs = ActivityLog.objects.select_related('school', 'user').all()
+
+        school_id = request.GET.get('school', '').strip()
+        category = request.GET.get('category', '').strip().upper()
+        q = request.GET.get('q', '').strip()
+
+        if school_id.isdigit():
+            logs = logs.filter(school_id=int(school_id))
+        if category in ('CREATE', 'UPDATE', 'DELETE', 'OTHER'):
+            logs = logs.filter(category=category)
+        if q:
+            logs = logs.filter(
+                Q(action__icontains=q) |
+                Q(actor_name__icontains=q) |
+                Q(details__icontains=q) |
+                Q(school__name__icontains=q)
+            )
+
+        paginator = Paginator(logs, 50)
+        page_obj = paginator.get_page(request.GET.get('page'))
+
+        context = {
+            **self.admin_site.each_context(request),
+            'title': 'School Activity Logs',
+            'page_obj': page_obj,
+            'schools': School.objects.order_by('name'),
+            'school_id': school_id,
+            'category': category,
+            'q': q,
+        }
+        return render(request, 'admin/portal/school/activity_logs.html', context)
+
+    def _pdf_response(self, filename, build_fn):
+        buffer = BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=landscape(A4), rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30)
+        elements = build_fn()
+        doc.build(elements)
+        buffer.seek(0)
+        return HttpResponse(buffer.getvalue(), content_type='application/pdf', headers={'Content-Disposition': f'attachment; filename="{filename}"'})
+
+    def download_school_pdf(self, request, school_id):
+        school = get_object_or_404(School, id=school_id)
+        data = self._master_data(school)
+
+        def build():
+            styles = getSampleStyleSheet()
+            title = ParagraphStyle('title', fontSize=18, textColor=colors.HexColor('#0f172a'), spaceAfter=16, fontName='Helvetica-Bold')
+            label = ParagraphStyle('label', fontSize=10, textColor=colors.HexColor('#475569'), fontName='Helvetica-Bold')
+            value = ParagraphStyle('value', fontSize=10, textColor=colors.HexColor('#0f172a'), fontName='Helvetica')
+            rows = [
+                [Paragraph('Field', label), Paragraph('Value', label)],
+                ['School Name', data['school'].name],
+                ['School Code', data['school'].code],
+                ['Admin Name', data['admin_name']],
+                ['Admin Email', data['admin_email']],
+                ['Registration Date', data['registration_date'].strftime('%b %d, %Y') if data['registration_date'] else '-'],
+                ['Students', str(data['student_count'])],
+                ['Teachers', str(data['teacher_count'])],
+                ['Parents', str(data['parent_count'])],
+                ['Marks Entered', str(data['mark_count'])],
+                ['Recent Activity', data['last_activity'].strftime('%b %d, %Y %H:%M') if data['last_activity'] else 'No recent activity'],
+                ['Paid / Free', data['paid_status']],
+                ['Expiry Date', data['expiry_date'].strftime('%b %d, %Y') if data['expiry_date'] else '-'],
+                ['Referral Code', data['referral_code']],
+                ['Referred By', data['referrer']],
+            ]
+            t = Table(rows, colWidths=[2.5 * inch, 5 * inch])
+            t.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4f46e5')),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+                ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('FONTSIZE', (0, 0), (-1, 0), 11),
+                ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
+                ('BACKGROUND', (0, 1), (-1, -1), colors.whitesmoke),
+                ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
+                ('LEFTPADDING', (0, 0), (-1, -1), 12),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 12),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+                ('TOPPADDING', (0, 0), (-1, -1), 8),
+                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
+            ]))
+            return [Paragraph(f"{data['school'].name} — School Report", title), Spacer(1, 0.2 * inch), t]
+
+        return self._pdf_response(f"{data['school'].code}_school_report.pdf", build)
+
+    def download_all_schools_pdf(self, request):
+        schools = School.objects.all().order_by('-created_at')
+
+        def build():
+            styles = getSampleStyleSheet()
+            title = ParagraphStyle('title', fontSize=16, textColor=colors.HexColor('#0f172a'), spaceAfter=14, fontName='Helvetica-Bold')
+            header = ParagraphStyle('header', fontSize=7, textColor=colors.white, fontName='Helvetica-Bold', alignment=1)
+            cell = ParagraphStyle('cell', fontSize=7, fontName='Helvetica', leading=10)
+            rows = [[
+                Paragraph('School', header), Paragraph('Code', header), Paragraph('Admin', header),
+                Paragraph('Email', header), Paragraph('Reg. Date', header), Paragraph('Students', header),
+                Paragraph('Teachers', header), Paragraph('Parents', header), Paragraph('Marks', header),
+                Paragraph('Activity', header), Paragraph('Status', header), Paragraph('Expiry', header),
+                Paragraph('Ref. Code', header), Paragraph('Referrer', header)
+            ]]
+            for school in schools:
+                d = self._master_data(school)
+                rows.append([
+                    Paragraph(d['school'].name, cell), Paragraph(d['school'].code, cell),
+                    Paragraph(d['admin_name'], cell), Paragraph(d['admin_email'], cell),
+                    Paragraph(d['registration_date'].strftime('%b %d, %Y') if d['registration_date'] else '-', cell),
+                    Paragraph(str(d['student_count']), cell), Paragraph(str(d['teacher_count']), cell),
+                    Paragraph(str(d['parent_count']), cell), Paragraph(str(d['mark_count']), cell),
+                    Paragraph(d['last_activity'].strftime('%b %d, %Y') if d['last_activity'] else '—', cell),
+                    Paragraph(d['paid_status'], cell), Paragraph(d['expiry_date'].strftime('%b %d, %Y') if d['expiry_date'] else '—', cell),
+                    Paragraph(d['referral_code'], cell), Paragraph(d['referrer'], cell),
+                ])
+            t = Table(rows, repeatRows=1, colWidths=[1.4*inch, 0.9*inch, 1.1*inch, 1.2*inch, 0.75*inch, 0.55*inch, 0.55*inch, 0.55*inch, 0.55*inch, 0.75*inch, 0.55*inch, 0.75*inch, 0.75*inch, 0.9*inch])
+            t.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4f46e5')),
+                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
+                ('TOPPADDING', (0, 0), (-1, 0), 8),
+                ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#cbd5e1')),
+                ('LEFTPADDING', (0, 0), (-1, -1), 4),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
+            ]))
+            return [Paragraph('Mwalimu Ease — Master Schools Report', title), Spacer(1, 0.2 * inch), t]
+
+        return self._pdf_response('master_schools_report.pdf', build)
+
+    def download_all_schools_excel(self, request):
+        schools = School.objects.all().order_by('-created_at')
+
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Master Schools"
+
+        headers = [
+            'School', 'Code', 'Phone', 'Admin Name', 'Admin Email',
+            'Registration Date', 'Students', 'Teachers', 'Parents', 'Marks',
+            'Recent Activity', 'Status', 'Expiry', 'Ref. Code', 'Referrer'
+        ]
+        ws.append(headers)
+
+        header_fill = openpyxl.styles.PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
+        header_font = openpyxl.styles.Font(bold=True, color="FFFFFF", size=11)
+        for col_num, header in enumerate(headers, 1):
+            cell = ws.cell(row=1, column=col_num)
+            cell.fill = header_fill
+            cell.font = header_font
+            cell.alignment = openpyxl.styles.Alignment(horizontal="center", vertical="center")
+
+        for school in schools:
+            d = self._master_data(school)
+            ws.append([
+                d['school'].name,
+                d['school'].code,
+                d['school_phone'],
+                d['admin_name'],
+                d['admin_email'],
+                d['registration_date'].strftime('%b %d, %Y') if d['registration_date'] else '-',
+                d['student_count'],
+                d['teacher_count'],
+                d['parent_count'],
+                d['mark_count'],
+                d['last_activity'].strftime('%b %d, %Y %H:%M') if d['last_activity'] else 'No recent activity',
+                d['paid_status'],
+                d['expiry_date'].strftime('%b %d, %Y') if d['expiry_date'] else '-',
+                d['referral_code'],
+                d['referrer'],
+            ])
+
+        for column in ws.columns:
+            max_length = 0
+            column_letter = column[0].column_letter
+            for cell in column:
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+            adjusted_width = min(max_length + 2, 60)
+            ws.column_dimensions[column_letter].width = adjusted_width
+
+        buffer = BytesIO()
+        wb.save(buffer)
+        buffer.seek(0)
+        return HttpResponse(
+            buffer.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            headers={'Content-Disposition': 'attachment; filename="master_schools_report.xlsx"'}
+        )
+
+# 3. Grade Admin
 class StreamInline(admin.TabularInline):
     model = StreamDefinition
     extra = 1
 
 @admin.register(GradeDefinition)
 class GradeDefinitionAdmin(admin.ModelAdmin):
-    list_display = ('name', 'school')
-    search_fields = ('name',) # REQUIRED for StudentAdmin.autocomplete_fields
+    list_display = ('name', 'school', 'sequence')
+    search_fields = ('name',)
+    list_filter = ('school',)
     inlines = [StreamInline]
 
-# 4. Stream Admin (FIXED E040: Added search_fields for autocomplete)
+# 4. Stream Admin
 @admin.register(StreamDefinition)
 class StreamDefinitionAdmin(admin.ModelAdmin):
     list_display = ('name', 'grade', 'school')
-    search_fields = ('name',) # REQUIRED for StudentAdmin.autocomplete_fields
+    search_fields = ('name',)
     list_filter = ('grade', 'school')
 
 # 5. Teacher Admin
 @admin.register(TeacherProfile)
 class TeacherProfileAdmin(admin.ModelAdmin):
-    list_display = ('first_name', 'last_name', 'school')
+    list_display = ('first_name', 'last_name', 'school', 'is_class_teacher', 'assigned_stream')
     search_fields = ('first_name', 'last_name')
+    list_filter = ('school', 'is_class_teacher')
 
 # 6. Student Admin
 @admin.register(Student)
 class StudentAdmin(admin.ModelAdmin):
-    list_display = ('admission_number', 'first_name', 'last_name', 'grade', 'stream')
+    list_display = ('admission_number', 'first_name', 'last_name', 'grade', 'stream', 'is_alumni')
     search_fields = ('first_name', 'last_name', 'admission_number')
-    
-    # These two lines require search_fields in GradeDefinitionAdmin and StreamDefinitionAdmin
+    list_filter = ('school', 'grade', 'is_alumni', 'graduation_year')
     autocomplete_fields = ['grade', 'stream']
+
+@admin.register(Assessment)
+class AssessmentAdmin(admin.ModelAdmin):
+    list_display = ('name', 'academic_year', 'type', 'is_active', 'school')
+    list_filter = ('school', 'academic_year', 'type', 'is_active')
+
+@admin.register(Mark)
+class MarkAdmin(admin.ModelAdmin):
+    list_display = ('student', 'subject', 'assessment', 'score', 'max_score')
+    list_filter = ('assessment', 'subject', 'school')
+    search_fields = ('student__first_name', 'student__last_name', 'student__admission_number')
+
+@admin.register(Subject)
+class SubjectAdmin(admin.ModelAdmin):
+    list_display = ('name', 'system', 'school', 'requires_lab')
+    list_filter = ('system', 'school', 'requires_lab')
+
+@admin.register(SchoolBranding)
+class SchoolBrandingAdmin(admin.ModelAdmin):
+    list_display = ('school', 'head_name', 'head_designation')
+
+@admin.register(SubjectAssignment)
+class SubjectAssignmentAdmin(admin.ModelAdmin):
+    list_display = ('teacher', 'subject', 'grade', 'stream', 'lessons_per_week', 'double_lessons_per_week', 'school')
+    list_filter = ('school', 'subject')
+
+@admin.register(Attendance)
+class AttendanceAdmin(admin.ModelAdmin):
+    list_display = ('student', 'date', 'status', 'stream')
+    list_filter = ('date', 'status', 'school')
+
+@admin.register(Book)
+class BookAdmin(admin.ModelAdmin):
+    list_display = ('title', 'author', 'category', 'available_copies', 'school')
+    list_filter = ('school', 'category')
+    search_fields = ('title', 'author')
+
+@admin.register(BookCategory)
+class BookCategoryAdmin(admin.ModelAdmin):
+    list_display = ('name', 'school')
+
+@admin.register(Borrowing)
+class BorrowingAdmin(admin.ModelAdmin):
+    list_display = ('book', 'student', 'teacher', 'issue_date', 'due_date', 'status')
+    list_filter = ('status', 'school')
+
+@admin.register(FeeCategory)
+class FeeCategoryAdmin(admin.ModelAdmin):
+    list_display = ('name', 'school')
+
+@admin.register(FeeStructure)
+class FeeStructureAdmin(admin.ModelAdmin):
+    list_display = ('category', 'grade', 'amount', 'term', 'school')
+    list_filter = ('term', 'school', 'grade')
+
+@admin.register(StudentFee)
+class StudentFeeAdmin(admin.ModelAdmin):
+    list_display = ('student', 'fee_structure', 'amount_due', 'amount_paid', 'status')
+    list_filter = ('status', 'school')
+    search_fields = ('student__first_name', 'student__last_name', 'student__admission_number')
+
+@admin.register(Transaction)
+class TransactionAdmin(admin.ModelAdmin):
+    list_display = ('student_fee', 'amount', 'date', 'method', 'reference')
+    list_filter = ('method', 'date', 'student_fee__school')
+
+    def save_model(self, request, obj, form, change):
+        from django.db import transaction
+        with transaction.atomic():
+            super().save_model(request, obj, form, change)
+
+
+@admin.register(Room)
+class RoomAdmin(admin.ModelAdmin):
+    list_display = ('name', 'capacity', 'is_lab', 'school')
+    list_filter = ('school', 'is_lab')
+    search_fields = ('name',)
+
+
+@admin.register(Period)
+class PeriodAdmin(admin.ModelAdmin):
+    list_display = ('name', 'start_time', 'end_time', 'is_break', 'sequence', 'school')
+    list_filter = ('school', 'is_break')
+    ordering = ('sequence', 'start_time')
+
+
+@admin.register(TimetableBatch)
+class TimetableBatchAdmin(admin.ModelAdmin):
+    list_display = ('academic_term', 'status', 'generated_at', 'published_at', 'school')
+    list_filter = ('school', 'status', 'academic_term__year')
+    ordering = ('-generated_at',)
+
+
+@admin.register(TimetableEntry)
+class TimetableEntryAdmin(admin.ModelAdmin):
+    list_display = ('batch', 'day', 'period', 'stream', 'assignment', 'room')
+    list_filter = ('school', 'day', 'batch', 'period')
+    ordering = ('day', 'period__sequence')
+
+
+@admin.register(TeacherAvailability)
+class TeacherAvailabilityAdmin(admin.ModelAdmin):
+    list_display = ('teacher', 'day', 'period', 'school')
+    list_filter = ('school', 'day', 'teacher')
+
+
+@admin.register(TimetableWeights)
+class TimetableWeightsAdmin(admin.ModelAdmin):
+    list_display = ('school', 'teacher_gap_weight', 'same_subject_repetition_weight', 'even_spread_weight')
+    list_filter = ('school',)
+
+
+@admin.register(ParentAccessCode)
+class ParentAccessCodeAdmin(admin.ModelAdmin):
+    list_display = ('student', 'code', 'is_used', 'school', 'created_at')
+    list_filter = ('is_used', 'school', 'created_at')
+    search_fields = ('student__first_name', 'student__admission_number', 'code')
+
+
+@admin.register(ParentStudentLink)
+class ParentStudentLinkAdmin(admin.ModelAdmin):
+    list_display = ('parent', 'student', 'relationship', 'is_verified', 'school')
+    list_filter = ('relationship', 'is_verified', 'school')
+    search_fields = ('parent__username', 'parent__first_name', 'parent__last_name', 'student__first_name', 'student__admission_number')
+
+
+class ElectiveGroupSubjectInline(admin.TabularInline):
+    model = ElectiveGroupSubject
+    extra = 1
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if not request.user.is_superuser and request.user.school:
+            if db_field.name in ('subject', 'teacher', 'room', 'double_room'):
+                kwargs['queryset'] = db_field.remote_field.model.objects.filter(school=request.user.school)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
+@admin.register(ElectiveGroup)
+class ElectiveGroupAdmin(admin.ModelAdmin):
+    list_display = ('name', 'learning_stage', 'sessions_per_week', 'double_sessions_per_week', 'is_active', 'school')
+    list_filter = ('school', 'learning_stage', 'is_active')
+    search_fields = ('name',)
+    filter_horizontal = ('streams',)
+    inlines = [ElectiveGroupSubjectInline]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if not request.user.is_superuser and request.user.school:
+            return qs.filter(school=request.user.school)
+        return qs
+
+    def save_model(self, request, obj, form, change):
+        if not obj.school_id and not request.user.is_superuser and request.user.school:
+            obj.school = request.user.school
+        super().save_model(request, obj, form, change)
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        if not request.user.is_superuser and request.user.school:
+            for formset in formsets:
+                for instance in formset.save(commit=False):
+                    if not instance.school_id:
+                        instance.school = request.user.school
+                        instance.save()
+
+    def formfield_for_manytomanyfield(self, db_field, request, **kwargs):
+        if not request.user.is_superuser and request.user.school and db_field.name == 'streams':
+            kwargs['queryset'] = StreamDefinition.objects.filter(school=request.user.school)
+        return super().formfield_for_manytomanyfield(db_field, request, **kwargs)
+
+
+@admin.register(ElectiveGroupSubject)
+class ElectiveGroupSubjectAdmin(admin.ModelAdmin):
+    list_display = ('group', 'subject', 'teacher', 'room', 'double_room', 'school')
+    list_filter = ('school', 'group', 'subject')
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if not request.user.is_superuser and request.user.school:
+            return qs.filter(school=request.user.school)
+        return qs
+
+    def save_model(self, request, obj, form, change):
+        if not obj.school_id and not request.user.is_superuser and request.user.school:
+            obj.school = request.user.school
+        super().save_model(request, obj, form, change)
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if not request.user.is_superuser and request.user.school:
+            if db_field.name in ('group', 'subject', 'teacher', 'room', 'double_room'):
+                kwargs['queryset'] = db_field.remote_field.model.objects.filter(school=request.user.school)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)

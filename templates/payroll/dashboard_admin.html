@@ -1,0 +1,148 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+
+{% block title %}Payroll | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
+            <div>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">Payroll Centre</h1>
+                <p class="text-xs text-slate-400 font-semibold">{{ month_label }}</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="{% url 'payroll:attendance_mark' %}" class="btn-ghost">✓ Mark Attendance</a>
+                <a href="{% url 'payroll:payroll_generate' %}" class="btn-primary">＋ Generate Payslip</a>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            {% include 'payroll/partials/subnav.html' %}
+
+            <!-- Stat cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
+                <div class="payroll-card card-indigo p-6 relative overflow-hidden">
+                    <p class="text-indigo-600 font-black uppercase tracking-widest text-[10px] mb-2">Active Staff</p>
+                    <h3 class="text-4xl font-black text-slate-900">{{ active_employments }}<span class="text-lg text-slate-400 font-bold">/{{ staff_count }}</span></h3>
+                    <p class="text-xs text-slate-500 mt-1 font-semibold">on payroll of {{ staff_count }} staff users</p>
+                </div>
+                <div class="payroll-card card-emerald p-6 relative overflow-hidden">
+                    <p class="text-emerald-600 font-black uppercase tracking-widest text-[10px] mb-2">{{ month_label }} Payroll</p>
+                    <h3 class="text-3xl font-black text-slate-900">KSH {{ month_total|kes }}</h3>
+                    <p class="text-xs text-slate-500 mt-1 font-semibold">{{ month_count }} payslip(s) this month</p>
+                </div>
+                <div class="payroll-card card-amber p-6 relative overflow-hidden">
+                    <p class="text-amber-600 font-black uppercase tracking-widest text-[10px] mb-2">Awaiting Approval</p>
+                    <h3 class="text-4xl font-black text-slate-900">{{ pending_approval }}</h3>
+                    <p class="text-xs text-slate-500 mt-1 font-semibold">payslips pending approval</p>
+                </div>
+                <div class="payroll-card card-rose p-6 relative overflow-hidden">
+                    <p class="text-rose-600 font-black uppercase tracking-widest text-[10px] mb-2">Leave Requests</p>
+                    <h3 class="text-4xl font-black text-slate-900">{{ pending_leaves }}</h3>
+                    <p class="text-xs text-slate-500 mt-1 font-semibold">awaiting your decision</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Left column -->
+                <div class="space-y-6">
+                    <!-- Today's attendance -->
+                    <div class="payroll-card p-6 bg-white">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-base font-black text-slate-900">Today's Attendance</h2>
+                            <a href="{% url 'payroll:attendance_mark' %}" class="text-xs font-black text-indigo-600 uppercase tracking-widest hover:underline">Mark →</a>
+                        </div>
+                        {% if att_marked %}
+                        <div class="flex h-4 rounded-full overflow-hidden bg-slate-100 mb-4">
+                            {% if att_summary.PRESENT %}<div class="bg-emerald-500" style="width: {% widthratio att_summary.PRESENT att_marked 100 %}%" title="Present: {{ att_summary.PRESENT }}"></div>{% endif %}
+                            {% if att_summary.HALF_DAY %}<div class="bg-amber-400" style="width: {% widthratio att_summary.HALF_DAY att_marked 100 %}%" title="Half day: {{ att_summary.HALF_DAY }}"></div>{% endif %}
+                            {% if att_summary.ON_LEAVE %}<div class="bg-sky-400" style="width: {% widthratio att_summary.ON_LEAVE att_marked 100 %}%" title="On leave: {{ att_summary.ON_LEAVE }}"></div>{% endif %}
+                            {% if att_summary.ABSENT %}<div class="bg-rose-500" style="width: {% widthratio att_summary.ABSENT att_marked 100 %}%" title="Absent: {{ att_summary.ABSENT }}"></div>{% endif %}
+                            {% if att_summary.HOLIDAY %}<div class="bg-violet-400" style="width: {% widthratio att_summary.HOLIDAY att_marked 100 %}%" title="Holiday: {{ att_summary.HOLIDAY }}"></div>{% endif %}
+                        </div>
+                        <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-slate-600">
+                            <span class="text-emerald-600">● {{ att_summary.PRESENT|default:0 }} present</span>
+                            <span class="text-rose-500">● {{ att_summary.ABSENT|default:0 }} absent</span>
+                            <span class="text-sky-600">● {{ att_summary.ON_LEAVE|default:0 }} on leave</span>
+                        </div>
+                        {% else %}
+                        <p class="text-sm text-slate-400 italic">No attendance marked for today yet.</p>
+                        {% endif %}
+                    </div>
+
+                    <!-- Payroll trend -->
+                    <div class="payroll-card p-6 bg-white">
+                        <h2 class="text-base font-black text-slate-900 mb-5">Payroll Trend <span class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">net · 6 months</span></h2>
+                        <div class="flex items-end gap-3 h-32">
+                            {% for t in trend %}
+                            <div class="flex-1 flex flex-col items-center gap-1.5">
+                                <span class="text-[9px] font-black text-slate-500">{% if t.total %}{{ t.total|floatformat:0 }}{% endif %}</span>
+                                <div class="w-full rounded-t-lg bg-gradient-to-t from-indigo-500 to-sky-400 transition-all" style="height: {{ t.pct }}%; min-height: 4px;"></div>
+                                <span class="text-[9px] font-black uppercase tracking-wider text-slate-400">{{ t.label }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Departments -->
+                    <div class="payroll-card p-6 bg-white">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-base font-black text-slate-900">Departments</h2>
+                            <a href="{% url 'payroll:departments' %}" class="text-xs font-black text-indigo-600 uppercase tracking-widest hover:underline">Manage →</a>
+                        </div>
+                        <div class="space-y-3">
+                            {% for d in departments %}
+                            <div class="flex items-center justify-between text-sm">
+                                <span class="font-bold text-slate-700">{{ d.name }} <span class="text-slate-400 font-semibold">· {{ d.emp_count }}</span></span>
+                                <span class="font-black text-slate-900">KSH {{ d.total_salary|default:0|kes }}</span>
+                            </div>
+                            {% empty %}
+                            <p class="text-sm text-slate-400 italic">No departments yet — create one to organise staff.</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent payslips -->
+                <div class="lg:col-span-2">
+                    <div class="flex items-center justify-between mb-4 px-1">
+                        <h2 class="text-xl font-black text-slate-800">Recent Payslips</h2>
+                        <a href="{% url 'payroll:payroll_records' %}" class="text-xs font-black text-indigo-600 uppercase tracking-widest hover:underline">All records →</a>
+                    </div>
+                    <div class="payroll-card bg-white overflow-hidden">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100">
+                                    <th class="payroll-th">Employee</th>
+                                    <th class="payroll-th">Month</th>
+                                    <th class="payroll-th">Net Pay</th>
+                                    <th class="payroll-th">Status</th>
+                                    <th class="payroll-th text-right"></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-50">
+                                {% for r in recent_records %}
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4 font-black text-slate-900">{{ r.employee_name }}</td>
+                                    <td class="px-6 py-4 text-sm text-slate-600 font-semibold">{{ r.month_label }}</td>
+                                    <td class="px-6 py-4 font-black text-slate-900">KSH {{ r.net_pay|kes }}</td>
+                                    <td class="px-6 py-4"><span class="badge badge-{{ r.status|status_color }}">{{ r.get_status_display }}</span></td>
+                                    <td class="px-6 py-4 text-right"><a href="{% url 'payroll:payslip' r.pk %}" class="text-xs font-black text-indigo-600 uppercase tracking-widest hover:underline">Payslip →</a></td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">No payslips generated yet. <a href="{% url 'payroll:payroll_generate' %}" class="text-indigo-600 font-bold not-italic">Generate the first one →</a></td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

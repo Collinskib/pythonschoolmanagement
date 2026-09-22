@@ -1,0 +1,400 @@
+{% extends 'portal/base.html' %}
+{% load static custom_filters %}
+
+{% block title %}Pricing | Mwalimu Ease - Calm School Administration for Kenyan Schools{% endblock %}
+
+{% block meta_description %}Predictable school management pricing for Kenya. Pay Ksh 110 once per new student, get Year 1 maintenance free, then Ksh 5,000/year. No termly invoice shocks, no hidden fees.{% endblock %}
+
+{% block extra_css %}
+<link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    
+    .pricing-hero {
+        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.08), transparent),
+                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.08), transparent);
+    }
+
+    .pricing-card {
+        background: white;
+        border: 2px solid #e2e8f0;
+        border-radius: 2.5rem;
+        transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .pricing-card:hover {
+        transform: translateY(-12px);
+        box-shadow: 0 40px 60px -15px rgba(99, 102, 241, 0.15);
+        border-color: #6366f1;
+    }
+
+    .premium-badge {
+        background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+        box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.4);
+    }
+
+    .calculator-input {
+        background: #f1f5f9;
+        border: 2px solid transparent;
+        transition: all 0.3s;
+    }
+    .calculator-input:focus {
+        background: white;
+        border-color: #6366f1;
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        outline: none;
+    }
+
+    .text-gradient {
+        background: linear-gradient(to right, #4f46e5, #0ea5e9);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .faq-item {
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .faq-item:last-child {
+        border-bottom: none;
+    }
+
+    @keyframes float {
+        0% { transform: translateY(0px); }
+        50% { transform: translateY(-10px); }
+        100% { transform: translateY(0px); }
+    }
+    .animate-float {
+        animation: float 4s ease-in-out infinite;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+
+<main class="pricing-hero pt-32 pb-20 px-6">
+    <div class="max-w-7xl mx-auto">
+        <!-- Hero / Header Section -->
+        <div class="text-center mb-20 space-y-8" data-aos="fade-up">
+            <h1 class="text-5xl md:text-7xl font-black text-slate-900 tracking-tight">
+                No More Termly Subscription Shocks. <span class="text-gradient">Just Calm, Confident School Management.</span>
+            </h1>
+            <p class="max-w-2xl mx-auto text-lg md:text-xl text-slate-600 font-medium leading-relaxed">
+                Replace unpredictable software bills, lost fee receipts, and report-day panic with one predictable cost: Ksh 110 once for each new student. Your first year of maintenance is free. From Year 2, a flat Ksh 5,000/year covers your entire school — both new and returning students.
+            </p>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                {% if request.user.is_authenticated %}
+                <a href="{% url 'portal:upgrade' %}" class="w-full sm:w-auto px-10 py-5 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-2xl shadow-indigo-500/20 hover:bg-indigo-500 transition-all active:scale-95">
+                    Start Your 40-Day Free Trial
+                </a>
+                {% else %}
+                <a href="{% url 'portal:login' %}?mode=register" class="w-full sm:w-auto px-10 py-5 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-2xl shadow-indigo-500/20 hover:bg-indigo-500 transition-all active:scale-95">
+                    Start Your 40-Day Free Trial
+                </a>
+                {% endif %}
+                <a href="#calculator" class="w-full sm:w-auto px-10 py-5 bg-white text-slate-900 border-2 border-slate-200 rounded-2xl font-black uppercase tracking-[0.2em] text-xs hover:border-indigo-600 hover:text-indigo-600 transition-all">
+                    See What You Save
+                </a>
+            </div>
+            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">No credit card required</p>
+        </div>
+
+        <!-- Pricing Section -->
+        <div class="mb-20 text-center" data-aos="fade-up">
+            <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-50 border border-indigo-100 mb-4">
+                <span class="text-indigo-600 text-xs font-black uppercase tracking-widest">PRICING BUILT FOR KENYAN SCHOOLS</span>
+            </div>
+            <h2 class="text-4xl md:text-5xl font-black text-slate-900 tracking-tight mb-4">
+                Ksh 110 Per New Student Once. <span class="text-gradient">Year 1 Maintenance Included Free.</span>
+            </h2>
+            <p class="text-slate-500 font-medium max-w-2xl mx-auto">
+                No per-term subscriptions. No surprise charges. You only pay Ksh 110 once for each newly admitted student. Year 1 hosting, backups, and support are free. From Year 2, a flat Ksh 5,000/year covers your whole school. Returning students are always re-admitted for Ksh 0.
+            </p>
+        </div>
+
+        <!-- Main Pricing Section -->
+        <div class="grid lg:grid-cols-2 gap-12 items-start mb-32">
+            <!-- Left: Pricing Card -->
+            <div class="pricing-card p-8 md:p-12 shadow-2xl" data-aos="fade-right">
+                <div class="absolute top-0 right-0 p-8">
+                    <span class="premium-badge text-white text-[10px] font-black uppercase tracking-[0.2em] px-4 py-1.5 rounded-full">Best Value</span>
+                </div>
+                
+                <div class="space-y-8">
+                    <div>
+                        <h2 class="text-3xl font-black text-slate-900 mb-2 uppercase tracking-tight">Mwalimu Ease — One Complete Plan</h2>
+                        <p class="text-slate-500 font-medium">Every module included from day one. No feature tiers to compare. Just Ksh 110 once per new student, then Year 1 maintenance free.</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-baseline gap-2">
+                            <span class="text-5xl font-black text-slate-900 tracking-tighter">Ksh 110</span>
+                            <span class="text-slate-400 font-bold uppercase text-xs tracking-widest">/ New Student / One-Time</span>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span class="text-2xl font-black text-emerald-600 tracking-tighter">+ Ksh 0 Maintenance in Year 1</span>
+                        </div>
+                        <p class="text-xs text-slate-400 font-bold uppercase tracking-widest">(Ksh 5,000/year starting Year 2)</p>
+                        <p class="text-sm text-slate-600 leading-relaxed pt-2">That one-time fee replaces per-term software bills, printed receipt books, mark re-entry, and report-day panic for each new student.</p>
+                    </div>
+
+                    <div class="space-y-4 pt-2">
+                        <div class="p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
+                            <h4 class="font-black text-emerald-900 text-sm uppercase tracking-tight mb-1">First Year Free</h4>
+                            <p class="text-xs text-emerald-700 font-bold leading-relaxed">Enjoy zero server or database maintenance fees for your entire first year. Test the full system, train your staff, and stop worrying about extra bills.</p>
+                        </div>
+                        <div class="p-4 bg-indigo-50 rounded-2xl border border-indigo-100">
+                            <h4 class="font-black text-indigo-900 text-sm uppercase tracking-tight mb-1">Year 2 Onward</h4>
+                            <p class="text-xs text-indigo-700 font-bold leading-relaxed">A simple Ksh 5,000/year covers secure cloud hosting, daily automated backups, system updates, and priority support for your entire school — new and returning students included. That is less than Ksh 14 per day for peace of mind.</p>
+                        </div>
+                    </div>
+
+                    <div class="pt-8 border-t border-slate-100">
+                        <ul class="space-y-4">
+                            {% for feature in "CBC & 8-4-4 grading with fewer mark-entry errors,Batch report cards in PDF & Excel — report-day stress disappears,Fee tracking & automatic digital receipts — no more lost slips,Library & textbook inventory with one quick search,Teacher & administrator portals with clear access,Parent SMS notifications without manual calls,Daily automated cloud backups — your records survive any disaster,Priority support when term-end pressure hits"|split:"," %}
+                            <li class="flex items-center gap-3">
+                                <div class="w-6 h-6 rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center flex-shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                                </div>
+                                <span class="text-slate-700 font-bold text-sm tracking-tight">{{ feature }}</span>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    {% if request.user.is_authenticated %}
+                    <a href="{% url 'portal:upgrade' %}" class="block w-full py-5 bg-slate-900 text-white text-center rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-xl hover:bg-indigo-600 transition-all active:scale-95">
+                        Start Free 40-Day Trial
+                    </a>
+                    {% else %}
+                    <a href="{% url 'portal:login' %}?mode=register" class="block w-full py-5 bg-slate-900 text-white text-center rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-xl hover:bg-indigo-600 transition-all active:scale-95">
+                        Start Free 40-Day Trial
+                    </a>
+                    {% endif %}
+                    <p class="text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">No credit card required • Full access to all features</p>
+                </div>
+            </div>
+
+            <!-- Right: Interactive Calculator -->
+            <div class="space-y-12" data-aos="fade-left">
+                <div id="calculator" class="bg-white rounded-[2.5rem] p-10 border border-slate-200 shadow-xl" x-data="{ students: 50 }">
+                    <h3 class="text-2xl font-black text-slate-900 mb-8 flex items-center gap-3">
+                        <span class="text-3xl">🧮</span> See the Real Value Per Child
+                    </h3>
+                    
+                    <div class="space-y-8">
+                        <div class="space-y-3">
+                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Estimated New Students to Admit</label>
+                            <input type="number" x-model="students" class="calculator-input w-full px-6 py-4 rounded-2xl font-black text-2xl text-slate-900" placeholder="Number of new students...">
+                            <input type="range" min="10" max="2000" x-model="students" class="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-indigo-600 mt-4">
+                            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Returning students are always readmitted for Ksh 0.</p>
+                        </div>
+
+                        <div class="space-y-4 pt-8 border-t border-slate-100">
+                            <div class="flex items-center justify-between">
+                                <p class="text-sm font-bold text-slate-600">One-Time Student Licenses (<span x-text="students"></span> × Ksh 110)</p>
+                                <p class="text-xl font-black text-indigo-600">Ksh <span x-text="(students * 110).toLocaleString()"></span></p>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <p class="text-sm font-bold text-slate-600">Year 1 Maintenance Fee</p>
+                                <p class="text-xl font-black text-emerald-600">Ksh 0 (Waived)</p>
+                            </div>
+                            <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+                                <p class="text-sm font-black text-slate-900 uppercase tracking-widest">First-Year Investment</p>
+                                <p class="text-3xl font-black text-indigo-600 tracking-tighter">Ksh <span x-text="(students * 110).toLocaleString()"></span></p>
+                            </div>
+                        </div>
+
+                        <div class="p-4 bg-indigo-50 rounded-2xl flex items-start gap-4">
+                            <span class="text-xl">💡</span>
+                            <p class="text-xs text-indigo-700 font-bold leading-relaxed">
+                                For <span x-text="students"></span> new students, your first-year investment is Ksh <span x-text="(students * 110).toLocaleString()"></span>. Divide that by the hours saved on marks, fees, and reports, and the cost per use is tiny. Year 1 maintenance is waived, and from Year 2 you pay a flat Ksh 5,000/year for the whole school — no matter how large you grow.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-6">
+                    <div class="bg-amber-50 p-6 rounded-[2rem] border border-amber-100">
+                        <p class="text-3xl mb-2">🛡️</p>
+                        <h4 class="font-black text-amber-900 text-sm uppercase tracking-tight mb-1">40 Days to Feel the Relief</h4>
+                        <p class="text-[10px] text-amber-700 font-bold leading-relaxed uppercase">Use your real school data for over a month. See the time saved before you pay anything.</p>
+                    </div>
+                    <div class="bg-violet-50 p-6 rounded-[2rem] border border-violet-100">
+                        <p class="text-3xl mb-2">🔌</p>
+                        <h4 class="font-black text-violet-900 text-sm uppercase tracking-tight mb-1">Free Setup, No Surprise Fees</h4>
+                        <p class="text-[10px] text-violet-700 font-bold leading-relaxed uppercase">Free implementation, migration help, and staff guidance. No hidden charges later.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Understanding Year 2 Maintenance -->
+        <div class="mb-32" data-aos="fade-up">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-4">What the Year 2 Maintenance Fee Really Covers</h2>
+                <p class="text-slate-500 font-medium max-w-2xl mx-auto">We are upfront about Year 2. The flat Ksh 5,000/year keeps your school’s records safe, fast, and supported — no hidden charges, no per-student top-ups.</p>
+            </div>
+            <div class="overflow-hidden rounded-[2.5rem] border border-slate-200 shadow-xl bg-white">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-100">
+                            <th class="p-6 text-[10px] font-black text-slate-400 uppercase tracking-widest">What Your Ksh 5,000/Year Includes</th>
+                            <th class="p-6 text-[10px] font-black text-slate-400 uppercase tracking-widest">What That Saves You</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-sm">
+                        <tr class="border-b border-slate-100">
+                            <td class="p-6 font-black text-slate-900">
+                                <span class="text-xl mr-2">☁️</span>Cloud Server Hosting
+                            </td>
+                            <td class="p-6 text-slate-600 font-medium">No expensive server hardware or downtime. Staff log in and work, even during heavy exam-reporting weeks.</td>
+                        </tr>
+                        <tr class="border-b border-slate-100">
+                            <td class="p-6 font-black text-slate-900">
+                                <span class="text-xl mr-2">🗄️</span>Database Optimization
+                            </td>
+                            <td class="p-6 text-slate-600 font-medium">Fee receipts, grades, and student records stay fast and organized as your school grows, without manual sorting.</td>
+                        </tr>
+                        <tr class="border-b border-slate-100">
+                            <td class="p-6 font-black text-slate-900">
+                                <span class="text-xl mr-2">💾</span>Automated Daily Backups
+                            </td>
+                            <td class="p-6 text-slate-600 font-medium">No more panic over lost laptops, viruses, or power surges. Every record is backed up automatically.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-6 font-black text-slate-900">
+                                <span class="text-xl mr-2">🎧</span>Priority Technical Support
+                            </td>
+                            <td class="p-6 text-slate-600 font-medium">Direct help from a team that understands Kenyan schools when the pressure is highest.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-8 p-6 bg-indigo-50 rounded-2xl border border-indigo-100 text-center">
+                <p class="text-sm font-bold text-indigo-900 leading-relaxed">
+                    The Bottom Line: At less than Ksh 14 per day, the Year 2 maintenance fee costs less than a single ream of printing paper each month — while removing the risk of lost records, manual errors, and last-minute report panic.
+                </p>
+            </div>
+        </div>
+
+        <!-- Why School Heads Choose Mwalimu Ease -->
+        <div class="mb-32">
+            <div class="text-center mb-16" data-aos="fade-up">
+                <h2 class="text-4xl font-black text-slate-900 tracking-tight mb-4">What School Heads Actually Get</h2>
+                <p class="text-slate-500 font-medium max-w-xl mx-auto">Predictable costs, fewer disputes, and records you can trust.</p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8">
+                <div class="p-8 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm hover:shadow-xl transition-all" data-aos="fade-up" data-aos-delay="100">
+                    <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center text-xl mb-6 shadow-sm">🔁</div>
+                    <h3 class="font-black text-slate-900 text-lg mb-3 tracking-tight">One Fee, No Termly Budget Shocks</h3>
+                    <p class="text-slate-600 text-sm leading-relaxed font-medium">Pay Ksh 110 once for each new student. No recurring term fees, no per-child invoices, no scrambling for budget approvals every year.</p>
+                </div>
+                <div class="p-8 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm hover:shadow-xl transition-all" data-aos="fade-up" data-aos-delay="200">
+                    <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center text-xl mb-6 shadow-sm">🎓</div>
+                    <h3 class="font-black text-slate-900 text-lg mb-3 tracking-tight">Returning Students Re-Enroll Free</h3>
+                    <p class="text-slate-600 text-sm leading-relaxed font-medium">Existing learners come back every year at no extra charge. You only invest when a brand-new student joins the school.</p>
+                </div>
+                <div class="p-8 bg-white border border-slate-100 rounded-[2.5rem] shadow-sm hover:shadow-xl transition-all" data-aos="fade-up" data-aos-delay="300">
+                    <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center text-xl mb-6 shadow-sm">🛡️</div>
+                    <h3 class="font-black text-slate-900 text-lg mb-3 tracking-tight">Records That Survive Anything</h3>
+                    <p class="text-slate-600 text-sm leading-relaxed font-medium">Lost laptops, viruses, or power cuts no longer mean lost report cards or fee records. Daily cloud backups keep your data safe and recoverable.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- FAQ Section -->
+<section id="faq" class="py-16 sm:py-24 bg-slate-50/50 border-y border-slate-100">
+    <div class="max-w-4xl mx-auto px-6">
+        <div class="text-center mb-12" data-aos="fade-up">
+            <h2 class="text-3xl sm:text-4xl font-black text-slate-900 mb-4">Common Questions</h2>
+            <p class="text-lg text-slate-600">Straight answers to the things school heads usually ask first.</p>
+        </div>
+
+        <div class="space-y-4" data-aos="fade-up" data-aos-delay="100">
+            <details class="group bg-white rounded-2xl shadow-sm border border-slate-200 p-6 open:ring-1 open:ring-indigo-600">
+                <summary class="flex justify-between items-center cursor-pointer list-none font-bold text-slate-900 text-lg">
+                    How long does it take to get set up?
+                    <span class="ml-4 text-indigo-600 group-open:rotate-180 transition-transform">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </span>
+                </summary>
+                <p class="mt-4 text-slate-600 leading-relaxed">Most schools are up and running in a few hours. We provide free setup guidance, and your existing student or staff data can be imported from Excel or CSV so you do not start from scratch.</p>
+            </details>
+
+            <details class="group bg-white rounded-2xl shadow-sm border border-slate-200 p-6 open:ring-1 open:ring-indigo-600">
+                <summary class="flex justify-between items-center cursor-pointer list-none font-bold text-slate-900 text-lg">
+                    Will it work on the phones and tablets my staff already use?
+                    <span class="ml-4 text-indigo-600 group-open:rotate-180 transition-transform">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </span>
+                </summary>
+                <p class="mt-4 text-slate-600 leading-relaxed">Yes. Mwalimu Ease is fully responsive. Teachers, bursars, and administrators can enter marks, record fees, and pull reports from any phone, tablet, or computer with internet access.</p>
+            </details>
+
+            <details class="group bg-white rounded-2xl shadow-sm border border-slate-200 p-6 open:ring-1 open:ring-indigo-600">
+                <summary class="flex justify-between items-center cursor-pointer list-none font-bold text-slate-900 text-lg">
+                    What happens to our data after Year 1?
+                    <span class="ml-4 text-indigo-600 group-open:rotate-180 transition-transform">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </span>
+                </summary>
+                <p class="mt-4 text-slate-600 leading-relaxed">Your data remains yours and stays backed up. Starting Year 2, the flat Ksh 5,000/year maintenance covers hosting, daily backups, updates, and support for every student in your school, old and new.</p>
+            </details>
+
+            <details class="group bg-white rounded-2xl shadow-sm border border-slate-200 p-6 open:ring-1 open:ring-indigo-600">
+                <summary class="flex justify-between items-center cursor-pointer list-none font-bold text-slate-900 text-lg">
+                    Is Mwalimu Ease right for my school size?
+                    <span class="ml-4 text-indigo-600 group-open:rotate-180 transition-transform">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                    </span>
+                </summary>
+                <p class="mt-4 text-slate-600 leading-relaxed">It fits primary and secondary schools in Kenya that want to reduce admin time and keep records secure. It is best for schools that admit new students each year and want one predictable cost instead of constant per-term invoices.</p>
+            </details>
+        </div>
+    </div>
+</section>
+
+<!-- Bottom CTA Section -->
+<section class="bg-slate-900 py-24 px-6 overflow-hidden relative">
+    <div class="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_50%_120%,#4f46e5,transparent)]"></div>
+    <div class="max-w-4xl mx-auto text-center relative z-10" data-aos="zoom-in">
+        <h2 class="text-4xl md:text-5xl font-black text-white mb-8 tracking-tight">See If Mwalimu Ease Fits Your School</h2>
+        <p class="text-slate-400 text-lg mb-12 font-medium">Try the full platform free for 40 days with your own data. No setup fees, no credit card, and no pressure. If it saves you even one weekend of report cards, it pays for itself.</p>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
+            {% if request.user.is_authenticated %}
+            <a href="{% url 'portal:upgrade' %}" class="w-full sm:w-auto px-10 py-5 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-2xl shadow-indigo-500/20 hover:bg-indigo-500 transition-all active:scale-95">
+                Start Your Free 40-Day Trial
+            </a>
+            {% else %}
+            <a href="{% url 'portal:login' %}?mode=register" class="w-full sm:w-auto px-10 py-5 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-xs shadow-2xl shadow-indigo-500/20 hover:bg-indigo-500 transition-all active:scale-95">
+                Start Your Free 40-Day Trial
+            </a>
+            {% endif %}
+            <a href="{% url 'portal:about' %}" class="w-full sm:w-auto px-10 py-5 bg-white/5 text-white border border-white/10 rounded-2xl font-black uppercase tracking-[0.2em] text-xs hover:bg-white/10 transition-all">
+                Learn More About Us
+            </a>
+        </div>
+    </div>
+</section>
+
+<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+<script>
+    AOS.init({
+        once: true,
+        duration: 800,
+        easing: 'ease-out-cubic'
+    });
+</script>
+{% endblock %}

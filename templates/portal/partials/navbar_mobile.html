@@ -1,85 +1,585 @@
-<!-- templates/portal/partials/navbar_mobile.html -->
-<nav x-data="{ open: false }" class="lg:hidden sticky top-0 z-[100] w-full bg-white border-b border-slate-200 shadow-sm">
-    <div class="px-6 py-4 flex justify-between items-center">
-        <!-- Logo -->
-        <div class="flex items-center gap-3">
-            <div class="w-8 h-8 bg-gradient-to-br from-indigo-600 to-purple-600 rounded-lg flex items-center justify-center shadow-lg">
-                <span class="text-sm">🏫</span>
-            </div>
-            <span class="text-lg font-black text-slate-900 tracking-tight">{{ school.name|default:"Mwalimu Ease" }}</span>
-        </div>
+{% load static %}
+<!-- templates/portal/partials/navbar_mobile.html — Preline mobile sidebar -->
 
-        <!-- Hamburger Menu -->
-        <button @click="open = !open" class="p-2 rounded-xl bg-slate-50 text-slate-600 hover:bg-slate-100 transition-all border border-slate-100">
-            <svg x-show="!open" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-            <svg x-show="open" x-cloak xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
+<style>
+    /* State styles for Preline (tailwind build has no preline plugin variants) */
+    .hs-overlay-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 105;
+        background: rgba(15, 23, 42, 0.5);
+        transition: opacity 0.3s ease;
+    }
+    .dark .hs-overlay-backdrop { background: rgba(15, 23, 42, 0.8); }
+    #hs-overlay-sidebar.open { transform: translateX(0) !important; }
+    .hs-accordion.active > .hs-accordion-toggle .hs-accordion-active\:rotate-180 {
+        transform: rotate(180deg);
+    }
+
+    /* Expanded accordion gets a brand tint */
+    .hs-accordion.active > .hs-accordion-toggle {
+        background: #E8F4F8;
+        color: #4d9dbb;
+    }
+    .hs-accordion.active > .hs-accordion-toggle svg { color: #4d9dbb; }
+    .dark .hs-accordion.active > .hs-accordion-toggle {
+        background: rgba(125, 200, 232, 0.15);
+        color: #7DC8E8;
+    }
+    .dark .hs-accordion.active > .hs-accordion-toggle svg { color: #7DC8E8; }
+
+    /* ── Slide-down panel motion (matches landing mobile menu) ── */
+    #hs-overlay-sidebar {
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        visibility: hidden;
+        transition: max-height 0.45s cubic-bezier(0.25, 0.8, 0.25, 1),
+                    opacity 0.3s ease,
+                    visibility 0s linear 0.45s;
+    }
+    #hs-overlay-sidebar.open {
+        max-height: calc(100dvh - 80px);
+        opacity: 1;
+        visibility: visible;
+        transition: max-height 0.45s cubic-bezier(0.25, 0.8, 0.25, 1),
+                    opacity 0.3s ease;
+    }
+    #hs-overlay-sidebar > div { max-height: calc(100dvh - 80px); }
+    .mobile-nav-backdrop {
+        position: fixed;
+        left: 0; right: 0; top: 56px; bottom: 0;
+        z-index: 105;
+        background: rgba(15, 23, 42, 0.5);
+        backdrop-filter: blur(3px);
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+    }
+    .mobile-nav-backdrop.open {
+        opacity: 1;
+        visibility: visible;
+        transition: opacity 0.3s ease;
+    }
+
+    /* Staggered cascade for header, top-level items, footer on open */
+    @keyframes navItemIn {
+        from { opacity: 0; transform: translateY(-10px); }
+        to   { opacity: 1; transform: none; }
+    }
+    #hs-overlay-sidebar.open .side-head,
+    #hs-overlay-sidebar.open nav > *,
+    #hs-overlay-sidebar.open .side-foot > * {
+        animation: navItemIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    #hs-overlay-sidebar.open .side-head { animation-delay: 0.05s; }
+    #hs-overlay-sidebar.open nav > *:nth-child(1) { animation-delay: 0.10s; }
+    #hs-overlay-sidebar.open nav > *:nth-child(2) { animation-delay: 0.15s; }
+    #hs-overlay-sidebar.open nav > *:nth-child(3) { animation-delay: 0.20s; }
+    #hs-overlay-sidebar.open nav > *:nth-child(4) { animation-delay: 0.25s; }
+    #hs-overlay-sidebar.open nav > *:nth-child(5) { animation-delay: 0.30s; }
+    #hs-overlay-sidebar.open nav > *:nth-child(n+6) { animation-delay: 0.35s; }
+    #hs-overlay-sidebar.open .side-foot > *:nth-child(1) { animation-delay: 0.38s; }
+    #hs-overlay-sidebar.open .side-foot > *:nth-child(2) { animation-delay: 0.42s; }
+    #hs-overlay-sidebar.open .side-foot > *:nth-child(3) { animation-delay: 0.46s; }
+
+    /* Cascade inside an accordion when it expands */
+    @keyframes navSubIn {
+        from { opacity: 0; transform: translateY(-6px); }
+        to   { opacity: 1; transform: none; }
+    }
+    .hs-accordion.active > .hs-accordion-content > div > * {
+        animation: navSubIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+    .hs-accordion.active > .hs-accordion-content > div > *:nth-child(2) { animation-delay: 0.04s; }
+    .hs-accordion.active > .hs-accordion-content > div > *:nth-child(3) { animation-delay: 0.08s; }
+    .hs-accordion.active > .hs-accordion-content > div > *:nth-child(4) { animation-delay: 0.12s; }
+    .hs-accordion.active > .hs-accordion-content > div > *:nth-child(5) { animation-delay: 0.16s; }
+    .hs-accordion.active > .hs-accordion-content > div > *:nth-child(n+6) { animation-delay: 0.20s; }
+
+    /* Hamburger → X morph */
+    .menu-bars { display: flex; flex-direction: column; gap: 5px; width: 20px; }
+    .menu-bars i {
+        display: block; height: 2px; width: 100%;
+        background: currentColor; border-radius: 99px;
+        transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease, width 0.25s ease;
+    }
+    .menu-bars i:nth-child(2) { width: 70%; }
+    #mobile-menu-toggle:hover .menu-bars i:nth-child(2) { width: 100%; }
+    #mobile-menu-toggle.menu-open .menu-bars i:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    #mobile-menu-toggle.menu-open .menu-bars i:nth-child(2) { opacity: 0; transform: translateX(-8px); }
+    #mobile-menu-toggle.menu-open .menu-bars i:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+    /* Active link accent bar + brand highlight */
+    #hs-overlay-sidebar a[aria-current="page"] {
+        position: relative;
+        background: #E8F4F8 !important;
+        color: #4d9dbb !important;
+    }
+    #hs-overlay-sidebar a[aria-current="page"]::before {
+        content: "";
+        position: absolute; left: 2px; top: 50%;
+        transform: translateY(-50%);
+        width: 3px; height: 55%;
+        border-radius: 99px;
+        background: #4d9dbb;
+        animation: navSubIn 0.3s ease;
+    }
+
+    /* Press feedback + theme icon spin */
+    #hs-overlay-sidebar nav a:active { transform: scale(0.97); }
+    .theme-toggle svg { transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1); }
+    .theme-toggle:active svg { transform: rotate(120deg); }
+
+    /* ── Dark mode overrides (prebuilt tailwind.css lacks these variants) ── */
+    .dark .mobile-topbar { background: rgba(15, 23, 42, 0.95); border-color: #1e293b; }
+    .dark .mobile-topbar button { color: #cbd5e1; }
+    .dark #hs-overlay-sidebar { background: #0f172a; border-color: #1e293b; color: #e2e8f0; }
+    .dark #hs-overlay-sidebar .side-head,
+    .dark #hs-overlay-sidebar .side-foot { border-color: #1e293b; }
+
+    .dark #hs-overlay-sidebar p,
+    .dark .mobile-topbar a > span:last-child { color: #f1f5f9; }
+
+    .dark #hs-overlay-sidebar nav a,
+    .dark #hs-overlay-sidebar .hs-accordion-toggle,
+    .dark #hs-overlay-sidebar .side-foot a { color: #cbd5e1; }
+
+    .dark #hs-overlay-sidebar nav a:hover,
+    .dark #hs-overlay-sidebar .hs-accordion-toggle:hover,
+    .dark #hs-overlay-sidebar .side-foot a:hover,
+    .dark #hs-overlay-sidebar .side-head button:hover,
+    .dark .mobile-topbar button:hover { background-color: #1e293b; color: #f8fafc; }
+
+    .dark #hs-overlay-sidebar a[aria-current="page"] {
+        background: rgba(125, 200, 232, 0.15) !important;
+        color: #7DC8E8 !important;
+    }
+    .dark #hs-overlay-sidebar .side-foot a[href*="logout"] { color: #fb7185; }
+    .dark #hs-overlay-sidebar .side-foot a[href*="logout"]:hover { background: rgba(244, 63, 94, 0.1); }
+
+    .dark #hs-overlay-sidebar [class*="border-s"] { border-color: #334155; }
+    .role-badge { background: #E8F4F8 !important; color: #4d9dbb !important; }
+    .dark #hs-overlay-sidebar .role-badge { background: rgba(125, 200, 232, 0.15) !important; color: #7DC8E8 !important; }
+    .brand-solid { background: #4d9dbb !important; }
+
+    /* Monochrome sketch glyphs on menu items */
+    .mg {
+        opacity: 0.55;
+        margin-right: 0.55rem;
+        font-weight: 400;
+        font-style: normal;
+        display: inline-block;
+        min-width: 1em;
+        text-align: center;
+    }
+    a[aria-current="page"] .mg,
+    .hs-accordion.active > .hs-accordion-toggle .mg { opacity: 1; }
+    .dark #hs-overlay-sidebar svg { color: inherit; }
+
+    /* Theme icon swap (dark:hidden / dark:block aren't in the compiled CSS) */
+    .theme-toggle .icon-moon { display: block; }
+    .theme-toggle .icon-sun { display: none; }
+    .dark .theme-toggle .icon-moon { display: none; }
+    .dark .theme-toggle .icon-sun { display: block; }
+
+    @media (prefers-reduced-motion: reduce) {
+        #hs-overlay-sidebar, #hs-overlay-sidebar *, .hs-overlay-backdrop {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+</style>
+
+<!-- ===== Mobile top bar ===== -->
+<header class="mobile-topbar lg:hidden sticky top-0 z-[100] w-full bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="flex items-center justify-between px-4 h-14">
+        <button type="button"
+                id="mobile-menu-toggle"
+                class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                onclick="toggleMobileNav()"
+                aria-controls="hs-overlay-sidebar"
+                aria-expanded="false"
+                aria-label="Toggle menu">
+            <span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span>
         </button>
+
+        <a href="{% url 'portal:dashboard' %}" class="flex items-center gap-2 min-w-0">
+            {% if school.branding.logo %}
+            <img src="{{ school.branding.logo.url }}" alt="{{ school.name }}" class="h-8 w-8 flex-shrink-0 rounded-lg object-cover">
+            {% else %}
+            <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg brand-solid text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                    <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                </svg>
+            </span>
+            {% endif %}
+            <span class="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight truncate">{{ school.name|default:"Mwalimu Ease" }}</span>
+        </a>
+
+        <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full brand-solid text-white text-xs font-bold">
+            {{ request.user.first_name|slice:":1"|default:request.user.username|slice:":1" }}
+        </span>
     </div>
+</header>
 
-    <!-- Expandable Menu -->
-    <div x-show="open" 
-         x-cloak
-         x-collapse
-         class="px-4 pb-6 space-y-1 bg-white border-t border-slate-100 shadow-2xl">
-        <div class="pt-4 pb-2">
-            <p class="px-4 text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Menu Navigation</p>
-            
-            <a href="{% url 'portal:dashboard' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">📊</span> Dashboard
-            </a>
-            
-            <a href="{% url 'portal:student_list' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">🎓</span> Students
-            </a>
+<!-- ===== Backdrop ===== -->
+<div id="mobile-nav-backdrop" class="mobile-nav-backdrop" onclick="toggleMobileNav(false)"></div>
 
-            {% if request.user.role == 'ADMIN' %}
-            <a href="{% url 'portal:teacher_list' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">👩‍🏫</span> Teachers
-            </a>
-            <a href="{% url 'portal:structure' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">🏛️</span> Structure
-            </a>
-            <a href="{% url 'portal:assessment_settings' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">📝</span> Assessments
-            </a>
-            {% endif %}
+<!-- ===== Slide-down nav panel ===== -->
+<div id="hs-overlay-sidebar"
+     class="fixed top-16 left-4 right-4 z-[110] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl lg:hidden"
+     role="dialog" tabindex="-1" aria-label="Mobile navigation">
 
-            <a href="{% url 'portal:marks_entry' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">📈</span> Marks Entry
-            </a>
-            
-            <a href="{% url 'portal:reports_home' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">📄</span> Reports
-            </a>
+    <div class="flex flex-col h-full">
 
-            <a href="{% url 'portal:library_dashboard' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">📚</span> Library
-            </a>
-
-            {% if request.user.role == 'ADMIN' or request.user.teacher_profile.is_class_teacher %}
-            <a href="{% url 'portal:finance_dashboard' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">💰</span> Finance
-            </a>
-            {% endif %}
-
-            {% if request.user.role == 'ADMIN' %}
-            <a href="{% url 'portal:branding_setup' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">🎨</span> Branding
-            </a>
-            <a href="{% url 'portal:admin_profile' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 transition-all">
-                <span class="mr-3 text-lg">🔐</span> Security
-            </a>
-            {% endif %}
-            
-            <div class="pt-4 mt-2 border-t border-slate-100">
-                <a href="{% url 'portal:logout' %}" class="flex items-center px-4 py-3 rounded-xl font-bold text-rose-500 hover:bg-rose-50 transition-all">
-                    <span class="mr-3 text-lg">🚪</span> Logout
-                </a>
+        <!-- ===== Header: user + theme toggle + close ===== -->
+        <div class="side-head flex items-center gap-3 p-4 border-b border-slate-100 dark:border-slate-800">
+            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full brand-solid text-white text-sm font-bold">
+                {{ request.user.first_name|slice:":1"|default:request.user.username|slice:":1" }}
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{{ request.user.get_full_name|default:request.user.username }}</p>
+                <span class="role-badge inline-block mt-0.5 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 text-[10px] font-semibold">{{ request.user.get_role_display }}</span>
             </div>
+            <button type="button"
+                    onclick="const d=document.documentElement.classList.toggle('dark');localStorage.setItem('theme',d?'dark':'light')"
+                    class="theme-toggle inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    aria-label="Toggle dark mode">
+                <svg class="icon-moon h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                <svg class="icon-sun h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            </button>
+            <button type="button"
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    onclick="toggleMobileNav(false)"
+                    aria-label="Close menu">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- ===== Nav ===== -->
+        <nav class="flex-1 min-h-0 overflow-y-auto p-3" aria-label="Mobile navigation">
+
+        {% if request.user.role == 'PARENT' %}
+            <a href="{% url 'portal:parent_dashboard' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'parent_dashboard' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">⌂</span>Dashboard</a>
+            <a href="{% url 'portal:parent_activate' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'parent_activate' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">✚</span>Add Child</a>
+            <a href="{% url 'portal:timetable_public' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'timetable_public' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">☷</span>Timetable</a>
+            <a href="{% url 'portal:newsletter_list' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'newsletter_list' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">❏</span>Newsletters</a>
+            <a href="{% url 'portal:support' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"><span class="mg" aria-hidden="true">☏</span>Support</a>
+            <a href="{% url 'portal:logout' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"><span class="mg" aria-hidden="true">⎋</span>Log Out</a>
+
+        {% elif request.user.role == 'SUPPORT_STAFF' %}
+            <a href="{% url 'portal:support_staff_home' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'support_staff_home' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">⌂</span>Dashboard</a>
+            <a href="{% url 'portal:staff_messages' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'staff_messages' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">✉</span>Messages</a>
+            <a href="{% url 'payroll:payroll_home' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.namespace == 'payroll' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">¤</span>My Payroll</a>
+            <a href="{% url 'payroll:time_clock' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'time_clock' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">◷</span>Time Clock</a>
+            <a href="{% url 'payroll:leave_list' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'leave_list' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">✈</span>My Leave</a>
+            <a href="{% url 'portal:newsletter_list' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'newsletter_list' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">❏</span>Newsletters</a>
+            <a href="{% url 'portal:support' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"><span class="mg" aria-hidden="true">☏</span>Support</a>
+            <a href="{% url 'portal:logout' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors"><span class="mg" aria-hidden="true">⎋</span>Log Out</a>
+
+        {% else %}
+            {# ===== Admin / Teacher ===== #}
+
+            <!-- Daily Operations & Teaching -->
+            <div class="hs-accordion" id="nav-daily">
+                <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-daily-collapse">
+                    <span><span class="mg" aria-hidden="true">⌘</span>Daily Operations & Teaching</span>
+                    <svg class="hs-accordion-active:rotate-180 w-4 h-4 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div id="nav-daily-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-daily">
+                    <div class="ps-2 pt-1 space-y-0.5">
+                        <a href="{% url 'portal:dashboard' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'dashboard' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⌂</span>Dashboard</a>
+
+                        <div class="hs-accordion" id="nav-academics">
+                            <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-academics-collapse">
+                                <span><span class="mg" aria-hidden="true">✎</span>Academics & Teaching</span>
+                                <svg class="hs-accordion-active:rotate-180 w-3.5 h-3.5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="nav-academics-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-academics">
+                                <div class="ps-3 pt-1 space-y-0.5 border-s border-slate-200 dark:border-slate-700 ms-4">
+                                    <a href="{% url 'portal:marks_entry' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'marks_entry' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'marks_entry' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">✎</span>Marks Entry</a>
+                                    <a href="{% url 'portal:scan_marks' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'scan_marks' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'scan_marks' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⧉</span>Scan Marks</a>
+                                    {% if request.user.role == 'ADMIN' %}
+                                    <a href="{% url 'portal:time_allocations' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'time_allocations' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'time_allocations' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">☑</span>Subject Assignments</a>
+                                    <a href="{% url 'portal:class_teachers_setup' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'class_teachers_setup' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'class_teachers_setup' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">♟</span>Class Teacher Hub</a>
+                                    <a href="{% url 'portal:senior_school_pathway_selector' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'senior_school_pathway_selector' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'senior_school_pathway_selector' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⎇</span>Pathways</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="hs-accordion" id="nav-timetable">
+                            <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-timetable-collapse">
+                                <span><span class="mg" aria-hidden="true">☷</span>Timetable</span>
+                                <svg class="hs-accordion-active:rotate-180 w-3.5 h-3.5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="nav-timetable-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-timetable">
+                                <div class="ps-3 pt-1 space-y-0.5 border-s border-slate-200 dark:border-slate-700 ms-4">
+                                    {% if request.user.teacher_profile %}
+                                    <a href="{% url 'portal:timetable_teacher' request.user.teacher_profile.id %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'timetable_teacher' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'timetable_teacher' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⏱</span>My Schedule</a>
+                                    {% else %}
+                                    <a href="{% url 'portal:timetable_public' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'timetable_public' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'timetable_public' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">☷</span>School Timetable</a>
+                                    {% endif %}
+                                    {% if request.user.role == 'ADMIN' %}
+                                    <a href="{% url 'portal:timetable_master' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'timetable_master' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'timetable_master' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">▦</span>Master Timetable</a>
+                                    <a href="{% url 'portal:timetable_generate' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'timetable_generate' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'timetable_generate' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⟳</span>Generate Timetable</a>
+                                    <a href="{% url 'portal:timetable_settings' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'timetable_settings' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'timetable_settings' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⏱</span>Periods & Room Allocations</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Student & Staff Management -->
+            <div class="hs-accordion" id="nav-people">
+                <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-people-collapse">
+                    <span><span class="mg" aria-hidden="true">♟</span>Student & Staff Management</span>
+                    <svg class="hs-accordion-active:rotate-180 w-4 h-4 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div id="nav-people-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-people">
+                    <div class="ps-2 pt-1 space-y-0.5">
+                        <div class="hs-accordion" id="nav-students">
+                            <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-students-collapse">
+                                <span><span class="mg" aria-hidden="true">☰</span>Students Directory</span>
+                                <svg class="hs-accordion-active:rotate-180 w-3.5 h-3.5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="nav-students-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-students">
+                                <div class="ps-3 pt-1 space-y-0.5 border-s border-slate-200 dark:border-slate-700 ms-4">
+                                    <a href="{% url 'portal:student_list' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'student_list' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'student_list' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">☰</span>All Students</a>
+                                    {% if request.user.role == 'ADMIN' %}
+                                    <a href="{% url 'portal:add_student' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'add_student' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'add_student' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">✚</span>Register Student</a>
+                                    <a href="{% url 'portal:bulk_upload' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'bulk_upload' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'bulk_upload' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⬆</span>Bulk Upload</a>
+                                    {% endif %}
+                                    <a href="{% url 'portal:alumni_list' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'alumni_list' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'alumni_list' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">✧</span>Alumni</a>
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if request.user.role == 'ADMIN' %}
+                        <div class="hs-accordion" id="nav-staff">
+                            <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-staff-collapse">
+                                <span><span class="mg" aria-hidden="true">⚒</span>Staff Directory</span>
+                                <svg class="hs-accordion-active:rotate-180 w-3.5 h-3.5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="nav-staff-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-staff">
+                                <div class="ps-3 pt-1 space-y-0.5 border-s border-slate-200 dark:border-slate-700 ms-4">
+                                    <a href="{% url 'portal:teacher_list' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'teacher_list' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'teacher_list' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">☰</span>Teachers</a>
+                                    <a href="{% url 'portal:support_staff_dashboard' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'support_staff_dashboard' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'support_staff_dashboard' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⚑</span>Support Staff</a>
+                                    <a href="{% url 'portal:add_teacher' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'add_teacher' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'add_teacher' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">✚</span>Add Staff</a>
+                                    <a href="{% url 'portal:activity_logs' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'activity_logs' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'activity_logs' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⌗</span>Staff Activity Log</a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <a href="{% url 'portal:parent_list' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'parent_list' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'parent_list' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⚿</span>Parent Portal</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Assessment & Reports -->
+            <div class="hs-accordion" id="nav-reports">
+                <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-reports-collapse">
+                    <span><span class="mg" aria-hidden="true">◔</span>Assessment & Reports</span>
+                    <svg class="hs-accordion-active:rotate-180 w-4 h-4 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div id="nav-reports-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-reports">
+                    <div class="ps-2 pt-1 space-y-0.5">
+                        <div class="hs-accordion" id="nav-report-cards">
+                            <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-report-cards-collapse">
+                                <span><span class="mg" aria-hidden="true">▤</span>Report Cards & Analytics</span>
+                                <svg class="hs-accordion-active:rotate-180 w-3.5 h-3.5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="nav-report-cards-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-report-cards">
+                                <div class="ps-3 pt-1 space-y-0.5 border-s border-slate-200 dark:border-slate-700 ms-4">
+                                    <a href="{% url 'portal:progress_report' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'progress_report' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'progress_report' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">◔</span>Progress Reports</a>
+                                    <a href="{% url 'portal:broadsheet' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'broadsheet' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'broadsheet' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">▨</span>Broadsheet View</a>
+                                    <a href="{% url 'portal:transcripts' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'transcripts' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'transcripts' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⧈</span>Transcripts</a>
+                                    <a href="{% url 'portal:reports_home' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'reports_home' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'reports_home' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⎙</span>Generate Reports</a>
+                                    {% if request.user.role == 'ADMIN' %}
+                                    <a href="{% url 'portal:assessment_settings' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'assessment_settings' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'assessment_settings' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⚙</span>Setup</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <a href="{% url 'certificates:list' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"><span class="mg" aria-hidden="true">⚜</span>Certificates & Receipts</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Operations, Finance & Resources -->
+            {% if request.user.role == 'ADMIN' or request.user.teacher_profile.is_class_teacher %}
+            <div class="hs-accordion" id="nav-operations">
+                <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-operations-collapse">
+                    <span><span class="mg" aria-hidden="true">¤</span>Operations, Finance & Resources</span>
+                    <svg class="hs-accordion-active:rotate-180 w-4 h-4 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div id="nav-operations-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-operations">
+                    <div class="ps-2 pt-1 space-y-0.5">
+                        <div class="hs-accordion" id="nav-fees">
+                            <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-fees-collapse">
+                                <span><span class="mg" aria-hidden="true">¤</span>Fee Management</span>
+                                <svg class="hs-accordion-active:rotate-180 w-3.5 h-3.5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="nav-fees-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-fees">
+                                <div class="ps-3 pt-1 space-y-0.5 border-s border-slate-200 dark:border-slate-700 ms-4">
+                                    <a href="{% url 'portal:finance_dashboard' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'finance_dashboard' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'finance_dashboard' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">$</span>Finance Dashboard</a>
+                                    <a href="{% url 'portal:fee_structure' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'fee_structure' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'fee_structure' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">≡</span>Fee Structure</a>
+                                    <a href="{% url 'portal:assign_fees_bulk' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'assign_fees_bulk' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'assign_fees_bulk' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⇪</span>Bulk Fee Assignment</a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="hs-accordion" id="nav-payroll">
+                            <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-payroll-collapse">
+                                <span><span class="mg" aria-hidden="true">¤</span>Staff Payroll</span>
+                                <svg class="hs-accordion-active:rotate-180 w-3.5 h-3.5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="nav-payroll-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-payroll">
+                                <div class="ps-3 pt-1 space-y-0.5 border-s border-slate-200 dark:border-slate-700 ms-4">
+                                    <a href="{% url 'payroll:payroll_home' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'payroll_home' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'payroll_home' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⌂</span>Payroll Centre</a>
+                                    <a href="{% url 'payroll:time_clock' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'time_clock' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'time_clock' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">◷</span>Time Clock</a>
+                                    {% if request.user.role == 'ADMIN' %}
+                                    <a href="{% url 'payroll:staff_directory' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'staff_directory' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'staff_directory' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⚒</span>Staff & Compensation</a>
+                                    <a href="{% url 'payroll:attendance_mark' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'attendance_mark' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'attendance_mark' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">✓</span>Staff Attendance</a>
+                                    <a href="{% url 'payroll:leave_list' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'leave_list' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'leave_list' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">✈</span>Leave Requests</a>
+                                    <a href="{% url 'payroll:payroll_records' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'payroll_records' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'payroll_records' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">▤</span>Payroll Records</a>
+                                    {% else %}
+                                    <a href="{% url 'payroll:my_payslips' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'my_payslips' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'my_payslips' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">▤</span>My Payslips</a>
+                                    <a href="{% url 'payroll:leave_list' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'leave_list' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'leave_list' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">✈</span>My Leave</a>
+                                    <a href="{% url 'payroll:attendance_history' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'attendance_history' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'attendance_history' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">✓</span>My Attendance</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="hs-accordion" id="nav-library">
+                            <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-library-collapse">
+                                <span><span class="mg" aria-hidden="true">◫</span>Library System</span>
+                                <svg class="hs-accordion-active:rotate-180 w-3.5 h-3.5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="nav-library-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-library">
+                                <div class="ps-3 pt-1 space-y-0.5 border-s border-slate-200 dark:border-slate-700 ms-4">
+                                    <a href="{% url 'portal:library_dashboard' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'library_dashboard' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'library_dashboard' %}aria-current="page"{% endif %}>Overview</a>
+                                    <a href="{% url 'portal:book_list' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'book_list' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'book_list' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">◫</span>Book Catalog</a>
+                                    <a href="{% url 'portal:borrowing_list' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'borrowing_list' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'borrowing_list' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⇄</span>Issue / Return</a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <a href="{% url 'portal:newsletter_list' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'newsletter_list' %}text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'newsletter_list' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">❏</span>Newsletters</a>
+                        {% if request.user.role == 'ADMIN' %}
+                        <a href="{% url 'elections:list' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg text-sm font-medium {% if request.resolver_match.namespace == 'elections' %}text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.namespace == 'elections' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">🗳</span>Elections</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if request.user.role == 'TEACHER' and not request.user.teacher_profile.is_class_teacher %}
+            <!-- Plain teachers: personal HR links (Operations accordion above is admin/class-teacher only) -->
+            <a href="{% url 'payroll:payroll_home' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.namespace == 'payroll' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">¤</span>My Payroll</a>
+            <a href="{% url 'payroll:time_clock' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'time_clock' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">◷</span>Time Clock</a>
+            <a href="{% url 'payroll:my_payslips' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'my_payslips' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">▤</span>My Payslips</a>
+            <a href="{% url 'payroll:leave_list' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'leave_list' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">✈</span>My Leave</a>
+            <a href="{% url 'payroll:attendance_history' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'attendance_history' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">✓</span>My Attendance</a>
+            <a href="{% url 'portal:newsletter_list' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'newsletter_list' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">❏</span>Newsletters</a>
+            {% endif %}
+
+            <!-- Platform & Administrative Tools -->
+            <div class="hs-accordion" id="nav-platform">
+                <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2.5 rounded-lg text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-platform-collapse">
+                    <span><span class="mg" aria-hidden="true">❖</span>Platform & Admin Tools</span>
+                    <svg class="hs-accordion-active:rotate-180 w-4 h-4 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+                <div id="nav-platform-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-platform">
+                    <div class="ps-2 pt-1 space-y-0.5">
+                        <a href="{% url 'swap:swap_index' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"><span class="mg" aria-hidden="true">⇄</span>Teacher Swap Marketplace</a>
+                        <a href="{% url 'portal:mwalimu_hub' %}" target="_blank" rel="noopener" class="flex items-center gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"><span class="mg" aria-hidden="true">✦</span>Mwalimu Hub</a>
+                        <a href="#" onclick="event.preventDefault(); window.dispatchEvent(new CustomEvent('open-bulk-sms-modal'));" class="flex items-center gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"><span class="mg" aria-hidden="true">✉</span>Bulk SMS</a>
+                        {% if request.user.role == 'ADMIN' %}
+                        <a href="{% url 'portal:refer_and_earn' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'refer_and_earn' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'refer_and_earn' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">✧</span>Refer & Earn</a>
+
+                        <div class="hs-accordion" id="nav-school-settings">
+                            <button type="button" class="hs-accordion-toggle w-full flex items-center justify-between gap-x-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-expanded="false" aria-controls="nav-school-settings-collapse">
+                                <span><span class="mg" aria-hidden="true">⚙</span>School Settings</span>
+                                <svg class="hs-accordion-active:rotate-180 w-3.5 h-3.5 text-slate-400 transition-transform flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="nav-school-settings-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" aria-labelledby="nav-school-settings">
+                                <div class="ps-3 pt-1 space-y-0.5 border-s border-slate-200 dark:border-slate-700 ms-4">
+                                    <a href="{% url 'portal:academic_term_settings' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'academic_term_settings' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'academic_term_settings' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">☼</span>Academic Year</a>
+                                    <a href="{% url 'portal:school_address' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'school_address' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'school_address' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⚐</span>School Profile</a>
+                                    <a href="{% url 'portal:structure' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'structure' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'structure' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">⊞</span>Structure Studio</a>
+                                    <a href="{% url 'portal:subject_setup' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'subject_setup' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'subject_setup' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">✦</span>Subjects</a>
+                                    <a href="{% url 'portal:branding_setup' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'branding_setup' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'branding_setup' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">◈</span>Branding</a>
+                                    <a href="{% url 'portal:upgrade' %}" class="block px-3 py-2 rounded-lg text-sm {% if request.resolver_match.url_name == 'upgrade' %}text-indigo-600 dark:text-indigo-400 font-medium bg-indigo-50 dark:bg-indigo-500/10{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors" {% if request.resolver_match.url_name == 'upgrade' %}aria-current="page"{% endif %}><span class="mg" aria-hidden="true">♢</span>Subscriptions</a>
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+        </nav>
+
+        <!-- ===== Footer: account ===== -->
+        <div class="side-foot p-3 border-t border-slate-100 dark:border-slate-800 space-y-0.5">
+            <a href="{% url 'portal:support' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"><span class="mg" aria-hidden="true">☏</span>Help & Support</a>
+            <a href="{% url 'portal:admin_profile' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium {% if request.resolver_match.url_name == 'admin_profile' %}bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400{% else %}text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %} transition-colors"><span class="mg" aria-hidden="true">◉</span>Profile Settings</a>
+            <a href="{% url 'portal:logout' %}" class="flex items-center gap-x-3 px-3 py-2.5 rounded-lg text-sm font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                Log Out
+            </a>
         </div>
     </div>
-</nav>
+</div>
+
+<script>
+// Slide-down mobile nav toggle (replaces Preline hs-overlay drawer)
+(function() {
+    const panel = document.getElementById('hs-overlay-sidebar');
+    const backdrop = document.getElementById('mobile-nav-backdrop');
+    const menuToggle = document.getElementById('mobile-menu-toggle');
+
+    window.toggleMobileNav = function(force) {
+        const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
+        panel.classList.toggle('open', open);
+        if (backdrop) backdrop.classList.toggle('open', open);
+        if (menuToggle) {
+            menuToggle.classList.toggle('menu-open', open);
+            menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        document.body.style.overflow = open && window.innerWidth < 1024 ? 'hidden' : '';
+    };
+
+    // Close the menu when a link inside it is clicked
+    if (panel) {
+        panel.querySelectorAll('nav a').forEach(a => {
+            a.addEventListener('click', () => window.toggleMobileNav(false));
+        });
+    }
+})();
+
+// Auto-expand accordions containing the active link
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('#hs-overlay-sidebar a[aria-current="page"]').forEach(link => {
+        let content = link.closest('.hs-accordion-content');
+        while (content) {
+            content.classList.remove('hidden');
+            const acc = content.closest('.hs-accordion');
+            if (acc) {
+                acc.classList.add('active');
+                const toggle = acc.querySelector(':scope > .hs-accordion-toggle');
+                if (toggle) toggle.setAttribute('aria-expanded', 'true');
+            }
+            content = acc ? acc.parentElement.closest('.hs-accordion-content') : null;
+        }
+    });
+});
+</script>

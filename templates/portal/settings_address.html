@@ -1,0 +1,195 @@
+{% extends "portal/base.html" %}
+
+{% block extra_css %}
+<style>
+    /* ===== LIGHT THEME OVERRIDES FOR PROFILE PAGE ===== */
+    body {
+        background-color: #f8fafc !important; /* Force light background */
+        color: #1e293b !important;
+    }
+    
+    /* Hide the global dark animated background and orbs for this page */
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+
+    .beautiful-card {
+        background: white;
+        border-radius: 2rem;
+        border: 1px solid rgba(0, 0, 0, 0.04);
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        position: relative;
+        overflow: hidden;
+    }
+    .beautiful-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 10px 10px -5px rgba(0, 0, 0, 0.03);
+        border-color: rgba(99, 102, 241, 0.1);
+    }
+
+    .input-group label {
+        display: block;
+        font-size: 0.7rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: #64748b;
+        margin-bottom: 0.5rem;
+        margin-left: 0.5rem;
+    }
+
+    .beautiful-input {
+        width: 100%;
+        padding: 1rem 1.25rem;
+        background: #f1f5f9;
+        border: 2px solid transparent;
+        border-radius: 1.25rem;
+        font-weight: 600;
+        color: #0f172a;
+        transition: all 0.2s;
+        outline: none;
+    }
+    .beautiful-input:focus {
+        background: white;
+        border-color: #6366f1;
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.08);
+    }
+
+    .btn-primary {
+        background: #6366f1;
+        color: white;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 1.25rem;
+        border-radius: 1.25rem;
+        transition: all 0.3s;
+        box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.3);
+    }
+    .btn-primary:hover {
+        background: #4f46e5;
+        transform: translateY(-2px);
+        box-shadow: 0 20px 25px -5px rgba(99, 102, 241, 0.4);
+    }
+    .btn-primary:active {
+        transform: scale(0.98);
+    }
+
+    .info-badge {
+        font-size: 0.65rem;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 0.25rem 0.75rem;
+        border-radius: 2rem;
+        background: #eef2ff;
+        color: #4f46e5;
+    }
+
+    .success-alert {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 2rem;
+        padding: 2rem;
+        animation: slideUp 0.6s ease-out;
+    }
+    @keyframes slideUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex lg:h-screen w-full lg:overflow-hidden">
+    <!-- Sidebar -->
+<!-- Main Content -->
+    <main class="flex-1 p-6 md:p-10 lg:p-12 lg:overflow-y-auto">
+        <!-- Header -->
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
+            <div>
+                <h2 class="text-3xl font-black text-slate-900 tracking-tight">Institutional Profile</h2>
+                <p class="text-slate-500 text-sm font-medium">Update the school details for <span class="text-indigo-600 font-bold">{{ school.name }}</span></p>
+            </div>
+            <a href="{% url 'portal:dashboard' %}" class="px-6 py-3 bg-white border border-slate-200 rounded-2xl text-slate-600 font-black text-[11px] uppercase tracking-widest hover:bg-slate-50 transition-all shadow-sm flex items-center gap-2 group">
+                <span class="group-hover:-translate-x-1 transition-transform">←</span> Back to Dashboard
+            </a>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+            <!-- Edit Form Card -->
+            <div class="beautiful-card p-8 md:p-10">
+                <div class="flex items-center gap-4 mb-8">
+                    <div class="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center text-2xl">📍</div>
+                    <div>
+                        <h3 class="text-xl font-black text-slate-900">Update School Address</h3>
+                        <p class="text-slate-400 text-xs font-bold uppercase tracking-widest">Official Physical & Postal Address</p>
+                    </div>
+                </div>
+
+                <!-- Tabs/Navigation for settings pages -->
+                <div class="flex border-b border-slate-100 mb-8 overflow-x-auto gap-6 pb-2">
+                    <a href="{% url 'portal:admin_profile' %}" class="pb-3 text-xs uppercase tracking-widest font-black transition-all text-slate-400 hover:text-slate-600">
+                        🔐 Security & Login
+                    </a>
+                    <a href="{% url 'portal:school_address' %}" class="pb-3 text-xs uppercase tracking-widest font-black transition-all border-b-4 border-indigo-600 text-indigo-600">
+                        📍 School Address
+                    </a>
+                    <a href="{% url 'portal:school_motto' %}" class="pb-3 text-xs uppercase tracking-widest font-black transition-all text-slate-400 hover:text-slate-600">
+                        ✨ School Motto
+                    </a>
+                </div>
+
+                <form method="POST" class="space-y-6">
+                    {% csrf_token %}
+                    
+                    <div class="input-group">
+                        <label>School Address</label>
+                        <textarea name="address" rows="3" class="beautiful-input" placeholder="e.g. P.O. Box 123 - 00100, Nairobi">{{ school.address }}</textarea>
+                    </div>
+
+                    <button type="submit" class="w-full btn-primary flex items-center justify-center gap-3 mt-4">
+                        Save Address <span>⚡</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Contextual Info / Success Section -->
+            <div class="space-y-8">
+                {% if updated %}
+                <div class="success-alert">
+                    <div class="flex items-center gap-4 mb-4">
+                        <div class="w-12 h-12 bg-emerald-500 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-emerald-200">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h4 class="text-lg font-black text-slate-900">Address Updated</h4>
+                            <p class="text-emerald-600 text-[10px] font-black uppercase tracking-widest">Saved Successfully</p>
+                        </div>
+                    </div>
+                    <p class="text-slate-600 text-xs font-semibold leading-relaxed mt-2">
+                        The new school address will now be displayed on all student report cards and official documents generated by the system.
+                    </p>
+                </div>
+                {% else %}
+                <div class="beautiful-card p-8 md:p-10">
+                    <h3 class="text-xl font-black text-slate-900 mb-4">Address Display Info</h3>
+                    <p class="text-slate-500 text-sm leading-relaxed mb-8 font-medium">
+                        The school address entered here will appear directly under the school name at the top of all generated PDF and HTML report cards.
+                    </p>
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between p-5 bg-slate-50 rounded-2xl border border-slate-100">
+                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Active Address</span>
+                            <span class="text-xs font-semibold text-slate-700">{% if school.address %}{{ school.address }}{% else %}No Address Set{% endif %}</span>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </main>
+</div>
+{% endblock %}

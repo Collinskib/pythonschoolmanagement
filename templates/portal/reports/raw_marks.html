@@ -1,0 +1,482 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Raw Marks | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+<style>
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+    }
+    .app-input {
+        background: #f8fafc !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1rem !important;
+        padding: 0.75rem 1rem !important;
+        font-size: 0.875rem !important;
+        color: #0f172a !important;
+        width: 100% !important;
+    }
+    .app-input:focus {
+        outline: none !important;
+        border-color: #6366f1 !important;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1) !important;
+    }
+    .app-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+        padding: 0.75rem 1.5rem;
+        border-radius: 1rem;
+        font-weight: 800; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
+        transition: all 0.2s;
+    }
+    .app-btn-primary { background: #4f46e5; color: white; }
+    .app-btn-primary:hover { background: #4338ca; }
+    .app-btn-outline { background: white; color: #4f46e5; border: 1px solid #4f46e5; }
+    .app-btn-outline:hover { background: #eef2ff; }
+    .raw-table th { background: #4f46e5; color: white; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.6rem; text-align: center; }
+    .raw-table td { padding: 0.6rem; font-size: 0.8rem; text-align: center; border-bottom: 1px solid #e2e8f0; }
+    .raw-table tr:hover td { background: #f8fafc; }
+    .bar { height: 0.5rem; border-radius: 9999px; background: #e2e8f0; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 9999px; background: #4f46e5; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen p-4 md:p-8">
+    <div class="max-w-[96rem] mx-auto">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tighter mb-2">Raw Marks</h1>
+                <p class="text-slate-600 text-sm font-medium">View raw scores, per-paper breakdowns, and class infographics for any assessment.</p>
+            </div>
+            <a href="{% url 'portal:reports_home' %}" class="app-btn app-btn-outline">&larr; Back to Reports</a>
+        </div>
+
+        <div class="app-card p-6 mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+                <div>
+                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Grade</label>
+                    <select id="gradeSelect" class="app-input mt-2">
+                        <option value="">Select Grade</option>
+                        {% for g in grades %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Stream</label>
+                    <select id="streamSelect" class="app-input mt-2">
+                        <option value="">All Streams</option>
+                        {% for s in streams %}<option value="{{ s.id }}" data-grade="{{ s.grade.id }}">{{ s.grade.name }} - {{ s.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Assessment</label>
+                    <select id="assessmentSelect" class="app-input mt-2">
+                        <option value="">Select Assessment</option>
+                        {% for a in assessments %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-span-2 flex gap-2">
+                    <button type="button" id="loadBtn" class="app-btn app-btn-primary flex-1">Load Raw Marks</button>
+                    <button type="button" id="downloadBtn" class="app-btn app-btn-outline flex-1" disabled>Download Raw Marks</button>
+                </div>
+        </div>
+
+        <div id="loading" class="hidden text-center py-12 text-slate-500 font-medium">Loading raw marks...</div>
+
+        <!-- Download Options Modal -->
+        <div id="downloadModal" class="fixed inset-0 z-50 hidden flex items-center justify-center" style="background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(4px);">
+            <div class="app-card p-8 max-w-md w-full mx-4">
+                <h3 class="text-2xl font-black text-slate-900 mb-2">Download Raw Marks</h3>
+                <p class="text-slate-600 text-sm mb-6">Choose how you want the PDF laid out.</p>
+                <div class="space-y-3">
+                    <button type="button" data-mode="grid" class="download-option app-btn app-btn-primary w-full">All Subjects on Grid (Landscape)</button>
+                    <button type="button" data-mode="per_subject" class="download-option app-btn app-btn-outline w-full">Individual Lists for Each Subject</button>
+                    <button type="button" id="closeDownloadModal" class="app-btn app-btn-outline w-full">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="results" class="hidden space-y-8">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="infographics"></div>
+
+            <div class="app-card p-6">
+                <h2 class="text-xl font-black text-slate-900 mb-4">Raw Marks Table</h2>
+                <div id="tableContainer" class="overflow-x-auto rounded-xl border border-slate-200"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let rawData = null;
+const gradeSelect = document.getElementById('gradeSelect');
+const streamSelect = document.getElementById('streamSelect');
+const assessmentSelect = document.getElementById('assessmentSelect');
+const loadBtn = document.getElementById('loadBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+const loading = document.getElementById('loading');
+const results = document.getElementById('results');
+const tableContainer = document.getElementById('tableContainer');
+const infographics = document.getElementById('infographics');
+
+function loadImage(url) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'Anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('Failed to load image: ' + url));
+        img.src = url;
+    });
+}
+
+function getImageFormat(url) {
+    const ext = (url.split('.').pop() || '').toLowerCase();
+    if (['png'].includes(ext)) return 'PNG';
+    if (['jpg', 'jpeg'].includes(ext)) return 'JPEG';
+    return 'PNG';
+}
+
+// Stream filtering by grade
+gradeSelect.addEventListener('change', () => {
+    const gid = gradeSelect.value;
+    Array.from(streamSelect.options).forEach(opt => {
+        if (opt.value === '' || !gid || opt.dataset.grade === gid) {
+            opt.hidden = false;
+        } else {
+            opt.hidden = true;
+        }
+    });
+    if (streamSelect.value && !Array.from(streamSelect.options).some(o => o.value === streamSelect.value && !o.hidden)) {
+        streamSelect.value = '';
+    }
+});
+
+function formatNumber(n) {
+    if (n === '' || n === null || n === undefined || Number.isNaN(n)) return '-';
+    return parseFloat(n).toFixed(2).replace(/\.00$/, '');
+}
+
+function computeStats(subjectIndex) {
+    const values = [];
+    rawData.students.forEach(s => {
+        const m = s.marks[subjectIndex];
+        if (m && m.raw_score !== '-' && typeof m.raw_score === 'number' && m.raw_score >= 0) {
+            values.push(m.raw_score);
+        }
+    });
+    if (!values.length) return { mean: 0, min: 0, max: 0, count: 0 };
+    const sum = values.reduce((a, b) => a + b, 0);
+    return {
+        mean: sum / values.length,
+        min: Math.min(...values),
+        max: Math.max(...values),
+        count: values.length
+    };
+}
+
+function buildTable() {
+    const expandedHeaders = [];
+    const subjectIndexMap = [];
+    rawData.subjects.forEach((subject, sIdx) => {
+        if (subject.is_multi_paper && subject.papers.length) {
+            subject.papers.forEach(p => {
+                expandedHeaders.push(`${subject.name} ${p.name}`);
+                subjectIndexMap.push({ sIdx, paperCode: p.code });
+            });
+            expandedHeaders.push(`${subject.name} Total`);
+            subjectIndexMap.push({ sIdx, total: true });
+        } else {
+            expandedHeaders.push(subject.name);
+            subjectIndexMap.push({ sIdx });
+        }
+    });
+
+    let html = '<table class="w-full min-w-max border-collapse raw-table"><thead><tr>';
+    html += '<th>#</th><th>ADM</th><th>Student Name</th><th>Gender</th>';
+    expandedHeaders.forEach(h => html += `<th class="whitespace-nowrap">${h}</th>`);
+    html += '</tr></thead><tbody>';
+
+    rawData.students.forEach((s, i) => {
+        html += `<tr><td class="font-bold">${i + 1}</td><td>${s.adm}</td><td class="text-left font-bold">${s.name}</td><td>${s.gender}</td>`;
+        subjectIndexMap.forEach(cell => {
+            const m = s.marks[cell.sIdx];
+            let val = '-';
+            if (m) {
+                if (cell.paperCode) {
+                    val = m.paper_scores && m.paper_scores[cell.paperCode] !== undefined ? formatNumber(m.paper_scores[cell.paperCode]) : '-';
+                } else if (cell.total) {
+                    val = m.raw_score !== '-' ? formatNumber(m.raw_score) : '-';
+                } else {
+                    val = m.raw_score !== '-' ? formatNumber(m.raw_score) : '-';
+                }
+            }
+            html += `<td class="whitespace-nowrap">${val}</td>`;
+        });
+        html += '</tr>';
+    });
+
+    html += '</tbody></table>';
+    tableContainer.innerHTML = html;
+}
+
+function buildInfographics() {
+    let total = 0, count = 0, max = -Infinity, min = Infinity;
+    const gradeCounts = {};
+    rawData.students.forEach(s => {
+        if (s.avg !== undefined && !Number.isNaN(s.avg)) {
+            total += s.avg; count++;
+            if (s.avg > max) max = s.avg;
+            if (s.avg < min) min = s.avg;
+            const g = s.grade || 'N/A';
+            gradeCounts[g] = (gradeCounts[g] || 0) + 1;
+        }
+    });
+    const mean = count ? total / count : 0;
+
+    let igs = '';
+    igs += card('Students', rawData.students.length, 'text-indigo-600');
+    igs += card('Class Avg', formatNumber(mean), 'text-emerald-600');
+    igs += card('Highest Avg', count ? formatNumber(max) : '-', 'text-sky-600');
+    igs += card('Lowest Avg', count ? formatNumber(min) : '-', 'text-rose-600');
+    infographics.innerHTML = igs;
+}
+
+function card(label, value, color) {
+    return `<div class="app-card p-5 text-center">
+        <div class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">${label}</div>
+        <div class="text-3xl font-black ${color}">${value}</div>
+    </div>`;
+}
+
+async function loadRawMarks() {
+    const gradeId = gradeSelect.value;
+    const streamId = streamSelect.value;
+    const assessmentId = assessmentSelect.value;
+    if (!gradeId || !assessmentId) {
+        alert('Please select Grade and Assessment.');
+        return;
+    }
+    loading.classList.remove('hidden');
+    results.classList.add('hidden');
+    try {
+        const params = new URLSearchParams({
+            grade_id: gradeId,
+            stream_id: streamId,
+            assessment_id: assessmentId,
+            sort: 'name',
+            format: 'json',
+            type: 'scoresheet'
+        });
+        const url = `{% url 'portal:broadsheet' %}?${params.toString()}`;
+        const resp = await fetch(url);
+        rawData = await resp.json();
+        if (!rawData.students || !rawData.students.length) {
+            alert('No student data found.');
+            loading.classList.add('hidden');
+            return;
+        }
+        buildTable();
+        buildInfographics();
+        loading.classList.add('hidden');
+        results.classList.remove('hidden');
+        downloadBtn.disabled = false;
+    } catch (e) {
+        console.error(e);
+        alert('Failed to load raw marks.');
+        loading.classList.add('hidden');
+    }
+}
+
+async function downloadRawPdf(mode) {
+    if (!rawData) {
+        alert('Please load raw marks first.');
+        return;
+    }
+    downloadBtn.disabled = true;
+    downloadBtn.textContent = 'Generating...';
+    try {
+        const { jsPDF } = window.jspdf;
+
+        const expandedSubjects = [];
+        const subjectIndexMap = [];
+        rawData.subjects.forEach((subject, sIdx) => {
+            if (subject.is_multi_paper && subject.papers.length) {
+                subject.papers.forEach(p => {
+                    expandedSubjects.push(`${subject.name} ${p.name}`);
+                    subjectIndexMap.push({ sIdx, paperCode: p.code });
+                });
+                expandedSubjects.push(`${subject.name} Total`);
+                subjectIndexMap.push({ sIdx, total: true });
+            } else {
+                expandedSubjects.push(subject.name);
+                subjectIndexMap.push({ sIdx });
+            }
+        });
+
+        const rows = rawData.students.map((s, i) => {
+            const row = [i + 1, s.adm, s.name, s.gender];
+            subjectIndexMap.forEach(cell => {
+                const m = s.marks[cell.sIdx];
+                if (!m) { row.push('-'); return; }
+                if (cell.paperCode) row.push(m.paper_scores && m.paper_scores[cell.paperCode] !== undefined ? formatNumber(m.paper_scores[cell.paperCode]) : '-');
+                else row.push(m.raw_score !== '-' ? formatNumber(m.raw_score) : '-');
+            });
+            return row;
+        });
+
+        let logoImg = null;
+        let logoFormat = 'PNG';
+        if (rawData.logo_url) {
+            try {
+                logoImg = await loadImage(rawData.logo_url);
+                logoFormat = getImageFormat(rawData.logo_url);
+            } catch (err) { console.error('Logo load failed:', err); }
+        }
+
+        function drawHeader(doc, subName = '') {
+            const pageWidth = doc.internal.pageSize.width;
+            let yPos = 10;
+            if (logoImg) {
+                const logoHeight = 18;
+                const logoWidth = Math.min(40, logoHeight * (logoImg.width / logoImg.height));
+                doc.addImage(logoImg, logoFormat, 10, yPos, logoWidth, logoHeight);
+                yPos += 8;
+            }
+            doc.setFontSize(14);
+            doc.setTextColor(15, 23, 42);
+            doc.setFont('helvetica', 'bold');
+            doc.text((rawData.school_name || 'RAW MARKS').toUpperCase(), pageWidth / 2, yPos, { align: 'center' });
+            yPos += 6;
+
+            const brandParts = [];
+            if (rawData.school_motto) brandParts.push(rawData.school_motto);
+            if (rawData.school_address) brandParts.push(rawData.school_address);
+            if (rawData.school_phone) brandParts.push(`Tel: ${rawData.school_phone}`);
+            if (brandParts.length) {
+                doc.setFontSize(8);
+                doc.setTextColor(100, 116, 139);
+                doc.setFont('helvetica', 'italic');
+                doc.text(brandParts.join('  •  '), pageWidth / 2, yPos, { align: 'center' });
+                yPos += 5;
+            }
+
+            doc.setDrawColor(226, 232, 240);
+            doc.line(8, yPos, pageWidth - 8, yPos);
+            yPos += 4;
+
+            doc.setFontSize(9);
+            doc.setTextColor(79, 70, 229);
+            doc.setFont('helvetica', 'bold');
+            const sub = subName ? ' • ' + subName : '';
+            doc.text(`${rawData.grade_name}${rawData.stream_name ? ' - ' + rawData.stream_name : ''} • ${rawData.assessment_name}${sub}`, pageWidth / 2, yPos, { align: 'center' });
+        }
+
+        if (mode === 'per_subject') {
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const baseColumnStyles = { 0: { halign: 'center', cellWidth: 6 }, 1: { halign: 'left', cellWidth: 16 }, 2: { halign: 'left', cellWidth: 45 }, 3: { halign: 'center', cellWidth: 10 } };
+            let first = true;
+
+            for (const subject of rawData.subjects) {
+                if (!first) doc.addPage();
+                first = false;
+
+                const sIdx = rawData.subjects.indexOf(subject);
+                const headers = ['#', 'ADM', 'Student Name', 'Gender'];
+                const cellMap = [];
+                if (subject.is_multi_paper && subject.papers.length) {
+                    subject.papers.forEach(p => {
+                        headers.push(`${subject.name} ${p.name}`);
+                        cellMap.push({ paperCode: p.code });
+                    });
+                    headers.push(`${subject.name} Total`);
+                    cellMap.push({ total: true });
+                } else {
+                    headers.push(subject.name);
+                    cellMap.push({ single: true });
+                }
+
+                const pages = rawData.students.map((s, i) => {
+                    const row = [i + 1, s.adm, s.name, s.gender];
+                    const m = s.marks[sIdx];
+                    cellMap.forEach(cell => {
+                        if (!m) { row.push('-'); return; }
+                        if (cell.paperCode) row.push(m.paper_scores && m.paper_scores[cell.paperCode] !== undefined ? formatNumber(m.paper_scores[cell.paperCode]) : '-');
+                        else row.push(m.raw_score !== '-' ? formatNumber(m.raw_score) : '-');
+                    });
+                    return row;
+                });
+
+                doc.autoTable({
+                    head: [headers],
+                    body: pages,
+                    didDrawPage: (data) => drawHeader(data.doc, subject.name),
+                    theme: 'grid',
+                    headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 8, halign: 'center' },
+                    styles: { fontSize: 8, cellPadding: 0.6, halign: 'center', valign: 'middle' },
+                    columnStyles: baseColumnStyles,
+                    tableWidth: 'auto',
+                    margin: { top: 45, bottom: 8, left: 8, right: 8 }
+                });
+            }
+
+            doc.save(`Raw_Marks_${rawData.grade_name.replace(/\s+/g, '_')}_${rawData.assessment_name.replace(/\s+/g, '_')}_Per_Subject.pdf`);
+        } else {
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+            doc.autoTable({
+                head: [['#', 'ADM', 'Student Name', 'Gender', ...expandedSubjects]],
+                body: rows,
+                didDrawPage: (data) => drawHeader(data.doc),
+                theme: 'grid',
+                headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 6, halign: 'center' },
+                styles: { fontSize: 6, cellPadding: 0.5, halign: 'center', valign: 'middle' },
+                columnStyles: { 0: { cellWidth: 6 }, 1: { cellWidth: 16 }, 2: { halign: 'left', cellWidth: 34 }, 3: { cellWidth: 10 } },
+                tableWidth: 'auto',
+                margin: { top: 45, bottom: 8, left: 8, right: 8 }
+            });
+
+            doc.save(`Raw_Marks_${rawData.grade_name.replace(/\s+/g, '_')}_${rawData.assessment_name.replace(/\s+/g, '_')}_Grid.pdf`);
+        }
+    } catch (e) {
+        console.error(e);
+        alert('Failed to generate PDF.');
+    } finally {
+        downloadBtn.disabled = false;
+        downloadBtn.textContent = 'Download Raw Marks';
+        document.getElementById('downloadModal').classList.add('hidden');
+    }
+}
+
+function openDownloadModal() {
+    if (!rawData) {
+        alert('Please load raw marks first.');
+        return;
+    }
+    document.getElementById('downloadModal').classList.remove('hidden');
+}
+
+function closeDownloadModal() {
+    document.getElementById('downloadModal').classList.add('hidden');
+}
+
+loadBtn.addEventListener('click', loadRawMarks);
+downloadBtn.addEventListener('click', openDownloadModal);
+
+document.querySelectorAll('.download-option').forEach(btn => {
+    btn.addEventListener('click', () => {
+        closeDownloadModal();
+        downloadRawPdf(btn.dataset.mode);
+    });
+});
+
+document.getElementById('closeDownloadModal').addEventListener('click', closeDownloadModal);
+document.getElementById('downloadModal').addEventListener('click', (e) => {
+    if (e.target.id === 'downloadModal') closeDownloadModal();
+});
+</script>
+{% endblock %}
