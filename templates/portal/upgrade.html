@@ -1,0 +1,449 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Remove Trial Limits | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Match Dashboard Style */
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+
+    .upgrade-container {
+        min-height: calc(100vh - 200px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 2rem 1rem;
+    }
+
+    .premium-card {
+        background: white !important;
+        border-radius: 2rem !important;
+        border: 1px solid #e2e8f0 !important;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05) !important;
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        overflow: hidden;
+        width: 100%;
+        max-width: 800px;
+    }
+
+    .gradient-header {
+        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        padding: 3rem 2rem;
+        text-align: center;
+        color: white !important;
+    }
+    .gradient-header * { color: white !important; }
+
+    .app-input-light {
+        width: 100%;
+        padding: 1rem 1.25rem;
+        background-color: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1rem;
+        outline: none;
+        transition: all 0.2s;
+        font-weight: 600;
+        font-size: 0.875rem;
+        color: #0f172a;
+    }
+    .app-input-light:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+    }
+
+    .benefit-item {
+        display: flex;
+        gap: 1rem;
+        padding: 1rem;
+        border-radius: 1rem;
+        border: 1px solid #f8fafc;
+        transition: all 0.2s;
+    }
+    .benefit-item:hover {
+        background-color: #f8fafc;
+    }
+
+    .pain-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        padding: 1.25rem;
+        transition: all 0.2s;
+    }
+    .pain-card:hover {
+        border-color: #fca5a5;
+        box-shadow: 0 10px 20px -5px rgba(220, 38, 38, 0.08);
+    }
+
+    .fomo-banner {
+        background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
+        color: white;
+        border-radius: 1.5rem;
+        padding: 1.25rem;
+    }
+
+    .cta-whatsapp {
+        background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
+    }
+    .cta-whatsapp:hover {
+        background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+    }
+
+    .cta-call {
+        background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+    }
+    .cta-call:hover {
+        background: linear-gradient(135deg, #4338ca 0%, #3730a3 100%);
+    }
+
+    .mobile-cta {
+        display: none;
+    }
+
+    @media (max-width: 768px) {
+        .gradient-header { padding: 2rem 1rem; }
+        .premium-card { border-radius: 1.5rem !important; }
+        .mobile-cta {
+            display: block;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            padding: 0.75rem 1rem;
+            background: white;
+            box-shadow: 0 -10px 30px -5px rgba(0, 0, 0, 0.1);
+        }
+        .main-content {
+            padding-bottom: 5rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row min-h-screen bg-[#f8fafc]" 
+     x-data="{
+        isPro: '{{ school.is_paid }}' === 'True',
+        expiryDate: '{{ school.pro_expiry_date|date:'d M Y'|default:'N/A' }}',
+        status: 'idle',
+        message: '',
+        isMobile: /iPhone|iPad|iPod|Android/i.test(navigator.userAgent),
+        formData: {
+            full_name: '{{ last_request.full_name|default:'' }}',
+            personal_email: '{{ last_request.personal_email|default:request.user.email|default:'' }}',
+            personal_phone: '{{ last_request.personal_phone|default:'' }}',
+            school_code: '{{ school.code }}'
+        },
+        async handleSubmit() {
+            this.status = 'sending';
+            try {
+                const response = await fetch('{% url 'portal:upgrade' %}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    },
+                    body: JSON.stringify(this.formData)
+                });
+
+                if (response.ok) {
+                    this.status = 'success';
+                    if (this.isMobile) {
+                        const whatsappMsg = `Hi Mwalimu Ease! I'd like to upgrade my school.\n\nName: ${this.formData.full_name}\nSchool Code: ${this.formData.school_code}\nEmail: ${this.formData.personal_email}\nPhone: ${this.formData.personal_phone}`;
+                        const encodedMsg = encodeURIComponent(whatsappMsg);
+                        window.open(`https://wa.me/254746677888?text=${encodedMsg}`, '_blank');
+                    }
+                } else {
+                    const data = await response.json();
+                    this.status = 'error';
+                    this.message = data.message || 'Something went wrong.';
+                }
+            } catch (err) {
+                this.status = 'error';
+                this.message = 'Network error. Please try again.';
+            }
+        }
+     }">
+    <!-- Sidebar -->
+<div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar relative">
+        <div class="upgrade-container main-content">
+            <div class="w-full max-w-3xl">
+                
+                <!-- Success State -->
+                <template x-if="status === 'success'">
+                    <div class="premium-card p-12 text-center animate-slide-in">
+                        <div class="w-24 h-24 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                            </svg>
+                        </div>
+                        <h2 class="text-4xl font-black text-slate-900 mb-6">We Received Your Request</h2>
+                        <p class="text-slate-600 text-xl mb-10 leading-relaxed max-w-md mx-auto">
+                            We will review your Pro activation details and be in touch within 15 minutes during business hours. Once confirmed, your school can print clean, watermark-free reports and issue digital receipts.
+                        </p>
+                        <a href="{% url 'portal:dashboard' %}" class="inline-block px-10 py-5 bg-indigo-600 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl shadow-indigo-200 hover:bg-indigo-700 transition-all active:scale-95">
+                            Back to Dashboard
+                        </a>
+                    </div>
+                </template>
+
+                <!-- Active Pro State -->
+                <template x-if="isPro && status === 'idle'">
+                    <div class="premium-card animate-slide-in">
+                        <div class="gradient-header bg-gradient-to-r from-emerald-500 to-teal-600">
+                            <span class="inline-block px-4 py-2 bg-white/20 rounded-full text-[10px] font-black uppercase tracking-[0.2em] mb-4">
+                                Premium Active
+                            </span>
+                            <h1 class="text-4xl md:text-5xl font-black mb-4 tracking-tight">Pro Is Active</h1>
+                            <p class="text-emerald-50 text-lg max-w-md mx-auto font-medium">
+                                Your school is on Mwalimu Ease Pro. Thank you. Your records are ready for parents, bursars, and education officers without trial watermarks.
+                            </p>
+                        </div>
+                        <div class="p-12 text-center">
+                            <div class="inline-flex flex-col items-center p-8 bg-emerald-50 rounded-[2.5rem] border border-emerald-100 mb-8">
+                                <span class="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-2">Subscription Expires On</span>
+                                <span class="text-3xl font-black text-slate-900" x-text="expiryDate"></span>
+                            </div>
+                            <p class="text-slate-500 mb-8 max-w-sm mx-auto">
+                                Need to extend your subscription, ask about the next year, or get help with a report? Message or call us and we will sort it out.
+                            </p>
+                            <a href="https://wa.me/254746677888?text=Hi%20Mwalimu%20Ease%2C%20I%20need%20help%20with%20my%20Pro%20subscription." 
+                               target="_blank"
+                               class="inline-flex items-center justify-center gap-2 px-10 py-5 cta-whatsapp text-white font-black uppercase tracking-widest rounded-2xl hover:scale-105 transition-all active:scale-95 shadow-xl">
+                                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.496.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.692.248-1.285.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.999-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.828A11.813 11.813 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.134 1.585 5.939L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.006c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                                Message on WhatsApp
+                            </a>
+                            <p x-show="!isMobile" class="text-center text-sm text-slate-500 font-bold mt-4">
+                                On desktop? Copy <span class="select-all text-slate-900 bg-slate-100 px-2 py-1 rounded-lg font-black">+254 746 677 888</span> and text us on WhatsApp.
+                            </p>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- Initial/Form State -->
+                <template x-if="!isPro && status !== 'success' || status === 'resend'">
+                    <div class="premium-card animate-slide-in">
+                        <div class="gradient-header">
+                            <span class="inline-block px-4 py-2 bg-white/20 rounded-full text-[10px] font-black uppercase tracking-[0.2em] mb-4">
+                                Finish Your Setup
+                            </span>
+                            <h1 class="text-4xl md:text-5xl font-black mb-4 tracking-tight">Remove Trial Limits and Print Real Reports</h1>
+                            <p class="text-indigo-100 text-lg max-w-md mx-auto font-medium">
+                                You have already added your students, teachers, marks, and fees. Upgrading to Mwalimu Ease Pro removes the trial watermarks so you can print clean report cards and issue verifiable fee receipts.
+                            </p>
+                        </div>
+
+                        <div class="p-6 md:p-10">
+
+                            <!-- Fear of loss -->
+                            <div class="mb-10 p-6 bg-rose-50 border border-rose-100 rounded-2xl">
+                                <div class="flex items-start gap-4">
+                                    <div class="w-10 h-10 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center flex-shrink-0 text-lg">⚠️</div>
+                                    <div>
+                                        <h3 class="font-black text-rose-900 text-sm uppercase tracking-tight mb-1">Trial Reports Still Show Sample Watermarks</h3>
+                                        <p class="text-sm text-rose-700 font-medium leading-relaxed">
+                                            While you are on the free trial, every report card, fee receipt, and statement carries a <strong>"TEST / SAMPLE ONLY"</strong> mark. Upgrading to Pro replaces that with clean, official documents you can confidently share with parents and education officers.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Why upgrade -->
+                            <h3 class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4">What Changes When You Activate Pro</h3>
+                            <div class="grid sm:grid-cols-2 gap-4 mb-10">
+                                <div class="pain-card">
+                                    <div class="w-10 h-10 bg-indigo-50 text-indigo-500 rounded-xl flex items-center justify-center mb-3 text-xl">📄</div>
+                                    <h4 class="font-black text-slate-900 mb-1">Clean, Watermark-Free Reports</h4>
+                                    <p class="text-sm text-slate-500 font-medium">Print CBC and 8-4-4 report cards without the trial banner, so parents and officials see final, official documents.</p>
+                                </div>
+                                <div class="pain-card">
+                                    <div class="w-10 h-10 bg-emerald-50 text-emerald-500 rounded-xl flex items-center justify-center mb-3 text-xl">💰</div>
+                                    <h4 class="font-black text-slate-900 mb-1">Clear Fee Records</h4>
+                                    <p class="text-sm text-slate-500 font-medium">Issue digital and printed receipts with traceable records, so bursars can answer parent questions quickly and accurately.</p>
+                                </div>
+                                <div class="pain-card">
+                                    <div class="w-10 h-10 bg-amber-50 text-amber-500 rounded-xl flex items-center justify-center mb-3 text-xl">⏰</div>
+                                    <h4 class="font-black text-slate-900 mb-1">Fewer Weekend Hours</h4>
+                                    <p class="text-sm text-slate-500 font-medium">Batch-generate class report sets in minutes instead of copying marks into spreadsheets over the weekend.</p>
+                                </div>
+                                <div class="pain-card">
+                                    <div class="w-10 h-10 bg-violet-50 text-violet-500 rounded-xl flex items-center justify-center mb-3 text-xl">📢</div>
+                                    <h4 class="font-black text-slate-900 mb-1">Faster Parent Updates</h4>
+                                    <p class="text-sm text-slate-500 font-medium">Send marks and fee updates by SMS the moment they are ready, without chasing parents one by one.</p>
+                                </div>
+                            </div>
+
+                            <!-- Cost of inaction -->
+                            <div class="fomo-banner mb-10">
+                                <div class="flex items-start gap-4">
+                                    <div class="text-3xl">🚀</div>
+                                    <div>
+                                        <h3 class="font-black text-white text-lg uppercase tracking-tight mb-1">Manual Reporting Has a Hidden Cost</h3>
+                                        <p class="text-sm text-white/90 font-medium leading-relaxed">
+                                            A teacher can spend a full weekend copying marks into spreadsheets and formatting report cards by hand. Mwalimu Ease Pro turns that into a short, repeatable process — clean reports, clear receipts, and more time for actual teaching.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Pricing -->
+                            <div class="mb-10 p-6 bg-emerald-50 border border-emerald-100 rounded-2xl text-center">
+                                <h3 class="font-black text-emerald-900 text-lg uppercase tracking-tight mb-2">Predictable Pricing for One School Year at a Time</h3>
+                                <p class="text-slate-600 text-sm font-medium mb-4 leading-relaxed">
+                                    Activate Pro for <strong class="text-emerald-700">Ksh 110 per new student, once</strong>. Year 1 maintenance is free. Returning students re-enroll for Ksh 0.
+                                </p>
+                                <p class="text-slate-600 text-sm font-medium mb-4 leading-relaxed">
+                                    For most schools, that is less than a single day of staff overtime spent on manual reports — and it removes the watermark from every report card you print this year.
+                                </p>
+                                <div class="grid sm:grid-cols-2 gap-3 text-left">
+                                    <div class="flex items-center gap-2 text-sm text-slate-600 font-bold">
+                                        <span class="text-emerald-600">✓</span> Ksh 110 per new student, paid once
+                                    </div>
+                                    <div class="flex items-center gap-2 text-sm text-slate-600 font-bold">
+                                        <span class="text-emerald-600">✓</span> Year 1 hosting and support included
+                                    </div>
+                                    <div class="flex items-center gap-2 text-sm text-slate-600 font-bold">
+                                        <span class="text-emerald-600">✓</span> Returning students re-admitted free
+                                    </div>
+                                    <div class="flex items-center gap-2 text-sm text-slate-600 font-bold">
+                                        <span class="text-emerald-600">✓</span> Free setup and migration guidance
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Fast-Track Option 1 -->
+                            <div class="mb-10 p-6 bg-indigo-50 border border-indigo-100 rounded-2xl text-center">
+                                <span class="inline-block px-3 py-1 bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase tracking-widest rounded-full mb-3">Option 1: Message Us Now (Fastest)</span>
+                                <h3 class="font-black text-slate-900 text-lg uppercase tracking-tight mb-2">Talk to a member of the team</h3>
+                                <p class="text-slate-500 text-sm font-medium mb-6">We can answer your questions and activate your school account quickly.</p>
+                                <div class="grid sm:grid-cols-2 gap-4">
+                                    <a href="https://wa.me/254746677888?text=Hi%20Mwalimu%20Ease%2C%20I%20want%20to%20upgrade%20my%20school%20to%20Pro." 
+                                       target="_blank"
+                                       class="cta-whatsapp inline-flex items-center justify-center gap-2 px-6 py-5 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-[1.02] transition-all active:scale-95">
+                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.496.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.692.248-1.285.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.999-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.828A11.813 11.813 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.134 1.585 5.939L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.006c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                                        Message on WhatsApp
+                                    </a>
+                                    <a href="tel:+254746677888" 
+                                       class="cta-call inline-flex items-center justify-center gap-2 px-6 py-5 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl hover:scale-[1.02] transition-all active:scale-95">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                                        </svg>
+                                        Call 0746 677 888
+                                    </a>
+                                </div>
+                                <p x-show="!isMobile" class="text-center text-sm text-slate-500 font-bold mt-4">
+                                    Using desktop? Save <span class="select-all text-slate-900 bg-white px-2 py-1 rounded-lg font-black">+254 746 677 888</span> to message us on WhatsApp.
+                                </p>
+                            </div>
+
+                            <!-- Option 2: Request an upgrade call -->
+                            <div class="mb-6 p-6 bg-slate-50 border border-slate-100 rounded-2xl">
+                                <span class="inline-block px-3 py-1 bg-slate-200 text-slate-700 text-[10px] font-black uppercase tracking-widest rounded-full mb-3">Option 2: Request a Call Back</span>
+                                <h3 class="font-black text-slate-900 text-lg uppercase tracking-tight mb-1">Leave your details and we will call you</h3>
+                                <p class="text-slate-500 text-sm font-medium mb-6">An onboarding specialist will phone you to confirm your details and activate your school account.</p>
+
+                                <form @submit.prevent="handleSubmit" class="space-y-6">
+                                    <div class="grid md:grid-cols-2 gap-6">
+                                        <div class="space-y-2">
+                                            <label class="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Full Name</label>
+                                            <input 
+                                                type="text" 
+                                                name="full_name"
+                                                required
+                                                x-model="formData.full_name"
+                                                placeholder="e.g. Principal Jane Doe"
+                                                class="app-input-light"
+                                            />
+                                        </div>
+                                        <div class="space-y-2">
+                                            <label class="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">School Code / Name</label>
+                                            <input 
+                                                type="text" 
+                                                readOnly
+                                                x-model="formData.school_code"
+                                                class="app-input-light bg-slate-100 opacity-60 cursor-not-allowed"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div class="grid md:grid-cols-2 gap-6">
+                                        <div class="space-y-2">
+                                            <label class="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Phone Number</label>
+                                            <input 
+                                                type="tel" 
+                                                name="personal_phone"
+                                                required
+                                                x-model="formData.personal_phone"
+                                                placeholder="0707 XXX XXX"
+                                                class="app-input-light"
+                                            />
+                                        </div>
+                                        <div class="space-y-2">
+                                            <label class="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Email Address</label>
+                                            <input 
+                                                type="email" 
+                                                name="personal_email"
+                                                required
+                                                x-model="formData.personal_email"
+                                                placeholder="yourname@gmail.com"
+                                                class="app-input-light"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div x-show="status === 'error'" class="p-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 text-sm font-bold" x-text="message">
+                                    </div>
+
+                                    <button 
+                                        type="submit"
+                                        :disabled="status === 'sending'"
+                                        class="w-full py-5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-xl flex items-center justify-center gap-3 group active:scale-95"
+                                    >
+                                        <template x-if="status === 'sending'">
+                                            <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                            </svg>
+                                        </template>
+                                        <template x-if="status !== 'sending'">
+                                            <div class="flex items-center gap-3">
+                                                <span>Request Pro Activation</span>
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                                </svg>
+                                            </div>
+                                        </template>
+                                    </button>
+                                    
+                                    <p class="text-center text-slate-400 text-xs font-bold uppercase tracking-widest pt-2">
+                                        ⚡ We usually respond within 15 minutes during standard business hours.
+                                    </p>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+            </div>
+        </div>
+
+        <!-- Mobile sticky WhatsApp button -->
+        <div class="mobile-cta" x-show="!isPro && status !== 'success'">
+            <a href="https://wa.me/254746677888?text=Hi%20Mwalimu%20Ease%2C%20I%20want%20to%20upgrade%20my%20school%20to%20Pro." 
+               target="_blank"
+               class="cta-whatsapp w-full py-4 text-white rounded-2xl font-black uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.496.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.692.248-1.285.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.999-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.828A11.813 11.813 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.134 1.585 5.939L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.006c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                Message on WhatsApp
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

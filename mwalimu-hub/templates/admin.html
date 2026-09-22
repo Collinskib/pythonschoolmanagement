@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin | Mwalimu Hub</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 2rem 1.5rem; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+    }
+    header h1 { font-size: 1.5rem; color: #115e59; }
+    header a {
+      color: #0f766e;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .form-card {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 18px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+      margin-bottom: 2rem;
+    }
+    .form-card h2 { margin-bottom: 1rem; font-size: 1.2rem; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+    label {
+      display: block;
+      margin-bottom: 1rem;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+    input, textarea, select {
+      width: 100%;
+      margin-top: 0.4rem;
+      padding: 0.7rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      font: inherit;
+    }
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+    }
+    .actions button {
+      padding: 0.8rem 1.4rem;
+      border: none;
+      border-radius: 12px;
+      background: #0f766e;
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .actions a {
+      color: #64748b;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.05);
+    }
+    th, td {
+      padding: 1rem;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+    th { background: #f1f5f9; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    td img { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; }
+    .desc { max-width: 260px; color: #64748b; font-size: 0.9rem; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      background: #f1f5f9;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #0f766e;
+      margin-bottom: 0.15rem;
+    }
+    .row-actions { display: flex; gap: 0.5rem; }
+    .row-actions a, .row-actions button {
+      padding: 0.45rem 0.8rem;
+      border-radius: 8px;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+    }
+    .row-actions a { background: #e0f2fe; color: #0369a1; }
+    .row-actions button { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Mwalimu Hub Admin</h1>
+      <a href="/admin/logout">Logout</a>
+    </header>
+
+    <div class="form-card">
+      <h2>{% if edit_product %}Edit product{% else %}Add new product{% endif %}</h2>
+      <form action="/admin/products" method="post" enctype="multipart/form-data">
+        {% if edit_product %}<input type="hidden" name="id" value="{{ edit_product.id }}" />{% endif %}
+        <label>
+          Name
+          <input type="text" name="name" required value="{{ edit_product.name if edit_product else '' }}" />
+        </label>
+        <label>
+          Description
+          <textarea name="description" rows="3" required>{{ edit_product.desc if edit_product else '' }}</textarea>
+        </label>
+        <div class="form-grid">
+          <label>
+            Price (KSh)
+            <input type="number" name="price" min="0" required value="{{ edit_product.price if edit_product else '' }}" />
+          </label>
+          <label>
+            Category
+            <select name="category" required>
+              <option value="">Select category</option>
+              {% for cat in categories %}
+              <option value="{{ cat }}" {% if edit_product and edit_product.category == cat %}selected{% endif %}>{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            Grade
+            <select name="grade" required>
+              <option value="">Select grade</option>
+              {% for g in grades %}
+              <option value="{{ g }}" {% if edit_product and edit_product.grade == g %}selected{% endif %}>{{ g }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            Image
+            <input type="file" name="image" accept="image/*" />
+          </label>
+        </div>
+        {% if edit_product and edit_product.image %}
+        <p style="margin: 1rem 0; color:#64748b; font-size:0.9rem">Current image: {{ edit_product.image }}</p>
+        {% endif %}
+        <div class="actions">
+          <button type="submit">{% if edit_product %}Update product{% else %}Add product{% endif %}</button>
+          {% if edit_product %}<a href="/admin">Cancel</a>{% endif %}
+        </div>
+      </form>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Image</th>
+          <th>Name</th>
+          <th>Description</th>
+          <th>Category</th>
+          <th>Grade</th>
+          <th>Price</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in products %}
+        <tr>
+          <td>{% if p.image %}<img src="/uploads/{{ p.image }}" alt="" />{% else %}-{% endif %}</td>
+          <td>{{ p.name }}</td>
+          <td class="desc">{{ p.desc }}</td>
+          <td><span class="badge">{{ p.category }}</span></td>
+          <td><span class="badge">{{ p.grade }}</span></td>
+          <td>KSh {{ p.price }}</td>
+          <td>
+            <div class="row-actions">
+              <a href="/admin?edit={{ p.id }}">Edit</a>
+              <form action="/admin/products/{{ p.id }}/delete" method="post" style="display:inline">
+                <button type="submit">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

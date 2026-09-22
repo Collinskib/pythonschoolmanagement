@@ -1,0 +1,69 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Edit Period | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+            <h1 class="text-2xl font-black text-slate-900 mb-2">Edit Period</h1>
+            <p class="text-slate-600 text-sm mb-6">Update period details below.</p>
+
+            <form method="post" action="{% url 'portal:edit_period' period.pk %}">
+                {% csrf_token %}
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Name</label>
+                        <input type="text" name="name" value="{{ period.name }}" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Start Time</label>
+                            <input type="time" name="start_time" value="{{ period.start_time|time:'H:i' }}" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">End Time</label>
+                            <input type="time" name="end_time" value="{{ period.end_time|time:'H:i' }}" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Duration (minutes)</label>
+                            <select name="duration" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                <option value="">Use end time</option>
+                                <option value="30">30</option>
+                                <option value="35">35</option>
+                                <option value="40">40</option>
+                                <option value="45">45</option>
+                                <option value="50">50</option>
+                                <option value="60">60</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Learning Stage</label>
+                        <select name="learning_stage" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                            {% for value, label in learning_stages %}
+                            <option value="{{ value }}" {% if period.learning_stage == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" name="is_break" id="is_break" {% if period.is_break %}checked{% endif %} class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                            <label for="is_break" class="text-sm font-semibold text-slate-700">Break</label>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Sequence</label>
+                            <input type="number" name="sequence" value="{{ period.sequence }}" min="0" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between mt-8">
+                    <a href="{% url 'portal:timetable_settings' %}" class="text-sm font-bold text-slate-500 hover:text-slate-700 transition-colors">Cancel</a>
+                    <button type="submit" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Save Period</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

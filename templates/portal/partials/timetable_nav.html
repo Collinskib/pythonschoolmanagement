@@ -1,0 +1,43 @@
+{% load static %}
+{% with current=request.resolver_match.url_name %}
+<nav class="flex gap-x-1 overflow-x-auto bg-slate-100/70 backdrop-blur-md border border-slate-200/60 rounded-2xl p-1.5 shadow-md select-none" aria-label="Timetable steps">
+    <a href="{% url 'portal:timetable_settings' %}"
+       class="basis-0 grow min-w-[6.5rem] py-3 px-2 inline-flex justify-center items-center gap-2 rounded-xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all
+              {% if current == 'timetable_settings' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-transparent text-slate-500 hover:bg-white/80 hover:text-slate-900{% endif %}"
+       {% if current == 'timetable_settings' %}aria-current="page"{% endif %}>
+        Setup
+    </a>
+    <a href="{% url 'portal:time_allocations' %}"
+       class="basis-0 grow min-w-[6.5rem] py-3 px-2 inline-flex justify-center items-center gap-2 rounded-xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all
+              {% if current == 'time_allocations' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-transparent text-slate-500 hover:bg-white/80 hover:text-slate-900{% endif %}"
+       {% if current == 'time_allocations' %}aria-current="page"{% endif %}>
+        Allocations
+    </a>
+    <a href="{% url 'portal:timetable_generate' %}"
+       class="basis-0 grow min-w-[6.5rem] py-3 px-2 inline-flex justify-center items-center gap-2 rounded-xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all
+              {% if current in 'timetable_generate,timetable_review,timetable_stream' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-transparent text-slate-500 hover:bg-white/80 hover:text-slate-900{% endif %}"
+       {% if current in 'timetable_generate,timetable_review,timetable_stream' %}aria-current="page"{% endif %}>
+        Generate
+    </a>
+    <a href="{% if request.user.role == 'ADMIN' %}https://mwalimuease.com/timetable/public/{% else %}{% url 'portal:timetable_public' %}{% endif %}"
+       class="basis-0 grow min-w-[6.5rem] py-3 px-2 inline-flex justify-center items-center gap-2 rounded-xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all
+              {% if current in 'timetable_public,timetable_master' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-transparent text-slate-500 hover:bg-white/80 hover:text-slate-900{% endif %}"
+       {% if current in 'timetable_public,timetable_master' %}aria-current="page"{% endif %}>
+        View
+    </a>
+    <a href="{% url 'portal:timetable_teachers' %}"
+       class="basis-0 grow min-w-[6.5rem] py-3 px-2 inline-flex justify-center items-center gap-2 rounded-xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all
+              {% if current in 'timetable_teachers,timetable_teacher' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-transparent text-slate-500 hover:bg-white/80 hover:text-slate-900{% endif %}"
+       {% if current in 'timetable_teachers,timetable_teacher' %}aria-current="page"{% endif %}>
+        Teachers
+    </a>
+    {% if show_elective_groups %}
+    <a href="{% url 'portal:elective_group_settings' %}"
+       class="basis-0 grow min-w-[6.5rem] py-3 px-2 inline-flex justify-center items-center gap-2 rounded-xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all
+              {% if current == 'elective_group_settings' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-transparent text-slate-500 hover:bg-white/80 hover:text-slate-900{% endif %}"
+       {% if current == 'elective_group_settings' %}aria-current="page"{% endif %}>
+        Elective Groups
+    </a>
+    {% endif %}
+</nav>
+{% endwith %}

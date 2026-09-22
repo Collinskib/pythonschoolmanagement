@@ -1,0 +1,44 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Bulk Certificate Preview | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-6 py-10">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-slate-900">Bulk Certificate Preview</h1>
+        <p class="text-slate-500 mt-1">Review the recipient-to-image mapping before generating the certificates.</p>
+    </div>
+
+    <div class="app-card p-8 mb-8">
+        <h2 class="text-xl font-bold text-slate-900 mb-4">Template: {{ template.name }}</h2>
+        <p class="text-sm text-slate-500 mb-6">{{ mappings|length }} recipient(s) will receive certificates.</p>
+
+        <div class="space-y-3 max-h-[600px] overflow-y-auto pr-2">
+            {% for m in mappings %}
+            <div class="flex items-center gap-4 p-4 bg-slate-50 rounded-xl border border-slate-200">
+                <div class="flex-1">
+                    <p class="font-bold text-slate-900">{{ m.name }}</p>
+                    {% if m.image %}
+                    <p class="text-xs text-slate-500 mt-1">Image: {{ m.image|cut:"certificates/bulk/" }}</p>
+                    {% else %}
+                    <p class="text-xs text-amber-600 mt-1">No image assigned — template default will be used.</p>
+                    {% endif %}
+                </div>
+                {% if m.image %}
+                <img src="/media/{{ m.image }}" alt="" class="w-16 h-16 object-cover rounded-lg border border-slate-200">
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="flex gap-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="generate">
+        <input type="hidden" name="job_id" value="{{ job_id }}">
+        <button type="submit" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition">Generate Certificates</button>
+        <a href="{% url 'certificates:generate_bulk' %}" class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition">Go Back</a>
+    </form>
+</div>
+{% endblock %}

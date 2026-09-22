@@ -1,0 +1,103 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}{{ newsletter.title }} | Newsletter | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+    }
+    .app-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+        padding: 0.75rem 1.5rem;
+        border-radius: 1rem;
+        font-weight: 800; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
+        transition: all 0.2s;
+    }
+    .app-btn-outline { background: white; color: #4f46e5; border: 1px solid #4f46e5; }
+    .app-btn-outline:hover { background: #eef2ff; }
+    .newsletter-content p { margin-bottom: 1rem; line-height: 1.7; }
+    .newsletter-content ul, .newsletter-content ol { margin-left: 1.5rem; margin-bottom: 1rem; }
+    .newsletter-content h1, .newsletter-content h2, .newsletter-content h3 { font-weight: 800; margin-bottom: 0.75rem; margin-top: 1.5rem; }
+    .newsletter-content img { max-width: 100%; border-radius: 0.75rem; }
+    .signature-line { border-top: 1px solid #e2e8f0; padding-top: 1rem; margin-top: 2rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen p-4 md:p-8">
+    <div class="max-w-[72rem] mx-auto">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+            <a href="{% url 'portal:newsletter_list' %}" class="app-btn app-btn-outline">&larr; Back to Newsletters</a>
+            <div class="flex items-center gap-2 flex-wrap">
+                <a href="{% url 'portal:newsletter_preview' newsletter.pk %}" target="_blank" class="app-btn app-btn-outline">Preview</a>
+                <a href="{% url 'portal:newsletter_preview' newsletter.pk %}?print=1" target="_blank" class="app-btn app-btn-outline">Print PDF</a>
+                <a href="{% url 'portal:newsletter_preview' newsletter.pk %}?print=1" target="_blank" class="app-btn app-btn-primary">Save PDF</a>
+                {% if is_editor %}
+                <a href="{% url 'portal:newsletter_edit' newsletter.pk %}" class="app-btn app-btn-outline">Edit</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="app-card p-8 md:p-12">
+            {% if is_editor and not newsletter.is_published %}
+            <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 text-sm font-medium mb-6">
+                This is a draft newsletter. Only published newsletters can be viewed and printed by parents, students, and teachers.
+            </div>
+            {% endif %}
+
+            <div class="text-center mb-8 border-b-2 border-indigo-600 pb-6">
+                {% if branding and branding.logo %}
+                <img src="{{ branding.logo.url }}" alt="School logo" class="h-24 mx-auto mb-4 object-contain">
+                {% endif %}
+                <h2 class="text-3xl font-black text-slate-900 tracking-tight uppercase">
+                    {% if branding %}{{ branding.report_card_name|default:school.name }}{% else %}{{ school.name }}{% endif %}
+                </h2>
+                {% if branding and branding.head_name %}
+                <p class="text-sm text-slate-500 font-medium mt-2">{{ branding.get_head_designation_display }}: {{ branding.head_name }}</p>
+                {% endif %}
+            </div>
+
+            <div class="border-t border-slate-100 pt-8 mb-8">
+                <div class="text-center mb-8">
+                    <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tighter mb-3">{{ newsletter.title }}</h1>
+                    <div class="text-xs text-slate-500 font-black uppercase tracking-widest">
+                        Newsletter &bull; {{ newsletter.created_at|date:"F d, Y" }} &bull; For {{ newsletter.get_target_audience_display }}
+                    </div>
+                </div>
+
+                <div class="newsletter-content text-slate-700">
+                    {{ newsletter.content|safe }}
+                </div>
+            </div>
+
+            {% if branding %}
+            <div class="signature-line flex flex-col md:flex-row items-center justify-between gap-6">
+                <div class="text-sm text-slate-500 font-medium">
+                    <p>Published by {{ branding.report_card_name|default:school.name }}</p>
+                    <p>{{ newsletter.created_at|date:"F d, Y" }}</p>
+                </div>
+                <div class="text-center">
+                    {% if branding.head_signature %}
+                    <img src="{{ branding.head_signature.url }}" alt="Head signature" class="h-16 mb-2 object-contain mx-auto">
+                    {% endif %}
+                    {% if branding.head_name %}
+                    <p class="font-black text-slate-900 text-sm">{{ branding.head_name }}</p>
+                    {% endif %}
+                    <p class="text-xs text-slate-500 uppercase tracking-widest">{{ branding.get_head_designation_display }}</p>
+                </div>
+                {% if branding.school_stamp %}
+                <div class="text-center">
+                    <img src="{{ branding.school_stamp.url }}" alt="School stamp" class="h-20 mb-2 object-contain mx-auto">
+                    <p class="text-xs text-slate-500 uppercase tracking-widest">Official Stamp</p>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

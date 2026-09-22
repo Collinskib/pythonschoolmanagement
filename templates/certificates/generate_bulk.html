@@ -1,0 +1,208 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Bulk Certificates | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-6 py-10">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-slate-900">Bulk Certificate Generator</h1>
+        <p class="text-slate-500 mt-1">Generate certificates for many recipients at once. Enter names or upload a CSV file with one name per row.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        <form method="post" enctype="multipart/form-data" class="app-card p-8 space-y-6">
+            {% csrf_token %}
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Template</label>
+                    <select name="template" id="id_template" class="app-input">
+                        {% for t in templates %}
+                        <option value="{{ t.id }}">{{ t.name }} ({{ t.get_layout_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Issued Date</label>
+                    <input type="date" name="issued_date" value="{{ today }}" class="app-input">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Certificate Image (optional)</label>
+                    <input type="file" name="certificate_image" accept="image/*" class="app-input">
+                    <p class="text-xs text-slate-500 mt-1">Upload a logo or image to include in every certificate.</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Certificate Border (optional)</label>
+                    <input type="file" name="certificate_border" accept="image/*" class="app-input mb-3">
+                    <select name="certificate_border_select" id="certificate_border_select" class="app-input">
+                        {% for b in border_files %}
+                        <option value="{{ b }}" {% if forloop.first %}selected{% endif %}>{{ b }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="text-xs text-slate-500 mt-1">Upload or choose a border. Used with the Bordered layout.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Certificate Type</label>
+                    <input type="text" name="certificate_type" class="app-input" placeholder="e.g. Certificate of Completion">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Additional Line</label>
+                    <input type="text" name="additional_line" class="app-input" placeholder="e.g. Grade 7 Blue, 2026">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold text-slate-700 mb-2">Description / Achievement</label>
+                <textarea name="description" rows="3" class="app-input" placeholder="e.g. For successfully completing the term..."></textarea>
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold text-slate-700 mb-2">Recipient Names (one per line)</label>
+                <textarea name="bulk_data" rows="5" class="app-input" placeholder="John Kamau&#10;Mary Akinyi&#10;Peter Ochieng"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Upload CSV / TXT</label>
+                    <input type="file" name="csv_file" accept=".csv,.txt" class="app-input">
+                    <p class="text-xs text-slate-500 mt-1">First column should be the recipient name.</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Upload XLSX</label>
+                    <input type="file" name="xlsx_file" accept=".xlsx" class="app-input">
+                    <p class="text-xs text-slate-500 mt-1">First column should be the recipient name.</p>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold text-slate-700 mb-2">Per-Recipient Images (ZIP)</label>
+                <input type="file" name="images_zip" accept=".zip" class="app-input">
+                <p class="text-xs text-slate-500 mt-1">Zip a folder of images. They are matched to recipients by order (first image to first name).</p>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button type="submit" name="action" value="preview" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition">Preview / Generate</button>
+                <a href="{% url 'certificates:list' %}" class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition">Cancel</a>
+            </div>
+        </form>
+
+        <div class="app-card p-8">
+            <h2 class="text-xl font-bold text-slate-900 mb-4">Selected Template Preview</h2>
+            <p class="text-sm text-slate-500 mb-3" id="preview-template-name">No template selected</p>
+            <div id="style-preview" class="min-h-[420px] flex flex-col items-center justify-center border-8 p-10 text-center rounded-2xl" style="border-color: #e2e8f0; color: #e2e8f0; font-family: 'Helvetica Neue', Arial, sans-serif; font-style: normal; font-weight: 400; background-color: white; background-size: 100% 100%; background-position: center; background-repeat: no-repeat;">
+                <p id="preview-of" class="text-sm uppercase tracking-widest mb-3" style="color: #94a3b8">Certificate of</p>
+                <h3 id="preview-title" class="text-3xl font-bold mb-5" style="color: #e2e8f0">Template Title</h3>
+                <p id="preview-subtitle" class="text-lg text-slate-600 mb-8">This certifies that</p>
+                <p id="preview-recipient" class="text-4xl font-bold mb-3" style="color: #94a3b8">Recipient Name</p>
+                <p class="text-base text-slate-500 mb-8">For outstanding achievement...</p>
+                <p class="text-base" style="color: #e2e8f0">Issued today</p>
+            </div>
+            <div class="mt-6 flex items-center gap-3">
+                <span id="preview-primary" class="w-8 h-8 rounded-full border border-slate-200" style="background-color: #e2e8f0" title="Primary color"></span>
+                <span id="preview-accent" class="w-8 h-8 rounded-full border border-slate-200" style="background-color: #94a3b8" title="Accent color"></span>
+                <span class="text-sm text-slate-500">Primary & accent colors</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Dancing+Script:wght@400;700&family=Ewert&family=Fascinate&family=Great+Vibes&family=Lobster&family=Pacifico&family=Pirata+One&family=Rye&family=Sancreek&display=swap" rel="stylesheet">
+<style>
+    input[type="file"].app-input { padding: 0.55rem 1rem; }
+    select.app-input { appearance: auto; -webkit-appearance: menulist; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const TEMPLATES = {{ templates_json|safe }};
+    const FONT_CSS = {{ font_css_json|safe }};
+    const BORDER_FILES = {{ border_files_json|safe }};
+
+    function filenameFromPath(path) {
+        if (!path) return '';
+        return path.split('/').pop();
+    }
+
+    function updatePreview() {
+        const select = document.getElementById('id_template');
+        const data = TEMPLATES[select.value];
+        if (!data) return;
+
+        const preview = document.getElementById('style-preview');
+        const nameEl = document.getElementById('preview-template-name');
+        const titleEl = document.getElementById('preview-title');
+        const subtitleEl = document.getElementById('preview-subtitle');
+        const ofEl = document.getElementById('preview-of');
+        const recipientEl = document.getElementById('preview-recipient');
+        const primaryEl = document.getElementById('preview-primary');
+        const accentEl = document.getElementById('preview-accent');
+        const borderSelect = document.getElementById('certificate_border_select');
+
+        if (nameEl) nameEl.textContent = data.name;
+
+        const primary = data.primary_color;
+        const accent = data.accent_color;
+
+        preview.style.borderColor = primary;
+        preview.style.color = primary;
+        if (titleEl) {
+            titleEl.textContent = data.title || 'Template Title';
+            titleEl.style.color = primary;
+        }
+        if (subtitleEl) subtitleEl.textContent = data.subtitle || 'This certifies that';
+        if (ofEl) ofEl.style.color = accent;
+        if (recipientEl) {
+            recipientEl.style.color = accent;
+            recipientEl.textContent = 'Recipient Name';
+        }
+
+        if (primaryEl) primaryEl.style.backgroundColor = primary;
+        if (accentEl) accentEl.style.backgroundColor = accent;
+
+        const fontData = FONT_CSS[data.font_family] || FONT_CSS['Helvetica'];
+        if (fontData) {
+            preview.style.fontFamily = fontData[0];
+            preview.style.fontStyle = fontData[1];
+            preview.style.fontWeight = fontData[2];
+        }
+
+        // Border handling
+        let borderFile = '';
+        if (borderSelect && borderSelect.value) {
+            borderFile = borderSelect.value;
+        }
+        if (data.layout === 'bordered') {
+            const templateBorder = filenameFromPath(data.border);
+            if (templateBorder) {
+                borderFile = templateBorder;
+            } else if (BORDER_FILES.length > 0 && !borderSelect.value) {
+                borderFile = BORDER_FILES[0];
+            }
+        }
+        if (data.layout === 'bordered' && borderFile) {
+            preview.style.backgroundImage = `url(/media/certificates/borders/${borderFile})`;
+            if (borderSelect) borderSelect.value = borderFile;
+        } else {
+            preview.style.backgroundImage = 'none';
+        }
+    }
+
+    const select = document.getElementById('id_template');
+    if (select) select.addEventListener('change', updatePreview);
+
+    const borderSelect = document.getElementById('certificate_border_select');
+    if (borderSelect) borderSelect.addEventListener('change', updatePreview);
+
+    updatePreview();
+</script>
+{% endblock %}

@@ -1,0 +1,186 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Parents Registry | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    
+    .parent-card {
+        background: white !important;
+        border-radius: 1.5rem !important;
+        border: 1px solid #e2e8f0 !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+    .parent-card:hover {
+        transform: translateY(-4px) !important;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1) !important;
+        border-color: #6366f1 !important;
+    }
+
+    .status-badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 9999px;
+        font-size: 10px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        border: 1px solid transparent;
+    }
+    .status-active {
+        background-color: #ecfdf5;
+        color: #047857;
+        border-color: #d1fae5;
+    }
+
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+        animation: fadeInUp 0.5s ease-out forwards;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#f8fafc]">
+    <!-- Main Content (Full Width, No Sidebar) -->
+    <main class="w-full p-4 md:p-8 lg:p-12 custom-scrollbar relative">
+        <div class="max-w-[1400px] mx-auto animate-fade-up">
+            
+            <!-- Header Section -->
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6 mb-10">
+                <div>
+                    <div class="flex items-center gap-4 mb-2">
+                        <div class="w-14 h-14 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200">
+                            <span class="text-2xl text-white">👨‍👩‍👧‍👦</span>
+                        </div>
+                        <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Parents Registry</h1>
+                    </div>
+                    <p class="text-slate-500 font-medium ml-1">Managing {{ parents|length }} parents</p>
+                </div>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="parent-card p-6 mb-8">
+                <div class="relative w-full">
+                    <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    <input 
+                        type="text" 
+                        id="parentSearch"
+                        placeholder="Search by name or email..."
+                        class="w-full pl-12 pr-6 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold text-slate-900"
+                    />
+                </div>
+            </div>
+
+            <!-- Parents Grid -->
+            <div id="parentGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                {% for parent in parents %}
+                <div class="parent-card p-6 flex flex-col h-full parent-item" data-name="{{ parent.get_full_name }}" data-email="{{ parent.email|default:'' }}">
+                    <div class="flex items-center gap-4 mb-6">
+                        {% with initials=parent.first_name|slice:":1"|add:parent.last_name|slice:":1" %}
+                        <div class="w-14 h-14 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-lg">
+                            {{ initials|upper }}
+                        </div>
+                        {% endwith %}
+                        <div class="flex-1 overflow-hidden">
+                            <h3 class="text-lg font-black text-slate-900 truncate tracking-tight">{{ parent.get_full_name|default:parent.username }}</h3>
+                            <p class="text-[10px] font-mono font-bold text-slate-400 tracking-tight truncate">{{ parent.email|default:'No email' }}</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between mb-8 pb-4 border-b border-slate-50">
+                        <span class="status-badge status-active">{{ parent.get_role_display }}</span>
+                        <div class="flex gap-2">
+                            <a href="{% url 'portal:edit_parent' parent.id %}" 
+                               title="Edit Parent"
+                               class="group relative p-2.5 bg-slate-50 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 rounded-xl transition-all border border-slate-100">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-slate-900 text-white text-[10px] font-black uppercase rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                                    Edit Parent
+                                </span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="mt-auto">
+                        <form action="{% url 'portal:delete_parent' parent.id %}" method="POST" onsubmit="return confirm('Are you sure you want to PERMANENTLY delete this parent and their account? This cannot be undone.');">
+                            {% csrf_token %}
+                            <button 
+                                type="submit"
+                                class="w-full py-3 bg-white border-2 border-slate-100 hover:border-rose-500 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all text-center block"
+                            >
+                                Remove Parent
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-span-full py-20 text-center bg-white rounded-[2.5rem] border border-dashed border-slate-200">
+                    <div class="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <span class="text-4xl opacity-20">👨‍👩‍👧‍👦</span>
+                    </div>
+                    <h3 class="text-xl font-black text-slate-900 mb-2">No parents found</h3>
+                    <p class="text-slate-500 max-w-xs mx-auto">Parents will appear here when they activate their accounts using the parent activation codes.</p>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div id="noResults" class="hidden col-span-full py-20 text-center bg-white rounded-[2.5rem] border border-dashed border-slate-200">
+                <div class="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <span class="text-4xl opacity-20">🔍</span>
+                </div>
+                <h3 class="text-xl font-black text-slate-900 mb-2">No results matching your search</h3>
+                <p class="text-slate-500 max-w-xs mx-auto">Try a different keyword or check the spelling.</p>
+            </div>
+
+            <!-- Return Home link -->
+            <div class="mt-12 text-center">
+                <a href="{% url 'portal:dashboard' %}" class="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] hover:text-indigo-600 transition-colors">
+                    ← Return to Dashboard
+                </a>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+    // Search functionality
+    document.getElementById('parentSearch').addEventListener('input', function(e) {
+        const searchTerm = e.target.value.toLowerCase();
+        const parentCards = document.querySelectorAll('.parent-item');
+        let hasResults = false;
+
+        parentCards.forEach(card => {
+            const name = card.dataset.name.toLowerCase();
+            const email = card.dataset.email.toLowerCase();
+            
+            if (name.includes(searchTerm) || email.includes(searchTerm)) {
+                card.style.display = 'flex';
+                hasResults = true;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        // Show/hide no results message
+        const noResults = document.getElementById('noResults');
+        if (!hasResults && searchTerm) {
+            noResults.classList.remove('hidden');
+        } else {
+            noResults.classList.add('hidden');
+        }
+    });
+</script>
+{% endblock %}

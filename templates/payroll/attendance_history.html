@@ -1,0 +1,95 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+
+{% block title %}Attendance History | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">{% if is_admin %}Attendance History{% else %}My Attendance{% endif %}</h1>
+            {% if is_admin %}<a href="{% url 'payroll:attendance_mark' %}" class="btn-primary">✓ Mark Today</a>{% endif %}
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            {% include 'payroll/partials/subnav.html' %}
+
+            <!-- Summary chips -->
+            <div class="flex flex-wrap gap-3 mb-6">
+                <span class="badge badge-emerald !text-xs !px-4 !py-2">Present · {{ summary.PRESENT|default:0 }}</span>
+                <span class="badge badge-rose !text-xs !px-4 !py-2">Absent · {{ summary.ABSENT|default:0 }}</span>
+                <span class="badge badge-amber !text-xs !px-4 !py-2">Half Day · {{ summary.HALF_DAY|default:0 }}</span>
+                <span class="badge badge-sky !text-xs !px-4 !py-2">On Leave · {{ summary.ON_LEAVE|default:0 }}</span>
+                <span class="badge badge-violet !text-xs !px-4 !py-2">Holiday · {{ summary.HOLIDAY|default:0 }}</span>
+            </div>
+
+            <!-- Filters -->
+            <form method="GET" class="payroll-card bg-white p-5 mb-6 flex flex-wrap items-end gap-4">
+                {% if is_admin %}
+                <div class="w-56">
+                    <label class="payroll-label">Employee</label>
+                    <select name="employee" class="payroll-input">
+                        <option value="">All staff</option>
+                        {% for e in employees %}
+                        <option value="{{ e.id }}" {% if employee_id == e.id|stringformat:'s' %}selected{% endif %}>{{ e.first_name }} {{ e.last_name }}{% if not e.first_name %}{{ e.username }}{% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+                <div>
+                    <label class="payroll-label">From</label>
+                    <input type="date" name="from" value="{{ date_from }}" class="payroll-input">
+                </div>
+                <div>
+                    <label class="payroll-label">To</label>
+                    <input type="date" name="to" value="{{ date_to }}" class="payroll-input">
+                </div>
+                <button type="submit" class="btn-ghost">Filter</button>
+            </form>
+
+            <div class="payroll-card bg-white overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-100">
+                            <th class="payroll-th">Date</th>
+                            {% if is_admin %}<th class="payroll-th">Employee</th>{% endif %}
+                            <th class="payroll-th">Status</th>
+                            <th class="payroll-th">Clock In</th>
+                            <th class="payroll-th">Clock Out</th>
+                            <th class="payroll-th">Hours</th>
+                            <th class="payroll-th">Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                        {% for a in records %}
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="px-6 py-3 font-bold text-slate-900">{{ a.date|date:'D, d M Y' }}</td>
+                            {% if is_admin %}
+                            <td class="px-6 py-3">
+                                <p class="font-bold text-slate-800">{% if a.employee.teacher_profile %}{{ a.employee.teacher_profile.first_name }} {{ a.employee.teacher_profile.last_name }}{% elif a.employee.support_staff_profile %}{{ a.employee.support_staff_profile.full_name }}{% else %}{{ a.employee.username }}{% endif %}</p>
+                                <p class="text-[10px] text-slate-400 font-bold">{{ a.employee.get_role_display }}</p>
+                            {% endif %}
+                            <td class="px-6 py-3"><span class="badge badge-{{ a.status|status_color }}">{{ a.get_status_display }}</span></td>
+                            <td class="px-6 py-3 text-sm font-semibold text-slate-600 whitespace-nowrap">
+                                {% if a.clock_in %}{{ a.clock_in|date:'H:i' }}{% if a.clock_in_method == 'FACE' %} <span class="badge badge-violet">face</span>{% endif %}{% else %}—{% endif %}
+                            </td>
+                            <td class="px-6 py-3 text-sm font-semibold text-slate-600 whitespace-nowrap">
+                                {% if a.clock_out %}{{ a.clock_out|date:'H:i' }}{% if a.clock_out_method == 'FACE' %} <span class="badge badge-violet">face</span>{% endif %}{% else %}—{% endif %}
+                            </td>
+                            <td class="px-6 py-3 text-sm font-semibold text-slate-600">{{ a.working_hours|default:'—' }}</td>
+                            <td class="px-6 py-3 text-sm text-slate-500">{{ a.remarks|default:'—' }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="{% if is_admin %}7{% else %}6{% endif %}" class="px-6 py-12 text-center text-slate-400 italic">No attendance records found for this filter.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

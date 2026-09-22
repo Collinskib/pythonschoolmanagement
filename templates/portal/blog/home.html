@@ -1,0 +1,198 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Education News, Guides & Insights | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<style>
+    /* Vibrant Animations */
+    @keyframes float {
+        0%, 100% { transform: translateY(0px) rotate(0deg); }
+        50% { transform: translateY(-10px) rotate(1deg); }
+    }
+    .vibrant-card {
+        background: white;
+        border-radius: 2.5rem;
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        box-shadow: 0 20px 40px -15px rgba(79, 70, 229, 0.15);
+        transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .vibrant-card:hover {
+        transform: translateY(-8px) scale(1.01);
+        box-shadow: 0 30px 60px -20px rgba(79, 70, 229, 0.3);
+        border-color: rgba(99, 102, 241, 0.3);
+    }
+    .vibrant-gradient-text {
+        background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .news-bg {
+        background: radial-gradient(circle at top right, #f0f9ff 0%, #e0f2fe 30%, #f5f3ff 100%);
+    }
+    @keyframes marquee {
+        0% { transform: translateX(100%); }
+        100% { transform: translateX(-100%); }
+    }
+    .animate-marquee {
+        animation: marquee 40s linear infinite;
+    }
+    .line-clamp-3 {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(30px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+        animation: fadeInUp 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+</style>
+
+<div class="min-h-screen news-bg">
+    <div class="custom-scrollbar">
+        {% if not request.user.is_authenticated %}
+            <div class="max-w-7xl mx-auto px-4 md:px-8 pt-8">
+                {% include "portal/partials/navbar_public.html" %}
+            </div>
+        {% endif %}
+
+        <!-- Header Section -->
+        <div class="{% if request.user.is_authenticated %}pt-12 pb-8{% else %}pt-24 pb-16{% endif %} px-6 animate-fade-up">
+            <div class="max-w-[90rem] mx-auto">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-8">
+                    <div class="space-y-4">
+                        <div class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-600 rounded-full text-[10px] font-black uppercase tracking-widest animate-bounce">
+                            <span class="w-2 h-2 bg-indigo-600 rounded-full animate-ping"></span>
+                            Live Updates
+                        </div>
+                        <h1 class="text-5xl md:text-7xl font-black text-slate-900 tracking-tighter leading-none">
+                            Mwalimu <span class="vibrant-gradient-text">Insights</span>
+                        </h1>
+                        <p class="text-slate-600 text-lg font-bold max-w-2xl leading-relaxed">
+                            Discover the latest news, guides, and innovations in Kenyan education. Sawa?
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-3">
+                        <a href="{% url 'portal:blog_home' %}" class="px-6 py-4 bg-indigo-600 text-white rounded-2xl text-xs font-black uppercase tracking-widest shadow-xl shadow-indigo-200 hover:scale-105 transition-all">
+                            All News
+                        </a>
+                        {% for cat in categories %}
+                        <a href="{% url 'portal:blog_category' cat.slug %}" class="px-6 py-4 bg-white text-slate-700 border-2 border-slate-100 rounded-2xl text-xs font-black uppercase tracking-widest hover:border-indigo-600 hover:text-indigo-600 transition-all hover:scale-105">
+                            {{ cat.name }}
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="max-w-[90rem] mx-auto px-6 pb-24">
+            <!-- Breaking News Ticker (Very Colorful) -->
+            {% if breaking_news %}
+            <div class="mb-12 bg-gradient-to-r from-rose-500 via-orange-500 to-amber-500 rounded-[2rem] p-1 flex items-center gap-4 shadow-2xl animate-fade-up" style="animation-delay: 0.1s">
+                <div class="bg-white/10 backdrop-blur-md px-6 py-3 rounded-[1.8rem] flex items-center gap-3 flex-shrink-0">
+                    <span class="text-white font-black text-xs uppercase tracking-[0.2em]">🔥 Hot News</span>
+                </div>
+                <div class="flex-1 overflow-hidden py-3">
+                    <div class="animate-marquee whitespace-nowrap text-white font-black text-sm uppercase tracking-widest">
+                        {% for post in breaking_news %}
+                        <a href="{{ post.get_absolute_url }}" class="hover:text-indigo-900 transition-colors mr-16">/// {{ post.title }} ///</a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="flex flex-col lg:flex-row gap-12">
+                <!-- Main Content -->
+                <div class="flex-1">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+                        {% for post in posts %}
+                        <article class="vibrant-card p-10 group flex flex-col animate-fade-up" style="animation-delay: {{ forloop.counter0|add:2 }}00ms">
+                            <div class="flex items-center justify-between mb-8">
+                                <span class="px-4 py-1.5 bg-gradient-to-r from-indigo-50 to-blue-50 text-indigo-600 text-[10px] font-black uppercase tracking-[0.2em] rounded-full border border-indigo-100">
+                                    {{ post.category.name }}
+                                </span>
+                                <time class="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                    {{ post.created_at|date:"M d, Y" }}
+                                </time>
+                            </div>
+                            
+                            <h2 class="text-3xl font-black text-slate-900 mb-6 leading-tight group-hover:vibrant-gradient-text transition-all duration-300">
+                                <a href="{{ post.get_absolute_url }}">{{ post.title }}</a>
+                            </h2>
+                            
+                            <p class="text-slate-600 text-sm leading-relaxed mb-10 font-bold line-clamp-3">
+                                {{ post.summary }}
+                            </p>
+                            
+                            <div class="mt-auto pt-8 border-t border-slate-50 flex items-center justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-[10px] font-black text-white">ME</div>
+                                    <span class="text-[10px] font-black text-slate-900 uppercase tracking-widest">Mwalimu Ease</span>
+                                </div>
+                                <a href="{{ post.get_absolute_url }}" class="flex items-center gap-3 px-5 py-2.5 bg-slate-900 text-white text-[9px] font-black uppercase tracking-[0.2em] rounded-xl hover:bg-indigo-600 transition-all group-hover:scale-105 active:scale-95 shadow-lg shadow-slate-200">
+                                    Read Now
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                                </a>
+                            </div>
+                        </article>
+                        {% empty %}
+                        <div class="col-span-full py-32 text-center vibrant-card">
+                            <div class="w-24 h-24 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-8 text-4xl animate-bounce">📰</div>
+                            <h3 class="text-2xl font-black text-slate-900 mb-2 uppercase tracking-tighter">Quiet Day at the Hub</h3>
+                            <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px]">Fresh insights coming soon...</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Sidebar (Colorful) -->
+                <aside class="lg:w-96 space-y-12 animate-fade-up" style="animation-delay: 500ms">
+                    <!-- Recent Articles -->
+                    <div class="vibrant-card p-10 bg-white/60 backdrop-blur-md">
+                        <h3 class="text-xl font-black text-slate-900 mb-8 uppercase tracking-tight flex items-center gap-3">
+                            <span class="w-2 h-8 bg-indigo-600 rounded-full"></span>
+                            Recent <span class="vibrant-gradient-text">Stories</span>
+                        </h3>
+                        <div class="space-y-8">
+                            {% for r_post in recent_posts %}
+                            <div class="group relative pl-6 border-l-2 border-slate-100 hover:border-indigo-500 transition-all">
+                                <a href="{{ r_post.get_absolute_url }}" class="block">
+                                    <span class="text-[9px] font-black text-indigo-600 uppercase tracking-[0.2em] block mb-2">{{ r_post.category.name }}</span>
+                                    <h4 class="text-sm font-black text-slate-900 leading-snug group-hover:text-indigo-600 transition-colors">{{ r_post.title }}</h4>
+                                    <time class="text-[9px] text-slate-400 font-black uppercase tracking-widest mt-2 block">{{ r_post.created_at|date:"M d, Y" }}</time>
+                                </a>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Vibrant Join CTA -->
+                    <div class="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 rounded-[3rem] p-12 text-center shadow-2xl shadow-indigo-300 group">
+                        <div class="absolute -top-10 -right-10 w-48 h-48 bg-white/20 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
+                        <div class="absolute -bottom-10 -left-10 w-48 h-48 bg-indigo-400/30 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-1000"></div>
+                        
+                        <div class="relative z-10">
+                            <div class="inline-flex items-center gap-2 bg-white/20 backdrop-blur-md px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] text-white mb-8 border border-white/20">
+                                🚀 Efficiency Unlocked
+                            </div>
+                            <h3 class="text-white font-black text-3xl mb-6 tracking-tight leading-none">Nyoosha School Management!</h3>
+                            <p class="text-indigo-100 text-sm font-bold mb-10 leading-relaxed">
+                                Join 100+ schools saving 20+ hours weekly. Zero stress, total control.
+                            </p>
+                            <a href="{% url 'portal:login' %}" class="block w-full py-5 bg-white text-indigo-700 rounded-2xl text-xs font-black uppercase tracking-[0.2em] hover:bg-slate-50 hover:shadow-2xl hover:scale-105 active:scale-95 transition-all shadow-xl">
+                                Start Your Journey
+                            </a>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -6,7 +6,8 @@ from pathlib import Path
 IGNORE_LIST = {
     'venv', '.git', '__pycache__', 'staticfiles', 'static', 
     'media', 'vscode-data', 'node_modules', '.pytest_cache',
-    'db.sqlite3', 'repomix-output.xml', 'pack_code.py'
+    'db.sqlite3', 'repomix-output.xml', 'pack_code.py','.venv',
+    'KSW_credentials.png'
 }
 
 # Only include these extensions to keep the file focused on logic

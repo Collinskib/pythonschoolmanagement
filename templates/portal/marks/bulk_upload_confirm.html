@@ -1,0 +1,300 @@
+{% extends "portal/base.html" %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
+    }
+    #records-viewport {
+        max-height: 60vh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 pt-12 pb-24">
+    <div class="mb-8 flex justify-between items-center">
+        <a href="{% url 'portal:bulk_upload_marks' %}?grade_id={{ stream.grade.id }}&stream_id={{ stream.id }}&assessment_id={{ assessment.id }}&subject_mode={{ subject_mode }}{% if single_subject %}&subject_id={{ single_subject.id }}{% endif %}" class="inline-flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-indigo-600 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            Re-upload
+        </a>
+        <div class="text-right">
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Review Upload</h1>
+            <p class="text-[10px] text-slate-500 font-black uppercase tracking-widest">{{ assessment.name }} &bull; {{ stream.grade.name }} {{ stream.name }}</p>
+        </div>
+    </div>
+
+    {{ records|json_script:"records-data" }}
+    {{ stream_students|json_script:"stream-students-data" }}
+    {{ all_subjects|json_script:"all-subjects-data" }}
+    {{ subject_configs|json_script:"subject-configs-data" }}
+
+    <div class="app-card overflow-hidden">
+        <div class="p-4 bg-slate-50 border-b border-slate-100 flex justify-between items-center">
+            <div class="flex items-center gap-4">
+                <span class="px-3 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-black rounded-full uppercase tracking-widest">Previewing Data</span>
+                <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest"><span id="records-count">{{ records|length }}</span> Records Identified</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <button type="button" id="load-more" class="hidden px-4 py-2 bg-white border border-slate-200 text-slate-600 text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-slate-50 transition-colors">
+                    Load More
+                </button>
+                <button type="submit" form="confirm-form" class="px-4 py-2 bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+                    Save Valid Marks
+                </button>
+            </div>
+        </div>
+
+        <form method="POST" id="confirm-form">
+            {% csrf_token %}
+            <input type="hidden" name="confirm_save" value="1">
+            <input type="hidden" name="assessment_id" value="{{ assessment.id }}">
+            <input type="hidden" name="stream_id" value="{{ stream.id }}">
+            <input type="hidden" name="subject_mode" value="{{ subject_mode }}">
+            {% if single_subject %}
+            <input type="hidden" name="single_subject_id" value="{{ single_subject.id }}">
+            {% endif %}
+
+            <div id="hidden-form-fields" class="hidden" aria-hidden="true"></div>
+
+            <div class="overflow-x-auto">
+                <div id="records-viewport">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/50">
+                                <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">ADM</th>
+                                <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Student Name</th>
+                                <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Subject</th>
+                                <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Score</th>
+                                <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="records-tbody" class="divide-y divide-slate-50">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="p-8 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row gap-4 justify-between items-center">
+                <p class="text-xs text-slate-500 font-medium">Please review the records carefully. Only "Ready" records will be saved.</p>
+                <div class="flex gap-4 w-full sm:w-auto">
+                    <a href="{% url 'portal:bulk_upload_marks' %}?grade_id={{ stream.grade.id }}&stream_id={{ stream.id }}&assessment_id={{ assessment.id }}&subject_mode={{ subject_mode }}{% if single_subject %}&subject_id={{ single_subject.id }}{% endif %}" class="flex-1 sm:flex-none text-center px-10 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">Re-upload</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+(function() {
+    const records = JSON.parse(document.getElementById('records-data').textContent);
+    const streamStudents = JSON.parse(document.getElementById('stream-students-data').textContent);
+    const allSubjects = JSON.parse(document.getElementById('all-subjects-data').textContent);
+    const subjectConfigs = JSON.parse(document.getElementById('subject-configs-data').textContent);
+    const tbody = document.getElementById('records-tbody');
+    const viewport = document.getElementById('records-viewport');
+    const loadMoreBtn = document.getElementById('load-more');
+    const form = document.getElementById('confirm-form');
+    const hiddenFields = document.getElementById('hidden-form-fields');
+
+    let offset = 0;
+    const BATCH = 50;
+
+    const singleSubjectId = document.querySelector('input[name="single_subject_id"]')?.value || '';
+    if (singleSubjectId) {
+        records.forEach(rec => {
+            if (rec.subject_id == null && rec.status !== 'success') {
+                rec.subject_id = singleSubjectId;
+                const subject = allSubjects.find(s => String(s.id) === singleSubjectId);
+                if (subject) rec.subject_name = subject.name;
+            }
+        });
+    }
+
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    function readyBadge() {
+        return `<div class="flex items-center gap-2 text-emerald-600">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+            <span class="text-[10px] font-black uppercase tracking-widest">Ready</span>
+        </div>`;
+    }
+
+    function failedBadge(error) {
+        return `<div class="flex items-center gap-2 text-rose-500">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>
+            <span class="text-[10px] font-black uppercase tracking-widest">${escapeHtml(error || 'Unknown')}</span>
+        </div>`;
+    }
+
+    function studentSelect(rec, idx) {
+        let options = '<option value="">-- Match Manually --</option>';
+        for (const s of streamStudents) {
+            const selected = String(rec.student_id || '') === String(s.id) ? 'selected' : '';
+            options += `<option value="${escapeHtml(s.id)}" ${selected}>${escapeHtml(s.first_name + ' ' + s.last_name)} (${escapeHtml(s.admission_number)})</option>`;
+        }
+        return `<select data-idx="${idx}" data-field="student_id" class="w-full text-xs font-bold p-2 bg-rose-50 border border-rose-100 rounded-lg outline-none focus:border-rose-400">${options}</select>`;
+    }
+
+    function subjectSelect(rec, idx) {
+        let options = '<option value="">-- Select Subject --</option>';
+        for (const sub of allSubjects) {
+            const selected = String(rec.subject_id || '') === String(sub.id) || singleSubjectId === String(sub.id) ? 'selected' : '';
+            options += `<option value="${escapeHtml(sub.id)}" ${selected}>${escapeHtml(sub.name)}</option>`;
+        }
+        return `<select data-idx="${idx}" data-field="subject_id" class="w-full text-xs font-bold p-2 bg-slate-50 border border-slate-100 rounded-lg outline-none">${options}</select>`;
+    }
+
+    function rowHtml(rec, idx) {
+        const nameCell = rec.student_id
+            ? `<span class="text-sm font-bold text-slate-900">${escapeHtml(rec.name)}</span>`
+            : `<div class="space-y-1"><span class="text-xs font-medium text-slate-400">Uploaded: ${escapeHtml(rec.name)}</span>${studentSelect(rec, idx)}</div>`;
+
+        const subjectCell = rec.subject_id
+            ? `<span class="text-sm font-medium text-slate-600">${escapeHtml(rec.subject_name || '---')}</span>`
+            : subjectSelect(rec, idx);
+
+        const statusCell = rec.status === 'success' ? readyBadge() : failedBadge(rec.error);
+
+        const cfg = rec.subject_id ? (subjectConfigs[String(rec.subject_id)] || null) : null;
+        let scoreCell = '';
+        if (cfg && cfg.is_multi_paper) {
+            const papers = cfg.papers_config || [];
+            let totalRaw = 0;
+            let totalMax = 0;
+            const inputs = [];
+            for (const p of papers) {
+                const rawVal = (rec.paper_scores && rec.paper_scores[p.paper_code] != null) ? rec.paper_scores[p.paper_code] : '';
+                const num = parseFloat(rawVal);
+                if (!isNaN(num)) totalRaw += num;
+                totalMax += parseFloat(p.max_marks || 0);
+                inputs.push(`<div class="flex items-center gap-1"><span class="text-[10px] text-slate-500 font-bold leading-none" title="${escapeHtml(p.paper_name)}">${escapeHtml(p.paper_code)}</span><input type="number" step="0.5" data-idx="${idx}" data-field="paper_scores.${escapeHtml(p.paper_code)}" value="${rawVal !== '' ? escapeHtml(rawVal) : ''}" class="w-14 px-1 py-1 bg-slate-100 border border-slate-200 rounded text-xs font-black text-slate-900 text-right outline-none focus:border-indigo-400"></div>`);
+            }
+            const totalText = `Total: ${totalRaw} / ${totalMax}`;
+            scoreCell = `<div class="flex flex-col items-end gap-1"><div class="flex flex-wrap justify-end gap-2">${inputs.join('')}</div><span class="text-[10px] text-slate-500 font-black">${escapeHtml(totalText)}</span></div>`;
+        } else {
+            const scoreValue = rec.status === 'success' && rec.score != null ? escapeHtml(rec.score) : '';
+            scoreCell = `<input type="number" step="0.5" data-idx="${idx}" data-field="score" value="${scoreValue}"
+                       class="w-20 px-3 py-2 bg-slate-100 border border-slate-200 rounded-lg text-sm font-black text-slate-900 text-right outline-none focus:border-indigo-400">`;
+        }
+
+        return `
+            <td class="px-6 py-4 text-sm font-mono text-slate-500">${escapeHtml(rec.adm || '---')}</td>
+            <td class="px-6 py-4">${nameCell}</td>
+            <td class="px-6 py-4">${subjectCell}</td>
+            <td class="px-6 py-4 text-right">${scoreCell}</td>
+            <td class="px-6 py-4">${statusCell}</td>
+        `;
+    }
+
+    function renderRows(count) {
+        const fragment = document.createDocumentFragment();
+        const end = Math.min(offset + count, records.length);
+        for (let i = offset; i < end; i++) {
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-50/50 transition-colors';
+            tr.innerHTML = rowHtml(records[i], i);
+            fragment.appendChild(tr);
+        }
+        tbody.appendChild(fragment);
+        offset = end;
+
+        if (offset >= records.length) {
+            loadMoreBtn.classList.add('hidden');
+        } else {
+            loadMoreBtn.classList.remove('hidden');
+            loadMoreBtn.textContent = `Load ${Math.min(BATCH, records.length - offset)} more`;
+        }
+    }
+
+    function syncRecordFromElement(el) {
+        const idx = parseInt(el.dataset.idx, 10);
+        const field = el.dataset.field;
+        if (isNaN(idx) || !field) return;
+        if (field.startsWith('paper_scores.')) {
+            const code = field.replace('paper_scores.', '');
+            if (!records[idx].paper_scores) records[idx].paper_scores = {};
+            const raw = el.value.trim();
+            if (raw === '') {
+                delete records[idx].paper_scores[code];
+            } else {
+                records[idx].paper_scores[code] = parseFloat(raw);
+            }
+        } else {
+            records[idx][field] = el.value;
+        }
+        if (field === 'student_id' && el.value) {
+            const student = streamStudents.find(s => String(s.id) === String(el.value));
+            if (student) records[idx].name = student.first_name + ' ' + student.last_name;
+        }
+        if (field === 'subject_id' && el.value) {
+            const subject = allSubjects.find(s => String(s.id) === String(el.value));
+            if (subject) records[idx].subject_name = subject.name;
+        }
+    }
+
+    tbody.addEventListener('change', function(e) {
+        syncRecordFromElement(e.target);
+    });
+
+    tbody.addEventListener('input', function(e) {
+        if (e.target.tagName === 'INPUT' && e.target.type === 'number') {
+            syncRecordFromElement(e.target);
+        }
+    });
+
+    loadMoreBtn.addEventListener('click', () => renderRows(BATCH));
+
+    viewport.addEventListener('scroll', function() {
+        if (offset >= records.length) return;
+        const nearBottom = viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 200;
+        if (nearBottom) renderRows(BATCH);
+    });
+
+    form.addEventListener('submit', function(e) {
+        // Capture any edits in currently visible rows before building hidden inputs.
+        tbody.querySelectorAll('[data-idx][data-field]').forEach(syncRecordFromElement);
+
+        hiddenFields.innerHTML = '';
+        const fragment = document.createDocumentFragment();
+        for (let i = 0; i < records.length; i++) {
+            const rec = records[i];
+            const sid = rec.student_id != null ? rec.student_id : '';
+            const subid = rec.subject_id != null ? rec.subject_id : '';
+            const score = rec.score != null ? rec.score : '';
+            const cfg = subid ? (subjectConfigs[String(subid)] || null) : null;
+            const maxScore = rec.max_score != null ? rec.max_score : (cfg ? cfg.max_score : 100);
+            const paperScores = JSON.stringify(rec.paper_scores || {});
+
+            const addInput = (name, value) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = value;
+                fragment.appendChild(input);
+            };
+
+            addInput('student_id', sid);
+            addInput('subject_id', subid);
+            addInput('score', score);
+            addInput('max_score', maxScore);
+            addInput('paper_scores', paperScores);
+        }
+        hiddenFields.appendChild(fragment);
+    });
+
+    renderRows(BATCH);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,10 @@
+<form method="post" action="{% url 'portal:rename_period' period.pk %}" class="inline-flex items-center gap-2 rename-period-form" hx-post="{% url 'portal:rename_period' period.pk %}" hx-target="this" hx-swap="outerHTML">
+    {% csrf_token %}
+    <input type="text" name="name" value="{{ period.name }}" required maxlength="50" class="w-40 px-2 py-1 text-sm font-semibold text-slate-800 border rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none {% if error %}border-rose-500 bg-rose-50{% else %}border-slate-200{% endif %}">
+    <button type="submit" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">Save</button>
+    {% if saved %}
+    <span class="text-[10px] font-bold text-emerald-600 whitespace-nowrap">Saved</span>
+    {% elif error %}
+    <span class="text-[10px] font-bold text-rose-600 whitespace-nowrap">{{ error }}</span>
+    {% endif %}
+</form>

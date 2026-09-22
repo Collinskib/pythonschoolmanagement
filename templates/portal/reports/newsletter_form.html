@@ -1,0 +1,200 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}{% if newsletter %}Edit{% else %}Create{% endif %} Newsletter | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
+<style>
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+    }
+    .app-input {
+        background: #f8fafc !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1rem !important;
+        padding: 0.75rem 1rem !important;
+        font-size: 0.875rem !important;
+        color: #0f172a !important;
+        width: 100% !important;
+    }
+    .app-input:focus {
+        outline: none !important;
+        border-color: #6366f1 !important;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1) !important;
+    }
+    .app-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+        padding: 0.75rem 1.5rem;
+        border-radius: 1rem;
+        font-weight: 800; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
+        transition: all 0.2s;
+    }
+    .app-btn-primary { background: #4f46e5; color: white; }
+    .app-btn-primary:hover { background: #4338ca; }
+    .app-btn-outline { background: white; color: #4f46e5; border: 1px solid #4f46e5; }
+    .app-btn-outline:hover { background: #eef2ff; }
+    #editor { min-height: 320px; background: white; border: 1px solid #e2e8f0; border-radius: 1rem; }
+    .ql-toolbar { border-radius: 1rem 1rem 0 0; border-bottom: 1px solid #e2e8f0; }
+    .ql-container { border-radius: 0 0 1rem 1rem; border: none !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen p-4 md:p-8">
+    <div class="max-w-[72rem] mx-auto">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tighter mb-2">{% if newsletter %}Edit Newsletter{% else %}New Newsletter{% endif %}</h1>
+                <p class="text-slate-600 text-sm font-medium">Write with the rich editor, choose an audience, and publish when ready.</p>
+            </div>
+            <a href="{% url 'portal:newsletter_list' %}" class="app-btn app-btn-outline">&larr; Back</a>
+        </div>
+
+        <div class="app-card p-6">
+            <form method="post" id="newsletterForm" class="space-y-6">
+                {% csrf_token %}
+                <div>
+                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Title</label>
+                    <input type="text" name="title" id="title" class="app-input mt-2" value="{{ newsletter.title|default:'' }}" required>
+                </div>
+
+                <div>
+                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Audience</label>
+                    <select name="target_audience" id="target_audience" class="app-input mt-2" required>
+                        {% for code, label in audience_choices %}
+                        <option value="{{ code }}" {% if newsletter and newsletter.target_audience == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Content</label>
+                    <div class="mt-2">
+                        <div id="editor"></div>
+                    </div>
+                    <textarea name="content" id="content" class="hidden">{{ newsletter.content|default:'' }}</textarea>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <input type="checkbox" name="is_published" id="is_published" class="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" {% if newsletter and newsletter.is_published %}checked{% endif %}>
+                    <label for="is_published" class="text-sm font-bold text-slate-700">Publish immediately</label>
+                </div>
+
+                <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
+                    <button type="submit" class="app-btn app-btn-primary">{% if newsletter %}Update Newsletter{% else %}Save Newsletter{% endif %}</button>
+                    <a href="{% url 'portal:newsletter_list' %}" class="app-btn app-btn-outline">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.quilljs.com/1.3.6/quill.min.js"></script>
+<script>
+    const MAX_IMAGE_BASE64 = 5 * 1024 * 1024; // 5 MB
+
+    function compressImageDataURL(img, maxLen) {
+        const canvas = document.createElement('canvas');
+        let width = img.width;
+        let height = img.height;
+
+        const maxDim = 1920;
+        if (width > maxDim || height > maxDim) {
+            const scale = maxDim / Math.max(width, height);
+            width = Math.floor(width * scale);
+            height = Math.floor(height * scale);
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+
+        let dataURL;
+        let quality = 0.9;
+        while (quality >= 0.2) {
+            dataURL = canvas.toDataURL('image/jpeg', quality);
+            if (dataURL.length <= maxLen) break;
+            quality -= 0.05;
+        }
+
+        if (dataURL.length > maxLen) {
+            let dimScale = 1;
+            while (dataURL.length > maxLen && dimScale > 0.3) {
+                dimScale -= 0.1;
+                canvas.width = Math.max(1, Math.floor(width * dimScale));
+                canvas.height = Math.max(1, Math.floor(height * dimScale));
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                dataURL = canvas.toDataURL('image/jpeg', 0.7);
+            }
+        }
+
+        return dataURL;
+    }
+
+    function imageHandler() {
+        const input = document.createElement('input');
+        input.setAttribute('type', 'file');
+        input.setAttribute('accept', 'image/*');
+        input.onchange = () => {
+            const file = input.files[0];
+            if (!file) return;
+            if (!file.type.match(/^image\//)) {
+                alert('Please choose a valid image file.');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const dataURL = compressImageDataURL(img, MAX_IMAGE_BASE64);
+                    if (dataURL.length > MAX_IMAGE_BASE64) {
+                        alert('Image is too large. We could not compress it under 5MB. Please choose a smaller image.');
+                        return;
+                    }
+                    const range = quill.getSelection(true);
+                    quill.insertEmbed(range.index, 'image', dataURL);
+                    quill.setSelection(range.index + 1);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+        input.click();
+    }
+
+    const quill = new Quill('#editor', {
+        theme: 'snow',
+        placeholder: 'Write your newsletter content here...',
+        modules: {
+            toolbar: {
+                container: [
+                    [{ 'header': [1, 2, 3, false] }],
+                    ['bold', 'italic', 'underline', 'strike'],
+                    [{ 'color': [] }, { 'background': [] }],
+                    [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                    [{ 'align': [] }],
+                    ['link', 'image'],
+                    ['clean']
+                ],
+                handlers: {
+                    image: imageHandler
+                }
+            }
+        }
+    });
+
+    const initialContent = document.getElementById('content').value;
+    if (initialContent) {
+        quill.root.innerHTML = initialContent;
+    }
+
+    document.getElementById('newsletterForm').addEventListener('submit', (e) => {
+        document.getElementById('content').value = quill.root.innerHTML;
+    });
+</script>
+{% endblock %}

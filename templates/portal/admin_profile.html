@@ -117,9 +117,7 @@
 {% block content %}
 <div class="flex lg:h-screen w-full lg:overflow-hidden">
     <!-- Sidebar -->
-    {% include "portal/partials/sidebar.html" with active='profile' %}
-
-    <!-- Main Content -->
+<!-- Main Content -->
     <main class="flex-1 p-6 md:p-10 lg:p-12 lg:overflow-y-auto">
         <!-- Header -->
         <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
@@ -143,6 +141,19 @@
                     </div>
                 </div>
 
+                <!-- Tabs/Navigation for settings pages -->
+                <div class="flex border-b border-slate-100 mb-8 overflow-x-auto gap-6 pb-2">
+                    <a href="{% url 'portal:admin_profile' %}" class="pb-3 text-xs uppercase tracking-widest font-black transition-all border-b-4 border-indigo-600 text-indigo-600">
+                        🔐 Security & Login
+                    </a>
+                    <a href="{% url 'portal:school_address' %}" class="pb-3 text-xs uppercase tracking-widest font-black transition-all text-slate-400 hover:text-slate-600">
+                        📍 School Address
+                    </a>
+                    <a href="{% url 'portal:school_motto' %}" class="pb-3 text-xs uppercase tracking-widest font-black transition-all text-slate-400 hover:text-slate-600">
+                        ✨ School Motto
+                    </a>
+                </div>
+
                 <form method="POST" class="space-y-6">
                     {% csrf_token %}
                     
@@ -157,12 +168,6 @@
                             <input type="text" name="username" value="{{ user.username }}" required 
                                 class="beautiful-input font-mono">
                         </div>
-                    </div>
-
-                    <div class="input-group">
-                        <label>School Address / Motto</label>
-                        <input type="text" name="school_address" value="{{ school.address }}" 
-                            class="beautiful-input" placeholder="e.g. P.O Box 123, Nairobi">
                     </div>
 
                     <div class="input-group">
@@ -214,9 +219,9 @@
                         </div>
                         {% endif %}
 
-                        <a href="{% url 'portal:download_credentials' %}{% if new_password %}?u={{ user.username }}&p={{ new_password }}&s={{ school.name }}&c={{ school.code }}{% endif %}" 
+                        <a href="{% url 'portal:download_credentials' %}" 
                             class="flex items-center justify-center w-full py-4 bg-indigo-50 text-indigo-700 rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-indigo-100 transition-all border border-indigo-100 gap-2">
-                            📄 Download PDF Backup
+                            �️ Download Image Backup
                         </a>
                     </div>
                 </div>

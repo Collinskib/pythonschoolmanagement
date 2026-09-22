@@ -1,0 +1,65 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Timetable | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-black text-slate-900">School Timetable</h1>
+                {% if batch %}
+                <p class="text-slate-600 text-sm mt-1">
+                    {{ batch.academic_term.name }} {{ batch.academic_term.year }}
+                    <span class="mx-2">&middot;</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Published</span>
+                </p>
+                {% endif %}
+            </div>
+            {% if batch %}
+            <div class="flex flex-wrap gap-2">
+                <a href="{% url 'portal:download_timetable_pdf' batch.id %}{% if stream %}?stream_id={{ stream.id }}{% endif %}" onclick="return showDownloadModal(this.href)" class="px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Download This Stream</a>
+                {% url 'portal:download_all_streams_timetable_pdf' batch.id as all_url %}
+                {% if all_url %}
+                <a href="{{ all_url }}" onclick="return showDownloadModal(this.href)" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Download All Classes</a>
+                {% endif %}
+            </div>
+            {% endif %}
+            {% if batch and user.role == 'ADMIN' %}
+            <form method="post" action="{% url 'portal:unpublish_timetable' batch.id %}" class="inline" onsubmit="return confirm('Unpublish this timetable? It will no longer be visible to teachers.');">
+                {% csrf_token %}
+                <button type="submit" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Unpublish Timetable</button>
+            </form>
+            {% endif %}
+        </div>
+
+        {% if no_published %}
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 text-center">
+            <p class="text-slate-600">There is no published timetable available yet.</p>
+        </div>
+        {% else %}
+        {% if batch %}
+        <!-- Stream selector -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-6">
+            <form method="get" action="{% url 'portal:timetable_public' %}" class="flex flex-col sm:flex-row items-center gap-3">
+                <label class="text-xs font-bold text-slate-600 uppercase tracking-wider">View stream</label>
+                <select name="stream_id" onchange="this.form.submit()" class="w-full sm:w-auto px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                    {% for s in streams %}
+                    <option value="{{ s.id }}" {% if stream and s.id == stream.id %}selected{% endif %}>{{ s.grade.name }} - {{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+
+        <!-- Grid -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            {% include 'portal/timetable_grid.html' %}
+        </div>
+        {% endif %}
+        {% endif %}
+
+    </div>
+</div>
+{% include 'portal/partials/timetable_download_modal.html' %}
+{% endblock %}

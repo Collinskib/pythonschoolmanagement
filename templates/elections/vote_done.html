@@ -1,0 +1,28 @@
+{% extends 'portal/base.html' %}
+{% block title %}Ballot Cast — {{ election.title }}{% endblock %}
+{% block extra_css %}
+<style>
+    body { background: linear-gradient(135deg, #064e3b, #047857, #059669) !important; min-height: 100vh; }
+    .orb, .grid-overlay, .animated-bg, .bg-canvas { display: none !important; }
+    .done-card { background: rgba(255,255,255,0.97); border-radius: 2rem; box-shadow: 0 25px 60px -15px rgba(0,0,0,0.4); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center p-4">
+    <div class="done-card w-full max-w-md p-10 text-center">
+        <div class="w-20 h-20 bg-emerald-100 rounded-3xl mx-auto flex items-center justify-center mb-6 border border-emerald-200">
+            <span class="text-4xl">✅</span>
+        </div>
+        <h1 class="text-2xl font-black text-slate-900 tracking-tight">Ballot Cast!</h1>
+        <p class="text-sm font-bold text-slate-500 mt-3">
+            Your vote has landed safely in the digital ballot box for the
+            <span class="text-emerald-600">{{ election.title }}</span>.
+        </p>
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-6">Thank you for participating in student democracy</p>
+        <a href="{% url 'elections:campaign' election.pk %}" class="inline-block mt-8 px-6 py-3 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-black uppercase tracking-widest text-slate-600 transition-all">
+            📣 Visit the Campaign Corner
+        </a>
+    </div>
+</div>
+{% endblock %}

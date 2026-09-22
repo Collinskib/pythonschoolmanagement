@@ -1,0 +1,196 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Generate Transcripts | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .transcript-card {
+        background: white;
+        border: 1px solid rgba(15, 23, 42, 0.05);
+        border-radius: 2rem;
+        box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.03);
+    }
+    .form-input {
+        background: #f8fafc;
+        border: 2px solid #f1f5f9;
+        color: #0f172a;
+        font-weight: 700;
+    }
+    .form-input:focus {
+        border-color: #6366f1;
+        background: white;
+        outline: none;
+    }
+    .text-gradient {
+        background: linear-gradient(to right, #4f46e5, #0ea5e9);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-transparent">
+    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
+        <div class="max-w-4xl mx-auto">
+
+            <div class="mb-12 animate-slide-in">
+                <h1 class="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">
+                    Generate <span class="text-gradient">Transcripts</span>
+                </h1>
+                <p class="text-slate-500 mt-3 font-medium max-w-2xl">
+                    Select an academic year, grade, stream, or individual student to produce an end-of-year branded transcript with Term 1, 2 and 3 performance.
+                </p>
+            </div>
+
+            <div class="transcript-card p-8 md:p-12 mb-12">
+                <form id="transcript-form" method="GET" action="{% url 'portal:transcripts_html' %}" class="space-y-10">
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-8">
+                        <!-- Year -->
+                        <div class="space-y-3">
+                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Academic Year <span class="text-rose-500">*</span></label>
+                            <select name="year" required class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none">
+                                {% for y in years %}
+                                <option value="{{ y }}">{{ y }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Grade -->
+                        <div class="space-y-3">
+                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Grade / Class</label>
+                            <select id="grade-select" name="grade_id" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none">
+                                <option value="">-- All Grades --</option>
+                                {% for grade in grades %}
+                                <option value="{{ grade.id }}">{{ grade.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Stream -->
+                        <div class="space-y-3">
+                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Stream</label>
+                            <select id="stream-select" name="stream_id" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none">
+                                <option value="" data-placeholder>-- All Streams --</option>
+                                {% for stream in streams %}
+                                <option value="{{ stream.id }}" data-grade="{{ stream.grade_id }}">{{ stream.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Student -->
+                        <div class="space-y-3">
+                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Student (optional)</label>
+                            <select id="student-select" name="student_id" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none">
+                                <option value="" data-placeholder>-- All Students --</option>
+                                {% for student in students %}
+                                <option value="{{ student.id }}" data-grade="{{ student.grade_id|default:'' }}" data-stream="{{ student.stream_id|default:'' }}">{{ student.first_name }} {{ student.last_name }} ({{ student.admission_number }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Grading System</label>
+                        <div class="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200 max-w-sm">
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="system" value="CBC" checked class="hidden peer">
+                                <span class="block px-4 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">CBC / CBE</span>
+                            </label>
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="system" value="844" class="hidden peer">
+                                <span class="block px-4 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">8-4-4</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row items-center gap-4 pt-4 border-t border-slate-100">
+                        <button type="submit" class="w-full sm:w-auto px-10 py-5 bg-indigo-600 text-white font-black uppercase tracking-widest rounded-2xl shadow-xl hover:bg-indigo-700 transition-all active:scale-95 flex items-center justify-center gap-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            Generate Transcripts
+                        </button>
+                        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest text-center sm:text-left">
+                            At least one filter (grade, stream, or student) is required.
+                        </p>
+                    </div>
+                </form>
+            </div>
+
+            <div class="grid sm:grid-cols-3 gap-6">
+                <a href="{% url 'portal:branding_setup' %}" class="rounded-3xl bg-white border border-slate-200 p-6 hover:border-sky-300 hover:shadow-lg transition-all">
+                    <div class="text-sky-600 font-black text-[10px] uppercase tracking-[0.2em] mb-2">Before Printing</div>
+                    <div class="font-black text-lg mb-2">Set Branding</div>
+                    <p class="text-slate-600 text-sm leading-relaxed">Upload logo, headteacher name and signature.</p>
+                </a>
+                <a href="{% url 'portal:class_teachers_setup' %}" class="rounded-3xl bg-white border border-slate-200 p-6 hover:border-emerald-300 hover:shadow-lg transition-all">
+                    <div class="text-emerald-600 font-black text-[10px] uppercase tracking-[0.2em] mb-2">Signatories</div>
+                    <div class="font-black text-lg mb-2">Assign Class Teachers</div>
+                    <p class="text-slate-600 text-sm leading-relaxed">Ensure each stream has a class teacher with a signature.</p>
+                </a>
+                <a href="{% url 'portal:reports_home' %}" class="rounded-3xl bg-white border border-slate-200 p-6 hover:border-slate-300 hover:shadow-lg transition-all text-center">
+                    <div class="text-slate-400 font-black text-[10px] uppercase tracking-[0.2em] mb-2">Back</div>
+                    <div class="font-black text-lg">Reports Hub</div>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const gradeSelect = document.getElementById('grade-select');
+        const streamSelect = document.getElementById('stream-select');
+        const studentSelect = document.getElementById('student-select');
+
+        function isPlaceholder(option) {
+            return option.value === '' || option.hasAttribute('data-placeholder');
+        }
+
+        function filterOptions(select, predicate) {
+            Array.from(select.options).forEach(option => {
+                const keep = isPlaceholder(option) || predicate(option);
+                option.hidden = !keep;
+                option.disabled = !keep;
+            });
+            if (select.selectedOptions[0] && select.selectedOptions[0].hidden) {
+                select.value = '';
+            }
+        }
+
+        function updateFilters() {
+            const gradeId = gradeSelect.value;
+            const streamId = streamSelect.value;
+
+            // Streams filtered by grade
+            filterOptions(streamSelect, (opt) => {
+                const optGrade = opt.getAttribute('data-grade');
+                return !gradeId || (optGrade && optGrade === gradeId);
+            });
+
+            // Students filtered by grade and stream
+            filterOptions(studentSelect, (opt) => {
+                const optGrade = opt.getAttribute('data-grade');
+                const optStream = opt.getAttribute('data-stream');
+                const gradeMatch = !gradeId || (optGrade && optGrade === gradeId);
+                const streamMatch = !streamId || (optStream && optStream === streamId);
+                return gradeMatch && streamMatch;
+            });
+        }
+
+        gradeSelect.addEventListener('change', function() {
+            streamSelect.value = '';
+            studentSelect.value = '';
+            updateFilters();
+        });
+
+        streamSelect.addEventListener('change', function() {
+            studentSelect.value = '';
+            updateFilters();
+        });
+
+        updateFilters();
+    })();
+</script>
+{% endblock %}

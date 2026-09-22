@@ -1,236 +1,1139 @@
 {% extends "portal/base.html" %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/css/shepherd.css" />
+
 <style>
-    /* Force light look to match new style */
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
+    /* ── Reset & Base ── */
+    * {
+        box-sizing: border-box;
     }
-    .animated-bg, .grid-overlay, .orb {
+
+    body {
+        background: #f1f5f9 !important;
+        color: #0b1120 !important;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* ── Scrollbar ── */
+    .custom-scrollbar::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: #e9edf4;
+        border-radius: 12px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #818cf8;
+        border-radius: 12px;
+    }
+
+    /* ── Hide Alpine Cloak ── */
+    [x-cloak] {
         display: none !important;
     }
 
-    /* ===== BEAUTIFUL LIGHT CARDS ===== */
+    /* ── Glassmorphism ── */
+    .glass {
+        background: rgba(255, 255, 255, 0.70);
+        backdrop-filter: blur(16px) saturate(180%);
+        -webkit-backdrop-filter: blur(16px) saturate(180%);
+        border: 1px solid rgba(255, 255, 255, 0.50);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.04);
+    }
+    .glass-dark {
+        background: rgba(15, 23, 42, 0.75);
+        backdrop-filter: blur(16px) saturate(180%);
+        -webkit-backdrop-filter: blur(16px) saturate(180%);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* ── Cards ── */
     .app-card {
-        background: white !important;
-        border-radius: 1.5rem !important;
-        border: 1px solid #e2e8f0 !important;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-radius: 2rem;
+        border: 1px solid rgba(255, 255, 255, 0.60);
+        box-shadow: 0 4px 24px rgba(0, 0, 0, 0.03), 0 1px 4px rgba(0, 0, 0, 0.02);
+        transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .app-card:hover {
-        transform: translateY(-2px) !important;
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
-        border-color: #6366f1 !important;
+        transform: translateY(-4px);
+        box-shadow: 0 24px 48px -12px rgba(79, 70, 229, 0.15), 0 8px 24px -8px rgba(0, 0, 0, 0.04);
+        border-color: rgba(99, 102, 241, 0.30);
     }
 
-    /* Input styling */
-    .app-input {
-        background: white !important;
-        border: 1px solid #e2e8f0 !important;
-        color: #0f172a !important;
-        border-radius: 0.75rem !important;
-    }
-    .app-input::placeholder {
-        color: #94a3b8 !important;
-    }
+    /* Rotating grade card accent colors */
+    .app-card.grade-color-0 { border-top: 4px solid #6366f1 !important; background: rgba(99, 102, 241, 0.07); }
+    .app-card.grade-color-1 { border-top: 4px solid #ec4899 !important; background: rgba(236, 72, 153, 0.07); }
+    .app-card.grade-color-2 { border-top: 4px solid #10b981 !important; background: rgba(16, 185, 129, 0.07); }
+    .app-card.grade-color-3 { border-top: 4px solid #f59e0b !important; background: rgba(245, 158, 11, 0.07); }
+    .app-card.grade-color-4 { border-top: 4px solid #0ea5e9 !important; background: rgba(14, 165, 233, 0.07); }
+    .app-card.grade-color-5 { border-top: 4px solid #f43f5e !important; background: rgba(244, 63, 94, 0.07); }
+    .app-card.grade-color-6 { border-top: 4px solid #8b5cf6 !important; background: rgba(139, 92, 246, 0.07); }
+    .app-card.grade-color-7 { border-top: 4px solid #84cc16 !important; background: rgba(132, 204, 22, 0.07); }
 
-    /* Mobile nav adjustments */
-    nav.lg\:hidden { background: white !important; border-color: #e2e8f0 !important; }
-    nav.lg\:hidden span.text-white { color: #0f172a !important; }
-    nav.lg\:hidden button { background: #f1f5f9 !important; color: #64748b !important; }
-
-    .step-card {
-        transition: all 0.3s ease;
-    }
-    .stream-row {
-        transition: all 0.2s;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-    }
-    .stream-row:hover {
+    /* ── Grade Chips ── */
+    .grade-chip {
+        padding: 0.6rem 1.4rem;
+        border-radius: 9999px;
+        font-size: 0.65rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        border: 2px solid #e9edf4;
         background: white;
-        border-color: #6366f1;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        color: #64748b;
+        cursor: pointer;
+        transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        user-select: none;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+    }
+    .grade-chip:hover {
+        border-color: #a5b4fc;
+        color: #4f46e5;
+        transform: scale(1.02);
+    }
+    .grade-chip.active {
+        background: #4f46e5;
+        border-color: #4f46e5;
+        color: white;
+        box-shadow: 0 8px 20px -6px rgba(79, 70, 229, 0.35);
+    }
+    .grade-chip.active:hover {
+        background: #4338ca;
+        border-color: #4338ca;
+        transform: scale(1.02);
     }
 
-    /* Text contrast overrides */
-    h1, h2, h3, h4, p, span, label {
-        color: #0f172a !important;
+    /* ── Stream Tags ── */
+    .stream-tag {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.4rem 0.9rem 0.4rem 1.2rem;
+        background: #f8fafc;
+        border: 1px solid #eef2f6;
+        border-radius: 9999px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #1e293b;
+        transition: all 0.2s ease;
     }
-    .text-slate-400, .text-slate-500 { color: #64748b !important; }
-    .text-indigo-600 { color: #4f46e5 !important; }
+    .stream-tag:hover {
+        border-color: #a5b4fc;
+        background: #f5f3ff;
+    }
+    .stream-tag .remove-btn {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #f1f5f9;
+        border: none;
+        color: #94a3b8;
+        font-size: 0.8rem;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+    }
+    .stream-tag .remove-btn:hover {
+        background: #fee2e2;
+        color: #ef4444;
+    }
 
-    @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(20px); }
-        to { opacity: 1; transform: translateY(0); }
+    /* ── Buttons ── */
+    .btn-primary {
+        background: #4f46e5;
+        color: white;
+        border: none;
+        padding: 0.75rem 1.8rem;
+        border-radius: 9999px;
+        font-weight: 800;
+        font-size: 0.7rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        box-shadow: 0 4px 16px rgba(79, 70, 229, 0.25);
+        cursor: pointer;
+    }
+    .btn-primary:hover {
+        background: #4338ca;
+        transform: scale(1.02);
+        box-shadow: 0 8px 28px rgba(79, 70, 229, 0.35);
+    }
+    .btn-primary:active {
+        transform: scale(0.97);
+    }
+    .btn-primary:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none;
+    }
+
+    .btn-secondary {
+        background: white;
+        color: #1e293b;
+        border: 2px solid #e9edf4;
+        padding: 0.75rem 1.8rem;
+        border-radius: 9999px;
+        font-weight: 800;
+        font-size: 0.7rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        cursor: pointer;
+    }
+    .btn-secondary:hover {
+        border-color: #a5b4fc;
+        color: #4f46e5;
+        transform: scale(1.02);
+    }
+
+    .btn-ghost {
+        background: transparent;
+        color: #64748b;
+        border: none;
+        padding: 0.5rem 1rem;
+        border-radius: 9999px;
+        font-weight: 700;
+        font-size: 0.65rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        transition: all 0.2s ease;
+        cursor: pointer;
+    }
+    .btn-ghost:hover {
+        background: #f1f5f9;
+        color: #0b1120;
+    }
+
+    /* ── Floating Action Buttons ── */
+    .floating-actions {
+        position: fixed;
+        bottom: 2rem;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+    .floating-action {
+        background: rgba(79, 70, 229, 0.95);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-radius: 9999px;
+        padding: 0.75rem 2rem;
+        box-shadow: 0 16px 48px -8px rgba(79, 70, 229, 0.40);
+        transition: all 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        color: white;
+        font-weight: 800;
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+    }
+    .floating-action:hover {
+        transform: scale(1.04);
+        box-shadow: 0 24px 56px -8px rgba(79, 70, 229, 0.50);
+    }
+    .floating-action:active {
+        transform: scale(0.96);
+    }
+    .floating-action.saved {
+        background: rgba(16, 185, 129, 0.95);
+        box-shadow: 0 16px 48px -8px rgba(16, 185, 129, 0.40);
+    }
+    .floating-action.saved:hover {
+        box-shadow: 0 24px 56px -8px rgba(16, 185, 129, 0.50);
+    }
+    .floating-action.proceed {
+        background: white;
+        color: #4f46e5;
+        box-shadow: 0 16px 48px -8px rgba(0, 0, 0, 0.15);
+    }
+    .floating-action.proceed:hover {
+        box-shadow: 0 24px 56px -8px rgba(0, 0, 0, 0.20);
+    }
+
+    @media (min-width: 768px) {
+        .floating-actions {
+            left: auto;
+            right: 2.5rem;
+            transform: none;
+        }
+        .floating-action {
+            padding: 0.9rem 2.4rem;
+        }
+    }
+
+    /* ── Animations ── */
+    @keyframes fadeUp {
+        from {
+            opacity: 0;
+            transform: translateY(28px) scale(0.97);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
     }
     .animate-fade-up {
-        animation: fadeInUp 0.5s ease-out forwards;
+        animation: fadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        opacity: 0;
+    }
+    .animate-fade-up:nth-child(2) {
+        animation-delay: 0.08s;
+    }
+    .animate-fade-up:nth-child(3) {
+        animation-delay: 0.16s;
+    }
+    .animate-fade-up:nth-child(4) {
+        animation-delay: 0.24s;
+    }
+    .animate-fade-up:nth-child(5) {
+        animation-delay: 0.32s;
+    }
+
+    @keyframes float {
+        0%,
+        100% {
+            transform: translateY(0);
+        }
+        50% {
+            transform: translateY(-8px);
+        }
+    }
+    .float {
+        animation: float 4s ease-in-out infinite;
+    }
+
+    @keyframes pulse-ring {
+        0% {
+            box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.25);
+        }
+        100% {
+            box-shadow: 0 0 0 20px rgba(79, 70, 229, 0);
+        }
+    }
+    .pulse-ring {
+        animation: pulse-ring 2s ease-out infinite;
+    }
+
+    @keyframes shimmer {
+        0% {
+            background-position: -200% 0;
+        }
+        100% {
+            background-position: 200% 0;
+        }
+    }
+    .shimmer-text {
+        background: linear-gradient(90deg, #4f46e5, #818cf8, #4f46e5);
+        background-size: 200% auto;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        animation: shimmer 4s linear infinite;
+    }
+
+    /* ── Modal ── */
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 200;
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+    }
+    .modal-box {
+        background: white;
+        border-radius: 2.5rem;
+        max-width: 32rem;
+        width: 100%;
+        box-shadow: 0 48px 80px -24px rgba(0, 0, 0, 0.30);
+        overflow: hidden;
+        animation: fadeUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ── Responsive tweaks ── */
+    @media (max-width: 640px) {
+        .app-card {
+            border-radius: 1.5rem;
+            padding: 1.25rem !important;
+        }
+        .grade-chip {
+            padding: 0.4rem 1rem;
+            font-size: 0.55rem;
+        }
+        .floating-actions {
+            width: calc(100% - 2rem);
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: 1rem;
+            flex-direction: column;
+        }
+        .floating-action {
+            width: 100%;
+            padding: 0.6rem 1.4rem;
+            font-size: 0.6rem;
+            justify-content: center;
+        }
+        .modal-box {
+            border-radius: 1.75rem;
+        }
+    }
+
+    /* ── Shepherd tweaks ── */
+    .shepherd-element {
+        background: white;
+        border-radius: 1.75rem;
+        box-shadow: 0 32px 64px -16px rgba(0, 0, 0, 0.20);
+        border: 1px solid rgba(255, 255, 255, 0.50);
+        padding: 0.25rem;
+    }
+    .shepherd-header {
+        background: transparent;
+        padding: 1.25rem 1.5rem 0.25rem;
+    }
+    .shepherd-text {
+        color: #334155;
+        font-size: 0.9rem;
+        line-height: 1.7;
+        padding: 0.25rem 1.5rem 0.5rem;
+    }
+    .shepherd-button {
+        background: #4f46e5;
+        border-radius: 9999px;
+        font-weight: 800;
+        text-transform: uppercase;
+        font-size: 0.65rem;
+        letter-spacing: 0.06em;
+        padding: 0.6rem 1.6rem;
+        transition: all 0.2s ease;
+    }
+    .shepherd-button:hover {
+        background: #4338ca;
+        transform: scale(1.02);
+    }
+    .shepherd-button-secondary {
+        background: transparent !important;
+        color: #64748b !important;
+    }
+    .shepherd-button-secondary:hover {
+        background: #f1f5f9 !important;
+        color: #0b1120 !important;
+    }
+
+    /* ── Misc ── */
+    .gradient-border {
+        position: relative;
+    }
+    .gradient-border::before {
+        content: '';
+        position: absolute;
+        inset: -2px;
+        border-radius: inherit;
+        padding: 2px;
+        background: linear-gradient(135deg, #4f46e5, #8b5cf6, #4f46e5);
+        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.4s ease;
+    }
+    .gradient-border:hover::before {
+        opacity: 1;
+    }
+
+    .bg-soft-gradient {
+        background: radial-gradient(ellipse at 20% 50%, rgba(79, 70, 229, 0.04), transparent 60%),
+            radial-gradient(ellipse at 80% 20%, rgba(139, 92, 246, 0.03), transparent 50%);
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex flex-col lg:flex-row min-h-screen bg-transparent">
-    {% include "portal/partials/sidebar.html" with active='structure' %}
+<div class="min-h-screen bg-soft-gradient px-4 md:px-6 py-6 md:py-10 custom-scrollbar"
+     x-data="structureManager()"
+     x-init="init()"
+     @keydown.escape="safetyModal.show = false">
 
-    <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-12 custom-scrollbar" 
-          x-data="{ viewMode: 'overview', showBulk: false }">
-        <div class="max-w-6xl mx-auto">
-        
-        <!-- Header -->
-        <div class="mb-12 text-center lg:text-left animate-fade-up">
-            <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-3">Academic Structure Studio</h1>
-            <p class="text-slate-500 text-lg max-w-2xl">Architect your school's foundation by defining grades and organizing them into streams.</p>
-        </div>
+    <div class="max-w-7xl mx-auto">
 
-        <!-- Step cards -->
-        {% if is_admin %}
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mb-12 animate-fade-up" style="animation-delay: 0.05s">
-            <a href="{% url 'portal:init_structure' %}" class="app-card p-6 md:p-8 step-card group relative overflow-hidden">
-                <div class="relative z-10">
-                    <div class="flex items-center gap-4 mb-4">
-                        <span class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-black shadow-lg">1</span>
-                        <h3 class="font-black text-slate-900 uppercase tracking-widest text-[10px]">Define Your Grades</h3>
-                    </div>
-                    <p class="text-slate-600 text-sm leading-relaxed">Select the active grades offered at your institution, from PP1 to Grade 12.</p>
-                </div>
-                <div class="absolute -right-4 -bottom-4 text-6xl opacity-[0.05] group-hover:scale-110 transition-transform">📐</div>
-            </a>
+        {% include 'portal/partials/structure_nav.html' %}
+        <div class="mb-6"></div>
 
-            <button @click="viewMode = 'grid'" class="app-card p-6 md:p-8 step-card group relative overflow-hidden text-left" :class="viewMode === 'grid' ? 'ring-2 ring-indigo-500' : ''">
-                <div class="relative z-10">
-                    <div class="flex items-center gap-4 mb-4">
-                        <span class="w-10 h-10 bg-emerald-600 rounded-xl flex items-center justify-center text-white font-black shadow-lg">2</span>
-                        <h3 class="font-black text-slate-900 uppercase tracking-widest text-[10px]">Manage Streams</h3>
-                    </div>
-                    <p class="text-slate-600 text-sm leading-relaxed">Organize grades into specific streams like 'East', 'West', or 'Blue'.</p>
-                </div>
-                <div class="absolute -right-4 -bottom-4 text-6xl opacity-[0.05] group-hover:scale-110 transition-transform">🏛️</div>
-            </button>
-
-            <a href="{% url 'portal:subject_setup' %}" class="app-card p-6 md:p-8 step-card group relative overflow-hidden sm:col-span-2 md:col-span-1">
-                <div class="relative z-10">
-                    <div class="flex items-center gap-4 mb-4">
-                        <span class="w-10 h-10 bg-purple-600 rounded-xl flex items-center justify-center text-white font-black shadow-lg">3</span>
-                        <h3 class="font-black text-slate-900 uppercase tracking-widest text-[10px]">Setup Subjects</h3>
-                    </div>
-                    <p class="text-slate-600 text-sm leading-relaxed">Assign standard Kenyan curriculum subjects or custom ones to each grade.</p>
-                </div>
-                <div class="absolute -right-4 -bottom-4 text-6xl opacity-[0.05] group-hover:scale-110 transition-transform">📚</div>
-            </a>
-        </div>
-        {% else %}
-        <div class="mb-12 p-8 app-card border-dashed text-center animate-fade-up">
-            <span class="text-4xl mb-4 block">🔒</span>
-            <h3 class="text-slate-900 font-black uppercase tracking-widest text-xs">View Only Access</h3>
-            <p class="text-slate-500 text-xs mt-2">Structure modifications are restricted to administrators.</p>
-        </div>
-        {% endif %}
-
-        <!-- Current Config header -->
-        <div class="mb-8 flex flex-col sm:flex-row justify-between items-center px-4 gap-4">
-            <h2 class="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em]">School Configuration</h2>
-            {% if is_admin %}
-            <button @click="showBulk = !showBulk" class="w-full sm:w-auto px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-all border border-indigo-100">
-                Bulk Stream Tool
-            </button>
-            {% endif %}
-        </div>
-
-        <!-- Bulk Setup panel -->
-        <div x-show="showBulk" x-collapse x-cloak class="mb-12 app-card !bg-indigo-50/50 p-6 md:p-8 shadow-xl border-indigo-100">
-             <div class="flex items-start justify-between mb-8">
+        <!-- ===== HEADER ===== -->
+        <div id="page-header" class="mb-10 md:mb-14 animate-fade-up">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
-                    <h3 class="text-slate-900 font-black uppercase tracking-widest text-[10px]">Quick‑Add Streams</h3>
-                    <p class="text-slate-500 text-xs mt-1">Efficiently apply uniform stream names across multiple grades.</p>
+                    <div class="flex items-center gap-3 mb-2">
+                        <span class="text-3xl md:text-4xl float">🏛️</span>
+                        <h1 class="text-3xl md:text-5xl font-black tracking-tight">
+                            <span class="text-slate-900">Structure</span>
+                            <span class="shimmer-text">Studio</span>
+                        </h1>
+                    </div>
+                    <p class="text-slate-500 text-base md:text-lg max-w-2xl font-medium leading-relaxed">
+                        Build your school's academic foundation with easy steps, instant feedback, and zero guesswork.
+                    </p>
+                    <p class="text-slate-400 text-sm mt-2 max-w-2xl">
+                        Start by picking grades, then bring them to life with streams. You can always change it later.
+                    </p>
                 </div>
-                <button @click="showBulk = false" class="text-slate-400 hover:text-slate-600 p-2">✕</button>
-             </div>
-             <form action="{% url 'portal:bulk_streams' %}" method="POST" class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                {% csrf_token %}
-                <div class="space-y-4">
-                    <p class="text-[10px] text-slate-500 font-black uppercase ml-1">Select grades to update:</p>
-                    <div class="flex flex-wrap gap-2">
-                        {% for grade in grades %}
-                        <label class="px-3 py-2 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-indigo-500 transition-all flex items-center gap-2 shadow-sm">
-                            <input type="checkbox" name="selected_grades" value="{{ grade.id }}" class="w-3 h-3 rounded text-indigo-600">
-                            <span class="text-[10px] text-slate-900 font-bold uppercase">{{ grade.name }}</span>
-                        </label>
-                        {% endfor %}
+                <div class="flex flex-wrap items-center gap-3 shrink-0">
+                    <button @click="startGuide()"
+                            class="flex items-center gap-2 px-5 py-3 bg-white border-2 border-slate-200 rounded-full text-slate-600 hover:border-indigo-400 hover:text-indigo-600 transition-all font-bold text-[0.6rem] uppercase tracking-widest shadow-sm active:scale-95 group">
+                        <svg class="w-4 h-4 text-indigo-500 group-hover:rotate-12 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        Tour
+                    </button>
+                    <a href="#grade-selector"
+                       class="inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-full font-bold text-[0.6rem] uppercase tracking-widest shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-all active:scale-95">
+                        Jump to Grades
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SUPPORT CTA ===== -->
+        <div class="mb-10 md:mb-12 animate-fade-up">
+            <a href="{% url 'portal:support' %}" class="app-card p-5 md:p-6 bg-gradient-to-br from-amber-50/80 to-white border-amber-100/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4 group">
+                <div class="flex items-start sm:items-center gap-4">
+                    <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01" /></svg>
+                    </div>
+                    <div>
+                        <p class="text-[0.6rem] font-black uppercase tracking-[0.15em] text-amber-600 mb-1">Need a hand?</p>
+                        <p class="text-sm md:text-base font-bold text-slate-700 leading-snug">If you're stuck, confused, or unsure about anything, our support team is ready to help.</p>
                     </div>
                 </div>
+                <span class="inline-flex items-center gap-2 px-5 py-3 bg-amber-500 text-white rounded-full text-[0.6rem] font-black uppercase tracking-widest shadow-md shadow-amber-100 group-hover:bg-amber-600 transition-all shrink-0 self-start sm:self-auto">
+                    Contact Support
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" /></svg>
+                </span>
+            </a>
+        </div>
+
+        <!-- ===== WORKFLOW STEPS ===== -->
+        <div id="workflow-cards" class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-10 md:mb-14 animate-fade-up">
+            <div class="app-card p-5 md:p-6 border-l-4 border-l-indigo-500 bg-white/80">
+                <div class="flex items-center gap-3 mb-1">
+                    <span class="w-7 h-7 bg-indigo-600 rounded-full flex items-center justify-center text-white text-[0.55rem] font-black">1</span>
+                    <h4 class="text-[0.6rem] font-black uppercase tracking-widest text-slate-700">Grades</h4>
+                </div>
+                <p class="text-[0.65rem] font-semibold text-slate-500">Tap to add grades</p>
+            </div>
+            <div class="app-card p-5 md:p-6 border-l-4 border-l-emerald-500 bg-white/80">
+                <div class="flex items-center gap-3 mb-1">
+                    <span class="w-7 h-7 bg-emerald-600 rounded-full flex items-center justify-center text-white text-[0.55rem] font-black">2</span>
+                    <h4 class="text-[0.6rem] font-black uppercase tracking-widest text-slate-700">Streams</h4>
+                </div>
+                <p class="text-[0.65rem] font-semibold text-slate-500">Create classrooms</p>
+            </div>
+            <div class="app-card p-5 md:p-6 border-l-4 border-l-amber-500 bg-white/80">
+                <div class="flex items-center gap-3 mb-1">
+                    <span class="w-7 h-7 bg-amber-600 rounded-full flex items-center justify-center text-white text-[0.55rem] font-black">3</span>
+                    <h4 class="text-[0.6rem] font-black uppercase tracking-widest text-slate-700">Review</h4>
+                </div>
+                <p class="text-[0.65rem] font-semibold text-slate-500">Check your structure</p>
+            </div>
+            <a href="{% url 'portal:subject_setup' %}"
+               class="app-card p-5 md:p-6 border-l-4 border-l-purple-500 bg-white/80 hover:border-l-purple-600 transition-all group">
+                <div class="flex items-center gap-3 mb-1">
+                    <span class="w-7 h-7 bg-purple-600 rounded-full flex items-center justify-center text-white text-[0.55rem] font-black">🚀</span>
+                    <h4 class="text-[0.6rem] font-black uppercase tracking-widest group-hover:text-purple-600">Subjects</h4>
+                </div>
+                <p class="text-[0.65rem] font-semibold text-slate-500">Next step →</p>
+            </a>
+        </div>
+
+        <!-- ===== QUICK START + SNAPSHOT + TIP ===== -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10 md:mb-14 animate-fade-up">
+            <!-- Quick Start -->
+            <div class="app-card p-6 md:p-7 bg-gradient-to-br from-indigo-50/80 to-white border-indigo-100/60">
+                <p class="text-[0.6rem] uppercase tracking-[0.2em] font-black text-indigo-600 mb-4">⚡ Quick Start</p>
+                <div class="flex flex-col gap-2.5">
+                    <button @click="applyBundle('kindergarten'); $nextTick(() => scrollToGradeArea())"
+                            class="w-full text-left px-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-bold uppercase tracking-[0.04em] text-slate-700 hover:bg-indigo-50/60 hover:border-indigo-300 transition-all">🧸 Kindergarten (PP1, PP2)</button>
+                    <button @click="applyBundle('primary'); $nextTick(() => scrollToGradeArea())"
+                            class="w-full text-left px-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-bold uppercase tracking-[0.04em] text-slate-700 hover:bg-indigo-50/60 hover:border-indigo-300 transition-all">📚 Primary (Grade 1–6)</button>
+                    <button @click="applyBundle('jss_only'); $nextTick(() => scrollToGradeArea())"
+                            class="w-full text-left px-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-bold uppercase tracking-[0.04em] text-slate-700 hover:bg-indigo-50/60 hover:border-indigo-300 transition-all">🏫 JSS Only (Grade 7–9)</button>
+                    <button @click="applyBundle('senior_school'); $nextTick(() => scrollToGradeArea())"
+                            class="w-full text-left px-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm font-bold uppercase tracking-[0.04em] text-slate-700 hover:bg-indigo-50/60 hover:border-indigo-300 transition-all">🎓 Senior School (Grade 10–12, Form 3–4)</button>
+                </div>
+                <p class="text-[0.55rem] text-slate-400 mt-4 font-medium">Pick a bundle to get started, then tweak it.</p>
+            </div>
+
+            <!-- Snapshot -->
+            <div class="app-card p-6 md:p-7 bg-gradient-to-br from-emerald-50/80 to-white border-emerald-100/60">
+                <p class="text-[0.6rem] uppercase tracking-[0.2em] font-black text-emerald-600 mb-4">📊 Your School</p>
                 <div class="space-y-4">
-                    <p class="text-[10px] text-slate-500 font-black uppercase ml-1">Enter stream names (comma separated):</p>
-                    <input type="text" name="stream_pattern" placeholder="e.g. East, West, North" class="app-input">
-                    <button type="submit" class="w-full py-4 bg-indigo-600 text-white font-black text-[10px] uppercase tracking-widest rounded-2xl hover:bg-indigo-700 shadow-lg transition-all active:scale-95">
-                        Apply to Selected Grades
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <span class="text-[0.6rem] font-bold uppercase tracking-[0.1em] text-slate-500">Grades</span>
+                        <span class="text-3xl font-black text-slate-900" x-text="selectedGradeCount()">0</span>
+                    </div>
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <span class="text-[0.6rem] font-bold uppercase tracking-[0.1em] text-slate-500">Streams</span>
+                        <span class="text-3xl font-black text-slate-900" x-text="streamCount()">0</span>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[0.55rem] font-bold text-slate-500 mb-1.5">
+                            <span>Completion</span>
+                            <span x-text="completionScore() + '%'">0%</span>
+                        </div>
+                        <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-2.5 bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-700"
+                                 :style="`width: ${completionScore()}%`"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tip -->
+            <div class="app-card p-6 md:p-7 bg-gradient-to-br from-amber-50/60 to-white border-amber-100/40">
+                <p class="text-[0.6rem] uppercase tracking-[0.2em] font-black text-amber-600 mb-3">💡 Tip</p>
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    This is your school-building playground. Tap grades, name streams, and save your progress whenever you're ready.
+                </p>
+                <div class="mt-4 flex items-center gap-2 text-[0.6rem] font-bold text-slate-400 uppercase tracking-widest">
+                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+                    All changes are auto-staged
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== SUMMARY ROW ===== -->
+        <div id="structure-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6 mb-8 animate-fade-up">
+            <div class="app-card p-5 md:p-6 bg-white/90 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-600 text-xl">📌</div>
+                <div>
+                    <p class="text-[0.55rem] font-bold uppercase tracking-[0.15em] text-slate-400">Grades</p>
+                    <p class="text-2xl font-black text-slate-900" x-text="selectedGradeCount()">0</p>
+                </div>
+            </div>
+            <div class="app-card p-5 md:p-6 bg-white/90 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-100 flex items-center justify-center text-emerald-600 text-xl">📂</div>
+                <div>
+                    <p class="text-[0.55rem] font-bold uppercase tracking-[0.15em] text-slate-400">Streams</p>
+                    <p class="text-2xl font-black text-slate-900" x-text="streamCount()">0</p>
+                </div>
+            </div>
+            <div class="app-card p-5 md:p-6 bg-white/90 flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-amber-100 flex items-center justify-center text-amber-600 text-xl">🎯</div>
+                <div>
+                    <p class="text-[0.55rem] font-bold uppercase tracking-[0.15em] text-slate-400">Progress</p>
+                    <p class="text-2xl font-black text-slate-900" x-text="completionScore() + '%'">0%</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== GRADE SELECTOR ===== -->
+        <div id="grade-selector" class="app-card p-6 md:p-8 mb-10 md:mb-14 animate-fade-up">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-5 mb-7">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-indigo-600 rounded-2xl flex items-center justify-center text-white font-black shadow-lg shadow-indigo-200">1</div>
+                    <div>
+                        <h3 class="font-black text-slate-900 uppercase tracking-widest text-[0.6rem]">Select Active Grades</h3>
+                        <p class="text-slate-500 text-xs mt-0.5">Click a grade to enable it or add a custom one.</p>
+                    </div>
+                </div>
+                {% if is_admin %}
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex gap-2">
+                        <input type="text"
+                               placeholder="Custom Grade…"
+                               x-model="customGrade"
+                               @keydown.enter="addCustomGrade()"
+                               class="px-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-bold outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 transition-all w-36 md:w-44" />
+                        <button @click="addCustomGrade()"
+                                class="px-4 py-2.5 bg-indigo-600 text-white rounded-2xl hover:bg-indigo-700 transition-all font-bold text-[0.55rem] uppercase">Add</button>
+                    </div>
+                    <button @click="showBulk = !showBulk"
+                            class="px-4 py-2.5 bg-indigo-50 text-indigo-600 rounded-2xl text-[0.55rem] font-bold uppercase tracking-widest hover:bg-indigo-100 transition-all border border-indigo-100">
+                        <span x-text="showBulk ? 'Close Bulk' : 'Bulk Streams'"></span>
                     </button>
                 </div>
-             </form>
+                {% endif %}
+            </div>
+
+            <!-- Bulk Tool -->
+            <div x-show="showBulk" x-cloak class="mb-7 p-5 md:p-6 bg-indigo-50/60 rounded-2xl border border-indigo-100 animate-fade-up">
+                <p class="text-[0.55rem] text-indigo-900 font-bold uppercase tracking-widest mb-3">Apply streams to ALL selected grades:</p>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text"
+                           x-model="bulkInput"
+                           placeholder="e.g. North, South, East, West"
+                           class="flex-1 px-4 py-3 bg-white border border-indigo-200 rounded-2xl text-xs font-bold outline-none focus:ring-4 focus:ring-indigo-100 transition-all" />
+                    <button @click="applyBulkStreams()"
+                            class="px-6 py-3 bg-indigo-600 text-white rounded-2xl font-bold text-[0.55rem] uppercase tracking-widest shadow-lg shadow-indigo-100 hover:bg-indigo-700 transition-all">
+                        Apply Globally
+                    </button>
+                </div>
+                <p class="text-[0.6rem] text-indigo-700/70 mt-2">Separate stream names with commas.</p>
+            </div>
+
+            <!-- Chips -->
+            <div class="flex flex-wrap gap-2.5">
+                {% for sg in standard_grades %}
+                <div @click="toggleGrade({name: '{{ sg.name }}', cat: '{{ sg.cat }}'})"
+                     :class="isGradeSelected('{{ sg.name }}') ? 'active' : ''"
+                     class="grade-chip">
+                    {{ sg.name }}
+                </div>
+                {% endfor %}
+                <template x-for="(cg, idx) in customGrades" :key="'cg-'+idx">
+                    <div @click="toggleGrade({name: cg.name, cat: 'CUSTOM'})"
+                         class="grade-chip active"
+                         x-text="cg.name"></div>
+                </template>
+            </div>
         </div>
 
-        <!-- Grade grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 animate-fade-up" style="animation-delay: 0.1s">
-            {% for grade in grades %}
-            <div class="app-card p-6 md:p-8 flex flex-col relative group">
-                {% if is_admin %}
-                <a href="{% url 'portal:delete_grade' grade.id %}" 
-                   onclick="return confirm('DANGER: Delete {{ grade.name }} and ALL associated records?')"
-                   class="absolute top-6 right-6 text-slate-300 hover:text-rose-500 transition-colors z-20">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                </a>
-                {% endif %}
-
-                <div class="flex items-center gap-4 mb-8">
-                    <div class="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center border border-slate-100 text-2xl shadow-sm">🏛️</div>
-                    <div>
-                        <h3 class="text-xl font-black text-slate-900 tracking-tight">{{ grade.name }}</h3>
-                        <p class="text-[10px] text-indigo-600 font-black uppercase tracking-widest">{{ grade.streams.count }} Streams</p>
-                    </div>
-                </div>
-
-                <div class="flex-1 space-y-3">
-                    {% for stream in grade.streams.all %}
-                    <div class="stream-row flex items-center justify-between px-5 py-4 rounded-2xl transition-all">
-                        <span class="text-sm text-slate-700 font-bold">{{ stream.name }}</span>
-                        {% if is_admin %}
-                        <a href="{% url 'portal:delete_stream' stream.id %}" class="text-slate-300 hover:text-rose-500 transition-colors" onclick="return confirm('Remove this stream?')">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                        </a>
-                        {% endif %}
-                    </div>
-                    {% empty %}
-                    <div class="py-12 text-center border-2 border-dashed border-slate-100 rounded-3xl">
-                        <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest">No Streams</p>
-                    </div>
-                    {% endfor %}
-                </div>
-
-                {% if is_admin %}
-                <form action="{% url 'portal:add_stream' %}" method="POST" class="mt-8 pt-6 border-t border-slate-100">
-                    {% csrf_token %}
-                    <input type="hidden" name="grade_id" value="{{ grade.id }}">
-                    <div class="flex gap-2">
-                        <input type="text" name="stream_name" placeholder="New stream..." required class="flex-1 app-input !py-3 !px-4 !text-xs">
-                        <button type="submit" class="px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition-all shadow-md active:scale-95">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+        <!-- ===== GRADE CARDS ===== -->
+        <div id="grade-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 animate-fade-up">
+            <template x-for="(grade, gIdx) in grades" :key="grade.name">
+                <div class="app-card p-6 md:p-7 flex flex-col group" :class="'grade-color-' + (gIdx % 8)">
+                    <!-- Header -->
+                    <div class="flex items-center gap-4 mb-5">
+                        <div class="w-11 h-11 rounded-2xl bg-slate-100 flex items-center justify-center text-2xl shadow-inner">🏛️</div>
+                        <div class="flex-1 min-w-0">
+                            <h3 class="text-lg font-black text-slate-900 tracking-tight truncate" x-text="grade.name"></h3>
+                            <p class="text-[0.55rem] text-indigo-600 font-bold uppercase tracking-widest" x-text="grade.streams.length + ' Streams'"></p>
+                        </div>
+                        <button @click="toggleGrade({name: grade.name})"
+                                class="text-slate-300 hover:text-rose-500 transition-colors p-1">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                         </button>
                     </div>
-                </form>
-                {% endif %}
+
+                    <!-- Streams -->
+                    <div class="flex-1 space-y-2 mb-5">
+                        <template x-for="(stream, sIdx) in grade.streams" :key="sIdx">
+                            <div class="stream-tag justify-between">
+                                <span x-text="stream.name"></span>
+                                <button @click="removeStream(grade.name, sIdx)" class="remove-btn">✕</button>
+                            </div>
+                        </template>
+                        <div x-show="grade.streams.length === 0" class="py-6 text-center border-2 border-dashed border-slate-200 rounded-2xl">
+                            <p class="text-[0.55rem] text-slate-400 font-bold uppercase tracking-widest">No Streams</p>
+                        </div>
+
+                        <!-- Suggest -->
+                        <div class="flex items-center justify-center gap-2 mt-3" x-show="grade.streams.length === 0 && !grade.suggested_streams">
+                            <button @click="suggestDefaultStreams(grade)"
+                                    class="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-2xl text-xs font-bold hover:bg-indigo-100 transition-all">✨ Suggest</button>
+                        </div>
+
+                        <!-- Suggested streams editor -->
+                        <div x-show="grade.suggested_streams" class="mt-3 space-y-3">
+                            <div class="flex flex-wrap gap-2 items-center justify-center">
+                                <template x-for="(s,i) in grade.suggested_streams" :key="i">
+                                    <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-full pl-3 pr-1.5 py-1">
+                                        <input type="text" class="w-20 text-xs font-bold bg-transparent outline-none" x-model="s.name" />
+                                        <button @click.prevent="removeSuggestedStream(grade, i)" class="remove-btn !w-5 !h-5">✕</button>
+                                    </div>
+                                </template>
+                                <button @click.prevent="addSuggestedStream(grade)"
+                                        class="px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-full text-xs font-bold hover:bg-indigo-100 transition-all">+</button>
+                            </div>
+                            <div class="flex items-center justify-center gap-2">
+                                <button @click="acceptSuggestedStreams(grade)"
+                                        class="px-4 py-2 bg-emerald-600 text-white rounded-2xl text-xs font-bold hover:bg-emerald-700 transition-all">Apply</button>
+                                <button @click="dismissSuggestedStreams(grade)"
+                                        class="px-4 py-2 bg-slate-100 text-slate-600 rounded-2xl text-xs font-bold hover:bg-slate-200 transition-all">Dismiss</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Add stream input -->
+                    {% if is_admin %}
+                    <div class="flex gap-2 mt-1">
+                        <input type="text"
+                               placeholder="Add stream…"
+                               class="flex-1 px-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-bold outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 transition-all"
+                               @keydown.enter="addStream(grade.name, $event.target.value); $event.target.value = ''" />
+                        <button @click="addStream(grade.name, $event.target.previousElementSibling.value); $event.target.previousElementSibling.value = ''"
+                                class="px-4 py-2.5 bg-indigo-600 text-white rounded-2xl hover:bg-indigo-700 transition-all font-bold text-lg leading-none">+</button>
+                    </div>
+                    {% endif %}
+                </div>
+            </template>
+
+            <!-- Empty state -->
+            <div x-show="grades.length === 0" class="col-span-full py-20 text-center app-card border-dashed border-2 border-slate-200 bg-white/60">
+                <span class="text-6xl mb-4 block opacity-30">📂</span>
+                <h3 class="text-slate-900 font-black uppercase tracking-widest text-sm">No grades configured</h3>
+                <p class="text-slate-500 text-sm mt-2">Click Step 1 above to build your school structure.</p>
             </div>
-            {% empty %}
-            <div class="col-span-full py-20 text-center app-card border-dashed">
-                <span class="text-5xl mb-4 block opacity-20">📂</span>
-                <h3 class="text-slate-900 font-black uppercase tracking-widest text-xs">No grades configured</h3>
-                <p class="text-slate-500 text-sm mt-2">Click "Step 1" above to build your school structure.</p>
+        </div>
+
+        <!-- ===== FOOTER ===== -->
+        <div class="mt-16 text-center">
+            <a href="{% url 'portal:dashboard' %}" class="text-[0.6rem] font-bold text-slate-400 uppercase tracking-[0.2em] hover:text-indigo-600 transition-colors inline-flex items-center gap-2">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
+                Return to Dashboard
+            </a>
+        </div>
+
+    </div>
+
+    <!-- ===== FLOATING ACTION BUTTONS ===== -->
+    {% if is_admin %}
+    <div class="floating-actions" x-show="grades.length > 0" x-cloak>
+        <button id="save-btn"
+                @click="checkDataLoss() ? null : performSave()"
+                :disabled="saving"
+                :class="{ 'saved': savedState }"
+                class="floating-action">
+            <template x-if="saving">
+                <div class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+            </template>
+            <template x-if="!saving">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" /></svg>
+            </template>
+            <span x-text="saving ? 'Saving…' : savedState ? 'Saved! ✨' : 'Save Changes'"></span>
+        </button>
+        <a x-show="savedState"
+           x-cloak
+           href="{% url 'portal:subject_setup' %}"
+           class="floating-action proceed">
+            <span>Proceed to Setup Subjects</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- ===== SAFETY MODAL ===== -->
+    <div x-show="safetyModal.show" x-cloak class="modal-overlay" @click.self="safetyModal.show = false">
+        <div class="modal-box">
+            <div class="p-7 border-b border-rose-100 bg-rose-50/60">
+                <div class="flex items-center gap-4 mb-1">
+                    <span class="text-3xl">⚠️</span>
+                    <h3 class="text-xl font-black text-rose-900 uppercase tracking-tight">Critical Data Loss</h3>
+                </div>
+                <p class="text-[0.55rem] text-rose-600 font-bold uppercase tracking-widest">Dangerous operation detected</p>
             </div>
-            {% endfor %}
+            <div class="p-7 space-y-5">
+                <div class="p-5 bg-rose-100/50 rounded-2xl border border-rose-200">
+                    <p class="text-sm font-bold text-rose-800 leading-relaxed">
+                        You are removing grades that contain active records. Saving will <span class="underline">permanently delete</span> all associated data:
+                    </p>
+                    <ul class="mt-4 space-y-2.5">
+                        <template x-for="g in safetyModal.grades" :key="g.name">
+                            <li class="flex items-center justify-between text-xs font-bold text-rose-900 uppercase">
+                                <span x-text="'🏛️ ' + g.name"></span>
+                                <span class="bg-rose-600 text-white px-2.5 py-1 rounded-lg text-[0.55rem]" x-text="g.student_count + ' Students | ' + g.mark_count + ' Marks'"></span>
+                            </li>
+                        </template>
+                    </ul>
+                </div>
+                <div>
+                    <label class="text-[0.55rem] font-bold text-slate-400 uppercase tracking-[0.15em] ml-1 block mb-2.5">Type <span class="text-rose-600 underline">DELETE</span> to confirm</label>
+                    <input type="text"
+                           x-model="safetyModal.confirmText"
+                           placeholder="DELETE"
+                           class="w-full px-5 py-4 bg-slate-50 border-2 border-slate-200 rounded-2xl focus:border-rose-500 focus:ring-4 focus:ring-rose-100 outline-none transition-all text-slate-900 placeholder-slate-300 font-bold uppercase tracking-widest" />
+                </div>
+                <div class="flex gap-4 pt-2">
+                    <button @click="safetyModal.show = false" class="flex-1 py-4 text-slate-400 font-bold text-[0.6rem] uppercase tracking-widest hover:text-slate-600 transition-colors">Cancel</button>
+                    <button @click="confirmAndSave()"
+                            :disabled="safetyModal.confirmText !== 'DELETE'"
+                            :class="safetyModal.confirmText === 'DELETE' ? 'bg-rose-600 text-white shadow-rose-100 active:scale-95' : 'bg-slate-100 text-slate-300 cursor-not-allowed'"
+                            class="flex-1 py-4 rounded-2xl font-bold text-[0.6rem] uppercase tracking-widest transition-all shadow-lg">
+                        Delete Permanently
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
-    </main>
+
 </div>
+
+<!-- ===== SHEPHERD ===== -->
+<script src="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/js/shepherd.min.js">
+</script>
+
+<script>
+    function structureManager() {
+        return {
+            loading: false,
+            saving: false,
+            savedState: false,
+            grades: [],
+            initialGrades: [],
+            standardGrades: {{ standard_grades|safe }},
+            showBulk: true,
+            bulkInput: '',
+            customGrade: '',
+            safetyModal: { show: false, grades: [], confirmText: '' },
+
+            init() {
+                const initialData = [
+                    {% for g in grades %}
+                    {
+                        id: {{ g.id }},
+                        name: "{{ g.name|escapejs }}",
+                        category_code: "{{ g.category.code|default:'CUSTOM'|escapejs }}",
+                        streams: [
+                            {% for s in g.streams.all %}
+                            { id: {{ s.id }}, name: "{{ s.name|escapejs }}" },
+                            {% endfor %}
+                        ],
+                        student_count: {{ g.student_count|default:0 }},
+                        mark_count: {{ g.mark_count|default:0 }}
+                    }{% if not forloop.last %},{% endif %}
+                    {% endfor %}
+                ];
+                this.grades = JSON.parse(JSON.stringify(initialData));
+                this.initialGrades = JSON.parse(JSON.stringify(initialData));
+            },
+
+            get customGrades() {
+                return this.grades.filter(g => !this.standardGrades.find(sg => sg.name === g.name));
+            },
+
+            isGradeSelected(name) {
+                return !!this.grades.find(g => g.name === name);
+            },
+
+            selectedGradeCount() {
+                return this.grades.length;
+            },
+
+            streamCount() {
+                return this.grades.reduce((total, g) => total + (g.streams?.length || 0), 0);
+            },
+
+            completionScore() {
+                const gradeScore = Math.min(this.selectedGradeCount() * 10, 50);
+                const streamScore = Math.min(this.streamCount() * 10, 50);
+                return Math.min(gradeScore + streamScore, 100);
+            },
+
+            toggleGrade(stdGrade) {
+                const exists = this.grades.find(g => g.name === stdGrade.name);
+                if (exists) {
+                    this.grades = this.grades.filter(g => g.name !== stdGrade.name);
+                } else {
+                    this.grades.push({
+                        name: stdGrade.name,
+                        category_code: stdGrade.cat || 'CUSTOM',
+                        streams: []
+                    });
+                }
+                this.savedState = false;
+            },
+
+            addCustomGrade() {
+                const name = this.customGrade.trim();
+                if (!name) return;
+                if (this.grades.find(g => g.name.toLowerCase() === name.toLowerCase())) {
+                    alert('Grade already exists.');
+                    return;
+                }
+                this.grades.push({ name, category_code: 'CUSTOM', streams: [] });
+                this.customGrade = '';
+                this.savedState = false;
+            },
+
+            addStream(gradeName, streamName) {
+                const name = streamName.trim();
+                if (!name) return;
+                const grade = this.grades.find(g => g.name === gradeName);
+                if (grade) {
+                    grade.streams.push({ name });
+                    this.savedState = false;
+                }
+            },
+
+            removeStream(gradeName, streamIdx) {
+                const grade = this.grades.find(g => g.name === gradeName);
+                if (grade) {
+                    grade.streams.splice(streamIdx, 1);
+                    this.savedState = false;
+                }
+            },
+
+            applyBulkStreams() {
+                const streamNames = this.bulkInput.split(',').map(s => s.trim()).filter(s => s);
+                if (streamNames.length === 0) return;
+                this.grades.forEach(g => {
+                    g.streams = streamNames.map(name => ({ name }));
+                });
+                this.showBulk = false;
+                this.bulkInput = '';
+                this.savedState = false;
+            },
+
+            applyBundle(bundle) {
+                const bundles = {
+                    kindergarten: ['PP1', 'PP2'],
+                    primary: ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'],
+                    jss_only: ['Grade 7', 'Grade 8', 'Grade 9'],
+                    senior_school: ['Grade 10', 'Grade 11', 'Grade 12', 'Form 3', 'Form 4']
+                };
+                const suggestedByBundle = {
+                    kindergarten: ['Main'],
+                    primary: ['A', 'B'],
+                    jss_only: ['A', 'B'],
+                    senior_school: ['North', 'South']
+                };
+                const names = bundles[bundle] || [];
+                const suggested = suggestedByBundle[bundle] || [];
+                names.forEach(n => {
+                    if (!this.grades.find(g => g.name === n)) {
+                        const sg = this.standardGrades.find(s => s.name === n) || { cat: 'CUSTOM' };
+                        const newGrade = { name: n, category_code: sg.cat || 'CUSTOM', streams: [] };
+                        if (suggested.length > 0) {
+                            newGrade.suggested_streams = suggested.map(sn => ({ name: sn }));
+                        }
+                        this.grades.push(newGrade);
+                    }
+                });
+                this.showBulk = true;
+                this.savedState = false;
+                this.$nextTick ? this.$nextTick(() => this.scrollToGradeArea()) : this.scrollToGradeArea();
+            },
+
+            suggestDefaultStreams(grade) {
+                if (!grade.suggested_streams) {
+                    grade.suggested_streams = [{ name: 'Main' }];
+                }
+            },
+
+            acceptSuggestedStreams(grade) {
+                if (!grade.suggested_streams) return;
+                grade.streams = (grade.streams || []).concat(grade.suggested_streams.map(n => ({ name: n.name || n })));
+                delete grade.suggested_streams;
+                this.savedState = false;
+            },
+
+            dismissSuggestedStreams(grade) {
+                delete grade.suggested_streams;
+            },
+
+            addSuggestedStream(grade) {
+                if (!grade.suggested_streams) grade.suggested_streams = [];
+                grade.suggested_streams.push({ name: 'New Stream' });
+            },
+
+            removeSuggestedStream(grade, idx) {
+                if (!grade.suggested_streams) return;
+                grade.suggested_streams.splice(idx, 1);
+            },
+
+            checkDataLoss() {
+                const removedWithData = this.initialGrades.filter(ig => {
+                    const stillExists = this.grades.find(g => g.name === ig.name);
+                    return !stillExists && (ig.student_count > 0 || ig.mark_count > 0);
+                });
+                if (removedWithData.length > 0) {
+                    this.safetyModal = { show: true, grades: removedWithData, confirmText: '' };
+                    return true;
+                }
+                return false;
+            },
+
+            confirmAndSave() {
+                if (this.safetyModal.confirmText !== 'DELETE') return;
+                this.safetyModal.show = false;
+                this.performSave();
+            },
+
+            async performSave() {
+                this.saving = true;
+                try {
+                    const response = await fetch("{% url 'portal:save_structure' %}", {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': '{{ csrf_token }}',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: JSON.stringify({ grades: this.grades })
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        this.savedState = true;
+                        this.initialGrades = JSON.parse(JSON.stringify(this.grades));
+                        setTimeout(() => { this.savedState = false; }, 3000);
+                    } else {
+                        alert('Error: ' + data.error);
+                    }
+                } catch (err) {
+                    alert('Critical error while saving.');
+                } finally {
+                    this.saving = false;
+                }
+            },
+
+            startGuide() {
+                const tour = new Shepherd.Tour({
+                    useModalOverlay: true,
+                    defaultStepOptions: {
+                        classes: 'shadow-md',
+                        scrollTo: true,
+                        cancelIcon: { enabled: true }
+                    }
+                });
+                tour.addStep({
+                    id: 'welcome',
+                    text: 'Welcome to the Structure Studio! Hapa ndio unajenga msingi wa shule yako. Ready to see how it works?',
+                    attachTo: { element: '#page-header', on: 'bottom' },
+                    buttons: [{ text: 'Next', action: tour.next }]
+                });
+                tour.addStep({
+                    id: 'workflow',
+                    text: 'Follow the workflow: 1. Define Grades, 2. Organize Streams, and 3. Setup Subjects.',
+                    attachTo: { element: '#workflow-cards', on: 'bottom' },
+                    buttons: [{ text: 'Next', action: tour.next }]
+                });
+                tour.addStep({
+                    id: 'selector',
+                    text: 'Step 1: Pick your Grades. Just tap a standard grade to enable it.',
+                    attachTo: { element: '#grade-selector', on: 'bottom' },
+                    buttons: [{ text: 'Next', action: tour.next }]
+                });
+                tour.addStep({
+                    id: 'streams',
+                    text: 'Step 2: Customize individual streams here.',
+                    attachTo: { element: '#grade-cards', on: 'top' },
+                    buttons: [{ text: 'Next', action: tour.next }]
+                });
+                tour.addStep({
+                    id: 'save',
+                    text: 'Final Step: Hit "Save Changes" to commit your new structure.',
+                    attachTo: { element: '#save-btn', on: 'left' },
+                    buttons: [{ text: 'Finish', action: tour.complete }]
+                });
+                tour.start();
+            },
+
+            scrollToGradeArea() {
+                const el = document.getElementById('grade-cards');
+                if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    el.classList.add('ring-4', 'ring-indigo-200', 'rounded-3xl');
+                    setTimeout(() => el.classList.remove('ring-4', 'ring-indigo-200', 'rounded-3xl'), 1600);
+                }
+            }
+        };
+    }
+</script>
 {% endblock %}

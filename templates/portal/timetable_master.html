@@ -1,0 +1,115 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Master Timetable | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .white-card { background: white; border: 1px solid #e2e8f0; border-radius: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); transition: all 0.3s ease; }
+    .white-card:hover { box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="white-card p-6 md:p-8 mb-6 animate-fade-in">
+            <h1 class="text-2xl md:text-3xl font-black text-slate-900 mb-2">Master Timetable</h1>
+            {% if batch %}
+            <p class="text-slate-600 text-sm">
+                {{ batch.academic_term.name }} {{ batch.academic_term.year }}
+                <span class="mx-2">&middot;</span>
+                {{ batch.get_learning_stage_display }}
+                <span class="mx-2">&middot;</span>
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Published</span>
+            </p>
+            {% endif %}
+        </div>
+
+        <div class="mb-6">
+            {% include 'portal/partials/timetable_nav.html' %}
+        </div>
+
+        <div class="white-card p-4 mb-6 animate-fade-in">
+            <form method="get" action="{% url 'portal:timetable_master' %}" class="flex flex-col sm:flex-row items-end gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">School Level</label>
+                    <select name="learning_stage" class="w-full sm:w-auto px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                        {% for value, label in learning_stages %}
+                        <option value="{{ value }}" {% if selected_stage == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Day</label>
+                    <select name="day" class="w-full sm:w-auto px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                        {% for value, label in days %}
+                        <option value="{{ value }}" {% if selected_day == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">View Master Timetable</button>
+                {% if batch %}
+                <a href="{% url 'portal:download_master_timetable_pdf' %}?learning_stage={{ selected_stage }}&day={{ selected_day }}" onclick="return showDownloadModal(this.href)" class="px-6 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Download PDF</a>
+                {% endif %}
+            </form>
+        </div>
+
+        {% if no_timetable %}
+        <div class="white-card p-12 text-center">
+            <p class="text-slate-600">No published timetable is available for the selected level yet.</p>
+        </div>
+        {% else %}
+        {% for day_grid in day_grids %}
+        <div class="white-card overflow-hidden mb-6 animate-fade-in">
+            <div class="p-4 border-b border-slate-100 bg-slate-50/50">
+                <h2 class="text-2xl font-black text-slate-900">{{ day_grid.day_label }}</h2>
+            </div>
+            <div class="overflow-x-auto w-full min-w-0">
+                <table class="w-full border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/50 border-b border-slate-100">
+                            <th class="px-6 py-5 text-left text-[10px] font-black text-slate-600 uppercase tracking-widest w-40">Class</th>
+                            {% for p in periods %}
+                            <th class="px-6 py-5 text-center text-[10px] font-black text-slate-600 uppercase tracking-widest min-w-[120px]">
+                                {{ p.name }}
+                                <span class="block text-[10px] font-normal text-slate-500 normal-case">{{ p.start_time|time:'H:i' }} - {{ p.end_time|time:'H:i' }}</span>
+                            </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for row in day_grid.grid %}
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="px-6 py-5 font-bold text-slate-700 align-top">{% if row.stream.is_grade_level %}{{ row.stream.grade.name }} <span class="text-xs font-semibold text-slate-400">(whole grade)</span>{% else %}{{ row.stream.grade.name }} - {{ row.stream.name }}{% endif %}</td>
+                            {% for cell in row.cells %}
+                                {% if cell.is_break %}
+                                <td class="px-6 py-5 text-center text-slate-600 font-black uppercase text-xs tracking-widest bg-slate-50/50">{{ cell.name }}</td>
+                                {% elif cell.entry %}
+                                <td colspan="{{ cell.colspan }}" class="px-4 py-3 align-top border border-slate-100">
+                                    <div class="rounded-xl p-3 shadow-md h-full min-h-[80px] flex flex-col justify-center" style="background-color: {{ cell.subject_color }};">
+                                        <p class="font-bold text-white text-xs mb-1 drop-shadow-sm">{{ cell.entry.display_subject }}</p>
+                                        <p class="text-xs text-white/90 mb-1">{{ cell.entry.teacher_label }}</p>
+                                        {% if cell.entry.room %}
+                                        <p class="text-[10px] text-white/80 font-semibold uppercase tracking-wider">Rm {{ cell.entry.room.name }}</p>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                {% else %}
+                                <td class="px-4 py-3 align-top border border-slate-100 min-h-[80px] bg-slate-50/30 text-center text-xs text-slate-600 font-semibold">Free</td>
+                                {% endif %}
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+    </div>
+</div>
+{% include 'portal/partials/timetable_download_modal.html' %}
+{% include 'portal/partials/timetable_print_block.html' %}
+{% endblock %}

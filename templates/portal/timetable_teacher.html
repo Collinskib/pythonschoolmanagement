@@ -1,0 +1,111 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Teacher Timetable | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .white-card { background: white; border: 1px solid #e2e8f0; border-radius: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); transition: all 0.3s ease; will-change: transform; }
+    .white-card:hover { box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); transform: translateY(-4px) scale(1.01); }
+    @keyframes popIn { 0% { opacity: 0; transform: scale(0.92) translateY(15px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+    @keyframes slideUp { 0% { opacity: 0; transform: translateY(25px); } 100% { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+    .animate-pop { animation: popIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+    .animate-slide-up { animation: slideUp 0.55s ease-out both; }
+    .animate-fade-in { animation: fadeIn 0.5s ease-out both; }
+    .teacher-timetable table tbody tr { opacity: 0; animation: slideUp 0.4s ease-out forwards; animation-delay: calc(var(--row-index, 0) * 40ms); }
+    .teacher-timetable td > div { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .teacher-timetable td > div:hover { transform: scale(1.04); box-shadow: 0 12px 24px rgba(0,0,0,0.12); position: relative; z-index: 10; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="white-card p-6 md:p-8 mb-6 animate-pop">
+            <h1 class="text-2xl md:text-3xl font-black text-slate-900 mb-2">Teacher Timetable</h1>
+            {% if batch %}
+            <p class="text-slate-600 text-sm">
+                {{ batch.academic_term.name }} {{ batch.academic_term.year }}
+                <span class="mx-2">&middot;</span>
+                {{ selected_teacher.first_name }} {{ selected_teacher.last_name }}
+                <span class="mx-2">&middot;</span>
+                {% if batch.status == 'PUBLISHED' %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Published</span>
+                {% else %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Draft</span>
+                {% endif %}
+            </p>
+            {% else %}
+            <p class="text-slate-600 text-sm">{{ selected_teacher.first_name }} {{ selected_teacher.last_name }}</p>
+            {% endif %}
+            {% if not no_timetable %}
+            <div class="flex flex-wrap gap-3 mt-4">
+                <a href="{% url 'portal:download_teacher_timetable_pdf' selected_teacher.id %}{% if batch %}?batch_id={{ batch.id }}{% endif %}" onclick="return showDownloadModal(this.href)" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors animate-pop" style="animation-delay: 0.2s;">Download Timetable PDF</a>
+                {% if request.user.role == 'ADMIN' %}
+                <a href="{% url 'portal:download_all_teachers_timetable_pdf' %}{% if batch %}?batch_id={{ batch.id }}{% endif %}" onclick="return showDownloadModal(this.href)" class="px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors animate-pop" style="animation-delay: 0.3s;">Download All Teachers PDF</a>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="mb-6 animate-slide-up" style="animation-delay: 0.05s;">
+            {% include 'portal/partials/timetable_nav.html' %}
+        </div>
+
+        {% if not no_timetable %}
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <div class="white-card p-4 text-center animate-pop" style="animation-delay: 0.1s;">
+                <p class="text-2xl font-black text-indigo-600">{{ total_slots }}</p>
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">Lessons assigned</p>
+            </div>
+            <div class="white-card p-4 text-center animate-pop" style="animation-delay: 0.2s;">
+                <p class="text-2xl font-black text-emerald-600">{{ total_classes }}</p>
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">Classes assigned</p>
+            </div>
+            <div class="white-card p-4 text-center animate-pop" style="animation-delay: 0.3s;">
+                <p class="text-2xl font-black text-amber-600">{{ total_subjects }}</p>
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">Subjects taught</p>
+            </div>
+        </div>
+
+        <div class="white-card p-4 mb-6 animate-pop" style="animation-delay: 0.4s;">
+            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-3">Lessons per class</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {% for class_name, count in class_counts %}
+                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                    <span class="text-sm font-bold text-slate-700">{{ class_name }}</span>
+                    <span class="text-sm font-black text-indigo-600">{{ count }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if request.user.role == 'ADMIN' %}
+        <div class="white-card p-4 mb-6 animate-slide-up" style="animation-delay: 0.45s;">
+            <div class="flex flex-col sm:flex-row items-center gap-3">
+                <label class="text-xs font-bold text-slate-600 uppercase tracking-wider">Teacher</label>
+                <select onchange="window.location.href = this.options[this.selectedIndex].getAttribute('data-url')" class="w-full sm:w-auto px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                    {% for t in teachers %}
+                    <option value="{{ t.id }}" data-url="{% url 'portal:timetable_teacher' t.id %}" {% if selected_teacher.id == t.id %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="white-card overflow-hidden teacher-timetable animate-fade-in" style="animation-delay: 0.5s;">
+            {% if no_timetable %}
+            <div class="p-12 text-center">
+                <p class="text-slate-600">No published timetable is available for this teacher yet.</p>
+            </div>
+            {% else %}
+            {% include 'portal/timetable_grid_transposed.html' %}
+            {% endif %}
+        </div>
+
+    </div>
+</div>
+{% include 'portal/partials/timetable_download_modal.html' %}
+{% endblock %}

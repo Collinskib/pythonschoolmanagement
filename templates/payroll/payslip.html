@@ -1,0 +1,173 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+
+{% block title %}Payslip — {{ record.employee_name }} | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+<style>
+    @media print {
+        body * { visibility: hidden !important; }
+        .payslip-print-root, .payslip-print-root * { visibility: visible !important; }
+        .payslip-print-root {
+            position: absolute !important;
+            inset: 0 auto auto 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            box-shadow: none !important;
+            border: 0 !important;
+            margin: 0 !important;
+        }
+        .no-print, aside, header, nav, #page-loader, footer { display: none !important; }
+        body { background: white !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0 no-print">
+            <div class="flex items-center">
+                <a href="{% if is_admin %}{% url 'payroll:payroll_records' %}{% else %}{% url 'payroll:my_payslips' %}{% endif %}" class="mr-4 text-slate-500 hover:text-indigo-600 transition-colors">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                </a>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">Payslip</h1>
+            </div>
+            <div class="flex items-center gap-3">
+                {% if is_admin and record.status == 'DRAFT' or is_admin and record.status == 'PENDING' %}
+                <a href="{% url 'payroll:payroll_edit' record.pk %}" class="btn-ghost">Edit</a>
+                {% endif %}
+                <button onclick="window.print()" class="btn-primary">⎙ Print / Save PDF</button>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            <div class="max-w-3xl mx-auto">
+                <!-- Workflow status -->
+                <div class="payroll-card bg-white p-6 mb-6 no-print">
+                    <div class="flex items-center">
+                        {% for step in record.WORKFLOW %}
+                        <div class="wf-step {% if not forloop.last %}flex-1{% endif %}">
+                            <div class="flex flex-col items-center">
+                                <div class="wf-dot {% if forloop.counter0 < record.workflow_index %}done{% elif forloop.counter0 == record.workflow_index %}now{% endif %}">
+                                    {% if forloop.counter0 < record.workflow_index %}✓{% else %}{{ forloop.counter }}{% endif %}
+                                </div>
+                                <span class="wf-label {% if forloop.counter0 <= record.workflow_index %}done{% endif %}">{{ step.label }}</span>
+                            </div>
+                            {% if not forloop.last %}<div class="wf-line {% if forloop.counter0 < record.workflow_index %}done{% endif %}"></div>{% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Payslip document -->
+                <div class="payslip-print-root payroll-card bg-white overflow-hidden">
+                    <div class="p-8 border-b border-slate-200 flex items-start justify-between">
+                        <div class="flex items-center gap-4">
+                            {% if school.branding.logo %}
+                            <img src="{{ school.branding.logo.url }}" alt="{{ school.name }}" class="w-14 h-14 rounded-2xl object-cover">
+                            {% endif %}
+                            <div>
+                                <h2 class="text-2xl font-black text-indigo-700 tracking-tight">{{ school.name }}</h2>
+                                <p class="text-xs text-slate-500 font-semibold">{{ school.address|default:'Payroll Department' }}</p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Payslip</p>
+                            <p class="text-xl font-black text-slate-900">{{ record.month_label }}</p>
+                            <span class="badge badge-{{ record.status|status_color }}">{{ record.get_status_display }}</span>
+                        </div>
+                    </div>
+
+                    <div class="p-8">
+                        <!-- Employee details -->
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 rounded-2xl bg-slate-50 p-5 text-sm mb-8">
+                            <div>
+                                <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Employee</p>
+                                <p class="font-black text-slate-900">{{ record.employee_name }}</p>
+                            </div>
+                            <div>
+                                <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Employee No.</p>
+                                <p class="font-black text-slate-900">{{ employment.employee_number|default:'—' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Department</p>
+                                <p class="font-black text-slate-900">{{ employment.department.name|default:'—' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Designation</p>
+                                <p class="font-black text-slate-900">{{ employment.job_title|default:record.employee.get_role_display }}</p>
+                            </div>
+                        </div>
+
+                        <!-- Earnings / Deductions -->
+                        <div class="rounded-2xl border border-slate-200 overflow-hidden mb-6">
+                            <table class="w-full text-sm">
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr class="bg-slate-50">
+                                        <td colspan="2" class="px-5 py-3 font-black text-slate-900 uppercase tracking-widest text-[10px]">Earnings</td>
+                                    </tr>
+                                    {% for item in record.earnings %}
+                                    <tr>
+                                        <td class="px-5 py-3 text-slate-600 font-semibold">{{ item.name }}</td>
+                                        <td class="px-5 py-3 text-right font-bold text-slate-900">{{ item.amount|kes }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                    <tr class="bg-slate-50">
+                                        <td class="px-5 py-3 font-black text-slate-900">Gross Pay</td>
+                                        <td class="px-5 py-3 text-right font-black text-slate-900">KSH {{ record.gross_pay|kes }}</td>
+                                    </tr>
+                                    <tr class="bg-slate-50 border-t border-slate-200">
+                                        <td colspan="2" class="px-5 py-3 font-black text-slate-900 uppercase tracking-widest text-[10px]">Deductions</td>
+                                    </tr>
+                                    {% for item in record.deductions %}
+                                    <tr>
+                                        <td class="px-5 py-3 text-slate-600 font-semibold">{{ item.name }}</td>
+                                        <td class="px-5 py-3 text-right font-bold text-rose-600">- {{ item.amount|kes }}</td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr><td colspan="2" class="px-5 py-3 text-slate-400 italic">No deductions</td></tr>
+                                    {% endfor %}
+                                    <tr class="bg-slate-50">
+                                        <td class="px-5 py-3 font-black text-slate-900">Total Deductions</td>
+                                        <td class="px-5 py-3 text-right font-black text-rose-600">- KSH {{ record.total_deductions|kes }}</td>
+                                    </tr>
+                                    <tr class="bg-indigo-50">
+                                        <td class="px-5 py-4 text-base font-black text-slate-900">NET PAY</td>
+                                        <td class="px-5 py-4 text-right text-base font-black text-indigo-700">KSH {{ record.net_pay|kes }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {% if record.notes %}
+                        <p class="text-xs text-slate-500 mb-4"><span class="font-black">Note:</span> {{ record.notes }}</p>
+                        {% endif %}
+
+                        {% if record.status == 'PAID' %}
+                        <div class="rounded-xl bg-emerald-50 border border-emerald-100 px-5 py-3 text-sm mb-4">
+                            <span class="font-black text-emerald-700">PAID</span>
+                            <span class="text-emerald-700 font-semibold">via {{ record.get_payment_method_display }}{% if record.payment_reference %} · Ref {{ record.payment_reference }}{% endif %}{% if record.paid_at %} on {{ record.paid_at|date:'d M Y' }}{% endif %}</span>
+                        </div>
+                        {% endif %}
+
+                        <div class="flex items-end justify-between pt-6 border-t border-slate-100 text-xs text-slate-400 font-semibold">
+                            <div>
+                                <p>Generated {{ record.generated_at|date:'d M Y' }}{% if record.generated_by %} by {{ record.generated_by.get_full_name|default:record.generated_by.username }}{% endif %}</p>
+                                {% if record.approved_by %}<p>Approved by {{ record.approved_by.get_full_name|default:record.approved_by.username }} — {{ record.approved_at|date:'d M Y' }}</p>{% endif %}
+                            </div>
+                            <div class="text-right">
+                                {% if school.branding.head_signature %}
+                                <img src="{{ school.branding.head_signature.url }}" alt="Signature" class="h-10 ml-auto mb-1">
+                                {% endif %}
+                                <p class="border-t border-slate-300 pt-1 px-6">Authorised Signatory</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}
