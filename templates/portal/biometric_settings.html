@@ -1,0 +1,197 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Biometric Sign-In | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<script src="{% static 'passkeys/js/base64url.js' %}"></script>
+<script src="{% static 'passkeys/js/helpers.js' %}"></script>
+<style>
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .key-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.25rem;
+        transition: all 0.2s ease;
+    }
+    .key-card:hover { border-color: #6366f1; }
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeInUp 0.5s ease-out forwards; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#f8fafc]">
+    <main class="w-full p-4 md:p-8 lg:p-12 custom-scrollbar relative">
+        <div class="max-w-2xl mx-auto animate-fade-up">
+
+            <div class="flex items-center gap-4 mb-2">
+                <div class="w-14 h-14 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200">
+                    <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7.864 4.243A7.5 7.5 0 0119.5 10.5c0 2.92-.556 5.709-1.568 8.268M5.742 6.364A7.465 7.465 0 004.5 10.5a7.464 7.464 0 01-1.15 3.993m1.989 3.559A11.209 11.209 0 008.25 10.5a3.75 3.75 0 117.5 0c0 .527-.021 1.049-.064 1.565M12 10.5a14.94 14.94 0 01-3.6 9.75m6.633-4.596a18.666 18.666 0 01-2.485 5.33"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Biometric Sign-In</h1>
+                    <p class="text-slate-500 font-medium">Use your fingerprint, face, or screen lock to sign in instantly.</p>
+                </div>
+            </div>
+
+            <div class="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-5 mt-8 mb-6">
+                <p class="text-indigo-800 text-sm font-semibold leading-relaxed">
+                    Register a fingerprint, face unlock, or your phone once — next time you visit the login page,
+                    tap <strong>"Sign in with biometrics"</strong> and you're in. No password, no school code needed.
+                    On a computer without a fingerprint sensor (like most Linux PCs), use
+                    <strong>"Register with my phone"</strong> below and scan the QR code.
+                </p>
+            </div>
+
+            <div id="passkey-status" class="hidden mb-6"></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
+                <button id="registerPasskeyBtn" onclick="beginReg(false)"
+                    class="py-5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-100 active:scale-95 flex items-center justify-center gap-3">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+                    </svg>
+                    <span id="registerPasskeyLabel">This device</span>
+                </button>
+                <button id="registerPasskeyPhone" onclick="beginReg(true)"
+                    class="py-5 bg-white hover:bg-indigo-50 disabled:bg-slate-100 text-indigo-600 border-2 border-indigo-200 font-black uppercase tracking-widest rounded-2xl transition-all active:scale-95 flex items-center justify-center gap-3">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                    </svg>
+                    <span id="registerPasskeyPhoneLabel">Register with my phone</span>
+                </button>
+            </div>
+
+            <h2 class="text-xs font-black uppercase tracking-[0.2em] text-slate-400 mb-4 ml-1">Registered devices</h2>
+
+            {% if keys %}
+            <div class="space-y-3">
+                {% for key in keys %}
+                <div class="key-card p-5 flex items-center gap-4">
+                    <div class="w-11 h-11 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center text-white shrink-0 shadow-lg">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7.864 4.243A7.5 7.5 0 0119.5 10.5c0 2.92-.556 5.709-1.568 8.268M5.742 6.364A7.465 7.465 0 004.5 10.5a7.464 7.464 0 01-1.15 3.993m1.989 3.559A11.209 11.209 0 008.25 10.5a3.75 3.75 0 117.5 0c0 .527-.021 1.049-.064 1.565M12 10.5a14.94 14.94 0 01-3.6 9.75m6.633-4.596a18.666 18.666 0 01-2.485 5.33"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="font-black text-slate-900 text-sm truncate">{{ key.name|default:key.platform }}</p>
+                        <p class="text-[11px] font-bold text-slate-400 mt-0.5">
+                            {{ key.platform }} &middot; added {{ key.added_on|date:"M d, Y" }}
+                            {% if key.last_used %}&middot; last used {{ key.last_used|timesince }} ago{% endif %}
+                        </p>
+                    </div>
+                    <button onclick="deleteKey({{ key.id }}, this)"
+                        class="px-4 py-2.5 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-xl font-black text-[10px] uppercase tracking-[0.15em] transition-all active:scale-95 shrink-0">
+                        Remove
+                    </button>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="key-card p-10 text-center">
+                <p class="font-black text-slate-900">No devices registered yet</p>
+                <p class="text-sm font-semibold text-slate-400 mt-1">Tap the button above to enable biometric sign-in on this device.</p>
+            </div>
+            {% endif %}
+
+            <div class="mt-8 text-center">
+                <a href="{% url 'portal:dashboard' %}" class="text-xs font-black uppercase tracking-widest text-slate-400 hover:text-indigo-600 transition-colors">
+                    Back to Dashboard
+                </a>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+function showStatus(ok, msg) {
+    const el = document.getElementById('passkey-status');
+    el.className = 'mb-6 p-4 rounded-2xl border text-sm font-bold ' +
+        (ok ? 'bg-emerald-50 border-emerald-100 text-emerald-700'
+            : 'bg-rose-50 border-rose-100 text-rose-600');
+    el.innerText = msg;
+    el.classList.remove('hidden');
+}
+
+var MakeCredReq = (req) => {
+    req.publicKey.challenge = base64url.decode(req.publicKey.challenge);
+    req.publicKey.user.id = base64url.decode(req.publicKey.user.id);
+    for (let c of req.publicKey.excludeCredentials) c.id = base64url.decode(c.id);
+    return req;
+}
+
+async function beginReg(usePhone) {
+    const btns = [document.getElementById('registerPasskeyBtn'), document.getElementById('registerPasskeyPhone')];
+    btns.forEach(b => b.disabled = true);
+    const lbl = usePhone
+        ? document.getElementById('registerPasskeyPhoneLabel')
+        : document.getElementById('registerPasskeyLabel');
+    const origText = lbl.innerText;
+    lbl.innerText = usePhone ? 'Scan the QR code with your phone...' : 'Follow your device prompt...';
+    try {
+        const resp = await fetch("{% url 'passkeys:reg_begin' %}");
+        if (!resp.ok) throw new Error('Could not start registration');
+        const options = MakeCredReq(await resp.json());
+        if (usePhone) {
+            // Force a roaming authenticator: Chrome shows the QR / "phone or tablet" flow.
+            options.publicKey.authenticatorSelection = options.publicKey.authenticatorSelection || {};
+            options.publicKey.authenticatorSelection.authenticatorAttachment = 'cross-platform';
+            options.publicKey.hints = ['hybrid', 'security-key'];
+        }
+        const attestation = await navigator.credentials.create(options);
+        const data = publicKeyCredentialToJSON(attestation);
+        const done = await fetch("{% url 'passkeys:reg_complete' %}", {
+            method: 'POST',
+            headers: {'X-CSRFToken': '{{ csrf_token }}'},
+            body: JSON.stringify(data)
+        });
+        const res = await done.json();
+        if (res.status === 'OK') {
+            showStatus(true, usePhone ? 'Biometric sign-in enabled — your phone is linked.' : 'Biometric sign-in enabled on this device.');
+            setTimeout(() => location.reload(), 900);
+        } else {
+            showStatus(false, 'Registration failed: ' + (res.message || 'unknown error'));
+        }
+    } catch (e) {
+        showStatus(false, usePhone
+            ? 'Cancelled or unsupported. Tip: use Chrome/Edge — they show a QR code to scan with your phone. (' + e.message + ')'
+            : 'Cancelled or not supported on this device. (' + e.message + ')');
+    } finally {
+        btns.forEach(b => b.disabled = false);
+        lbl.innerText = origText;
+    }
+}
+
+async function deleteKey(id, btn) {
+    if (!confirm('Remove this device from biometric sign-in?')) return;
+    const res = await fetch("{% url 'passkeys:delKey' %}", {
+        method: 'POST',
+        headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/x-www-form-urlencoded'},
+        body: 'id=' + id
+    });
+    if (res.ok) location.reload(); else showStatus(false, 'Could not remove that device.');
+}
+
+// Warn early if the device has no platform authenticator
+if (!window.PublicKeyCredential) {
+    showStatus(false, 'This browser does not support biometric sign-in.');
+    document.getElementById('registerPasskeyBtn').disabled = true;
+    document.getElementById('registerPasskeyPhone').disabled = true;
+} else {
+    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(ok => {
+        if (ok) return;
+        const isLinux = /Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent);
+        showStatus(false, isLinux
+            ? "No fingerprint sensor was found on this device — that's normal on Linux. Click 'Register with my phone' above and scan the QR code with your phone (works best in Chrome/Edge)."
+            : "No fingerprint/face/screen-lock was found on this device. Use 'Register with my phone' to link your phone instead.");
+    });
+}
+</script>
+{% endblock %}

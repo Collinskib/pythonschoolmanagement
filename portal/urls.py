@@ -20,6 +20,7 @@ sitemaps = {
 urlpatterns = [
     # 1. Public / SEO
     path('', views.landing_page, name='landing'),
+    path('manifest.json', views.pwa_manifest, name='pwa_manifest'),
     path('about/', views.about_page, name='about'),
     path('support/', views.support_page, name='support'),
     path('contact/', views.contact_page, name='contact'),
@@ -55,6 +56,8 @@ urlpatterns = [
     
     # Password Reset
     path('password-reset/', views.password_reset_request, name='password_reset'),
+    path('passkey-login/', views.passkey_login, name='passkey_login'),
+    path('account/security/', views.biometric_settings, name='biometric_settings'),
     path('password-reset/done/', auth_views.PasswordResetDoneView.as_view(template_name='portal/public/password_reset_done.html'), name='password_reset_done'),
     path('password-reset/confirm/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(template_name='portal/public/password_reset_confirm.html', success_url=reverse_lazy('portal:password_reset_complete')), name='password_reset_confirm'),
     path('password-reset/complete/', auth_views.PasswordResetCompleteView.as_view(template_name='portal/public/password_reset_complete.html'), name='password_reset_complete'),
@@ -91,6 +94,8 @@ urlpatterns = [
     path('students/registry/download-excel/', views.download_student_registry_excel, name='download_student_registry_excel'),
     
     # Promotions & Alumni
+    path('students/id-cards/', views.student_id_cards, name='student_id_cards'),
+    path('students/<int:pk>/id-photo/', views.student_id_photo, name='student_id_photo'),
     path('students/promote/', views.promote_students_view, name='promote_students'),
     path('students/revert/', views.revert_promotions_view, name='revert_promotions'),
     path('students/alumni/', views.alumni_list_view, name='alumni_list'),
@@ -101,7 +106,11 @@ urlpatterns = [
     path('teachers/<int:pk>/edit/', views.edit_teacher, name='edit_teacher'),
     path('teachers/<int:pk>/delete/', views.delete_teacher, name='delete_teacher'),
     path('teachers/bulk-upload/', views.bulk_upload_teachers, name='bulk_upload_teachers'),
+    path('teachers/password-resets/', views.password_reset_requests, name='password_reset_requests'),
+    path('teachers/password-resets/<int:pk>/approve/', views.approve_password_reset, name='approve_password_reset'),
+    path('teachers/password-resets/<int:pk>/deny/', views.deny_password_reset, name='deny_password_reset'),
     path('teachers/bulk-upload/ai/', views.bulk_upload_teachers_ai, name='bulk_upload_teachers_ai'),
+    path('teachers/signatures/', views.teacher_signatures, name='teacher_signatures'),
 
     # 5.5 Parent Management
     path('parents/', views.parent_list, name='parent_list'),
@@ -129,7 +138,7 @@ urlpatterns = [
     path('marks/get-max-score/', views.get_subject_max_score_ajax, name='get_subject_max_score_ajax'),
     path('marks/bulk-upload/', views.bulk_upload_marks, name='bulk_upload_marks'),
     path('marks/bulk-upload/lookup-data/', views.bulk_upload_marks_lookup, name='bulk_upload_marks_lookup'),
-    path('marks/scan/', views.scan_marks, name='scan_marks'),
+
     
     # 8. Reports
     path('reports/', views.reports_home, name='reports_home'),
@@ -172,10 +181,13 @@ urlpatterns = [
     path('library/issue/', views.issue_book, name='issue_book'),
     path('library/borrowings/', views.borrowing_list, name='borrowing_list'),
     path('library/return/<int:pk>/', views.return_book, name='return_book'),
+    path('library/borrowings/<int:pk>/letter/', views.borrowing_letter, name='borrowing_letter'),
     path('library/ajax/get-filtered-students/', views.get_filtered_students, name='get_filtered_students'),
     
     # 10. Finance
     path('finance/', views.finance_dashboard, name='finance_dashboard'),
+    path('finance/export/', views.finance_dashboard_export, name='finance_dashboard_export'),
+    path('finance/reminders/send/', views.finance_send_reminders, name='finance_send_reminders'),
     path('finance/categories/', views.fee_categories, name='fee_categories'),
     path('finance/categories/delete/<int:pk>/', views.delete_fee_category, name='delete_fee_category'),
     path('finance/categories/<int:pk>/edit/', views.edit_fee_category, name='edit_fee_category'),
@@ -188,6 +200,13 @@ urlpatterns = [
     path('finance/payment/record/', views.record_payment, name='record_payment'),
     path('upgrade/', views.upgrade_page, name='upgrade'),
     path('academics/terms/', views.academic_term_settings, name='academic_term_settings'),
+
+    # Academic Calendar & Sessions
+    path('academics/calendar/', views.academic_calendar, name='academic_calendar'),
+    path('academics/calendar/event/save/', views.calendar_event_save, name='calendar_event_save'),
+    path('academics/calendar/event/<int:pk>/delete/', views.calendar_event_delete, name='calendar_event_delete'),
+    path('academics/calendar/holidays/seed/', views.calendar_seed_holidays, name='calendar_seed_holidays'),
+    path('academics/calendar/export/', views.calendar_export_pdf, name='calendar_export_pdf'),
     
     # Timetable Configuration
     path('timetable/', RedirectView.as_view(pattern_name='portal:timetable_generate', permanent=False), name='timetable_home'),
@@ -256,4 +275,27 @@ urlpatterns = [
     path('parent/', views.parent_dashboard, name='parent_dashboard'),
     path('parent/<int:student_id>/performance/', views.parent_student_performance, name='parent_student_performance'),
     path('parent/<int:student_id>/fees/', views.parent_student_fees, name='parent_student_fees'),
+
+    # 13. Student Clearance Workflow
+    path('clearance/', views.clearance_dashboard, name='clearance_dashboard'),
+    path('clearance/initiate/', views.initiate_clearance, name='clearance_initiate'),
+    path('clearance/worklist/', views.clearance_worklist, name='clearance_worklist'),
+    path('clearance/departments/', views.clearance_departments, name='clearance_departments'),
+    path('clearance/export/', views.clearance_export, name='clearance_export'),
+    path('clearance/print-list/', views.clearance_print_list, name='clearance_print_list'),
+    path('clearance/pdf/', views.clearance_pdf, name='clearance_pdf'),
+    path('clearance/session/<int:pk>/', views.clearance_session_detail, name='clearance_session_detail'),
+    path('clearance/session/<int:pk>/add-item/', views.clearance_add_item, name='clearance_add_item'),
+    path('clearance/session/<int:pk>/delete/', views.clearance_session_delete, name='clearance_session_delete'),
+    path('clearance/session/<int:pk>/reject/', views.clearance_session_reject, name='clearance_session_reject'),
+    path('clearance/session/<int:pk>/reopen/', views.clearance_session_reopen, name='clearance_session_reopen'),
+    path('clearance/session/<int:pk>/print/', views.clearance_print, name='clearance_print'),
+    path('clearance/item/<str:kind>/<int:pk>/update/', views.clearance_update_item, name='clearance_update_item'),
+    path('clearance/bulk-update/', views.clearance_bulk_update, name='clearance_bulk_update'),
+    path('clearance/student/<int:student_id>/', views.student_clearance_status, name='student_clearance_status'),
+
+    # Notifications
+    path('notifications/', views.notifications_list, name='notifications'),
+    path('notifications/<int:pk>/open/', views.notification_open, name='notification_open'),
+    path('notifications/read-all/', views.notifications_mark_all, name='notifications_mark_all'),
 ]

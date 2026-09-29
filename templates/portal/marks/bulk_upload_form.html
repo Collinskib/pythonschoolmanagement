@@ -1,11 +1,16 @@
 {% extends "portal/base.html" %}
 {% load static %}
 
+{% block title %}Bulk Upload Marks with AI | Mwalimu Ease{% endblock %}
+
 {% block extra_css %}
 <style>
     body {
         background: #f8fafc !important;
         color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
     }
     .app-card {
         background: white !important;
@@ -26,6 +31,39 @@
         border-color: #6366f1 !important;
         ring: 2px solid rgba(99, 102, 241, 0.2) !important;
     }
+    .step-number {
+        width: 2rem;
+        height: 2rem;
+        border-radius: 9999px;
+        background: #e0f2fe;
+        color: #0284c7;
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .step-head {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        margin-bottom: 1.25rem;
+    }
+    .step-head h3 {
+        font-size: 1rem;
+        font-weight: 900;
+        color: #0f172a;
+        letter-spacing: -0.01em;
+    }
+    .step-head p {
+        font-size: 0.75rem;
+        color: #64748b;
+        margin-top: 0.15rem;
+    }
+    .step-body {
+        border-top: 1px solid #f1f5f9;
+        padding: 1.75rem 2rem;
+    }
 </style>
 {% endblock %}
 
@@ -36,22 +74,113 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
             Back to Marks Entry
         </a>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight mt-4">Bulk Upload Marks <span class="text-sky-600">with AI</span></h1>
+        <p class="text-slate-500 font-medium mt-1 text-sm">Photograph a mark sheet, let an AI turn it into JSON, paste it in — done.</p>
     </div>
 
-    <div class="app-card overflow-hidden">
-        <div class="p-8 md:p-12 border-b border-slate-100 bg-slate-50">
-            <div class="w-16 h-16 bg-emerald-100 rounded-[2rem] flex items-center justify-center text-3xl mb-6 shadow-sm border border-emerald-50">📤</div>
-            <h1 class="text-3xl font-black text-slate-900 tracking-tight">Bulk Upload Marks</h1>
-            <p class="text-slate-500 font-medium mt-2">Upload student marks using CSV or JSON, or paste CSV/JSON directly.</p>
-            <a href="{% url 'portal:scan_marks' %}" class="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-all">
-                <span>📸</span> Scan Marks from Photos
-            </a>
+    <!-- How it works -->
+    <div class="app-card p-6 md:p-8 mb-8">
+        <h2 class="text-lg font-black text-slate-900 mb-5">How it works</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+            <div class="flex gap-4">
+                <div class="step-number">1</div>
+                <div>
+                    <p class="font-black text-slate-900">Let AI read the mark sheet</p>
+                    <p class="text-slate-600 mt-0.5">Copy the prompt below, open the AI you prefer (ChatGPT, Gemini, Claude…), attach a photo of the mark sheet — it returns clean JSON.</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <div class="step-number">2</div>
+                <div>
+                    <p class="font-black text-slate-900">Pick the class &amp; assessment</p>
+                    <p class="text-slate-600 mt-0.5">Choose the grade, stream and the assessment (e.g. CAT 1, Mid Term) the marks belong to.</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <div class="step-number">3</div>
+                <div>
+                    <p class="font-black text-slate-900">Choose the subject scope</p>
+                    <p class="text-slate-600 mt-0.5"><strong>Single Subject</strong> — every score in the JSON is for one subject, and you set the "out of" mark. <strong>All Subjects</strong> — the JSON has one key per subject.</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <div class="step-number">4</div>
+                <div>
+                    <p class="font-black text-slate-900">Paste, preview, confirm</p>
+                    <p class="text-slate-600 mt-0.5">Paste the AI's JSON (or upload it as a .json file), press Process Upload, check the preview, then confirm to save the marks.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form id="bulkUploadForm" method="POST" class="app-card overflow-hidden" data-lookup-url="{% url 'portal:bulk_upload_marks_lookup' %}">
+        {% csrf_token %}
+
+        <!-- Step 1: generate JSON with AI -->
+        <div class="step-body" style="border-top:none">
+            <div class="step-head">
+                <div class="step-number">1</div>
+                <div>
+                    <h3>Let AI read the mark sheet</h3>
+                    <p>Open an AI you like, attach a photo of the mark sheet, paste this prompt — it returns clean JSON.</p>
+                </div>
+            </div>
+
+            <!-- AI prompt -->
+            <div class="p-4 rounded-2xl bg-slate-900 mb-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <div>
+                        <h4 class="text-[10px] font-black text-sky-400 uppercase tracking-widest">Your AI prompt</h4>
+                        <p class="text-xs text-slate-400 mt-1 font-medium">Copy this prompt into any AI and attach a photo of the mark sheet. If you already picked the class below, the prompt includes the real class register and exact subject keys.</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="copyPrompt(this)" class="px-4 py-2 bg-sky-500 hover:bg-sky-400 text-white rounded-lg font-black text-[10px] uppercase tracking-widest transition whitespace-nowrap">
+                            Copy prompt
+                        </button>
+                        <span id="copyIndicator" class="hidden text-[10px] font-black text-emerald-400 uppercase tracking-wider">Copied!</span>
+                    </div>
+                </div>
+                <pre id="aiPrompt" class="bg-slate-950 border border-slate-800 text-slate-300 p-4 rounded-xl text-xs overflow-x-auto whitespace-pre-wrap font-mono max-h-64 overflow-y-auto">You are a data-entry helper for a school marks system. I have attached a photo/list of a mark sheet. Transcribe every student's score into a JSON array — one object per student — using EXACTLY these keys:
+
+- "adm" — the student's admission number (string)
+- "Student Name" — the student's full name (string)
+- "&lt;Subject Name&gt;" — numeric score, one key per subject, names written in full (e.g. "Mathematics"). For multi-paper subjects use keys like "Subject P1", "Subject P2".
+
+Rules:
+1. Write names and admission numbers exactly as they appear on the sheet.
+2. Scores are numbers only (use "" for a missing or illegible score). No totals, averages, ranks or extra keys.
+3. Return ONLY a valid JSON array — no markdown fences, no comments, no explanation.
+4. After the JSON you may list any rows you were unsure about.
+
+Example output:
+[
+  {
+    "adm": "101",
+    "Student Name": "Ann Chebet",
+    "Mathematics": 85
+  }
+]</pre>
+            </div>
+
+            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Pick an AI — copies the prompt and opens it in a new tab</p>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="openAI('https://chatgpt.com/', this)" class="px-4 py-3 bg-white border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50 rounded-xl text-xs font-black text-slate-700 transition-all">ChatGPT</button>
+                <button type="button" onclick="openAI('https://gemini.google.com/', this)" class="px-4 py-3 bg-white border border-slate-200 hover:border-blue-400 hover:bg-blue-50 rounded-xl text-xs font-black text-slate-700 transition-all">Gemini</button>
+                <button type="button" onclick="openAI('https://claude.ai/', this)" class="px-4 py-3 bg-white border border-slate-200 hover:border-orange-400 hover:bg-orange-50 rounded-xl text-xs font-black text-slate-700 transition-all">Claude</button>
+                <button type="button" onclick="openAI('https://copilot.microsoft.com/', this)" class="px-4 py-3 bg-white border border-slate-200 hover:border-violet-400 hover:bg-violet-50 rounded-xl text-xs font-black text-slate-700 transition-all">Copilot</button>
+            </div>
         </div>
 
-        <form id="bulkUploadForm" method="POST" class="p-8 md:p-12 space-y-8" data-lookup-url="{% url 'portal:bulk_upload_marks_lookup' %}">
-            {% csrf_token %}
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <!-- Step 2: class & assessment -->
+        <div class="step-body">
+            <div class="step-head">
+                <div class="step-number">2</div>
+                <div>
+                    <h3>Class &amp; assessment</h3>
+                    <p>Whose marks are these, and which assessment?</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div class="space-y-2">
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Grade</label>
                     <select id="gradeSelect" class="app-input" required>
@@ -61,16 +190,12 @@
                         {% endfor %}
                     </select>
                 </div>
-
                 <div class="space-y-2">
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Stream</label>
                     <select id="streamSelect" name="stream_id" class="app-input" required data-preselected="{{ pre_stream_id }}">
                         <option value="">-- Select Stream --</option>
                     </select>
                 </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div class="space-y-2">
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Assessment</label>
                     <select name="assessment_id" class="app-input" required>
@@ -80,7 +205,19 @@
                         {% endfor %}
                     </select>
                 </div>
+            </div>
+        </div>
 
+        <!-- Step 3: subject scope -->
+        <div class="step-body">
+            <div class="step-head">
+                <div class="step-number">3</div>
+                <div>
+                    <h3>Subject scope</h3>
+                    <p>One subject per file, or every subject in columns?</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div class="space-y-2">
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Subject Mode</label>
                     <div class="flex bg-slate-100 p-1 rounded-xl border border-slate-200">
@@ -94,51 +231,70 @@
                         </label>
                     </div>
                 </div>
-            </div>
-
-            <div id="singleSubjectSection" class="space-y-2">
-                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Target Subject</label>
-                <select name="single_subject_id" class="app-input">
-                    <option value="">-- Select Subject --</option>
-                    {% for subject in subjects %}
-                    <option value="{{ subject.id }}" {% if pre_subject_id == subject.id|stringformat:"s" %}selected{% endif %}>{{ subject.name }} ({{ subject.get_system_display }})</option>
-                    {% endfor %}
-                </select>
-                <p class="text-[10px] text-slate-400 italic mt-1 ml-1">All scores in the file will be assigned to this subject.</p>
-                <div id="singleSubjectMaxScoreSection" class="space-y-1 pt-2">
-                    <label for="singleSubjectMaxScore" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Out Of <span class="text-indigo-500 normal-case">(this subject)</span></label>
-                    <div class="flex items-center gap-3">
-                        <input type="number" id="singleSubjectMaxScore" name="single_subject_max_score" value="100" min="1" class="app-input w-32 px-4 py-3 font-bold">
-                        <span id="singleMaxScoreStatus" class="hidden text-[10px] font-black uppercase tracking-wider"></span>
+                <div id="singleSubjectSection" class="space-y-2">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Target Subject</label>
+                    <select name="single_subject_id" class="app-input">
+                        <option value="">-- Select Subject --</option>
+                        {% for subject in subjects %}
+                        <option value="{{ subject.id }}" {% if pre_subject_id == subject.id|stringformat:"s" %}selected{% endif %}>{{ subject.name }} ({{ subject.get_system_display }})</option>
+                        {% endfor %}
+                    </select>
+                    <p class="text-[10px] text-slate-400 italic mt-1 ml-1">All scores in the file will be assigned to this subject.</p>
+                    <div id="singleSubjectMaxScoreSection" class="space-y-1 pt-2">
+                        <label for="singleSubjectMaxScore" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Out Of <span class="text-indigo-500 normal-case">(this subject)</span></label>
+                        <div class="flex items-center gap-3">
+                            <input type="number" id="singleSubjectMaxScore" name="single_subject_max_score" value="100" min="1" class="app-input w-32 px-4 py-3 font-bold">
+                            <span id="singleMaxScoreStatus" class="hidden text-[10px] font-black uppercase tracking-wider"></span>
+                        </div>
                     </div>
                 </div>
             </div>
+        </div>
 
-            <div class="space-y-2">
-                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Upload File (CSV or JSON)</label>
-                <div class="flex flex-col sm:flex-row items-start gap-3 mb-3">
+
+        <!-- Step 4: upload -->
+        <div class="step-body">
+            <div class="step-head">
+                <div class="step-number">4</div>
+                <div>
+                    <h3>Upload &amp; process</h3>
+                    <p>Drop the JSON file — or paste the raw text instead.</p>
+                </div>
+            </div>
+            <div class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-2">
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                        <h4 class="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-2">JSON format</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed font-medium">A list of objects — one per student: <code class="bg-white px-1 rounded">[{"adm": "101", "Student Name": "Ann Chebet", "Mathematics": 85}]</code>. Multi-paper subjects use keys like <code class="bg-white px-1 rounded">"Mathematics P1": 45</code> or nested <code class="bg-white px-1 rounded">"Mathematics": {"P1": 45}</code>. Write subject names in full.</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                        <h4 class="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-2">Single-subject files</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed font-medium">Only <code class="bg-white px-1 rounded">adm</code>, <code class="bg-white px-1 rounded">Student Name</code> and one score key are needed — every score is assigned to the subject picked in step 3: <code class="bg-white px-1 rounded">[{"adm": "101", "Student Name": "Ann Chebet", "Mathematics": 85}]</code>.</p>
+                    </div>
+                </div>
+                <div class="flex flex-col sm:flex-row items-start gap-3">
                     <button type="button" id="showPasteAreaBtn" class="px-4 py-3 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-[0.2em] text-[10px] hover:bg-indigo-700 transition-all">
-                        Click here to paste CSV or JSON
+                        Click here to paste JSON
                     </button>
-                    <span class="text-[10px] text-slate-500 italic">Use this if you already have CSV or JSON text instead of a file.</span>
+                    <span class="text-[10px] text-slate-500 italic">Use this if you already have JSON text instead of a file.</span>
                 </div>
                 <div class="relative group" id="fileUploadContainer">
-                    <input type="file" name="file" id="fileInput" accept=".csv,.json"
+                    <input type="file" name="file" id="fileInput" accept=".json"
                            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
                     <div id="dropZone" class="border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center group-hover:border-indigo-400 transition-colors bg-slate-50/50">
                         <div id="fileIcon" class="text-3xl mb-3">📄</div>
-                        <p id="fileStatusText" class="text-sm font-bold text-slate-600">Click to upload or drag and drop</p>
-                        <p id="fileSubtext" class="text-[10px] text-slate-400 uppercase font-black tracking-widest mt-2">Maximum file size: 5MB</p>
+                        <p id="fileStatusText" class="text-sm font-bold text-slate-600">Click to upload a .json file or drag and drop</p>
+                        <p id="fileSubtext" class="text-[10px] text-slate-400 uppercase font-black tracking-widest mt-2">JSON only · Maximum file size: 5MB</p>
                     </div>
                 </div>
                 <div id="pasteArea">
-                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Paste CSV or JSON</label>
-                    <textarea name="paste_data" id="pasteData" rows="8" class="app-input min-h-[180px] resize-none" placeholder="Paste raw CSV rows or JSON list here..."></textarea>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Paste JSON</label>
+                    <textarea name="paste_data" id="pasteData" rows="8" class="app-input min-h-[180px] resize-none" placeholder='[{"adm": "101", "Student Name": "Ann Chebet", "Mathematics": 85}]'></textarea>
                     <p class="text-[10px] text-slate-400 italic mt-1">If you paste data here, the file upload will be ignored.</p>
                 </div>
             </div>
 
-            <div class="pt-4 space-y-3">
+            <div class="pt-6 space-y-3">
                 <button type="submit" id="bulkUploadSubmit" class="w-full py-5 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
                     Process Upload
                 </button>
@@ -149,23 +305,8 @@
                     <p id="bulkUploadProgressText" class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Processing...</p>
                 </div>
             </div>
-        </form>
-    </div>
-
-    <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="app-card p-6 bg-indigo-50/50 border-indigo-100">
-            <h4 class="text-[10px] font-black text-indigo-600 uppercase tracking-widest mb-3">CSV Format</h4>
-            <p class="text-xs text-indigo-700/80 leading-relaxed font-medium">Headers should include <strong class="text-indigo-900">"ADM"</strong> and <strong class="text-indigo-900">"Student Name"</strong> (in full). Subject names should be listed in <strong class="text-indigo-900">full</strong> (e.g., "Mathematics" instead of "Mat"). For multi-paper subjects use columns like <code class="bg-white/50 px-1 rounded">Mathematics P1</code>, <code class="bg-white/50 px-1 rounded">Mathematics P2</code> (or Mathematics-P1, Mathematics_P1). One row per student.</p>
         </div>
-        <div class="app-card p-6 bg-emerald-50/50 border-emerald-100">
-            <h4 class="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-3">JSON Format</h4>
-            <p class="text-xs text-emerald-700/80 leading-relaxed font-medium">Use a list of objects with full keys: <code class="bg-white/50 px-1 rounded">[{"adm": "101", "Student Name": "Ann Chebet", "Mathematics": 85}]</code>. Multi-paper: <code class="bg-white/50 px-1 rounded">[{"adm": "101", "Student Name": "Ann Chebet", "Mathematics P1": 45, "Mathematics P2": 50}]</code> or nested <code class="bg-white/50 px-1 rounded">[{"adm": "101", "Student Name": "Ann Chebet", "Mathematics": {"P1": 45, "P2": 50}}]</code>. Avoid abbreviations.</p>
-        </div>
-        <div class="app-card p-6 bg-slate-50/50 border-slate-100">
-            <h4 class="text-[10px] font-black text-slate-600 uppercase tracking-widest mb-3">Paste Data</h4>
-            <p class="text-xs text-slate-700/80 leading-relaxed font-medium">Click "Click here to paste CSV or JSON" to submit raw CSV or JSON text. The system will validate the format and return an error message instead of crashing if the content is invalid.</p>
-        </div>
-    </div>
+    </form>
 </div>
 
 <script>
@@ -191,7 +332,7 @@
         const gradeId = gradeSelect.value;
         const streams = gradeStreams[gradeId] || [];
         const preselected = streamSelect.dataset.preselected;
-        
+
         streamSelect.innerHTML = '<option value="">-- Select Stream --</option>';
         streams.forEach(s => {
             const opt = document.createElement('option');
@@ -315,13 +456,159 @@
             dropZone.classList.remove('border-slate-200', 'bg-slate-50/50');
         } else {
             fileIcon.textContent = '📄';
-            fileStatusText.textContent = 'Click to upload or drag and drop';
-            fileSubtext.textContent = 'Maximum file size: 5MB';
+            fileStatusText.textContent = 'Click to upload a .json file or drag and drop';
+            fileSubtext.textContent = 'JSON only · Maximum file size: 5MB';
             dropZone.classList.remove('border-indigo-400', 'bg-indigo-50/30');
             dropZone.classList.add('border-slate-200', 'bg-slate-50/50');
         }
     });
+
+    // Cached lookup — powers the AI prompt's real register and subject keys.
+    let lookupCache = null, lookupKey = '';
+    async function getLookup() {
+        const streamId = streamSelect.value;
+        const assessmentId = assessmentSelect.value;
+        const key = `${streamId}:${assessmentId}`;
+        if (lookupCache && lookupKey === key) return lookupCache;
+        const form = document.getElementById('bulkUploadForm');
+        const res = await fetch(`${form.dataset.lookupUrl}?stream_id=${streamId}&assessment_id=${assessmentId}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Lookup failed');
+        lookupKey = key;
+        lookupCache = data;
+        return data;
+    }
+
+    function subjectKeysFor(data) {
+        const mode = document.querySelector('input[name="subject_mode"]:checked').value;
+        const keys = [];
+        const add = (s) => {
+            const cfg = data.subject_configs[String(s.id)];
+            if (cfg && cfg.is_multi_paper && cfg.papers_config && cfg.papers_config.length) {
+                cfg.papers_config.forEach(p => keys.push(`${s.name} ${p.paper_code}`));
+            } else {
+                keys.push(s.name);
+            }
+        };
+        if (mode === 'all') {
+            data.subjects.forEach(add);
+        } else {
+            const subject = data.subjects.find(s => String(s.id) === String(singleSubjectSelect.value));
+            keys.push(subject ? subject.name : 'Score');
+        }
+        return keys;
+    }
+
+    const GENERIC_PROMPT = `You are a data-entry helper for a school marks system. I have attached a photo/list of a mark sheet. Transcribe every student's score into a JSON array — one object per student — using EXACTLY these keys:
+
+- "adm" — the student's admission number (string)
+- "Student Name" — the student's full name (string)
+- "<Subject Name>" — numeric score, one key per subject, names written in full (e.g. "Mathematics"). For multi-paper subjects use keys like "Subject P1", "Subject P2".
+
+Rules:
+1. Write names and admission numbers exactly as they appear on the sheet.
+2. Scores are numbers only (use "" for a missing or illegible score). No totals, averages, ranks or extra keys.
+3. Return ONLY a valid JSON array — no markdown fences, no comments, no explanation.
+4. After the JSON you may list any rows you were unsure about.
+
+Example output:
+[
+  {
+    "adm": "101",
+    "Student Name": "Ann Chebet",
+    "Mathematics": 85
+  }
+]`;
+
+    async function buildPrompt() {
+        const el = document.getElementById('aiPrompt');
+        if (!streamSelect.value || !assessmentSelect.value) {
+            el.textContent = GENERIC_PROMPT;
+            return;
+        }
+        try {
+            const data = await getLookup();
+            const keys = subjectKeysFor(data);
+            const register = data.students
+                .map(s => `${s.admission_number || '?'} — ${s.first_name} ${s.last_name}`.trim())
+                .join('\n');
+            const keyLines = keys.map(k => `- "${k}" — numeric score (no units)`).join('\n');
+            const example = { adm: '101', 'Student Name': 'Ann Chebet' };
+            keys.forEach(k => example[k] = 85);
+            el.textContent =
+`You are a data-entry helper for a school marks system. I have attached a photo/list of a mark sheet. Transcribe every student's score into a JSON array — one object per student — using EXACTLY these keys:
+
+- "adm" — the admission number (string)
+- "Student Name" — the student's full name (string)
+${keyLines}
+
+Class register (match students to this list; use the adm numbers and name spellings given):
+${register}
+
+Rules:
+1. Only include students from the register above — never invent students or keys.
+2. Scores are numbers only (use "" for a missing or illegible score). No totals, averages, ranks or extra keys.
+3. Return ONLY a valid JSON array — no markdown fences, no comments, no explanation.
+4. After the JSON you may list any rows you were unsure about.
+
+Example output:
+${JSON.stringify([example], null, 2)}`;
+        } catch (e) {
+            el.textContent = GENERIC_PROMPT;
+        }
+    }
+
+    streamSelect.addEventListener('change', buildPrompt);
+    assessmentSelect.addEventListener('change', buildPrompt);
+    singleSubjectSelect.addEventListener('change', buildPrompt);
+    document.querySelectorAll('input[name="subject_mode"]').forEach(r => r.addEventListener('change', buildPrompt));
+    buildPrompt();
+
+    function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text);
+        }
+        // Fallback for browsers/contexts without the Clipboard API
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+            document.execCommand('copy');
+        } finally {
+            document.body.removeChild(ta);
+        }
+        return Promise.resolve();
+    }
+
+    function copyPrompt(btn) {
+        const pre = document.getElementById('aiPrompt');
+        copyText(pre.textContent.trim()).then(() => {
+            btn.textContent = 'Copied!';
+            document.getElementById('copyIndicator').classList.remove('hidden');
+            setTimeout(() => {
+                btn.textContent = 'Copy prompt';
+                document.getElementById('copyIndicator').classList.add('hidden');
+            }, 2000);
+        }).catch(() => alert('Could not copy — please select the prompt text and copy it manually.'));
+    }
+
+    function openAI(url, btn) {
+        const pre = document.getElementById('aiPrompt');
+        const open = () => window.open(url, '_blank', 'noopener');
+        copyText(pre.textContent.trim()).then(() => {
+            const orig = btn.textContent;
+            btn.textContent = `${orig} ✓ prompt copied`;
+            setTimeout(() => btn.textContent = orig, 2500);
+            open();
+        }).catch(() => {
+            alert('Could not copy the prompt automatically — copy it manually, then the AI site will open.');
+            open();
+        });
+    }
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<script src="{% static 'js/bulk_upload_marks.min.js' %}?v=3"></script>
+<script src="{% static 'js/bulk_upload_marks.min.js' %}?v=4"></script>
 {% endblock %}

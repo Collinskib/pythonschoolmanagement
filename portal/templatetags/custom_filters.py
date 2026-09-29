@@ -141,6 +141,34 @@ def resolve_static_images(content):
 
 
 
+@register.filter
+def is_class_teacher_of(teacher, student):
+    """True if the teacher is the class teacher responsible for this student.
+
+    Handles grade-level assignments (grades without streams) where
+    assigned_stream is NULL — a plain `assigned_stream_id == student.stream_id`
+    comparison would wrongly match every stream-less student (None == None).
+    """
+    if not teacher or not getattr(teacher, 'is_class_teacher', False):
+        return False
+    if getattr(student, 'stream_id', None):
+        return teacher.assigned_stream_id == student.stream_id
+    return (
+        teacher.assigned_stream_id is None
+        and teacher.assigned_grade_id is not None
+        and teacher.assigned_grade_id == getattr(student, 'grade_id', None)
+    )
+
+
+@register.filter
+def kes(value):
+    """Format a number as a Kenyan-shilling amount: 1265580 -> '1,265,580.00'"""
+    try:
+        return f"{float(value):,.2f}"
+    except (ValueError, TypeError):
+        return "0.00"
+
+
 @register.simple_tag
 def pending_schools_count():
     """Number of schools waiting for admin approval (used in the admin index)."""

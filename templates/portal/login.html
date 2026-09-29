@@ -7,6 +7,8 @@
 {% block meta_description %}Login or Register for Mwalimu Ease - Kenya's modern, stress-free school management portal. Simplified administration for every school.{% endblock %}
 
 {% block extra_css %}
+<script src="{% static 'passkeys/js/base64url.js' %}"></script>
+<script src="{% static 'passkeys/js/helpers.js' %}"></script>
 <style>
     .login-page {
         min-height: 100vh;
@@ -358,10 +360,8 @@
 
             <!-- Mobile brand -->
             <div class="lg:hidden mb-6 text-center">
-                <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-sky-500 text-white mb-3 shadow-lg">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                    </svg>
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white mb-3 shadow-lg shadow-indigo-100 border border-slate-100 overflow-hidden">
+                    <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease" class="w-full h-full object-cover">
                 </div>
                 <h1 class="text-2xl font-black text-slate-900 tracking-tight">Mwalimu Ease</h1>
                 <p class="text-slate-500 text-sm mt-1 font-medium">Simplified School Management</p>
@@ -444,6 +444,34 @@
                         Log In Now
                     </button>
                 </form>
+
+                <div class="mt-6">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="flex-1 h-px bg-slate-200"></div>
+                        <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">School admins</span>
+                        <div class="flex-1 h-px bg-slate-200"></div>
+                    </div>
+                    <a href="{% provider_login_url 'google' %}" class="google-btn group w-full">
+                        <img src="https://www.svgrepo.com/show/355037/google.svg" alt="Google" class="group-hover:scale-110 transition-transform">
+                        <span>Sign in with Google</span>
+                    </a>
+                    <p class="text-center text-[11px] font-semibold text-slate-400 mt-3 leading-relaxed">
+                        Admin forgot your password? Sign in with the Google account you registered with.
+                    </p>
+                </div>
+
+                <div class="mt-4">
+                    <button type="button" onclick="passkeySignIn()" class="google-btn group w-full">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-indigo-600 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7.864 4.243A7.5 7.5 0 0119.5 10.5c0 2.92-.556 5.709-1.568 8.268M5.742 6.364A7.465 7.465 0 004.5 10.5a7.464 7.464 0 01-1.15 3.993m1.989 3.559A11.209 11.209 0 008.25 10.5a3.75 3.75 0 117.5 0c0 .527-.021 1.049-.064 1.565M12 10.5a14.94 14.94 0 01-3.6 9.75m6.633-4.596a18.666 18.666 0 01-2.485 5.33"/>
+                        </svg>
+                        <span>Sign in with biometrics</span>
+                    </button>
+                    <p id="passkeyError" class="hidden text-center text-[11px] font-bold text-rose-500 mt-2"></p>
+                    <p class="text-center text-[11px] font-semibold text-slate-400 mt-2 leading-relaxed">
+                        Fingerprint, face, or screen lock — set it up under Account &rarr; Biometric Sign-In after logging in.
+                    </p>
+                </div>
             </div>
 
             <!-- Support Staff Login -->
@@ -621,7 +649,7 @@
 
                     <div class="space-y-3">
                         <p class="text-center text-xs font-bold uppercase tracking-widest text-slate-400">Continue with Google for instant setup</p>
-                        <a href="{% provider_login_url 'google' %}" class="google-btn group">
+                        <a href="{% provider_login_url 'google' next='/setup/?intent=register' %}" class="google-btn group">
                             <img src="https://www.svgrepo.com/show/355037/google.svg" alt="Google" class="group-hover:scale-110 transition-transform">
                             <span>Register with Google</span>
                         </a>
@@ -692,6 +720,39 @@
             passwordInput.type = 'password';
             eyeIcon.classList.remove('hidden');
             eyeSlashIcon.classList.add('hidden');
+        }
+    }
+
+    async function passkeySignIn() {
+        const errEl = document.getElementById('passkeyError');
+        errEl.classList.add('hidden');
+        if (!window.PublicKeyCredential) {
+            errEl.innerText = 'This browser does not support biometric sign-in.';
+            errEl.classList.remove('hidden');
+            return;
+        }
+        try {
+            const resp = await fetch("{% url 'passkeys:auth_begin' %}");
+            if (!resp.ok) throw new Error('Could not start sign-in');
+            const options = await resp.json();
+            options.publicKey.challenge = base64url.decode(options.publicKey.challenge);
+            for (let c of options.publicKey.allowCredentials) c.id = base64url.decode(c.id);
+            const assertion = await navigator.credentials.get(options);
+            const res = await fetch("{% url 'portal:passkey_login' %}", {
+                method: 'POST',
+                headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/x-www-form-urlencoded'},
+                body: 'passkeys=' + encodeURIComponent(JSON.stringify(publicKeyCredentialToJSON(assertion)))
+            });
+            const data = await res.json();
+            if (data.status === 'OK') {
+                window.location.href = data.redirect;
+            } else {
+                errEl.innerText = data.message || 'Biometric sign-in failed.';
+                errEl.classList.remove('hidden');
+            }
+        } catch (e) {
+            errEl.innerText = 'Biometric sign-in isn\u2019t set up on this device yet. Log in with your password, then enable it under Account \u2192 Biometric Sign-In.';
+            errEl.classList.remove('hidden');
         }
     }
 

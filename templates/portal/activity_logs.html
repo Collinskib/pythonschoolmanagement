@@ -4,9 +4,18 @@
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <div class="mb-6">
-        <h1 class="text-2xl font-black text-slate-900 tracking-tight">Activity Logs</h1>
-        <p class="text-sm text-slate-500 font-semibold mt-1">Every change made by members of your school — who did it, what, and when.</p>
+    <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Activity Logs</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Every change made by members of your school — who did it, what, and when.</p>
+        </div>
+        <form method="post" onsubmit="return confirm('Delete all activity logs older than 7 days? This cannot be undone.');">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="purge_old">
+            <button type="submit" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl text-xs font-black uppercase tracking-widest transition-all">
+                Clear logs &gt; 7 days
+            </button>
+        </form>
     </div>
 
     <!-- Filters -->

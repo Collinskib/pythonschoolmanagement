@@ -24,7 +24,9 @@ from .models import (
     Pathway, Track, SchoolEnabledPathway,
     Room, Period, TimetableBatch, TimetableEntry, TeacherAvailability,
     TimetableWeights, ElectiveGroup, ElectiveGroupSubject,
-    ParentAccessCode, ParentStudentLink, Referral, ActivityLog
+    ParentAccessCode, ParentStudentLink, Referral, ActivityLog, SchoolEvent,
+    Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
+    Notification,
 )
 
 @admin.register(ActivityLog)
@@ -46,6 +48,13 @@ class ActivityLogAdmin(admin.ModelAdmin):
 class AcademicTermAdmin(admin.ModelAdmin):
     list_display = ('name', 'year', 'is_active', 'school')
     list_filter = ('school', 'year', 'is_active')
+
+
+@admin.register(SchoolEvent)
+class SchoolEventAdmin(admin.ModelAdmin):
+    list_display = ('title', 'event_type', 'start_date', 'end_date', 'school')
+    list_filter = ('school', 'event_type', 'start_date')
+    search_fields = ('title',)
 
 @admin.register(UpgradeRequest)
 class UpgradeRequestAdmin(admin.ModelAdmin):
@@ -705,3 +714,83 @@ class ElectiveGroupSubjectAdmin(admin.ModelAdmin):
             if db_field.name in ('group', 'subject', 'teacher', 'room', 'double_room'):
                 kwargs['queryset'] = db_field.remote_field.model.objects.filter(school=request.user.school)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+# ----------------------------------------------------------------------
+# Student Clearance Workflow
+# ----------------------------------------------------------------------
+@admin.register(Department)
+class DepartmentAdmin(admin.ModelAdmin):
+    list_display = ('name', 'code', 'dept_type', 'is_active', 'head_of_department', 'school')
+    list_filter = ('school', 'dept_type', 'is_active')
+    search_fields = ('name', 'code')
+    filter_horizontal = ('subjects',)
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if not request.user.is_superuser and request.user.school:
+            return qs.filter(school=request.user.school)
+        return qs
+
+
+class DepartmentalClearanceInline(admin.TabularInline):
+    model = DepartmentalClearance
+    extra = 0
+    readonly_fields = ('updated_at', 'cleared_at')
+
+
+class RoleClearanceInline(admin.TabularInline):
+    model = RoleClearance
+    extra = 0
+    readonly_fields = ('updated_at', 'cleared_at')
+
+
+@admin.register(ClearanceSession)
+class ClearanceSessionAdmin(admin.ModelAdmin):
+    list_display = ('student', 'school', 'academic_year', 'term', 'reason', 'status', 'initiated_by', 'initiated_at', 'completed_at', 'is_deleted')
+    list_filter = ('school', 'status', 'reason', 'academic_year')
+    search_fields = ('student__first_name', 'student__last_name', 'student__admission_number')
+    inlines = [DepartmentalClearanceInline, RoleClearanceInline]
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        if not request.user.is_superuser and request.user.school:
+            return qs.filter(school=request.user.school)
+        return qs
+
+
+@admin.register(DepartmentalClearance)
+class DepartmentalClearanceAdmin(admin.ModelAdmin):
+    list_display = ('session', 'department', 'status', 'cleared_by', 'updated_at')
+    list_filter = ('school', 'status', 'department')
+
+
+@admin.register(RoleClearance)
+class RoleClearanceAdmin(admin.ModelAdmin):
+    list_display = ('session', 'role', 'status', 'cleared_by', 'updated_at')
+    list_filter = ('school', 'status', 'role')
+
+
+@admin.register(ClearanceAuditLog)
+class ClearanceAuditLogAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'session', 'item_label', 'actor_name', 'action', 'ip_address')
+    list_filter = ('school', 'action', 'created_at')
+    readonly_fields = ('school', 'session', 'item_label', 'user', 'actor_name', 'action', 'remarks', 'ip_address', 'created_at')
+    ordering = ('-created_at',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'recipient', 'kind', 'title', 'is_read')
+    list_filter = ('school', 'kind', 'is_read', 'created_at')
+    readonly_fields = ('school', 'recipient', 'actor', 'kind', 'title', 'body',
+                       'link', 'dedupe_key', 'is_read', 'created_at')
+    ordering = ('-created_at',)
+
+    def has_add_permission(self, request):
+        return False

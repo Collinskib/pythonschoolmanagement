@@ -5,7 +5,7 @@ from django.db import models
 from django.utils import timezone
 
 from portal.models import (
-    School, Student, AcademicTerm, GradeDefinition, StreamDefinition,
+    School, Student, AcademicTerm, GradeDefinition, StreamDefinition, TeacherProfile,
 )
 
 
@@ -37,6 +37,11 @@ class Election(ElectionSchoolModel):
 
     title = models.CharField(max_length=150)
     academic_term = models.ForeignKey(AcademicTerm, on_delete=models.SET_NULL, null=True, blank=True)
+    returning_officer = models.ForeignKey(
+        TeacherProfile, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='elections_presided',
+        help_text="Teacher appointed by the admin to preside over this election and sign off results.",
+    )
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
     voting_opens = models.DateTimeField(null=True, blank=True)
     voting_closes = models.DateTimeField(null=True, blank=True)
@@ -100,6 +105,10 @@ class ElectionCandidate(ElectionSchoolModel):
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='candidacies')
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.APPLIED)
     vetting_at = models.DateTimeField(null=True, blank=True)
+    declared_unopposed = models.BooleanField(
+        default=False,
+        help_text="Declared winner without a vote because no other candidate applied.",
+    )
     manifesto = models.TextField(blank=True)
     campaign_message = models.TextField(blank=True)
     poster = models.ImageField(upload_to='election_posters/', null=True, blank=True)

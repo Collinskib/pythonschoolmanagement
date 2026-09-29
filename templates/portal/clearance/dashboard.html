@@ -1,0 +1,164 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Clearance Dashboard | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .cl-page { padding:2rem 2.5rem; max-width:1400px; margin:0 auto; }
+    .cl-head { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:24px; }
+    .cl-title { font-size:1.8rem; font-weight:900; color:#0f172a; letter-spacing:-.02em; }
+    .cl-sub { color:#64748b; font-size:14px; margin-top:4px; }
+    .cl-btn { display:inline-flex; align-items:center; gap:.45rem; padding:.6rem 1.1rem; font-size:.875rem; font-weight:700; border-radius:.6rem; border:1px solid #e2e8f0; background:#fff; color:#334155; cursor:pointer; text-decoration:none; transition:all .15s; }
+    .cl-btn:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .cl-btn-primary { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+    .cl-btn-primary:hover { background:#4338ca; border-color:#4338ca; }
+
+    .cl-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px; margin-bottom:24px; }
+    .cl-stat { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:18px 20px; }
+    .cl-stat .lbl { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; color:#94a3b8; }
+    .cl-stat .val { font-size:1.7rem; font-weight:900; color:#0f172a; margin-top:6px; }
+
+    .cl-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; }
+    .cl-filters { display:flex; flex-wrap:wrap; gap:10px; padding:14px 18px; border-bottom:1px solid #f1f5f9; align-items:center; }
+    .cl-select { padding:.5rem 2rem .5rem .8rem; border:1px solid #e2e8f0; border-radius:.55rem; background:#fff; font-size:13px; font-weight:600; color:#334155; }
+
+    .cl-table { width:100%; border-collapse:collapse; font-size:13.5px; }
+    .cl-table th { text-align:left; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:#94a3b8; padding:12px 16px; border-bottom:1px solid #f1f5f9; background:#fafbfc; }
+    .cl-table td { padding:12px 16px; border-bottom:1px solid #f8fafc; vertical-align:middle; }
+    .cl-table tbody tr:hover { background:#f8fafc; }
+
+    .cl-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:800; letter-spacing:.03em; }
+    .chip-green { background:#d1fae5; color:#047857; }
+    .chip-amber { background:#fef3c7; color:#b45309; }
+    .chip-red { background:#fee2e2; color:#b91c1c; }
+    .chip-slate { background:#f1f5f9; color:#475569; }
+    .chip-blue { background:#dbeafe; color:#1d4ed8; }
+
+    .cl-progress { height:7px; border-radius:99px; background:#f1f5f9; overflow:hidden; min-width:110px; }
+    .cl-progress > div { height:100%; border-radius:99px; background:linear-gradient(90deg,#4f46e5,#7c3aed); }
+    .cl-progress.full > div { background:linear-gradient(90deg,#10b981,#059669); }
+
+    .cl-flag { display:inline-block; font-size:11px; font-weight:600; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:2px 8px; margin:1px 2px 1px 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cl-page">
+
+    <div class="cl-head">
+        <div>
+            <h1 class="cl-title">Student Clearance</h1>
+            <p class="cl-sub">Initiate and track departmental sign-offs for leaving students.</p>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+            <a href="{% url 'portal:clearance_departments' %}" class="cl-btn">Departments</a>
+            <a href="{% url 'portal:clearance_worklist' %}" class="cl-btn">My Worklist</a>
+            <a href="{% url 'portal:clearance_export' %}" class="cl-btn">Export Summary</a>
+            <a href="{% url 'portal:clearance_initiate' %}" class="cl-btn cl-btn-primary">+ Initiate Clearance</a>
+        </div>
+    </div>
+
+    <div class="cl-stats">
+        <div class="cl-stat"><div class="lbl">Total Sessions</div><div class="val">{{ stats.total }}</div></div>
+        <div class="cl-stat"><div class="lbl">In Progress</div><div class="val" style="color:#1d4ed8">{{ stats.in_progress }}</div></div>
+        <div class="cl-stat"><div class="lbl">Pending</div><div class="val" style="color:#b45309">{{ stats.pending }}</div></div>
+        <div class="cl-stat"><div class="lbl">Approved</div><div class="val" style="color:#047857">{{ stats.approved }}</div></div>
+    </div>
+
+    <div class="cl-card">
+        <form method="get" class="cl-filters">
+            <select name="grade" class="cl-select">
+                <option value="">All Grades</option>
+                {% for g in grades %}
+                <option value="{{ g.id }}" {% if selected_grade == g.id|stringformat:'s' %}selected{% endif %}>{{ g.name }}</option>
+                {% endfor %}
+            </select>
+            <select name="status" class="cl-select">
+                <option value="">All Statuses</option>
+                <option value="NOT_CLEARED" {% if selected_status == 'NOT_CLEARED' %}selected{% endif %}>Not Cleared</option>
+                {% for val, label in statuses %}
+                <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <select name="reason" class="cl-select">
+                <option value="">All Reasons</option>
+                {% for val, label in reasons %}
+                <option value="{{ val }}" {% if selected_reason == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="cl-btn">Filter</button>
+            <button type="submit" formaction="{% url 'portal:clearance_print_list' %}" formtarget="_blank" class="cl-btn">Print List</button>
+            <button type="submit" formaction="{% url 'portal:clearance_pdf' %}" class="cl-btn">Download PDF</button>
+            {% if selected_grade or selected_status or selected_reason %}
+            <a href="{% url 'portal:clearance_dashboard' %}" class="cl-btn">Reset</a>
+            {% endif %}
+        </form>
+
+        <div class="overflow-x-auto">
+            <table class="cl-table">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Grade</th>
+                        <th>Reason</th>
+                        <th>Progress</th>
+                        <th>Status</th>
+                        <th>Flags</th>
+                        <th>Initiated</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <td>
+                            <div class="font-bold text-slate-900">{{ row.session.student.first_name }} {{ row.session.student.last_name }}</div>
+                            <div class="text-xs text-slate-400">{{ row.session.student.admission_number }}</div>
+                        </td>
+                        <td>{{ row.session.student.grade.name|default:'—' }}{% if row.session.student.stream %} · {{ row.session.student.stream.name }}{% endif %}</td>
+                        <td class="text-slate-600">{{ row.session.get_reason_display }}<div class="text-xs text-slate-400">{{ row.session.academic_year }}{% if row.session.term %} · {{ row.session.term }}{% endif %}</div></td>
+                        <td>
+                            <div class="flex items-center gap-2">
+                                <div class="cl-progress {% if row.pct == 100 %}full{% endif %}"><div style="width:{{ row.pct }}%"></div></div>
+                                <span class="text-xs font-bold text-slate-500 whitespace-nowrap">{{ row.cleared }}/{{ row.total }}</span>
+                            </div>
+                        </td>
+                        <td>
+                            {% if row.session.status == 'APPROVED' %}<span class="cl-chip chip-green">Approved</span>
+                            {% elif row.session.status == 'IN_PROGRESS' %}<span class="cl-chip chip-blue">In Progress</span>
+                            {% elif row.session.status == 'REJECTED' %}<span class="cl-chip chip-red">Rejected</span>
+                            {% else %}<span class="cl-chip chip-amber">Pending</span>{% endif %}
+                        </td>
+                        <td>
+                            {% for label in row.flagged_labels %}<span class="cl-flag">{{ label }}</span>{% endfor %}
+                            {% if not row.flagged_labels %}<span class="text-xs text-slate-300">—</span>{% endif %}
+                        </td>
+                        <td class="text-xs text-slate-500">
+                            {{ row.session.initiated_at|date:'d M Y' }}
+                            <div>{{ row.session.initiated_by.get_full_name|default:row.session.initiated_by.username|default:'—' }}</div>
+                        </td>
+                        <td class="whitespace-nowrap text-right">
+                            <a href="{% url 'portal:clearance_session_detail' row.session.pk %}" class="cl-btn" style="padding:.4rem .8rem;font-size:12px">View</a>
+                            <a href="{% url 'portal:clearance_print' row.session.pk %}" target="_blank" class="cl-btn" style="padding:.4rem .8rem;font-size:12px">Print</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center py-12 text-slate-400">
+                            <div class="text-4xl mb-3">🧾</div>
+                            <p class="font-bold text-slate-500">No clearance sessions yet</p>
+                            <p class="text-sm mt-1">Initiate clearance for graduating or transferring students.</p>
+                            <a href="{% url 'portal:clearance_initiate' %}" class="cl-btn cl-btn-primary mt-4">Initiate Clearance</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

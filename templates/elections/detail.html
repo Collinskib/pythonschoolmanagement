@@ -16,6 +16,11 @@
                     <p class="text-sm text-slate-500 font-semibold mt-1">
                         {% if election.academic_term %}{{ election.academic_term.name }} {{ election.academic_term.year }} · {% endif %}
                         Created {{ election.created_at|date:"d M Y" }}
+                        {% if election.returning_officer %}
+                        · Returning Officer: <span class="text-slate-700">{{ election.returning_officer.first_name }} {{ election.returning_officer.last_name }}</span>
+                        {% else %}
+                        · <span class="text-amber-600">No returning officer assigned</span>
+                        {% endif %}
                     </p>
                 </div>
                 <div class="flex items-center gap-3">
@@ -194,9 +199,13 @@
                                 {% if cand.student.stream %}{{ cand.student.stream.grade.name }} {{ cand.student.stream.name }}{% else %}{{ cand.student.grade.name }}{% endif %}
                             </td>
                             <td class="el-td">
+                                {% if cand.declared_unopposed %}
+                                <span class="badge badge-emerald" title="Declared winner — no other candidates">★ Winner · Unopposed</span>
+                                {% else %}
                                 <span class="badge {% if cand.status == 'SHORTLISTED' %}badge-emerald{% elif cand.status == 'VETTED' %}badge-amber{% elif cand.status == 'CLEARED' %}badge-sky{% elif cand.status == 'REJECTED' %}badge-rose{% else %}badge-slate{% endif %}">
                                     {{ cand.get_status_display }}
                                 </span>
+                                {% endif %}
                             </td>
                             <td class="el-td text-xs text-slate-500">{{ cand.vetting_at|date:"d M Y H:i"|default:"—" }}</td>
                             <td class="el-td text-right">
@@ -216,6 +225,19 @@
                                     <form method="POST" action="{% url 'elections:candidate_status' election.pk cand.pk %}" class="inline">
                                         {% csrf_token %}
                                         <button name="action" value="reset" class="btn-mini btn-mini-slate">↩ Re-apply</button>
+                                    </form>
+                                    {% endif %}
+                                    {% if cand.declared_unopposed %}
+                                    <form method="POST" action="{% url 'elections:candidate_status' election.pk cand.pk %}" class="inline"
+                                          onsubmit="return confirm('Revoke the unopposed declaration for {{ cand.student.first_name|escapejs }}?')">
+                                        {% csrf_token %}
+                                        <button name="action" value="revoke_unopposed" class="btn-mini btn-mini-rose" title="Revoke unopposed win">↩ Unopposed</button>
+                                    </form>
+                                    {% elif position.unopposed_candidate and position.unopposed_candidate.pk == cand.pk %}
+                                    <form method="POST" action="{% url 'elections:candidate_status' election.pk cand.pk %}" class="inline"
+                                          onsubmit="return confirm('Declare {{ cand.student.first_name|escapejs }} winner of {{ position.name|escapejs }} unopposed? No vote will be needed.')">
+                                        {% csrf_token %}
+                                        <button name="action" value="declare_unopposed" class="btn-mini btn-mini-emerald" title="Declare winner — no other candidates applied">★ Unopposed</button>
                                     </form>
                                     {% endif %}
                                     <button type="button" class="btn-mini btn-mini-indigo"
@@ -345,6 +367,16 @@
                         <option value="{{ term.id }}" {% if election.academic_term_id == term.id %}selected{% endif %}>{{ term.name }} {{ term.year }}</option>
                         {% endfor %}
                     </select>
+                </div>
+                <div>
+                    <label class="el-label">Returning Officer</label>
+                    <select name="returning_officer" class="el-input">
+                        <option value="">— Not assigned —</option>
+                        {% for teacher in teachers %}
+                        <option value="{{ teacher.id }}" {% if election.returning_officer_id == teacher.id %}selected{% endif %}>{{ teacher.first_name }} {{ teacher.last_name }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="text-[10px] text-slate-400 font-semibold mt-1">The teacher who presides over the election and signs off results &amp; certificates.</p>
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>

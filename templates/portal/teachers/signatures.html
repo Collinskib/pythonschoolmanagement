@@ -1,0 +1,188 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Teacher Signatures | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .sig-page { padding:2rem 2.5rem; max-width:1100px; margin:0 auto; }
+    .sig-title { font-size:1.8rem; font-weight:900; color:#0f172a; letter-spacing:-.02em; }
+    .sig-sub { color:#64748b; font-size:14px; margin-top:4px; }
+
+    .sig-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; margin-top:24px; }
+    .sig-table { width:100%; border-collapse:collapse; font-size:13.5px; }
+    .sig-table th { text-align:left; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:#94a3b8; padding:12px 16px; border-bottom:1px solid #f1f5f9; background:#fafbfc; }
+    .sig-table td { padding:12px 16px; border-bottom:1px solid #f8fafc; vertical-align:middle; }
+    .sig-table tbody tr:hover { background:#f8fafc; }
+
+    .sig-preview { height:44px; min-width:110px; display:inline-flex; align-items:center; justify-content:center; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:4px 10px; }
+    .sig-preview img { max-height:38px; max-width:140px; object-fit:contain; }
+    .sig-none { font-size:11px; color:#94a3b8; font-weight:700; text-transform:uppercase; letter-spacing:.06em; }
+
+    .sig-btn { display:inline-flex; align-items:center; gap:.4rem; padding:.45rem .9rem; font-size:12px; font-weight:700; border-radius:.55rem; border:1px solid #e2e8f0; background:#fff; color:#334155; cursor:pointer; transition:all .15s; }
+    .sig-btn:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .sig-btn-primary { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+    .sig-btn-primary:hover { background:#4338ca; border-color:#4338ca; }
+    .sig-btn-danger { color:#b91c1c; }
+    .sig-btn-danger:hover { background:#fef2f2; border-color:#fecaca; }
+
+    .ct-badge { display:inline-block; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; background:#dbeafe; color:#1d4ed8; border-radius:99px; padding:2px 9px; margin-left:8px; }
+
+    .pad-overlay { position:fixed; inset:0; z-index:100; display:none; align-items:center; justify-content:center; background:rgba(15,23,42,.6); backdrop-filter:blur(4px); padding:16px; }
+    .pad-overlay.open { display:flex; }
+    .pad-box { background:#fff; border-radius:20px; width:100%; max-width:520px; overflow:hidden; box-shadow:0 24px 60px rgba(2,6,23,.3); }
+    .pad-head { display:flex; justify-content:space-between; align-items:center; padding:20px 24px; border-bottom:1px solid #f1f5f9; }
+    .pad-head h3 { font-size:17px; font-weight:900; color:#0f172a; margin:0; }
+    .pad-head p { font-size:11px; color:#94a3b8; margin-top:2px; }
+    .pad-close { width:34px; height:34px; border-radius:99px; border:1px solid #e2e8f0; background:#fff; color:#94a3b8; cursor:pointer; font-size:14px; }
+    .pad-close:hover { color:#e11d48; }
+    .pad-body { padding:20px 24px; }
+    .pad-canvas-wrap { background:#f8fafc; border:2px solid #e2e8f0; border-radius:14px; overflow:hidden; margin-bottom:16px; }
+    #signature-pad { width:100%; height:220px; cursor:crosshair; display:block; }
+    .pad-actions { display:flex; gap:10px; }
+    .pad-actions .pad-clear { flex:1; padding:12px; border-radius:10px; border:none; background:#f1f5f9; color:#475569; font-weight:800; font-size:11px; text-transform:uppercase; letter-spacing:.08em; cursor:pointer; }
+    .pad-actions .pad-clear:hover { background:#e2e8f0; }
+    .pad-actions .pad-save { flex:2; padding:12px; border-radius:10px; border:none; background:#4f46e5; color:#fff; font-weight:800; font-size:11px; text-transform:uppercase; letter-spacing:.08em; cursor:pointer; }
+    .pad-actions .pad-save:hover { background:#4338ca; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sig-page">
+    <h1 class="sig-title">Teacher Signatures</h1>
+    <p class="sig-sub">Draw official signatures — used to auto-sign clearance certificates, library letters, timetables and other printed documents. Signatures drawn here are the same ones shown on the Class Teachers setup page.</p>
+
+    <div class="sig-card">
+        <table class="sig-table">
+            <thead>
+                <tr>
+                    <th>Teacher</th>
+                    <th>Signature</th>
+                    <th style="width:160px"></th>
+                    <th style="width:110px"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in teachers %}
+                <tr>
+                    <td>
+                        <div class="font-bold text-slate-900">{{ t.first_name }} {{ t.last_name }}</div>
+                        <div class="text-xs text-slate-400">{{ t.user.username }}</div>
+                        {% if t.is_class_teacher %}<span class="ct-badge">Class Teacher</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if t.signature %}
+                        <span class="sig-preview"><img src="{{ t.signature.url }}" alt="Signature"></span>
+                        {% else %}
+                        <span class="sig-none">Not set</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button type="button" class="sig-btn sig-btn-primary" onclick="openSignatureModal({{ t.id }}, '{{ t.first_name|escapejs }} {{ t.last_name|escapejs }}')">
+                            {% if t.signature %}Redraw{% else %}Draw Signature{% endif %}
+                        </button>
+                    </td>
+                    <td class="text-right">
+                        {% if t.signature %}
+                        <form method="post" onsubmit="return confirm('Remove this signature?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="teacher_id" value="{{ t.id }}">
+                            <input type="hidden" name="action" value="remove">
+                            <button type="submit" class="sig-btn sig-btn-danger">Remove</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="text-center py-12 text-slate-400">
+                        <p class="font-bold text-slate-500">No teachers yet</p>
+                        <p class="text-sm mt-1">Add teachers first, then draw their signatures here.</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Draw-signature modal -->
+<div id="pad-overlay" class="pad-overlay" onclick="if(event.target===this)closeSignatureModal()">
+    <div class="pad-box">
+        <div class="pad-head">
+            <div>
+                <h3>Draw Signature</h3>
+                <p id="pad-teacher-name">Sign on the canvas below</p>
+            </div>
+            <button type="button" class="pad-close" onclick="closeSignatureModal()">✕</button>
+        </div>
+        <div class="pad-body">
+            <div class="pad-canvas-wrap">
+                <canvas id="signature-pad"></canvas>
+            </div>
+            <div class="pad-actions">
+                <button type="button" class="pad-clear" onclick="signaturePad && signaturePad.clear()">Clear</button>
+                <button type="button" class="pad-save" onclick="saveSignature()">Apply Signature</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden submit form for the drawn signature -->
+<form id="sig-form" method="post" style="display:none">
+    {% csrf_token %}
+    <input type="hidden" name="teacher_id" id="sig-teacher-id">
+    <input type="hidden" name="signature_base64" id="sig-base64">
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
+<script>
+    let signaturePad = null;
+    let activeTeacherId = null;
+
+    function openSignatureModal(teacherId, teacherName) {
+        activeTeacherId = teacherId;
+        document.getElementById('pad-teacher-name').textContent = teacherName;
+        document.getElementById('pad-overlay').classList.add('open');
+
+        const canvas = document.getElementById('signature-pad');
+        if (!signaturePad) {
+            signaturePad = new SignaturePad(canvas, {
+                backgroundColor: 'rgba(255,255,255,0)',
+                penColor: 'rgb(15,23,42)'
+            });
+        }
+        resizePad();
+    }
+
+    function resizePad() {
+        const canvas = document.getElementById('signature-pad');
+        const ratio = Math.max(window.devicePixelRatio || 1, 1);
+        canvas.width = canvas.offsetWidth * ratio;
+        canvas.height = canvas.offsetHeight * ratio;
+        canvas.getContext('2d').scale(ratio, ratio);
+        if (signaturePad) signaturePad.clear();
+    }
+    window.addEventListener('resize', () => {
+        if (document.getElementById('pad-overlay').classList.contains('open')) resizePad();
+    });
+
+    function closeSignatureModal() {
+        document.getElementById('pad-overlay').classList.remove('open');
+    }
+
+    function saveSignature() {
+        if (!signaturePad || signaturePad.isEmpty()) {
+            alert('Please draw the signature first.');
+            return;
+        }
+        document.getElementById('sig-teacher-id').value = activeTeacherId;
+        document.getElementById('sig-base64').value = signaturePad.toDataURL('image/png');
+        document.getElementById('sig-form').submit();
+    }
+</script>
+{% endblock %}

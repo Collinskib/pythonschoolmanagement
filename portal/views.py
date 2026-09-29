@@ -15,7 +15,7 @@ from collections import Counter, defaultdict
 from difflib import get_close_matches
 from io import BytesIO
 from decimal import Decimal
-from datetime import timedelta, datetime
+from datetime import timedelta, datetime, date
 from PIL import Image, ImageDraw, ImageFont
 try:
     from pillow_heif import register_heif_opener
@@ -28,10 +28,11 @@ from types import SimpleNamespace
 
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
 from django.db import IntegrityError, models, transaction
-from django.db.models import Q, Avg, Sum, Count
+from django.db.models import Q, Avg, Sum, Count, F
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib import messages
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 # Senior optional-compulsory subjects that should not appear on report cards.
 REPORT_EXCLUDED_SUBJECTS = {'ICT Skills', 'Physical Education', 'Pastoral Studies'}
@@ -66,7 +67,7 @@ def _subject_name_groups(school):
 
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.auth.decorators import login_required
-from .middleware import log_activity
+from .middleware import log_activity, _client_ip
 from django.views.decorators.http import require_POST, require_http_methods
 from functools import wraps, partial
 from django.urls import reverse_lazy, reverse
@@ -360,15 +361,21 @@ from .models import (
     School, GradeDefinition, StreamDefinition, Student,
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
     SubjectAssignment, GradeCategory, Pathway, Book, BookCategory, Borrowing,
-    FeeCategory, FeeStructure, StudentFee, Transaction,
+    FeeCategory, FeeStructure, StudentFee, Transaction, FeeReminder,
     BlogCategory, BlogPost, Newsletter, UpgradeRequest, AcademicTerm, GradeScale, Track,
     SchoolEnabledPathway, AssessmentSubjectMaxScore, SupportStaffProfile, Announcement, StaffMessage,
     ParentAccessCode, ParentStudentLink, Room, Period,
     TimetableBatch, TimetableEntry, Day, LearningStage,
     DoubleLessonRoom, TeacherAvailability, SubjectConstraint, Referral,
-    ElectiveGroup, ElectiveGroupSubject, ActivityLog
+    ElectiveGroup, ElectiveGroupSubject, ActivityLog, SchoolEvent, PasswordResetRequest,
+    Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
+    Notification,
 )
 from .forms import PasswordResetRequestForm
+from .notifications import (
+    notify as notify_users, notify_assessment_event, notify_timetable_published,
+    purge_old_notifications,
+)
 
 
 from reportlab.lib.pagesizes import letter, A4, landscape
@@ -795,8 +802,81 @@ def return_book(request, pk):
         book.save()
         
         messages.success(request, f"Book '{book.title}' returned successfully.")
-        
+
     return redirect('portal:borrowing_list')
+
+@login_required
+def borrowing_letter(request, pk):
+    """Printable overdue-book letter with school branding, for one borrowing."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can access the library.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    borrowing = get_object_or_404(
+        Borrowing.objects.select_related(
+            'book', 'student__grade', 'student__stream', 'teacher__user'
+        ),
+        pk=pk, school=school,
+    )
+
+    today = timezone.now().date()
+    days_overdue = max((today - borrowing.due_date).days, 0) if borrowing.due_date else 0
+
+    if borrowing.student:
+        st = borrowing.student
+        borrower_name = f"{st.first_name} {st.last_name}"
+        klass = f"{st.grade.name} {st.stream.name}" if st.stream else (st.grade.name if st.grade else '')
+        borrower_detail = f"Student — Adm No: {st.admission_number}" + (f" · {klass}" if klass else '')
+    else:
+        t = borrowing.teacher
+        borrower_name = f"{t.first_name} {t.last_name}"
+        borrower_detail = "Teaching Staff"
+
+    branding = SchoolBranding.objects.filter(school=school).first()
+
+    # Option: include every outstanding book owed by this borrower.
+    include_all = request.GET.get('all') == '1'
+    outstanding = []
+    if include_all:
+        Borrowing.objects.filter(
+            school=school, status=Borrowing.Status.ISSUED, due_date__lt=today,
+        ).update(status=Borrowing.Status.OVERDUE)
+        qs = (
+            Borrowing.objects
+            .filter(school=school, status__in=[Borrowing.Status.ISSUED, Borrowing.Status.OVERDUE])
+            .select_related('book')
+            .order_by('due_date')
+        )
+        if borrowing.student:
+            qs = qs.filter(student=borrowing.student)
+        elif borrowing.teacher:
+            qs = qs.filter(teacher=borrowing.teacher)
+        else:
+            qs = qs.filter(pk=borrowing.pk)
+        outstanding = list(qs)
+        for b in outstanding:
+            b.letter_days_overdue = max((today - b.due_date).days, 0) if b.due_date else 0
+
+    return render(request, 'portal/library/borrowing_letter.html', {
+        'borrowing': borrowing,
+        'borrower_name': borrower_name,
+        'borrower_detail': borrower_detail,
+        'days_overdue': days_overdue,
+        'include_all': include_all,
+        'outstanding': outstanding,
+        'today': today,
+        'school': school,
+        'branding': branding,
+        'head_title': branding.get_head_designation_display() if branding else "Head of Institution",
+        'librarian_name': request.user.get_full_name() or request.user.username,
+        'librarian_signature': (
+            request.user.teacher_profile.signature
+            if getattr(request.user, 'teacher_profile', None)
+            and request.user.teacher_profile.signature
+            else None
+        ),
+    })
 
 # ----------------------------------------------------------------------
 # 12. Financial Management Views
@@ -824,31 +904,326 @@ def finance_dashboard(request):
     
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if teacher and teacher.is_class_teacher and teacher.assigned_stream:
+        if teacher and teacher.is_class_teacher:
             # If they are a class teacher, send them to their specific class view
-            messages.info(request, f"Redirected to Finance for your class: {teacher.assigned_stream}")
-            return redirect(f"{reverse('portal:stream_finance_view')}?stream={teacher.assigned_stream.id}")
+            if teacher.assigned_stream_id:
+                messages.info(request, f"Redirected to Finance for your class: {teacher.assigned_stream}")
+                return redirect(f"{reverse('portal:stream_finance_view')}?stream={teacher.assigned_stream_id}")
+            elif teacher.assigned_grade_id:
+                # Grade-level class teacher (their grade has no streams)
+                messages.info(request, f"Redirected to Finance for your class: {teacher.assigned_grade}")
+                return redirect(f"{reverse('portal:stream_finance_view')}?grade={teacher.assigned_grade_id}")
         
         # Otherwise, they have no business here
         messages.error(request, "Access Denied: Only administrators or class teachers can access finance.")
         return redirect('portal:dashboard')
         
     school = request.user.school
-    total_expected = StudentFee.objects.filter(school=school).aggregate(Sum('amount_due'))['amount_due__sum'] or 0
-    total_collected = Transaction.objects.filter(school=school).aggregate(Sum('amount'))['amount__sum'] or 0
-    total_pending = total_expected - total_collected
-    
-    recent_transactions = Transaction.objects.filter(school=school).select_related('student_fee__student').order_by('-date')[:10]
-    fee_categories = FeeCategory.objects.filter(school=school)
-    
+    selected_term = request.GET.get('term', '').strip()
+    active_tab = request.GET.get('tab', 'overview')
+    if active_tab not in ('overview', 'analytics', 'insights', 'operations', 'settings'):
+        active_tab = 'overview'
+
+    fees = StudentFee.objects.filter(school=school).select_related(
+        'student', 'student__grade', 'fee_structure__category', 'fee_structure__grade'
+    )
+    txns = Transaction.objects.filter(school=school).select_related(
+        'student_fee__student', 'student_fee__fee_structure__category'
+    )
+    if selected_term:
+        fees = fees.filter(fee_structure__term=selected_term)
+        txns = txns.filter(student_fee__fee_structure__term=selected_term)
+
+    terms = (FeeStructure.objects.filter(school=school)
+             .values_list('term', flat=True).distinct().order_by('term'))
+
+    # ---- headline stats ----
+    total_billed = fees.aggregate(s=Sum('amount_due'))['s'] or 0
+    total_collected = fees.aggregate(s=Sum('amount_paid'))['s'] or 0
+    outstanding = total_billed - total_collected
+    collection_rate = round(total_collected / total_billed * 100, 1) if total_billed else 0
+
+    # ---- invoice status overview ----
+    status_map = {'UNPAID': {'count': 0, 'balance': 0},
+                  'PARTIAL': {'count': 0, 'balance': 0},
+                  'PAID': {'count': 0, 'balance': 0}}
+    for row in fees.values('status').annotate(c=Count('id'), due=Sum('amount_due'), paid=Sum('amount_paid')):
+        key = 'PAID' if row['status'] in ('PAID', 'OVERPAID') else row['status']
+        if key in status_map:
+            status_map[key]['count'] += row['c']
+            status_map[key]['balance'] += (row['due'] - row['paid']) if key != 'PAID' else row['due']
+
+    # ---- monthly collection trend ----
+    # Aggregated in Python rather than TruncMonth, which needs MySQL tz tables.
+    month_buckets = {}
+    for d, amt in txns.values_list('date', 'amount'):
+        key = (d.year, d.month)
+        month_buckets[key] = month_buckets.get(key, 0) + float(amt)
+    trend_labels, trend_values, monthly_totals = [], [], []
+    for key in sorted(month_buckets):
+        trend_labels.append(date(key[0], key[1], 1).strftime('%b %y'))
+        trend_values.append(month_buckets[key])
+        monthly_totals.append(month_buckets[key])
+
+    # ---- fee category breakdown (billed) ----
+    cat_rows = (fees.values('fee_structure__category__name')
+                .annotate(total=Sum('amount_due')).order_by('-total'))
+    cat_labels = [r['fee_structure__category__name'] or 'Other' for r in cat_rows]
+    cat_values = [float(r['total']) for r in cat_rows]
+
+    # ---- collection by payment method ----
+    pm_rows = txns.values('method').annotate(total=Sum('amount'), count=Count('id'))
+    method_meta = {
+        'MPESA': {'label': 'M-PESA', 'color': 'green'},
+        'CASH': {'label': 'CASH', 'color': 'blue'},
+        'BANK': {'label': 'BANK TRANSFER', 'color': 'purple'},
+        'CHEQUE': {'label': 'CHEQUE', 'color': 'amber'},
+    }
+    payment_methods = []
+    for row in pm_rows:
+        meta = method_meta.get(row['method'], {'label': row['method'], 'color': 'slate'})
+        payment_methods.append({'label': meta['label'], 'color': meta['color'],
+                                'total': row['total'], 'count': row['count']})
+    payment_methods.sort(key=lambda x: x['total'], reverse=True)
+
+    # ---- recent payments / top outstanding ----
+    recent_payments = txns.order_by('-date')[:8]
+    top_balances = list(
+        fees.values('student__first_name', 'student__last_name', 'student__admission_number')
+            .annotate(due=Sum('amount_due'), paid=Sum('amount_paid'))
+            .annotate(bal=F('due') - F('paid'))
+            .filter(bal__gt=0).order_by('-bal')[:8]
+    )
+
+    # ======================= ANALYTICS TAB =======================
+    now = timezone.now()
+    aging = [
+        {'label': 'Current (0–30 days)', 'count': 0, 'amount': 0},
+        {'label': '31–60 days', 'count': 0, 'amount': 0},
+        {'label': '61–90 days', 'count': 0, 'amount': 0},
+        {'label': '90+ days (Critical)', 'count': 0, 'amount': 0},
+    ]
+    open_invoices = 0
+    for f in fees.filter(status__in=('UNPAID', 'PARTIAL')).values('created_at', 'amount_due', 'amount_paid'):
+        bal = float(f['amount_due'] - f['amount_paid'])
+        if bal <= 0:
+            continue
+        open_invoices += 1
+        age = (now - f['created_at']).days if f['created_at'] else 0
+        idx = 0 if age <= 30 else 1 if age <= 60 else 2 if age <= 90 else 3
+        aging[idx]['count'] += 1
+        aging[idx]['amount'] += bal
+
+    # collection velocity: days from invoice creation to last payment (paid fees)
+    pay_days = []
+    for f in fees.filter(status__in=('PAID', 'OVERPAID')):
+        last_tx = f.transactions.order_by('-date').first()
+        if last_tx and f.created_at:
+            pay_days.append(max((last_tx.date - f.created_at).days, 0))
+    pay_days.sort()
+    vel_avg = round(sum(pay_days) / len(pay_days), 1) if pay_days else 0
+    vel_median = pay_days[len(pay_days) // 2] if pay_days else 0
+    vel_buckets = [
+        {'label': 'Within 7 days', 'count': sum(1 for d in pay_days if d <= 7)},
+        {'label': 'Within 30 days', 'count': sum(1 for d in pay_days if d <= 30)},
+        {'label': 'Within 60 days', 'count': sum(1 for d in pay_days if d <= 60)},
+        {'label': 'Over 60 days', 'count': sum(1 for d in pay_days if d > 60)},
+    ]
+    n_paid = len(pay_days)
+    for b in vel_buckets:
+        b['pct'] = round(b['count'] / n_paid * 100) if n_paid else 0
+
+    # grade-wise comparison
+    grade_rows = list(
+        fees.values('student__grade__name')
+            .annotate(billed=Sum('amount_due'), collected=Sum('amount_paid'))
+            .order_by('student__grade__name')
+    )
+    grade_labels = [r['student__grade__name'] or 'Unassigned' for r in grade_rows]
+    grade_billed = [float(r['billed']) for r in grade_rows]
+    grade_collected = [float(r['collected']) for r in grade_rows]
+
+    # simple linear forecast from monthly totals
+    forecast_next = 0
+    trend_direction = 'Stable'
+    avg_change = 0
+    if len(monthly_totals) >= 2:
+        changes = [b - a for a, b in zip(monthly_totals, monthly_totals[1:])]
+        avg_change = sum(changes) / len(changes)
+        forecast_next = max(monthly_totals[-1] + avg_change, 0)
+        trend_direction = 'Increasing' if avg_change > 0 else 'Decreasing' if avg_change < 0 else 'Stable'
+    elif monthly_totals:
+        forecast_next = monthly_totals[-1]
+    next_month_label = (now.replace(day=1) + timedelta(days=32)).strftime('%b %Y')
+
+    # ======================= INSIGHTS TAB =======================
+    segments = [
+        {'key': 'excellent', 'label': 'Excellent (Always On-Time)', 'count': 0, 'color': '#10b981'},
+        {'key': 'good', 'label': 'Good (Occasional Late)', 'count': 0, 'color': '#3b82f6'},
+        {'key': 'moderate', 'label': 'Moderate (Frequent Late)', 'count': 0, 'color': '#f59e0b'},
+        {'key': 'atrisk', 'label': 'At Risk (Chronic Defaulter)', 'count': 0, 'color': '#ef4444'},
+    ]
+    student_rows = list(
+        fees.values('student_id')
+            .annotate(due=Sum('amount_due'), paid=Sum('amount_paid'))
+    )
+    students_analyzed = len(student_rows)
+    for r in student_rows:
+        due, paid = float(r['due']), float(r['paid'])
+        ratio = paid / due if due else 0
+        if ratio >= 1:
+            segments[0]['count'] += 1
+        elif ratio >= 0.5:
+            segments[1]['count'] += 1
+        elif ratio > 0:
+            segments[2]['count'] += 1
+        else:
+            segments[3]['count'] += 1
+    for s in segments:
+        s['pct'] = round(s['count'] / students_analyzed * 100, 1) if students_analyzed else 0
+
+    # ======================= OPERATIONS TAB =======================
+    reminders_qs = FeeReminder.objects.filter(school=school).select_related('student_fee__student')
+    reminder_stats = {'scheduled': 0, 'sent': 0, 'delivered': 0, 'failed': 0}
+    for row in reminders_qs.values('status').annotate(c=Count('id')):
+        key = row['status'].lower()
+        if key in reminder_stats:
+            reminder_stats[key] = row['c']
+    attempted = reminder_stats['sent'] + reminder_stats['delivered'] + reminder_stats['failed']
+    delivery_rate = round(reminder_stats['delivered'] / attempted * 100) if attempted else 0
+    recent_reminders = reminders_qs.order_by('-created_at')[:8]
+
     context = {
-        'total_expected': total_expected,
+        'active_tab': active_tab,
+        'selected_term': selected_term,
+        'terms': terms,
+        'total_billed': total_billed,
         'total_collected': total_collected,
-        'total_pending': total_pending,
-        'recent_transactions': recent_transactions,
-        'fee_categories': fee_categories,
+        'outstanding': outstanding,
+        'collection_rate': collection_rate,
+        'status_map': status_map,
+        'trend_labels': json.dumps(trend_labels),
+        'trend_values': json.dumps(trend_values),
+        'cat_labels': json.dumps(cat_labels),
+        'cat_values': json.dumps(cat_values),
+        'payment_methods': payment_methods,
+        'recent_payments': recent_payments,
+        'top_balances': top_balances,
+        'aging': aging,
+        'aging_labels': json.dumps([a['label'] for a in aging]),
+        'aging_values': json.dumps([a['amount'] for a in aging]),
+        'open_invoices': open_invoices,
+        'vel_avg': vel_avg,
+        'vel_median': vel_median,
+        'vel_buckets': vel_buckets,
+        'n_paid': n_paid,
+        'grade_labels': json.dumps(grade_labels),
+        'grade_billed': json.dumps(grade_billed),
+        'grade_collected': json.dumps(grade_collected),
+        'forecast_next': forecast_next,
+        'trend_direction': trend_direction,
+        'avg_change': avg_change,
+        'next_month_label': next_month_label,
+        'segments': segments,
+        'seg_labels': json.dumps([s['label'] for s in segments]),
+        'seg_values': json.dumps([s['count'] for s in segments]),
+        'seg_colors': json.dumps([s['color'] for s in segments]),
+        'students_analyzed': students_analyzed,
+        'reminder_stats': reminder_stats,
+        'delivery_rate': delivery_rate,
+        'recent_reminders': recent_reminders,
     }
     return render(request, 'portal/finance/dashboard.html', context)
+
+
+@login_required
+@require_POST
+def finance_send_reminders(request):
+    """Compose fee-balance reminders for every student with an outstanding balance."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can send reminders.")
+        return redirect('portal:finance_dashboard')
+
+    school = request.user.school
+    selected_term = request.POST.get('term', '').strip()
+    fees = StudentFee.objects.filter(school=school, status__in=('UNPAID', 'PARTIAL')) \
+        .select_related('student', 'fee_structure')
+    if selected_term:
+        fees = fees.filter(fee_structure__term=selected_term)
+
+    # one reminder per student using their largest outstanding fee
+    per_student = {}
+    for f in fees:
+        bal = f.amount_due - f.amount_paid
+        if bal > 0 and (f.student_id not in per_student or bal > per_student[f.student_id][1]):
+            per_student[f.student_id] = (f, bal)
+
+    created = 0
+    for f, bal in list(per_student.values())[:100]:
+        term_label = f.fee_structure.term or 'this term'
+        message = (
+            f"Dear Parent/Guardian, {f.student.first_name} {f.student.last_name} has an "
+            f"outstanding fee balance of KES {bal:,.2f} for {term_label}. "
+            f"Please pay to avoid inconvenience. {school.name}."
+        )
+        FeeReminder.objects.create(school=school, student_fee=f, message=message,
+                                   status=FeeReminder.Status.SENT)
+        created += 1
+
+    if created:
+        messages.success(request, f"{created} fee reminder{'s' if created != 1 else ''} generated and queued for delivery.")
+    else:
+        messages.info(request, "No outstanding balances found — nothing to remind.")
+    return redirect(reverse('portal:finance_dashboard') + '?tab=operations')
+
+
+@login_required
+def finance_dashboard_export(request):
+    """Download the fee dashboard as an Excel report."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    selected_term = request.GET.get('term', '').strip()
+    fees = StudentFee.objects.filter(school=school).select_related(
+        'student', 'fee_structure__category')
+    if selected_term:
+        fees = fees.filter(fee_structure__term=selected_term)
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = 'Summary'
+    total_billed = fees.aggregate(s=Sum('amount_due'))['s'] or 0
+    total_collected = fees.aggregate(s=Sum('amount_paid'))['s'] or 0
+    rows = [
+        ['Fee Dashboard Export', f'Term: {selected_term or "All Terms"}'],
+        [],
+        ['Total Billed', float(total_billed)],
+        ['Total Collected', float(total_collected)],
+        ['Outstanding', float(total_billed - total_collected)],
+        ['Collection Rate %', round(total_collected / total_billed * 100, 1) if total_billed else 0],
+        [],
+        ['Status', 'Invoices', 'Balance'],
+    ]
+    for row in fees.values('status').annotate(c=Count('id'), due=Sum('amount_due'), paid=Sum('amount_paid')):
+        rows.append([row['status'], row['c'], float(row['due'] - row['paid'])])
+    for r in rows:
+        ws.append(r)
+
+    ws2 = wb.create_sheet('Outstanding Balances')
+    ws2.append(['Rank', 'Admission No', 'Student', 'Balance'])
+    top = (fees.values('student__first_name', 'student__last_name', 'student__admission_number')
+           .annotate(due=Sum('amount_due'), paid=Sum('amount_paid'))
+           .annotate(bal=F('due') - F('paid')).filter(bal__gt=0).order_by('-bal'))
+    for i, r in enumerate(top, 1):
+        ws2.append([i, r['student__admission_number'],
+                    f"{r['student__first_name']} {r['student__last_name']}", float(r['bal'])])
+
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="fee_dashboard.xlsx"'
+    wb.save(response)
+    return response
 
 @login_required
 def fee_categories(request):
@@ -1013,27 +1388,41 @@ def stream_finance_view(request):
     grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
     
     selected_stream_id = request.GET.get('stream')
+    selected_grade_id = request.GET.get('grade')
     
     # Permission Check
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream):
+        if not (teacher and teacher.is_class_teacher and teacher.assigned_grade_id):
             messages.error(request, "Access Denied: You are not a class teacher.")
             return redirect('portal:dashboard')
         
-        # If they are a class teacher, enforce that they only see THEIR stream
-        if selected_stream_id != str(teacher.assigned_stream.id):
+        # If they are a class teacher, enforce that they only see THEIR class
+        if teacher.assigned_stream_id:
+            if selected_stream_id != str(teacher.assigned_stream_id):
+                messages.warning(request, "Access restricted to your assigned class.")
+                return redirect(f"{reverse('portal:stream_finance_view')}?stream={teacher.assigned_stream_id}")
+        elif selected_grade_id != str(teacher.assigned_grade_id) or selected_stream_id:
+            # Grade-level class teacher (their grade has no streams)
             messages.warning(request, "Access restricted to your assigned class.")
-            return redirect(f"{reverse('portal:stream_finance_view')}?stream={teacher.assigned_stream.id}")
+            return redirect(f"{reverse('portal:stream_finance_view')}?grade={teacher.assigned_grade_id}")
 
     selected_stream = None
+    selected_grade = None
     students_data = []
     
     if selected_stream_id:
         selected_stream = get_object_or_404(StreamDefinition, id=selected_stream_id, school=school)
-        
+        students = Student.objects.filter(school=school, stream=selected_stream)
+    elif selected_grade_id:
+        selected_grade = get_object_or_404(GradeDefinition, id=selected_grade_id, school=school)
+        students = Student.objects.filter(school=school, grade=selected_grade)
+    else:
+        students = Student.objects.none()
+    
+    if selected_stream or selected_grade:
         # Optimized: Use annotate to fetch totals in one query
-        students = Student.objects.filter(school=school, stream=selected_stream).order_by('first_name', 'last_name').annotate(
+        students = students.order_by('first_name', 'last_name').annotate(
             total_due_annotated=Sum('fees__amount_due'),
             total_paid_annotated=Sum('fees__transactions__amount')
         )
@@ -1053,6 +1442,7 @@ def stream_finance_view(request):
     return render(request, 'portal/finance/stream_view.html', {
         'grades': grades,
         'selected_stream': selected_stream,
+        'selected_grade': selected_grade,
         'students_data': students_data,
     })
 
@@ -1118,7 +1508,7 @@ def student_finance_detail(request, student_id):
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
         # Check if teacher is the class teacher for THIS student's stream
-        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id):
+        if not _is_class_teacher_of_student(teacher, student):
             messages.error(request, "Access Denied: You are not the class teacher for this student.")
             return redirect('portal:dashboard')
 
@@ -1135,7 +1525,7 @@ def student_finance_detail(request, student_id):
     can_modify = request.user.role == User.Role.ADMIN
     if not can_modify:
         teacher = getattr(request.user, 'teacher_profile', None)
-        can_modify = teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id
+        can_modify = _is_class_teacher_of_student(teacher, student)
 
     return render(request, 'portal/finance/student_detail.html', {
         'student': student,
@@ -1158,7 +1548,7 @@ def assign_fee_individual(request, student_id):
     # Permission Check
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id):
+        if not _is_class_teacher_of_student(teacher, student):
             messages.error(request, "Access Denied: You cannot assign fees to this student.")
             return redirect('portal:dashboard')
             
@@ -1198,7 +1588,7 @@ def record_payment(request):
         # Permission Check
         if request.user.role != User.Role.ADMIN:
             teacher = getattr(request.user, 'teacher_profile', None)
-            if not (teacher and teacher.is_class_teacher and teacher.assigned_stream == student_fee.student.stream):
+            if not _is_class_teacher_of_student(teacher, student_fee.student):
                 messages.error(request, "Access Denied: You cannot record payments for this student.")
                 return redirect('portal:dashboard')
 
@@ -1506,13 +1896,24 @@ def terms_page(request):
 def privacy_page(request):
     return render(request, 'portal/public/privacy.html')
 
+def _category_or_legacy_subjects(category, subjects):
+    """Category-linked subjects UNION legacy subjects with no category links.
+
+    Schools that joined before the grade_categories M2M existed have subjects
+    linked to no category at all — they applied everywhere, so keep them in.
+    """
+    return subjects.filter(
+        Q(grade_categories=category) | Q(grade_categories__isnull=True)
+    )
+
+
 def _get_grade_valid_subject_ids(grade):
     """Return the IDs of subjects that are valid for this grade/stream page."""
     school = grade.school
-    subjects = Subject.objects.filter(school=school).exclude(name__icontains='test')
+    subjects = Subject.objects.filter(school=school, is_active=True).exclude(name__icontains='test')
 
     if grade.available_subjects.exists():
-        qs = grade.available_subjects.filter(school=school)
+        qs = grade.available_subjects.filter(school=school, is_active=True)
     elif grade.requires_pathway:
         enabled_pathway_ids = SchoolEnabledPathway.objects.filter(
             school=school, enabled=True
@@ -1528,17 +1929,19 @@ def _get_grade_valid_subject_ids(grade):
         if pathway_subject_ids:
             qs = subjects.filter(id__in=pathway_subject_ids)
         elif grade.category:
-            qs = grade.category.subjects.filter(school=school)
+            qs = _category_or_legacy_subjects(grade.category, subjects)
         else:
             qs = subjects.filter(learning_stage=grade.learning_stage)
     elif grade.category:
-        qs = grade.category.subjects.filter(school=school)
+        qs = _category_or_legacy_subjects(grade.category, subjects)
     else:
         qs = subjects.filter(learning_stage=grade.learning_stage)
 
     used_available = grade.available_subjects.exists()
     if not used_available and grade.category:
-        qs = qs.filter(grade_categories=grade.category)
+        # Keep subjects linked to this category plus legacy subjects that have
+        # no grade_categories links at all (schools that joined before the M2M).
+        qs = qs.filter(Q(grade_categories=grade.category) | Q(grade_categories__isnull=True))
 
     if grade.category:
         if grade.category.code == 'SS_CBC':
@@ -1552,7 +1955,13 @@ def _get_grade_valid_subject_ids(grade):
                 grade_categories__code__in=['KINDERGARTEN', 'LOWER_PRIMARY', 'UPPER_PRIMARY']
             )
 
-    return set(qs.distinct().values_list('id', flat=True))
+    ids = set(qs.distinct().values_list('id', flat=True))
+    if not ids:
+        # Legacy schools may have subjects with no usable category/stage metadata.
+        # Falling back to all school subjects is far safer than an empty set —
+        # the cleanup routine below deletes assignments deemed "stale" by this list.
+        ids = set(subjects.values_list('id', flat=True))
+    return ids
 
 
 def _cleanup_stale_subject_assignments(school, dry_run=False):
@@ -1581,7 +1990,7 @@ def subject_teachers_setup(request):
     _cleanup_stale_subject_assignments(school)
 
     teachers = TeacherProfile.objects.filter(school=school).order_by('first_name', 'last_name')
-    subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
+    subjects = Subject.objects.filter(school=school, is_active=True).exclude(name__icontains="test")
     streams = StreamDefinition.objects.filter(school=school).select_related('grade')
     assignments = SubjectAssignment.objects.filter(school=school).select_related('teacher', 'subject', 'grade', 'stream')\
         .exclude(subject__name__icontains="test")
@@ -1598,12 +2007,13 @@ def subject_teachers_setup(request):
         # For JSS, merge the explicit available_subjects (which may carry teacher assignments)
         # with any extra subjects defined in the grade category, showing the full set.
         if grade.category and grade.category.code == 'JSS':
-            available_ids = list(grade.available_subjects.filter(school=school).values_list('id', flat=True))
-            category_ids = list(grade.category.subjects.filter(school=school).exclude(id__in=available_ids).values_list('id', flat=True))
+            available_ids = list(grade.available_subjects.filter(school=school, is_active=True).values_list('id', flat=True))
+            category_ids = list(_category_or_legacy_subjects(grade.category, subjects)
+                                .exclude(id__in=available_ids).values_list('id', flat=True))
             combined_ids = available_ids + category_ids
-            grade_subjects = Subject.objects.filter(id__in=combined_ids)
+            grade_subjects = subjects.filter(id__in=combined_ids)
         elif grade.available_subjects.exists():
-            grade_subjects = grade.available_subjects.filter(school=school)
+            grade_subjects = grade.available_subjects.filter(school=school, is_active=True)
         elif grade.requires_pathway:
             # For senior secondary, restrict to subjects configured in enabled pathways/tracks
             enabled_pathway_ids = SchoolEnabledPathway.objects.filter(
@@ -1622,11 +2032,11 @@ def subject_teachers_setup(request):
             if pathway_subject_ids:
                 grade_subjects = subjects.filter(id__in=pathway_subject_ids)
             elif grade.category:
-                grade_subjects = grade.category.subjects.filter(school=school)
+                grade_subjects = _category_or_legacy_subjects(grade.category, subjects)
             else:
                 grade_subjects = subjects.filter(learning_stage=grade.learning_stage)
         elif grade.category:
-            grade_subjects = grade.category.subjects.filter(school=school)
+            grade_subjects = _category_or_legacy_subjects(grade.category, subjects)
         else:
             # Fallback to subjects matching learning stage
             grade_subjects = subjects.filter(learning_stage=grade.learning_stage)
@@ -1636,7 +2046,11 @@ def subject_teachers_setup(request):
         # Explicit grade.available_subjects are trusted; system-level filtering below still applies.
         used_available_subjects = grade.available_subjects.exists()
         if not used_available_subjects and grade.category:
-            grade_subjects = grade_subjects.filter(grade_categories=grade.category)
+            # Keep subjects linked to this category plus legacy subjects with no
+            # grade_categories links (schools that joined before the M2M existed).
+            grade_subjects = grade_subjects.filter(
+                Q(grade_categories=grade.category) | Q(grade_categories__isnull=True)
+            )
 
         if grade.category:
             if grade.category.code == 'SS_CBC':
@@ -1657,6 +2071,12 @@ def subject_teachers_setup(request):
                     grade_subjects = grade_subjects.filter(system='CBC')
 
         grade_subjects = grade_subjects.distinct()
+
+        if not grade_subjects.exists():
+            # Rescue legacy schools: if nothing matched, their subjects predate
+            # the grade_categories M2M — show the uncategorized ones rather than
+            # an empty grid. (A fully-categorized school keeps the empty state.)
+            grade_subjects = subjects.filter(grade_categories__isnull=True)
 
         # Deduplicate by exact subject name (case-insensitive) within this grade.
         # Subjects like "Geography (Arts)" and "Geography (Social Science)" are kept
@@ -1718,6 +2138,31 @@ def subject_teachers_setup(request):
             assigned_learning_areas += len([aid for aid in stream_data['assignments'] if aid in subject_ids])
     unassigned_learning_areas = total_learning_areas - assigned_learning_areas
 
+    # Impact info for the quick-delete warning: how many teacher assignments
+    # and student marks would be removed along with each subject, plus whether
+    # the subject is a standard curriculum subject (unchecked on delete) or a
+    # school-created custom one (permanently deleted).
+    subjects_by_id = {
+        s.id: s for gd in grouped_data.values() for s in gd['subjects']
+    }
+    all_subject_ids = set(subjects_by_id)
+    assign_counts = dict(
+        SubjectAssignment.objects.filter(subject_id__in=all_subject_ids)
+        .values_list('subject_id').annotate(c=Count('id'))
+    )
+    mark_counts = dict(
+        Mark.objects.filter(subject_id__in=all_subject_ids)
+        .values_list('subject_id').annotate(c=Count('id'))
+    )
+    subject_impact = {
+        sid: {
+            'assignments': assign_counts.get(sid, 0),
+            'marks': mark_counts.get(sid, 0),
+            'standard': subjects_by_id[sid].name.strip().lower() in PREDEFINED_SUBJECT_NAMES,
+        }
+        for sid in all_subject_ids
+    }
+
     if request.method == 'POST':
         teacher_id = request.POST.get('teacher_id')
         subject_id = request.POST.get('subject_id')
@@ -1771,6 +2216,7 @@ def subject_teachers_setup(request):
         'total_learning_areas': total_learning_areas,
         'assigned_learning_areas': assigned_learning_areas,
         'unassigned_learning_areas': unassigned_learning_areas,
+        'subject_impact': json.dumps(subject_impact),
     })
 
 @login_required
@@ -3706,15 +4152,40 @@ def timetable_review(request, batch_id):
 
 
 def _get_class_teacher_name(school, stream):
-    if not stream or getattr(stream, 'is_grade_level', False):
+    if not stream:
         return None
-    teacher = TeacherProfile.objects.filter(
-        school=school, assigned_stream=stream, is_class_teacher=True
-    ).first()
+    if getattr(stream, 'is_grade_level', False):
+        teacher = TeacherProfile.objects.filter(
+            school=school, assigned_grade_id=stream.grade_id,
+            assigned_stream__isnull=True, is_class_teacher=True
+        ).first()
+    else:
+        teacher = TeacherProfile.objects.filter(
+            school=school, assigned_stream=stream, is_class_teacher=True
+        ).first()
     if not teacher:
         return None
     name = f"{teacher.first_name or ''} {teacher.last_name or ''}".strip()
     return name or None
+
+
+def _is_class_teacher_of_student(teacher, student):
+    """True if `teacher` is the class teacher responsible for `student`.
+
+    Handles grades without streams, where the class teacher is assigned at
+    grade level (assigned_grade set, assigned_stream NULL) — a plain
+    `assigned_stream_id == student.stream_id` check would wrongly match
+    every stream-less student in the school (None == None).
+    """
+    if not teacher or not teacher.is_class_teacher:
+        return False
+    if student.stream_id:
+        return teacher.assigned_stream_id == student.stream_id
+    return (
+        teacher.assigned_stream_id is None
+        and teacher.assigned_grade_id is not None
+        and teacher.assigned_grade_id == student.grade_id
+    )
 
 
 @staff_required
@@ -3750,8 +4221,9 @@ def download_timetable_pdf(request, batch_id):
     class_teacher_name = _get_class_teacher_name(school, stream)
     class_teacher_part = f" &#183; Class Teacher: {class_teacher_name}" if class_teacher_name else ""
     subtitle = f"{batch.academic_term.name} {batch.academic_term.year} &#183; {stream_name}{class_teacher_part}"
-    story = _build_timetable_pdf_table(doc, context, title, subtitle, mode=mode)
     branding = SchoolBranding.objects.filter(school=school).first()
+    story = _build_timetable_pdf_table(doc, context, title, subtitle, mode=mode,
+                                       timetabler=request.user, branding=branding)
     doc.build(story, onFirstPage=partial(_draw_timetable_branding_header, school=school, branding=branding),
               onLaterPages=partial(_draw_timetable_branding_header, school=school, branding=branding))
     return response
@@ -3785,6 +4257,7 @@ def download_all_streams_timetable_pdf(request, batch_id):
 
     story = []
     first = True
+    branding = SchoolBranding.objects.filter(school=school).first()
     for s in streams:
         context = _build_timetable_grid_context(school, batch, s.id)
         stream_name = f"{s.grade.name} - {s.name}"
@@ -3795,15 +4268,15 @@ def download_all_streams_timetable_pdf(request, batch_id):
         first = False
         title = "Timetable"
         subtitle = f"{batch.academic_term.name} {batch.academic_term.year} &#183; {stream_name}{class_teacher_part}"
-        story.extend(_build_timetable_pdf_table(doc, context, title, subtitle, mode=mode))
+        story.extend(_build_timetable_pdf_table(doc, context, title, subtitle, mode=mode,
+                                                timetabler=request.user, branding=branding))
 
-    branding = SchoolBranding.objects.filter(school=school).first()
     doc.build(story, onFirstPage=partial(_draw_timetable_branding_header, school=school, branding=branding),
               onLaterPages=partial(_draw_timetable_branding_header, school=school, branding=branding))
     return response
 
 
-def _build_timetable_pdf_table(doc, context, title, subtitle, mode='color'):
+def _build_timetable_pdf_table(doc, context, title, subtitle, mode='color', timetabler=None, branding=None):
     """Build a single timetable table flowable for a PDF."""
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
@@ -3821,6 +4294,8 @@ def _build_timetable_pdf_table(doc, context, title, subtitle, mode='color'):
         'day': ParagraphStyle('day', fontSize=10, leading=12, textColor=colors.HexColor('#0f172a'), alignment=1, fontName='Helvetica-Bold'),
         'cell': ParagraphStyle('cell', fontSize=10, leading=12, textColor=colors.HexColor('#0f172a'), alignment=1),
         'break': ParagraphStyle('break', fontSize=10, leading=12, textColor=colors.HexColor('#94a3b8'), alignment=1, fontName='Helvetica-Bold'),
+        'summary': ParagraphStyle('summary', fontSize=9, leading=13, textColor=colors.HexColor('#334155'), alignment=0),
+        'signature': ParagraphStyle('signature', fontSize=9, leading=14, textColor=colors.HexColor('#334155'), alignment=0),
     }
 
     vertical = lambda t: '<br/>'.join(t)
@@ -3915,6 +4390,74 @@ def _build_timetable_pdf_table(doc, context, title, subtitle, mode='color'):
     table.setStyle(style)
 
     story.append(table)
+
+    def _sig_img(image_field):
+        from reportlab.lib.utils import ImageReader
+        from reportlab.platypus import Image as RLImage
+        try:
+            if image_field and os.path.exists(image_field.path):
+                iw, ih = ImageReader(image_field.path).getSize()
+                scale = min(1.7 * inch / iw, 0.5 * inch / ih)
+                return RLImage(image_field.path, width=iw * scale, height=ih * scale)
+        except Exception:
+            pass
+        return None
+
+    def _sig_cell(img, name, role):
+        parts = []
+        if img:
+            parts.append(img)
+        parts.append(Paragraph("__________________________", styles['signature']))
+        parts.append(Paragraph(
+            f"<b>{name}</b> — {role}" if name else role, styles['signature'],
+        ))
+        return parts
+
+    # Autofill signatures where stored: the user generating the document is
+    # the timetabler; Head of Institution comes from school branding.
+    tt_name, tt_sig = '', None
+    if timetabler:
+        tt_name = timetabler.get_full_name() or timetabler.username
+        tt_profile = getattr(timetabler, 'teacher_profile', None)
+        if tt_profile and tt_profile.signature:
+            tt_sig = _sig_img(tt_profile.signature)
+    head_title = branding.get_head_designation_display() if branding else "Head of Institution"
+    head_name = branding.head_name if branding else ''
+    head_sig = _sig_img(branding.head_signature) if branding else None
+
+    story.append(Spacer(1, 0.45 * inch))
+
+    if view_mode == 'teacher':
+        summary_lines = [
+            f"<b>Workload Summary</b> — {context['total_slots']} lesson(s) per week · "
+            f"{context['total_classes']} class(es) · {context['total_subjects']} subject(s)"
+        ]
+        class_bits = "  ·  ".join(
+            f"{name}: {count}" for name, count in context.get('class_counts', [])
+        )
+        if class_bits:
+            summary_lines.append(class_bits)
+        summary_cell = [
+            Paragraph('<br/>'.join(summary_lines), styles['summary']),
+            Spacer(1, 16),
+            Paragraph("Date: ____________________", styles['signature']),
+        ]
+    else:
+        summary_cell = [
+            Paragraph("Date: ____________________", styles['signature']),
+        ]
+
+    footer = Table(
+        [[summary_cell, _sig_cell(tt_sig, tt_name, "Timetabler"),
+          _sig_cell(head_sig, head_name, head_title)]],
+        colWidths=[doc.width * 0.5, doc.width * 0.25, doc.width * 0.25],
+    )
+    footer.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    story.append(footer)
+
     return story
 
 
@@ -4012,8 +4555,9 @@ def download_teacher_timetable_pdf(request, teacher_id):
 
     title = f"Timetable - {teacher_name}"
     subtitle = f"{batch.academic_term.name} {batch.academic_term.year} &#183; {batch.get_learning_stage_display()}"
-    story = _build_timetable_pdf_table(doc, context, title, subtitle, mode=mode)
     branding = SchoolBranding.objects.filter(school=school).first()
+    story = _build_timetable_pdf_table(doc, context, title, subtitle, mode=mode,
+                                       timetabler=request.user, branding=branding)
     doc.build(story, onFirstPage=partial(_draw_timetable_branding_header, school=school, branding=branding),
               onLaterPages=partial(_draw_timetable_branding_header, school=school, branding=branding))
     return response
@@ -4029,6 +4573,7 @@ def download_all_teachers_timetable_pdf(request):
     batch_id = request.GET.get('batch_id')
     teachers = TeacherProfile.objects.filter(school=school).order_by('last_name', 'first_name')
     mode = request.GET.get('mode', 'color').lower()
+    branding = SchoolBranding.objects.filter(school=school).first()
 
     from reportlab.platypus import SimpleDocTemplate, PageBreak
     response = HttpResponse(content_type='application/pdf')
@@ -4059,12 +4604,12 @@ def download_all_teachers_timetable_pdf(request):
         if not first_page:
             story.append(PageBreak())
         first_page = False
-        story.extend(_build_timetable_pdf_table(doc, context, title, subtitle, mode=mode))
+        story.extend(_build_timetable_pdf_table(doc, context, title, subtitle, mode=mode,
+                                                timetabler=request.user, branding=branding))
 
     if not story:
         return HttpResponse("No timetables available to download.", status=404)
 
-    branding = SchoolBranding.objects.filter(school=school).first()
     doc.build(story, onFirstPage=partial(_draw_timetable_branding_header, school=school, branding=branding),
               onLaterPages=partial(_draw_timetable_branding_header, school=school, branding=branding))
     return response
@@ -4383,7 +4928,11 @@ def publish_timetable(request, batch_id):
     batch.status = TimetableBatch.Status.PUBLISHED
     batch.published_at = timezone.now()
     batch.save()
-    messages.success(request, "Timetable published successfully.")
+    notified = notify_timetable_published(batch, actor=request.user)
+    messages.success(
+        request,
+        f"Timetable published successfully. {notified} teacher{'s' if notified != 1 else ''} notified."
+    )
     return redirect('portal:timetable_review', batch_id=batch.id)
 
 
@@ -4511,6 +5060,29 @@ def delete_timetable_batch(request, batch_id):
 
 
 # --- AUTHENTICATION VIEWS ---
+
+def pwa_manifest(request):
+    """Serve the PWA manifest. Phones get /dashboard/ as the start page (app
+    experience); desktop installs keep the public landing page."""
+    ua = request.META.get('HTTP_USER_AGENT', '')
+    is_mobile = bool(re.search(r'Mobi|Android|iPhone|iPad|iPod', ua, re.I))
+    manifest = {
+        'name': 'Mwalimu Ease',
+        'short_name': 'MwalimuEase',
+        'id': '/',
+        'start_url': '/dashboard/' if is_mobile else '/',
+        'scope': '/',
+        'display': 'standalone',
+        'background_color': '#0f172a',
+        'theme_color': '#0ea5e9',
+        'icons': [
+            {'src': '/static/icons/icon-192.png', 'sizes': '192x192', 'type': 'image/png'},
+            {'src': '/static/icons/icon-512.png', 'sizes': '512x512', 'type': 'image/png'},
+            {'src': '/static/icons/icon-512-maskable.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'},
+        ],
+    }
+    return JsonResponse(manifest, content_type='application/manifest+json')
+
 
 def parent_login_redirect(request):
     """
@@ -4807,7 +5379,26 @@ def parent_dashboard(request):
             school=school
         ).aggregate(Sum('amount'))['amount__sum'] or Decimal('0')
         balance = total_due - total_paid
-        
+
+        # Latest active clearance session (if any) for the progress card
+        clearance_session = (
+            ClearanceSession.objects
+            .filter(school=school, student=student, is_deleted=False)
+            .prefetch_related('departmental_items', 'role_items')
+            .order_by('-initiated_at')
+            .first()
+        )
+        clearance_info = None
+        if clearance_session:
+            c_cleared, c_flagged, c_pending, c_total = clearance_session.progress()
+            clearance_info = {
+                'status': clearance_session.status,
+                'status_display': clearance_session.get_status_display(),
+                'cleared': c_cleared,
+                'total': c_total,
+                'pct': round(c_cleared * 100 / c_total) if c_total else 0,
+            }
+
         children_data.append({
             'student': student,
             'relationship': link.get_relationship_display(),
@@ -4815,7 +5406,8 @@ def parent_dashboard(request):
             'trend_arrow': trend_arrow,
             'trend_class': trend_class,
             'balance': float(balance),
-            'has_balance': balance > 0
+            'has_balance': balance > 0,
+            'clearance': clearance_info,
         })
     
     # If only one child, redirect to their performance view
@@ -5020,7 +5612,16 @@ def password_reset_request(request):
                 
                 if user:
                     school = user.school
-                    
+
+                    # Staff without email (teachers, support staff, parents, students)
+                    # get an admin-approved reset request instead of an email link.
+                    if user.role != User.Role.ADMIN:
+                        if not PasswordResetRequest.objects.filter(
+                            user=user, status=PasswordResetRequest.Status.PENDING
+                        ).exists():
+                            PasswordResetRequest.objects.create(school=school, user=user)
+                        return redirect('portal:password_reset_done')
+
                     # Target email list: prioritize the dedicated school recovery_email
                     recipient_emails = []
                     if school.recovery_email:
@@ -5067,6 +5668,117 @@ def password_reset_request(request):
         form = PasswordResetRequestForm()
     
     return render(request, "portal/public/password_reset.html", {"form": form})
+
+
+@login_required
+def password_reset_requests(request):
+    """Admin inbox of staff password reset requests awaiting in-person approval."""
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+
+    requests_qs = PasswordResetRequest.objects.filter(
+        school=request.user.school
+    ).select_related('user', 'resolved_by')
+
+    pending = [r for r in requests_qs if r.status == PasswordResetRequest.Status.PENDING and not r.is_expired]
+    expired = [r for r in requests_qs if r.status == PasswordResetRequest.Status.PENDING and r.is_expired]
+    resolved = requests_qs.exclude(status=PasswordResetRequest.Status.PENDING)[:20]
+
+    return render(request, 'portal/teachers/password_reset_requests.html', {
+        'pending': pending,
+        'expired': expired,
+        'resolved': resolved,
+    })
+
+
+@login_required
+@require_POST
+def approve_password_reset(request, pk):
+    """Approve a staff reset request: issue a one-time temporary password."""
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+
+    req = get_object_or_404(
+        PasswordResetRequest, pk=pk, school=request.user.school,
+        status=PasswordResetRequest.Status.PENDING
+    )
+    if req.is_expired:
+        messages.error(request, "That reset request has expired. Ask the staff member to submit a new one.")
+        return redirect('portal:password_reset_requests')
+
+    temp_password = generate_temp_password()
+    req.user.set_password(temp_password)
+    req.user.save(update_fields=['password'])
+
+    teacher_profile = getattr(req.user, 'teacher_profile', None)
+    if teacher_profile:
+        teacher_profile.must_change_password = True
+        teacher_profile.save(update_fields=['must_change_password'])
+
+    req.status = PasswordResetRequest.Status.APPROVED
+    req.resolved_by = request.user
+    req.resolved_at = timezone.now()
+    req.save(update_fields=['status', 'resolved_by', 'resolved_at'])
+
+    return render(request, 'portal/teachers/password_reset_approved.html', {
+        'reset_request': req,
+        'temp_password': temp_password,
+    })
+
+
+@login_required
+@require_POST
+def deny_password_reset(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+
+    req = get_object_or_404(
+        PasswordResetRequest, pk=pk, school=request.user.school,
+        status=PasswordResetRequest.Status.PENDING
+    )
+    req.status = PasswordResetRequest.Status.DENIED
+    req.resolved_by = request.user
+    req.resolved_at = timezone.now()
+    req.save(update_fields=['status', 'resolved_by', 'resolved_at'])
+    messages.info(request, f"Reset request for {req.user.username} was denied.")
+    return redirect('portal:password_reset_requests')
+
+
+@require_POST
+def passkey_login(request):
+    """Biometric (WebAuthn) sign-in. The browser posts the assertion in a
+    `passkeys` field; PasskeyModelBackend verifies it and returns the user."""
+    if not request.POST.get('passkeys'):
+        return JsonResponse({'status': 'ERR', 'message': 'No biometric credential was provided.'}, status=400)
+
+    try:
+        user = authenticate(request)
+    except Exception:
+        user = None
+    if user is None:
+        return JsonResponse({'status': 'ERR', 'message': 'Biometric sign-in failed or was cancelled.'}, status=400)
+    if not user.school_id:
+        return JsonResponse({'status': 'ERR', 'message': 'This passkey is not linked to a school account.'}, status=403)
+
+    login(request, user)
+    request.session.set_expiry(1209600)
+
+    if user.role == User.Role.SUPPORT_STAFF:
+        url = reverse('portal:support_staff_home')
+    elif user.role == User.Role.PARENT:
+        url = reverse('portal:parent_dashboard')
+    else:
+        url = reverse('portal:dashboard')
+    return JsonResponse({'status': 'OK', 'redirect': url})
+
+
+@login_required
+def biometric_settings(request):
+    """Manage the passkeys (fingerprint/face/PIN) registered on this account."""
+    from passkeys.models import UserPasskey
+    keys = UserPasskey.objects.filter(user=request.user).order_by('-added_on')
+    return render(request, 'portal/biometric_settings.html', {'keys': keys})
+
 
 def generate_temp_password(length=10):
     """Generates a secure-ish random temporary password."""
@@ -5440,6 +6152,18 @@ def school_setup(request):
 def activity_logs(request):
     """Admin-only audit trail of mutating actions performed by school members."""
     school = request.user.school
+
+    # Purge logs older than one week.
+    if request.method == 'POST' and request.POST.get('action') == 'purge_old':
+        cutoff = timezone.now() - timedelta(days=7)
+        deleted, _ = ActivityLog.objects.filter(
+            school=school, created_at__lt=cutoff
+        ).delete()
+        messages.success(
+            request, f"Deleted {deleted} log entr{'y' if deleted == 1 else 'ies'} older than 7 days."
+        )
+        return redirect('portal:activity_logs')
+
     logs = ActivityLog.objects.filter(school=school).select_related('user')
 
     member_id = request.GET.get('member', '').strip()
@@ -5607,6 +6331,9 @@ def dashboard_view(request):
         'is_admin': user.role == User.Role.ADMIN,
         # Get recent students added to this school
         'recent_students': Student.objects.filter(school=school, is_alumni=False).order_by('-id')[:5],
+        'pending_reset_count': PasswordResetRequest.objects.filter(
+            school=school, status=PasswordResetRequest.Status.PENDING
+        ).count() if user.role == User.Role.ADMIN else 0,
     }
 
     return render(request, 'portal/dashboards/dashboard_main.html', context)
@@ -6272,6 +6999,7 @@ def add_student(request):
                 gender=request.POST.get('gender'),
                 admission_number=request.POST.get('admission_number'),
                 assessment_number=request.POST.get('assessment_number'),
+                date_of_birth=parse_date(request.POST.get('date_of_birth', '') or '') or None,
                 grade=target_grade,
                 stream=selected_stream,
                 pathway=pathway,
@@ -6330,7 +7058,7 @@ def scan_student_register(request):
         grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
     else:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if teacher and teacher.is_class_teacher and teacher.assigned_grade_id and teacher.assigned_stream_id:
+        if teacher and teacher.is_class_teacher and teacher.assigned_grade_id:
             grades = GradeDefinition.objects.filter(id=teacher.assigned_grade_id).prefetch_related('streams')
         else:
             messages.error(request, "Access Denied: You are not authorized to scan registers or your class assignment is missing.")
@@ -6368,6 +7096,9 @@ def scan_student_register(request):
                 messages.error(request, "Please select a Stream or Grade.")
                 return redirect('portal:scan_student_register')
             target_grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
+            if request.user.role != User.Role.ADMIN and target_grade.id != teacher.assigned_grade_id:
+                messages.error(request, "Access Denied: You can only scan registers for your own class.")
+                return redirect('portal:scan_student_register')
             if target_grade.streams.exists():
                 messages.error(request, f"Grade {target_grade.name} has defined streams; please select a stream.")
                 return redirect('portal:scan_student_register')
@@ -6484,7 +7215,54 @@ def teacher_list(request):
         return redirect('portal:parent_dashboard')
     
     teachers = TeacherProfile.objects.filter(school=request.user.school)
-    return render(request, 'portal/teachers/teacher_list.html', {'teachers': teachers, 'school': request.user.school})
+    pending_resets = PasswordResetRequest.objects.filter(
+        school=request.user.school, status=PasswordResetRequest.Status.PENDING
+    ).count()
+    return render(request, 'portal/teachers/teacher_list.html', {
+        'teachers': teachers, 'school': request.user.school,
+        'pending_resets': pending_resets,
+    })
+
+
+@login_required
+def teacher_signatures(request):
+    """Admin page to upload / manage official signature images for teachers."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can manage teacher signatures.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+
+    if request.method == 'POST':
+        teacher = get_object_or_404(
+            TeacherProfile, pk=request.POST.get('teacher_id'), school=school
+        )
+        if request.POST.get('action') == 'remove':
+            teacher.signature = None
+            teacher.save(update_fields=['signature'])
+            messages.success(request, f"Removed signature for {teacher.first_name} {teacher.last_name}.")
+        else:
+            sig_base64 = request.POST.get('signature_base64', '')
+            if sig_base64 and ';base64,' in sig_base64:
+                from django.core.files.base import ContentFile
+                import base64
+                import uuid
+                fmt, imgstr = sig_base64.split(';base64,')
+                ext = fmt.split('/')[-1]
+                teacher.signature = ContentFile(
+                    base64.b64decode(imgstr), name=f"teacher_sig_{uuid.uuid4()}.{ext}"
+                )
+                teacher.save(update_fields=['signature'])
+                messages.success(request, f"Signature saved for {teacher.first_name} {teacher.last_name}.")
+            else:
+                messages.error(request, "Draw the signature on the pad first.")
+        return redirect('portal:teacher_signatures')
+
+    teachers = TeacherProfile.objects.filter(school=school).order_by('first_name', 'last_name')
+    return render(request, 'portal/teachers/signatures.html', {
+        'teachers': teachers,
+        'active': 'teachers',
+    })
 
 def _normalize_teacher_name(item):
     """Extract first and second name from various key conventions."""
@@ -7735,7 +8513,7 @@ def update_student_pathway(request, pk):
     # Permission check
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id):
+        if not _is_class_teacher_of_student(teacher, student):
             return JsonResponse({'success': False, 'error': 'Access Denied: You can only edit students in your own class.'})
     
     if request.method == 'POST':
@@ -7855,6 +8633,79 @@ def student_list(request):
         'show_confetti': show_confetti,
     })
 
+
+@login_required
+def student_id_cards(request):
+    """
+    Student ID card designer: search/filter students, preview a printable
+    ID card (front/back), upload a photo and download the card as PNG.
+    """
+    if request.user.role == User.Role.SUPPORT_STAFF:
+        messages.error(request, "Access Denied: Support staff cannot access student management.")
+        return redirect('portal:support_staff_home')
+    if request.user.role == User.Role.PARENT:
+        messages.error(request, "Access Denied: Parents cannot access student management.")
+        return redirect('portal:parent_dashboard')
+
+    school = request.user.school
+    students = Student.objects.filter(
+        school=school, is_alumni=False
+    ).select_related('grade', 'stream').order_by('first_name', 'last_name')
+
+    search_query = request.GET.get('search', '').strip()
+    if search_query:
+        students = students.filter(
+            Q(first_name__icontains=search_query) |
+            Q(last_name__icontains=search_query) |
+            Q(admission_number__icontains=search_query)
+        )
+
+    grade_id = request.GET.get('grade', '')
+    if grade_id:
+        students = students.filter(grade_id=grade_id)
+
+    student_pk = request.GET.get('student')
+    selected_student = None
+    if student_pk:
+        selected_student = Student.objects.filter(school=school, pk=student_pk).select_related('grade', 'stream').first()
+    if not selected_student:
+        selected_student = students.first()
+
+    grades = GradeDefinition.objects.filter(school=school).order_by('name')
+
+    return render(request, 'portal/students/id_cards.html', {
+        'students': students[:200],
+        'grades': grades,
+        'selected_student': selected_student,
+        'search_query': search_query,
+        'selected_grade': grade_id,
+        'valid_until': date(timezone.now().year + 4, 12, 31),
+    })
+
+
+@login_required
+@require_POST
+def student_id_photo(request, pk):
+    """Upload/replace the photo used on a student's ID card."""
+    student = get_object_or_404(Student, pk=pk, school=request.user.school)
+
+    if request.user.role != User.Role.ADMIN:
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if not _is_class_teacher_of_student(teacher, student):
+            messages.error(request, "Access Denied: You can only update photos for students in your own class.")
+            return redirect('portal:student_id_cards')
+
+    photo = request.FILES.get('photo')
+    if not photo:
+        messages.error(request, "No photo was uploaded.")
+    else:
+        student.photo = photo
+        student.save(update_fields=['photo'])
+        messages.success(request, f"Photo updated for {student.first_name} {student.last_name}.")
+
+    return redirect(reverse('portal:student_id_cards') + f'?student={student.pk}')
+
+
 @login_required
 def edit_student(request, pk):
     """
@@ -7865,7 +8716,7 @@ def edit_student(request, pk):
     # Permission Check
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id):
+        if not _is_class_teacher_of_student(teacher, student):
             messages.error(request, "Access Denied: You can only edit students in your own class.")
             return redirect('portal:student_list')
 
@@ -7887,6 +8738,7 @@ def edit_student(request, pk):
         student.gender = request.POST.get('gender')
         student.admission_number = request.POST.get('admission_number')
         student.assessment_number = request.POST.get('assessment_number')
+        student.date_of_birth = parse_date(request.POST.get('date_of_birth', '') or '') or None
 
         stream_id = request.POST.get('stream')
         if stream_id:
@@ -7937,7 +8789,7 @@ def delete_student(request, pk):
     # Permission Check
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
-        if not (teacher and teacher.is_class_teacher and teacher.assigned_stream_id == student.stream_id):
+        if not _is_class_teacher_of_student(teacher, student):
             messages.error(request, "Access Denied: You can only delete students in your own class.")
             return redirect('portal:student_list')
 
@@ -8437,6 +9289,17 @@ def setup_wizard(request):
         step = 'school'
 
     if step == 'school':
+        # Gate school creation behind an explicit "register" intent so a
+        # teacher/staff member who signs in with Google can't accidentally
+        # create a duplicate school just by landing here.
+        if not user.school:
+            if request.GET.get('intent') == 'register':
+                request.session['school_setup_intent'] = 'register'
+            if request.session.get('school_setup_intent') != 'register':
+                if request.method == 'POST':
+                    messages.error(request, "Please confirm you want to register a new school.")
+                return render(request, 'portal/setup_gate.html')
+
         if request.method == 'POST' and not user.school:
             school_name = request.POST.get('school_name', '').strip()
             school_code = request.POST.get('school_code', '').strip().upper()
@@ -8462,6 +9325,8 @@ def setup_wizard(request):
                         mutable_post['school_phone'] = cleaned_phone
                         request._post = mutable_post
                         school_setup(request)
+                        if user.school_id:
+                            request.session.pop('school_setup_intent', None)
         return render(request, 'portal/setup_wizard.html', {
             'step': step,
             'school_created': bool(user.school),
@@ -8817,6 +9682,81 @@ def _ensure_default_pathways():
             active_names.append(td['track_name'])
         Track.objects.filter(pathway=pathway).exclude(name__in=active_names).delete()
 
+
+# Predefined subjects by category — the standard Kenyan curriculum catalog
+# shown as checkboxes on the Subject Setup page.
+PREDEFINED_SUBJECTS_BY_CATEGORY = {
+    'KINDERGARTEN': [
+        "Language Activities", "Mathematical Activities", "Environmental Activities",
+        "Psychomotor Activities", "Religious Education Activities"
+    ],
+    'LOWER_PRIMARY': [
+        "Literacy", "Kiswahili", "English", "Mathematics", "Environmental Activities",
+        "Hygiene and Nutrition", "Religious Education", "Creative Activities",
+        "Physical and Health Education"
+    ],
+    'UPPER_PRIMARY': [
+        "English", "Kiswahili", "Mathematics", "Science and Technology", "Social Studies",
+        "Agriculture and Nutrition", "Religious Education", "Creative Arts and Sports"
+    ],
+    'JSS': [
+        "English", "Kiswahili", "Mathematics", "Pre-Technical Studies", "Integrated Science",
+        "Social Studies", "Business Studies", "Agriculture and Nutrition",
+        "Religious Education", "Creative Arts and Sports", "Physical and Health Education",
+        "Life Skills Education", "Computer Science"
+    ],
+    'SS_CBC': [
+        "English",
+        "Kiswahili (or Kenyan Sign Language)",
+        "Mathematics",
+        "Physical Education (PE)",
+        "Community Service Learning (CSL) - structured as a project-based portfolio assessment",
+        "Physics",
+        "Chemistry",
+        "Biology",
+        "Agriculture",
+        "Home Science",
+        "Computer Science",
+        "Aviation Technology",
+        "Building & Construction",
+        "Electrical Technology",
+        "Metalwork",
+        "Power Mechanics",
+        "Woodwork",
+        "Advanced Computing",
+        "Mathematical Frameworks",
+        "History & Citizenship",
+        "Geography",
+        "Religious Education (CRE / IRE / HRE)",
+        "Accounting",
+        "Entrepreneurship",
+        "Commerce-related areas",
+        "Literature in English",
+        "Fasihi ya Kiswahili",
+        "Foreign Languages (French, German, Arabic, Mandarin)",
+        "Indigenous Languages",
+        "Fine Art & Design",
+        "Music & Dance",
+        "Theatre & Film",
+        "Sports and Recreation",
+        "Physical Education & Sports Training"
+    ],
+    'SS_844': [
+        "Mathematics", "English", "Kiswahili", "Biology", "Physics", "Chemistry",
+        "History", "Geography", "CRE", "IRE", "HRE", "Agriculture", "Business Studies",
+        "Computer Studies", "Home Science", "Art and Design", "Music"
+    ]
+}
+
+# Lowercased names of every catalog subject — used to tell standard (predefined)
+# subjects from school-created custom ones.
+PREDEFINED_SUBJECT_NAMES = {
+    name.strip().lower()
+    for names in PREDEFINED_SUBJECTS_BY_CATEGORY.values()
+    for name in names
+}
+
+
 @login_required
 def subject_setup(request):
     from .models import Track
@@ -8853,68 +9793,7 @@ def subject_setup(request):
     ).distinct()
     
     # Predefined subjects by category
-    PREDEFINED_SUBJECTS = {
-        'KINDERGARTEN': [
-            "Language Activities", "Mathematical Activities", "Environmental Activities", 
-            "Psychomotor Activities", "Religious Education Activities"
-        ],
-        'LOWER_PRIMARY': [
-            "Literacy", "Kiswahili", "English", "Mathematics", "Environmental Activities", 
-            "Hygiene and Nutrition", "Religious Education", "Creative Activities", 
-            "Physical and Health Education"
-        ],
-        'UPPER_PRIMARY': [
-            "English", "Kiswahili", "Mathematics", "Science and Technology", "Social Studies", 
-            "Agriculture and Nutrition", "Religious Education", "Creative Arts and Sports"
-        ],
-        'JSS': [
-            "English", "Kiswahili", "Mathematics", "Pre-Technical Studies", "Integrated Science", 
-            "Social Studies", "Business Studies", "Agriculture and Nutrition", 
-            "Religious Education", "Creative Arts and Sports", "Physical and Health Education", 
-            "Life Skills Education", "Computer Science"
-        ],
-        'SS_CBC': [
-            "English",
-            "Kiswahili (or Kenyan Sign Language)",
-            "Mathematics",
-            "Physical Education (PE)",
-            "Community Service Learning (CSL) - structured as a project-based portfolio assessment",
-            "Physics",
-            "Chemistry",
-            "Biology",
-            "Agriculture",
-            "Home Science",
-            "Computer Science",
-            "Aviation Technology",
-            "Building & Construction",
-            "Electrical Technology",
-            "Metalwork",
-            "Power Mechanics",
-            "Woodwork",
-            "Advanced Computing",
-            "Mathematical Frameworks",
-            "History & Citizenship",
-            "Geography",
-            "Religious Education (CRE / IRE / HRE)",
-            "Accounting",
-            "Entrepreneurship",
-            "Commerce-related areas",
-            "Literature in English",
-            "Fasihi ya Kiswahili",
-            "Foreign Languages (French, German, Arabic, Mandarin)",
-            "Indigenous Languages",
-            "Fine Art & Design",
-            "Music & Dance",
-            "Theatre & Film",
-            "Sports and Recreation",
-            "Physical Education & Sports Training"
-        ],
-        'SS_844': [
-            "Mathematics", "English", "Kiswahili", "Biology", "Physics", "Chemistry", 
-            "History", "Geography", "CRE", "IRE", "HRE", "Agriculture", "Business Studies", 
-            "Computer Studies", "Home Science", "Art and Design", "Music"
-        ]
-    }
+    PREDEFINED_SUBJECTS = PREDEFINED_SUBJECTS_BY_CATEGORY
 
     if has_senior_secondary:
         # Automatically ensure all SS_CBC predefined subjects are created for the school
@@ -8946,10 +9825,12 @@ def subject_setup(request):
                 Subject.objects.bulk_create(subjects_to_create)
             
             # Now associate all subjects with SS_CBC category (optimized single query)
-            # Refresh the list to include newly created subjects
+            # Refresh the list to include newly created subjects; skip deactivated
+            # ones so an unchecked subject isn't silently re-linked.
             all_ss_subjects = Subject.objects.filter(
                 school=school,
-                name__in=PREDEFINED_SUBJECTS['SS_CBC']
+                name__in=PREDEFINED_SUBJECTS['SS_CBC'],
+                is_active=True
             )
             
             # Get subjects that already have this category
@@ -8992,6 +9873,10 @@ def subject_setup(request):
                 ).first()
                 if not subject:
                     subject = Subject.objects.create(name=sub_name, school=school, system=system)
+                elif not subject.is_active:
+                    # Re-checking a previously removed standard subject restores it
+                    subject.is_active = True
+                    subject.save(update_fields=['is_active'])
 
                 if category not in subject.grade_categories.all():
                     subject.grade_categories.add(category)
@@ -9051,6 +9936,9 @@ def subject_setup(request):
             subject = Subject.objects.filter(name__iexact=sub_name, school=school).first()
             if not subject:
                 subject = Subject.objects.create(name=sub_name, school=school, system=system)
+            elif not subject.is_active:
+                subject.is_active = True
+                subject.save(update_fields=['is_active'])
 
             added_count = 0
             for cat_id in category_ids:
@@ -9174,7 +10062,7 @@ def subject_setup(request):
     
     # Get all subjects for this school with their categories in one query
     all_school_subjects = Subject.objects.filter(
-        school=school
+        school=school, is_active=True
     ).prefetch_related('grade_categories')
     
     # Group by category
@@ -9196,7 +10084,7 @@ def subject_setup(request):
         schoolenabledpathway__enabled=True
     ).distinct().prefetch_related("tracks", "subjects")
 
-    all_offered_subjects = Subject.objects.filter(school=school).order_by('name')
+    all_offered_subjects = Subject.objects.filter(school=school, is_active=True).order_by('name')
     
     # Optimize pathway subject loading - avoid N+1 queries
     # Build a dict of subject name -> ID for O(1) lookups
@@ -9341,6 +10229,11 @@ def autosave_subject_selections(request):
                 if created or category not in subject.grade_categories.all():
                     subjects_to_add.append(subject)
 
+            # Re-checking a previously removed (deactivated) subject restores it
+            Subject.objects.filter(
+                name__iexact=subject_name, school=school, is_active=False
+            ).update(is_active=True)
+
         # Find subjects to remove (existing but not selected)
         for subject in all_subjects:
             if subject.name not in selected_subject_names:
@@ -9382,8 +10275,29 @@ def delete_subject(request, subject_id):
 
     subject = get_object_or_404(Subject, id=subject_id, school=request.user.school)
     name = subject.name
-    subject.delete()
-    messages.success(request, f"Subject '{name}' removed.")
+
+    if name.strip().lower() in PREDEFINED_SUBJECT_NAMES:
+        # Standard curriculum subject: don't destroy the record (its marks and
+        # history must survive) — deactivate it so it shows unchecked in
+        # Subject Setup and disappears from teaching tools.
+        subject.is_active = False
+        subject.save(update_fields=['is_active'])
+        subject.grade_categories.clear()
+        subject.grade_definitions.clear()
+        SubjectAssignment.objects.filter(subject=subject, school=request.user.school).delete()
+        messages.success(
+            request,
+            f"Subject '{name}' removed — it is now unchecked in Subject Setup. "
+            "Its marks and history were kept; re-check it there to restore it."
+        )
+    else:
+        # Custom school-created subject: remove it completely.
+        subject.delete()
+        messages.success(request, f"Custom subject '{name}' permanently deleted.")
+
+    next_url = request.POST.get('next', '')
+    if next_url.startswith('/') and not next_url.startswith('//'):
+        return redirect(next_url)
     return redirect('portal:subject_setup')
 
 @login_required
@@ -9522,6 +10436,7 @@ def assessment_settings(request):
         if eval_type == Assessment.Type.SPECIFIC_CLASSES:
             assessment.applicable_grades.set(selected_grades)
 
+        notify_assessment_event(assessment, actor=request.user, event='created')
         messages.success(request, f"Assessment '{name}' has been configured.")
         return redirect('portal:assessment_settings')
 
@@ -9564,6 +10479,7 @@ def update_assessment_deadline(request, assessment_id):
         deadline = request.POST.get('deadline')
         assessment.deadline = deadline if deadline else None
         assessment.save()
+        notify_assessment_event(assessment, actor=request.user, event='deadline')
         messages.success(request, f"Deadline for '{assessment.name}' has been updated.")
     
     return redirect('portal:assessment_settings')
@@ -9694,9 +10610,25 @@ def get_students_for_marks(request):
 @login_required
 def marks_completion_view(request):
     school = request.user.school
+
+    # Admin can nudge teachers about upcoming marks-entry deadlines on demand.
+    if request.method == 'POST' and request.POST.get('action') == 'notify_teachers':
+        if request.user.role != User.Role.ADMIN:
+            messages.error(request, "Access Denied: Only administrators can send deadline reminders.")
+            return redirect('portal:marks_completion')
+        from portal.notifications import send_assessment_deadline_reminders
+        days = int(request.POST.get('days') or 3)
+        sent, seen = send_assessment_deadline_reminders(days_ahead=days)
+        messages.success(
+            request,
+            f"Checked {seen} upcoming assessment deadline(s); sent {sent} reminder(s) "
+            f"to teachers with incomplete marks."
+        )
+        return redirect('portal:marks_completion')
+
     grades = GradeDefinition.objects.filter(school=school)
     assessments = Assessment.objects.filter(school=school)
-    
+
     grade_id = request.GET.get('grade_id')
     assessment_id = request.GET.get('assessment_id')
     
@@ -10656,62 +11588,6 @@ def bulk_upload_marks(request):
 
 
 @login_required
-def scan_marks(request):
-    """
-    Scan marks from up to 4 photos, run OCR, and return the extracted raw text.
-    The client then fuzzy-matches the text to the selected stream's students and
-    submits the resulting records to the normal bulk upload marks confirmation flow.
-    """
-    school = request.user.school
-    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
-    assessments = Assessment.objects.filter(school=school, is_active=True).order_by('-created_at')
-    subjects = Subject.objects.filter(school=school).exclude(name__icontains="test").order_by('name')
-
-    grade_subjects = {}
-    for grade in grades:
-        if grade.available_subjects.exists():
-            relevant = subjects.filter(id__in=grade.available_subjects.values_list('id', flat=True))
-        elif grade.category:
-            relevant = subjects.filter(grade_categories=grade.category)
-        else:
-            relevant = subjects.filter(learning_stage=grade.learning_stage)
-        grade_subjects[str(grade.id)] = list(relevant.values_list('id', flat=True))
-
-    if request.method == 'POST' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
-        photos = request.FILES.getlist('marks_photos')
-        if not photos:
-            photo = request.FILES.get('marks_photo')
-            if photo:
-                photos = [photo]
-        if not photos:
-            return JsonResponse({'error': 'No images provided.'}, status=400)
-        if len(photos) > 4:
-            return JsonResponse({'error': 'You can upload up to 4 images.'}, status=400)
-
-        try:
-            raw_texts = []
-            for photo in photos:
-                image_bytes = _compress_image_for_ocr(photo)
-                text = _call_ocr_space(image_bytes, filename=getattr(photo, 'name', 'marks.jpg'))
-                raw_texts.append(text)
-            raw_text = "\n".join(raw_texts)
-            return JsonResponse({'raw_text': raw_text})
-        except ValueError as e:
-            return JsonResponse({'error': str(e)}, status=400)
-        except requests.RequestException:
-            return JsonResponse({'error': 'Could not reach the OCR service. Please check your internet connection.'}, status=502)
-        except Exception as e:
-            return JsonResponse({'error': f'An unexpected error occurred: {e}'}, status=500)
-
-    return render(request, 'portal/marks/scan_marks.html', {
-        'grades': grades,
-        'assessments': assessments,
-        'subjects': subjects,
-        'grade_subjects': grade_subjects,
-    })
-
-
-@login_required
 def reports_home(request):
     # RESTRICTED: Support staff cannot access reports
     if request.user.role == User.Role.SUPPORT_STAFF:
@@ -11555,7 +12431,7 @@ def generate_reports(request):
     school = request.user.school
     teacher = getattr(request.user, 'teacher_profile', None)
     is_admin = request.user.role == User.Role.ADMIN
-    is_class_teacher = teacher and teacher.is_class_teacher and teacher.assigned_grade_id and teacher.assigned_stream_id
+    is_class_teacher = teacher and teacher.is_class_teacher and teacher.assigned_grade_id
     if not is_admin and not is_class_teacher:
         messages.error(request, "Access Denied: Only administrators or class teachers can generate reports.")
         return redirect('portal:dashboard')
@@ -11574,7 +12450,7 @@ def generate_reports(request):
         grades = grades.filter(id=teacher.assigned_grade_id)
         streams = streams.filter(id=teacher.assigned_stream_id)
         selected_grade = str(teacher.assigned_grade_id)
-        selected_stream = str(teacher.assigned_stream_id)
+        selected_stream = str(teacher.assigned_stream_id) if teacher.assigned_stream_id else ''
     
     selected_term_id = request.GET.get('term_id')
     assessments = Assessment.objects.filter(school=school)
@@ -11696,6 +12572,16 @@ def check_report_requirements(request):
                 missing_class_teachers.append({
                     'stream_name': f"{stream.grade.name} {stream.name}"
                 })
+        else:
+            # Grade has no streams — class teacher is assigned at grade level
+            has_ct = TeacherProfile.objects.filter(
+                school=school, is_class_teacher=True,
+                assigned_grade=selected_grade, assigned_stream__isnull=True
+            ).exists()
+            if not has_ct:
+                missing_class_teachers.append({
+                    'stream_name': selected_grade.name
+                })
 
     branding = SchoolBranding.objects.filter(school=school).first()
     missing_branding_name = not branding or not branding.head_name
@@ -11722,7 +12608,7 @@ def download_reports_xlsx(request):
     school = request.user.school
     teacher = getattr(request.user, 'teacher_profile', None)
     is_admin = request.user.role == User.Role.ADMIN
-    is_class_teacher = teacher and teacher.is_class_teacher and teacher.assigned_grade_id and teacher.assigned_stream_id
+    is_class_teacher = teacher and teacher.is_class_teacher and teacher.assigned_grade_id
     if not is_admin and not is_class_teacher:
         messages.error(request, "Access Denied: Only administrators or class teachers can download reports.")
         return redirect('portal:dashboard')
@@ -11753,6 +12639,9 @@ def download_reports_xlsx(request):
     query = Student.objects.filter(school=school)
     if stream_id:
         query = query.filter(stream_id=stream_id)
+    elif not is_admin:
+        # Grade-level class teacher: only stream-less students in their grade
+        query = query.filter(stream__isnull=True)
     if grade_id:
         query = query.filter(grade_id=grade_id)
         selected_grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
@@ -12409,7 +13298,13 @@ def download_report_pdf(request):
 
     # PRE-FETCH: Get all class teachers for the school to avoid N+1 in student loop
     class_teachers = TeacherProfile.objects.filter(is_class_teacher=True, school=school).select_related('assigned_stream')
-    class_teacher_map = {ct.assigned_stream_id: ct for ct in class_teachers}
+    class_teacher_map = {}
+    grade_teacher_map = {}
+    for ct in class_teachers:
+        if ct.assigned_stream_id:
+            class_teacher_map[ct.assigned_stream_id] = ct
+        elif ct.assigned_grade_id:
+            grade_teacher_map[ct.assigned_grade_id] = ct
 
     for student in students:
         # Drawing Header
@@ -12695,7 +13590,7 @@ def download_report_pdf(request):
             c.setFont("Helvetica", 9)
 
         # Remarks Sections
-        class_teacher = class_teacher_map.get(student.stream_id)
+        class_teacher = class_teacher_map.get(student.stream_id) or grade_teacher_map.get(student.grade_id)
         head_label = (branding.get_head_designation_display() if branding else "Headteacher").upper()
         h_name = branding.head_name if branding and branding.head_name else ""   # blank if not set
 
@@ -12800,11 +13695,15 @@ def generate_reports_html(request):
     all_students = Student.objects.filter(school=school)
     teacher = getattr(request.user, 'teacher_profile', None)
     is_admin = request.user.role == User.Role.ADMIN
-    is_class_teacher = teacher and teacher.is_class_teacher and teacher.assigned_grade_id and teacher.assigned_stream_id
+    is_class_teacher = teacher and teacher.is_class_teacher and teacher.assigned_grade_id
     if not is_admin and not is_class_teacher:
         return HttpResponseForbidden("Access Denied: Only administrators or class teachers can generate reports.")
     if not is_admin:
-        all_students = all_students.filter(stream_id=teacher.assigned_stream_id)
+        if teacher.assigned_stream_id:
+            all_students = all_students.filter(stream_id=teacher.assigned_stream_id)
+        else:
+            # Grade-level class teacher (grade has no streams)
+            all_students = all_students.filter(grade_id=teacher.assigned_grade_id, stream__isnull=True)
     if is_sample:
         # For sample, we only need one student. If none exist, we'll try to find any student in the school.
         target_students = all_students.filter(is_alumni=False)[:1]
@@ -13112,7 +14011,13 @@ def generate_reports_html(request):
 
     # Pre-calculate class teacher map to avoid N+1
     class_teachers = TeacherProfile.objects.filter(is_class_teacher=True, school=school).select_related('assigned_stream')
-    class_teacher_map = {ct.assigned_stream_id: ct for ct in class_teachers}
+    class_teacher_map = {}
+    grade_teacher_map = {}
+    for ct in class_teachers:
+        if ct.assigned_stream_id:
+            class_teacher_map[ct.assigned_stream_id] = ct
+        elif ct.assigned_grade_id:
+            grade_teacher_map[ct.assigned_grade_id] = ct
 
     fee_balance_lookup = {}
     selected_fee_label = ""
@@ -13366,7 +14271,7 @@ def generate_reports_html(request):
             report['ct_remarks'] = random.choice(remarks_cbc.get(g_code) or remarks_cbc.get(cbc_key, ["Meeting expectations."]))
             report['ht_remarks'] = random.choice(remarks_cbc.get(g_code) or remarks_cbc.get(cbc_key, ["Well done."]))
             
-        report['class_teacher'] = class_teacher_map.get(student.stream_id)
+        report['class_teacher'] = class_teacher_map.get(student.stream_id) or grade_teacher_map.get(getattr(student, 'grade_id', None))
         reports_data.append(report)
 
     return render(request, 'portal/reports/report_card_print.html', {
@@ -15147,10 +16052,13 @@ def transcripts_html_view(request):
 
     # Branding and authorities
     branding = SchoolBranding.objects.filter(school=school).first()
-    class_teachers = {
-        t.assigned_stream_id: t
-        for t in TeacherProfile.objects.filter(is_class_teacher=True, school=school)
-    }
+    class_teachers = {}
+    grade_class_teachers = {}
+    for t in TeacherProfile.objects.filter(is_class_teacher=True, school=school):
+        if t.assigned_stream_id:
+            class_teachers[t.assigned_stream_id] = t
+        elif t.assigned_grade_id:
+            grade_class_teachers[t.assigned_grade_id] = t
 
     # Table column width helpers for the template
     total_assessment_cols = sum(len(term_assessments[t]) for t in terms)
@@ -15218,7 +16126,7 @@ def transcripts_html_view(request):
         overall_mean = round(total_sum / total_count, 1) if total_count else None
         overall_grade = _term_grade_letter(overall_mean, student_system)
 
-        class_teacher = class_teachers.get(student.stream_id)
+        class_teacher = class_teachers.get(student.stream_id) or grade_class_teachers.get(student.grade_id)
 
         reports.append({
             'student': student,
@@ -15867,3 +16775,1844 @@ def elective_group_settings(request):
         'confirm_replace': bool(request.POST.get('confirm_replace')) if request.method == 'POST' else False,
         'grade_valid_subjects': json.dumps(grade_valid_subjects),
     })
+
+# ----------------------------------------------------------------------
+# 24. Academic Calendar & Sessions
+# ----------------------------------------------------------------------
+EVENT_TYPE_COLORS = {
+    'HOLIDAY':    {'bg': '#ffe4e6', 'text': '#be123c', 'dot': '#f43f5e'},
+    'ACADEMIC':   {'bg': '#dbeafe', 'text': '#1d4ed8', 'dot': '#3b82f6'},
+    'EXAM':       {'bg': '#ede9fe', 'text': '#6d28d9', 'dot': '#8b5cf6'},
+    'SPORTS':     {'bg': '#d1fae5', 'text': '#047857', 'dot': '#10b981'},
+    'CULTURAL':   {'bg': '#fef3c7', 'text': '#b45309', 'dot': '#f59e0b'},
+    'MEETING':    {'bg': '#e0e7ff', 'text': '#4338ca', 'dot': '#6366f1'},
+    'TRIP':       {'bg': '#ccfbf1', 'text': '#0f766e', 'dot': '#14b8a6'},
+    'CLOSURE':    {'bg': '#fee2e2', 'text': '#b91c1c', 'dot': '#ef4444'},
+    'PARENT_DAY': {'bg': '#fce7f3', 'text': '#be185d', 'dot': '#ec4899'},
+    'GRADUATION': {'bg': '#fae8ff', 'text': '#a21caf', 'dot': '#d946ef'},
+    'OTHER':      {'bg': '#f1f5f9', 'text': '#475569', 'dot': '#64748b'},
+}
+
+
+def _easter_date(year):
+    """Anonymous Gregorian computus — returns Easter Sunday as a date."""
+    a = year % 19
+    b, c = divmod(year, 100)
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month, day = divmod(h + l - 7 * m + 114, 31)
+    return date(year, month, day)
+
+
+def _kenya_public_holidays(year):
+    """Kenyan public holidays for a given year (fixed-date + Easter-based)."""
+    easter = _easter_date(year)
+    return [
+        ("New Year's Day", date(year, 1, 1)),
+        ("Good Friday", easter - timedelta(days=2)),
+        ("Easter Monday", easter + timedelta(days=1)),
+        ("Labour Day", date(year, 5, 1)),
+        ("Madaraka Day", date(year, 6, 1)),
+        ("Mazingira Day", date(year, 10, 10)),
+        ("Mashujaa Day", date(year, 10, 20)),
+        ("Jamhuri Day", date(year, 12, 12)),
+        ("Christmas Day", date(year, 12, 25)),
+        ("Boxing Day", date(year, 12, 26)),
+    ]
+
+
+def _events_overlapping(school, window_start, window_end):
+    """All school events intersecting [window_start, window_end]."""
+    return SchoolEvent.objects.filter(
+        school=school, start_date__lte=window_end
+    ).filter(
+        Q(end_date__gte=window_start) |
+        Q(end_date__isnull=True, start_date__gte=window_start)
+    ).order_by('start_date', 'title')
+
+
+@staff_required
+def academic_calendar(request):
+    """Calendar & Sessions hub: school calendar, sessions, events, holidays."""
+    import calendar as pycal
+
+    school = request.user.school
+    today = timezone.now().date()
+    is_admin = request.user.role == User.Role.ADMIN
+
+    tab = request.GET.get('tab', 'calendar')
+    if tab not in ('calendar', 'sessions', 'events', 'holidays'):
+        tab = 'calendar'
+    view_mode = request.GET.get('view', 'month')
+    if view_mode not in ('month', 'agenda'):
+        view_mode = 'month'
+
+    try:
+        year = int(request.GET.get('year', today.year))
+        month = int(request.GET.get('month', today.month))
+        if not 1 <= month <= 12:
+            raise ValueError
+    except (TypeError, ValueError):
+        year, month = today.year, today.month
+
+    active_term = AcademicTerm.objects.filter(school=school, is_active=True).first()
+
+    # --- Month grid (weeks start Monday) ---
+    cal = pycal.Calendar(firstweekday=0)
+    weeks_dates = cal.monthdatescalendar(year, month)
+    window_start, window_end = weeks_dates[0][0], weeks_dates[-1][-1]
+
+    events_by_day = defaultdict(list)
+    for ev in _events_overlapping(school, window_start, window_end):
+        d = max(ev.start_date, window_start)
+        end = min(ev.effective_end_date, window_end)
+        while d <= end:
+            events_by_day[d].append(ev)
+            d += timedelta(days=1)
+
+    weeks = [
+        [
+            {
+                'date': d,
+                'in_month': d.month == month,
+                'is_today': d == today,
+                'events': events_by_day.get(d, []),
+            }
+            for d in week
+        ]
+        for week in weeks_dates
+    ]
+
+    month_name = pycal.month_name[month]
+    prev_month = date(year, month, 1) - timedelta(days=1)
+    next_month = date(year, month, 28) + timedelta(days=10)
+
+    # --- Sidebar stats ---
+    month_event_ids = {
+        ev.id for day in weeks for d in day for ev in d['events'] if d['in_month']
+    }
+    month_events = _events_overlapping(
+        school, date(year, month, 1), date(year, month, pycal.monthrange(year, month)[1])
+    )
+    upcoming_events = _events_overlapping(school, today, today + timedelta(days=7))
+
+    days_remaining = None
+    if active_term and active_term.end_date:
+        days_remaining = max((active_term.end_date - today).days, 0)
+
+    # --- Other tabs ---
+    terms = AcademicTerm.objects.filter(school=school).order_by('-year', 'start_date', 'name')
+    sessions_by_year = []
+    for t in terms:
+        if sessions_by_year and sessions_by_year[-1]['year'] == t.year:
+            sessions_by_year[-1]['terms'].append(t)
+        else:
+            sessions_by_year.append({'year': t.year, 'terms': [t]})
+
+    all_events = SchoolEvent.objects.filter(school=school)
+    holiday_events = all_events.filter(event_type=SchoolEvent.EventType.HOLIDAY)
+
+    return render(request, 'portal/academic_calendar.html', {
+        'active_tab': tab,
+        'view_mode': view_mode,
+        'year': year, 'month': month, 'month_name': month_name,
+        'prev_year': prev_month.year, 'prev_month': prev_month.month,
+        'next_year': next_month.year, 'next_month': next_month.month,
+        'today': today,
+        'weeks': weeks,
+        'active_term': active_term,
+        'month_events': month_events,
+        'month_event_count': len(month_event_ids),
+        'upcoming_events': upcoming_events,
+        'days_remaining': days_remaining,
+        'sessions_by_year': sessions_by_year,
+        'all_events': all_events,
+        'holiday_events': holiday_events,
+        'event_types': SchoolEvent.EventType.choices,
+        'event_colors': EVENT_TYPE_COLORS,
+        'is_admin': is_admin,
+        'agenda_events': month_events,
+    })
+
+
+@admin_required
+def calendar_event_save(request):
+    """Create or update a school calendar event."""
+    if request.method != 'POST':
+        return redirect('portal:academic_calendar')
+
+    school = request.user.school
+    event_id = request.POST.get('event_id')
+    title = (request.POST.get('title') or '').strip()
+    event_type = request.POST.get('event_type', SchoolEvent.EventType.OTHER)
+    start_date = request.POST.get('start_date')
+    end_date = request.POST.get('end_date') or None
+    description = (request.POST.get('description') or '').strip()
+
+    if event_type not in SchoolEvent.EventType.values:
+        event_type = SchoolEvent.EventType.OTHER
+
+    if not title or not start_date:
+        messages.error(request, "Event title and start date are required.")
+        return redirect(request.POST.get('next') or 'portal:academic_calendar')
+
+    if event_id:
+        event = get_object_or_404(SchoolEvent, id=event_id, school=school)
+        verb = "updated"
+    else:
+        event = SchoolEvent(school=school)
+        verb = "added"
+
+    event.title = title
+    event.event_type = event_type
+    event.start_date = start_date
+    event.end_date = end_date
+    event.description = description
+    if end_date and end_date < str(start_date):
+        event.end_date = start_date
+    event.save()
+
+    messages.success(request, f"Event '{title}' {verb}.")
+    return redirect(request.POST.get('next') or 'portal:academic_calendar')
+
+
+@admin_required
+def calendar_event_delete(request, pk):
+    """Delete a school calendar event."""
+    if request.method != 'POST':
+        return redirect('portal:academic_calendar')
+    event = get_object_or_404(SchoolEvent, id=pk, school=request.user.school)
+    title = event.title
+    event.delete()
+    messages.success(request, f"Event '{title}' removed.")
+    return redirect(request.POST.get('next') or 'portal:academic_calendar')
+
+
+@admin_required
+def calendar_seed_holidays(request):
+    """Seed Kenyan public holidays for a given year."""
+    if request.method != 'POST':
+        return redirect('portal:academic_calendar')
+    school = request.user.school
+    try:
+        year = int(request.POST.get('year', timezone.now().year))
+    except (TypeError, ValueError):
+        year = timezone.now().year
+
+    created = 0
+    for name, day in _kenya_public_holidays(year):
+        _, was_created = SchoolEvent.objects.get_or_create(
+            school=school, title=name, start_date=day,
+            defaults={'event_type': SchoolEvent.EventType.HOLIDAY}
+        )
+        created += int(was_created)
+
+    if created:
+        messages.success(request, f"Added {created} Kenyan public holidays for {year}.")
+    else:
+        messages.info(request, f"Kenyan public holidays for {year} already exist.")
+    return redirect(reverse('portal:academic_calendar') + '?tab=holidays')
+
+
+@staff_required
+def calendar_export_pdf(request):
+    """Export whichever calendar tab is being viewed as a branded PDF."""
+    import calendar as pycal
+
+    school = request.user.school
+    today = timezone.now().date()
+    tab = request.GET.get('tab', 'calendar')
+    if tab not in ('calendar', 'sessions', 'events', 'holidays'):
+        tab = 'calendar'
+
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+
+    branding = SchoolBranding.objects.filter(school=school).first()
+    styles = getSampleStyleSheet()
+    story = []
+
+    table_style = TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#10b981')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 9),
+        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#e2e8f0')),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+    ])
+
+    def events_rows(ev_qs):
+        rows = []
+        for ev in ev_qs:
+            span = ev.start_date.strftime('%d %b %Y')
+            if ev.end_date and ev.end_date != ev.start_date:
+                span += f" – {ev.end_date.strftime('%d %b %Y')}"
+            rows.append([span, ev.title, ev.get_event_type_display(),
+                         Paragraph(ev.description or '—', styles['Normal'])])
+        return rows
+
+    if tab == 'sessions':
+        title, filename = "Academic Years & Sessions", "Academic_Sessions"
+        terms = AcademicTerm.objects.filter(school=school).order_by('-year', 'start_date', 'name')
+        story += [Paragraph(title, styles['Title']),
+                  Paragraph(f"Generated {today:%d %b %Y}", styles['Heading2']),
+                  Spacer(1, 0.2 * inch)]
+        if terms:
+            data = [['Year', 'Session', 'Start Date', 'End Date', 'Status']]
+            for t in terms:
+                data.append([
+                    str(t.year), t.name,
+                    t.start_date.strftime('%d %b %Y') if t.start_date else '—',
+                    t.end_date.strftime('%d %b %Y') if t.end_date else '—',
+                    'Active' if t.is_active else '—',
+                ])
+            table = Table(data, colWidths=[0.9 * inch, 1.8 * inch, 1.5 * inch, 1.5 * inch, 1.2 * inch])
+            table.setStyle(table_style)
+            story.append(table)
+        else:
+            story.append(Paragraph("No academic sessions defined yet.", styles['Normal']))
+
+    elif tab == 'holidays':
+        title, filename = "Public Holidays", "Public_Holidays"
+        holidays = SchoolEvent.objects.filter(
+            school=school, event_type=SchoolEvent.EventType.HOLIDAY
+        ).order_by('start_date')
+        story += [Paragraph(title, styles['Title']),
+                  Paragraph(f"Generated {today:%d %b %Y}", styles['Heading2']),
+                  Spacer(1, 0.2 * inch)]
+        if holidays:
+            data = [['Date', 'Day', 'Holiday']]
+            for ev in holidays:
+                data.append([ev.start_date.strftime('%d %b %Y'),
+                             ev.start_date.strftime('%A'), ev.title])
+            table = Table(data, colWidths=[1.6 * inch, 1.5 * inch, 3.8 * inch])
+            table.setStyle(table_style)
+            story.append(table)
+        else:
+            story.append(Paragraph("No public holidays on record.", styles['Normal']))
+
+    else:
+        if tab == 'events':
+            title = "Events & Activities"
+            filename = "School_Events"
+            subtitle = f"Generated {today:%d %b %Y}"
+            events = SchoolEvent.objects.filter(school=school).order_by('start_date')
+            empty_msg = "No events created yet."
+        else:
+            try:
+                year = int(request.GET.get('year', today.year))
+                month = int(request.GET.get('month', today.month))
+                if not 1 <= month <= 12:
+                    raise ValueError
+            except (TypeError, ValueError):
+                year, month = today.year, today.month
+            title = "School Calendar"
+            if request.GET.get('scope') == 'year':
+                filename = f"Calendar_{year}_Full_Year"
+                subtitle = f"Academic Year {year} — Full Year"
+                events = _events_overlapping(school, date(year, 1, 1), date(year, 12, 31))
+                empty_msg = "No events scheduled for this year."
+            else:
+                month_label = f"{pycal.month_name[month]} {year}"
+                filename = f"Calendar_{month_label.replace(' ', '_')}"
+                subtitle = month_label
+                events = _events_overlapping(school, date(year, month, 1),
+                                             date(year, month, pycal.monthrange(year, month)[1]))
+                empty_msg = "No events scheduled for this month."
+
+        story += [Paragraph(title, styles['Title']),
+                  Paragraph(subtitle, styles['Heading2']),
+                  Spacer(1, 0.2 * inch)]
+        rows = events_rows(events)
+        if rows:
+            table = Table([['Date', 'Event', 'Type', 'Details']] + rows,
+                          colWidths=[1.6 * inch, 2.0 * inch, 1.0 * inch, 2.3 * inch])
+            table.setStyle(table_style)
+            story.append(table)
+        else:
+            story.append(Paragraph(empty_msg, styles['Normal']))
+
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{filename}.pdf"'
+    doc = SimpleDocTemplate(response, pagesize=A4,
+                            leftMargin=0.75 * inch, rightMargin=0.75 * inch,
+                            topMargin=1.2 * inch, bottomMargin=0.75 * inch)
+    doc.build(story, onFirstPage=partial(_draw_timetable_branding_header, school=school, branding=branding),
+              onLaterPages=partial(_draw_timetable_branding_header, school=school, branding=branding))
+    return response
+
+
+# ----------------------------------------------------------------------
+# 22. Student Clearance Workflow
+# ----------------------------------------------------------------------
+
+# Maps a RoleClearance role to keywords matched against SupportStaffProfile.role.
+CLEARANCE_ROLE_KEYWORDS = {
+    RoleClearance.Role.LIBRARIAN: ['librar'],
+    RoleClearance.Role.FINANCE: ['account', 'finance', 'bursar'],
+    RoleClearance.Role.KITCHEN: ['kitchen', 'cook', 'catering', 'chef', 'food'],
+    RoleClearance.Role.FARM: ['farm', 'agric', 'shamba'],
+    RoleClearance.Role.BOARDING: ['boarding', 'hostel', 'matron', 'patron', 'dorm'],
+    RoleClearance.Role.GAMES: ['game', 'sport', 'coach', 'physical'],
+}
+
+# Roles every clearance session gets by default.
+CLEARANCE_ALWAYS_ROLES = [
+    RoleClearance.Role.CLASS_TEACHER,
+    RoleClearance.Role.LIBRARIAN,
+    RoleClearance.Role.FINANCE,
+]
+
+# Optional operational roles toggled at initiation time.
+CLEARANCE_OPTIONAL_ROLES = [
+    RoleClearance.Role.BOARDING,
+    RoleClearance.Role.KITCHEN,
+    RoleClearance.Role.GAMES,
+]
+
+ROLE_CHECKPOINT_ORDER = [
+    RoleClearance.Role.CLASS_TEACHER,
+    RoleClearance.Role.LIBRARIAN,
+    RoleClearance.Role.FINANCE,
+    RoleClearance.Role.BOARDING,
+    RoleClearance.Role.KITCHEN,
+    RoleClearance.Role.FARM,
+    RoleClearance.Role.GAMES,
+]
+
+
+def _clearance_actor_name(user):
+    return f"{user.get_full_name() or user.username} ({user.get_role_display()})"
+
+
+def _clearance_item_label(item):
+    if isinstance(item, DepartmentalClearance):
+        return f"Department: {item.department.name}"
+    return f"Role: {item.get_role_display()}"
+
+
+def _audit_clearance(request, session, action, item=None, remarks=''):
+    """Write a per-session audit entry (with IP) plus the global activity log."""
+    label = _clearance_item_label(item) if item else ''
+    ClearanceAuditLog.objects.create(
+        school=session.school,
+        session=session,
+        item_label=label,
+        user=request.user,
+        actor_name=_clearance_actor_name(request.user),
+        action=action[:120],
+        remarks=remarks or '',
+        ip_address=_client_ip(request),
+    )
+    log_activity(
+        request,
+        action=f"Clearance — {action}",
+        details=f"{label}; Student: {session.student}; Remarks: {remarks}"[:900],
+        category='UPDATE',
+    )
+
+
+def _notify_clearance(request, session, subject, content):
+    """Notify the initiator and school admins about flag/completion events."""
+    recipient_ids = set(
+        User.objects.filter(school=session.school, role=User.Role.ADMIN)
+        .values_list('id', flat=True)
+    )
+    if session.initiated_by_id:
+        recipient_ids.add(session.initiated_by_id)
+
+    notify_users(
+        session.school,
+        User.objects.filter(pk__in=recipient_ids),
+        title=subject, body=content,
+        kind=Notification.Kind.CLEARANCE,
+        link=f"/clearance/session/{session.pk}/",
+        actor=request.user,
+    )
+
+
+def _student_subject_ids(student):
+    """All subject ids a student is effectively enrolled in — marks, grade
+    configuration, pathway/track choices, stream assignments and electives."""
+    school = student.school
+    ids = set()
+    grade = student.grade
+
+    if grade:
+        if grade.requires_pathway and student.pathway_id:
+            # Senior-school: narrow to the student's chosen pathway/track so
+            # unrelated departments don't get attached.
+            ids.update(student.pathway.subjects.values_list('id', flat=True))
+            if student.track:
+                ids.update(student.track.compulsory_subjects or [])
+                ids.update(student.track.available_subjects or [])
+        else:
+            if grade.category_id:
+                ids.update(
+                    Subject.objects.filter(
+                        school=school, grade_categories__id=grade.category_id
+                    ).values_list('id', flat=True)
+                )
+            ids.update(grade.available_subjects.values_list('id', flat=True))
+
+    assign_qs = SubjectAssignment.objects.filter(school=school)
+    if student.stream_id:
+        assign_qs = assign_qs.filter(
+            Q(stream_id=student.stream_id) | Q(grade_id=student.grade_id)
+        )
+    else:
+        assign_qs = assign_qs.filter(grade_id=student.grade_id)
+    ids.update(assign_qs.values_list('subject_id', flat=True))
+
+    if student.stream_id:
+        ids.update(
+            ElectiveGroupSubject.objects.filter(
+                school=school, group__streams=student.stream
+            ).values_list('subject_id', flat=True)
+        )
+
+    ids.update(
+        Mark.objects.filter(school=school, student=student)
+        .values_list('subject_id', flat=True)
+    )
+
+    # Track JSON lists may store ids as strings — normalise to ints.
+    normalised = set()
+    for sid in ids:
+        if isinstance(sid, int):
+            normalised.add(sid)
+        elif isinstance(sid, str) and sid.isdigit():
+            normalised.add(int(sid))
+    normalised.discard(None)
+    return normalised
+
+
+def _student_fee_balance(student):
+    """Outstanding fee balance across all StudentFee rows."""
+    agg = StudentFee.objects.filter(student=student, school=student.school).aggregate(
+        due=Sum('amount_due'), paid=Sum('amount_paid')
+    )
+    return (agg['due'] or Decimal('0')) - (agg['paid'] or Decimal('0'))
+
+
+def _auto_check_role_item(item):
+    """Auto-resolve finance/library checkpoints from existing records."""
+    student = item.session.student
+    if item.role == RoleClearance.Role.FINANCE:
+        balance = _student_fee_balance(student)
+        if balance > 0:
+            item.status = RoleClearance.Status.FLAGGED
+            item.remarks = f"Auto-check: outstanding fee balance of KES {balance:,.2f}."
+        else:
+            item.status = RoleClearance.Status.CLEARED
+            item.remarks = "Auto-check: no outstanding fee balance."
+            item.cleared_by_name = "System auto-check"
+            item.cleared_at = timezone.now()
+        item.save()
+    elif item.role == RoleClearance.Role.LIBRARIAN:
+        unreturned = list(
+            Borrowing.objects.filter(
+                school=item.session.school, student=student,
+                status__in=[Borrowing.Status.ISSUED, Borrowing.Status.OVERDUE],
+            ).select_related('book')
+        )
+        if unreturned:
+            titles = ', '.join(b.book.title for b in unreturned[:5])
+            if len(unreturned) > 5:
+                titles += f" (+{len(unreturned) - 5} more)"
+            item.status = RoleClearance.Status.FLAGGED
+            item.remarks = f"Auto-check: {len(unreturned)} unreturned book(s): {titles}."
+        else:
+            item.status = RoleClearance.Status.CLEARED
+            item.remarks = "Auto-check: no unreturned library books."
+            item.cleared_by_name = "System auto-check"
+            item.cleared_at = timezone.now()
+        item.save()
+
+
+def _generate_clearance_items(session, *, extra_department_ids=(), include_roles=(),
+                              farm_mode='auto'):
+    """Create the checkpoint rows for a new clearance session."""
+    school = session.school
+    student = session.student
+    subject_ids = _student_subject_ids(student)
+
+    # Academic departments whose mapped subjects intersect the student's enrolment.
+    for dept in Department.objects.filter(
+        school=school, is_active=True, dept_type=Department.DeptType.ACADEMIC
+    ).prefetch_related('subjects'):
+        dept_subject_ids = set(dept.subjects.values_list('id', flat=True))
+        if dept.pk in extra_department_ids or (dept_subject_ids & subject_ids):
+            DepartmentalClearance.objects.get_or_create(
+                session=session, department=dept, defaults={'school': school}
+            )
+
+    # Role checkpoints.
+    roles = list(CLEARANCE_ALWAYS_ROLES)
+    for role in include_roles:
+        if role in CLEARANCE_OPTIONAL_ROLES and role not in roles:
+            roles.append(role)
+
+    if farm_mode != 'none':
+        farm_dept = Department.objects.filter(
+            school=school, role_key=RoleClearance.Role.FARM, is_active=True
+        ).first()
+        farm_subject_ids = (
+            set(farm_dept.subjects.values_list('id', flat=True)) if farm_dept else set()
+        )
+        if farm_mode == 'all' or (farm_subject_ids & subject_ids):
+            roles.append(RoleClearance.Role.FARM)
+
+    for role in roles:
+        item, created = RoleClearance.objects.get_or_create(
+            session=session, role=role, defaults={'school': school}
+        )
+        if created:
+            _auto_check_role_item(item)
+
+    session.refresh_status()
+
+
+def _clearance_scope(user):
+    """Precomputed sets describing which checkpoints a staff member can sign off."""
+    scope = {
+        'is_admin': user.role == User.Role.ADMIN,
+        'teacher_subject_ids': set(),
+        'teacher_stream_ids': set(),
+        'teacher_grade_ids': set(),
+        'headed_dept_ids': set(),
+        'headed_role_keys': set(),
+        'class_teacher_stream_id': None,
+        'class_teacher_grade_id': None,
+        'support_roles': set(),
+    }
+    tp = getattr(user, 'teacher_profile', None)
+    if tp:
+        assigns = SubjectAssignment.objects.filter(school=user.school, teacher=tp)
+        scope['teacher_subject_ids'] = set(assigns.values_list('subject_id', flat=True))
+        scope['teacher_stream_ids'] = set(
+            assigns.exclude(stream_id=None).values_list('stream_id', flat=True)
+        )
+        scope['teacher_grade_ids'] = set(
+            assigns.exclude(grade_id=None).values_list('grade_id', flat=True)
+        )
+        headed = Department.objects.filter(
+            school=user.school, head_of_department=tp, is_active=True
+        )
+        scope['headed_dept_ids'] = set(headed.values_list('id', flat=True))
+        scope['headed_role_keys'] = set(
+            headed.filter(dept_type=Department.DeptType.OPERATIONAL)
+            .exclude(role_key='').values_list('role_key', flat=True)
+        )
+        if tp.is_class_teacher:
+            scope['class_teacher_stream_id'] = tp.assigned_stream_id
+            scope['class_teacher_grade_id'] = tp.assigned_grade_id
+
+    sp = getattr(user, 'support_staff_profile', None)
+    if sp:
+        role_text = (sp.role or '').lower()
+        for role_key, keywords in CLEARANCE_ROLE_KEYWORDS.items():
+            if any(kw in role_text for kw in keywords):
+                scope['support_roles'].add(role_key)
+    return scope
+
+
+def _item_in_scope(scope, item, dept_subject_map=None):
+    """Check a precomputed scope against a single checkpoint item."""
+    if scope['is_admin']:
+        return True
+    student = item.session.student
+
+    if isinstance(item, DepartmentalClearance):
+        dept = item.department
+        if dept.id in scope['headed_dept_ids']:
+            return True
+        if dept_subject_map is not None:
+            dept_subject_ids = dept_subject_map.get(dept.id, set())
+        else:
+            dept_subject_ids = set(dept.subjects.values_list('id', flat=True))
+        if not (dept_subject_ids & scope['teacher_subject_ids']):
+            return False
+        return (
+            student.stream_id in scope['teacher_stream_ids']
+            or student.grade_id in scope['teacher_grade_ids']
+        )
+
+    # RoleClearance
+    if item.role == RoleClearance.Role.CLASS_TEACHER:
+        if student.stream_id:
+            return scope['class_teacher_stream_id'] == student.stream_id
+        return bool(
+            scope['class_teacher_grade_id']
+            and scope['class_teacher_grade_id'] == student.grade_id
+        )
+    return (
+        item.role in scope['support_roles']
+        or item.role in scope['headed_role_keys']
+    )
+
+
+def _user_can_clear(user, item):
+    """Single-item permission check used by the update endpoint."""
+    return _item_in_scope(_clearance_scope(user), item)
+
+
+def _worklist_items(user):
+    """(pending_items, flagged_items, done_items) visible to this staff member."""
+    school = user.school
+    scope = _clearance_scope(user)
+
+    base_sessions = ClearanceSession.objects.filter(
+        school=school, is_deleted=False
+    ).exclude(status=ClearanceSession.Status.REJECTED)
+
+    dept_items = list(
+        DepartmentalClearance.objects.filter(
+            school=school, session__in=base_sessions
+        ).select_related(
+            'session__student__grade', 'session__student__stream', 'department', 'cleared_by'
+        ).prefetch_related('department__subjects')
+    )
+    role_items = list(
+        RoleClearance.objects.filter(
+            school=school, session__in=base_sessions
+        ).select_related('session__student__grade', 'session__student__stream', 'cleared_by')
+    )
+
+    dept_subject_map = {}
+    dept_ids = {i.department_id for i in dept_items}
+    for dept_id, subject_id in Subject.objects.filter(
+        school=school, clearance_departments__id__in=dept_ids
+    ).values_list('clearance_departments__id', 'id'):
+        dept_subject_map.setdefault(dept_id, set()).add(subject_id)
+
+    pending, flagged, done = [], [], []
+    for item in dept_items + role_items:
+        if not _item_in_scope(scope, item, dept_subject_map):
+            continue
+        item.item_label = _clearance_item_label(item)
+        item.item_kind = 'dept' if isinstance(item, DepartmentalClearance) else 'role'
+        if item.status == item.Status.PENDING:
+            pending.append(item)
+        elif item.status == item.Status.FLAGGED:
+            flagged.append(item)
+        else:
+            done.append(item)
+
+    done.sort(key=lambda i: i.updated_at, reverse=True)
+    return pending, flagged, done[:25]
+
+
+# ------------------------- Admin: dashboard -------------------------
+
+@admin_required
+def clearance_dashboard(request):
+    """Admin overview of every clearance session with per-student progress."""
+    school = request.user.school
+    sessions = (
+        ClearanceSession.objects
+        .filter(school=school, is_deleted=False)
+        .select_related('student__grade', 'student__stream', 'initiated_by')
+        .prefetch_related('departmental_items', 'role_items')
+    )
+
+    grade_id = request.GET.get('grade', '').strip()
+    status_filter = request.GET.get('status', '').strip().upper()
+    reason_filter = request.GET.get('reason', '').strip().upper()
+
+    if grade_id:
+        sessions = sessions.filter(student__grade_id=grade_id)
+    if status_filter == 'NOT_CLEARED':
+        sessions = sessions.exclude(status=ClearanceSession.Status.APPROVED)
+    elif status_filter in ClearanceSession.Status.values:
+        sessions = sessions.filter(status=status_filter)
+    if reason_filter in ClearanceSession.Reason.values:
+        sessions = sessions.filter(reason=reason_filter)
+
+    rows = []
+    for session in sessions[:500]:
+        cleared, flagged, pending, total = session.progress()
+        flagged_labels = [
+            _clearance_item_label(i)
+            for i in session.all_items() if i.status == i.Status.FLAGGED
+        ]
+        rows.append({
+            'session': session,
+            'cleared': cleared,
+            'flagged': flagged,
+            'pending': pending,
+            'total': total,
+            'pct': round(cleared * 100 / total) if total else 0,
+            'flagged_labels': flagged_labels,
+        })
+
+    stats = {
+        'total': sessions.count(),
+        'approved': sessions.filter(status=ClearanceSession.Status.APPROVED).count(),
+        'in_progress': sessions.filter(status=ClearanceSession.Status.IN_PROGRESS).count(),
+        'pending': sessions.filter(status=ClearanceSession.Status.PENDING).count(),
+    }
+
+    return render(request, 'portal/clearance/dashboard.html', {
+        'rows': rows,
+        'stats': stats,
+        'grades': GradeDefinition.objects.filter(school=school).order_by('sequence'),
+        'statuses': ClearanceSession.Status.choices,
+        'reasons': ClearanceSession.Reason.choices,
+        'selected_grade': grade_id,
+        'selected_status': status_filter,
+        'selected_reason': reason_filter,
+        'active': 'clearance',
+    })
+
+
+@admin_required
+def initiate_clearance(request):
+    """Start clearance sessions for one or many students."""
+    school = request.user.school
+    active_term = AcademicTerm.objects.filter(school=school, is_active=True).first()
+
+    if request.method == 'POST':
+        student_ids = request.POST.getlist('student_ids')
+        reason = request.POST.get('reason', ClearanceSession.Reason.GRADUATING)
+        if reason not in ClearanceSession.Reason.values:
+            reason = ClearanceSession.Reason.GRADUATING
+        try:
+            academic_year = int(request.POST.get('academic_year') or (active_term.year if active_term else timezone.now().year))
+        except (TypeError, ValueError):
+            academic_year = timezone.now().year
+        term = (request.POST.get('term') or (active_term.name if active_term else '')).strip()[:30]
+        include_roles = [r for r in request.POST.getlist('roles') if r in CLEARANCE_OPTIONAL_ROLES]
+        farm_mode = request.POST.get('farm_mode', 'auto')
+        if farm_mode not in ('auto', 'all', 'none'):
+            farm_mode = 'auto'
+        extra_department_ids = {
+            int(pk) for pk in request.POST.getlist('departments') if str(pk).isdigit()
+        }
+
+        students = list(Student.objects.filter(school=school, id__in=student_ids))
+        if not students:
+            messages.error(request, "Select at least one student to clear.")
+            return redirect(request.get_full_path())
+
+        created_count, skipped = 0, 0
+        for student in students:
+            existing = ClearanceSession.objects.filter(
+                school=school, student=student, is_deleted=False
+            ).exclude(status=ClearanceSession.Status.REJECTED).first()
+            if existing:
+                skipped += 1
+                continue
+
+            session = ClearanceSession.objects.create(
+                school=school,
+                student=student,
+                academic_year=academic_year,
+                term=term,
+                reason=reason,
+                initiated_by=request.user,
+            )
+            _generate_clearance_items(
+                session,
+                extra_department_ids=extra_department_ids,
+                include_roles=include_roles,
+                farm_mode=farm_mode,
+            )
+            _audit_clearance(
+                request, session,
+                f"Session initiated ({session.get_reason_display()}, {academic_year} {term})"
+            )
+            created_count += 1
+
+        msg = f"Initiated clearance for {created_count} student(s)."
+        if skipped:
+            msg += f" {skipped} skipped — already in progress."
+        messages.success(request, msg)
+        return redirect('portal:clearance_dashboard')
+
+    # GET — student picker filtered by grade/stream
+    grade_id = request.GET.get('grade_id', '').strip()
+    stream_id = request.GET.get('stream_id', '').strip()
+    query = request.GET.get('q', '').strip()
+
+    students = Student.objects.filter(school=school, is_alumni=False).select_related('grade', 'stream')
+    if grade_id:
+        students = students.filter(grade_id=grade_id)
+    if stream_id:
+        students = students.filter(stream_id=stream_id)
+    if query:
+        students = students.filter(
+            Q(first_name__icontains=query) | Q(last_name__icontains=query)
+            | Q(admission_number__icontains=query)
+        )
+    students = students.order_by('grade__sequence', 'last_name', 'first_name')[:300]
+
+    # Hide students that already have a live session
+    active_session_student_ids = set(
+        ClearanceSession.objects.filter(school=school, is_deleted=False)
+        .exclude(status=ClearanceSession.Status.REJECTED)
+        .values_list('student_id', flat=True)
+    )
+
+    streams = StreamDefinition.objects.filter(school=school, grade_id=grade_id) if grade_id else StreamDefinition.objects.none()
+
+    return render(request, 'portal/clearance/initiate.html', {
+        'grades': GradeDefinition.objects.filter(school=school).order_by('sequence'),
+        'streams': streams,
+        'students': students,
+        'active_session_student_ids': active_session_student_ids,
+        'departments': Department.objects.filter(
+            school=school, is_active=True, dept_type=Department.DeptType.ACADEMIC
+        ),
+        'optional_roles': [(r, RoleClearance.Role(r).label) for r in CLEARANCE_OPTIONAL_ROLES],
+        'reasons': ClearanceSession.Reason.choices,
+        'active_term': active_term,
+        'default_year': active_term.year if active_term else timezone.now().year,
+        'selected_grade': grade_id,
+        'selected_stream': stream_id,
+        'query': query,
+        'active': 'clearance',
+    })
+
+
+# ------------------------- Session detail & lifecycle -------------------------
+
+@admin_required
+def clearance_session_detail(request, pk):
+    session = get_object_or_404(
+        ClearanceSession.objects.select_related('student__grade', 'student__stream', 'initiated_by'),
+        pk=pk, school=request.user.school, is_deleted=False,
+    )
+    dept_items = list(
+        session.departmental_items
+        .select_related('department__head_of_department__user', 'cleared_by')
+        .order_by('department__name')
+    )
+    role_items = sorted(
+        session.role_items.select_related('cleared_by'),
+        key=lambda i: ROLE_CHECKPOINT_ORDER.index(i.role)
+        if i.role in ROLE_CHECKPOINT_ORDER else 99,
+    )
+    cleared, flagged, pending, total = session.progress()
+
+    # Departments/roles available for manually adding a checkpoint.
+    existing_dept_ids = {i.department_id for i in dept_items}
+    existing_roles = {i.role for i in role_items}
+
+    return render(request, 'portal/clearance/session_detail.html', {
+        'session': session,
+        'dept_items': dept_items,
+        'role_items': role_items,
+        'cleared': cleared,
+        'flagged': flagged,
+        'pending': pending,
+        'total': total,
+        'pct': round(cleared * 100 / total) if total else 0,
+        'audit_logs': session.clearance_audit_logs.select_related('user')[:50],
+        'addable_departments': Department.objects.filter(
+            school=request.user.school, is_active=True
+        ).exclude(pk__in=existing_dept_ids),
+        'addable_roles': [
+            (r, RoleClearance.Role(r).label)
+            for r in RoleClearance.Role.values if r not in existing_roles
+        ],
+        'can_delete': session.can_delete,
+        'active': 'clearance',
+    })
+
+
+@admin_required
+@require_POST
+def clearance_add_item(request, pk):
+    """Attach an extra checkpoint to an open session (e.g. enable Farm for a student)."""
+    session = get_object_or_404(
+        ClearanceSession, pk=pk, school=request.user.school, is_deleted=False
+    )
+    if session.status == ClearanceSession.Status.REJECTED:
+        messages.error(request, "This clearance session is rejected — re-open it first.")
+        return redirect('portal:clearance_session_detail', pk=pk)
+
+    dept_id = request.POST.get('department_id')
+    role = request.POST.get('role')
+    item = None
+    if dept_id:
+        dept = get_object_or_404(Department, pk=dept_id, school=request.user.school)
+        item, _ = DepartmentalClearance.objects.get_or_create(
+            session=session, department=dept, defaults={'school': session.school}
+        )
+    elif role in RoleClearance.Role.values:
+        item, created = RoleClearance.objects.get_or_create(
+            session=session, role=role, defaults={'school': session.school}
+        )
+        if created:
+            _auto_check_role_item(item)
+
+    if item is not None:
+        _audit_clearance(request, session, "Checkpoint added", item=item)
+        session.refresh_status()
+        messages.success(request, f"Added checkpoint: {_clearance_item_label(item)}.")
+    return redirect('portal:clearance_session_detail', pk=pk)
+
+
+@admin_required
+@require_POST
+def clearance_session_delete(request, pk):
+    """Soft-delete a session — blocked when financially tied or approved."""
+    session = get_object_or_404(
+        ClearanceSession, pk=pk, school=request.user.school, is_deleted=False
+    )
+    if not session.can_delete:
+        messages.error(
+            request,
+            "Cannot delete: this session is approved or has financial sign-off/flags attached."
+        )
+        return redirect('portal:clearance_session_detail', pk=pk)
+
+    session.is_deleted = True
+    session.deleted_at = timezone.now()
+    session.deleted_by = request.user
+    session.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by'])
+    log_activity(
+        request,
+        action="Clearance session deleted",
+        details=f"Student: {session.student}",
+        category='DELETE',
+    )
+    messages.success(request, f"Clearance session for {session.student} removed.")
+    return redirect('portal:clearance_dashboard')
+
+
+@admin_required
+@require_POST
+def clearance_session_reject(request, pk):
+    session = get_object_or_404(
+        ClearanceSession, pk=pk, school=request.user.school, is_deleted=False
+    )
+    reason = request.POST.get('reason', '').strip()
+    if not reason:
+        messages.error(request, "A reason is required to reject a clearance.")
+        return redirect('portal:clearance_session_detail', pk=pk)
+
+    session.status = ClearanceSession.Status.REJECTED
+    session.completed_at = timezone.now()
+    session.save(update_fields=['status', 'completed_at'])
+    _audit_clearance(request, session, "Session rejected", remarks=reason)
+    _notify_clearance(
+        request, session,
+        f"Clearance rejected: {session.student}",
+        f"The clearance for {session.student} ({session.student.admission_number}) was rejected. Reason: {reason}",
+    )
+    messages.success(request, "Clearance session rejected.")
+    return redirect('portal:clearance_session_detail', pk=pk)
+
+
+@admin_required
+@require_POST
+def clearance_session_reopen(request, pk):
+    session = get_object_or_404(
+        ClearanceSession, pk=pk, school=request.user.school, is_deleted=False
+    )
+    if session.status != ClearanceSession.Status.REJECTED:
+        messages.error(request, "Only rejected sessions can be re-opened.")
+        return redirect('portal:clearance_session_detail', pk=pk)
+    session.status = ClearanceSession.Status.PENDING
+    session.completed_at = None
+    session.save(update_fields=['status', 'completed_at'])
+    session.refresh_status()
+    _audit_clearance(request, session, "Session re-opened")
+    messages.success(request, "Clearance session re-opened.")
+    return redirect('portal:clearance_session_detail', pk=pk)
+
+
+# ------------------------- Item sign-off -------------------------
+
+def _get_clearance_item(school, kind, pk):
+    if kind == 'dept':
+        return get_object_or_404(
+            DepartmentalClearance.objects.select_related(
+                'session__student', 'department', 'cleared_by'
+            ),
+            pk=pk, school=school,
+        )
+    if kind == 'role':
+        return get_object_or_404(
+            RoleClearance.objects.select_related('session__student', 'cleared_by'),
+            pk=pk, school=school,
+        )
+    return None
+
+
+def _clearance_back(request, session=None):
+    """Redirect to a safe local `next` URL, else the session/worklist."""
+    next_url = request.POST.get('next') or request.GET.get('next') or ''
+    if next_url.startswith('/') and not next_url.startswith('//'):
+        return redirect(next_url)
+    if session is not None and request.user.role == User.Role.ADMIN:
+        return redirect('portal:clearance_session_detail', pk=session.pk)
+    return redirect('portal:clearance_worklist')
+
+
+@login_required
+@require_POST
+def clearance_update_item(request, kind, pk):
+    """Sign off, flag, or reset a single checkpoint. Staff act on their own
+    items; admins can override an already-actioned item with a reason."""
+    school = request.user.school
+    item = _get_clearance_item(school, kind, pk)
+    if item is None:
+        return HttpResponseForbidden("Unknown clearance item.")
+
+    session = item.session
+    if session.is_deleted or session.status == ClearanceSession.Status.REJECTED:
+        messages.error(request, "This clearance session is no longer active.")
+        return _clearance_back(request)
+
+    if not _user_can_clear(request.user, item):
+        messages.error(request, "Access Denied: this checkpoint is not assigned to you.")
+        return _clearance_back(request)
+
+    action = request.POST.get('action', '').strip()
+    remarks = request.POST.get('remarks', '').strip()
+    override_reason = request.POST.get('override_reason', '').strip()
+    is_admin = request.user.role == User.Role.ADMIN
+
+    status_map = {
+        'clear': item.Status.CLEARED,
+        'flag': item.Status.FLAGGED,
+        'reset': item.Status.PENDING,
+    }
+    if action not in status_map:
+        messages.error(request, "Invalid action.")
+        return _clearance_back(request, session)
+
+    if action == 'flag' and not remarks:
+        messages.error(request, "A remark is required when flagging a liability.")
+        return _clearance_back(request, session)
+
+    # Overriding somebody else's decision requires an audit reason (admin only).
+    already_actioned = item.status != item.Status.PENDING and item.cleared_by_id
+    if already_actioned and item.cleared_by_id != request.user.pk:
+        if not is_admin:
+            messages.error(request, "This checkpoint was already actioned — ask an admin to override.")
+            return _clearance_back(request, session)
+        if not override_reason:
+            messages.error(request, "An override reason is required.")
+            return _clearance_back(request, session)
+
+    item.status = status_map[action]
+    item.remarks = remarks
+    item.cleared_by = request.user
+    item.cleared_by_name = request.user.get_full_name() or request.user.username
+    item.cleared_at = timezone.now() if action == 'clear' else None
+    item.save()
+
+    audit_action = {
+        'clear': 'Marked cleared', 'flag': 'Flagged liability', 'reset': 'Reset to pending',
+    }[action]
+    audit_remarks = remarks
+    if already_actioned and override_reason:
+        audit_action = f"Override: {audit_action.lower()}"
+        audit_remarks = (
+            f"{remarks} | Override reason: {override_reason}"
+            if remarks else f"Override reason: {override_reason}"
+        )
+    _audit_clearance(request, session, audit_action, item=item, remarks=audit_remarks)
+
+    was_approved = session.status == ClearanceSession.Status.APPROVED
+    session.refresh_status()
+
+    if action == 'flag':
+        _notify_clearance(
+            request, session,
+            f"Clearance flag: {session.student}",
+            f"{_clearance_item_label(item)} flagged for {session.student} "
+            f"({session.student.admission_number}): {remarks}",
+        )
+    elif session.status == ClearanceSession.Status.APPROVED and not was_approved:
+        _notify_clearance(
+            request, session,
+            f"Clearance completed: {session.student}",
+            f"{session.student} ({session.student.admission_number}) has been cleared by "
+            f"all departments and is ready for the final certificate.",
+        )
+
+    messages.success(request, f"{_clearance_item_label(item)} updated.")
+    return _clearance_back(request, session)
+
+
+@login_required
+@require_POST
+def clearance_bulk_update(request):
+    """One-click bulk clearance from the staff worklist."""
+    school = request.user.school
+    scope = _clearance_scope(request.user)
+
+    refs = request.POST.getlist('items')
+    remarks = request.POST.get('remarks', '').strip()
+    cleared_count, denied_count = 0, 0
+    touched_sessions = set()
+
+    dept_ids = [int(r.split('-', 1)[1]) for r in refs if r.startswith('dept-') and r[5:].isdigit()]
+    role_ids = [int(r.split('-', 1)[1]) for r in refs if r.startswith('role-') and r[5:].isdigit()]
+
+    dept_items = DepartmentalClearance.objects.filter(
+        pk__in=dept_ids, school=school
+    ).select_related('session__student', 'department')
+    role_items = RoleClearance.objects.filter(
+        pk__in=role_ids, school=school
+    ).select_related('session__student')
+
+    dept_subject_map = {}
+    d_ids = {i.department_id for i in dept_items}
+    for dept_id, subject_id in Subject.objects.filter(
+        school=school, clearance_departments__id__in=d_ids
+    ).values_list('clearance_departments__id', 'id'):
+        dept_subject_map.setdefault(dept_id, set()).add(subject_id)
+
+    for item in list(dept_items) + list(role_items):
+        session = item.session
+        if session.is_deleted or session.status == ClearanceSession.Status.REJECTED:
+            continue
+        if item.status == item.Status.CLEARED:
+            continue
+        if item.status != item.Status.PENDING and item.cleared_by_id \
+                and item.cleared_by_id != request.user.pk and not scope['is_admin']:
+            denied_count += 1
+            continue
+        if not _item_in_scope(scope, item, dept_subject_map):
+            denied_count += 1
+            continue
+
+        item.status = item.Status.CLEARED
+        if remarks:
+            item.remarks = remarks
+        item.cleared_by = request.user
+        item.cleared_by_name = request.user.get_full_name() or request.user.username
+        item.cleared_at = timezone.now()
+        item.save()
+        _audit_clearance(request, session, "Bulk marked cleared", item=item, remarks=remarks)
+        touched_sessions.add(session.pk)
+        cleared_count += 1
+
+    for session in ClearanceSession.objects.filter(pk__in=touched_sessions):
+        was_approved = session.status == ClearanceSession.Status.APPROVED
+        session.refresh_status()
+        if session.status == ClearanceSession.Status.APPROVED and not was_approved:
+            _notify_clearance(
+                request, session,
+                f"Clearance completed: {session.student}",
+                f"{session.student} ({session.student.admission_number}) has been cleared by "
+                f"all departments and is ready for the final certificate.",
+            )
+
+    if cleared_count:
+        messages.success(request, f"Cleared {cleared_count} checkpoint(s).")
+    if denied_count:
+        messages.error(request, f"{denied_count} checkpoint(s) skipped — not assigned to you.")
+    if not cleared_count and not denied_count:
+        messages.info(request, "Nothing to clear.")
+    return redirect('portal:clearance_worklist')
+
+
+# ------------------------- Staff worklist -------------------------
+
+@login_required
+def clearance_worklist(request):
+    """Role-restricted worklist: HODs, subject teachers and support staff see
+    only the checkpoints they are responsible for."""
+    if request.user.role not in (User.Role.ADMIN, User.Role.TEACHER, User.Role.SUPPORT_STAFF):
+        messages.error(request, "Access Denied: this page is for staff only.")
+        return redirect('portal:dashboard')
+    if not request.user.school:
+        messages.error(request, "Your account is not linked to any school.")
+        return redirect('portal:dashboard')
+
+    pending, flagged, done = _worklist_items(request.user)
+
+    return render(request, 'portal/clearance/worklist.html', {
+        'pending_items': pending,
+        'flagged_items': flagged,
+        'done_items': done,
+        'active': 'clearance',
+    })
+
+
+# ------------------------- Departments management -------------------------
+
+@admin_required
+def clearance_departments(request):
+    """Manage clearance departments: assign HODs, map subjects, toggle active."""
+    school = request.user.school
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'seed':
+            from portal.management.commands.seed_clearance_departments import (
+                seed_clearance_departments_for_school,
+            )
+            created, linked = seed_clearance_departments_for_school(school)
+            messages.success(
+                request,
+                f"Seeded {created} department(s) and linked {linked} subject(s)."
+            )
+            return redirect('portal:clearance_departments')
+
+        if action == 'add':
+            name = request.POST.get('name', '').strip()
+            code = request.POST.get('code', '').strip().upper()[:20]
+            dept_type = request.POST.get('dept_type', Department.DeptType.ACADEMIC)
+            if dept_type not in Department.DeptType.values:
+                dept_type = Department.DeptType.ACADEMIC
+            if not name or not code:
+                messages.error(request, "Name and code are required.")
+            elif Department.objects.filter(school=school, code=code).exists():
+                messages.error(request, f"A department with code {code} already exists.")
+            else:
+                Department.objects.create(
+                    school=school, name=name, code=code, dept_type=dept_type,
+                    role_key=request.POST.get('role_key', '') if dept_type == Department.DeptType.OPERATIONAL else '',
+                    is_conditional=bool(request.POST.get('is_conditional')),
+                )
+                messages.success(request, f"Department '{name}' added.")
+            return redirect('portal:clearance_departments')
+
+        if action == 'save':
+            dept = get_object_or_404(Department, pk=request.POST.get('dept_id'), school=school)
+            dept.name = request.POST.get('name', dept.name).strip() or dept.name
+            dept.is_active = bool(request.POST.get('is_active'))
+            dept.is_conditional = bool(request.POST.get('is_conditional'))
+            head_id = request.POST.get('head_of_department')
+            dept.head_of_department = TeacherProfile.objects.filter(
+                school=school, pk=head_id
+            ).first() if head_id else None
+            dept.save()
+            subject_ids = [s for s in request.POST.getlist('subjects') if str(s).isdigit()]
+            dept.subjects.set(Subject.objects.filter(school=school, pk__in=subject_ids))
+            messages.success(request, f"Department '{dept.name}' updated.")
+            return redirect('portal:clearance_departments')
+
+        if action == 'delete':
+            dept = get_object_or_404(Department, pk=request.POST.get('dept_id'), school=school)
+            if dept.clearance_items.exists():
+                messages.error(request, f"'{dept.name}' has clearance records — deactivate it instead.")
+            else:
+                dept.delete()
+                messages.success(request, "Department removed.")
+            return redirect('portal:clearance_departments')
+
+    departments = Department.objects.filter(school=school).prefetch_related('subjects').select_related('head_of_department')
+    return render(request, 'portal/clearance/departments.html', {
+        'departments': departments,
+        'teachers': TeacherProfile.objects.filter(school=school).order_by('first_name', 'last_name'),
+        'subjects': Subject.objects.filter(school=school, is_active=True).order_by('name'),
+        'role_choices': RoleClearance.Role.choices,
+        'active': 'clearance',
+    })
+
+
+# ------------------------- Student / parent read-only view -------------------------
+
+@login_required
+def student_clearance_status(request, student_id):
+    """Read-only clearance progress for parents (verified link) and staff."""
+    student = get_object_or_404(Student, pk=student_id, school=request.user.school)
+
+    if request.user.role == User.Role.PARENT:
+        linked = ParentStudentLink.objects.filter(
+            parent=request.user, student=student, is_verified=True
+        ).exists()
+        if not linked:
+            messages.error(request, "Access Denied: this student is not linked to your account.")
+            return redirect('portal:parent_dashboard')
+    elif request.user.role not in (User.Role.ADMIN, User.Role.TEACHER):
+        messages.error(request, "Access Denied.")
+        return redirect('portal:dashboard')
+
+    sessions = (
+        ClearanceSession.objects
+        .filter(school=request.user.school, student=student, is_deleted=False)
+        .prefetch_related('departmental_items__department', 'role_items', 'departmental_items__cleared_by', 'role_items__cleared_by')
+        .order_by('-initiated_at')
+    )
+    session_rows = []
+    for session in sessions:
+        cleared, flagged, pending, total = session.progress()
+        items = sorted(
+            session.all_items(),
+            key=lambda i: (0 if isinstance(i, DepartmentalClearance) else 1,
+                           _clearance_item_label(i)),
+        )
+        for i in items:
+            i.item_label = _clearance_item_label(i)
+        session_rows.append({
+            'session': session,
+            'items': items,
+            'cleared': cleared,
+            'flagged': flagged,
+            'pending': pending,
+            'total': total,
+            'pct': round(cleared * 100 / total) if total else 0,
+        })
+
+    return render(request, 'portal/clearance/student_status.html', {
+        'student': student,
+        'session_rows': session_rows,
+        'active': 'clearance',
+    })
+
+
+# ------------------------- Printable form & export -------------------------
+
+@staff_required
+def clearance_print(request, pk):
+    """Printable final clearance certificate / sign-off form."""
+    session = get_object_or_404(
+        ClearanceSession.objects.select_related('student__grade', 'student__stream', 'initiated_by'),
+        pk=pk, school=request.user.school, is_deleted=False,
+    )
+    dept_items = list(
+        session.departmental_items
+        .select_related('department__head_of_department__user', 'cleared_by__teacher_profile')
+        .order_by('department__name')
+    )
+    role_items = sorted(
+        session.role_items.select_related('cleared_by__teacher_profile'),
+        key=lambda i: ROLE_CHECKPOINT_ORDER.index(i.role)
+        if i.role in ROLE_CHECKPOINT_ORDER else 99,
+    )
+    branding = SchoolBranding.objects.filter(school=request.user.school).first()
+
+    def _signer_signature(item):
+        profile = getattr(item.cleared_by, 'teacher_profile', None) if item.cleared_by else None
+        return profile.signature if profile and profile.signature else None
+
+    # Flattened print rows with serial numbers and a type flag for the template.
+    serial = 0
+    for item in role_items:
+        serial += 1
+        item.serial = serial
+        item.is_role = True
+        item.print_label = item.get_role_display()
+        item.signer_signature = _signer_signature(item)
+    for item in dept_items:
+        serial += 1
+        item.serial = serial
+        item.is_role = False
+        item.print_label = item.department.name
+        item.signer_signature = _signer_signature(item)
+
+    # Prefill the class-teacher sign-off with the student's assigned class
+    # teacher (stream first, then grade); fall back to whoever cleared the
+    # class-teacher checkpoint.
+    student = session.student
+    class_teacher = None
+    ct_qs = TeacherProfile.objects.filter(school=request.user.school)
+    if student.stream_id:
+        # Exact stream assignment first, then a grade-level class teacher.
+        class_teacher = (
+            ct_qs.filter(assigned_stream_id=student.stream_id).first()
+            or ct_qs.filter(
+                assigned_grade_id=student.grade_id, assigned_stream__isnull=True
+            ).first()
+        )
+    elif student.grade_id:
+        class_teacher = ct_qs.filter(assigned_grade_id=student.grade_id).first()
+
+    class_teacher_item = next(
+        (i for i in role_items if i.role == RoleClearance.Role.CLASS_TEACHER), None
+    )
+    if class_teacher:
+        class_teacher_name = f"{class_teacher.first_name} {class_teacher.last_name}".strip()
+        class_teacher_signature = class_teacher.signature or None
+    elif class_teacher_item:
+        class_teacher_name = class_teacher_item.cleared_by_name
+        class_teacher_signature = _signer_signature(class_teacher_item)
+    else:
+        class_teacher_name = ''
+        class_teacher_signature = None
+
+    return render(request, 'portal/clearance/print_form.html', {
+        'session': session,
+        'dept_items': dept_items,
+        'role_items': role_items,
+        'print_items': role_items + dept_items,
+        'class_teacher_signature': class_teacher_signature,
+        'class_teacher_name': class_teacher_name,
+        'branding': branding,
+        'school': request.user.school,
+        'generated_at': timezone.now(),
+    })
+
+
+@admin_required
+def clearance_export(request):
+    """Excel summary of all live clearance sessions."""
+    school = request.user.school
+    sessions = (
+        ClearanceSession.objects
+        .filter(school=school, is_deleted=False)
+        .select_related('student__grade', 'student__stream', 'initiated_by')
+        .prefetch_related('departmental_items__department', 'role_items')
+        .order_by('-initiated_at')
+    )
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Clearance Summary"
+    ws.append([
+        'Admission No', 'Student', 'Grade', 'Stream', 'Reason', 'Year', 'Term',
+        'Status', 'Cleared', 'Flagged', 'Pending', 'Total Checkpoints',
+        'Flagged Items', 'Initiated By', 'Initiated At', 'Completed At',
+    ])
+    for cell in ws[1]:
+        cell.font = openpyxl.styles.Font(bold=True)
+
+    for session in sessions:
+        cleared, flagged, pending, total = session.progress()
+        flagged_labels = '; '.join(
+            _clearance_item_label(i)
+            for i in session.all_items() if i.status == i.Status.FLAGGED
+        )
+        ws.append([
+            session.student.admission_number,
+            f"{session.student.first_name} {session.student.last_name}",
+            session.student.grade.name if session.student.grade else '',
+            session.student.stream.name if session.student.stream else '',
+            session.get_reason_display(),
+            session.academic_year,
+            session.term,
+            session.get_status_display(),
+            cleared, flagged, pending, total,
+            flagged_labels,
+            _clearance_actor_name(session.initiated_by) if session.initiated_by else '',
+            session.initiated_at.strftime('%Y-%m-%d %H:%M') if session.initiated_at else '',
+            session.completed_at.strftime('%Y-%m-%d %H:%M') if session.completed_at else '',
+        ])
+
+    for i, width in enumerate([14, 24, 10, 8, 12, 8, 10, 12, 8, 8, 9, 10, 45, 24, 17, 17], 1):
+        ws.column_dimensions[get_column_letter(i)].width = width
+    ws.freeze_panes = "A2"
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    log_activity(request, "Clearance summary exported", category='OTHER')
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = 'attachment; filename="clearance_summary.xlsx"'
+    return response
+
+
+@admin_required
+def clearance_print_list(request):
+    """Branded printable register of clearance sessions — honours the same
+    grade / status / reason filters as the dashboard so admins can print the
+    approved (cleared), in-progress, pending or rejected lists."""
+    school = request.user.school
+    sessions = (
+        ClearanceSession.objects
+        .filter(school=school, is_deleted=False)
+        .select_related('student__grade', 'student__stream', 'initiated_by')
+        .prefetch_related('departmental_items__department', 'role_items')
+        .order_by('student__grade__sequence', 'student__last_name', 'student__first_name')
+    )
+
+    grade_id = request.GET.get('grade', '').strip()
+    status_filter = request.GET.get('status', '').strip().upper()
+    reason_filter = request.GET.get('reason', '').strip().upper()
+
+    grade_name = ''
+    if grade_id:
+        sessions = sessions.filter(student__grade_id=grade_id)
+        grade = GradeDefinition.objects.filter(school=school, pk=grade_id).first()
+        grade_name = grade.name if grade else ''
+    if status_filter == 'NOT_CLEARED':
+        sessions = sessions.exclude(status=ClearanceSession.Status.APPROVED)
+    elif status_filter in ClearanceSession.Status.values:
+        sessions = sessions.filter(status=status_filter)
+    else:
+        status_filter = ''
+    if reason_filter in ClearanceSession.Reason.values:
+        sessions = sessions.filter(reason=reason_filter)
+    else:
+        reason_filter = ''
+
+    rows = []
+    for session in sessions[:1000]:
+        cleared, flagged, pending, total = session.progress()
+        flagged_labels = [
+            _clearance_item_label(i)
+            for i in session.all_items() if i.status == i.Status.FLAGGED
+        ]
+        rows.append({
+            'session': session,
+            'cleared': cleared,
+            'flagged': flagged,
+            'pending': pending,
+            'total': total,
+            'pct': round(cleared * 100 / total) if total else 0,
+            'flagged_labels': flagged_labels,
+        })
+
+    filter_desc = []
+    filter_desc.append(
+        'Not cleared' if status_filter == 'NOT_CLEARED'
+        else dict(ClearanceSession.Status.choices).get(status_filter, 'All statuses')
+    )
+    if grade_name:
+        filter_desc.append(grade_name)
+    if reason_filter:
+        filter_desc.append(dict(ClearanceSession.Reason.choices)[reason_filter])
+
+    return render(request, 'portal/clearance/print_list.html', {
+        'rows': rows,
+        'branding': SchoolBranding.objects.filter(school=school).first(),
+        'school': school,
+        'status_filter': status_filter,
+        'filter_desc': ' · '.join(filter_desc),
+        'generated_at': timezone.now(),
+    })
+
+
+@admin_required
+def clearance_pdf(request):
+    """Branded PDF register of clearance sessions — same grade / status /
+    reason filters as the dashboard (cleared = APPROVED, in progress, etc.)."""
+    school = request.user.school
+    sessions = (
+        ClearanceSession.objects
+        .filter(school=school, is_deleted=False)
+        .select_related('student__grade', 'student__stream', 'initiated_by')
+        .prefetch_related('departmental_items__department', 'role_items')
+        .order_by('student__grade__sequence', 'student__last_name', 'student__first_name')
+    )
+
+    grade_id = request.GET.get('grade', '').strip()
+    status_filter = request.GET.get('status', '').strip().upper()
+    reason_filter = request.GET.get('reason', '').strip().upper()
+
+    grade_name = ''
+    if grade_id:
+        sessions = sessions.filter(student__grade_id=grade_id)
+        grade = GradeDefinition.objects.filter(school=school, pk=grade_id).first()
+        grade_name = grade.name if grade else ''
+    if status_filter == 'NOT_CLEARED':
+        sessions = sessions.exclude(status=ClearanceSession.Status.APPROVED)
+    elif status_filter in ClearanceSession.Status.values:
+        sessions = sessions.filter(status=status_filter)
+    else:
+        status_filter = ''
+    if reason_filter in ClearanceSession.Reason.values:
+        sessions = sessions.filter(reason=reason_filter)
+    else:
+        reason_filter = ''
+
+    filter_desc = [
+        'Not cleared' if status_filter == 'NOT_CLEARED'
+        else dict(ClearanceSession.Status.choices).get(status_filter, 'All statuses')
+    ]
+    if grade_name:
+        filter_desc.append(grade_name)
+    if reason_filter:
+        filter_desc.append(dict(ClearanceSession.Reason.choices)[reason_filter])
+
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.units import inch
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import (
+        SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer,
+        Image as RLImage,
+    )
+    from reportlab.lib.utils import ImageReader
+    from reportlab.lib import colors
+
+    response = HttpResponse(content_type='application/pdf')
+    fname_bits = ['clearance', status_filter.lower() or 'all']
+    if grade_name:
+        fname_bits.append(grade_name.replace(' ', '_'))
+    response['Content-Disposition'] = f'attachment; filename="{"_".join(fname_bits)}.pdf"'
+
+    doc = SimpleDocTemplate(
+        response, pagesize=landscape(A4),
+        rightMargin=0.4 * inch, leftMargin=0.4 * inch,
+        topMargin=1.2 * inch, bottomMargin=0.5 * inch,
+    )
+
+    st_title = ParagraphStyle('t', fontSize=14, leading=17, alignment=1,
+                              fontName='Helvetica-Bold', textColor=colors.HexColor('#0f172a'))
+    st_sub = ParagraphStyle('s', fontSize=9, leading=12, alignment=1,
+                            textColor=colors.HexColor('#64748b'), spaceAfter=10)
+    st_cell = ParagraphStyle('c', fontSize=8, leading=10, textColor=colors.HexColor('#334155'))
+    st_head = ParagraphStyle('h', fontSize=7.5, leading=9, textColor=colors.white,
+                             fontName='Helvetica-Bold')
+    st_sig = ParagraphStyle('sig', fontSize=9, leading=14, textColor=colors.HexColor('#334155'))
+
+    story = [
+        Paragraph("Student Clearance Register", st_title),
+        Paragraph(
+            f"{' · '.join(filter_desc)} &nbsp;·&nbsp; Generated {timezone.now():%d %b %Y %H:%M}",
+            st_sub,
+        ),
+    ]
+
+    status_labels = {
+        'APPROVED': 'CLEARED', 'IN_PROGRESS': 'IN PROGRESS',
+        'PENDING': 'PENDING', 'REJECTED': 'REJECTED',
+    }
+    data = [[Paragraph(h, st_head) for h in
+             ['#', 'Adm No', 'Student', 'Grade / Stream', 'Reason', 'Progress',
+              'Status', 'Flagged Items', 'Initiated', 'Completed']]]
+    for idx, session in enumerate(sessions[:1000], 1):
+        cleared, flagged, pending, total = session.progress()
+        flags = ', '.join(
+            _clearance_item_label(i)
+            for i in session.all_items() if i.status == i.Status.FLAGGED
+        )
+        st = session.student
+        data.append([
+            str(idx),
+            Paragraph(st.admission_number or '', st_cell),
+            Paragraph(f"<b>{st.first_name} {st.last_name}</b>", st_cell),
+            Paragraph(
+                (st.grade.name if st.grade else '') +
+                (f" · {st.stream.name}" if st.stream else ''), st_cell),
+            Paragraph(
+                f"{session.get_reason_display()}<br/>{session.academic_year}"
+                + (f" · {session.term}" if session.term else ''), st_cell),
+            Paragraph(f"{cleared}/{total}", st_cell),
+            Paragraph(f"<b>{status_labels.get(session.status, session.status)}</b>", st_cell),
+            Paragraph(flags or '—', st_cell),
+            Paragraph(session.initiated_at.strftime('%d/%m/%Y'), st_cell),
+            Paragraph(
+                session.completed_at.strftime('%d/%m/%Y') if session.completed_at else '—',
+                st_cell),
+        ])
+
+    w = doc.width
+    col_widths = [0.3 * inch, 0.75 * inch, 1.5 * inch, 0.95 * inch, 1.15 * inch,
+                  0.55 * inch, 0.85 * inch, w - (0.3 + 0.75 + 1.5 + 0.95 + 1.15 + 0.55 + 0.85 + 0.75 + 0.8) * inch,
+                  0.75 * inch, 0.8 * inch]
+    table = Table(data, colWidths=col_widths, repeatRows=1)
+    table.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#cbd5e1')),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4f46e5')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('LEFTPADDING', (0, 0), (-1, -1), 4),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    story.append(table)
+
+    # Signature block — registrar/admin issuing the list + Head of Institution.
+    branding = SchoolBranding.objects.filter(school=school).first()
+
+    def _sig_img(field):
+        try:
+            if field and os.path.exists(field.path):
+                iw, ih = ImageReader(field.path).getSize()
+                scale = min(1.7 * inch / iw, 0.5 * inch / ih)
+                return RLImage(field.path, width=iw * scale, height=ih * scale)
+        except Exception:
+            pass
+        return None
+
+    def _sig_cell(img, name, role):
+        parts = []
+        if img:
+            parts.append(img)
+        parts.append(Paragraph("__________________________", st_sig))
+        parts.append(Paragraph(f"<b>{name}</b> — {role}" if name else role, st_sig))
+        return parts
+
+    officer_profile = getattr(request.user, 'teacher_profile', None)
+    head_title = branding.get_head_designation_display() if branding else "Head of Institution"
+    head_name = branding.head_name if branding else ''
+
+    footer = Table(
+        [[
+            [Paragraph("Date: ____________________", st_sig)],
+            _sig_cell(
+                _sig_img(officer_profile.signature)
+                if officer_profile and officer_profile.signature else None,
+                request.user.get_full_name() or request.user.username,
+                "Registrar / Administrator",
+            ),
+            _sig_cell(
+                _sig_img(branding.head_signature) if branding else None,
+                head_name, head_title,
+            ),
+        ]],
+        colWidths=[w * 0.5, w * 0.25, w * 0.25],
+    )
+    footer.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'BOTTOM'),
+        ('TOPPADDING', (0, 0), (-1, -1), 30),
+    ]))
+    story.append(footer)
+
+    doc.build(
+        story,
+        onFirstPage=partial(_draw_timetable_branding_header, school=school, branding=branding),
+        onLaterPages=partial(_draw_timetable_branding_header, school=school, branding=branding),
+    )
+    log_activity(request, "Clearance register PDF generated", category='OTHER')
+    return response
+
+
+# ----------------------------------------------------------------------
+# 23. Notifications
+# ----------------------------------------------------------------------
+
+@login_required
+def notifications_list(request):
+    """All notifications for the current user."""
+    if not request.user.school_id:
+        messages.error(request, "No school context.")
+        return redirect('portal:dashboard')
+    # Notifications auto-expire after two weeks.
+    purge_old_notifications(school=request.user.school, days=14)
+    qs = Notification.objects.filter(
+        school=request.user.school, recipient=request.user
+    ).select_related('actor')
+    return render(request, 'portal/notifications.html', {
+        'notifications': qs[:200],
+        'unread_count': qs.filter(is_read=False).count(),
+        'active': 'notifications',
+    })
+
+
+@login_required
+def notification_open(request, pk):
+    """Mark a notification read and follow its link."""
+    n = get_object_or_404(
+        Notification, pk=pk, school=request.user.school, recipient=request.user
+    )
+    if not n.is_read:
+        n.is_read = True
+        n.save(update_fields=['is_read'])
+    if n.link and n.link.startswith('/') and not n.link.startswith('//'):
+        return redirect(n.link)
+    return redirect('portal:notifications')
+
+
+@login_required
+@require_POST
+def notifications_mark_all(request):
+    Notification.objects.filter(
+        school=request.user.school, recipient=request.user, is_read=False
+    ).update(is_read=True)
+    return redirect('portal:notifications')

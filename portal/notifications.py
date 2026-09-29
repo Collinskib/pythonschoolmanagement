@@ -1,0 +1,313 @@
+"""Notification helpers — event-driven staff notifications.
+
+Usage:
+    from portal.notifications import notify
+
+    notify(school, [user1, user2], title="...", body="...",
+           kind=Notification.Kind.ASSESSMENT, link=reverse(...),
+           dedupe_key='unique-per-event')
+"""
+from collections import defaultdict
+from datetime import date, timedelta
+
+from django.utils import timezone
+
+from .models import (
+    Assessment, GradeDefinition, Mark, Notification, Student,
+    SubjectAssignment, TeacherProfile, User,
+)
+
+
+def _resolve_user(recipient):
+    """Accept a User, a TeacherProfile, or a SupportStaffProfile-like object."""
+    if recipient is None:
+        return None
+    if isinstance(recipient, User):
+        return recipient
+    user = getattr(recipient, 'user', None)
+    return user if isinstance(user, User) else None
+
+
+def notify(school, recipients, *, title, body='', kind=Notification.Kind.GENERIC,
+           link='', actor=None, dedupe_key=''):
+    """Create notifications for a set of recipients (users or profiles).
+
+    Skips None users and duplicates. When ``dedupe_key`` is given, repeat
+    triggers for the same event+recipient are silently ignored.
+    Returns the number of notifications created."""
+    seen, created = set(), 0
+    for recipient in recipients:
+        user = _resolve_user(recipient)
+        if not user or user.pk in seen or user.school_id != school.pk:
+            continue
+        seen.add(user.pk)
+        if actor and user.pk == actor.pk:
+            continue  # don't notify the actor about their own action
+        if dedupe_key:
+            _, was_created = Notification.objects.get_or_create(
+                school=school, recipient=user, dedupe_key=dedupe_key,
+                defaults={
+                    'actor': actor, 'kind': kind,
+                    'title': title, 'body': body, 'link': link,
+                },
+            )
+            created += int(was_created)
+        else:
+            Notification.objects.create(
+                school=school, recipient=user, actor=actor, kind=kind,
+                title=title, body=body, link=link,
+            )
+            created += 1
+    return created
+
+
+def _assessment_grade_ids(assessment):
+    """GradeDefinition ids an assessment applies to."""
+    if assessment.type == Assessment.Type.SPECIFIC_CLASSES:
+        return set(assessment.applicable_grades.values_list('id', flat=True))
+    return set(
+        GradeDefinition.objects.filter(school=assessment.school)
+        .values_list('id', flat=True)
+    )
+
+
+def assessment_audience(assessment):
+    """TeacherProfiles who teach in the grades an assessment covers.
+
+    Includes subject teachers (via SubjectAssignment into the grade or one of
+    its streams) and class teachers assigned to those grades/streams."""
+    school = assessment.school
+    grade_ids = _assessment_grade_ids(assessment)
+
+    teacher_ids = set(
+        SubjectAssignment.objects.filter(school=school)
+        .filter(_assignment_grade_q(grade_ids))
+        .values_list('teacher_id', flat=True)
+    )
+    teacher_ids.update(
+        TeacherProfile.objects.filter(
+            school=school, is_class_teacher=True, assigned_grade_id__in=grade_ids
+        ).values_list('id', flat=True)
+    )
+    teacher_ids.update(
+        TeacherProfile.objects.filter(
+            school=school, is_class_teacher=True,
+            assigned_stream__grade_id__in=grade_ids,
+        ).values_list('id', flat=True)
+    )
+
+    return list(
+        TeacherProfile.objects.filter(pk__in=teacher_ids)
+        .select_related('user')
+    )
+
+
+def _assignment_grade_q(grade_ids):
+    from django.db.models import Q
+    return Q(grade_id__in=grade_ids) | Q(stream__grade_id__in=grade_ids)
+
+
+def teachers_with_missing_marks(assessment):
+    """Teachers (with users) who still have students lacking marks for this
+    assessment in a subject they teach — the right audience for deadline
+    reminders."""
+    school = assessment.school
+    grade_ids = _assessment_grade_ids(assessment)
+    if not grade_ids:
+        return []
+
+    assignments = list(
+        SubjectAssignment.objects.filter(school=school)
+        .filter(_assignment_grade_q(grade_ids))
+        .select_related('teacher__user', 'stream')
+    )
+    if not assignments:
+        return []
+
+    # Students per stream / stream-less grade
+    stream_students = defaultdict(list)
+    grade_students = defaultdict(list)
+    for sid, stream_id, grade_id in Student.objects.filter(
+        school=school, is_alumni=False
+    ).values_list('id', 'stream_id', 'grade_id'):
+        if stream_id:
+            stream_students[stream_id].append(sid)
+        elif grade_id in grade_ids:
+            grade_students[grade_id].append(sid)
+
+    marked = set(
+        Mark.objects.filter(school=school, assessment=assessment)
+        .values_list('student_id', 'subject_id')
+    )
+
+    pending = {}
+    for a in assignments:
+        if not a.teacher_id or not a.subject_id:
+            continue
+        if a.stream_id:
+            student_ids = stream_students.get(a.stream_id, [])
+        else:
+            student_ids = grade_students.get(a.grade_id, [])
+        if any((sid, a.subject_id) not in marked for sid in student_ids):
+            pending[a.teacher_id] = a.teacher
+
+    return [t for t in pending.values() if getattr(t, 'user', None)]
+
+
+def notify_assessment_event(assessment, *, actor=None, event='created'):
+    """Fan out an assessment-created / deadline-changed notification."""
+    grades_label = (
+        "all classes" if assessment.type == Assessment.Type.ALL_CLASSES
+        else "selected classes"
+    )
+    deadline = assessment.deadline
+    if isinstance(deadline, str):  # views may assign the raw POST value
+        from django.utils.dateparse import parse_date
+        deadline = parse_date(deadline)
+    deadline_txt = deadline.strftime('%d %b %Y') if deadline else "not set"
+    if event == 'created':
+        title = f"New assessment: {assessment.name}"
+        body = (
+            f"Assessment '{assessment.name}' ({assessment.academic_year} "
+            f"{assessment.get_term_display()}) was created for {grades_label}. "
+            f"Marks entry deadline: {deadline_txt}."
+        )
+    else:
+        title = f"Deadline updated: {assessment.name}"
+        body = (
+            f"The marks entry deadline for '{assessment.name}' is now {deadline_txt}."
+        )
+    return notify(
+        assessment.school, assessment_audience(assessment),
+        title=title, body=body,
+        kind=Notification.Kind.ASSESSMENT,
+        link='/academics/assessments/', actor=actor,
+    )
+
+
+def send_assessment_deadline_reminders(*, days_ahead=3, today=None):
+    """Notify teachers with missing marks for assessments whose marks-entry
+    deadline is within ``days_ahead`` days. Idempotent — one notification per
+    teacher per day-count per assessment.
+    Returns (reminders_sent, assessments_seen)."""
+    today = today or timezone.now().date()
+    horizon = today + timedelta(days=days_ahead)
+
+    assessments = Assessment.objects.filter(
+        is_active=True, deadline__isnull=False,
+        deadline__lte=horizon, deadline__gte=today,
+    ).prefetch_related('applicable_grades')
+
+    sent = 0
+    for assessment in assessments:
+        days_left = (assessment.deadline - today).days
+        urgency = "today" if days_left == 0 else f"in {days_left} day{'s' if days_left != 1 else ''}"
+        teachers = teachers_with_missing_marks(assessment)
+        sent += notify(
+            assessment.school, teachers,
+            title=f"Marks deadline {urgency}: {assessment.name}",
+            body=(
+                f"Marks for '{assessment.name}' are due {urgency} "
+                f"({assessment.deadline:%d %b %Y}) and some of your students "
+                "still have no scores entered."
+            ),
+            kind=Notification.Kind.ASSESSMENT_DEADLINE,
+            link='/academics/assessments/',
+            dedupe_key=f"deadline:{assessment.pk}:{days_left}",
+        )
+    return sent, assessments.count()
+
+
+def notify_timetable_published(batch, *, actor=None):
+    """When a timetable batch is published: teachers with entries get a personal
+    'your schedule is ready' note; all other teachers get a generic heads-up."""
+    school = batch.school
+    with_entries = set(
+        batch.entries.exclude(assignment__teacher__isnull=True)
+        .values_list('assignment__teacher_id', flat=True)
+    ) | set(
+        batch.entries.exclude(elective_group_subject__teacher__isnull=True)
+        .values_list('elective_group_subject__teacher_id', flat=True)
+    )
+    teachers = list(
+        TeacherProfile.objects.filter(school=school).select_related('user')
+    )
+    label = f"{batch.academic_term} — {batch.get_learning_stage_display()}"
+    sent = 0
+    for t in teachers:
+        if t.pk in with_entries:
+            sent += notify(
+                school, [t],
+                title=f"Your timetable is available: {label}",
+                body="Your teaching schedule has been published — open your timetable to view your periods.",
+                kind=Notification.Kind.TIMETABLE,
+                link=f'/timetable/teacher/{t.pk}/', actor=actor,
+                dedupe_key=f"timetable:{batch.pk}",
+            )
+    sent += notify(
+        school,
+        [t for t in teachers if t.pk not in with_entries],
+        title=f"New timetable published: {label}",
+        body="A new school timetable was published — open Timetable to view it.",
+        kind=Notification.Kind.TIMETABLE,
+        link='/timetable/public/', actor=actor,
+        dedupe_key=f"timetable:{batch.pk}",
+    )
+    return sent
+
+
+def notify_election_closed(election, *, actor=None):
+    """Voting closed — tell admins and the returning officer to tally."""
+    recipients = list(
+        User.objects.filter(school=election.school, role=User.Role.ADMIN)
+    )
+    officer = election.returning_officer
+    if officer and getattr(officer, 'user', None):
+        recipients.append(officer.user)
+    return notify(
+        election.school, recipients,
+        title=f"Voting closed: {election.title}",
+        body="Balloting has ended — tally the results and declare winners from the election detail page.",
+        kind=Notification.Kind.ELECTION,
+        link=f'/elections/{election.pk}/results/', actor=actor,
+        dedupe_key=f"election-closed:{election.pk}",
+    )
+
+
+def notify_election_declared(election, *, actor=None):
+    """Results declared — inform all staff; admins/officer get a results link."""
+    staff = list(
+        User.objects.filter(
+            school=election.school,
+            role__in=[User.Role.ADMIN, User.Role.TEACHER, User.Role.SUPPORT_STAFF],
+        )
+    )
+    # Results page is admin-only — only admins get the link.
+    officers = [u for u in staff if u.role == User.Role.ADMIN]
+
+    sent = notify(
+        election.school, officers,
+        title=f"Election results declared: {election.title}",
+        body="Winners have been declared — view the official results.",
+        kind=Notification.Kind.ELECTION,
+        link=f'/elections/{election.pk}/results/', actor=actor,
+        dedupe_key=f"election-declared:{election.pk}",
+    )
+    sent += notify(
+        election.school, [u for u in staff if u not in officers],
+        title=f"Election results declared: {election.title}",
+        body="The election has concluded and winners have been officially declared.",
+        kind=Notification.Kind.ELECTION, actor=actor,
+        dedupe_key=f"election-declared:{election.pk}",
+    )
+    return sent
+
+
+def purge_old_notifications(*, days=14, school=None):
+    """Delete notifications older than ``days`` days. Returns rows deleted."""
+    qs = Notification.objects.filter(
+        created_at__lt=timezone.now() - timedelta(days=days)
+    )
+    if school is not None:
+        qs = qs.filter(school=school)
+    return qs.delete()[0]

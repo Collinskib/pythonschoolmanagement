@@ -119,6 +119,15 @@
                             <p class="text-[10px] text-slate-500 font-black uppercase tracking-wider">Organize catalog</p>
                         </div>
                     </a>
+                    <a href="{% url 'portal:borrowing_list' %}?status=OVERDUE" class="flex items-center p-4 app-card hover:bg-rose-50/50 transition-all group border-rose-100">
+                        <div class="w-12 h-12 bg-rose-50 rounded-xl flex items-center justify-center mr-4 group-hover:scale-110 transition-transform border border-rose-100 shadow-sm text-xl">
+                            ✉️
+                        </div>
+                        <div>
+                            <p class="font-black text-slate-900 ">Draft Overdue Letter</p>
+                            <p class="text-[10px] text-slate-500 font-black uppercase tracking-wider">Branded reminder to borrowers</p>
+                        </div>
+                    </a>
                 </div>
 
                 <!-- Recent Borrowings -->
@@ -133,6 +142,7 @@
                                         <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Borrower</th>
                                         <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Date</th>
                                         <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Status</th>
+                                        <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500 text-right">Letter</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50">
@@ -160,10 +170,19 @@
                                                 {{ borrowing.get_status_display }}
                                             </span>
                                         </td>
+                                        <td class="px-6 py-4 text-right">
+                                            {% if borrowing.status == 'ISSUED' or borrowing.status == 'OVERDUE' %}
+                                            <a href="{% url 'portal:borrowing_letter' borrowing.pk %}" target="_blank"
+                                               class="px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-black uppercase tracking-widest border border-indigo-100 hover:bg-indigo-100 transition-all"
+                                               title="Draft overdue letter">✉</a>
+                                            {% else %}
+                                            <span class="text-slate-300">--</span>
+                                            {% endif %}
+                                        </td>
                                     </tr>
                                     {% empty %}
                                     <tr>
-                                        <td colspan="4" class="px-6 py-12 text-center text-slate-400 italic">No recent borrowing activity</td>
+                                        <td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">No recent borrowing activity</td>
                                     </tr>
                                     {% endfor %}
                                 </tbody>

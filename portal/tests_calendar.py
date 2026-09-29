@@ -1,0 +1,86 @@
+import base64
+import re
+import zlib
+from datetime import date
+
+from django.test import TestCase
+from django.urls import reverse
+from django.contrib.auth import get_user_model
+
+from portal.models import School, SchoolEvent
+
+User = get_user_model()
+
+
+def _pdf_text(response):
+    """Extract readable text from a ReportLab PDF response (ASCII85 + Flate)."""
+    body = response.getvalue()
+    text = []
+    for m in re.finditer(rb'stream\r?\n(.*?)endstream', body, re.S):
+        data = m.group(1)
+        if data.endswith(b'~>'):
+            data = data[:-2]
+        try:
+            text.append(zlib.decompress(base64.a85decode(data)).decode('latin-1'))
+        except Exception:
+            continue
+    return ' '.join(text)
+
+
+class CalendarExportTests(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Calendar School", code="CALT1", approval_status='APPROVED',
+        )
+        self.admin = User.objects.create_user(
+            username="admin@calt", password="password",
+            role=User.Role.ADMIN, school=self.school,
+        )
+        SchoolEvent.objects.create(
+            school=self.school, title="March Event", start_date=date(2026, 3, 10),
+        )
+        SchoolEvent.objects.create(
+            school=self.school, title="August Event", start_date=date(2026, 8, 15),
+        )
+        SchoolEvent.objects.create(
+            school=self.school, title="Jan-Mar Event",
+            start_date=date(2026, 1, 20), end_date=date(2026, 3, 5),
+        )
+        self.client.login(username="admin@calt", password="password")
+
+    def test_calendar_page_renders(self):
+        resp = self.client.get(reverse('portal:academic_calendar'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'cal-layout')
+
+    def test_month_export_scope(self):
+        resp = self.client.get(
+            reverse('portal:calendar_export_pdf'),
+            {'tab': 'calendar', 'year': 2026, 'month': 3, 'scope': 'month'},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('March_2026', resp['Content-Disposition'])
+        text = _pdf_text(resp)
+        self.assertIn('March Event', text)
+        self.assertNotIn('August Event', text)
+
+    def test_year_export_scope(self):
+        resp = self.client.get(
+            reverse('portal:calendar_export_pdf'),
+            {'tab': 'calendar', 'year': 2026, 'scope': 'year'},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('2026_Full_Year', resp['Content-Disposition'])
+        text = _pdf_text(resp)
+        self.assertIn('March Event', text)
+        self.assertIn('August Event', text)
+        self.assertIn('Jan-Mar Event', text)
+
+    def test_default_scope_is_month(self):
+        resp = self.client.get(
+            reverse('portal:calendar_export_pdf'),
+            {'tab': 'calendar', 'year': 2026, 'month': 8},
+        )
+        text = _pdf_text(resp)
+        self.assertIn('August Event', text)
+        self.assertNotIn('March Event', text)
