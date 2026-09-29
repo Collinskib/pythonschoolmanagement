@@ -95,6 +95,21 @@
                     </h1>
                     <p class="text-slate-600 mt-2 font-medium">Monitor marks upload progress for all subjects and streams.</p>
                 </div>
+                {% if request.user.role == 'ADMIN' %}
+                <form method="POST" class="flex items-center gap-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="notify_teachers">
+                    <select name="days" class="form-select px-4 py-3 rounded-2xl outline-none text-xs font-bold">
+                        <option value="3">Due within 3 days</option>
+                        <option value="7">Due within 7 days</option>
+                        <option value="1">Due tomorrow / today</option>
+                    </select>
+                    <button type="submit"
+                            class="px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-2xl transition-all uppercase text-xs tracking-widest shadow-lg shadow-rose-100 active:scale-95 whitespace-nowrap">
+                        Notify Teachers
+                    </button>
+                </form>
+                {% endif %}
             </div>
 
             <!-- Filter Card -->

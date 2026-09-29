@@ -93,6 +93,7 @@ urlpatterns = [
     path('elections/', include('elections.urls')),
     path('', include('portal.urls')),
     path('accounts/', include('allauth.urls')),
+    path('passkeys/', include('passkeys.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 if settings.DEBUG:

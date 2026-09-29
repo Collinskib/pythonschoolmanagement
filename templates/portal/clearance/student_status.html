@@ -1,0 +1,97 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Clearance Status — {{ student.first_name }} {{ student.last_name }} | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .cl-page { padding:2rem 1.5rem; max-width:900px; margin:0 auto; }
+    .cl-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; margin-bottom:1.5rem; }
+    .cl-card .hd { padding:14px 20px; border-bottom:1px solid #f1f5f9; }
+    .cl-card .bd { padding:18px 20px; }
+
+    .cl-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:800; letter-spacing:.03em; }
+    .chip-green { background:#d1fae5; color:#047857; }
+    .chip-amber { background:#fef3c7; color:#b45309; }
+    .chip-red { background:#fee2e2; color:#b91c1c; }
+    .chip-blue { background:#dbeafe; color:#1d4ed8; }
+
+    .cl-progress { height:10px; border-radius:99px; background:#f1f5f9; overflow:hidden; }
+    .cl-progress > div { height:100%; border-radius:99px; background:linear-gradient(90deg,#4f46e5,#7c3aed); transition:width .5s ease; }
+    .cl-progress.full > div { background:linear-gradient(90deg,#10b981,#059669); }
+
+    .step-row { display:flex; gap:14px; padding:13px 0; border-bottom:1px solid #f8fafc; align-items:flex-start; }
+    .step-row:last-child { border-bottom:none; }
+    .step-ic { width:26px; height:26px; border-radius:99px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:900; }
+    .step-ic.ok { background:#d1fae5; color:#047857; }
+    .step-ic.flag { background:#fee2e2; color:#b91c1c; }
+    .step-ic.wait { background:#f1f5f9; color:#94a3b8; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cl-page">
+    <div class="mb-6">
+        {% if request.user.role == 'PARENT' %}
+        <a href="{% url 'portal:parent_dashboard' %}" class="text-xs font-bold text-indigo-500 hover:text-indigo-700">← Dashboard</a>
+        {% else %}
+        <a href="{% url 'portal:clearance_dashboard' %}" class="text-xs font-bold text-indigo-500 hover:text-indigo-700">← Clearance Dashboard</a>
+        {% endif %}
+        <h1 class="text-2xl font-black text-slate-900 mt-1">{{ student.first_name }} {{ student.last_name }}</h1>
+        <p class="text-sm text-slate-500 mt-1">{{ student.admission_number }} · {{ student.grade.name|default:'—' }}{% if student.stream %} {{ student.stream.name }}{% endif %}</p>
+    </div>
+
+    {% for row in session_rows %}
+    <div class="cl-card">
+        <div class="hd flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <p class="font-black text-slate-800 text-sm">{{ row.session.get_reason_display }} Clearance</p>
+                <p class="text-xs text-slate-400 mt-0.5">{{ row.session.academic_year }}{% if row.session.term %} · {{ row.session.term }}{% endif %} · opened {{ row.session.initiated_at|date:'d M Y' }}</p>
+            </div>
+            {% if row.session.status == 'APPROVED' %}<span class="cl-chip chip-green">Approved</span>
+            {% elif row.session.status == 'IN_PROGRESS' %}<span class="cl-chip chip-blue">In Progress</span>
+            {% elif row.session.status == 'REJECTED' %}<span class="cl-chip chip-red">Rejected</span>
+            {% else %}<span class="cl-chip chip-amber">Pending</span>{% endif %}
+        </div>
+        <div class="bd">
+            <div class="flex items-center justify-between mb-2">
+                <p class="text-xs font-bold text-slate-500">{{ row.cleared }}/{{ row.total }} offices cleared</p>
+                <p class="text-xs font-black text-slate-700">{{ row.pct }}%</p>
+            </div>
+            <div class="cl-progress {% if row.pct == 100 %}full{% endif %} mb-4"><div style="width:{{ row.pct }}%"></div></div>
+
+            {% for item in row.items %}
+            <div class="step-row">
+                <div class="step-ic {% if item.status == 'CLEARED' %}ok{% elif item.status == 'FLAGGED' %}flag{% else %}wait{% endif %}">
+                    {% if item.status == 'CLEARED' %}✓{% elif item.status == 'FLAGGED' %}!{% else %}·{% endif %}
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-sm font-bold text-slate-800">{{ item.item_label }}</p>
+                        {% if item.status == 'CLEARED' %}<span class="cl-chip chip-green">Cleared</span>
+                        {% elif item.status == 'FLAGGED' %}<span class="cl-chip chip-red">Attention needed</span>
+                        {% else %}<span class="cl-chip chip-amber">Awaiting sign-off</span>{% endif %}
+                    </div>
+                    {% if item.remarks %}<p class="text-xs text-slate-500 mt-1">{{ item.remarks }}</p>{% endif %}
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        {% if item.cleared_at %}{{ item.cleared_by_name|default:'Staff' }} · {{ item.cleared_at|date:'d M Y, H:i' }}
+                        {% elif item.status == 'FLAGGED' %}{{ item.cleared_by_name|default:'Staff' }} · {{ item.updated_at|date:'d M Y, H:i' }}{% endif %}
+                    </p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% empty %}
+    <div class="cl-card">
+        <div class="bd text-center py-12">
+            <div class="text-4xl mb-3">🧾</div>
+            <p class="font-bold text-slate-600">No clearance process is open for this student.</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

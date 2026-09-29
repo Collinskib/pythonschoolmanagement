@@ -1,0 +1,190 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clearance Form — {{ session.student.first_name }} {{ session.student.last_name }}</title>
+    <link href="{% static 'css/fonts.css' %}" rel="stylesheet">
+    <style>
+        :root { --ink:#0f172a; --muted:#64748b; --line:#cbd5e1; --accent:#4f46e5; }
+        * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+        body { font-family:'Inter',sans-serif; background:#e2e8f0; color:var(--ink); margin:0; padding:24px 0; }
+        .page { width:210mm; min-height:297mm; margin:0 auto; background:#fff; padding:14mm 14mm 16mm; box-shadow:0 0 24px rgba(0,0,0,.12); box-sizing:border-box; position:relative; }
+        @page { size:A4 portrait; margin:0; }
+        @media print {
+            body { background:#fff; padding:0; }
+            .page { box-shadow:none; margin:0; width:210mm; }
+            .no-print { display:none !important; }
+        }
+
+        .toolbar { position:fixed; top:18px; right:18px; display:flex; flex-direction:column; gap:10px; z-index:50; }
+        .toolbar button, .toolbar a { padding:12px 20px; border:none; border-radius:12px; font-weight:800; font-size:12px; text-transform:uppercase; letter-spacing:.08em; cursor:pointer; text-decoration:none; text-align:center; }
+        .toolbar .print { background:var(--accent); color:#fff; box-shadow:0 8px 20px rgba(79,70,229,.35); }
+        .toolbar .back { background:#fff; color:var(--muted); border:1px solid #e2e8f0; }
+
+        .doc-head { display:flex; align-items:center; gap:16px; border-bottom:3px double var(--ink); padding-bottom:14px; }
+        .doc-head img.logo { width:64px; height:64px; object-fit:contain; }
+        .doc-head .names { flex:1; }
+        .doc-head h1 { font-size:22px; font-weight:900; text-transform:uppercase; letter-spacing:-.01em; margin:0; }
+        .doc-head .motto { font-size:11px; color:var(--muted); font-style:italic; margin-top:2px; }
+        .doc-head .addr { font-size:10px; color:var(--muted); margin-top:3px; }
+        .doc-head .doc-id { text-align:right; font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; }
+        .doc-head .doc-id b { display:block; font-size:12px; color:var(--ink); letter-spacing:0; }
+
+        .doc-title { text-align:center; margin:18px 0 14px; }
+        .doc-title h2 { font-size:15px; font-weight:900; text-transform:uppercase; letter-spacing:.22em; margin:0; }
+        .doc-title p { font-size:10.5px; color:var(--muted); margin-top:4px; }
+
+        .bio { display:grid; grid-template-columns:repeat(4,1fr); gap:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:16px; }
+        .bio div { padding:9px 12px; border-right:1px solid #f1f5f9; }
+        .bio div:last-child { border-right:none; }
+        .bio .k { font-size:8px; font-weight:800; text-transform:uppercase; letter-spacing:.1em; color:var(--muted); display:block; }
+        .bio .v { font-size:12px; font-weight:800; margin-top:2px; text-transform:uppercase; }
+
+        table.sign { width:100%; border-collapse:collapse; font-size:10.5px; }
+        table.sign th { background:#f1f5f9; border:1px solid var(--line); padding:7px 9px; text-align:left; font-size:8.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+        table.sign td { border:1px solid var(--line); padding:8px 9px; vertical-align:middle; }
+        table.sign .dept { font-weight:700; }
+        .stamp { font-size:8.5px; font-weight:800; padding:3px 9px; border-radius:99px; display:inline-block; }
+        .stamp.ok { background:#d1fae5; color:#047857; }
+        .stamp.flag { background:#fee2e2; color:#b91c1c; }
+        .stamp.wait { background:#fef3c7; color:#b45309; }
+        .sig-line { display:inline-block; min-width:90px; border-bottom:1px dotted var(--muted); height:14px; vertical-align:bottom; }
+        .sig-img { max-height:34px; max-width:110px; }
+
+        .remarks-cell { font-size:9.5px; color:#475569; max-width:200px; }
+
+        .cert-note { font-size:10.5px; color:#334155; border-left:3px solid var(--accent); padding:8px 12px; background:#f8fafc; margin:16px 0; }
+
+        .signoff { display:flex; justify-content:space-between; gap:24px; margin-top:26px; }
+        .signoff .box { flex:1; border-top:1px solid var(--ink); padding-top:8px; text-align:center; position:relative; }
+        .signoff .box .role { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); }
+        .signoff .box .who { font-size:11.5px; font-weight:800; margin-top:3px; }
+        .signoff .sig-space { height:52px; display:flex; align-items:flex-end; justify-content:center; }
+        .signoff .sig-space img { max-height:50px; }
+        .stamp-img { position:absolute; right:-6px; top:-30px; max-width:92px; opacity:.85; transform:rotate(-8deg); }
+
+        .foot { margin-top:26px; padding-top:10px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; font-size:8.5px; color:#94a3b8; }
+    </style>
+</head>
+<body>
+
+<div class="toolbar no-print">
+    <button class="print" onclick="window.print()">Print / Save PDF</button>
+    {% if request.user.role == 'ADMIN' %}
+    <a class="back" href="{% url 'portal:clearance_session_detail' session.pk %}">Back to Session</a>
+    {% else %}
+    <a class="back" href="{% url 'portal:clearance_worklist' %}">Back to Worklist</a>
+    {% endif %}
+</div>
+
+<div class="page">
+
+    <!-- School header -->
+    <div class="doc-head">
+        {% if branding and branding.logo %}<img src="{{ branding.logo.url }}" class="logo" alt="School Logo">{% endif %}
+        <div class="names">
+            <h1>{% if branding and branding.report_card_name %}{{ branding.report_card_name }}{% else %}{{ school.name }}{% endif %}</h1>
+            {% if school.motto %}<p class="motto">"{{ school.motto }}"</p>{% endif %}
+            {% if school.address %}<p class="addr">{{ school.address }}{% if school.phone %} · {{ school.phone }}{% endif %}</p>{% endif %}
+        </div>
+        <div class="doc-id">
+            Clearance No.
+            <b>CL-{{ session.pk|stringformat:'05d' }}</b>
+            <span>{{ session.initiated_at|date:'d M Y' }}</span>
+        </div>
+    </div>
+
+    <div class="doc-title">
+        <h2>Student Clearance Certificate</h2>
+        <p>{{ session.get_reason_display }} — {{ session.academic_year }}{% if session.term %} · {{ session.term }}{% endif %}</p>
+    </div>
+
+    <!-- Student bio-data -->
+    <div class="bio">
+        <div><span class="k">Student Name</span><span class="v">{{ session.student.first_name }} {{ session.student.last_name }}</span></div>
+        <div><span class="k">Admission No.</span><span class="v">{{ session.student.admission_number }}</span></div>
+        <div><span class="k">Grade / Stream</span><span class="v">{{ session.student.grade.name|default:'—' }}{% if session.student.stream %} {{ session.student.stream.name }}{% endif %}</span></div>
+        <div><span class="k">Gender</span><span class="v">{{ session.student.get_gender_display|default:'—' }}</span></div>
+    </div>
+
+    <!-- Sign-off table -->
+    <table class="sign">
+        <thead>
+            <tr>
+                <th style="width:26px">#</th>
+                <th>Department / Office</th>
+                <th style="width:70px">Status</th>
+                <th style="width:110px">Signed By</th>
+                <th style="width:72px">Date</th>
+                <th style="width:96px">Signature</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in print_items %}
+            <tr>
+                <td>{{ item.serial }}</td>
+                <td>
+                    <div class="dept">{{ item.print_label }}</div>
+                    {% if not item.is_role and item.department.head_of_department %}
+                    <div class="remarks-cell">HOD: {{ item.department.head_of_department.first_name }} {{ item.department.head_of_department.last_name }}</div>
+                    {% endif %}
+                    {% if item.remarks %}<div class="remarks-cell">{{ item.remarks }}</div>{% endif %}
+                </td>
+                <td>
+                    {% if item.status == 'CLEARED' %}<span class="stamp ok">CLEARED</span>
+                    {% elif item.status == 'FLAGGED' %}<span class="stamp flag">FLAGGED</span>
+                    {% else %}<span class="stamp wait">PENDING</span>{% endif %}
+                </td>
+                <td>{{ item.cleared_by_name|default:'' }}</td>
+                <td>{% if item.cleared_at %}{{ item.cleared_at|date:'d/m/Y' }}{% endif %}</td>
+                <td>{% if item.signer_signature %}<img src="{{ item.signer_signature.url }}" class="sig-img" alt="Signature">{% else %}<span class="sig-line"></span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <p class="cert-note">
+        {% if session.status == 'APPROVED' %}
+        This is to certify that the above-named student has been cleared by all departments and offices of
+        {{ school.name }} and is free to collect their leaving / completion documents.
+        Approved on {{ session.completed_at|date:'d M Y'|default:'—' }}.
+        {% else %}
+        This student has NOT completed clearance — pending or flagged items above must be resolved
+        before the final certificate is issued.
+        {% endif %}
+    </p>
+
+    <!-- Authorisation -->
+    <div class="signoff">
+        <div class="box">
+            <div class="sig-space">
+                {% if class_teacher_signature %}<img src="{{ class_teacher_signature.url }}" alt="Signature">{% endif %}
+            </div>
+            <div class="role">Class Teacher</div>
+            <div class="who">{{ class_teacher_name }}&nbsp;</div>
+        </div>
+        <div class="box">
+            <div class="sig-space">
+                {% if branding and branding.head_signature %}<img src="{{ branding.head_signature.url }}" class="sig-img" alt="Signature">{% endif %}
+                {% if branding and branding.school_stamp %}<img src="{{ branding.school_stamp.url }}" class="stamp-img" alt="School Stamp">{% endif %}
+            </div>
+            <div class="role">{% if branding %}{{ branding.get_head_designation_display|default:'Head of Institution' }}{% else %}Head of Institution{% endif %}</div>
+            <div class="who">{% if branding %}{{ branding.head_name|default:'' }}{% endif %}</div>
+        </div>
+        <div class="box">
+            <div class="sig-space"></div>
+            <div class="role">Student Signature</div>
+            <div class="who">{{ session.student.first_name }} {{ session.student.last_name }}</div>
+        </div>
+    </div>
+
+    <div class="foot">
+        <span>{{ school.name }} — Official Clearance Document</span>
+        <span>Generated {{ generated_at|date:"d M Y, H:i" }} by Mwalimu Ease</span>
+    </div>
+</div>
+
+</body>
+</html>

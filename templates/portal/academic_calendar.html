@@ -1,0 +1,519 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Calendar & Sessions | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Page layout: calendar (3/4) + summary sidebar (1/4), stacked on small screens.
+       Custom class because the compiled stylesheet lacks xl:col-span-3. */
+    .cal-layout { display: grid; grid-template-columns: 1fr; gap: 24px; }
+    @media (min-width: 1280px) { .cal-layout { grid-template-columns: 3fr 1fr; } }
+
+    /* Fallbacks for fractional utilities missing from the compiled stylesheet */
+    .min-w-\[10rem\] { min-width: 10rem; }
+    .mt-0\.5 { margin-top: 2px; }
+    .mt-1\.5 { margin-top: 6px; }
+    .py-1\.5 { padding-top: 6px; padding-bottom: 6px; }
+    .py-2\.5 { padding-top: 10px; padding-bottom: 10px; }
+    .py-3\.5 { padding-top: 14px; padding-bottom: 14px; }
+    .py-14 { padding-top: 56px; padding-bottom: 56px; }
+    .px-2\.5 { padding-left: 10px; padding-right: 10px; }
+    .gap-y-2\.5 { row-gap: 10px; }
+    .h-2\.5 { height: 10px; }
+    .w-2\.5 { width: 10px; }
+    .self-stretch { align-self: stretch; }
+    .hover\:text-emerald-700:hover { color: #047857; }
+    .hover\:text-amber-800:hover { color: #92400e; }
+
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .cal-cell { min-height: 96px; border-top: 1px solid #f1f5f9; border-left: 1px solid #f1f5f9; padding: 6px; }
+    .cal-cell:first-child { border-left: none; }
+    .cal-cell-out { background: #fafbfc; }
+    .cal-chip { display: block; font-size: 10px; font-weight: 700; border-radius: 6px; padding: 2px 6px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
+    .cal-tab { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 13px; font-weight: 700; color: #64748b; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all .15s; }
+    .cal-tab:hover { color: #059669; }
+    .cal-tab.active { color: #059669; border-bottom-color: #10b981; }
+    .today-badge { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 9999px; background: #10b981; color: #fff; font-weight: 800; }
+    .cal-input { width: 100%; padding: 10px 14px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 13px; font-weight: 600; color: #0f172a; outline: none; transition: border-color .15s; }
+    .cal-input:focus { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.12); }
+    .cal-label { display: block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: #64748b; margin-bottom: 6px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-transparent" x-data="{ eventModal: false }">
+    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16">
+
+        <!-- Breadcrumb + Header -->
+        <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+            <div>
+                <div class="flex items-center gap-2 text-[11px] font-bold text-slate-400 mb-2">
+                    <a href="{% url 'portal:dashboard' %}" class="hover:text-emerald-600 transition-colors">Dashboard</a>
+                    <span>/</span>
+                    <span class="text-slate-600">Calendar &amp; Sessions</span>
+                </div>
+                <h1 class="text-3xl md:text-4xl font-black text-slate-900">Calendar &amp; Sessions</h1>
+                <p class="text-slate-500 mt-1 font-medium">Master control for school academic years, term sessions, events and activities schedule</p>
+            </div>
+            <div class="flex items-center gap-3">
+                {% if active_tab == 'calendar' %}
+                <div class="relative" x-data="{ expOpen: false }">
+                    <button type="button" @click="expOpen = !expOpen"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 border-2 border-slate-200 bg-white text-slate-700 rounded-xl text-xs font-black uppercase tracking-widest hover:border-emerald-300 hover:text-emerald-700 transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        Export PDF
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                    </button>
+                    <div x-show="expOpen" x-cloak @click.outside="expOpen = false"
+                         class="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden">
+                        <a href="{% url 'portal:calendar_export_pdf' %}?tab=calendar&year={{ year }}&month={{ month }}&scope=month"
+                           class="block px-4 py-3 hover:bg-emerald-50 transition-colors">
+                            <span class="block text-xs font-black text-slate-800">This Month</span>
+                            <span class="block text-[11px] text-slate-400 font-semibold mt-0.5">{{ month_name }} {{ year }} only</span>
+                        </a>
+                        <a href="{% url 'portal:calendar_export_pdf' %}?tab=calendar&year={{ year }}&scope=year"
+                           class="block px-4 py-3 border-t border-slate-100 hover:bg-emerald-50 transition-colors">
+                            <span class="block text-xs font-black text-slate-800">Entire Year</span>
+                            <span class="block text-[11px] text-slate-400 font-semibold mt-0.5">All events in {{ year }}</span>
+                        </a>
+                    </div>
+                </div>
+                {% else %}
+                <a href="{% url 'portal:calendar_export_pdf' %}?tab={{ active_tab }}&year={{ year }}&month={{ month }}"
+                   class="inline-flex items-center gap-2 px-5 py-2.5 border-2 border-slate-200 bg-white text-slate-700 rounded-xl text-xs font-black uppercase tracking-widest hover:border-emerald-300 hover:text-emerald-700 transition-all">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                    Export PDF
+                </a>
+                {% endif %}
+                {% if is_admin %}
+                <button @click="eventModal = true; resetEventForm()"
+                        class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-widest transition-all shadow-lg shadow-emerald-200">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                    Add Event
+                </button>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Active Session Banner -->
+        {% if active_term %}
+        <div class="flex flex-wrap items-center justify-between gap-4 bg-white border border-slate-200 rounded-2xl p-5 mb-8 shadow-sm">
+            <div class="flex items-center gap-4">
+                <div class="w-11 h-11 rounded-xl bg-emerald-100 flex items-center justify-center">
+                    <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10a2 2 0 002 2h12a2 2 0 002-2V7M4 7a2 2 0 012-2h12a2 2 0 012 2M4 7l8 5 8-5"/></svg>
+                </div>
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        Active School Session: <span class="text-emerald-600">Active School-Wide</span>
+                    </p>
+                    <p class="text-base font-black text-slate-900 mt-0.5">
+                        Academic Year {{ active_term.year }} • {{ active_term.name }}
+                        {% if active_term.start_date and active_term.end_date %}
+                        <span class="text-slate-400 font-bold">({{ active_term.start_date|date:"d M Y" }} – {{ active_term.end_date|date:"d M Y" }})</span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            {% if is_admin %}
+            <a href="{% url 'portal:academic_term_settings' %}"
+               class="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-emerald-600 hover:text-emerald-700 transition-colors">
+                Manage Academic Sessions
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </a>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="flex flex-wrap items-center justify-between gap-4 bg-amber-50 border border-amber-200 rounded-2xl p-5 mb-8">
+            <p class="text-sm font-bold text-amber-700">No active academic term is set for this school.</p>
+            {% if is_admin %}
+            <a href="{% url 'portal:academic_term_settings' %}" class="text-xs font-black uppercase tracking-widest text-amber-700 hover:text-amber-800">Set one up →</a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Tabs -->
+        <div class="flex items-center gap-1 border-b border-slate-200 mb-8 overflow-x-auto">
+            <a href="?tab=calendar" class="cal-tab {% if active_tab == 'calendar' %}active{% endif %}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                School Calendar
+            </a>
+            <a href="?tab=sessions" class="cal-tab {% if active_tab == 'sessions' %}active{% endif %}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                Academic Years &amp; Sessions
+            </a>
+            <a href="?tab=events" class="cal-tab {% if active_tab == 'events' %}active{% endif %}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                Events &amp; Activities Manager
+            </a>
+            <a href="?tab=holidays" class="cal-tab {% if active_tab == 'holidays' %}active{% endif %}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 5 3 5h-8.5l-1-1H5"/></svg>
+                Public Holidays
+            </a>
+        </div>
+
+        <!-- ============ TAB: SCHOOL CALENDAR ============ -->
+        {% if active_tab == 'calendar' %}
+        <div class="cal-layout">
+            <div>
+                <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                    <!-- Calendar toolbar -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
+                        <div class="flex items-center gap-3">
+                            <a href="?tab=calendar&year={{ prev_year }}&month={{ prev_month }}&view={{ view_mode }}"
+                               class="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-emerald-600 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                            </a>
+                            <h2 class="text-lg font-black text-slate-900 min-w-[10rem] text-center">{{ month_name }} {{ year }}</h2>
+                            <a href="?tab=calendar&year={{ next_year }}&month={{ next_month }}&view={{ view_mode }}"
+                               class="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-emerald-600 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                            </a>
+                            <a href="?tab=calendar&year={{ today.year }}&month={{ today.month }}&view={{ view_mode }}"
+                               class="px-3 py-1.5 text-[11px] font-black uppercase tracking-widest text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors">Today</a>
+                        </div>
+                        <div class="flex items-center bg-slate-100 rounded-lg p-1">
+                            <a href="?tab=calendar&year={{ year }}&month={{ month }}&view=month"
+                               class="px-4 py-1.5 text-[11px] font-black uppercase tracking-widest rounded-md transition-all {% if view_mode == 'month' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-700{% endif %}">Month</a>
+                            <a href="?tab=calendar&year={{ year }}&month={{ month }}&view=agenda"
+                               class="px-4 py-1.5 text-[11px] font-black uppercase tracking-widest rounded-md transition-all {% if view_mode == 'agenda' %}bg-white text-slate-900 shadow-sm{% else %}text-slate-500 hover:text-slate-700{% endif %}">Agenda</a>
+                        </div>
+                    </div>
+
+                    {% if view_mode == 'month' %}
+                    <!-- Month grid -->
+                    <div class="cal-grid bg-slate-50/50">
+                        {% for wd in "Mon,Tue,Wed,Thu,Fri,Sat,Sun"|split:"," %}
+                        <div class="py-2.5 text-center text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100">{{ wd }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="cal-grid">
+                        {% for week in weeks %}
+                        {% for day in week %}
+                        <div class="cal-cell {% if not day.in_month %}cal-cell-out{% endif %}">
+                            <div class="flex justify-end">
+                                {% if day.is_today %}
+                                <span class="today-badge text-[11px]">{{ day.date.day }}</span>
+                                {% else %}
+                                <span class="text-[11px] font-bold {% if day.in_month %}text-slate-700{% else %}text-slate-300{% endif %}">{{ day.date.day }}</span>
+                                {% endif %}
+                            </div>
+                            {% for ev in day.events|slice:":3" %}
+                            {% with c=event_colors|get_item:ev.event_type %}
+                            <span class="cal-chip" style="background:{{ c.bg }};color:{{ c.text }}" title="{{ ev.title }}">{{ ev.title }}</span>
+                            {% endwith %}
+                            {% endfor %}
+                            {% if day.events|length > 3 %}
+                            <span class="text-[9px] font-bold text-slate-400 mt-1 block">+{{ day.events|length|add:"-3" }} more</span>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <!-- Agenda view -->
+                    <div class="divide-y divide-slate-100">
+                        {% for ev in agenda_events %}
+                        {% with c=event_colors|get_item:ev.event_type %}
+                        <div class="flex items-start gap-4 px-5 py-4 hover:bg-slate-50 transition-colors">
+                            <div class="w-14 shrink-0 text-center">
+                                <p class="text-xl font-black text-slate-900 leading-none">{{ ev.start_date|date:"d" }}</p>
+                                <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-1">{{ ev.start_date|date:"M" }}</p>
+                            </div>
+                            <div class="w-1 self-stretch rounded-full" style="background:{{ c.dot }}"></div>
+                            <div class="flex-1 min-w-0">
+                                <p class="font-bold text-slate-900">{{ ev.title }}</p>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    {{ ev.get_event_type_display }}
+                                    {% if ev.end_date and ev.end_date != ev.start_date %}
+                                    · through {{ ev.end_date|date:"d M Y" }}
+                                    {% endif %}
+                                    {% if ev.description %}· {{ ev.description }}{% endif %}
+                                </p>
+                            </div>
+                        </div>
+                        {% endwith %}
+                        {% empty %}
+                        <p class="px-5 py-14 text-center text-slate-400 italic">No events scheduled for {{ month_name }} {{ year }}</p>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Right sidebar -->
+            <div class="space-y-6">
+                <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                    <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">This Month</h3>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-bold text-slate-600">Total Events</span>
+                            <span class="text-lg font-black text-slate-900">{{ month_event_count }}</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm font-bold text-slate-600">Days Remaining (Term)</span>
+                            <span class="text-lg font-black text-slate-900">{% if days_remaining is not None %}{{ days_remaining }}{% else %}—{% endif %}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                    <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Event Types</h3>
+                    <div class="grid grid-cols-2 gap-y-2.5">
+                        {% for value, label in event_types %}
+                        {% with c=event_colors|get_item:value %}
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full" style="background:{{ c.dot }}"></span>
+                            <span class="text-xs font-bold text-slate-600">{{ label }}</span>
+                        </div>
+                        {% endwith %}
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                    <h3 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Upcoming (7 Days)</h3>
+                    <div class="space-y-3">
+                        {% for ev in upcoming_events %}
+                        {% with c=event_colors|get_item:ev.event_type %}
+                        <div class="flex items-start gap-3">
+                            <span class="w-2 h-2 rounded-full mt-1.5 shrink-0" style="background:{{ c.dot }}"></span>
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold text-slate-800 truncate">{{ ev.title }}</p>
+                                <p class="text-[11px] text-slate-400 font-semibold">{{ ev.start_date|date:"D d M" }}</p>
+                            </div>
+                        </div>
+                        {% endwith %}
+                        {% empty %}
+                        <p class="text-xs text-slate-400 italic">No upcoming events</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ============ TAB: ACADEMIC YEARS & SESSIONS ============ -->
+        {% if active_tab == 'sessions' %}
+        <div class="space-y-6">
+            {% for year_group in sessions_by_year %}
+            <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
+                    <h2 class="text-lg font-black text-slate-900">Academic Year {{ year_group.year }}</h2>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">{{ year_group.terms|length }} session{{ year_group.terms|length|pluralize }}</span>
+                </div>
+                <div class="divide-y divide-slate-100">
+                    {% for term in year_group.terms %}
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 hover:bg-slate-50 transition-colors">
+                        <div class="flex items-center gap-4">
+                            <div class="w-10 h-10 rounded-xl {% if term.is_active %}bg-emerald-100 text-emerald-600{% else %}bg-slate-100 text-slate-400{% endif %} flex items-center justify-center">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            </div>
+                            <div>
+                                <p class="font-black text-slate-900">{{ term.name }} {{ term.year }}</p>
+                                <p class="text-xs text-slate-500 font-semibold">
+                                    {% if term.start_date and term.end_date %}
+                                    {{ term.start_date|date:"d M Y" }} – {{ term.end_date|date:"d M Y" }}
+                                    {% else %}
+                                    Dates not set
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            {% if term.is_active %}
+                            <span class="px-3 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase tracking-widest rounded-full">Active</span>
+                            {% endif %}
+                            {% if is_admin %}
+                            <a href="{% url 'portal:academic_term_settings' %}" class="text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:text-indigo-800">Manage</a>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="bg-white border border-dashed border-slate-300 rounded-2xl py-20 text-center">
+                <p class="text-slate-400 font-bold uppercase tracking-widest text-xs">No academic sessions yet</p>
+                {% if is_admin %}
+                <a href="{% url 'portal:academic_term_settings' %}" class="inline-block mt-4 px-6 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-emerald-700 transition-colors">Create Sessions</a>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- ============ TAB: EVENTS MANAGER ============ -->
+        {% if active_tab == 'events' %}
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+                <h2 class="text-lg font-black text-slate-900">All Events &amp; Activities</h2>
+                <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">{{ all_events|length }} total</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-100">
+                            <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Date</th>
+                            <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Event</th>
+                            <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Type</th>
+                            <th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Details</th>
+                            {% if is_admin %}<th class="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-400 text-right">Actions</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for ev in all_events %}
+                        {% with c=event_colors|get_item:ev.event_type %}
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="px-6 py-3.5 whitespace-nowrap">
+                                <p class="text-sm font-black text-slate-800">{{ ev.start_date|date:"d M Y" }}</p>
+                                {% if ev.end_date and ev.end_date != ev.start_date %}
+                                <p class="text-[10px] text-slate-400 font-bold">to {{ ev.end_date|date:"d M Y" }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-3.5 font-bold text-slate-900">{{ ev.title }}</td>
+                            <td class="px-6 py-3.5">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest" style="background:{{ c.bg }};color:{{ c.text }}">{{ ev.get_event_type_display }}</span>
+                            </td>
+                            <td class="px-6 py-3.5 text-sm text-slate-500 max-w-xs truncate">{{ ev.description|default:"—" }}</td>
+                            {% if is_admin %}
+                            <td class="px-6 py-3.5 text-right whitespace-nowrap">
+                                <button type="button"
+                                        onclick="openEditEvent({{ ev.id }}, '{{ ev.title|escapejs }}', '{{ ev.event_type }}', '{{ ev.start_date|date:"Y-m-d" }}', '{% if ev.end_date %}{{ ev.end_date|date:"Y-m-d" }}{% endif %}', '{{ ev.description|escapejs }}')"
+                                        class="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">Edit</button>
+                                <form method="POST" action="{% url 'portal:calendar_event_delete' ev.id %}" class="inline" onsubmit="return confirm('Delete event \'{{ ev.title|escapejs }}\'?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="?tab=events">
+                                    <button type="submit" class="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">Delete</button>
+                                </form>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endwith %}
+                        {% empty %}
+                        <tr><td colspan="5" class="px-6 py-14 text-center text-slate-400 italic">No events created yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- ============ TAB: PUBLIC HOLIDAYS ============ -->
+        {% if active_tab == 'holidays' %}
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-100">
+                <div>
+                    <h2 class="text-lg font-black text-slate-900">Public Holidays</h2>
+                    <p class="text-xs text-slate-500 font-semibold mt-0.5">Kenyan public holidays tracked on the school calendar</p>
+                </div>
+                {% if is_admin %}
+                <form method="POST" action="{% url 'portal:calendar_seed_holidays' %}" class="flex items-center gap-2">
+                    {% csrf_token %}
+                    <input type="number" name="year" value="{{ today.year }}" min="2000" max="2100" class="cal-input" style="width:110px;padding:8px 12px">
+                    <button type="submit" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">Load Holidays</button>
+                </form>
+                {% endif %}
+            </div>
+            <div class="divide-y divide-slate-100">
+                {% for ev in holiday_events %}
+                <div class="flex items-center justify-between px-6 py-4 hover:bg-slate-50 transition-colors">
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 5 3 5h-8.5l-1-1H5"/></svg>
+                        </div>
+                        <div>
+                            <p class="font-black text-slate-900">{{ ev.title }}</p>
+                            <p class="text-xs text-slate-500 font-semibold">{{ ev.start_date|date:"l, d M Y" }}</p>
+                        </div>
+                    </div>
+                    {% if is_admin %}
+                    <form method="POST" action="{% url 'portal:calendar_event_delete' ev.id %}" onsubmit="return confirm('Remove {{ ev.title|escapejs }}?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="?tab=holidays">
+                        <button type="submit" class="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">Remove</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <p class="px-6 py-14 text-center text-slate-400 italic">No public holidays loaded yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <!-- ===== ADD / EDIT EVENT MODAL ===== -->
+    {% if is_admin %}
+    <div x-show="eventModal" x-cloak
+         class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+         @click.self="eventModal = false"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100">
+        <div class="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl" @click.outside="eventModal = false">
+            <div class="px-8 py-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div>
+                    <h3 class="text-xl font-black text-slate-900" id="event-modal-title">Add Event</h3>
+                    <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">Schedule an activity on the school calendar</p>
+                </div>
+                <button type="button" @click="eventModal = false" class="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-rose-500 transition-all">✕</button>
+            </div>
+            <form method="POST" action="{% url 'portal:calendar_event_save' %}" class="p-8 space-y-5" id="event-form">
+                {% csrf_token %}
+                <input type="hidden" name="event_id" id="ev-id">
+                <input type="hidden" name="next" id="ev-next" value="{{ request.get_full_path }}">
+                <div>
+                    <label class="cal-label">Event Title</label>
+                    <input type="text" name="title" id="ev-title" required class="cal-input" placeholder="e.g. Mid-Term Exams">
+                </div>
+                <div>
+                    <label class="cal-label">Event Type</label>
+                    <select name="event_type" id="ev-type" class="cal-input">
+                        {% for value, label in event_types %}
+                        <option value="{{ value }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="cal-label">Start Date</label>
+                        <input type="date" name="start_date" id="ev-start" required class="cal-input">
+                    </div>
+                    <div>
+                        <label class="cal-label">End Date <span class="text-slate-300 normal-case">(optional)</span></label>
+                        <input type="date" name="end_date" id="ev-end" class="cal-input">
+                    </div>
+                </div>
+                <div>
+                    <label class="cal-label">Description <span class="text-slate-300 normal-case">(optional)</span></label>
+                    <textarea name="description" id="ev-desc" rows="3" class="cal-input" placeholder="Notes about this event..."></textarea>
+                </div>
+                <button type="submit" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black uppercase tracking-widest transition-all shadow-lg shadow-emerald-200">Save Event</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function resetEventForm() {
+        document.getElementById('event-modal-title').textContent = 'Add Event';
+        document.getElementById('event-form').reset();
+        document.getElementById('ev-id').value = '';
+    }
+    function openEditEvent(id, title, type, start, end, desc) {
+        document.getElementById('event-modal-title').textContent = 'Edit Event';
+        document.getElementById('ev-id').value = id;
+        document.getElementById('ev-title').value = title;
+        document.getElementById('ev-type').value = type;
+        document.getElementById('ev-start').value = start;
+        document.getElementById('ev-end').value = end;
+        document.getElementById('ev-desc').value = desc;
+        // open the Alpine-controlled modal
+        document.querySelector('[x-data]').__x.$data.eventModal = true;
+    }
+</script>
+{% endblock %}

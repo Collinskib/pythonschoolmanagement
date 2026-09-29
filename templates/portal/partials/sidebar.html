@@ -1,6 +1,17 @@
 <!-- templates/portal/partials/sidebar.html -->
 <!-- Sidebar -->
 <aside class="sticky top-0 h-screen z-20 hidden lg:flex flex-col w-72 bg-white/90 backdrop-blur-xl border-r border-slate-200/60 transition-all duration-300 shadow-lg shadow-slate-200/20 flex-shrink-0">
+    <style>
+        .sm-group summary { list-style: none; cursor: pointer; }
+        .sm-group summary::-webkit-details-marker { display: none; }
+        .sm-chev { margin-left: auto; font-size: 13px; color: #94a3b8; transition: transform .25s; }
+        .sm-group[open] .sm-chev { transform: rotate(90deg); }
+        .sm-parent-on { color: #4f46e5 !important; background: #eef2ff; }
+        .sm-sub { margin: 2px 0 4px 2.15rem; padding-left: .9rem; border-left: 2px solid #eef2f7; display: flex; flex-direction: column; gap: 2px; }
+        .sm-sub a { display: flex; align-items: center; padding: .55rem .9rem; border-radius: .65rem; font-size: .67rem; font-weight: 800; text-transform: uppercase; letter-spacing: .09em; color: #64748b; transition: all .15s; }
+        .sm-sub a:hover { background: #f8fafc; color: #0f172a; }
+        .sm-sub a.sm-on { background: #eef2ff; color: #4f46e5; }
+    </style>
     <!-- Logo & Header -->
     <div class="p-8 border-b border-slate-50 flex-shrink-0">
         <div class="flex items-center gap-4">
@@ -17,13 +28,14 @@
             </div>
         </div>
     </div>
-    
+
     <!-- Scrollable Navigation Area -->
     <nav class="flex-1 overflow-y-auto custom-scrollbar px-5 py-8 space-y-2">
+        {% with url_name=request.resolver_match.url_name rp=request.path %}
         {% if request.user.role == 'PARENT' %}
         <!-- Parent Navigation -->
-        <a href="{% url 'portal:parent_dashboard' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        <a href="{% url 'portal:parent_dashboard' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'parent_dashboard' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -32,9 +44,9 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🏠</span>
             Dashboard
         </a>
-        
-        <a href="{% url 'portal:parent_activate' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+
+        <a href="{% url 'portal:parent_activate' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'parent_activate' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -45,8 +57,8 @@
         </a>
         {% elif request.user.role != 'SUPPORT_STAFF' %}
         <!-- Admin/Teacher/Student Navigation -->
-        <a href="{% url 'portal:dashboard' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        <a href="{% url 'portal:dashboard' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'dashboard' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -55,22 +67,79 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">📊</span>
             Dashboard
         </a>
-        
-        <a href="{% url 'portal:student_list' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
-                  {% if active == 'students' %}
-                      bg-indigo-500 text-white shadow-xl shadow-indigo-100
-                  {% else %}
-                      text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
-                  {% endif %}">
-            <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🎓</span>
-            Students
-        </a>
-        {% endif %}
 
         {% if request.user.role == 'ADMIN' %}
-        <a href="{% url 'portal:upgrade' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        <!-- Teachers group -->
+        <details class="sm-group" {% if '/teachers/' in rp or 'subject-teachers' in rp or 'class-teachers' in rp or 'time-allocations' in rp %}open{% endif %}>
+            <summary class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
+                       {% if '/teachers/' in rp or 'subject-teachers' in rp or 'class-teachers' in rp or 'time-allocations' in rp %}
+                           sm-parent-on
+                       {% else %}
+                           text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
+                       {% endif %}">
+                <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">👩‍🏫</span>
+                Teachers
+                <span class="sm-chev">›</span>
+            </summary>
+            <div class="sm-sub">
+                <a href="{% url 'portal:add_teacher' %}" class="{% if url_name == 'add_teacher' %}sm-on{% endif %}">Add Teacher</a>
+                <a href="{% url 'portal:bulk_upload_teachers' %}" class="{% if url_name == 'bulk_upload_teachers' or url_name == 'bulk_upload_teachers_ai' %}sm-on{% endif %}">Bulk Upload Teachers</a>
+                <a href="{% url 'portal:class_teachers_setup' %}" class="{% if url_name == 'class_teachers_setup' %}sm-on{% endif %}">Setup Class Teachers</a>
+                <a href="{% url 'portal:teacher_signatures' %}" class="{% if url_name == 'teacher_signatures' %}sm-on{% endif %}">Teacher Signatures</a>
+                <a href="{% url 'portal:teacher_list' %}" class="{% if url_name == 'teacher_list' or url_name == 'edit_teacher' %}sm-on{% endif %}">View Teachers</a>
+                <a href="{% url 'portal:subject_teachers_setup' %}" class="{% if url_name == 'subject_teachers_setup' or url_name == 'bulk_upload_subject_teachers' %}sm-on{% endif %}">Subject Teachers</a>
+                <a href="{% url 'portal:time_allocations' %}" class="{% if url_name == 'time_allocations' %}sm-on{% endif %}">Subject Allocations</a>
+                <a href="{% url 'portal:password_reset_requests' %}" class="{% if url_name == 'password_reset_requests' %}sm-on{% endif %}">Password Resets</a>
+            </div>
+        </details>
+
+        <!-- Students group -->
+        <details class="sm-group" {% if '/students/' in rp or '/clearance' in rp %}open{% endif %}>
+            <summary class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
+                       {% if '/students/' in rp or '/clearance' in rp %}
+                           sm-parent-on
+                       {% else %}
+                           text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
+                       {% endif %}">
+                <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🎓</span>
+                Students
+                <span class="sm-chev">›</span>
+            </summary>
+            <div class="sm-sub">
+                <a href="{% url 'portal:add_student' %}" class="{% if url_name == 'add_student' %}sm-on{% endif %}">Add Student</a>
+                <a href="{% url 'portal:bulk_upload' %}" class="{% if url_name == 'bulk_upload' %}sm-on{% endif %}">Bulk Upload Students</a>
+                <a href="{% url 'portal:student_id_cards' %}" class="{% if url_name == 'student_id_cards' %}sm-on{% endif %}">ID Cards</a>
+                <a href="{% url 'portal:promote_students' %}" class="{% if url_name == 'promote_students' or url_name == 'revert_promotions' %}sm-on{% endif %}">Promotions</a>
+                <a href="{% url 'portal:alumni_list' %}" class="{% if url_name == 'alumni_list' %}sm-on{% endif %}">Alumni</a>
+                <a href="{% url 'portal:clearance_dashboard' %}" class="{% if '/clearance' in rp %}sm-on{% endif %}">Clearance</a>
+                <a href="{% url 'portal:student_list' %}" class="{% if url_name == 'student_list' or url_name == 'edit_student' %}sm-on{% endif %}">View Students</a>
+            </div>
+        </details>
+
+        <!-- Support Staff group -->
+        <details class="sm-group" {% if '/support-staff/' in rp %}open{% endif %}>
+            <summary class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
+                       {% if '/support-staff/' in rp %}
+                           sm-parent-on
+                       {% else %}
+                           text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
+                       {% endif %}">
+                <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">👥</span>
+                Support Staff
+                <span class="sm-chev">›</span>
+            </summary>
+            <div class="sm-sub">
+                <a href="{% url 'portal:support_staff_dashboard' %}" class="{% if url_name == 'support_staff_dashboard' %}sm-on{% endif %}">Overview</a>
+                <a href="{% url 'portal:support_staff_list' %}" class="{% if url_name == 'support_staff_list' or url_name == 'edit_support_staff' %}sm-on{% endif %}">Staff Directory</a>
+                <a href="{% url 'portal:add_support_staff' %}" class="{% if url_name == 'add_support_staff' %}sm-on{% endif %}">Add Staff</a>
+                <a href="{% url 'portal:bulk_upload_support_staff' %}" class="{% if url_name == 'bulk_upload_support_staff' %}sm-on{% endif %}">Bulk Upload</a>
+                <a href="{% url 'portal:manage_announcements' %}" class="{% if url_name == 'manage_announcements' %}sm-on{% endif %}">Announcements</a>
+                <a href="{% url 'portal:staff_messages' %}" class="{% if url_name == 'staff_messages' %}sm-on{% endif %}">Messages</a>
+            </div>
+        </details>
+
+        <a href="{% url 'portal:upgrade' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'upgrade' %}
                       bg-amber-500 text-white shadow-xl shadow-amber-100
                   {% else %}
@@ -79,20 +148,9 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🚀</span>
             Upgrade
         </a>
-        
-        <a href="{% url 'portal:teacher_list' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
-                  {% if active == 'teachers' %}
-                      bg-indigo-500 text-white shadow-xl shadow-indigo-100
-                  {% else %}
-                      text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
-                  {% endif %}">
-            <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">👩‍🏫</span>
-            Teachers
-        </a>
-        
-        <a href="{% url 'portal:parent_list' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+
+        <a href="{% url 'portal:parent_list' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'parents' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -101,9 +159,9 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">👨‍👩‍👧‍👦</span>
             Parents
         </a>
-        
-        <a href="{% url 'portal:structure' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+
+        <a href="{% url 'portal:structure' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'structure' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -112,9 +170,9 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🏛️</span>
             Structure
         </a>
-        
-        <a href="{% url 'portal:assessment_settings' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+
+        <a href="{% url 'portal:assessment_settings' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'assessments' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -123,9 +181,9 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">📝</span>
             Exams
         </a>
-        
-        <a href="{% url 'portal:academic_term_settings' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+
+        <a href="{% url 'portal:academic_term_settings' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'terms' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -135,19 +193,8 @@
             Terms
         </a>
 
-        <a href="{% url 'portal:time_allocations' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
-                  {% if active == 'time_allocations' %}
-                      bg-indigo-500 text-white shadow-xl shadow-indigo-100
-                  {% else %}
-                      text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
-                  {% endif %}">
-            <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">📋</span>
-            Subject Allocations
-        </a>
-
-        <a href="{% url 'portal:senior_school_pathway_selector' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        <a href="{% url 'portal:senior_school_pathway_selector' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'senior_school_pathway_selector' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -156,23 +203,47 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🛤️</span>
             Pathways
         </a>
-
-        {% endif %}
-
-        {% if request.user.role != 'SUPPORT_STAFF' %}
-        <a href="{% url 'portal:marks_entry' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
-                  {% if active == 'marks' %}
+        {% else %}
+        <!-- Teacher role: flat Students link -->
+        <a href="{% url 'portal:student_list' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
+                  {% if active == 'students' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
                       text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
                   {% endif %}">
-            <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">📈</span>
-            Marks
+            <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🎓</span>
+            Students
         </a>
-        
-        <a href="{% url 'portal:reports_home' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        {% endif %}
+        {% endif %}
+
+        {% if request.user.role != 'SUPPORT_STAFF' %}
+        <!-- Marks group -->
+        <details class="sm-group" {% if '/marks/' in rp or url_name == 'view_rankings' or url_name == 'marks_completion' or url_name == 'raw_marks' %}open{% endif %}>
+            <summary class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
+                       {% if '/marks/' in rp or url_name == 'view_rankings' or url_name == 'marks_completion' or url_name == 'raw_marks' %}
+                           sm-parent-on
+                       {% else %}
+                           text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
+                       {% endif %}">
+                <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">📈</span>
+                Marks
+                <span class="sm-chev">›</span>
+            </summary>
+            <div class="sm-sub">
+                <a href="{% url 'portal:marks_entry' %}" class="{% if url_name == 'marks_entry' %}sm-on{% endif %}">Marks Entry</a>
+                <a href="{% url 'portal:bulk_upload_marks' %}" class="{% if url_name == 'bulk_upload_marks' %}sm-on{% endif %}">Bulk Upload Marks with AI</a>
+                <a href="{% url 'portal:raw_marks' %}" class="{% if url_name == 'raw_marks' %}sm-on{% endif %}">Raw Marks</a>
+                <a href="{% url 'portal:marks_completion' %}" class="{% if url_name == 'marks_completion' %}sm-on{% endif %}">Completion Status</a>
+                {% if request.user.role == 'ADMIN' %}
+                <a href="{% url 'portal:view_rankings' %}" class="{% if url_name == 'view_rankings' %}sm-on{% endif %}">Rankings</a>
+                {% endif %}
+            </div>
+        </details>
+
+        <a href="{% url 'portal:reports_home' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'reports' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -182,19 +253,8 @@
             Reports
         </a>
 
-        <a href="{% url 'portal:view_rankings' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
-                  {% if active == 'rankings' %}
-                      bg-indigo-500 text-white shadow-xl shadow-indigo-100
-                  {% else %}
-                      text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
-                  {% endif %}">
-            <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🏆</span>
-            Rankings
-        </a>
-
-        <a href="{% url 'portal:activity_logs' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        <a href="{% url 'portal:activity_logs' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'activity_logs' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -203,9 +263,9 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🧾</span>
             Activity Log
         </a>
-        
-        <a href="{% url 'portal:blog_home' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+
+        <a href="{% url 'portal:blog_home' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'news' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -214,9 +274,9 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">📰</span>
             News
         </a>
-        
-        <a href="{% url 'portal:library_dashboard' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+
+        <a href="{% url 'portal:library_dashboard' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'library' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -225,8 +285,8 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">📚</span>
             Library
         </a>
-        
-        <a href="{% url 'portal:mwalimu_hub' %}" target="_blank" rel="noopener" 
+
+        <a href="{% url 'portal:mwalimu_hub' %}" target="_blank" rel="noopener"
            class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1">
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110"><svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg></span>
             Mwalimu Hub
@@ -234,8 +294,8 @@
         {% endif %}
 
         {% if request.user.role == 'ADMIN' and request.user.role != 'SUPPORT_STAFF' %}
-        <a href="{% url 'portal:finance_dashboard' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        <a href="{% url 'portal:finance_dashboard' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'finance' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -245,8 +305,8 @@
             Finance
         </a>
         {% elif request.user.teacher_profile and request.user.teacher_profile.is_class_teacher %}
-        <a href="{% url 'portal:finance_dashboard' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        <a href="{% url 'portal:finance_dashboard' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'finance' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -258,8 +318,8 @@
         {% endif %}
 
         {% if request.user.role == 'SUPPORT_STAFF' %}
-        <a href="{% url 'portal:support_staff_home' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        <a href="{% url 'portal:support_staff_home' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'support_staff' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -268,8 +328,8 @@
             <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🏠</span>
             Dashboard
         </a>
-        <a href="{% url 'portal:staff_messages' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        <a href="{% url 'portal:staff_messages' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'messages' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -281,19 +341,8 @@
         {% endif %}
 
         {% if request.user.role == 'ADMIN' %}
-        <a href="{% url 'portal:support_staff_dashboard' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
-                  {% if active == 'support_staff' %}
-                      bg-indigo-500 text-white shadow-xl shadow-indigo-100
-                  {% else %}
-                      text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
-                  {% endif %}">
-            <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">👥</span>
-            Support Staff
-        </a>
-        
-        <a href="{% url 'portal:branding_setup' %}" 
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 
+        <a href="{% url 'portal:branding_setup' %}"
+           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
                   {% if active == 'branding' %}
                       bg-indigo-500 text-white shadow-xl shadow-indigo-100
                   {% else %}
@@ -303,9 +352,10 @@
             Branding
         </a>
         {% endif %}
-        
+        {% endwith %}
+
         <div class="pt-6 mt-6 border-t border-slate-50">
-            <a href="{% url 'portal:logout' %}" 
+            <a href="{% url 'portal:logout' %}"
                class="group flex items-center px-5 py-4 text-rose-500 hover:bg-rose-50 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 hover:translate-x-1">
                 <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">🚪</span>
                 Logout

@@ -14,17 +14,21 @@
     <meta property="og:url" content="{{ request.build_absolute_uri }}">
     <meta property="og:title" content="{% block og_title %}Mwalimu Ease | School Management Simplified{% endblock %}">
     <meta property="og:description" content="{% block og_description %}Ditch the paperwork and stay sharp. Mwalimu Ease gives you total control.{% endblock %}">
-    <meta property="og:image" content="{% block og_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'bg/classroom-og.jpg' %}{% endblock %}">
+    <meta property="og:image" content="{% block og_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'bg/og-image.png' %}{% endblock %}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Mwalimu Ease logo">
 
     <meta property="twitter:card" content="summary_large_image">
     <meta property="twitter:url" content="{{ request.build_absolute_uri }}">
     <meta property="twitter:title" content="{% block twitter_title %}Mwalimu Ease | School Management Made Easy{% endblock %}">
     <meta property="twitter:description" content="{% block twitter_description %}Powerful management tools for Kenyan schools. Stress free and fast.{% endblock %}">
-    <meta property="twitter:image" content="{% block twitter_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'bg/classroom-og.jpg' %}{% endblock %}">
+    <meta property="twitter:image" content="{% block twitter_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'bg/og-image.png' %}{% endblock %}">
+    <meta property="twitter:image:alt" content="Mwalimu Ease logo">
 
     <link rel="canonical" href="{{ request.build_absolute_uri }}">
     <link rel="icon" type="image/png" href="{% static 'icons/icon-192.png' %}">
-    <link rel="manifest" href="{% static 'manifest.json' %}">
+    <link rel="manifest" href="{% url 'portal:pwa_manifest' %}">
     <link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}">
     <meta name="theme-color" content="#4f46e5">
     <title>{% block title %}Mwalimu Ease | Management System{% endblock %}</title>
@@ -95,7 +99,6 @@
     {% block portal_nav %}
     {% if request.user.is_authenticated %}
     {% include "portal/partials/navbar_mobile.html" %}
-    {% include "portal/partials/top_navbar_desktop.html" %}
     {% include "portal/partials/global_search.html" %}
     {% endif %}
     {% endblock portal_nav %}
@@ -135,7 +138,7 @@
 {% endif %}
 
 <!-- ===== MAIN CONTENT ===== -->
-<div class="w-full mx-auto">
+<div id="page-content" class="w-full mx-auto">
     {% block content %}
     {% endblock content %}
 </div>
@@ -276,9 +279,14 @@ class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors rou
             || a.hasAttribute('hx-get') || a.hasAttribute('hx-post') || e.ctrlKey || e.metaKey || e.shiftKey) return;
         const href = a.getAttribute('href') || '';
         if (href.startsWith('#') || href.startsWith('javascript:') || a.host !== location.host) return;
+        // File downloads never navigate — skip the loader so it can't block the UI.
+        if (/download|export|\/pdf\b|\.pdf|\.xlsx?|\.csv|\.zip|\bcertificate\b/i.test(href)) return;
         showLoader();
+        setTimeout(hideLoader, 12000); // failsafe — never trap the user on a missed download
     });
-    document.addEventListener('submit', (e) => { if (!e.defaultPrevented) showLoader(); });
+    document.addEventListener('submit', (e) => {
+        if (!e.defaultPrevented) { showLoader(); setTimeout(hideLoader, 12000); }
+    });
 
     // ── HTMX + Alpine rehydration ──
     document.body.addEventListener('htmx:afterSwap', function(evt) {

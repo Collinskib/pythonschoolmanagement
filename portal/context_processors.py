@@ -346,3 +346,17 @@ def show_elective_groups(request):
         cache.set(cache_key, visible, 900)
     return {'show_elective_groups': visible}
 
+
+
+def notification_info(request):
+    """Unread count + recent notifications for the topbar bell."""
+    if not request.user.is_authenticated or not getattr(request.user, 'school_id', None):
+        return {}
+    from .models import Notification
+    qs = Notification.objects.filter(
+        school=request.user.school, recipient=request.user
+    )
+    return {
+        'unread_notifications': qs.filter(is_read=False).count(),
+        'recent_notifications': qs[:8],
+    }

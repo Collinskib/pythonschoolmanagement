@@ -95,12 +95,16 @@ INSTALLED_APPS = [
     'payroll',
     'swap',
     'elections',
+    'passkeys',
 ]
 
 SITE_ID = 1
 SOCIALACCOUNT_STORE_TOKENS = True
 SOCIALACCOUNT_ADAPTER = 'portal.adapters.SafeSocialAccountAdapter'
 SOCIALACCOUNT_LOGIN_ON_GET = True
+# Unknown Google emails get an explicit confirmation screen instead of a
+# silently-provisioned account — stops staff from one-click creating accounts.
+SOCIALACCOUNT_AUTO_SIGNUP = False
 
 MIDDLEWARE = [
     'django.middleware.gzip.GZipMiddleware',
@@ -164,6 +168,7 @@ TEMPLATES = [
                 'portal.context_processors.school_info',
                 'portal.context_processors.breadcrumbs',
                 'portal.context_processors.page_index',
+                'portal.context_processors.notification_info',
                 'portal.context_processors.show_elective_groups',
             ],
         },
@@ -220,7 +225,14 @@ DATABASES['default']['CONN_MAX_AGE'] = 600
 AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend', # Standard Django auth
     'allauth.account.auth_backends.AuthenticationBackend', # allauth specific auth
+    'passkeys.backend.PasskeyModelBackend', # FIDO2/WebAuthn biometric login
 ]
+
+# WebAuthn / Passkeys (biometric login)
+# RP ID must match the site domain — derive from the request host so it works
+# on localhost, staging, and production without changes.
+FIDO_SERVER_ID = lambda request: request.get_host().split(':')[0]
+FIDO_SERVER_NAME = 'Mwalimu Ease'
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -275,7 +287,7 @@ STORAGES = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        "BACKEND": "portal.storage.LenientCompressedManifestStaticFilesStorage",
     },
 }
 

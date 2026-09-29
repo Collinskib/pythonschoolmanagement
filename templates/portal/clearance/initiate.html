@@ -1,0 +1,234 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Initiate Clearance | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .cl-page { padding:2rem 2.5rem; max-width:1300px; margin:0 auto; }
+    .cl-title { font-size:1.8rem; font-weight:900; color:#0f172a; letter-spacing:-.02em; }
+    .cl-sub { color:#64748b; font-size:14px; margin-top:4px; }
+    .cl-btn { display:inline-flex; align-items:center; gap:.45rem; padding:.6rem 1.1rem; font-size:.875rem; font-weight:700; border-radius:.6rem; border:1px solid #e2e8f0; background:#fff; color:#334155; cursor:pointer; text-decoration:none; transition:all .15s; }
+    .cl-btn:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .cl-btn-primary { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+    .cl-btn-primary:hover { background:#4338ca; }
+    .cl-btn-primary:disabled { opacity:.45; pointer-events:none; }
+
+    .cl-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; }
+    .cl-card .hd { padding:16px 20px; border-bottom:1px solid #f1f5f9; font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:#475569; }
+    .cl-card .bd { padding:18px 20px; }
+
+    .cl-label { display:block; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:#94a3b8; margin-bottom:6px; }
+    .cl-input, .cl-select { width:100%; padding:.55rem .85rem; border:1px solid #e2e8f0; border-radius:.55rem; background:#fff; font-size:13.5px; font-weight:600; color:#334155; }
+    .cl-input:focus, .cl-select:focus { border-color:#6366f1; outline:none; box-shadow:0 0 0 3px #eef2ff; }
+
+    .cl-table { width:100%; border-collapse:collapse; font-size:13.5px; }
+    .cl-table th { text-align:left; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:#94a3b8; padding:10px 14px; border-bottom:1px solid #f1f5f9; background:#fafbfc; }
+    .cl-table td { padding:10px 14px; border-bottom:1px solid #f8fafc; vertical-align:middle; }
+    .cl-table tbody tr:hover { background:#f8fafc; }
+    .cl-table tbody tr.picked { background:#eef2ff; }
+
+    .cl-check { width:16px; height:16px; accent-color:#4f46e5; cursor:pointer; }
+    .cl-check:disabled { cursor:not-allowed; opacity:.4; }
+
+    .cl-tag { display:inline-block; font-size:10px; font-weight:800; letter-spacing:.04em; padding:2px 8px; border-radius:9999px; background:#fef3c7; color:#b45309; }
+
+    .cl-opt { display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid #e2e8f0; border-radius:.6rem; }
+    .cl-opt input { margin-top:2px; }
+    .cl-opt .t { font-size:13px; font-weight:700; color:#334155; }
+    .cl-opt .d { font-size:11.5px; color:#94a3b8; margin-top:2px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cl-page">
+
+    <div class="mb-6">
+        <h1 class="cl-title">Initiate Clearance</h1>
+        <p class="cl-sub">Select students and the checkpoints each clearance requires. Subject departments are attached automatically from each student's enrolment.</p>
+    </div>
+
+    <!-- Student picker filters -->
+    <form method="get" class="cl-card mb-6">
+        <div class="bd flex flex-wrap items-end gap-3">
+            <div class="min-w-[160px]">
+                <label class="cl-label">Grade</label>
+                <select name="grade_id" class="cl-select" onchange="this.form.submit()">
+                    <option value="">All grades</option>
+                    {% for g in grades %}
+                    <option value="{{ g.id }}" {% if selected_grade == g.id|stringformat:'s' %}selected{% endif %}>{{ g.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="min-w-[140px]">
+                <label class="cl-label">Stream</label>
+                <select name="stream_id" class="cl-select" onchange="this.form.submit()" {% if not selected_grade %}disabled{% endif %}>
+                    <option value="">All streams</option>
+                    {% for s in streams %}
+                    <option value="{{ s.id }}" {% if selected_stream == s.id|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex-1 min-w-[180px]">
+                <label class="cl-label">Search</label>
+                <input type="text" name="q" value="{{ query }}" class="cl-input" placeholder="Name or admission no.">
+            </div>
+            <button type="submit" class="cl-btn">Search</button>
+        </div>
+    </form>
+
+    <form method="post" id="initiate-form">
+        {% csrf_token %}
+        <div class="grid lg:grid-cols-3 gap-6 items-start">
+
+            <!-- Students -->
+            <div class="lg:col-span-2 cl-card overflow-hidden">
+                <div class="hd flex items-center justify-between">
+                    <span>Students <span class="text-slate-300 normal-case font-semibold">(showing {{ students|length }})</span></span>
+                    <label class="flex items-center gap-2 text-[11px] font-bold normal-case tracking-normal text-indigo-600 cursor-pointer">
+                        <input type="checkbox" class="cl-check" id="check-all"> Select all eligible
+                    </label>
+                </div>
+                <div class="overflow-x-auto overflow-y-auto" style="max-height:560px">
+                    <table class="cl-table">
+                        <thead class="sticky top-0">
+                            <tr><th style="width:36px"></th><th>Student</th><th>Grade</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            {% for student in students %}
+                            {% if student.id in active_session_student_ids %}
+                            <tr class="opacity-60">
+                                <td><input type="checkbox" class="cl-check" disabled></td>
+                                <td>
+                                    <div class="font-bold text-slate-700">{{ student.first_name }} {{ student.last_name }}</div>
+                                    <div class="text-xs text-slate-400">{{ student.admission_number }}</div>
+                                </td>
+                                <td class="text-slate-500">{{ student.grade.name|default:'—' }}{% if student.stream %} · {{ student.stream.name }}{% endif %}</td>
+                                <td><span class="cl-tag">Session active</span></td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td><input type="checkbox" name="student_ids" value="{{ student.id }}" class="cl-check student-check"></td>
+                                <td>
+                                    <label class="font-bold text-slate-900 cursor-pointer" for="st-{{ student.id }}">{{ student.first_name }} {{ student.last_name }}</label>
+                                    <div class="text-xs text-slate-400">{{ student.admission_number }}</div>
+                                </td>
+                                <td class="text-slate-600">{{ student.grade.name|default:'—' }}{% if student.stream %} · {{ student.stream.name }}{% endif %}</td>
+                                <td></td>
+                            </tr>
+                            {% endif %}
+                            {% empty %}
+                            <tr><td colspan="4" class="text-center py-10 text-slate-400">No students match the current filter.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Options -->
+            <div class="space-y-6">
+                <div class="cl-card">
+                    <div class="hd">Session</div>
+                    <div class="bd space-y-4">
+                        <div>
+                            <label class="cl-label">Reason</label>
+                            <select name="reason" class="cl-select">
+                                {% for val, label in reasons %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="cl-label">Academic Year</label>
+                                <input type="number" name="academic_year" value="{{ default_year }}" class="cl-input">
+                            </div>
+                            <div>
+                                <label class="cl-label">Term</label>
+                                <input type="text" name="term" value="{% if active_term %}{{ active_term.name }}{% endif %}" class="cl-input" placeholder="e.g. Term 3">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cl-card">
+                    <div class="hd">Operational Checkpoints</div>
+                    <div class="bd space-y-3">
+                        <p class="text-xs text-slate-500">Class Teacher, Library (auto-checked against borrowings) and Finance (auto-checked against fee balances) are always included.</p>
+                        {% for role, label in optional_roles %}
+                        <label class="cl-opt">
+                            <input type="checkbox" name="roles" value="{{ role }}" class="cl-check" checked>
+                            <span>
+                                <span class="t">{{ label }}</span>
+                                <span class="d">
+                                    {% if role == 'BOARDING' %}Dorm, bedding and hostel property sign-off{% endif %}
+                                    {% if role == 'KITCHEN' %}Kitchenware and catering items for boarders{% endif %}
+                                    {% if role == 'GAMES' %}Sports kits and games equipment{% endif %}
+                                </span>
+                            </span>
+                        </label>
+                        {% endfor %}
+                        <div>
+                            <label class="cl-label">Farm / Agriculture</label>
+                            <select name="farm_mode" class="cl-select">
+                                <option value="auto" selected>Only for Agriculture students</option>
+                                <option value="all">Include for everyone</option>
+                                <option value="none">Skip entirely</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cl-card">
+                    <div class="hd">Force-Include Departments</div>
+                    <div class="bd">
+                        <p class="text-xs text-slate-500 mb-3">Academic departments are normally attached when the student takes a mapped subject. Tick any extras to force-attach.</p>
+                        <div class="space-y-2 max-h-48 overflow-y-auto">
+                            {% for dept in departments %}
+                            <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                                <input type="checkbox" name="departments" value="{{ dept.id }}" class="cl-check"> {{ dept.name }}
+                            </label>
+                            {% empty %}
+                            <p class="text-xs text-slate-400">No departments configured yet —
+                                <a href="{% url 'portal:clearance_departments' %}" class="text-indigo-600 font-bold">set them up</a>.
+                            </p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" id="submit-btn" class="cl-btn cl-btn-primary w-full justify-center py-3 text-sm" disabled>
+                    Start Clearance for <span id="sel-count">0</span> Student<span id="sel-plural">s</span>
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+(function () {
+    const boxes = document.querySelectorAll('.student-check');
+    const all = document.getElementById('check-all');
+    const form = document.getElementById('initiate-form');
+    function sync() {
+        const n = document.querySelectorAll('.student-check:checked').length;
+        document.getElementById('sel-count').textContent = n;
+        document.getElementById('sel-plural').style.display = n === 1 ? 'none' : 'inline';
+        document.getElementById('submit-btn').disabled = n === 0;
+    }
+    boxes.forEach(b => {
+        b.id = 'st-' + b.value;
+        b.closest('tr').classList.toggle('picked', b.checked);
+        b.addEventListener('change', () => {
+            b.closest('tr').classList.toggle('picked', b.checked);
+            sync();
+        });
+    });
+    if (all) all.addEventListener('change', () => {
+        boxes.forEach(b => { b.checked = all.checked; b.closest('tr').classList.toggle('picked', b.checked); });
+        sync();
+    });
+})();
+</script>
+{% endblock %}

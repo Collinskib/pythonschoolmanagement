@@ -12,7 +12,7 @@ class ElectionPositionInline(admin.TabularInline):
 
 @admin.register(Election)
 class ElectionAdmin(admin.ModelAdmin):
-    list_display = ('title', 'school', 'status', 'voting_opens', 'voting_closes', 'created_at')
+    list_display = ('title', 'school', 'status', 'returning_officer', 'voting_opens', 'voting_closes', 'created_at')
     list_filter = ('school', 'status')
     inlines = [ElectionPositionInline]
 

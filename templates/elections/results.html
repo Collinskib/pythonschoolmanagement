@@ -81,7 +81,11 @@
                     <div class="avatar-fallback winner-ring !w-16 !h-16 !text-lg mx-auto mb-3">{{ block.winner.student.first_name|slice:":1" }}{{ block.winner.student.last_name|slice:":1" }}</div>
                     {% endif %}
                     <p class="font-black text-slate-900">{{ block.winner.student.first_name }} {{ block.winner.student.last_name }}</p>
+                    {% if block.winner.declared_unopposed %}
+                    <p class="text-xs font-bold text-emerald-600 mt-1">Elected unopposed</p>
+                    {% else %}
                     <p class="text-xs font-bold text-indigo-600 mt-1">{{ block.rows.0.votes }} vote(s)</p>
+                    {% endif %}
                     {% if election.status == 'CLOSED' or election.status == 'DECLARED' %}
                     <a href="{% url 'elections:certificate_pdf' election.pk block.position.id %}{% if station_filter %}?station={{ station_filter }}{% endif %}"
                        class="inline-block mt-3 px-4 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all">
@@ -123,7 +127,7 @@
                 <div class="flex items-center justify-between mb-1">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="font-bold text-sm text-slate-800 truncate">{{ row.candidate.student.first_name }} {{ row.candidate.student.last_name }}</span>
-                        {% if row.winner %}<span class="badge badge-emerald">Winner</span>{% endif %}
+                        {% if row.winner %}<span class="badge badge-emerald">{% if row.unopposed %}Winner · Unopposed{% else %}Winner{% endif %}</span>{% endif %}
                         {% if row.tied %}<span class="badge badge-amber">Tied</span>{% endif %}
                     </div>
                     <span class="text-xs font-black text-slate-600 whitespace-nowrap">{{ row.votes }} · {{ row.pct_cast }}%</span>

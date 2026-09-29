@@ -125,7 +125,13 @@
                                     </span>
                                 </td>
                                 <td class="px-6 py-4 text-right">
+                                    <div class="flex items-center justify-end gap-2">
                                     {% if borrowing.status == 'ISSUED' or borrowing.status == 'OVERDUE' %}
+                                    <a href="{% url 'portal:borrowing_letter' borrowing.pk %}" target="_blank"
+                                       class="px-4 py-2 bg-indigo-50 hover:bg-indigo-600 text-indigo-600 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border border-indigo-200"
+                                       title="Draft overdue letter">
+                                        ✉ Letter
+                                    </a>
                                     <a href="{% url 'portal:return_book' borrowing.pk %}" 
                                        class="px-4 py-2 bg-emerald-50 hover:bg-emerald-600 text-emerald-600 hover:text-white rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border border-emerald-200">
                                         Return Book
@@ -133,6 +139,7 @@
                                     {% else %}
                                     <span class="text-slate-300">--</span>
                                     {% endif %}
+                                    </div>
                                 </td>
                             </tr>
                             {% empty %}

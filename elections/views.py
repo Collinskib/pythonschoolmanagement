@@ -1,4 +1,5 @@
 import json
+import os
 import secrets
 import string
 from collections import defaultdict
@@ -16,10 +17,12 @@ from django.views.decorators.http import require_POST
 
 from portal.models import (
     User, Student, AcademicTerm, GradeDefinition, StreamDefinition, SchoolBranding,
+    TeacherProfile,
 )
 from .models import (
     Election, ElectionPosition, ElectionCandidate, VoterCode, Vote, CampaignComment,
 )
+from portal.notifications import notify_election_closed, notify_election_declared
 
 
 # ----------------------------------------------------------------------
@@ -72,6 +75,81 @@ def _school_stations(school):
 
 def _election_or_404(request, pk):
     return get_object_or_404(Election, pk=pk, school=request.user.school)
+
+
+def _school_display_name(school, branding):
+    return (branding.report_card_name or school.name).upper() if branding else school.name.upper()
+
+
+def _draw_signature_block(c, sig_path, line_x1, line_x2, line_y, label):
+    """Draw a sign-off line with the signature image scaled and centred above
+    it, and the signer label beneath it."""
+    from reportlab.lib.units import inch
+    from reportlab.lib.utils import ImageReader
+
+    if sig_path and os.path.exists(sig_path):
+        try:
+            img = ImageReader(sig_path)
+            iw, ih = img.getSize()
+            scale = min((line_x2 - line_x1) * 0.8 / iw, 0.5 * inch / ih)
+            sw, sh = iw * scale, ih * scale
+            c.drawImage(img, (line_x1 + line_x2) / 2 - sw / 2, line_y + 3,
+                        width=sw, height=sh, mask='auto')
+        except Exception:
+            pass
+    c.line(line_x1, line_y, line_x2, line_y)
+    c.drawCentredString((line_x1 + line_x2) / 2, line_y - 15, label)
+
+
+def _draw_branding_header(c, school, branding, width, height):
+    """Draw school logo, name and contact details at the top of a PDF page.
+
+    Returns the y coordinate where document content can start.
+    """
+    from reportlab.lib import colors
+    from reportlab.lib.units import inch
+    from reportlab.lib.utils import ImageReader
+
+    y = height - 0.5 * inch
+    logo_height = 0
+
+    if branding and branding.logo:
+        try:
+            logo_path = branding.logo.path
+            if logo_path and os.path.exists(logo_path):
+                logo = ImageReader(logo_path)
+                logo_w, logo_h = logo.getSize()
+                scale = min(0.7 * inch / logo_h, 1.5 * inch / logo_w)
+                scaled_h = logo_h * scale
+                c.drawImage(logo, 0.5 * inch, y - scaled_h,
+                            width=logo_w * scale, height=scaled_h, mask='auto')
+                logo_height = scaled_h
+        except Exception:
+            pass
+
+    text_y = y - (logo_height / 2) + 0.08 * inch if logo_height else y
+    c.setFont("Helvetica-Bold", 15)
+    c.drawCentredString(width / 2, text_y, _school_display_name(school, branding))
+    text_y -= 0.22 * inch
+
+    detail_parts = []
+    if school.motto:
+        detail_parts.append(school.motto)
+    if school.address:
+        detail_parts.append(school.address.replace('\n', ' ').strip())
+    if school.phone:
+        detail_parts.append(f"Tel: {school.phone}")
+    if detail_parts:
+        c.setFont("Helvetica", 8)
+        c.drawCentredString(width / 2, text_y, "  •  ".join(detail_parts))
+        text_y -= 0.15 * inch
+
+    c.setStrokeColor(colors.HexColor('#e2e8f0'))
+    c.setLineWidth(0.5)
+    c.line(0.5 * inch, text_y, width - 0.5 * inch, text_y)
+
+    bottom = min(text_y, y - logo_height) if logo_height else text_y
+    return bottom - 0.3 * inch
 
 
 def _registry_queryset(election):
@@ -134,6 +212,7 @@ def _results_data(election, station_key=None):
 
         top = rows[0]['votes'] if rows else 0
         tied = [r for r in rows if r['votes'] == top and top > 0]
+        unopposed = [r for r in rows if r['candidate'].declared_unopposed]
         abstained = max(ballots - total_votes, 0)
 
         positions.append({
@@ -143,14 +222,17 @@ def _results_data(election, station_key=None):
                 'votes': r['votes'],
                 'pct_cast': round(100 * r['votes'] / total_votes, 1) if total_votes else 0,
                 'pct_registry': round(100 * r['votes'] / registry, 1) if registry else 0,
-                'winner': top > 0 and r['votes'] == top and len(tied) == 1,
+                'winner': (top > 0 and r['votes'] == top and len(tied) == 1)
+                          or r['candidate'].declared_unopposed,
+                'unopposed': r['candidate'].declared_unopposed,
                 'tied': top > 0 and r['votes'] == top and len(tied) > 1,
             } for r in rows],
             'total_votes': total_votes,
             'abstained': abstained,
             'not_voted': max(registry - ballots, 0),
-            'winner': tied[0]['candidate'] if len(tied) == 1 and top > 0 else None,
-            'is_tie': len(tied) > 1,
+            'winner': (unopposed[0]['candidate'] if unopposed
+                       else (tied[0]['candidate'] if len(tied) == 1 and top > 0 else None)),
+            'is_tie': len(tied) > 1 and not unopposed,
         })
 
     return {
@@ -273,6 +355,15 @@ def election_detail(request, pk):
     positions = election.positions.prefetch_related(
         'candidates__student__stream__grade', 'candidates__student__grade'
     )
+    # A candidate can be declared winner unopposed when they are the only
+    # non-rejected candidate for the position.
+    for position in positions:
+        active_cands = [
+            c for c in position.candidates.all()
+            if c.status != ElectionCandidate.Status.REJECTED
+        ]
+        position.unopposed_candidate = active_cands[0] if len(active_cands) == 1 else None
+
     candidates = ElectionCandidate.objects.filter(election=election).select_related(
         'student__stream__grade', 'student__grade', 'position'
     )
@@ -296,6 +387,7 @@ def election_detail(request, pk):
         'codes_used': codes.filter(is_used=True).count(),
         'stations': stations,
         'terms': AcademicTerm.objects.filter(school=school).order_by('-year', '-id'),
+        'teachers': TeacherProfile.objects.filter(school=school).order_by('first_name', 'last_name'),
         'statuses': ElectionCandidate.Status.choices,
         'active': 'elections',
     })
@@ -339,6 +431,12 @@ def election_status(request, pk):
 
     election.status = new_status
     election.save()
+
+    if action == 'close':
+        notify_election_closed(election, actor=request.user)
+    elif action == 'declare':
+        notify_election_declared(election, actor=request.user)
+
     messages.success(request, f"Election is now {election.get_status_display()}.")
     return redirect('elections:detail', pk=pk)
 
@@ -353,6 +451,10 @@ def election_update(request, pk):
     election.title = request.POST.get('title', election.title).strip() or election.title
     term_id = request.POST.get('academic_term') or None
     election.academic_term_id = term_id
+    officer_id = request.POST.get('returning_officer') or None
+    election.returning_officer = TeacherProfile.objects.filter(
+        pk=officer_id, school=request.user.school
+    ).first() if officer_id else None
     for field in ('voting_opens', 'voting_closes'):
         raw = request.POST.get(field)
         setattr(election, field, parse_datetime(raw) if raw else None)
@@ -465,12 +567,29 @@ def candidate_status(request, pk, candidate_id):
             messages.success(request, f"{candidate.student.first_name} → {candidate.get_status_display()}.")
     elif action == 'reject':
         candidate.status = ElectionCandidate.Status.REJECTED
+        candidate.declared_unopposed = False
         candidate.save()
         messages.success(request, f"{candidate.student.first_name} rejected.")
     elif action == 'reset':
         candidate.status = ElectionCandidate.Status.APPLIED
+        candidate.declared_unopposed = False
         candidate.save()
         messages.success(request, f"{candidate.student.first_name} moved back to Applied.")
+    elif action == 'declare_unopposed':
+        opponents = candidate.position.candidates.exclude(pk=candidate.pk).exclude(
+            status=ElectionCandidate.Status.REJECTED
+        )
+        if opponents.exists():
+            messages.error(request, f"{candidate.position.name} still has other candidates — cannot declare unopposed.")
+        else:
+            candidate.declared_unopposed = True
+            candidate.status = ElectionCandidate.Status.SHORTLISTED
+            candidate.save()
+            messages.success(request, f"{candidate.student.first_name} declared winner of {candidate.position.name} — unopposed.")
+    elif action == 'revoke_unopposed':
+        candidate.declared_unopposed = False
+        candidate.save()
+        messages.success(request, "Unopposed declaration revoked.")
     return redirect('elections:detail', pk=pk)
 
 
@@ -556,8 +675,9 @@ def codes_print(request, pk):
         'student__stream__grade', 'student__grade'
     ).order_by('student__grade__sequence', 'student__stream__name', 'student__admission_number')
     rows = [{'code': c, 'station': _station_label(c.student)} for c in codes]
+    branding = SchoolBranding.objects.filter(school=election.school).first()
     return render(request, 'elections/codes_print.html', {
-        'election': election, 'rows': rows,
+        'election': election, 'rows': rows, 'branding': branding,
     })
 
 
@@ -575,8 +695,9 @@ def candidate_application(request, pk, candidate_id):
         ),
         pk=candidate_id, election__pk=pk, election__school=request.user.school,
     )
+    branding = SchoolBranding.objects.filter(school=candidate.election.school).first()
     return render(request, 'elections/application_form.html', {
-        'candidate': candidate, 'election': candidate.election,
+        'candidate': candidate, 'election': candidate.election, 'branding': branding,
     })
 
 
@@ -625,20 +746,22 @@ def vote_ballot(request, pk):
         return redirect('elections:vote', pk=pk)
 
     voter_station = _station_key(voter.student)
-    school_posts, station_posts = [], []
+    school_posts, station_posts, presented_positions = [], [], []
     for position in election.positions.prefetch_related('candidates__student__stream__grade', 'candidates__student__grade'):
         candidates = [c for c in position.candidates.all() if c.status == ElectionCandidate.Status.SHORTLISTED]
         if position.scope == ElectionPosition.Scope.STATION:
             candidates = [c for c in candidates if _station_key(c.student) == voter_station]
-            if candidates:
-                station_posts.append({'position': position, 'candidates': candidates})
+            if not candidates:
+                continue  # station post not on this voter's ballot — no selection required
+            station_posts.append({'position': position, 'candidates': candidates})
         else:
             school_posts.append({'position': position, 'candidates': candidates})
+        presented_positions.append(position)
 
     if request.method == 'POST':
         errors = []
         selections = {}
-        for position in election.positions.all():
+        for position in presented_positions:
             raw = request.POST.get(f'pos_{position.id}')
             if not raw:
                 errors.append(f"Make a choice for {position.name} (or select Abstain).")
@@ -652,7 +775,7 @@ def vote_ballot(request, pk):
                     if vc.is_used:
                         raise ValueError("This code has already been used.")
 
-                    for position in election.positions.prefetch_related('candidates'):
+                    for position in presented_positions:
                         raw = selections.get(position.id)
                         if raw == 'abstain':
                             continue
@@ -785,10 +908,7 @@ def _results_pdf(request, election, station=None):
     school = election.school
     branding = SchoolBranding.objects.filter(school=school).first()
 
-    y = height - 50
-    c.setFont("Helvetica-Bold", 16)
-    c.drawString(50, y, (branding.report_card_name or school.name).upper() if branding else school.name.upper())
-    y -= 22
+    y = _draw_branding_header(c, school, branding, width, height)
     c.setFont("Helvetica-Bold", 13)
     c.drawString(50, y, f"Election Results — {election.title}")
     y -= 18
@@ -827,7 +947,9 @@ def _results_pdf(request, election, station=None):
             name = f"{cand.student.first_name} {cand.student.last_name}"
             c.setFont("Helvetica-Bold" if row['winner'] else "Helvetica", 10)
             label = f"{name} — {row['votes']} vote(s) ({row['pct_cast']}% of cast, {row['pct_registry']}% of registry)"
-            if row['winner']:
+            if row['winner'] and row['unopposed']:
+                label += "  ★ WINNER — UNOPPOSED"
+            elif row['winner']:
                 label += "  ★ WINNER"
             elif row['tied']:
                 label += "  (tied)"
@@ -836,6 +958,34 @@ def _results_pdf(request, election, station=None):
         c.setFont("Helvetica-Oblique", 9)
         c.drawString(60, y, f"Abstained: {block['abstained']}   Not voted: {block['not_voted']}")
         y -= 25
+
+    # Declaration signatures — Returning Officer (teacher) + Head of Institution
+    if y < 140:
+        c.showPage()
+        y = height - 50
+    y = max(y - 20, 120)
+    officer = election.returning_officer
+    c.setFont("Helvetica", 10)
+    c.setFillColor(colors.HexColor('#0f172a'))
+
+    officer_label = "Returning Officer"
+    if officer:
+        officer_label = f"{officer.first_name} {officer.last_name} — {officer_label}"
+    _draw_signature_block(
+        c,
+        officer.signature.path if officer and officer.signature else None,
+        50, 240, y, officer_label,
+    )
+
+    head_title = branding.get_head_designation_display() if branding else "Head of Institution"
+    head_label = head_title
+    if branding and branding.head_name:
+        head_label = f"{branding.head_name} — {head_title}"
+    _draw_signature_block(
+        c,
+        branding.head_signature.path if branding and branding.head_signature else None,
+        width - 240, width - 50, y, head_label,
+    )
 
     c.setFont("Helvetica-Oblique", 8)
     c.drawString(50, 40, "Generated by Mwalimu Ease — Election Management")
@@ -873,6 +1023,8 @@ def certificate_pdf(request, pk, position_id):
         return redirect('elections:results', pk=pk)
 
     from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.units import inch
+    from reportlab.lib.utils import ImageReader
     from reportlab.pdfgen import canvas
     from reportlab.lib import colors
 
@@ -889,34 +1041,95 @@ def certificate_pdf(request, pk, position_id):
     c.setLineWidth(1.5)
     c.rect(42, 42, width - 84, height - 84)
 
+    y = height - 60
+    if branding and branding.logo:
+        try:
+            logo_path = branding.logo.path
+            if logo_path and os.path.exists(logo_path):
+                logo = ImageReader(logo_path)
+                logo_w, logo_h = logo.getSize()
+                scale = min(0.7 * inch / logo_h, 1.6 * inch / logo_w)
+                scaled_w, scaled_h = logo_w * scale, logo_h * scale
+                c.drawImage(logo, (width - scaled_w) / 2, y - scaled_h,
+                            width=scaled_w, height=scaled_h, mask='auto')
+                y -= scaled_h + 22
+        except Exception:
+            pass
+
     c.setFont("Helvetica-Bold", 15)
     c.setFillColor(colors.HexColor('#64748b'))
-    c.drawCentredString(width / 2, height - 80, (branding.report_card_name or school.name).upper() if branding else school.name.upper())
+    c.drawCentredString(width / 2, y, _school_display_name(school, branding))
+    y -= 18
+    if school.motto:
+        c.setFont("Helvetica-Oblique", 10)
+        c.drawCentredString(width / 2, y, school.motto)
+        y -= 18
+    y -= 30
 
     c.setFont("Helvetica-Bold", 34)
     c.setFillColor(colors.HexColor('#4f46e5'))
-    c.drawCentredString(width / 2, height - 140, "CERTIFICATE OF ELECTION")
+    c.drawCentredString(width / 2, y, "CERTIFICATE OF ELECTION")
+    y -= 40
 
     c.setFont("Helvetica", 13)
     c.setFillColor(colors.HexColor('#334155'))
-    c.drawCentredString(width / 2, height - 180, "This is to certify that")
+    c.drawCentredString(width / 2, y, "This is to certify that")
+    y -= 45
 
     student = winner.student
     c.setFont("Helvetica-Bold", 30)
     c.setFillColor(colors.HexColor('#0f172a'))
-    c.drawCentredString(width / 2, height - 225, f"{student.first_name} {student.last_name}")
+    c.drawCentredString(width / 2, y, f"{student.first_name} {student.last_name}")
+    y -= 35
 
     votes = next(r['votes'] for r in block['rows'] if r['candidate'].id == winner.id)
     c.setFont("Helvetica", 13)
     c.setFillColor(colors.HexColor('#334155'))
-    c.drawCentredString(width / 2, height - 260,
+    c.drawCentredString(width / 2, y,
                         f"was duly elected {position.name} in the {election.title}")
-    c.drawCentredString(width / 2, height - 282, f"with {votes} vote(s)")
+    y -= 22
+    if winner.declared_unopposed:
+        c.drawCentredString(width / 2, y, "having been elected UNOPPOSED")
+    else:
+        c.drawCentredString(width / 2, y, f"with {votes} vote(s)")
+
+    officer = election.returning_officer
+
+    c.setFillColor(colors.HexColor('#0f172a'))
+    c.setFont("Helvetica", 10)
+
+    # Returning Officer — a teacher appointed by the admin for this election
+    officer_label = "Returning Officer"
+    if officer:
+        officer_label = f"{officer.first_name} {officer.last_name} — {officer_label}"
+    _draw_signature_block(
+        c,
+        officer.signature.path if officer and officer.signature else None,
+        90, 290, 105, officer_label,
+    )
+
+    # Head of Institution — general authority
+    head_title = branding.get_head_designation_display() if branding else "Head of Institution"
+    head_label = head_title
+    if branding and branding.head_name:
+        head_label = f"{branding.head_name} — {head_title}"
+    _draw_signature_block(
+        c,
+        branding.head_signature.path if branding and branding.head_signature else None,
+        width - 290, width - 90, 105, head_label,
+    )
 
     c.setFont("Helvetica", 11)
-    c.drawString(90, 100, f"Date: {timezone.now():%d %B %Y}")
-    c.line(width - 290, 100, width - 90, 100)
-    c.drawCentredString(width - 190, 85, "Presiding / Declaration Officer")
+    c.drawString(90, 62, f"Date: {timezone.now():%d %B %Y}")
+
+    if branding and branding.school_stamp:
+        try:
+            if os.path.exists(branding.school_stamp.path):
+                c.drawImage(branding.school_stamp.path, width / 2 - 0.55 * inch, 50,
+                            width=1.1 * inch, height=1.1 * inch,
+                            preserveAspectRatio=True, mask='auto')
+        except Exception:
+            pass
 
     c.showPage()
     c.save()

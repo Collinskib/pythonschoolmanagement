@@ -1,4 +1,5 @@
 {% extends "portal/base.html" %}
+{% load static %}
 
 {% block extra_css %}
 <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
@@ -389,6 +390,23 @@
 
     <div class="relative z-10 max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8 custom-scrollbar">
 
+        {% if pending_reset_count %}
+        <a href="{% url 'portal:password_reset_requests' %}" class="flex items-center gap-4 mb-8 bg-amber-50 border border-amber-200 rounded-2xl p-5 hover:border-amber-400 transition-all group">
+            <div class="w-11 h-11 bg-amber-500 rounded-xl flex items-center justify-center text-white shrink-0 shadow-lg shadow-amber-200">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                </svg>
+            </div>
+            <div class="flex-1">
+                <p class="font-black text-amber-900 text-sm">{{ pending_reset_count }} staff password reset request{{ pending_reset_count|pluralize }} pending</p>
+                <p class="text-xs font-semibold text-amber-700 mt-0.5">Verify the requester in person, then approve to issue a temporary password.</p>
+            </div>
+            <svg class="w-5 h-5 text-amber-500 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"/>
+            </svg>
+        </a>
+        {% endif %}
+
         <!-- Welcome Banner Segment -->
         <section class="relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white p-8 shadow-2xl shadow-slate-200/50 sm:p-10 mb-8" data-aos="fade-down">
             <div class="absolute inset-x-0 top-0 h-48 bg-gradient-to-r from-indigo-400 via-violet-400 to-rose-400 gradient-x">
@@ -420,39 +438,10 @@
                         </svg>
                         Pro Account
                     </span>
-                    {% else %}
-                    <span class="rounded-full border border-slate-200 bg-slate-50 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-slate-500">
-                        Free Account
-                    </span>
                     {% endif %}
                 </div>
             </div>
         </section>
-
-        <!-- System Upgrade Promotional Banner -->
-        {% if not school.is_paid and is_admin %}
-        <div class="mb-6" data-aos="fade-up">
-            <a href="{% url 'portal:upgrade' %}" class="app-card block p-5 bg-gradient-to-r from-amber-500 to-orange-600 border-none group relative overflow-hidden">
-                <div class="absolute right-0 top-0 h-full w-1/3 bg-white/10 -skew-x-12 translate-x-1/2 group-hover:translate-x-1/3 transition-transform duration-700"></div>
-                <div class="flex flex-col sm:flex-row items-center justify-between gap-4 relative z-10">
-                    <div class="flex items-center gap-4 text-center sm:text-left">
-                        <div class="w-12 h-12 shrink-0 bg-white/20 rounded-xl flex items-center justify-center text-white shadow-lg border border-white/30 group-hover:scale-105 transition-transform">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 sm:h-7 sm:w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456zM16.894 20.567L16.5 21.75l-.394-1.183a2.25 2.25 0 00-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 001.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 001.423 1.423l1.183.394-1.183.394a2.25 2.25 0 00-1.423 1.423z" />
-                            </svg>
-                        </div>
-                        <div>
-                            <h3 class="text-lg font-black text-white tracking-tight">Unlock the Full Power of Mwalimu Ease</h3>
-                            <p class="text-amber-50 font-medium text-xs opacity-90">Remove watermarks, unlock official reports, and manage finances with zero stress.</p>
-                        </div>
-                    </div>
-                    <div class="px-5 py-2.5 bg-white rounded-xl text-orange-600 font-black text-xs uppercase tracking-wider shadow-xl group-hover:bg-amber-50 transition-colors whitespace-nowrap">
-                        Upgrade Today →
-                    </div>
-                </div>
-            </a>
-        </div>
-        {% endif %}
 
         <!-- Metrics Analytic Counters -->
         <section class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8" id="dashboard-stats">
@@ -722,6 +711,12 @@
                         Command Center
                     </h3>
                     <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+                        <a href="{% url 'portal:biometric_settings' %}" class="group relative overflow-hidden rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:p-5 text-center shadow-sm transition-all hover:-translate-y-1 hover:bg-white hover:shadow-lg">
+                            <div class="mx-auto mb-3 sm:mb-4 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-400 to-violet-300 text-white shadow-md transition-transform group-hover:scale-110">
+                                <svg class="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2c0 .47 0 1.17-.02 2"/></svg>
+                            </div>
+                            <p class="text-xs sm:text-sm font-black uppercase tracking-wider text-indigo-600">Biometric Setup</p>
+                        </a>
                         <a href="{% url 'portal:student_list' %}" class="group relative overflow-hidden rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:p-5 text-center shadow-sm transition-all hover:-translate-y-1 hover:bg-white hover:shadow-lg">
                             <div class="mx-auto mb-3 sm:mb-4 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-300 text-white shadow-md transition-transform group-hover:scale-110">
                                 <svg class="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -867,22 +862,17 @@
                 </div>
 
                 <!-- Pro Account -->
+                {% if school.is_paid %}
                 <div class="rounded-[2.5rem] border border-slate-100 bg-white p-6 shadow-xl shadow-slate-200/40">
                     <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-600">
                         <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H4.81a1 1 0 0 1-.957-.734L1.02 6.017a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>
                     </div>
-                    <h3 class="text-lg font-bold text-slate-900">{% if school.is_paid %}Pro Account{% else %}Free Account{% endif %}</h3>
+                    <h3 class="text-lg font-bold text-slate-900">Pro Account</h3>
                     <p class="mt-1 text-sm text-slate-500">
-                        {% if school.is_paid %}
-                            Your school is on Pro.{% if school.pro_expiry_date %} Renewal: {{ school.pro_expiry_date|date:"M d, Y" }}.{% endif %}
-                        {% else %}
-                            Upgrade to unlock official reports, finances, and more.
-                        {% endif %}
+                        Your school is on Pro.{% if school.pro_expiry_date %} Renewal: {{ school.pro_expiry_date|date:"M d, Y" }}.{% endif %}
                     </p>
-                    {% if not school.is_paid %}
-                    <a href="{% url 'portal:pricing' %}" class="mt-4 inline-block w-full rounded-2xl bg-indigo-600 py-3 text-center text-sm font-semibold text-white transition-colors hover:bg-indigo-700">Upgrade to Pro</a>
-                    {% endif %}
                 </div>
+                {% endif %}
 
                 <!-- Pro tip removed -->
             </div>
@@ -1129,9 +1119,7 @@
 <footer class="border-t border-slate-100 bg-white py-12 text-slate-500">
     <div class="mx-auto max-w-7xl px-6 text-center">
         <div class="mb-8 flex items-center justify-center gap-2">
-            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 shadow-lg shadow-indigo-600/20">
-                <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-            </div>
+            <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease" class="h-10 w-10 rounded-xl shadow-lg shadow-indigo-600/20">
             <span class="text-2xl font-bold tracking-tight text-slate-900">Mwalimu Ease</span>
         </div>
         <p class="mb-8 px-4 text-slate-500">Empowering Kenyan schools with simple tools for a better future.</p>

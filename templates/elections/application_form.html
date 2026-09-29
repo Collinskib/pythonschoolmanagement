@@ -6,7 +6,10 @@
     <style>
         body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; padding: 32px; }
         .sheet { max-width: 700px; margin: 0 auto; border: 2px solid #0f172a; padding: 32px; }
+        .brand { text-align: center; margin-bottom: 6px; }
+        .brand .logo { width: 64px; height: 64px; object-fit: contain; }
         h1 { font-size: 18px; text-align: center; margin: 0; letter-spacing: 2px; }
+        .contact { text-align: center; font-size: 10px; color: #64748b; margin: 4px 0 0; }
         .sub { text-align: center; font-size: 11px; color: #475569; margin: 4px 0 24px; }
         .rule { border-top: 1px solid #0f172a; margin: 24px 0; }
         table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -30,7 +33,17 @@
         <button onclick="window.close()">Close</button>
     </div>
     <div class="sheet">
-        <h1>{{ election.school.name|upper }}</h1>
+        <div class="brand">
+            {% if branding and branding.logo %}
+            <img src="{{ branding.logo.url }}" alt="School logo" class="logo">
+            {% endif %}
+            <h1>{{ branding.report_card_name|default:election.school.name|upper }}</h1>
+            <p class="contact">
+                {% if election.school.motto %}{{ election.school.motto }} &middot; {% endif %}
+                {% if election.school.address %}{{ election.school.address|linebreaksbr }} &middot; {% endif %}
+                {% if election.school.phone %}Tel: {{ election.school.phone }}{% endif %}
+            </p>
+        </div>
         <p class="sub">CANDIDATE APPLICATION FORM — {{ election.title }}</p>
 
         <div class="section">1. Candidate Details</div>
@@ -58,7 +71,7 @@
 
         <div class="sig">
             <div>Candidate Signature &amp; Date</div>
-            <div>Presiding Officer Signature &amp; Date</div>
+            <div>Returning Officer{% if election.returning_officer %} ({{ election.returning_officer.first_name }} {{ election.returning_officer.last_name }}){% endif %} — Signature &amp; Date</div>
         </div>
 
         <p class="sub" style="margin-top:24px">Status: {{ candidate.get_status_display }} · Generated {{ election.created_at|date:"d M Y" }}</p>

@@ -70,6 +70,13 @@
                     <p class="text-slate-500 font-medium ml-1">Managing {{ teachers|length }} staff members</p>
                 </div>
                 <div class="flex w-full md:w-auto gap-3 flex-wrap">
+                    <a href="{% url 'portal:password_reset_requests' %}" class="relative flex-1 md:flex-none flex items-center justify-center gap-2 px-8 py-4 {% if pending_resets %}bg-amber-500 hover:bg-amber-600 shadow-amber-100{% else %}bg-white border border-slate-200 text-slate-600 hover:border-indigo-400{% endif %} text-white rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl transition-all active:scale-95">
+                        <svg class="w-4 h-4 {% if not pending_resets %}text-slate-500{% endif %}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                        <span class="{% if not pending_resets %}text-slate-600{% endif %}">Password Resets</span>
+                        {% if pending_resets %}
+                        <span class="absolute -top-2 -right-2 bg-rose-600 text-white text-[10px] font-black w-6 h-6 rounded-full flex items-center justify-center shadow-lg">{{ pending_resets }}</span>
+                        {% endif %}
+                    </a>
                     <button onclick="openBulkUploadModal()" class="flex-1 md:flex-none flex items-center justify-center gap-2 px-8 py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] shadow-xl shadow-emerald-100 transition-all active:scale-95">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
                         Bulk Upload Excel

@@ -1,0 +1,159 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clearance Register — {{ school.name }}</title>
+    <link href="{% static 'css/fonts.css' %}" rel="stylesheet">
+    <style>
+        :root { --ink:#0f172a; --muted:#64748b; --line:#cbd5e1; --accent:#4f46e5; }
+        * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+        body { font-family:'Inter',sans-serif; background:#e2e8f0; color:var(--ink); margin:0; padding:24px 0; }
+        .page { width:297mm; min-height:210mm; margin:0 auto; background:#fff; padding:12mm 14mm 14mm; box-shadow:0 0 24px rgba(0,0,0,.12); box-sizing:border-box; position:relative; }
+        @page { size:A4 landscape; margin:0; }
+        @media print {
+            body { background:#fff; padding:0; }
+            .page { box-shadow:none; margin:0; width:297mm; }
+            .no-print { display:none !important; }
+        }
+
+        .toolbar { position:fixed; top:18px; right:18px; display:flex; flex-direction:column; gap:10px; z-index:50; }
+        .toolbar button, .toolbar a { padding:12px 20px; border:none; border-radius:12px; font-weight:800; font-size:12px; text-transform:uppercase; letter-spacing:.08em; cursor:pointer; text-decoration:none; text-align:center; }
+        .toolbar .print { background:var(--accent); color:#fff; box-shadow:0 8px 20px rgba(79,70,229,.35); }
+        .toolbar .back { background:#fff; color:var(--muted); border:1px solid #e2e8f0; }
+
+        .doc-head { display:flex; align-items:center; gap:16px; border-bottom:3px double var(--ink); padding-bottom:12px; }
+        .doc-head img.logo { width:60px; height:60px; object-fit:contain; }
+        .doc-head .names { flex:1; }
+        .doc-head h1 { font-size:20px; font-weight:900; text-transform:uppercase; letter-spacing:-.01em; margin:0; }
+        .doc-head .motto { font-size:11px; color:var(--muted); font-style:italic; margin-top:2px; }
+        .doc-head .addr { font-size:10px; color:var(--muted); margin-top:3px; }
+        .doc-head .doc-id { text-align:right; font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; }
+        .doc-head .doc-id b { display:block; font-size:12px; color:var(--ink); letter-spacing:0; }
+
+        .doc-title { text-align:center; margin:16px 0 12px; }
+        .doc-title h2 { font-size:14px; font-weight:900; text-transform:uppercase; letter-spacing:.22em; margin:0; }
+        .doc-title p { font-size:10.5px; color:var(--muted); margin-top:4px; }
+
+        table.reg { width:100%; border-collapse:collapse; font-size:10.5px; }
+        table.reg th { background:#f1f5f9; border:1px solid var(--line); padding:7px 9px; text-align:left; font-size:8.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+        table.reg td { border:1px solid var(--line); padding:7px 9px; vertical-align:middle; }
+        table.reg .who { font-weight:700; }
+        table.reg .adm { font-size:9.5px; color:var(--muted); }
+        .stamp { font-size:8.5px; font-weight:800; padding:3px 9px; border-radius:99px; display:inline-block; }
+        .stamp.ok { background:#d1fae5; color:#047857; }
+        .stamp.flag { background:#fee2e2; color:#b91c1c; }
+        .stamp.wait { background:#fef3c7; color:#b45309; }
+        .stamp.prog { background:#dbeafe; color:#1d4ed8; }
+        .flags { font-size:9px; color:#b91c1c; }
+        .progress-cell { white-space:nowrap; font-weight:700; font-size:9.5px; }
+        .bar { display:inline-block; width:56px; height:6px; border-radius:99px; background:#f1f5f9; vertical-align:middle; margin-right:6px; overflow:hidden; }
+        .bar > div { height:100%; background:linear-gradient(90deg,#4f46e5,#7c3aed); }
+        .bar.full > div { background:linear-gradient(90deg,#10b981,#059669); }
+
+        .empty { text-align:center; padding:40px 0; color:var(--muted); font-size:12px; }
+
+        .signoff { display:flex; justify-content:flex-end; gap:24px; margin-top:24px; }
+        .signoff .box { width:220px; border-top:1px solid var(--ink); padding-top:8px; text-align:center; position:relative; }
+        .signoff .box .role { font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:.12em; color:var(--muted); }
+        .signoff .box .who { font-size:11.5px; font-weight:800; margin-top:3px; }
+        .signoff .sig-space { height:48px; display:flex; align-items:flex-end; justify-content:center; }
+        .signoff .sig-space img { max-height:46px; max-width:110px; }
+        .stamp-img { position:absolute; right:-6px; top:-28px; max-width:88px; opacity:.85; transform:rotate(-8deg); }
+
+        .foot { margin-top:22px; padding-top:10px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; font-size:8.5px; color:#94a3b8; }
+    </style>
+</head>
+<body>
+
+<div class="toolbar no-print">
+    <button class="print" onclick="window.print()">Print / Save PDF</button>
+    <a class="back" href="{% url 'portal:clearance_dashboard' %}">Back to Dashboard</a>
+</div>
+
+<div class="page">
+
+    <!-- School header -->
+    <div class="doc-head">
+        {% if branding and branding.logo %}<img src="{{ branding.logo.url }}" class="logo" alt="School Logo">{% endif %}
+        <div class="names">
+            <h1>{% if branding and branding.report_card_name %}{{ branding.report_card_name }}{% else %}{{ school.name }}{% endif %}</h1>
+            {% if school.motto %}<p class="motto">"{{ school.motto }}"</p>{% endif %}
+            {% if school.address %}<p class="addr">{{ school.address }}{% if school.phone %} · {{ school.phone }}{% endif %}</p>{% endif %}
+        </div>
+        <div class="doc-id">
+            Register
+            <b>{{ rows|length }} student{{ rows|length|pluralize }}</b>
+            <span>{{ generated_at|date:'d M Y' }}</span>
+        </div>
+    </div>
+
+    <div class="doc-title">
+        <h2>Student Clearance Register</h2>
+        <p>{{ filter_desc }}</p>
+    </div>
+
+    <table class="reg">
+        <thead>
+            <tr>
+                <th style="width:26px">#</th>
+                <th>Student</th>
+                <th style="width:90px">Grade / Stream</th>
+                <th style="width:110px">Reason</th>
+                <th style="width:120px">Progress</th>
+                <th style="width:82px">Status</th>
+                <th>Flagged Items</th>
+                <th style="width:82px">Initiated</th>
+                <th style="width:82px">Completed</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>
+                    <div class="who">{{ row.session.student.first_name }} {{ row.session.student.last_name }}</div>
+                    <div class="adm">{{ row.session.student.admission_number }}</div>
+                </td>
+                <td>{{ row.session.student.grade.name|default:'—' }}{% if row.session.student.stream %} · {{ row.session.student.stream.name }}{% endif %}</td>
+                <td>{{ row.session.get_reason_display }}<div class="adm">{{ row.session.academic_year }}{% if row.session.term %} · {{ row.session.term }}{% endif %}</div></td>
+                <td class="progress-cell">
+                    <span class="bar {% if row.pct == 100 %}full{% endif %}"><div style="width:{{ row.pct }}%"></div></span>{{ row.cleared }}/{{ row.total }}
+                </td>
+                <td>
+                    {% if row.session.status == 'APPROVED' %}<span class="stamp ok">CLEARED</span>
+                    {% elif row.session.status == 'IN_PROGRESS' %}<span class="stamp prog">IN PROGRESS</span>
+                    {% elif row.session.status == 'REJECTED' %}<span class="stamp flag">REJECTED</span>
+                    {% else %}<span class="stamp wait">PENDING</span>{% endif %}
+                </td>
+                <td class="flags">{{ row.flagged_labels|join:', '|default:'—' }}</td>
+                <td>{{ row.session.initiated_at|date:'d/m/Y' }}</td>
+                <td>{% if row.session.completed_at %}{{ row.session.completed_at|date:'d/m/Y' }}{% else %}—{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="9"><div class="empty">No clearance sessions match this filter.</div></td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Authorisation -->
+    <div class="signoff">
+        <div class="box">
+            <div class="sig-space">
+                {% if branding and branding.head_signature %}<img src="{{ branding.head_signature.url }}" alt="Signature">{% endif %}
+                {% if branding and branding.school_stamp %}<img src="{{ branding.school_stamp.url }}" class="stamp-img" alt="School Stamp">{% endif %}
+            </div>
+            <div class="role">{% if branding %}{{ branding.get_head_designation_display|default:'Head of Institution' }}{% else %}Head of Institution{% endif %}</div>
+            <div class="who">{% if branding %}{{ branding.head_name|default:'' }}{% endif %}&nbsp;</div>
+        </div>
+    </div>
+
+    <div class="foot">
+        <span>{{ school.name }} — Official Clearance Register</span>
+        <span>Generated {{ generated_at|date:"d M Y, H:i" }} by Mwalimu Ease</span>
+    </div>
+</div>
+
+</body>
+</html>

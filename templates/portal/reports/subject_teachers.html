@@ -192,6 +192,49 @@
         min-width: auto;
         width: 100%;
     }
+
+    .subject-delete-btn {
+        color: #cbd5e1;
+        padding: 0.25rem;
+        border-radius: 0.375rem;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .subject-delete-btn:hover {
+        color: #e11d48;
+        background: #fff1f2;
+    }
+
+    .delete-modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(2px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 100;
+        padding: 1rem;
+    }
+
+    .delete-modal {
+        background: white;
+        border-radius: 1rem;
+        max-width: 28rem;
+        width: 100%;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+        animation: modal-in 0.2s ease-out;
+    }
+
+    @keyframes modal-in {
+        from { transform: scale(0.95) translateY(8px); opacity: 0; }
+        to { transform: scale(1) translateY(0); opacity: 1; }
+    }
 </style>
 {% endblock %}
 
@@ -274,10 +317,22 @@
                                 {% for subject in grade_data.subjects %}
                                 <tr>
                                     <td class="font-bold text-slate-800 whitespace-nowrap">
-                                        {{ subject.name }}
-                                        <span class="block text-xs text-slate-500 font-normal">
-                                            ({{ subject.get_system_display }})
-                                        </span>
+                                        <div class="flex items-center gap-2">
+                                            <div>
+                                                {{ subject.name }}
+                                                <span class="block text-xs text-slate-500 font-normal">
+                                                    ({{ subject.get_system_display }})
+                                                </span>
+                                            </div>
+                                            {% if request.user.role == 'ADMIN' %}
+                                            <button type="button"
+                                                    onclick="confirmDeleteSubject({{ subject.id }}, '{{ subject.name|escapejs }}', this)"
+                                                    title="Delete subject"
+                                                    class="subject-delete-btn">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1-1v3M4 7h16"></path></svg>
+                                            </button>
+                                            {% endif %}
+                                        </div>
                                     </td>
                                     {% for stream_data in grade_data.streams %}
                                     <td class="text-center">
@@ -348,7 +403,113 @@
     </div>
 </div>
 
+{% if request.user.role == 'ADMIN' %}
+<!-- Delete Subject Warning Modal -->
+<div id="delete-subject-modal" class="delete-modal-overlay hidden">
+    <div class="delete-modal">
+        <div class="bg-rose-50 border-b border-rose-100 px-6 py-4 flex items-start gap-3">
+            <div class="bg-rose-100 text-rose-600 rounded-full p-2 flex-shrink-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </div>
+            <div>
+                <h3 class="text-lg font-black text-rose-700">Delete Subject</h3>
+                <p id="delete-subject-subtitle" class="text-xs text-rose-500 font-semibold uppercase tracking-wider">This action cannot be undone</p>
+            </div>
+        </div>
+        <div class="px-6 py-5">
+            <p class="text-sm text-slate-700 mb-4">
+                You are about to <span id="delete-subject-verb">permanently delete</span>
+                <span id="delete-subject-name" class="font-black text-slate-900"></span>
+                from the school curriculum.
+            </p>
+            <div id="delete-subject-impact" class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-4 text-sm text-amber-800 space-y-1"></div>
+            <p id="delete-subject-note" class="text-xs text-slate-500">All related teacher assignments, marks, timetable entries and constraints will also be deleted.</p>
+        </div>
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+            <button type="button" onclick="hideDeleteSubjectModal()"
+                    class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 text-sm font-bold hover:bg-slate-100 transition-colors">
+                Cancel
+            </button>
+            <form id="delete-subject-form" method="post" action="">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit"
+                        class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition-colors">
+                    Yes, Delete Subject
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <script>
+    // Per-subject deletion impact (assignments + marks that would be removed)
+    const subjectImpact = {{ subject_impact|safe|default:'{}' }};
+
+    const deleteSubjectModal = document.getElementById('delete-subject-modal');
+    const deleteSubjectForm = document.getElementById('delete-subject-form');
+
+    function confirmDeleteSubject(subjectId, subjectName) {
+        if (!deleteSubjectModal || !deleteSubjectForm) return;
+
+        document.getElementById('delete-subject-name').textContent = subjectName;
+
+        const impact = subjectImpact[subjectId] || { assignments: 0, marks: 0, standard: false };
+        const impactEl = document.getElementById('delete-subject-impact');
+        const parts = [];
+
+        if (impact.standard) {
+            // Standard curriculum subject -> unchecked at Subject Setup, record kept
+            document.getElementById('delete-subject-verb').textContent = 'remove';
+            document.getElementById('delete-subject-subtitle').textContent = 'Can be restored in Subject Setup';
+            if (impact.assignments > 0) {
+                parts.push(`<div>• <strong>${impact.assignments}</strong> teacher assignment${impact.assignments === 1 ? '' : 's'} will be removed</div>`);
+            }
+            parts.push('<div>• It will show as <strong>unchecked</strong> in Subject Setup — re-check it there to restore it</div>');
+            if (impact.marks > 0) {
+                parts.push(`<div>• Its <strong>${impact.marks}</strong> student mark${impact.marks === 1 ? '' : 's'} and history will be <strong>preserved</strong></div>`);
+            }
+            document.getElementById('delete-subject-note').textContent =
+                'This is a standard curriculum subject, so it is deactivated rather than permanently deleted.';
+        } else {
+            // Custom school-created subject -> fully deleted
+            document.getElementById('delete-subject-verb').textContent = 'permanently delete';
+            document.getElementById('delete-subject-subtitle').textContent = 'This action cannot be undone';
+            if (impact.assignments > 0) {
+                parts.push(`<div>• <strong>${impact.assignments}</strong> teacher assignment${impact.assignments === 1 ? '' : 's'} will be removed</div>`);
+            }
+            if (impact.marks > 0) {
+                parts.push(`<div>• <strong>${impact.marks}</strong> student mark${impact.marks === 1 ? '' : 's'} will be permanently lost</div>`);
+            }
+            if (parts.length === 0) {
+                parts.push('<div>• No teacher assignments or marks are linked to this subject</div>');
+            }
+            document.getElementById('delete-subject-note').textContent =
+                'This is a custom subject created by your school — it will be deleted completely along with its related data.';
+        }
+        impactEl.innerHTML = parts.join('');
+
+        deleteSubjectForm.action = `/academics/subjects/delete/${subjectId}/`;
+        deleteSubjectModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function hideDeleteSubjectModal() {
+        if (!deleteSubjectModal) return;
+        deleteSubjectModal.classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+
+    if (deleteSubjectModal) {
+        deleteSubjectModal.addEventListener('click', function(e) {
+            if (e.target === deleteSubjectModal) hideDeleteSubjectModal();
+        });
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') hideDeleteSubjectModal();
+        });
+    }
+
     // Store existing assignments for initialization
     const existingAssignments = {
         {% for assignment in assignments %}
