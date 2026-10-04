@@ -1592,3 +1592,47 @@ class Notification(SchoolOwnedModel):
 
     def __str__(self):
         return f"[{self.kind}] {self.title} -> {self.recipient}"
+
+
+# ----------------------------------------------------------------------
+# Mobile (offline-first Expo app) API
+# ----------------------------------------------------------------------
+class MobileAuthToken(models.Model):
+    """Bearer token for the mobile app. Only a SHA-256 digest is stored."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='mobile_tokens')
+    key_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    device_name = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    @staticmethod
+    def hash_key(raw_key):
+        import hashlib
+        return hashlib.sha256(raw_key.encode()).hexdigest()
+
+    @classmethod
+    def issue(cls, user, device_name=''):
+        import secrets
+        raw_key = secrets.token_urlsafe(32)
+        cls.objects.create(user=user, key_hash=cls.hash_key(raw_key), device_name=device_name[:100])
+        return raw_key
+
+    def __str__(self):
+        return f"Mobile token for {self.user.username} ({self.device_name or 'device'})"
+
+
+class MobileSyncOp(SchoolOwnedModel):
+    """Client-generated operation IDs already applied, so offline retries are idempotent."""
+    op_id = models.CharField(max_length=64)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    op_type = models.CharField(max_length=30)
+    result = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['school', 'op_id'], name='uniq_mobile_sync_op'),
+        ]
+
+    def __str__(self):
+        return f"{self.op_type} {self.op_id}"
