@@ -4,7 +4,7 @@ from django.conf import settings
 from django.views.static import serve
 from django.views.generic.base import RedirectView
 from django.contrib.auth import views as auth_views
-from . import api, pathway_selector, views
+from . import api, mobile_api, pathway_selector, views
 from django.contrib.sitemaps.views import sitemap
 from .views import BlogSitemap, PortalSitemap, CategorySitemap, SwapSitemap
 
@@ -43,6 +43,14 @@ urlpatterns = [
     path('api/auth/login/', api.api_login, name='api_login'),
     path('api/auth/logout/', api.api_logout, name='api_logout'),
     path('api/dashboard/', api.api_dashboard, name='api_dashboard'),
+
+    # API for the offline-first Expo mobile app (mobile/)
+    path('api/mobile/register/', mobile_api.mobile_register, name='mobile_register'),
+    path('api/mobile/login/', mobile_api.mobile_login, name='mobile_login'),
+    path('api/mobile/logout/', mobile_api.mobile_logout, name='mobile_logout'),
+    path('api/mobile/me/', mobile_api.mobile_me, name='mobile_me'),
+    path('api/mobile/sync/', mobile_api.mobile_sync, name='mobile_sync'),
+    path('api/mobile/push/', mobile_api.mobile_push, name='mobile_push'),
 
     # 2. Authentication
     path('login/', views.CustomLoginView.as_view(), name='login'),
