@@ -51,6 +51,11 @@ urlpatterns = [
     path('api/mobile/me/', mobile_api.mobile_me, name='mobile_me'),
     path('api/mobile/sync/', mobile_api.mobile_sync, name='mobile_sync'),
     path('api/mobile/push/', mobile_api.mobile_push, name='mobile_push'),
+    path('api/mobile/teachers/create/', mobile_api.mobile_teacher_create, name='mobile_teacher_create'),
+    path('api/mobile/teachers/<int:pk>/update/', mobile_api.mobile_teacher_update, name='mobile_teacher_update'),
+    path('api/mobile/teachers/<int:pk>/delete/', mobile_api.mobile_teacher_delete, name='mobile_teacher_delete'),
+    path('api/mobile/assessments/<int:pk>/delete/', mobile_api.mobile_assessment_delete, name='mobile_assessment_delete'),
+    path('api/mobile/reports/report-card/', mobile_api.mobile_report_card, name='mobile_report_card'),
 
     # 2. Authentication
     path('login/', views.CustomLoginView.as_view(), name='login'),

@@ -29,6 +29,11 @@ function Gate() {
       <Stack.Protected guard={approved}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="student/[id]" options={{ headerShown: true, title: 'Learner' }} />
+        <Stack.Screen name="manage/teachers" options={{ headerShown: true, title: 'Teachers' }} />
+        <Stack.Screen name="manage/teacher-new" options={{ headerShown: true, title: 'Add teacher' }} />
+        <Stack.Screen name="manage/teacher/[id]" options={{ headerShown: true, title: 'Teacher' }} />
+        <Stack.Screen name="manage/assessments" options={{ headerShown: true, title: 'Assessments' }} />
+        <Stack.Screen name="reports" options={{ headerShown: true, title: 'Report cards' }} />
       </Stack.Protected>
     </Stack>
   );
