@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import { Button, Card, colors, confirm, Heading, Muted, Notice, Screen, Title } from '@/components/ui';
@@ -53,6 +54,19 @@ export default function Home() {
           <Stat label="Assessments this term" value={snapshot.assessments.length} />
           {snapshot.fees.length > 0 && <Stat label="Fee balance (your learners)" value={`KSH ${Math.round(balance).toLocaleString()}`} />}
         </View>
+      )}
+
+      {snapshot && (
+        <Card>
+          <Heading>{snapshot.admin ? 'Manage' : 'Reports'}</Heading>
+          {snapshot.admin && (
+            <>
+              <Button title="Teachers" variant="secondary" icon="people-outline" onPress={() => router.push('/manage/teachers')} />
+              <Button title="Assessments" variant="secondary" icon="clipboard-outline" onPress={() => router.push('/manage/assessments')} />
+            </>
+          )}
+          <Button title="Report cards" variant="secondary" icon="document-text-outline" onPress={() => router.push('/reports')} />
+        </Card>
       )}
 
       <Card>

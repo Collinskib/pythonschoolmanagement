@@ -215,3 +215,147 @@ class MobileCorsTests(MobileApiTestBase):
         self.assertIn("ETag", resp["Access-Control-Expose-Headers"])
         weak = self.client.get(reverse("portal:mobile_sync"), HTTP_IF_NONE_MATCH=f'W/{resp["ETag"]}', **auth)
         self.assertEqual(weak.status_code, 304)
+
+
+class MobileAdminToolsTests(MobileApiTestBase):
+    def push(self, user, ops):
+        resp = self.post("mobile_push", {"ops": ops}, **self.auth(user))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp.json()["results"]
+
+    def test_admin_snapshot_section_only_for_admins(self):
+        admin_data = json.loads(self.client.get(reverse("portal:mobile_sync"), **self.auth(self.admin)).content)["data"]
+        self.assertEqual([t["id"] for t in admin_data["admin"]["teachers"]], [self.teacher.id])
+        self.assertEqual(len(admin_data["admin"]["subject_assignments"]), 1)
+        self.assertIn(str(self.grade.id), admin_data["admin"]["valid_subjects"])
+        teacher_data = json.loads(
+            self.client.get(reverse("portal:mobile_sync"), **self.auth(self.teacher.user)).content)["data"]
+        self.assertIsNone(teacher_data["admin"])
+
+    def test_create_teacher_is_idempotent_and_admin_only(self):
+        payload = {"first_name": "Anne", "last_name": "Mwangi", "request_id": "req-1"}
+        denied = self.post("mobile_teacher_create", payload, **self.auth(self.teacher.user))
+        self.assertEqual(denied.status_code, 403)
+
+        auth = self.auth(self.admin)
+        resp = self.post("mobile_teacher_create", payload, **auth)
+        self.assertEqual(resp.status_code, 201, resp.content)
+        body = resp.json()
+        self.assertEqual(body["username"], "anne.mwangi@mob001")
+        self.assertEqual(body["password"], f"MOB001{timezone.now().year}")
+        user = User.objects.get(username="anne.mwangi@mob001")
+        self.assertTrue(user.check_password(body["password"]))
+        self.assertEqual(user.school, self.school)
+        self.assertTrue(user.teacher_profile.must_change_password)
+
+        retry = self.post("mobile_teacher_create", payload, **auth)
+        self.assertEqual(retry.status_code, 200)
+        self.assertEqual(retry.json()["teacher"]["id"], body["teacher"]["id"])
+        self.assertEqual(TeacherProfile.objects.filter(school=self.school, first_name="Anne").count(), 1)
+
+        bad = self.post("mobile_teacher_create", {"first_name": "Anne Marie", "last_name": ""}, **auth)
+        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(set(bad.json()["fields"]), {"first_name", "last_name"})
+
+    def test_update_and_delete_teacher_scoped_to_school(self):
+        auth = self.auth(self.admin)
+        url = reverse("portal:mobile_teacher_update", args=[self.teacher.id])
+        resp = self.client.post(url, json.dumps({"last_name": "Teacher", "role": "ADMIN", "password": "newpass1"}),
+                                content_type="application/json", **auth)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.teacher.refresh_from_db()
+        self.assertEqual(self.teacher.last_name, "Teacher")
+        self.assertEqual(self.teacher.user.role, User.Role.ADMIN)
+        self.assertTrue(self.teacher.user.check_password("newpass1"))
+
+        other = School.objects.create(name="Other", code="OTH", approval_status=School.ApprovalStatus.APPROVED)
+        other_admin = User.objects.create_user(username="a@oth", password="x", role=User.Role.ADMIN, school=other)
+        self.assertEqual(self.client.post(url, "{}", content_type="application/json",
+                                          **self.auth(other_admin)).status_code, 404)
+        self.client.post(reverse("portal:mobile_teacher_delete", args=[self.teacher.id]),
+                         **self.auth(other_admin))
+        self.assertTrue(TeacherProfile.objects.filter(pk=self.teacher.id).exists())
+
+        resp = self.client.post(reverse("portal:mobile_teacher_delete", args=[self.teacher.id]), **auth)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(TeacherProfile.objects.filter(pk=self.teacher.id).exists())
+
+    def test_subject_and_class_teacher_ops(self):
+        anne = TeacherProfile.objects.create(school=self.school, first_name="Anne", last_name="M")
+        results = self.push(self.admin, [
+            {"id": "sa-1", "type": "subject_assignment", "data": {
+                "teacher_id": anne.id, "subject_id": self.math.id, "stream_id": self.east.id}},
+            {"id": "ct-1", "type": "class_teacher", "data": {"teacher_id": anne.id, "stream_id": self.west.id}},
+            {"id": "ct-2", "type": "class_teacher", "data": {"teacher_id": self.teacher.id, "stream_id": self.west.id}},
+            {"id": "ct-3", "type": "class_teacher", "data": {"teacher_id": self.teacher.id, "grade_id": self.grade.id}},
+        ])
+        self.assertTrue(results[0]["ok"], results[0])
+        self.assertFalse(results[0]["created"])
+        self.assertEqual(SubjectAssignment.objects.get(subject=self.math, stream=self.east).teacher, anne)
+        self.assertTrue(results[1]["ok"])
+        self.assertIn("already has a class teacher", results[2]["error"])
+        self.assertIn("has streams", results[3]["error"])
+        anne.refresh_from_db()
+        self.assertEqual((anne.is_class_teacher, anne.assigned_stream_id), (True, self.west.id))
+
+        results = self.push(self.admin, [
+            {"id": "sa-2", "type": "subject_assignment", "data": {
+                "subject_id": self.math.id, "stream_id": self.east.id, "remove": True}},
+            {"id": "ct-4", "type": "class_teacher", "data": {"teacher_id": anne.id}},
+        ])
+        self.assertEqual(results[0]["removed"], 1)
+        anne.refresh_from_db()
+        self.assertFalse(anne.is_class_teacher)
+
+        denied = self.push(self.teacher.user, [{"id": "sa-3", "type": "subject_assignment", "data": {
+            "teacher_id": self.teacher.id, "subject_id": self.eng.id, "stream_id": self.east.id}}])
+        self.assertIn("Only administrators", denied[0]["error"])
+
+    def test_assessment_create_update_delete(self):
+        results = self.push(self.admin, [
+            {"id": "as-1", "type": "assessment_create", "data": {
+                "name": "Opener", "type": "SPECIFIC", "grade_ids": [self.grade.id], "deadline": "2026-02-01"}},
+            {"id": "as-2", "type": "assessment_create", "data": {"name": "", "type": "ALL"}},
+        ])
+        self.assertTrue(results[0]["ok"], results[0])
+        self.assertIn("required", results[1]["error"])
+        created = Assessment.objects.get(pk=results[0]["assessment_id"])
+        self.assertEqual((created.academic_term, created.term, str(created.deadline)), (self.term, "TERM_1", "2026-02-01"))
+        self.assertEqual(list(created.applicable_grades.all()), [self.grade])
+
+        again = self.push(self.admin, [{"id": "as-1", "type": "assessment_create", "data": {"name": "Opener"}}])
+        self.assertTrue(again[0]["duplicate"])
+        self.assertEqual(Assessment.objects.filter(school=self.school, name="Opener").count(), 1)
+
+        self.push(self.admin, [{"id": "as-3", "type": "assessment_update", "data": {
+            "assessment_id": created.id, "deadline": None}}])
+        created.refresh_from_db()
+        self.assertIsNone(created.deadline)
+
+        denied = self.push(self.teacher.user, [{"id": "as-4", "type": "assessment_create", "data": {"name": "X"}}])
+        self.assertIn("Only administrators", denied[0]["error"])
+
+        Mark.objects.create(school=self.school, student=self.s1, subject=self.math, assessment=created,
+                            score=40, max_score=100)
+        url = reverse("portal:mobile_assessment_delete", args=[created.id])
+        self.assertEqual(self.client.post(url, **self.auth(self.teacher.user)).status_code, 403)
+        resp = self.client.post(url, **self.auth(self.admin))
+        self.assertEqual(resp.json()["marks_deleted"], 1)
+        self.assertFalse(Assessment.objects.filter(pk=created.id).exists())
+
+    def test_report_card_pdf_permissions(self):
+        Mark.objects.create(school=self.school, student=self.s1, subject=self.math, assessment=self.assessment,
+                            score=70, max_score=100)
+        url = reverse("portal:mobile_report_card")
+        q = {"assessment_id": self.assessment.id}
+        resp = self.client.get(url, {**q, "stream_id": self.east.id}, **self.auth(self.admin))
+        self.assertEqual(resp.status_code, 200, resp.content[:300])
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+
+        teacher = self.auth(self.teacher.user)
+        self.assertEqual(self.client.get(url, {**q, "stream_id": self.east.id}, **teacher).status_code, 403)
+        self.assertEqual(self.client.get(url, {**q, "student_id": self.s1.id}, **teacher).status_code, 200)
+        self.assertEqual(self.client.get(url, {**q, "student_id": self.s2.id}, **teacher).status_code, 403)
+        self.assertEqual(self.client.get(url, {"assessment_id": 999999, "stream_id": self.east.id},
+                                         **self.auth(self.admin)).status_code, 400)
