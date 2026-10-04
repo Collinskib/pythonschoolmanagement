@@ -9,6 +9,7 @@ is stored in ``MobileSyncOp`` so retries never double-apply (e.g. payments).
 """
 import hashlib
 import json
+import random
 import re
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
@@ -19,7 +20,8 @@ from django.contrib.auth import authenticate
 from django.core.cache import cache
 from django.core.mail import EmailMessage
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.http import QueryDict
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
@@ -29,7 +31,7 @@ from .middleware import log_activity
 from .models import (
     AcademicTerm, Assessment, AssessmentSubjectMaxScore, Attendance, GradeDefinition,
     Mark, MobileAuthToken, MobileSyncOp, Period, Referral, School, StreamDefinition,
-    Student, StudentFee, Subject, SubjectAssignment, TimetableBatch,
+    Student, StudentFee, Subject, SubjectAssignment, TeacherProfile, TimetableBatch,
     TimetableEntry, Transaction, User,
 )
 
@@ -118,7 +120,7 @@ def mobile_cors(view):
         response["Access-Control-Allow-Origin"] = "*"
         response["Access-Control-Allow-Headers"] = "Authorization, Content-Type, If-None-Match"
         response["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-        response["Access-Control-Expose-Headers"] = "ETag, X-Server-Time"
+        response["Access-Control-Expose-Headers"] = "ETag, X-Server-Time, Content-Disposition"
         response["Access-Control-Max-Age"] = "86400"
         return response
     wrapper.csrf_exempt = True
@@ -177,6 +179,38 @@ def _auth_response(user, raw_key, status=200, extra=None):
     if extra:
         payload.update(extra)
     return JsonResponse(payload, status=status)
+
+
+def _teacher_payload(t):
+    return {
+        "id": t.id, "first_name": t.first_name, "last_name": t.last_name,
+        "username": t.user.username, "role": t.user.role,
+        "is_class_teacher": t.is_class_teacher,
+        "assigned_grade_id": t.assigned_grade_id, "assigned_stream_id": t.assigned_stream_id,
+    }
+
+
+def _admin_snapshot(school, assessment_ids):
+    """Extra data only admins need: staff, subject teachers and assessment usage."""
+    from .views import _get_grade_valid_subject_ids
+
+    teachers = TeacherProfile.objects.filter(school=school).select_related("user").order_by("first_name", "last_name")
+    mark_counts = (
+        Mark.objects.filter(school=school, assessment_id__in=assessment_ids)
+        .order_by().values("assessment_id").annotate(n=Count("id"))
+    )
+    return {
+        "teachers": [_teacher_payload(t) for t in teachers],
+        "subject_assignments": list(
+            SubjectAssignment.objects.filter(school=school)
+            .values("id", "teacher_id", "subject_id", "grade_id", "stream_id")
+        ),
+        "valid_subjects": {
+            str(g.id): sorted(_get_grade_valid_subject_ids(g))
+            for g in GradeDefinition.objects.filter(school=school)
+        },
+        "mark_counts": {str(r["assessment_id"]): r["n"] for r in mark_counts},
+    }
 
 
 # ----------------------------------------------------------------------
@@ -538,6 +572,7 @@ def _build_snapshot(user):
         "attendance": attendance,
         "fees": fees,
         "timetable": timetable,
+        "admin": _admin_snapshot(school, assessment_ids) if scope.is_admin else None,
     }
 
 
@@ -711,10 +746,156 @@ def _apply_payment(request, scope, data):
     return {"transaction_id": txn.id, "paid": _num(fee.amount_paid), "status": fee.status}
 
 
+def _require_admin(scope):
+    if not scope.is_admin:
+        raise OpError("Only administrators can do this.")
+
+
+def _grade_and_stream(school, data):
+    if data.get("stream_id"):
+        stream = StreamDefinition.objects.select_related("grade").filter(
+            school=school, pk=data.get("stream_id"),
+        ).first()
+        if not stream:
+            raise OpError("Class not found.")
+        return stream.grade, stream
+    grade = GradeDefinition.objects.filter(school=school, pk=data.get("grade_id")).first()
+    if not grade:
+        raise OpError("Class not found.")
+    return grade, None
+
+
+def _class_name(grade, stream):
+    return f"{grade.name} {stream.name}" if stream else grade.name
+
+
+def _apply_subject_assignment(request, scope, data):
+    from .views import _default_room, _get_grade_valid_subject_ids
+
+    _require_admin(scope)
+    school = scope.school
+    subject = Subject.objects.filter(school=school, pk=data.get("subject_id")).first()
+    if not subject:
+        raise OpError("Subject not found.")
+    grade, stream = _grade_and_stream(school, data)
+    target = _class_name(grade, stream)
+    existing = SubjectAssignment.objects.filter(school=school, subject=subject, grade=grade, stream=stream)
+
+    if data.get("remove"):
+        removed = existing.count()
+        if removed:
+            log_activity(request, f"Mobile: removed {subject.name} teacher for {target}", category="DELETE")
+            existing.delete()
+        return {"removed": removed}
+
+    teacher = TeacherProfile.objects.filter(school=school, pk=data.get("teacher_id")).first()
+    if not teacher:
+        raise OpError("Teacher not found.")
+    if subject.id not in set(_get_grade_valid_subject_ids(grade)):
+        raise OpError(f"{subject.name} is not a valid subject for {grade.name}.")
+    assignment, created = SubjectAssignment.objects.update_or_create(
+        school=school, subject=subject, grade=grade, stream=stream, defaults={"teacher": teacher},
+    )
+    if created or not assignment.room_id:
+        assignment.room = _default_room(school, stream=stream, grade=grade)
+        assignment.save()
+    log_activity(request, f"Mobile: {teacher.first_name} teaches {subject.name} in {target}", category="UPDATE")
+    return {"assignment_id": assignment.id, "created": created}
+
+
+def _apply_class_teacher(request, scope, data):
+    _require_admin(scope)
+    school = scope.school
+    teacher = TeacherProfile.objects.filter(school=school, pk=data.get("teacher_id")).first()
+    if not teacher:
+        raise OpError("Teacher not found.")
+    fields = ["is_class_teacher", "assigned_grade", "assigned_stream"]
+
+    if not data.get("stream_id") and not data.get("grade_id"):
+        teacher.is_class_teacher, teacher.assigned_grade, teacher.assigned_stream = False, None, None
+        teacher.save(update_fields=fields)
+        log_activity(request, f"Mobile: {teacher.first_name} is no longer a class teacher", category="UPDATE")
+        return {"class": None}
+
+    grade, stream = _grade_and_stream(school, data)
+    target = _class_name(grade, stream)
+    if stream is None and StreamDefinition.objects.filter(school=school, grade=grade).exists():
+        raise OpError(f"{grade.name} has streams. Please select a specific stream.")
+    others = TeacherProfile.objects.filter(school=school, is_class_teacher=True).exclude(pk=teacher.pk)
+    taken = (others.filter(assigned_stream=stream) if stream
+             else others.filter(assigned_grade=grade, assigned_stream__isnull=True)).first()
+    if taken:
+        raise OpError(f"{target} already has a class teacher ({taken.first_name} {taken.last_name}). "
+                      "Unassign them first.")
+    teacher.is_class_teacher, teacher.assigned_grade, teacher.assigned_stream = True, grade, stream
+    teacher.save(update_fields=fields)
+    log_activity(request, f"Mobile: {teacher.first_name} is class teacher of {target}", category="UPDATE")
+    return {"class": target}
+
+
+def _parse_deadline(value):
+    if value in (None, ""):
+        return None
+    day = parse_date(str(value))
+    if not day:
+        raise OpError("Invalid deadline date.")
+    return day
+
+
+def _apply_assessment_create(request, scope, data):
+    from .notifications import notify_assessment_event
+
+    _require_admin(scope)
+    school = scope.school
+    name = (data.get("name") or "").strip()[:Assessment._meta.get_field("name").max_length]
+    if not name:
+        raise OpError("Assessment name is required.")
+    term = _active_term(school)
+    if not term:
+        raise OpError("Set an active term on the web portal first.")
+    a_type = data.get("type") or Assessment.Type.ALL_CLASSES
+    if a_type not in Assessment.Type.values:
+        raise OpError("Invalid assessment type.")
+    grades = []
+    if a_type == Assessment.Type.SPECIFIC_CLASSES:
+        ids = [int(g) for g in data.get("grade_ids") or [] if str(g).isdigit()]
+        grades = list(GradeDefinition.objects.filter(school=school, pk__in=ids))
+        if not grades:
+            raise OpError("Pick at least one class for this assessment.")
+
+    assessment = Assessment.objects.create(
+        school=school, name=name, type=a_type, academic_term=term, academic_year=term.year,
+        term=TERM_CODE_MAP.get(term.name, Assessment.Term.TERM_1),
+        deadline=_parse_deadline(data.get("deadline")),
+    )
+    if grades:
+        assessment.applicable_grades.set(grades)
+    notify_assessment_event(assessment, actor=request.user, event="created")
+    log_activity(request, f"Mobile: created assessment '{name}'", category="CREATE")
+    return {"assessment_id": assessment.id}
+
+
+def _apply_assessment_update(request, scope, data):
+    from .notifications import notify_assessment_event
+
+    _require_admin(scope)
+    assessment = Assessment.objects.filter(school=scope.school, pk=data.get("assessment_id")).first()
+    if not assessment:
+        raise OpError("Assessment not found.")
+    assessment.deadline = _parse_deadline(data.get("deadline"))
+    assessment.save(update_fields=["deadline"])
+    notify_assessment_event(assessment, actor=request.user, event="deadline")
+    return {"deadline": assessment.deadline.isoformat() if assessment.deadline else None}
+
+
 OP_HANDLERS = {
     "attendance": _apply_attendance,
     "marks": _apply_marks,
     "payment": _apply_payment,
+    "subject_assignment": _apply_subject_assignment,
+    "class_teacher": _apply_class_teacher,
+    "assessment_create": _apply_assessment_create,
+    "assessment_update": _apply_assessment_update,
 }
 
 
@@ -760,3 +941,219 @@ def mobile_push(request):
         results.append({"id": op_id, **result})
 
     return JsonResponse({"results": results, "server_time": timezone.now().isoformat()})
+
+
+# ----------------------------------------------------------------------
+# Admin tools that need a connection (accounts, destructive actions, PDFs)
+# ----------------------------------------------------------------------
+TEACHER_ROLES = {User.Role.TEACHER, User.Role.ADMIN}
+
+
+def _admin_denied(request):
+    if request.user.role != User.Role.ADMIN:
+        return _error("Only administrators can do this.", 403, "admin_only")
+    return None
+
+
+def _name_errors(data, required=True):
+    errors = {}
+    for key in ("first_name", "last_name"):
+        value = (data.get(key) or "").strip()
+        if not value:
+            if required:
+                errors[key] = "Required."
+        elif len(value.split()) > 1:
+            errors[key] = "Only a single name is allowed (no spaces)."
+    role = data.get("role")
+    if role and role not in TEACHER_ROLES:
+        errors["role"] = "Invalid role."
+    return errors
+
+
+def _default_teacher_password(school, year):
+    return f"{school.code.replace(' ', '')}{year}"
+
+
+def _created_teacher_response(teacher, year, status=201):
+    return JsonResponse({
+        "teacher": _teacher_payload(teacher),
+        "username": teacher.user.username,
+        "password": _default_teacher_password(teacher.school, year),
+    }, status=status)
+
+
+@mobile_cors
+@require_POST
+@mobile_auth()
+def mobile_teacher_create(request):
+    """Same rules as the web "Add teacher" form. ``request_id`` makes retries safe."""
+    denied = _admin_denied(request)
+    if denied:
+        return denied
+    data = _json_body(request)
+    if data is None:
+        return _error("Invalid JSON", 400)
+    school = request.user.school
+    request_id = str(data.get("request_id") or "")[:64]
+    if request_id:
+        done = MobileSyncOp.objects.filter(school=school, op_id=request_id).first()
+        if done:
+            teacher = TeacherProfile.objects.filter(school=school, pk=done.result.get("teacher_id")).first()
+            if teacher:
+                return _created_teacher_response(teacher, done.result.get("year"), status=200)
+
+    errors = _name_errors(data)
+    if errors:
+        return JsonResponse({"error": "Please fix the highlighted fields.", "fields": errors}, status=400)
+    first, last = data["first_name"].strip(), data["last_name"].strip()
+    role = data.get("role") or User.Role.TEACHER
+    year = timezone.now().year
+    code = school.code.lower()
+
+    username = f"{first.lower()}.{last.lower()}@{code}"
+    while User.objects.filter(username=username).exists():
+        username = f"{first.lower()}{random.randint(10, 999)}@{code}"
+
+    with transaction.atomic():
+        user = User(username=username, first_name=first, last_name=last, school=school, role=role)
+        user.set_password(_default_teacher_password(school, year))
+        user.save()
+        teacher = TeacherProfile.objects.create(
+            user=user, school=school, first_name=first, last_name=last, must_change_password=True,
+        )
+        if request_id:
+            MobileSyncOp.objects.create(
+                school=school, op_id=request_id, user=request.user, op_type="teacher_create",
+                result={"teacher_id": teacher.id, "year": year},
+            )
+    log_activity(request, f"Mobile: added teacher {first} {last}", category="CREATE")
+    return _created_teacher_response(teacher, year)
+
+
+@mobile_cors
+@require_POST
+@mobile_auth()
+def mobile_teacher_update(request, pk):
+    denied = _admin_denied(request)
+    if denied:
+        return denied
+    data = _json_body(request)
+    if data is None:
+        return _error("Invalid JSON", 400)
+    teacher = TeacherProfile.objects.select_related("user").filter(school=request.user.school, pk=pk).first()
+    if not teacher:
+        return _error("Teacher not found.", 404)
+    user = teacher.user
+
+    errors = _name_errors(data, required=False)
+    password = data.get("password") or ""
+    if password and len(password) < 6:
+        errors["password"] = "Use at least 6 characters."
+    role = data.get("role")
+    if user.pk == request.user.pk and role and role != User.Role.ADMIN:
+        errors["role"] = "You cannot remove your own admin access."
+    if errors:
+        return JsonResponse({"error": "Please fix the highlighted fields.", "fields": errors}, status=400)
+
+    for key in ("first_name", "last_name"):
+        value = (data.get(key) or "").strip()
+        if value:
+            setattr(teacher, key, value)
+            setattr(user, key, value)
+    if role:
+        user.role = role
+    if password:
+        user.set_password(password)
+        teacher.must_change_password = True
+    teacher.save()
+    user.save()
+    log_activity(request, f"Mobile: updated teacher {teacher.first_name} {teacher.last_name}", category="UPDATE")
+    return JsonResponse({"teacher": _teacher_payload(teacher)})
+
+
+@mobile_cors
+@require_POST
+@mobile_auth()
+def mobile_teacher_delete(request, pk):
+    denied = _admin_denied(request)
+    if denied:
+        return denied
+    teacher = TeacherProfile.objects.select_related("user").filter(school=request.user.school, pk=pk).first()
+    if not teacher:
+        return JsonResponse({"ok": True, "already_deleted": True})
+    if teacher.user_id == request.user.pk:
+        return _error("You cannot remove your own account.", 400)
+    name = f"{teacher.first_name} {teacher.last_name}"
+    teacher.user.delete()
+    log_activity(request, f"Mobile: deleted teacher {name}", category="DELETE")
+    return JsonResponse({"ok": True})
+
+
+@mobile_cors
+@require_POST
+@mobile_auth()
+def mobile_assessment_delete(request, pk):
+    denied = _admin_denied(request)
+    if denied:
+        return denied
+    assessment = Assessment.objects.filter(school=request.user.school, pk=pk).first()
+    if not assessment:
+        return JsonResponse({"ok": True, "already_deleted": True})
+    marks = Mark.objects.filter(assessment=assessment).count()
+    log_activity(request, f"Mobile: deleted assessment '{assessment.name}' and {marks} marks", category="DELETE")
+    assessment.delete()
+    return JsonResponse({"ok": True, "marks_deleted": marks})
+
+
+@mobile_cors
+@require_GET
+@mobile_auth()
+def mobile_report_card(request):
+    """Report-card PDF from the web generator, for a class or one learner the user may see."""
+    from .views import download_report_pdf
+
+    school = request.user.school
+    scope = _Scope(request.user)
+    ids = sorted({a for a in request.GET.getlist("assessment_id") if a.isdigit()})
+    if not ids or Assessment.objects.filter(school=school, pk__in=ids).count() != len(ids):
+        return _error("Pick a valid assessment.", 400)
+
+    params = QueryDict(mutable=True)
+    params.setlist("assessment_id", ids)
+    system = request.GET.get("system")
+    params["system"] = system if system in ("CBC", "844") else "CBC"
+    for aid in ids:
+        if request.GET.get(f"weight_{aid}"):
+            params[f"weight_{aid}"] = request.GET[f"weight_{aid}"]
+
+    teacher = scope.teacher
+    student_id, stream_id, grade_id = (request.GET.get(k, "") for k in ("student_id", "stream_id", "grade_id"))
+    if student_id.isdigit():
+        if not scope.students().filter(pk=student_id).exists():
+            return _error("You cannot view this learner's report.", 403)
+        params["student_id"] = student_id
+    elif stream_id.isdigit():
+        stream = StreamDefinition.objects.filter(school=school, pk=stream_id).first()
+        if not stream:
+            return _error("Class not found.", 404)
+        if not scope.is_admin and not (teacher and teacher.is_class_teacher
+                                       and teacher.assigned_stream_id == stream.id):
+            return _error("Only the class teacher or an admin can download class reports.", 403)
+        params["stream_id"] = stream_id
+    elif grade_id.isdigit():
+        grade = GradeDefinition.objects.filter(school=school, pk=grade_id).first()
+        if not grade:
+            return _error("Class not found.", 404)
+        if not scope.is_admin and not (teacher and teacher.is_class_teacher and not teacher.assigned_stream_id
+                                       and teacher.assigned_grade_id == grade.id):
+            return _error("Only the class teacher or an admin can download class reports.", 403)
+        params["grade_id"] = grade_id
+    else:
+        return _error("Pick a class or a learner.", 400)
+
+    request.GET = params
+    response = download_report_pdf(request)
+    if response.status_code != 200 or not response.get("Content-Type", "").startswith("application/pdf"):
+        message = response.content.decode(errors="ignore")[:200] if hasattr(response, "content") else ""
+        return _error(message or "Could not build the report.", 400)
+    return response
