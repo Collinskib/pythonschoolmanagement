@@ -4,227 +4,192 @@
 {% block title %}Marks Entry Tracking | Mwalimu Ease{% endblock %}
 
 {% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
 <style>
-    /* Light Theme Overrides */
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
-    }
-    .animated-bg, .grid-overlay, .orb {
-        display: none !important;
-    }
+    @keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+    .mc-page .rise { animation: rise .35s ease both; }
+    @media (prefers-reduced-motion: reduce) { .mc-page .rise { animation: none; } }
 
-    .hero-gradient {
-        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent),
-                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
-    }
+    .mc-hero { position:relative; overflow:hidden; border-radius:14px; padding:26px 28px; margin-bottom:20px;
+        background:linear-gradient(120deg,#022c22 0%,#065f46 60%,#059669 100%); color:#fff;
+        display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; }
+    .mc-hero::after { content:""; position:absolute; right:-70px; top:-80px; width:230px; height:230px;
+        border-radius:50%; background:rgba(255,255,255,.08); pointer-events:none; }
+    .mc-hero::before { content:""; position:absolute; right:80px; bottom:-110px; width:170px; height:170px;
+        border-radius:50%; background:rgba(255,255,255,.06); pointer-events:none; }
+    .mc-hero h1 { font-size:24px; font-weight:800; letter-spacing:-.02em; margin:0; }
+    .mc-hero p { opacity:.72; font-size:13px; margin:6px 0 0; max-width:480px; }
 
-    .audit-card {
-        background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 1.5rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-    }
+    .mc-notify { position:relative; z-index:1; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .mc-notify select { height:38px; padding:0 10px; border-radius:8px; border:1px solid rgba(255,255,255,.3);
+        background:rgba(255,255,255,.12); color:#fff; font-size:12px; font-weight:600; outline:none; cursor:pointer; }
+    .mc-notify select option { color:#0f172a; }
+    .mc-notify button { height:38px; padding:0 16px; border-radius:8px; border:0; background:#fff; color:#065f46;
+        font-size:12px; font-weight:800; letter-spacing:.04em; cursor:pointer; white-space:nowrap; transition:transform .12s, box-shadow .12s; }
+    .mc-notify button:hover { transform:translateY(-1px); box-shadow:0 4px 14px rgba(0,0,0,.25); }
 
-    .form-select {
-        background: #f1f5f9 !important;
-        border: 2px solid #e2e8f0 !important;
-        color: #0f172a !important;
-        font-weight: 600 !important;
-    }
-    .form-select:focus {
-        border-color: #6366f1 !important;
-        background: white !important;
-    }
+    .mc-filter { border:1px solid var(--border); border-radius:12px; background:#fff; padding:18px 20px; margin-bottom:22px; }
+    .mc-filter form { display:grid; grid-template-columns:1fr 1fr auto; gap:14px; align-items:end; }
+    .mc-filter label { display:block; font-size:10.5px; font-weight:800; color:var(--muted); text-transform:uppercase;
+        letter-spacing:.06em; margin-bottom:6px; }
+    .mc-filter .s-input, .mc-filter .s-select { width:100%; max-width:none; }
+    .mc-go { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:34px; padding:0 20px;
+        border-radius:8px; border:0; background:var(--text); color:#fff; font:inherit; font-size:13px; font-weight:600;
+        cursor:pointer; white-space:nowrap; transition:background .15s; }
+    .mc-go:hover { background:#2a2c2e; }
+    @media (max-width:720px) { .mc-filter form { grid-template-columns:1fr; } }
 
-    .text-gradient {
-        background: linear-gradient(to right, #4f46e5, #0ea5e9);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-    
-    .status-badge {
-        font-size: 0.65rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        padding: 0.25rem 0.75rem;
-        border-radius: 9999px;
-    }
+    .grade-card { border:1px solid var(--border); border-radius:12px; background:#fff; overflow:hidden; margin-bottom:18px; }
+    .grade-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px;
+        background:#f8fafc; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .grade-head h2 { font-size:15px; font-weight:800; margin:0; letter-spacing:-.01em; }
+    .grade-head .enrolled { font-size:11px; font-weight:700; color:var(--accent); background:#eef2ff;
+        border:1px solid #c7d2fe; border-radius:999px; padding:4px 11px; }
 
-    /* Table styling for mobile */
-    @media (max-width: 768px) {
-        .audit-table thead {
-            display: none;
-        }
-        .audit-table tr {
-            display: block;
-            margin-bottom: 1rem;
-            border: 1px solid #e2e8f0;
-            border-radius: 1rem;
-            padding: 1rem;
-        }
-        .audit-table td {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0.5rem 0;
-            border: none;
-        }
-        .audit-table td::before {
-            content: attr(data-label);
-            font-size: 0.65rem;
-            font-weight: 800;
-            text-transform: uppercase;
-            color: #64748b;
-        }
+    .mc-table { width:100%; border-collapse:collapse; }
+    .mc-table thead th { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.07em;
+        color:var(--muted); text-align:left; padding:10px 18px; border-bottom:1px solid var(--border); background:#fcfcfd; }
+    .mc-table thead th.mid { text-align:center; }
+    .mc-table tbody td { padding:12px 18px; border-bottom:1px solid var(--rule); vertical-align:middle; }
+    .mc-table tbody tr:last-child td { border-bottom:0; }
+    .mc-table tbody tr:hover { background:#f8fafc; }
+    .subj-name { font-size:13px; font-weight:700; }
+    .subj-teach { font-size:10.5px; font-weight:700; color:var(--accent); text-transform:uppercase; letter-spacing:.05em; margin-top:2px; }
+    .bar { width:100%; max-width:170px; margin:0 auto; height:7px; border-radius:999px; background:#eef1f4; overflow:hidden; }
+    .bar i { display:block; height:100%; border-radius:999px; transition:width .6s ease; }
+    .bar.full i { background:#059669; } .bar.part i { background:#d97706; } .bar.none i { background:#cbd5e1; }
+    .bar-meta { display:flex; align-items:baseline; justify-content:center; gap:5px; margin-top:6px; }
+    .bar-meta b { font-size:12px; } .bar-meta span { font-size:9.5px; font-weight:700; color:var(--muted); text-transform:uppercase; }
+    .bar-meta.done b { color:#047857; } .bar-meta.mid b { color:#b45309; } .bar-meta.zero b { color:var(--muted); }
+
+    .mc-empty { border:1px dashed var(--control); border-radius:12px; background:#fff; padding:52px 24px; text-align:center; }
+    .mc-empty .big { font-size:36px; margin-bottom:12px; opacity:.5; }
+    .mc-empty h3 { font-size:16px; font-weight:800; margin:0 0 6px; }
+    .mc-empty p { font-size:13px; color:var(--muted); margin:0; }
+
+    .mc-back { display:inline-flex; align-items:center; gap:6px; margin-top:24px; font-size:12px; font-weight:700;
+        color:var(--muted); text-transform:uppercase; letter-spacing:.08em; text-decoration:none; }
+    .mc-back:hover { color:var(--accent); }
+
+    @media (max-width:768px) {
+        .mc-table thead { display:none; }
+        .mc-table tr { display:block; border-bottom:1px solid var(--border); padding:10px 14px; }
+        .mc-table tbody td { display:flex; justify-content:space-between; align-items:center; border:0; padding:8px 0; }
+        .mc-table tbody td::before { content:attr(data-label); font-size:10px; font-weight:800; text-transform:uppercase; color:var(--muted); }
+        .bar { width:150px; margin:0; }
+        .bar-meta { justify-content:flex-end; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-transparent">
-    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
-        <div class="max-w-6xl mx-auto">
-            
-            <!-- Header Section -->
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
-                <div>
-                    <h1 class="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">
-                        Marks <span class="text-gradient">Entry Tracking</span>
-                    </h1>
-                    <p class="text-slate-600 mt-2 font-medium">Monitor marks upload progress for all subjects and streams.</p>
-                </div>
-                {% if request.user.role == 'ADMIN' %}
-                <form method="POST" class="flex items-center gap-3">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="notify_teachers">
-                    <select name="days" class="form-select px-4 py-3 rounded-2xl outline-none text-xs font-bold">
-                        <option value="3">Due within 3 days</option>
-                        <option value="7">Due within 7 days</option>
-                        <option value="1">Due tomorrow / today</option>
-                    </select>
-                    <button type="submit"
-                            class="px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-2xl transition-all uppercase text-xs tracking-widest shadow-lg shadow-rose-100 active:scale-95 whitespace-nowrap">
-                        Notify Teachers
-                    </button>
-                </form>
-                {% endif %}
-            </div>
+<div class="sheet-page mc-page">
+  <div class="sheet" style="max-width:1100px">
 
-            <!-- Filter Card -->
-            <div class="audit-card p-6 md:p-8 mb-10">
-                <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div class="space-y-2">
-                        <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest ml-1">Class Level</label>
-                        <select name="grade_id" id="gradeSelect" class="form-select w-full px-5 py-4 rounded-2xl outline-none appearance-none transition-all">
-                            <option value="">All Classes</option>
-                            {% for grade in grades %}
-                            <option value="{{ grade.id }}" {% if request.GET.grade_id == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="space-y-2">
-                        <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest ml-1">Select Assessment</label>
-                        <select name="assessment_id" id="assessmentSelect" class="form-select w-full px-5 py-4 rounded-2xl outline-none appearance-none transition-all" required>
-                            <option value="">Choose Assessment</option>
-                            {% for assessment in assessments %}
-                            <option value="{{ assessment.id }}" data-grades="{% for g in assessment.applicable_grades.all %}{{ g.id }}{% if not forloop.last %},{% endif %}{% endfor %}" {% if request.GET.assessment_id == assessment.id|stringformat:"s" %}selected{% endif %}>{{ assessment.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="flex items-end">
-                        <button type="submit" 
-                                class="w-full px-6 py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl transition-all uppercase text-xs tracking-widest shadow-lg shadow-indigo-100 active:scale-95 flex items-center justify-center gap-3">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                            Check Progress
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            {% if completion_data %}
-            <div class="space-y-12">
-                {% for grade_data in completion_data %}
-                <div class="audit-card overflow-hidden">
-                    <div class="bg-slate-50 px-8 py-6 border-b border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                        <div>
-                            <h2 class="text-xl font-black text-slate-900">{{ grade_data.grade_name }}</h2>
-                            <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">Status Overview</p>
-                        </div>
-                        <div class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-black text-indigo-600 shadow-sm">
-                            {{ grade_data.student_count }} Students Enrolled
-                        </div>
-                    </div>
-                    
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse audit-table">
-                            <thead>
-                                <tr class="bg-slate-50/50">
-                                    <th class="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-100">Subject / Teacher</th>
-                                    {% for stream in grade_data.streams %}
-                                    <th class="px-8 py-4 text-[10px] font-black uppercase tracking-widest text-slate-400 text-center border-b border-slate-100">{{ stream.name }}</th>
-                                    {% endfor %}
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                                {% for subject in grade_data.subjects %}
-                                <tr class="hover:bg-slate-50 transition-colors">
-                                    <td class="px-8 py-5" data-label="Subject">
-                                        <div class="text-slate-900 font-bold">{{ subject.name }}</div>
-                                        <div class="text-[10px] text-indigo-500 font-black uppercase tracking-widest mt-0.5">{{ subject.teacher }}</div>
-                                    </td>
-                                    {% for stream in grade_data.streams %}
-                                    <td class="px-8 py-5" data-label="{{ stream.name }} Stream">
-                                        {% with status=subject.completion|dict_get:stream.id %}
-                                        <div class="flex flex-col items-center min-w-[140px] md:min-w-0">
-                                            <div class="w-full bg-slate-100 rounded-full h-2 mb-2 overflow-hidden">
-                                                <div class="h-full rounded-full transition-all duration-700 {% if status.percent == 100 %}bg-emerald-500{% elif status.percent > 0 %}bg-amber-500{% else %}bg-slate-300{% endif %}" 
-                                                     style="width: {{ status.percent }}%"></div>
-                                            </div>
-                                            <div class="flex items-center gap-2">
-                                                <span class="text-xs font-black {% if status.percent == 100 %}text-emerald-600{% elif status.percent > 0 %}text-amber-600{% else %}text-slate-400{% endif %}">
-                                                    {{ status.entered }}/{{ stream.count }}
-                                                </span>
-                                                <span class="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Marks Uploaded</span>
-                                            </div>
-                                        </div>
-                                        {% endwith %}
-                                    </td>
-                                    {% endfor %}
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-            {% elif request.GET.assessment_id %}
-            <div class="audit-card p-16 text-center">
-                <div class="w-20 h-20 bg-slate-100 rounded-3xl flex items-center justify-center mx-auto mb-6 text-3xl">
-                    📊
-                </div>
-                <h2 class="text-2xl font-black text-slate-900 mb-2">No Records Found</h2>
-                <p class="text-slate-500 max-w-sm mx-auto font-medium">We couldn't find any marks uploaded for the selected class. Please check if subjects are assigned to this grade.</p>
-            </div>
-            {% else %}
-            <div class="audit-card p-16 text-center border-dashed border-2 bg-slate-50/50">
-                <div class="w-20 h-20 bg-white border border-slate-200 rounded-3xl flex items-center justify-center mx-auto mb-6 text-3xl shadow-sm">
-                    🔍
-                </div>
-                <h2 class="text-xl font-black text-slate-900 mb-2">Ready to Track</h2>
-                <p class="text-slate-500 max-w-sm mx-auto font-medium">Select an assessment and class level above to check marks entry progress.</p>
-            </div>
-            {% endif %}
-
-            <div class="mt-12 text-center">
-                <a href="{% url 'portal:reports_home' %}" class="text-[10px] font-black text-slate-600 uppercase tracking-[0.3em] hover:text-indigo-600 transition-colors">
-                    ← Back to Reports Hub
-                </a>
-            </div>
-        </div>
+    <div class="mc-hero rise">
+      <div>
+        <h1>Marks entry tracking</h1>
+        <p>Monitor how far teachers have gone uploading marks — per subject, per stream.</p>
+      </div>
+      {% if request.user.role == 'ADMIN' %}
+      <form method="POST" class="mc-notify">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="notify_teachers">
+        <select name="days">
+          <option value="3">Due within 3 days</option>
+          <option value="7">Due within 7 days</option>
+          <option value="1">Due tomorrow / today</option>
+        </select>
+        <button type="submit">Notify teachers</button>
+      </form>
+      {% endif %}
     </div>
+
+    <div class="mc-filter rise" style="animation-delay:.05s">
+      <form method="GET">
+        <div>
+          <label for="gradeSelect">Class level</label>
+          <select name="grade_id" id="gradeSelect" class="s-input">
+            <option value="">All classes</option>
+            {% for grade in grades %}
+            <option value="{{ grade.id }}" {% if request.GET.grade_id == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="assessmentSelect">Assessment</label>
+          <select name="assessment_id" id="assessmentSelect" class="s-input" required>
+            <option value="">Choose assessment</option>
+            {% for assessment in assessments %}
+            <option value="{{ assessment.id }}" data-grades="{% for g in assessment.applicable_grades.all %}{{ g.id }}{% if not forloop.last %},{% endif %}{% endfor %}" {% if request.GET.assessment_id == assessment.id|stringformat:"s" %}selected{% endif %}>{{ assessment.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="mc-go">
+          <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          Check progress
+        </button>
+      </form>
+    </div>
+
+    {% if completion_data %}
+      {% for grade_data in completion_data %}
+      <div class="grade-card rise">
+        <div class="grade-head">
+          <h2>{{ grade_data.grade_name }}</h2>
+          <span class="enrolled">{{ grade_data.student_count }} students enrolled</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="mc-table">
+            <thead>
+              <tr>
+                <th>Subject / Teacher</th>
+                {% for stream in grade_data.streams %}<th class="mid">{{ stream.name }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for subject in grade_data.subjects %}
+              <tr>
+                <td data-label="Subject">
+                  <div class="subj-name">{{ subject.name }}</div>
+                  <div class="subj-teach">{{ subject.teacher }}</div>
+                </td>
+                {% for stream in grade_data.streams %}
+                <td data-label="{{ stream.name }}">
+                  {% with status=subject.completion|dict_get:stream.id %}
+                  <div class="bar {% if status.percent == 100 %}full{% elif status.percent > 0 %}part{% else %}none{% endif %}">
+                    <i style="width:{{ status.percent }}%"></i>
+                  </div>
+                  <div class="bar-meta {% if status.percent == 100 %}done{% elif status.percent > 0 %}mid{% else %}zero{% endif %}">
+                    <b>{{ status.entered }}/{{ stream.count }}</b><span>marks</span>
+                  </div>
+                  {% endwith %}
+                </td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endfor %}
+
+    {% elif request.GET.assessment_id %}
+      <div class="mc-empty rise">
+        <div class="big">▦</div>
+        <h3>No records found</h3>
+        <p>No marks uploaded for the selected class yet — check that subjects are assigned to this grade.</p>
+      </div>
+    {% else %}
+      <div class="mc-empty rise">
+        <div class="big">◈</div>
+        <h3>Ready to track</h3>
+        <p>Select an assessment and class level above to see marks entry progress.</p>
+      </div>
+    {% endif %}
+
+    <a href="{% url 'portal:reports_home' %}" class="mc-back">← Back to reports hub</a>
+  </div>
 </div>
 
 <script>
@@ -252,4 +217,3 @@
 })();
 </script>
 {% endblock %}
-
