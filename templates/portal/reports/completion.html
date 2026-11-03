@@ -10,6 +10,11 @@
     .mc-page .rise { animation: rise .35s ease both; }
     @media (prefers-reduced-motion: reduce) { .mc-page .rise { animation: none; } }
 
+    /* keep everything inside the sheet — no page-level horizontal scroll */
+    .mc-page .sheet { overflow-x: hidden; }
+    .mc-hero > div, .mc-filter, .grade-card, .mc-empty { min-width: 0; max-width: 100%; }
+    .mc-notify select { max-width: 200px; }
+
     .mc-hero { position:relative; overflow:hidden; border-radius:14px; padding:26px 28px; margin-bottom:20px;
         background:linear-gradient(120deg,#022c22 0%,#065f46 60%,#059669 100%); color:#fff;
         display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; }
@@ -46,6 +51,7 @@
     .grade-head .enrolled { font-size:11px; font-weight:700; color:var(--accent); background:#eef2ff;
         border:1px solid #c7d2fe; border-radius:999px; padding:4px 11px; }
 
+    .mc-scroll { overflow-x: auto; }
     .mc-table { width:100%; border-collapse:collapse; }
     .mc-table thead th { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.07em;
         color:var(--muted); text-align:left; padding:10px 18px; border-bottom:1px solid var(--border); background:#fcfcfd; }
@@ -139,7 +145,7 @@
           <h2>{{ grade_data.grade_name }}</h2>
           <span class="enrolled">{{ grade_data.student_count }} students enrolled</span>
         </div>
-        <div style="overflow-x:auto">
+        <div class="mc-scroll">
           <table class="mc-table">
             <thead>
               <tr>
