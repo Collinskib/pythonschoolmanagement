@@ -5379,7 +5379,7 @@ def _draw_pdf_signature_footer(canvas, doc, branding=None, user=None,
                 max_w, max_h = 1.05 * inch, 1.05 * inch
                 s = min(max_w / iw, max_h / ih)
                 w, h = iw * s, ih * s
-                canvas.drawImage(path, centers[-1] + half_line - w, line_y - 4,
+                canvas.drawImage(path, width - margin - w, line_y - 4,
                                  width=w, height=h, mask='auto')
         except Exception:
             pass
