@@ -1,0 +1,32 @@
+#!/bin/bash
+# Deploy script — run on the cPanel server (called by GitHub Actions or manually)
+set -e
+
+DEPLOYPATH=/home/jxfkouen/mwalimu_ease/
+REPOPATH=/home/jxfkouen/repositories/mwalimu_ease/
+
+cd "$REPOPATH"
+git pull origin main
+
+rsync -av --delete \
+    --exclude='.git/' \
+    --exclude='.cpanel.yml' \
+    --exclude='deploy.sh' \
+    --exclude='.env' \
+    --exclude='db.sqlite3' \
+    --exclude='media/' \
+    --exclude='staticfiles/' \
+    --exclude='tmp/' \
+    --exclude='venv/' \
+    --exclude='env/' \
+    --exclude='__pycache__/' \
+    --exclude='*.pyc' \
+    "$REPOPATH" "$DEPLOYPATH"
+
+source /home/jxfkouen/virtualenv/mwalimu_ease/3.13/bin/activate
+pip install -r "$DEPLOYPATH/requirements.txt"
+cd "$DEPLOYPATH"
+python manage.py migrate --noinput
+python manage.py collectstatic --noinput
+mkdir -p tmp && touch tmp/restart.txt
+echo "Deployed $(git -C "$REPOPATH" rev-parse --short HEAD)"
