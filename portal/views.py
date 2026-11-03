@@ -5368,6 +5368,22 @@ def _draw_pdf_signature_footer(canvas, doc, branding=None, user=None,
         canvas.setFont('Helvetica', 8)
         canvas.drawCentredString(cx, line_y - 12, f"{name} — {label}" if name else label)
 
+    # School stamp overlays the authority (rightmost) column — drawn last,
+    # like a real stamp pressed over the signature.
+    stamp = getattr(branding, 'school_stamp', None) if branding else None
+    if stamp:
+        try:
+            path = stamp.path
+            if path and os.path.exists(path):
+                iw, ih = ImageReader(path).getSize()
+                max_w, max_h = 1.05 * inch, 1.05 * inch
+                s = min(max_w / iw, max_h / ih)
+                w, h = iw * s, ih * s
+                canvas.drawImage(path, centers[-1] - w / 2, line_y - 4,
+                                 width=w, height=h, mask='auto')
+        except Exception:
+            pass
+
 
 def _timetable_page(canvas, doc, school=None, branding=None, timetabler=None):
     """Branding header + pinned signature footer on every timetable page."""
