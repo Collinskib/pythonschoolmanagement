@@ -930,7 +930,7 @@ def _parse_admission_rows(school, payload):
             rows.append(row)
             continue
 
-        for f in ('first_name', 'last_name', 'guardian_name', 'guardian_phone'):
+        for f in ('first_name', 'last_name', 'guardian_name', 'guardian_phone', 'gender'):
             if not str(item.get(f) or '').strip():
                 row['errors'].append(f'"{f}" is required.')
 

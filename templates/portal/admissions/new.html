@@ -21,15 +21,15 @@
     <form method="POST" enctype="multipart/form-data" style="margin-top:20px">
       {% csrf_token %}
       <div class="apn-grid">
-        <div class="s-field"><label>First name</label><input name="first_name" required class="s-input" value="{% if enquiry %}{{ enquiry.learner_name|first_word }}{% endif %}"></div>
-        <div class="s-field"><label>Last name</label><input name="last_name" required class="s-input"></div>
+        <div class="s-field"><label>First name <span style="color:#c4242a">*</span></label><input name="first_name" required class="s-input" value="{% if enquiry %}{{ enquiry.learner_name|first_word }}{% endif %}"></div>
+        <div class="s-field"><label>Last name <span style="color:#c4242a">*</span></label><input name="last_name" required class="s-input"></div>
         <div class="s-field"><label>Date of birth</label><input type="date" name="date_of_birth" class="s-input"></div>
-        <div class="s-field"><label>Gender</label><select name="gender" class="s-select" style="max-width:none;width:100%"><option value="">—</option><option value="M">Male</option><option value="F">Female</option></select></div>
-        <div class="s-field"><label>Guardian name</label><input name="guardian_name" required class="s-input" value="{{ enquiry.guardian_name|default:'' }}"></div>
-        <div class="s-field"><label>Guardian phone</label><input name="guardian_phone" required class="s-input" value="{{ enquiry.guardian_phone|default:'' }}"></div>
-        <div class="s-field"><label>Guardian email</label><input type="email" name="guardian_email" class="s-input"></div>
+        <div class="s-field"><label>Gender <span style="color:#c4242a">*</span></label><select name="gender" required class="s-select" style="max-width:none;width:100%"><option value="">—</option><option value="M">Male</option><option value="F">Female</option></select></div>
+        <div class="s-field"><label>Parent/Guardian name <span style="color:#c4242a">*</span></label><input name="guardian_name" required class="s-input" value="{{ enquiry.guardian_name|default:'' }}"></div>
+        <div class="s-field"><label>Parent/Guardian phone <span style="color:#c4242a">*</span></label><input name="guardian_phone" required class="s-input" value="{{ enquiry.guardian_phone|default:'' }}"></div>
+        <div class="s-field"><label>Parent/Guardian email</label><input type="email" name="guardian_email" class="s-input"></div>
         <div class="s-field"><label>Sibling admission no. <span style="color:var(--muted)">(optional)</span></label><input name="sibling_admission_no" class="s-input"></div>
-        <div class="s-field"><label>Grade sought</label><select name="grade_sought" class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for g in grades %}<option value="{{ g.id }}" {% if enquiry and enquiry.grade_sought_id == g.id %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select></div>
+        <div class="s-field"><label>Grade sought <span style="color:#c4242a">*</span></label><select name="grade_sought" required class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for g in grades %}<option value="{{ g.id }}" {% if enquiry and enquiry.grade_sought_id == g.id %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select></div>
         <div class="s-field"><label>Stream</label><select name="stream_sought" class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for g in grades %}{% for s in g.streams.all %}<option value="{{ s.id }}">{{ g.name }} — {{ s.name|title }}</option>{% endfor %}{% endfor %}</select></div>
         <div class="s-field"><label>Photo <span style="color:var(--muted)">(optional)</span></label><input type="file" name="photo" accept="image/*" class="s-input" style="padding:5px"></div>
       </div>
