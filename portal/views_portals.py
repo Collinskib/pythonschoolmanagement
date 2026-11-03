@@ -333,8 +333,8 @@ def schedule_pdf(request, pk):
                 if p:
                     names = ', '.join((f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)
                                       for pt in p.paper_teachers.all())
-                    code = getattr(p.subject, 'code', None) or p.subject.name[:6].upper()
-                    row.append(Paragraph(f"<b>{code}</b><br/><font size=6.5>{names}</font>", styles['Cell']))
+                    label = getattr(p.subject, 'code', None) or p.subject.name
+                    row.append(Paragraph(f"<b>{label}</b><br/><font size=6.5>{names}</font>", styles['Cell']))
                 else:
                     row.append('')
             data.append(row)
