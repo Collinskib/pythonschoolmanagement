@@ -350,7 +350,9 @@ def schedule_pdf(request, pk):
     ]))
     els.append(table)
     if school.motto:
-        els.append(Paragraph(f"<para alignment='center'><font size=8 color='#5d5f60'><i>{school.motto}</i></font></para>", styles['Small']))
+        from reportlab.platypus import Spacer
+        els.append(Spacer(1, 8*mm))
+        els.append(Paragraph(f"<para alignment='center'><font size=8 color='#5d5f60'><b><i>{school.motto}</i></b></font></para>", styles['Small']))
     doc.build(els)
     return resp
 
