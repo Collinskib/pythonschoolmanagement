@@ -6,19 +6,59 @@
 {% block extra_css %}
 {% include "portal/partials/sheet_ui.html" %}
 <style>
-    .rh-page .s-kpis { grid-template-columns: repeat(3, 1fr); }
-    .rh-cta { display:flex; align-items:center; justify-content:space-between; gap:16px; border:1px solid var(--border); border-left:4px solid var(--accent); background:#fff; border-radius:10px; padding:18px 20px; margin:22px 0 28px; flex-wrap:wrap; }
-    .rh-cta h3 { font-size:15px; font-weight:600; margin:0; }
-    .rh-cta p { font-size:13px; color:var(--muted); margin:3px 0 0; }
-    .rh-cta .s-btn-primary { font-size:14px; padding:11px 22px; }
-    .rh-note { font-size:13px; color:var(--notice-ink); background:var(--notice-bg); border:1px solid var(--notice-border); border-radius:8px; padding:10px 14px; margin-top:14px; }
-    .rh-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
-    .rh-tile { display:flex; flex-direction:column; background:#fff; border:1px solid #eaeaea; border-radius:8px; padding:16px; text-decoration:none; color:var(--text); }
-    .rh-tile:hover { border-color:var(--accent); }
-    .rh-tile h4 { font-size:14px; font-weight:600; margin:0 0 4px; }
-    .rh-tile p { font-size:12px; color:var(--muted); margin:0; flex:1; }
-    .rh-tile .go { font-size:12px; color:var(--accent); font-weight:500; margin-top:10px; }
-    .rh-sec { font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin:26px 0 10px; }
+    @keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+    .rh-page .rise { animation: rise .35s ease both; }
+    @media (prefers-reduced-motion: reduce) { .rh-page .rise { animation: none; } }
+
+    .rh-hero { position:relative; overflow:hidden; border-radius:14px; padding:26px 28px; margin-bottom:22px;
+        background:linear-gradient(120deg,#0f172a 0%,#1e3a8a 60%,#2563eb 100%); color:#fff;
+        display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; }
+    .rh-hero::after { content:""; position:absolute; right:-70px; top:-80px; width:230px; height:230px;
+        border-radius:50%; background:rgba(255,255,255,.08); pointer-events:none; }
+    .rh-hero::before { content:""; position:absolute; right:80px; bottom:-110px; width:170px; height:170px;
+        border-radius:50%; background:rgba(255,255,255,.06); pointer-events:none; }
+    .rh-hero h1 { font-size:24px; font-weight:800; letter-spacing:-.02em; margin:0; }
+    .rh-hero p { opacity:.72; font-size:13px; margin:6px 0 0; max-width:520px; }
+    .rh-hero .hint-btn { position:relative; z-index:1; display:inline-flex; align-items:center; gap:7px;
+        background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); color:#fff;
+        border-radius:8px; padding:9px 16px; font-size:13px; font-weight:600; cursor:pointer; transition:background .15s; }
+    .rh-hero .hint-btn:hover { background:rgba(255,255,255,.22); }
+
+    .rh-kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:18px; }
+    .skpi { background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px 16px;
+        display:flex; align-items:center; gap:12px; min-width:0; }
+    .skpi .ic { width:38px; height:38px; border-radius:10px; display:grid; place-items:center; font-size:17px; flex-shrink:0; }
+    .skpi .v { font-size:22px; font-weight:800; line-height:1; }
+    .skpi .v.sm { font-size:14px; padding-top:3px; }
+    .skpi .l { font-size:10.5px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.06em; margin-top:4px; }
+    .ic.ind { background:#eef2ff; color:#4f46e5; } .ic.blu { background:#eff6ff; color:#2563eb; }
+    .ic.grn { background:#ecfdf5; color:#059669; }
+    @media (max-width:720px) { .rh-kpis { grid-template-columns:1fr; } }
+
+    .rh-note { font-size:13px; color:var(--notice-ink); background:var(--notice-bg); border:1px solid var(--notice-border);
+        border-radius:10px; padding:12px 16px; margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+
+    .rh-cta { display:flex; align-items:center; justify-content:space-between; gap:16px; border:1px solid var(--border);
+        border-left:4px solid var(--accent); background:#fff; border-radius:12px; padding:18px 20px; margin:6px 0 26px;
+        flex-wrap:wrap; box-shadow:0 1px 3px rgba(15,23,42,.05); }
+    .rh-cta h3 { font-size:15px; font-weight:700; margin:0; }
+    .rh-cta p { font-size:13px; color:var(--muted); margin:4px 0 0; }
+    .rh-cta .s-btn-primary { font-size:14px; padding:11px 22px; white-space:nowrap; }
+
+    .rh-sec { display:flex; align-items:center; gap:10px; font-size:11px; font-weight:800; color:var(--muted);
+        text-transform:uppercase; letter-spacing:.08em; margin:28px 0 12px; }
+    .rh-sec::after { content:""; flex:1; height:1px; background:var(--border); }
+
+    .rh-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; }
+    .rh-tile { display:flex; align-items:flex-start; gap:12px; background:#fff; border:1px solid #eaeaea;
+        border-radius:12px; padding:16px; text-decoration:none; color:var(--text);
+        transition:border-color .15s, box-shadow .15s, transform .15s; }
+    .rh-tile:hover { border-color:var(--accent); box-shadow:0 4px 14px rgba(79,70,229,.10); transform:translateY(-1px); }
+    .rh-tile .tic { width:34px; height:34px; border-radius:9px; display:grid; place-items:center; font-size:15px; flex-shrink:0; }
+    .rh-tile h4 { font-size:14px; font-weight:700; margin:0 0 3px; }
+    .rh-tile p { font-size:12px; color:var(--muted); margin:0; }
+    .rh-tile .go { display:block; font-size:12px; color:var(--accent); font-weight:600; margin-top:8px; }
+
     .shepherd-element { background:#fff; border-radius:10px; box-shadow:0 16px 40px rgba(0,0,0,.18); border:1px solid #eaeaea; padding:14px; }
     .shepherd-text { color:#5d5f60; font-size:13px; line-height:1.55; }
     .shepherd-button { background:#131416; border-radius:6px; font-weight:500; font-size:12px; padding:8px 14px; color:#fff; }
@@ -29,76 +69,84 @@
 {% block content %}
 <div class="sheet-page rh-page">
   <div class="sheet">
-    <div class="s-title-row" id="reports-header">
+
+    <div class="rh-hero rise" id="reports-header">
       <div>
         <h1>Reports</h1>
-        <p class="s-sub">Analytics and official documentation — branding, completion, rankings and report cards.</p>
+        <p>Analytics and official documentation — branding, completion, rankings and report cards.</p>
       </div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <button onclick="startReportsGuide()" class="s-btn">Need a hint?</button>
-        <a href="{% url 'portal:generate_reports' %}" id="btn-generate" class="s-btn s-btn-primary" style="font-size:14px;padding:10px 20px">Generate reports</a>
-      </div>
+      <button onclick="startReportsGuide()" class="hint-btn">✦ Need a hint?</button>
     </div>
 
     {% if not active_assessment %}
-    <div class="rh-note"><strong>No active assessment.</strong> Create or activate an exam before generating reports.</div>
+    <div class="rh-note rise">⚠ <span><strong>No active assessment.</strong> Create or activate an exam before generating reports.</span></div>
     {% elif completion_data|length == 0 %}
-    <div class="rh-note"><strong>Mark entry isn't tracked yet.</strong> Check completion status once marks are entered.</div>
+    <div class="rh-note rise">⚠ <span><strong>Mark entry isn't tracked yet.</strong> Check completion status once marks are entered.</span></div>
     {% endif %}
 
-    <div class="s-kpis" id="reports-stats" style="margin-top:20px">
-      <div class="s-kpi"><span class="s-kpi-label">Students</span><span class="s-kpi-val">{{ total_students }}</span></div>
-      <div class="s-kpi"><span class="s-kpi-label">Assessments</span><span class="s-kpi-val">{{ total_assessments }}</span></div>
-      <div class="s-kpi"><span class="s-kpi-label">Active assessment</span><span class="s-kpi-val" style="font-size:15px">{{ active_assessment.name|default:"—" }}</span></div>
+    <div class="rh-kpis rise" id="reports-stats" style="animation-delay:.05s">
+      <div class="skpi"><span class="ic ind">◉</span><div><div class="v">{{ total_students }}</div><div class="l">Students</div></div></div>
+      <div class="skpi"><span class="ic blu">▤</span><div><div class="v">{{ total_assessments }}</div><div class="l">Assessments</div></div></div>
+      <div class="skpi"><span class="ic grn">✓</span><div><div class="v sm">{{ active_assessment.name|default:"—" }}</div><div class="l">Active assessment</div></div></div>
     </div>
 
-    <div class="rh-cta">
+    <div class="rh-cta rise" style="animation-delay:.1s">
       <div>
         <h3>Report cards</h3>
         <p>{% if active_assessment %}Generate official report cards for {{ active_assessment.name }}.{% else %}Activate an assessment to generate report cards.{% endif %}</p>
       </div>
-      <a href="{% url 'portal:generate_reports' %}" class="s-btn s-btn-primary">Generate reports →</a>
+      <a href="{% url 'portal:generate_reports' %}" id="btn-generate" class="s-btn s-btn-primary">Generate reports →</a>
     </div>
 
-    <p class="rh-sec">Setup</p>
-    <div class="rh-tiles">
+    <p class="rh-sec rise">Setup</p>
+    <div class="rh-tiles rise">
       <a href="{% url 'portal:branding_setup' %}" class="rh-tile" id="card-branding">
-        <h4>Report branding</h4><p>Logo, stamp and signatures printed on every report.</p><span class="go">Open →</span>
+        <span class="tic" style="background:#eef2ff;color:#4f46e5">▣</span>
+        <span><h4>Report branding</h4><p>Logo, stamp and signatures printed on every report.</p><span class="go">Open →</span></span>
       </a>
       <a href="{% url 'portal:class_teachers_setup' %}" class="rh-tile">
-        <h4>Teacher assignments</h4><p>Map class teachers to streams for report comments.</p><span class="go">Open →</span>
+        <span class="tic" style="background:#ecfdf5;color:#059669">◈</span>
+        <span><h4>Teacher assignments</h4><p>Map class teachers to streams for report comments.</p><span class="go">Open →</span></span>
       </a>
       <a href="{% url 'portal:subject_teachers_setup' %}" class="rh-tile">
-        <h4>Subject teachers</h4><p>Assign subjects to teachers for marks and comments.</p><span class="go">Open →</span>
+        <span class="tic" style="background:#fffbeb;color:#d97706">◆</span>
+        <span><h4>Subject teachers</h4><p>Assign subjects to teachers for marks and comments.</p><span class="go">Open →</span></span>
       </a>
       <a href="{% url 'portal:newsletter_list' %}" class="rh-tile">
-        <h4>Newsletters</h4><p>Draft and send school newsletters to parents.</p><span class="go">Open →</span>
+        <span class="tic" style="background:#fdf4ff;color:#c026d3">✉</span>
+        <span><h4>Newsletters</h4><p>Draft and send school newsletters to parents.</p><span class="go">Open →</span></span>
       </a>
     </div>
 
-    <p class="rh-sec">Progress & audit</p>
-    <div class="rh-tiles">
+    <p class="rh-sec rise">Progress & audit</p>
+    <div class="rh-tiles rise">
       <a href="{% url 'portal:marks_completion' %}" class="rh-tile" id="card-completion">
-        <h4>Mark entry completion</h4><p>Track which teachers have finished entering marks.</p><span class="go">Open →</span>
+        <span class="tic" style="background:#eff6ff;color:#2563eb">▦</span>
+        <span><h4>Mark entry completion</h4><p>Track which teachers have finished entering marks.</p><span class="go">Open →</span></span>
       </a>
       <a href="{% url 'portal:view_rankings' %}" class="rh-tile">
-        <h4>Performance rankings</h4><p>Class and grade rankings by assessment.</p><span class="go">Open →</span>
+        <span class="tic" style="background:#fff7ed;color:#ea580c">▲</span>
+        <span><h4>Performance rankings</h4><p>Class and grade rankings by assessment.</p><span class="go">Open →</span></span>
       </a>
       <a href="{% url 'portal:raw_marks' %}" class="rh-tile">
-        <h4>Raw marks</h4><p>Inspect entered marks per subject and stream.</p><span class="go">Open →</span>
+        <span class="tic" style="background:#f1f5f9;color:#475569">◫</span>
+        <span><h4>Raw marks</h4><p>Inspect entered marks per subject and stream.</p><span class="go">Open →</span></span>
       </a>
       <a href="{% url 'portal:raw_marks' %}" class="rh-tile">
-        <h4>Mark sheet</h4><p>Download the consolidated mark sheet grid.</p><span class="go">Open →</span>
+        <span class="tic" style="background:#f0fdf4;color:#16a34a">▩</span>
+        <span><h4>Mark sheet</h4><p>Download the consolidated mark sheet grid.</p><span class="go">Open →</span></span>
       </a>
     </div>
 
-    <p class="rh-sec">Official documents</p>
-    <div class="rh-tiles">
+    <p class="rh-sec rise">Official documents</p>
+    <div class="rh-tiles rise">
       <a href="{% url 'portal:transcripts' %}" class="rh-tile">
-        <h4>Transcripts</h4><p>Year-end transcripts with term-by-term subject grades.</p><span class="go">Open →</span>
+        <span class="tic" style="background:#eef2ff;color:#4f46e5">❖</span>
+        <span><h4>Transcripts</h4><p>Year-end transcripts with term-by-term subject grades.</p><span class="go">Open →</span></span>
       </a>
       <a href="{% url 'portal:progress_report' %}" class="rh-tile">
-        <h4>Progress reports</h4><p>Student academic progress across assessments and time.</p><span class="go">Open →</span>
+        <span class="tic" style="background:#fdf2f8;color:#db2777">◭</span>
+        <span><h4>Progress reports</h4><p>Student academic progress across assessments and time.</p><span class="go">Open →</span></span>
       </a>
     </div>
   </div>
