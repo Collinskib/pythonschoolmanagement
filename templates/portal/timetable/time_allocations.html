@@ -3,6 +3,7 @@
 {% block title %}Time Allocations | Mwalimu Ease{% endblock %}
 
 {% block extra_css %}
+{% include "portal/partials/timetable_skin.html" %}
 <style>
   details.drop-section[open] > summary .chevron,
   details.stream-section[open] > summary .stream-chevron {
@@ -14,17 +15,19 @@
 {% block content %}
 <div class="min-h-screen bg-slate-50 py-8">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold text-slate-900">Time Allocations</h1>
-        <p class="text-sm text-slate-600 mt-1">Edit how many lesson slots each subject gets per stream.</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        {% include 'portal/partials/timetable_nav.html' %}
-        <a href="{% url 'portal:subject_teachers_setup' %}" class="inline-flex items-center gap-x-1.5 px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">Subject Teachers</a>
-        <a href="{% url 'portal:subject_setup' %}" class="inline-flex items-center gap-x-1.5 px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">Subjects</a>
+    <div class="tt-hero tt-rise">
+      <div class="tt-hero-row">
+        <div>
+          <h1>Time allocations</h1>
+          <p>Edit how many lesson slots each subject gets per stream.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a href="{% url 'portal:subject_teachers_setup' %}" class="hbtn">Subject teachers</a>
+          <a href="{% url 'portal:subject_setup' %}" class="hbtn">Subjects</a>
+        </div>
       </div>
     </div>
+    {% include 'portal/partials/timetable_nav.html' %}
 
     <form method="post" action="{% url 'portal:time_allocations' %}" onsubmit="return false;">
       {% csrf_token %}

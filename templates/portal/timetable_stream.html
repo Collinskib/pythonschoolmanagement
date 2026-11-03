@@ -3,6 +3,7 @@
 {% block title %}Stream Timetable | Mwalimu Ease{% endblock %}
 
 {% block extra_css %}
+{% include "portal/partials/timetable_skin.html" %}
 <style>
     .white-card { background: white; border: 1px solid #e2e8f0; border-radius: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); transition: all 0.3s ease; }
     .white-card:hover { box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
@@ -13,22 +14,17 @@
 <div class="min-h-screen bg-slate-50 py-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
-        <div class="white-card p-6 md:p-8 mb-6">
-            <h1 class="text-2xl md:text-3xl font-black text-slate-900 mb-2">Stream Timetable</h1>
+        <div class="tt-hero tt-rise">
+            <h1>Stream timetable</h1>
             {% if batch %}
-            <p class="text-slate-600 text-sm">
-                {{ batch.academic_term.name }} {{ batch.academic_term.year }}
-                <span class="mx-2">&middot;</span>
-                {{ selected_stream.grade.name }} - {{ selected_stream.name }}
-                <span class="mx-2">&middot;</span>
-                {% if batch.status == 'PUBLISHED' %}
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Published</span>
-                {% else %}
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Draft</span>
-                {% endif %}
+            <p style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <span>{{ batch.academic_term.name }} {{ batch.academic_term.year }}</span>
+                <span class="tt-pill s">{{ selected_stream.grade.name }} — {{ selected_stream.name }}</span>
+                {% if batch.status == 'PUBLISHED' %}<span class="tt-pill g">Published</span>
+                {% else %}<span class="tt-pill a">Draft</span>{% endif %}
             </p>
             {% else %}
-            <p class="text-slate-600 text-sm">{{ selected_stream.grade.name }} - {{ selected_stream.name }}</p>
+            <p>{{ selected_stream.grade.name }} — {{ selected_stream.name }}</p>
             {% endif %}
         </div>
 
