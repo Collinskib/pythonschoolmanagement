@@ -64,9 +64,9 @@
     #highestScore,#lowestScore{font-size:22px;font-weight:400}
     #highestScore{color:var(--positive)}
     #lowestScore{color:var(--negative)}
-    .shepherd-element{background:#fff;border-radius:10px;border:1px solid var(--border);box-shadow:0 12px 32px rgba(0,0,0,.16);font-family:inherit}
-    .shepherd-button{background:var(--text);border-radius:6px;font-size:12px;font-weight:500;padding:8px 14px;color:#fff;text-transform:none;letter-spacing:0}
-    .shepherd-button.shepherd-button-secondary{background:#fff;color:var(--text);border:1px solid var(--control)}
+    .shepherd-element{background:#fff;border-radius:10px;border:1px solid var(--border,#eaeaea);box-shadow:0 12px 32px rgba(0,0,0,.16);font-family:inherit}
+    .shepherd-button{background:var(--text,#131416);border-radius:6px;font-size:12px;font-weight:500;padding:8px 14px;color:#fff;text-transform:none;letter-spacing:0}
+    .shepherd-button.shepherd-button-secondary{background:#fff;color:var(--text,#131416);border:1px solid var(--control,#cdced1)}
     @media (max-width:640px){
         .marks-page{padding:0}
         .marks-shell{border-radius:0;border-left:0;border-right:0;padding:16px}
@@ -354,6 +354,22 @@
                 <div>
                     <p class="text-[10px] uppercase tracking-widest text-slate-400 font-black mb-2">Lowest</p>
                     <h2 class="text-3xl font-black text-rose-600 tracking-tighter" id="lowestScore">0</h2>
+                </div>
+            </div>
+        </div>
+        <div class="lg:col-span-3 app-card p-6 hidden" id="movementCard">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+                <h3 class="text-lg font-black text-slate-900 uppercase tracking-tight">Score Movement</h3>
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">vs <span id="movementPrevName" class="text-indigo-600">previous assessment</span></p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div>
+                    <p class="text-[10px] uppercase tracking-widest text-emerald-600 font-black mb-3">▲ Most Improved</p>
+                    <ul id="improvedList" class="space-y-2"></ul>
+                </div>
+                <div>
+                    <p class="text-[10px] uppercase tracking-widest text-rose-600 font-black mb-3">▼ Biggest Drops</p>
+                    <ul id="droppedList" class="space-y-2"></ul>
                 </div>
             </div>
         </div>
@@ -1434,6 +1450,7 @@
                     if (currentEntryMode === 'multi') displayPaperTotalForRow(tr);
             });
             updateAnalytics();
+            renderMovement(data);
             
             if (studentSearch.value) {
                 studentSearch.dispatchEvent(new Event('input'));
@@ -1606,6 +1623,38 @@
         });
         chart.data.datasets[0].data = distribution;
         chart.update();
+    }
+
+    function renderMovement(data) {
+        const card = document.getElementById('movementCard');
+        if (!card) return;
+        const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        const rows = (data.students || []).map(s => {
+            if (s.prev_score === null || s.prev_score === undefined || s.prev_score === '') return null;
+            const score = parseFloat(s.score);
+            const max = parseFloat(s.max_score) || 100;
+            if (isNaN(score) || score < 0 || max <= 0) return null;
+            const prev = parseFloat(s.prev_score);
+            const cur = (score / max) * 100;
+            return { name: s.name, prev, cur, delta: cur - prev };
+        }).filter(Boolean);
+
+        if (!rows.length) { card.classList.add('hidden'); return; }
+
+        document.getElementById('movementPrevName').textContent = data.prev_assessment_name || 'previous assessment';
+        const improved = rows.filter(r => r.delta > 0).sort((a, b) => b.delta - a.delta).slice(0, 3);
+        const dropped = rows.filter(r => r.delta < 0).sort((a, b) => a.delta - b.delta).slice(0, 3);
+        const item = r => `<li class="flex items-center justify-between gap-3 bg-slate-50 rounded-xl px-4 py-2.5 border border-slate-100">
+            <span class="text-xs font-black text-slate-700 truncate">${esc(r.name)}</span>
+            <span class="text-[11px] font-bold whitespace-nowrap ${r.delta >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${r.prev.toFixed(0)}% → ${r.cur.toFixed(0)}% <b>(${r.delta > 0 ? '+' : ''}${r.delta.toFixed(1)})</b></span>
+        </li>`;
+        document.getElementById('improvedList').innerHTML = improved.length
+            ? improved.map(item).join('')
+            : '<li class="text-[11px] text-slate-400 italic">No improvements yet.</li>';
+        document.getElementById('droppedList').innerHTML = dropped.length
+            ? dropped.map(item).join('')
+            : '<li class="text-[11px] text-slate-400 italic">No drops.</li>';
+        card.classList.remove('hidden');
     }
 
     document.querySelectorAll('input[name="system_toggle"]').forEach(r => r.addEventListener('change', updateAnalytics));

@@ -21,6 +21,78 @@
     .students-page .pathway-select { max-width: 190px; }
     .students-page .pathway-select.flash-ok { border-color: var(--positive); }
 
+    /* ---- inline action panel (Add / Bulk import / Scan register) ---- */
+    .s-panel {
+        border: 1px solid var(--border); border-radius: 12px;
+        margin-bottom: 24px; overflow: hidden; background: #fff;
+        animation: sPanelIn .22s ease-out;
+    }
+    @keyframes sPanelIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    .s-panel.is-busy { opacity: .65; pointer-events: none; }
+    .s-panel-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--raised);
+    }
+    .s-panel-head h3 { font-size: 14px; font-weight: 600; margin: 0; }
+    .s-panel-body { padding: 20px; }
+    .s-panel-loading { padding: 36px 12px; text-align: center; font-size: 13px; color: var(--muted); }
+    @media (max-width: 640px) { .s-panel-body { padding: 14px; } }
+
+    /* ---- reskin for embedded pages, ported from embed_base.html ---- */
+    .s-embed [x-cloak] { display: none !important; }
+    .s-embed .animated-bg, .s-embed .grid-overlay, .s-embed .orb, .s-embed .orb-1, .s-embed .orb-2 { display: none !important; }
+    .s-embed .animate-fade-up, .s-embed .animate-pulse { animation: none !important; }
+    .s-embed .min-h-screen { min-height: 0 !important; }
+    .s-embed .light-card {
+        background: #fff !important; border: 1px solid var(--border) !important;
+        border-radius: 10px !important; box-shadow: none !important;
+    }
+    .s-embed .light-card:hover { box-shadow: none !important; transform: none !important; }
+    .s-embed .light-card:has(.stab-bar) { display: none; }
+    .s-embed .app-input {
+        border: 1px solid var(--control) !important; border-radius: 6px !important;
+        background: #fff !important; color: var(--text) !important;
+        box-shadow: none !important; font-size: 14px !important;
+    }
+    .s-embed .app-input:focus {
+        border-color: var(--accent) !important;
+        box-shadow: 0 0 0 3px rgba(79,70,229,.14) !important;
+    }
+    .s-embed label { color: var(--muted) !important; font-size: 12px !important; font-weight: 500 !important; letter-spacing: .02em !important; }
+    .s-embed h1 { font-size: 20px !important; font-weight: 600 !important; letter-spacing: -0.01em !important; }
+    .s-embed button, .s-embed a[class*="uppercase"], .s-embed button[class*="uppercase"] { text-transform: none !important; letter-spacing: normal !important; }
+    .s-embed button { font-weight: 500 !important; }
+    .s-embed [class*="bg-gradient"], .s-embed .bg-gradient-to-r {
+        background-image: none !important; background-color: var(--text) !important; color: #fff !important;
+    }
+    .s-embed button[class*="bg-indigo-6"], .s-embed a[class*="bg-indigo-6"],
+    .s-embed button[class*="bg-purple-6"], .s-embed a[class*="bg-purple-6"],
+    .s-embed button[class*="bg-emerald-5"], .s-embed button[class*="bg-emerald-6"],
+    .s-embed button[class*="bg-violet-6"] {
+        background-color: var(--text) !important; color: #fff !important; border-radius: 8px !important;
+    }
+    .s-embed [class*="rounded-2xl"], .s-embed [class*="rounded-3xl"] { border-radius: 8px !important; }
+    .s-embed [class*="shadow-"] { box-shadow: none !important; }
+    .s-embed .max-w-2xl, .s-embed .max-w-3xl, .s-embed .max-w-4xl, .s-embed .max-w-xl { max-width: none !important; }
+    .s-embed .light-card.p-8, .s-embed .light-card[class*="p-10"], .s-embed .light-card[class*="md:p-"] { padding: 20px 24px !important; }
+    .s-embed .space-y-6 > * + * { margin-top: 14px !important; }
+    .s-embed .space-y-4 > * + * { margin-top: 10px !important; }
+    .s-embed .space-y-2 > * + * { margin-top: 6px !important; }
+    .s-embed .mb-10 { margin-bottom: 16px !important; }
+    .s-embed .mb-8 { margin-bottom: 14px !important; }
+    .s-embed .mb-6 { margin-bottom: 12px !important; }
+    .s-embed .mt-6 { margin-top: 12px !important; }
+    .s-embed .mt-4 { margin-top: 10px !important; }
+    .s-embed .pt-6 { padding-top: 14px !important; }
+    .s-embed .gap-6 { gap: 14px !important; }
+    .s-embed input.app-input, .s-embed select.app-input { padding-top: 8px !important; padding-bottom: 8px !important; height: auto !important; }
+    .s-embed .px-5 { padding-left: 12px !important; padding-right: 12px !important; }
+    .s-embed .py-4 { padding-top: 9px !important; padding-bottom: 9px !important; }
+    @media (min-width: 820px) {
+        .s-embed .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
+        .s-embed .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0,1fr)) !important; }
+    }
+
     @media (max-width: 640px) {
         .students-page .s-table thead { display: none; }
         .students-page .s-table, .students-page .s-table tbody,
@@ -52,6 +124,17 @@
     </div>
 
     {% include "portal/students/_tabs.html" %}
+
+    <!-- Inline action panel: Add student / Bulk import / Scan register load here -->
+    <div id="studentPanel" class="s-panel" hidden>
+      <div class="s-panel-head">
+        <h3 id="studentPanelTitle"></h3>
+        <button type="button" class="s-icon-btn" onclick="closeStudentPanel()" aria-label="Close panel">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div id="studentPanelBody" class="s-panel-body s-embed"></div>
+    </div>
 
     <div x-data="{ show: new URLSearchParams(window.location.search).has('assign_fees') }" x-show="show" x-cloak class="s-notice">
         <span>To manage fees, open a student's <strong>Finance log</strong> from their row.</span>
@@ -437,57 +520,233 @@
 {% endif %}
 
 </div>
-  <!-- Embedded student action modal -->
-  <div id="studentModal" class="s-modal-backdrop" style="display:none;z-index:300">
-    <div class="s-modal" style="max-width:1180px;width:calc(100vw - 48px);height:92vh;display:flex;flex-direction:column;overflow:hidden">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border)">
-        <h3 id="studentModalTitle" style="font-size:15px;font-weight:600;margin:0"></h3>
-        <button type="button" class="s-icon-btn" onclick="closeStudentModal()" aria-label="Close">
-          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
-      </div>
-      <iframe id="studentModalFrame" style="flex:1;border:0;width:100%" title="Student action"></iframe>
-    </div>
-  </div>
 <script>
-    const STUDENT_MODAL_PAGES = {
+    // ---- Inline student action panel (no iframe — mobile-safe) ----
+    const STUDENT_PANEL_PAGES = {
         '/students/add/': 'Add student',
         '/students/bulk-upload/': 'Bulk upload students',
         '/students/scan-register/': 'Scan register'
     };
-    const studentModal = document.getElementById('studentModal');
-    const studentModalFrame = document.getElementById('studentModalFrame');
-    const studentModalTitle = document.getElementById('studentModalTitle');
-    function openStudentModal(path, title) {
-        studentModalTitle.textContent = title;
-        studentModalFrame.src = path + '?embed=1';
-        studentModal.style.display = 'flex';
-        document.body.style.overflow = 'hidden';
+    const studentPanel = document.getElementById('studentPanel');
+    const studentPanelBody = document.getElementById('studentPanelBody');
+    const studentPanelTitle = document.getElementById('studentPanelTitle');
+    let panelUrl = null;
+
+    // Injected page scripts resolve ids via document.* — shadow them while the
+    // panel is open so they hit panel elements, not the host page's same-id ones.
+    const _getById = document.getElementById.bind(document);
+    const _docOpen = document.open;
+    const _docWrite = document.write;
+    const _docClose = document.close;
+
+    function panelDomShadow(on) {
+        document.getElementById = on
+            ? function (id) { return studentPanelBody.querySelector('#' + CSS.escape(id)) || _getById(id); }
+            : _getById;
+        document.open = on ? function () {} : _docOpen;
+        // scan_register posts its photos via XHR then document.write()s the next
+        // stage — route that HTML into the panel instead of replacing the page.
+        document.write = on ? function (html) { handleWrittenDoc(String(html)); } : _docWrite;
+        document.close = on ? function () {} : _docClose;
     }
-    function closeStudentModal() {
-        studentModal.style.display = 'none';
-        studentModalFrame.src = 'about:blank';
-        document.body.style.overflow = '';
+
+    function openStudentPanel(path, title) {
+        studentPanelTitle.textContent = title;
+        if (studentPanel.hidden) {
+            studentPanel.hidden = false;
+            panelDomShadow(true);
+        }
+        studentPanelBody.innerHTML = '<div class="s-panel-loading">Loading…</div>';
+        studentPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        loadPanel(path + '?embed=1');
     }
-    studentModalFrame.addEventListener('load', () => {
-        try {
-            if (studentModalFrame.contentWindow.location.pathname === '/students/') {
-                closeStudentModal();
-                window.location.reload();
+    function closeStudentPanel() {
+        studentPanel.hidden = true;
+        studentPanelBody.innerHTML = '';
+        panelUrl = null;
+        panelDomShadow(false);
+    }
+    function setPanelBusy(busy) { studentPanel.classList.toggle('is-busy', busy); }
+
+    function fetchPanel(url, options) {
+        setPanelBusy(true);
+        return fetch(url, Object.assign({ credentials: 'same-origin' }, options || {}))
+            .then(res => res.text().then(html => ({ res, html })))
+            .then(({ res, html }) => handlePanelDoc(new DOMParser().parseFromString(html, 'text/html'), res.url))
+            .catch(() => mountToastText('Could not load that page. Check your connection and try again.'))
+            .finally(() => setPanelBusy(false));
+    }
+    function loadPanel(url) { return fetchPanel(url); }
+
+    function handlePanelDoc(doc, finalUrl) {
+        const finalPath = new URL(finalUrl, location.origin).pathname;
+        // Flow finished back on the register — reload, keeping the toasts.
+        if (finalPath === '/students/' || doc.querySelector('.students-page')) {
+            stashToasts(doc);
+            location.reload();
+            return;
+        }
+        mountToasts(doc);
+        if (doc.getElementById('page-content') && !STUDENT_PANEL_PAGES[finalPath]) {
+            // A full chrome page we can't inline (e.g. a permission redirect).
+            stashToasts(doc);
+            window.location.href = finalUrl;
+            return;
+        }
+        injectPanelDoc(doc, finalUrl);
+    }
+    function handleWrittenDoc(html) {
+        if (studentPanel.hidden) { location.reload(); return; }
+        handlePanelDoc(new DOMParser().parseFromString(html, 'text/html'), panelUrl || location.href);
+    }
+
+    function mountToasts(doc) {
+        const tc = doc.getElementById('toast-container');
+        if (!tc) return;
+        document.querySelectorAll('.panel-toasts').forEach(el => el.remove());
+        tc.classList.add('panel-toasts');
+        document.body.appendChild(tc);
+    }
+    function stashToasts(doc) {
+        const tc = doc.getElementById('toast-container');
+        if (tc) sessionStorage.setItem('me_pending_toasts', tc.outerHTML);
+    }
+    function mountToastText(text) {
+        document.querySelectorAll('.panel-toasts').forEach(el => el.remove());
+        const wrap = document.createElement('div');
+        wrap.id = 'toast-container';
+        wrap.className = 'fixed top-6 right-6 z-[200] space-y-3 max-w-sm w-full panel-toasts';
+        const t = document.createElement('div');
+        t.className = 'toast-premium p-4 border-rose-200/50';
+        const p = document.createElement('p');
+        p.className = 'font-semibold text-sm text-slate-800 p-2';
+        p.textContent = text;
+        t.appendChild(p);
+        wrap.appendChild(t);
+        document.body.appendChild(wrap);
+        setTimeout(() => wrap.remove(), 4500);
+    }
+
+    function isRunnableScript(s) {
+        return !s.type || /^(text|application)\/(java|ecma)script$/.test(s.type) || s.type === 'module';
+    }
+
+    function injectPanelDoc(doc, url) {
+        panelUrl = url;
+        const root = doc.getElementById('page-content') || doc.body;
+        const scripts = [];
+        const frag = document.createDocumentFragment();
+        Array.from(root.childNodes).forEach(node => {
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                if (node.tagName === 'SCRIPT') {
+                    if (isRunnableScript(node)) { scripts.push(node); return; }
+                } else {
+                    node.querySelectorAll('script').forEach(s => { if (isRunnableScript(s)) scripts.push(s); });
+                }
             }
-        } catch(e) {}
+            frag.appendChild(node);
+        });
+        // runnable scripts re-execute below; json_script payloads stay in the DOM
+        frag.querySelectorAll('script').forEach(s => { if (isRunnableScript(s)) s.remove(); });
+        frag.querySelectorAll('#page-loader, .bg-canvas, .animated-bg, .grid-overlay, .orb, nav, footer, #toast-container')
+            .forEach(el => el.remove());
+        studentPanelBody.innerHTML = '';
+        studentPanelBody.appendChild(frag);
+        prepPanelForms();
+        runPanelScripts(scripts);
+    }
+
+    function prepPanelForms() {
+        studentPanelBody.querySelectorAll('form').forEach(f => {
+            const action = f.getAttribute('action');
+            if (action) {
+                try {
+                    const u = new URL(action, location.origin);
+                    if (STUDENT_PANEL_PAGES[u.pathname] && !u.searchParams.has('embed')) {
+                        u.searchParams.set('embed', '1');
+                        f.setAttribute('action', u.toString());
+                    }
+                } catch (e) {}
+            } else {
+                f.setAttribute('action', panelUrl);
+            }
+            // e.g. bulk_upload_students.js calls form.submit() natively, which
+            // bypasses submit listeners — shadow it per-form so it stays inline.
+            f.submit = function () { panelSubmitForm(f); };
+        });
+    }
+
+    function panelSubmitForm(form) {
+        const action = form.getAttribute('action') || panelUrl;
+        const method = (form.getAttribute('method') || 'get').toUpperCase();
+        const fd = new FormData(form);
+        if (method === 'GET') {
+            const u = new URL(action, location.origin);
+            new URLSearchParams(fd).forEach((v, k) => u.searchParams.set(k, v));
+            return fetchPanel(u.toString());
+        }
+        return fetchPanel(action, { method: 'POST', body: fd });
+    }
+
+    function runPanelScript(old) {
+        const s = document.createElement('script');
+        if (old.src) {
+            return new Promise(resolve => {
+                s.src = old.src;
+                s.async = false;
+                s.onload = s.onerror = () => resolve();
+                document.body.appendChild(s);
+                s.remove();
+            });
+        }
+        // Wrap in an IIFE so re-opened pages don't redeclare top-level consts;
+        // re-export function decls so Alpine handlers can still find them.
+        const code = old.textContent || '';
+        const fns = [...code.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(m => m[1]);
+        const exps = fns.map(n => `try{window[${JSON.stringify(n)}]=${n};}catch(e){}`).join('');
+        s.textContent = '(function(){\n' + code + '\n;' + exps + '\n})();';
+        document.body.appendChild(s);
+        s.remove();
+        return Promise.resolve();
+    }
+    async function runPanelScripts(scripts) {
+        for (const old of scripts) { await runPanelScript(old); }
+    }
+
+    // In-panel forms stay in the panel; in-panel links to the three flows or
+    // back to the register are handled without navigating.
+    studentPanelBody.addEventListener('submit', e => {
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+        panelSubmitForm(e.target);
     });
+    studentPanelBody.addEventListener('click', e => {
+        const a = e.target.closest('a[href]');
+        if (!a) return;
+        let u;
+        try { u = new URL(a.href); } catch (err) { return; }
+        if (u.origin !== location.origin) return;
+        if (STUDENT_PANEL_PAGES[u.pathname]) {
+            e.preventDefault();
+            openStudentPanel(u.pathname, STUDENT_PANEL_PAGES[u.pathname]);
+        } else if (u.pathname === '/students/') {
+            e.preventDefault();
+            closeStudentPanel();
+        }
+    });
+
+    // Open the three flows inline instead of navigating to their pages.
     document.addEventListener('click', e => {
         const a = e.target.closest('a[href]');
         if (!a) return;
         try {
             const u = new URL(a.href);
-            if (STUDENT_MODAL_PAGES[u.pathname]) {
+            if (u.origin === location.origin && STUDENT_PANEL_PAGES[u.pathname]) {
                 e.preventDefault();
-                openStudentModal(u.pathname, STUDENT_MODAL_PAGES[u.pathname]);
+                openStudentPanel(u.pathname, STUDENT_PANEL_PAGES[u.pathname]);
             }
-        } catch(err) {}
+        } catch (err) {}
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeStudentModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !studentPanel.hidden) closeStudentPanel(); });
 </script>
 {% endblock %}

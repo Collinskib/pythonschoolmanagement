@@ -375,7 +375,60 @@
         background-clip: text;
         color: transparent;
     }
+
+    /* ---- liquid morph ---- */
+    @keyframes liquidMorph {
+        0%,100% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
+        25%     { border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; }
+        50%     { border-radius: 50% 60% 30% 60% / 30% 60% 70% 40%; }
+        75%     { border-radius: 60% 40% 60% 40% / 70% 30% 50% 60%; }
+    }
+    @keyframes liquidDrift {
+        0%,100% { transform: translate(0,0) scale(1); }
+        33%     { transform: translate(4%, -6%) scale(1.06); }
+        66%     { transform: translate(-5%, 4%) scale(0.96); }
+    }
+    .liquid-blob { animation: liquidMorph 12s ease-in-out infinite, liquidDrift 16s ease-in-out infinite; will-change: border-radius, transform; }
+    .liquid-blob.slow { animation-duration: 18s, 22s; }
+    .liquid-blob.rev { animation-direction: reverse, normal; }
+    .liquid-hover { transition: border-radius .6s cubic-bezier(.34,1.56,.64,1), transform .3s ease, box-shadow .3s ease; }
+    .liquid-hover:hover { border-radius: 40% 60% 55% 45% / 55% 45% 60% 40%; transform: translateY(-3px); }
+    .liquid-fill { position:relative; overflow:hidden; }
+    .liquid-fill::before { content:''; position:absolute; inset:0; background:radial-gradient(circle at 30% 120%, rgba(99,102,241,.18), transparent 60%); border-radius:60% 40% 30% 70% / 60% 30% 70% 40%; transform:translateY(60%); transition:transform .5s cubic-bezier(.34,1.56,.64,1), border-radius .6s ease; }
+    .liquid-fill:hover::before { transform:translateY(0); border-radius:30% 60% 50% 50% / 50% 40% 60% 50%; }
+    @media (prefers-reduced-motion: reduce) { .liquid-blob, .liquid-hover, .liquid-fill::before { animation:none !important; transition:none !important; } }
+
+    /* ---- motion graphics ---- */
+    @keyframes mgRise { from { opacity:0; transform:translateY(18px) scale(.98); } to { opacity:1; transform:none; } }
+    .mg-in { animation: mgRise .55s cubic-bezier(.22,1,.36,1) both; }
+    @keyframes mgOrbit { from { transform: rotate(0deg) translateX(34px) rotate(0deg); } to { transform: rotate(360deg) translateX(34px) rotate(-360deg); } }
+    @keyframes mgPulse { 0%,100% { opacity:.5; transform:scale(1); } 50% { opacity:1; transform:scale(1.15); } }
+    @keyframes mgDash { to { stroke-dashoffset: -40; } }
+    .mg-orbit { animation: mgOrbit 9s linear infinite; }
+    .mg-pulse { animation: mgPulse 3s ease-in-out infinite; }
+    .mg-dash { stroke-dasharray: 4 6; animation: mgDash 1.4s linear infinite; }
+    @media (prefers-reduced-motion: reduce) { .mg-in,.mg-orbit,.mg-pulse,.mg-dash { animation:none !important; } }
 </style>
+
+<script>
+// motion: count-up numbers + staggered card entrances
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.stat-card-emerald .text-4xl, .stat-card-sky .text-4xl, .stat-card-amber .text-4xl, .stat-card-emerald .text-5xl, .stat-card-sky .text-5xl, .stat-card-amber .text-5xl').forEach(el => {
+        const end = parseInt(el.textContent.replace(/\D/g,''), 10);
+        if (isNaN(end)) return;
+        const t0 = performance.now(), dur = 1200;
+        (function tick(now){
+            const p = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3);
+            el.textContent = Math.round(end * e).toLocaleString();
+            if (p < 1) requestAnimationFrame(tick);
+        })(t0);
+    });
+    document.querySelectorAll('.app-card, .teacher-card').forEach((el, i) => {
+        el.classList.add('mg-in');
+        el.style.animationDelay = Math.min(i * 60, 600) + 'ms';
+    });
+});
+</script>
 {% endblock %}
 
 {% block content %}
@@ -407,9 +460,37 @@
         </a>
         {% endif %}
 
+
+        <!-- Command center: quick actions + attention items -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6" data-aos="fade-down">
+            <a href="{% url 'portal:add_student' %}" class="flex items-center gap-2 px-4 py-3 bg-indigo-600 text-white rounded-xl font-bold text-xs hover:bg-indigo-700 transition-all shadow-sm">＋ Add Student</a>
+            <a href="{% url 'portal:marks_entry' %}" class="flex items-center gap-2 px-4 py-3 bg-white border border-slate-200 rounded-xl liquid-fill font-bold text-xs text-slate-700 hover:border-indigo-400 hover:text-indigo-600 transition-all shadow-sm">Marks Entry</a>
+            <a href="{% url 'portal:schedule_list' %}" class="flex items-center gap-2 px-4 py-3 bg-white border border-slate-200 rounded-xl liquid-fill font-bold text-xs text-slate-700 hover:border-indigo-400 hover:text-indigo-600 transition-all shadow-sm">Exam Schedule</a>
+            <a href="{% url 'portal:admissions_dashboard' %}" class="flex items-center gap-2 px-4 py-3 bg-white border border-slate-200 rounded-xl liquid-fill font-bold text-xs text-slate-700 hover:border-indigo-400 hover:text-indigo-600 transition-all shadow-sm">Admissions</a>
+            <a href="{% url 'portal:generate_reports' %}" class="flex items-center gap-2 px-4 py-3 bg-white border border-slate-200 rounded-xl liquid-fill font-bold text-xs text-slate-700 hover:border-indigo-400 hover:text-indigo-600 transition-all shadow-sm">Reports</a>
+            <a href="{% url 'portal:record_payment' %}" class="flex items-center gap-2 px-4 py-3 bg-white border border-slate-200 rounded-xl liquid-fill font-bold text-xs text-slate-700 hover:border-indigo-400 hover:text-indigo-600 transition-all shadow-sm">Record Payment</a>
+        </div>
+
+        {% if attention.enquiries or attention.applications or attention.unpaid or attention.draft_schedules %}
+        <div class="flex flex-wrap gap-2 mb-8" data-aos="fade-down">
+            {% if attention.enquiries %}<a href="{% url 'portal:admissions_dashboard' %}" class="px-3 py-1.5 bg-amber-100 text-amber-800 rounded-full liquid-hover text-xs font-bold hover:bg-amber-200">{{ attention.enquiries }} new enquir{{ attention.enquiries|pluralize:"y,ies" }}</a>{% endif %}
+            {% if attention.applications %}<a href="{% url 'portal:admissions_dashboard' %}" class="px-3 py-1.5 bg-indigo-100 text-indigo-800 rounded-full liquid-hover text-xs font-bold hover:bg-indigo-200">{{ attention.applications }} application{{ attention.applications|pluralize }} in review</a>{% endif %}
+            {% if attention.draft_schedules %}<a href="{% url 'portal:schedule_list' %}" class="px-3 py-1.5 bg-sky-100 text-sky-800 rounded-full liquid-hover text-xs font-bold hover:bg-sky-200">{{ attention.draft_schedules }} draft schedule{{ attention.draft_schedules|pluralize }} to publish</a>{% endif %}
+            {% if attention.unpaid %}<a href="{% url 'portal:finance_dashboard' %}" class="px-3 py-1.5 bg-rose-100 text-rose-800 rounded-full liquid-hover text-xs font-bold hover:bg-rose-200">{{ attention.unpaid }} unpaid invoice{{ attention.unpaid|pluralize }}</a>{% endif %}
+        </div>
+        {% endif %}
         <!-- Welcome Banner Segment -->
-        <section class="relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white p-8 shadow-2xl shadow-slate-200/50 sm:p-10 mb-8" data-aos="fade-down">
-            <div class="absolute inset-x-0 top-0 h-48 bg-gradient-to-r from-indigo-400 via-violet-400 to-rose-400 gradient-x">
+        <section class="mg-in relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white p-8 shadow-2xl shadow-slate-200/50 sm:p-10 mb-8" data-aos="fade-down">
+            <div class="absolute inset-x-0 top-0 h-48 bg-gradient-to-r from-indigo-400 via-violet-400 to-rose-400 gradient-x overflow-hidden">
+                <div class="liquid-blob absolute -left-16 -top-10 h-56 w-56 bg-white/20 blur-2xl"></div>
+                <div class="liquid-blob slow rev absolute right-10 top-4 h-44 w-44 bg-rose-200/30 blur-xl"></div>
+                <div class="liquid-blob slow absolute left-1/2 top-8 h-40 w-40 bg-indigo-200/25 blur-xl"></div>
+                <svg class="absolute right-8 top-6 w-28 h-28 opacity-70" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" class="mg-dash"/>
+                    <circle cx="60" cy="60" r="30" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1" class="mg-dash" style="animation-direction:reverse"/>
+                    <g class="mg-orbit"><circle cx="60" cy="26" r="5" fill="#fff"/></g>
+                    <circle cx="60" cy="60" r="10" fill="rgba(255,255,255,.85)" class="mg-pulse"/>
+                </svg>
                 <svg class="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 80" preserveAspectRatio="none" style="height: 3.5rem;">
                     <path d="M0,40 C320,90 420,0 720,40 C1020,80 1120,10 1440,60 L1440,80 L0,80 Z" fill="#ffffff"></path>
                 </svg>
@@ -447,7 +528,13 @@
         <section class="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8" id="dashboard-stats">
             <div class="group relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white shadow-xl shadow-slate-200/40 transition-all hover:-translate-y-1 hover:shadow-2xl" data-aos="zoom-in" data-aos-delay="100">
                 <div class="relative h-32 bg-gradient-to-br from-emerald-400 to-teal-300 gradient-x">
-                    <svg class="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 80" preserveAspectRatio="none" style="height: 3.5rem;">
+                    <svg class="absolute right-8 top-6 w-28 h-28 opacity-70" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" class="mg-dash"/>
+                    <circle cx="60" cy="60" r="30" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1" class="mg-dash" style="animation-direction:reverse"/>
+                    <g class="mg-orbit"><circle cx="60" cy="26" r="5" fill="#fff"/></g>
+                    <circle cx="60" cy="60" r="10" fill="rgba(255,255,255,.85)" class="mg-pulse"/>
+                </svg>
+                <svg class="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 80" preserveAspectRatio="none" style="height: 3.5rem;">
                         <path d="M0,40 C320,90 420,0 720,40 C1020,80 1120,10 1440,60 L1440,80 L0,80 Z" fill="#ffffff"></path>
                     </svg>
                     <div class="absolute right-5 top-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/30 text-white shadow-lg backdrop-blur">
@@ -465,7 +552,13 @@
 
             <div class="group relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white shadow-xl shadow-slate-200/40 transition-all hover:-translate-y-1 hover:shadow-2xl" data-aos="zoom-in" data-aos-delay="200">
                 <div class="relative h-32 bg-gradient-to-br from-sky-400 to-blue-300 gradient-x">
-                    <svg class="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 80" preserveAspectRatio="none" style="height: 3.5rem;">
+                    <svg class="absolute right-8 top-6 w-28 h-28 opacity-70" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" class="mg-dash"/>
+                    <circle cx="60" cy="60" r="30" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1" class="mg-dash" style="animation-direction:reverse"/>
+                    <g class="mg-orbit"><circle cx="60" cy="26" r="5" fill="#fff"/></g>
+                    <circle cx="60" cy="60" r="10" fill="rgba(255,255,255,.85)" class="mg-pulse"/>
+                </svg>
+                <svg class="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 80" preserveAspectRatio="none" style="height: 3.5rem;">
                         <path d="M0,40 C320,90 420,0 720,40 C1020,80 1120,10 1440,60 L1440,80 L0,80 Z" fill="#ffffff"></path>
                     </svg>
                     <div class="absolute right-5 top-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/30 text-white shadow-lg backdrop-blur">
@@ -482,7 +575,13 @@
 
             <div class="group relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white shadow-xl shadow-slate-200/40 transition-all hover:-translate-y-1 hover:shadow-2xl sm:col-span-2 lg:col-span-1" data-aos="zoom-in" data-aos-delay="300">
                 <div class="relative h-32 bg-gradient-to-br from-amber-400 to-orange-300 gradient-x">
-                    <svg class="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 80" preserveAspectRatio="none" style="height: 3.5rem;">
+                    <svg class="absolute right-8 top-6 w-28 h-28 opacity-70" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" class="mg-dash"/>
+                    <circle cx="60" cy="60" r="30" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1" class="mg-dash" style="animation-direction:reverse"/>
+                    <g class="mg-orbit"><circle cx="60" cy="26" r="5" fill="#fff"/></g>
+                    <circle cx="60" cy="60" r="10" fill="rgba(255,255,255,.85)" class="mg-pulse"/>
+                </svg>
+                <svg class="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 80" preserveAspectRatio="none" style="height: 3.5rem;">
                         <path d="M0,40 C320,90 420,0 720,40 C1020,80 1120,10 1440,60 L1440,80 L0,80 Z" fill="#ffffff"></path>
                     </svg>
                     <div class="absolute right-5 top-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/30 text-white shadow-lg backdrop-blur">
@@ -812,7 +911,13 @@
                 <!-- Recently Added Students -->
                 <div class="relative overflow-hidden rounded-[2.5rem] border border-slate-100 bg-white p-6 shadow-xl shadow-slate-200/40 sm:p-8">
                     <div class="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400 gradient-x">
-                        <svg class="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 80" preserveAspectRatio="none" style="height: 3.5rem;">
+                        <svg class="absolute right-8 top-6 w-28 h-28 opacity-70" viewBox="0 0 120 120">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" class="mg-dash"/>
+                    <circle cx="60" cy="60" r="30" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1" class="mg-dash" style="animation-direction:reverse"/>
+                    <g class="mg-orbit"><circle cx="60" cy="26" r="5" fill="#fff"/></g>
+                    <circle cx="60" cy="60" r="10" fill="rgba(255,255,255,.85)" class="mg-pulse"/>
+                </svg>
+                <svg class="absolute bottom-0 left-0 w-full" viewBox="0 0 1440 80" preserveAspectRatio="none" style="height: 3.5rem;">
                             <path d="M0,40 C320,90 420,0 720,40 C1020,80 1120,10 1440,60 L1440,80 L0,80 Z" fill="#ffffff"></path>
                         </svg>
                     </div>
@@ -1143,6 +1248,26 @@
     requestAnimationFrame(draw);
 })();
 </script>
+
+<script>
+// motion: count-up numbers + staggered card entrances
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.stat-card-emerald .text-4xl, .stat-card-sky .text-4xl, .stat-card-amber .text-4xl, .stat-card-emerald .text-5xl, .stat-card-sky .text-5xl, .stat-card-amber .text-5xl').forEach(el => {
+        const end = parseInt(el.textContent.replace(/\D/g,''), 10);
+        if (isNaN(end)) return;
+        const t0 = performance.now(), dur = 1200;
+        (function tick(now){
+            const p = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3);
+            el.textContent = Math.round(end * e).toLocaleString();
+            if (p < 1) requestAnimationFrame(tick);
+        })(t0);
+    });
+    document.querySelectorAll('.app-card, .teacher-card').forEach((el, i) => {
+        el.classList.add('mg-in');
+        el.style.animationDelay = Math.min(i * 60, 600) + 'ms';
+    });
+});
+</script>
 {% endblock %}
 
 {% block footer %}
@@ -1163,4 +1288,24 @@
         </div>
     </div>
 </footer>
+
+<script>
+// motion: count-up numbers + staggered card entrances
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.stat-card-emerald .text-4xl, .stat-card-sky .text-4xl, .stat-card-amber .text-4xl, .stat-card-emerald .text-5xl, .stat-card-sky .text-5xl, .stat-card-amber .text-5xl').forEach(el => {
+        const end = parseInt(el.textContent.replace(/\D/g,''), 10);
+        if (isNaN(end)) return;
+        const t0 = performance.now(), dur = 1200;
+        (function tick(now){
+            const p = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - p, 3);
+            el.textContent = Math.round(end * e).toLocaleString();
+            if (p < 1) requestAnimationFrame(tick);
+        })(t0);
+    });
+    document.querySelectorAll('.app-card, .teacher-card').forEach((el, i) => {
+        el.classList.add('mg-in');
+        el.style.animationDelay = Math.min(i * 60, 600) + 'ms';
+    });
+});
+</script>
 {% endblock %}

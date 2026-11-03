@@ -222,6 +222,13 @@
     /* ── Alpine Cloak ── */
     [x-cloak] { display: none !important; }
 
+    /* ── Submit progress bar ── */
+    @keyframes progressSlide {
+        0% { transform: translateX(-120%); }
+        100% { transform: translateX(340%); }
+    }
+    .animate-progress { animation: progressSlide 1.1s ease-in-out infinite; }
+
     /* ── Animations ── */
     @keyframes fadeSlideUp {
         from { opacity: 0; transform: translateY(20px); }
@@ -440,28 +447,30 @@
                     </div>
                 </div>
 
-                <!-- Submit Button - Now Highly Visible -->
-                <button 
-                    type="submit" 
-                    :disabled="submitting"
-                    class="btn-primary"
-                >
-                    <template x-if="!submitting">
-                        <>
+                <!-- Submit Button -->
+                <div class="space-y-3">
+                    <button
+                        type="submit"
+                        :disabled="submitting"
+                        class="btn-primary"
+                    >
+                        <span x-show="!submitting" class="inline-flex items-center gap-3">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-                            <span>Generate Rankings</span>
-                        </>
-                    </template>
-                    <template x-if="submitting">
-                        <>
+                            Generate Rankings
+                        </span>
+                        <span x-show="submitting" x-cloak class="inline-flex items-center gap-3">
                             <svg class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                             </svg>
-                            <span>Processing Performance Data…</span>
-                        </>
-                    </template>
-                </button>
+                            Generating rankings…
+                        </span>
+                    </button>
+                    <div x-show="submitting" x-cloak class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full w-1/3 bg-indigo-500 rounded-full animate-progress"></div>
+                    </div>
+                    <p x-show="submitting" x-cloak class="text-center text-[0.55rem] font-bold text-slate-400 uppercase tracking-widest">Crunching marks, ranks &amp; deviations — please wait</p>
+                </div>
             </form>
         </div>
 
@@ -723,6 +732,41 @@
                         </div>
                     </div>
                 </div>
+
+                {% if summary.most_improved_overall %}
+                <!-- Most Improved Overall -->
+                <div class="glass-card p-8 relative overflow-hidden">
+                    <div class="absolute -top-16 -right-16 w-56 h-56 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                        <div class="flex items-center gap-5">
+                            <div class="w-14 h-14 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-2xl shadow-lg shadow-emerald-200">🚀</div>
+                            <div>
+                                <p class="text-[0.6rem] font-black text-emerald-600 uppercase tracking-[0.2em]">Most Improved Overall{% if summary.most_improved_overall.prev_assessment_name %} · vs {{ summary.most_improved_overall.prev_assessment_name }}{% endif %}</p>
+                                <h3 class="text-2xl font-black text-slate-900 uppercase tracking-tight">{{ summary.most_improved_overall.student.first_name }} {{ summary.most_improved_overall.student.last_name }}</h3>
+                                <p class="text-xs text-slate-500 font-bold mt-0.5">{{ summary.most_improved_overall.student.admission_number }}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-6 md:gap-8">
+                            <div class="text-center">
+                                <p class="text-[0.55rem] font-bold text-slate-400 uppercase tracking-widest">Before</p>
+                                <p class="text-xl font-black text-slate-500">{{ summary.most_improved_overall.prev_avg|floatformat:1 }}%</p>
+                            </div>
+                            <div class="text-2xl text-slate-300">→</div>
+                            <div class="text-center">
+                                <p class="text-[0.55rem] font-bold text-slate-400 uppercase tracking-widest">Now</p>
+                                <p class="text-xl font-black text-slate-900">{{ summary.most_improved_overall.total_avg|floatformat:1 }}%</p>
+                            </div>
+                            <div class="px-5 py-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-center">
+                                <p class="text-[0.55rem] font-bold text-emerald-500 uppercase tracking-widest">Improvement</p>
+                                <p class="text-2xl font-black text-emerald-600">
+                                    {% if grading_system == 'CBC' %}{% if summary.most_improved_overall.delta_pts > 0 %}+{% endif %}{{ summary.most_improved_overall.delta_pts }} pts
+                                    {% else %}{% if summary.most_improved_overall.delta_pct > 0 %}+{% endif %}{{ summary.most_improved_overall.delta_pct }}%{% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
 
                 <!-- Subject Merit & Champions -->
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -1026,7 +1070,14 @@
                 }{% else %}null{% endif %}
             }{% if not forloop.last %},{% endif %}
             {% endfor %}
-        }
+        },
+        "most_improved_overall": {% if summary.most_improved_overall %}{
+            "name": "{{ summary.most_improved_overall.student.first_name|escapejs }} {{ summary.most_improved_overall.student.last_name|escapejs }}",
+            "delta": "{% if grading_system == 'CBC' %}{% if summary.most_improved_overall.delta_pts > 0 %}+{% endif %}{{ summary.most_improved_overall.delta_pts }} pts{% else %}{% if summary.most_improved_overall.delta_pct > 0 %}+{% endif %}{{ summary.most_improved_overall.delta_pct }}%{% endif %}",
+            "prev_avg": "{{ summary.most_improved_overall.prev_avg|floatformat:1 }}%",
+            "total_avg": "{{ summary.most_improved_overall.total_avg|floatformat:1 }}%",
+            "prev_label": "{{ summary.most_improved_overall.prev_assessment_name|escapejs }}"
+        }{% else %}null{% endif %}
     },
     "school": {
         "name": "{{ request.user.school.name|escapejs }}",
@@ -1246,8 +1297,9 @@
                     const ctx = canvas.getContext('2d');
                     // Prepare data: we need to extract scores for this subject from rankings
                     const scores = rankingsData.rankings.map(r => {
-                        const val = r.subject_results[sub.id];
-                        return val !== '-' ? parseFloat(val) : null;
+                        const val = r.subject_results ? r.subject_results[sub.id] : null;
+                        const num = parseFloat(val);
+                        return (val !== '-' && val != null && !isNaN(num)) ? num : null;
                     }).filter(v => v !== null);
                     // Build grade ranges based on grading system
                     let labels, ranges;
@@ -1607,6 +1659,20 @@
                         },
                         didDrawPage: (dataArg) => addFooter(dataArg.pageNumber)
                     });
+
+                    if (data.summary.most_improved_overall) {
+                        const mi = data.summary.most_improved_overall;
+                        doc.autoTable({
+                            startY: doc.lastAutoTable.finalY + 8,
+                            head: [['MOST IMPROVED OVERALL', 'WAS', 'NOW', 'IMPROVEMENT']],
+                            body: [[mi.name, `${mi.prev_label}: ${mi.prev_avg}`, mi.total_avg, mi.delta]],
+                            theme: 'grid',
+                            headStyles: { fillColor: [16, 185, 129], textColor: 255, fontSize: 8 },
+                            styles: { fontSize: 8, cellPadding: 2.5, halign: 'center', fontStyle: 'bold' },
+                            columnStyles: { 0: { halign: 'left' } },
+                            didDrawPage: (dataArg) => addFooter(dataArg.pageNumber)
+                        });
+                    }
                 }
 
                 // Compute subject averages from rankings
@@ -1616,8 +1682,9 @@
                     : data.subjects;
                 const subjectAverages = analysisSubjects.map(sub => {
                     const scores = analysisRows.map(r => {
-                        const val = r.subject_results[sub.id];
-                        return val !== '-' ? parseFloat(val) : null;
+                        const val = r.subject_results ? r.subject_results[sub.id] : null;
+                        const num = parseFloat(val);
+                        return (val !== '-' && val != null && !isNaN(num)) ? num : null;
                     }).filter(v => v !== null);
                     const avg = scores.length ? (scores.reduce((a,b) => a+b, 0) / scores.length) : 0;
                     return { id: sub.id, name: sub.name, avg: avg };
