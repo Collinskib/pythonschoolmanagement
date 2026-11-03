@@ -1,442 +1,261 @@
 {% extends 'portal/base.html' %}
+{% load custom_filters %}
 
 {% block title %}Subject Teachers Assignment | Mwalimu Ease{% endblock %}
 
 {% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
 <style>
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
-    }
-    .animated-bg, .grid-overlay, .orb {
-        display: none !important;
-    }
-    
-    .grade-card {
-        background: white;
-        border-radius: 1.5rem;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        border: 1px solid #e2e8f0;
-        overflow: hidden;
-    }
-    
-    .grade-card:hover {
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-    }
-    
-    .stream-section {
-        border-left: 3px solid #0ea5e9;
-        background: #f0f9ff;
-        border-radius: 0.75rem;
-        padding: 1rem;
-        margin-bottom: 1rem;
-    }
-    
-    .subject-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0.75rem;
-        border-radius: 0.5rem;
-        background: white;
-        margin-bottom: 0.5rem;
-        transition: all 0.2s ease;
-        border: 1px solid #e2e8f0;
-    }
-    
-    .subject-row:hover {
-        border-color: #0ea5e9;
-        transform: translateX(4px);
-    }
-    
-    .subject-row.assigned {
-        background: #f0fdf4;
-        border-color: #10b981;
-    }
-    
-    .teacher-select {
-        padding: 0.5rem;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.5rem;
-        font-size: 0.875rem;
-        min-width: 200px;
-        background: white;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-    
-    .teacher-select:focus {
-        outline: none;
-        border-color: #0ea5e9;
-        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
-    }
-    
-    .save-status {
-        font-size: 0.75rem;
-        font-weight: 600;
-        padding: 0.25rem 0.5rem;
-        border-radius: 0.375rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-    }
-    
-    .save-status.saving {
-        background: #dbeafe;
-        color: #1e40af;
-    }
-    
-    .save-status.saved {
-        background: #dcfce7;
-        color: #166534;
-    }
-    
-    .save-status.error {
-        background: #fee2e2;
-        color: #991b1b;
-    }
-    
-    .add-subject-btn {
-        background: #0ea5e9;
-        color: white;
-        border: none;
-        padding: 0.5rem 1rem;
-        border-radius: 0.5rem;
-        font-size: 0.875rem;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-    
-    .add-subject-btn:hover {
-        background: #0284c7;
-    }
-    
-    .attention-btn {
-        background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
-        color: white;
-        box-shadow: 0 10px 15px -3px rgba(234, 88, 12, 0.4);
-        animation: pulse-attention 2s infinite;
-        border: 2px solid white;
-    }
+    .hidden { display: none !important; }
+    @keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+    .st-page .rise { animation: rise .35s ease both; }
+    @media (prefers-reduced-motion: reduce) { .st-page .rise { animation: none; } }
 
-    .attention-btn:hover {
-        background: linear-gradient(135deg, #fbbf24 0%, #f97316 100%);
-        transform: translateY(-2px) scale(1.05);
-        box-shadow: 0 14px 20px -3px rgba(234, 88, 12, 0.5);
-    }
+    .st-hero { position:relative; overflow:hidden; border-radius:14px; padding:26px 28px; margin-bottom:20px;
+        background:linear-gradient(120deg,#0c1e3f 0%,#1d4ed8 60%,#0ea5e9 100%); color:#fff; }
+    .st-hero::after { content:""; position:absolute; right:-70px; top:-80px; width:230px; height:230px;
+        border-radius:50%; background:rgba(255,255,255,.08); pointer-events:none; }
+    .st-hero::before { content:""; position:absolute; right:80px; bottom:-110px; width:170px; height:170px;
+        border-radius:50%; background:rgba(255,255,255,.06); pointer-events:none; }
+    .st-hero h1 { font-size:24px; font-weight:800; letter-spacing:-.02em; margin:0; }
+    .st-hero p { opacity:.72; font-size:13px; margin:6px 0 0; }
+    .st-hero-row { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; position:relative; z-index:1; }
+    .st-kpis { display:flex; gap:10px; }
+    .st-kpi { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2); border-radius:10px;
+        padding:9px 14px; text-align:center; min-width:86px; }
+    .st-kpi .v { font-size:20px; font-weight:800; line-height:1; }
+    .st-kpi .l { font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; opacity:.75; margin-top:4px; }
+    .st-kpi.warn { background:rgba(254,226,226,.18); border-color:rgba(254,202,202,.35); }
 
-    @keyframes pulse-attention {
-        0%, 100% { transform: scale(1); box-shadow: 0 10px 15px -3px rgba(234, 88, 12, 0.4); }
-        50% { transform: scale(1.05); box-shadow: 0 14px 25px -3px rgba(234, 88, 12, 0.6); }
-    }
+    .st-actions { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+    .st-btn { display:inline-flex; align-items:center; gap:7px; height:36px; padding:0 15px; border-radius:9px;
+        font:inherit; font-size:12.5px; font-weight:700; text-decoration:none; border:1px solid var(--border);
+        background:#fff; color:var(--text); cursor:pointer; transition:all .15s; }
+    .st-btn:hover { border-color:var(--accent); color:var(--accent); background:#eef2ff; }
+    .st-btn.solid { background:var(--text); border-color:var(--text); color:#fff; }
+    .st-btn.solid:hover { background:#2a2c2e; color:#fff; }
+    .st-btn.attn { background:#fffbeb; border-color:#fde68a; color:#b45309; }
+    .st-btn.attn:hover { background:#fef3c7; border-color:#f59e0b; color:#92400e; }
 
-    .quick-assign-panel {
-        background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.75rem;
-        padding: 1rem;
-        margin-bottom: 1rem;
-    }
-    
-    .hidden {
-        display: none !important;
-    }
-    
-    .assignment-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.875rem;
-    }
-    
-    .assignment-table th,
-    .assignment-table td {
-        padding: 0.75rem;
-        border-bottom: 1px solid #e2e8f0;
-        vertical-align: middle;
-    }
-    
-    .assignment-table th {
-        background: #f8fafc;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        font-size: 0.75rem;
-        color: #64748b;
-    }
-    
-    .assignment-cell {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-        align-items: flex-start;
-        padding: 0.5rem;
-        border-radius: 0.5rem;
-        border: 1px solid transparent;
-        transition: all 0.2s ease;
-        min-width: 180px;
-    }
-    
-    .assignment-cell:hover {
-        border-color: #0ea5e9;
-        background: #f0f9ff;
-    }
-    
-    .assignment-cell.assigned {
-        background: #f0fdf4;
-        border-color: #10b981;
-    }
-    
-    .assignment-cell .teacher-select {
-        min-width: auto;
-        width: 100%;
-    }
+    .grade-card { border:1px solid var(--border); border-radius:14px; background:#fff; overflow:hidden; margin-bottom:18px; }
+    .grade-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px;
+        background:#f8fafc; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .grade-head h2 { font-size:15px; font-weight:800; margin:0; letter-spacing:-.01em; }
+    .grade-head .meta { font-size:11px; color:var(--muted); font-weight:600; margin-top:2px; }
+    .add-subject-btn { height:32px; padding:0 13px; border-radius:8px; border:1px solid var(--control); background:#fff;
+        font:inherit; font-size:12px; font-weight:700; color:var(--muted); cursor:pointer; transition:all .15s; }
+    .add-subject-btn:hover { border-color:var(--accent); color:var(--accent); }
 
-    .subject-delete-btn {
-        color: #cbd5e1;
-        padding: 0.25rem;
-        border-radius: 0.375rem;
-        border: none;
-        background: transparent;
-        cursor: pointer;
-        transition: all 0.2s ease;
-        flex-shrink: 0;
-    }
+    .st-scroll { overflow-x:auto; }
+    .assignment-table { width:100%; border-collapse:collapse; }
+    .assignment-table th { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.07em;
+        color:var(--muted); text-align:center; padding:10px 12px; border-bottom:1px solid var(--border); background:#fcfcfd; }
+    .assignment-table th:first-child { text-align:left; padding-left:18px; }
+    .assignment-table td { padding:10px 12px; border-bottom:1px solid var(--rule); vertical-align:top; }
+    .assignment-table td:first-child { padding-left:18px; }
+    .assignment-table tbody tr:last-child td { border-bottom:0; }
+    .assignment-table tbody tr:hover { background:#fafbfd; }
+    .subj-name { font-size:13px; font-weight:700; }
+    .subj-sys { font-size:10.5px; color:var(--muted); font-weight:500; margin-top:1px; }
+    .subj-cell { display:flex; align-items:center; gap:8px; white-space:nowrap; }
+    .subject-delete-btn { color:var(--control); padding:4px; border-radius:6px; border:0; background:transparent;
+        cursor:pointer; transition:all .15s; flex-shrink:0; }
+    .subject-delete-btn:hover { color:#e11d48; background:#fff1f2; }
 
-    .subject-delete-btn:hover {
-        color: #e11d48;
-        background: #fff1f2;
-    }
+    .assignment-cell { display:flex; flex-direction:column; gap:7px; padding:8px; border-radius:9px;
+        border:1px solid var(--rule); min-width:180px; transition:all .15s; background:#fcfcfd; }
+    .assignment-cell:hover { border-color:#93c5fd; background:#eff6ff; }
+    .assignment-cell.assigned { background:#f0fdf4; border-color:#86efac; }
+    .teacher-select { width:100%; height:30px; padding:0 8px; border:1px solid var(--control); border-radius:7px;
+        font:inherit; font-size:12px; background:#fff; cursor:pointer; }
+    .teacher-select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(79,70,229,.12); }
+    .cell-nums { display:flex; gap:10px; }
+    .cell-nums label { display:block; font-size:9px; font-weight:800; color:var(--muted); text-transform:uppercase;
+        letter-spacing:.06em; margin-bottom:3px; }
+    .cell-nums input { width:52px; height:26px; padding:0 6px; border:1px solid var(--control); border-radius:6px;
+        font:inherit; font-size:11.5px; }
+    .cell-nums input:focus { outline:none; border-color:var(--accent); }
+    .cell-foot { display:flex; align-items:center; justify-content:space-between; min-height:16px; }
+    .save-status { font-size:10px; font-weight:700; padding:2px 8px; border-radius:999px; }
+    .save-status.saving { background:#eff6ff; color:#1d4ed8; }
+    .save-status.saved { background:#ecfdf5; color:#047857; }
+    .save-status.error { background:#fef2f2; color:#b91c1c; }
+    .delete-btn { color:var(--control); padding:3px; border-radius:6px; border:0; background:transparent; cursor:pointer; }
+    .delete-btn:hover { color:#e11d48; background:#fff1f2; }
 
-    .delete-modal-overlay {
-        position: fixed;
-        inset: 0;
-        background: rgba(15, 23, 42, 0.55);
-        backdrop-filter: blur(2px);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 100;
-        padding: 1rem;
-    }
+    .st-empty { border:1px dashed var(--control); border-radius:12px; background:#fff; padding:52px 24px; text-align:center; }
+    .st-empty h3 { font-size:16px; font-weight:800; margin:0 0 6px; color:var(--muted); }
+    .st-empty p { font-size:13px; color:var(--muted); margin:0; }
+    .st-back { display:inline-flex; align-items:center; gap:6px; margin-top:22px; font-size:12px; font-weight:700;
+        color:var(--muted); text-transform:uppercase; letter-spacing:.08em; text-decoration:none; }
+    .st-back:hover { color:var(--accent); }
 
-    .delete-modal {
-        background: white;
-        border-radius: 1rem;
-        max-width: 28rem;
-        width: 100%;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
-        overflow: hidden;
-        animation: modal-in 0.2s ease-out;
-    }
-
-    @keyframes modal-in {
-        from { transform: scale(0.95) translateY(8px); opacity: 0; }
-        to { transform: scale(1) translateY(0); opacity: 1; }
-    }
+    /* delete modal */
+    .delete-modal-overlay { position:fixed; inset:0; background:rgba(15,23,42,.55); backdrop-filter:blur(3px);
+        display:flex; align-items:center; justify-content:center; z-index:100; padding:16px; }
+    .delete-modal { background:#fff; border-radius:14px; max-width:440px; width:100%; overflow:hidden;
+        box-shadow:0 24px 60px rgba(0,0,0,.3); animation:rise .25s ease; }
+    .dm-hd { display:flex; align-items:flex-start; gap:12px; padding:16px 20px; background:#fef2f2;
+        border-bottom:1px solid #fecaca; }
+    .dm-ic { width:34px; height:34px; border-radius:9px; background:#fee2e2; color:#dc2626; display:grid;
+        place-items:center; flex-shrink:0; font-size:16px; }
+    .dm-hd h3 { font-size:15px; font-weight:800; color:#991b1b; margin:0; }
+    .dm-hd p { font-size:10.5px; font-weight:700; color:#dc2626; text-transform:uppercase; letter-spacing:.06em; margin:2px 0 0; }
+    .dm-bd { padding:16px 20px; font-size:13px; color:var(--text); }
+    .dm-impact { background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 13px;
+        font-size:12.5px; color:#92400e; margin:12px 0; }
+    .dm-note { font-size:11px; color:var(--muted); margin:0; }
+    .dm-ft { display:flex; justify-content:flex-end; gap:10px; padding:13px 20px; background:#f8fafc; border-top:1px solid var(--border); }
+    .dm-cancel { height:34px; padding:0 15px; border-radius:8px; border:1px solid var(--control); background:#fff;
+        font:inherit; font-size:12.5px; font-weight:700; color:var(--muted); cursor:pointer; }
+    .dm-del { height:34px; padding:0 15px; border-radius:8px; border:0; background:#dc2626; color:#fff;
+        font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
+    .dm-del:hover { background:#b91c1c; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-transparent">
-    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16">
-        <div class="max-w-7xl mx-auto">
-            
-            <!-- Header Section -->
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
-                <div>
-                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-4 transition-colors group">
-                        <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                        <span class="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
-                    </a>
-                    <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-2">
-                        Subject <span class="text-sky-600">Teachers</span> Assignment
-                    </h1>
-                    <p class="text-slate-600 text-sm">Manage subject teacher assignments by grade and stream</p>
+<div class="sheet-page st-page">
+  <div class="sheet">
 
-                    <div class="flex flex-wrap gap-3 mt-4">
-                        <div class="bg-white border border-slate-200 rounded-xl px-4 py-2 text-center min-w-[6rem] shadow-sm">
-                            <p class="text-[10px] font-black uppercase tracking-widest text-slate-500">Total</p>
-                            <p class="text-2xl font-black text-slate-900">{{ total_learning_areas }}</p>
-                        </div>
-                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2 text-center min-w-[6rem] shadow-sm">
-                            <p class="text-[10px] font-black uppercase tracking-widest text-emerald-700">Assigned</p>
-                            <p class="text-2xl font-black text-emerald-700">{{ assigned_learning_areas }}</p>
-                        </div>
-                        <div class="bg-rose-50 border border-rose-200 rounded-xl px-4 py-2 text-center min-w-[6rem] shadow-sm">
-                            <p class="text-[10px] font-black uppercase tracking-widest text-rose-700">Without teacher</p>
-                            <p class="text-2xl font-black text-rose-700">{{ unassigned_learning_areas }}</p>
-                        </div>
-                    </div>
-                </div>
+    <div class="st-hero rise">
+      <div class="st-hero-row">
+        <div>
+          <h1>Subject teachers</h1>
+          <p>Assign teachers to subjects per grade &amp; stream — feeds marks entry and the timetable.</p>
+        </div>
+        <div class="st-kpis">
+          <div class="st-kpi"><div class="v">{{ total_learning_areas }}</div><div class="l">Total</div></div>
+          <div class="st-kpi"><div class="v">{{ assigned_learning_areas }}</div><div class="l">Assigned</div></div>
+          <div class="st-kpi warn"><div class="v">{{ unassigned_learning_areas }}</div><div class="l">No teacher</div></div>
+        </div>
+      </div>
+    </div>
 
-                <div class="flex flex-wrap gap-3">
-                    <a href="{% url 'portal:bulk_upload_subject_teachers' %}" class="attention-btn flex items-center gap-2 px-4 py-2 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
-                        Bulk Upload JSON
-                    </a>
-                    <a href="{% url 'portal:timetable_settings' %}" class="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
-                        🕒 Periods & Rooms
-                    </a>
-                    <a href="{% url 'portal:time_allocations' %}" class="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
-                        📋 Time Allocations
-                    </a>
-                    <a href="{% url 'portal:timetable_generate' %}" class="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs uppercase tracking-widest transition-all">
-                        ⚙️ Generate Timetable
-                    </a>
-                </div>
+    <div class="st-actions rise" style="animation-delay:.05s">
+      <a href="{% url 'portal:bulk_upload_subject_teachers' %}" class="st-btn attn">⇪ Bulk upload JSON</a>
+      <a href="{% url 'portal:timetable_settings' %}" class="st-btn">Periods &amp; rooms</a>
+      <a href="{% url 'portal:time_allocations' %}" class="st-btn">Time allocations</a>
+      <a href="{% url 'portal:timetable_generate' %}" class="st-btn solid">Generate timetable →</a>
+    </div>
+
+    {% for grade, grade_data in grouped_data.items %}
+    <div class="grade-card rise">
+        <div class="grade-head">
+            <div>
+                <h2>{{ grade.name }}</h2>
+                <div class="meta">{{ grade_data.stream_count }} stream{{ grade_data.stream_count|pluralize }} · {{ grade_data.subjects|length }} subject{{ grade_data.subjects|length|pluralize }}</div>
             </div>
-
-            <!-- Grouped Assignments by Grade -->
-            <div class="space-y-6">
-                {% for grade, grade_data in grouped_data.items %}
-                <div class="grade-card">
-                    <div class="p-6 border-b border-slate-100">
-                        <div class="flex items-center justify-between">
-                            <div>
-                                <h2 class="text-2xl font-black text-slate-900">{{ grade.name }}</h2>
-                                <p class="text-sm text-slate-500">{{ grade_data.stream_count }} stream{{ grade_data.stream_count|pluralize }} · {{ grade_data.subjects|length }} subject{{ grade_data.subjects|length|pluralize }}</p>
+            <button onclick="showAddSubject()" class="add-subject-btn">+ Add subject</button>
+        </div>
+        <div class="st-scroll">
+            <table class="assignment-table">
+                <thead>
+                    <tr>
+                        <th>Subject</th>
+                        {% for stream_data in grade_data.streams %}
+                        <th>{% if stream_data.stream %}{{ stream_data.stream.name }}{% else %}Whole grade{% endif %}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for subject in grade_data.subjects %}
+                    <tr>
+                        <td>
+                            <div class="subj-cell">
+                                <div>
+                                    <div class="subj-name">{{ subject.name }}</div>
+                                    <div class="subj-sys">{{ subject.get_system_display }}</div>
+                                </div>
+                                {% if request.user.role == 'ADMIN' %}
+                                <button type="button" onclick="confirmDeleteSubject({{ subject.id }}, '{{ subject.name|escapejs }}', this)" title="Delete subject" class="subject-delete-btn">
+                                    <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1-1v3M4 7h16"/></svg>
+                                </button>
+                                {% endif %}
                             </div>
-                            <button onclick="showAddSubject()" class="add-subject-btn">
-                                + Add Subject
-                            </button>
-                        </div>
-                    </div>
-                    
-                    <div class="p-6 overflow-x-auto">
-                        <table class="assignment-table">
-                            <thead>
-                                <tr>
-                                    <th class="text-left">Subject</th>
-                                    {% for stream_data in grade_data.streams %}
-                                    <th class="text-center">{% if stream_data.stream %}{{ stream_data.stream.name }}{% else %}Whole Grade{% endif %}</th>
+                        </td>
+                        {% for stream_data in grade_data.streams %}
+                        <td>
+                            <div class="assignment-cell"
+                                 data-subject-id="{{ subject.id }}"
+                                 data-stream-id="{{ stream_data.key }}"
+                                 data-grade-id="{{ grade.id }}">
+                                <select class="teacher-select"
+                                        onchange="assignTeacher({{ subject.id }}, '{{ stream_data.key }}', this.value, this)"
+                                        id="select-{{ subject.id }}-{{ stream_data.key }}">
+                                    <option value="">Select teacher</option>
+                                    {% for teacher in teachers %}
+                                    <option value="{{ teacher.id }}">{{ teacher.first_name }} {{ teacher.last_name }}</option>
                                     {% endfor %}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for subject in grade_data.subjects %}
-                                <tr>
-                                    <td class="font-bold text-slate-800 whitespace-nowrap">
-                                        <div class="flex items-center gap-2">
-                                            <div>
-                                                {{ subject.name }}
-                                                <span class="block text-xs text-slate-500 font-normal">
-                                                    ({{ subject.get_system_display }})
-                                                </span>
-                                            </div>
-                                            {% if request.user.role == 'ADMIN' %}
-                                            <button type="button"
-                                                    onclick="confirmDeleteSubject({{ subject.id }}, '{{ subject.name|escapejs }}', this)"
-                                                    title="Delete subject"
-                                                    class="subject-delete-btn">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1-1v3M4 7h16"></path></svg>
-                                            </button>
-                                            {% endif %}
-                                        </div>
-                                    </td>
-                                    {% for stream_data in grade_data.streams %}
-                                    <td class="text-center">
-                                        <div class="assignment-cell" 
-                                             data-subject-id="{{ subject.id }}" 
-                                             data-stream-id="{{ stream_data.key }}"
-                                             data-grade-id="{{ grade.id }}">
-                                            <select class="teacher-select" 
-                                                    onchange="assignTeacher({{ subject.id }}, '{{ stream_data.key }}', this.value, this)"
-                                                    id="select-{{ subject.id }}-{{ stream_data.key }}">
-                                                <option value="">Select Teacher</option>
-                                                {% for teacher in teachers %}
-                                                <option value="{{ teacher.id }}">{{ teacher.first_name }} {{ teacher.last_name }}</option>
-                                                {% endfor %}
-                                            </select>
+                                </select>
 
-                                            <div class="flex items-center gap-2 mt-2">
-                                                <div class="flex flex-col items-start">
-                                                    <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Lessons/wk</label>
-                                                    <input type="number" min="1" value="1"
-                                                           title="Number of lessons per week for this subject"
-                                                           class="lessons-input w-14 px-1 py-1 text-xs rounded border border-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-200 outline-none"
-                                                           onchange="saveAssignmentFromInput(this)">
-                                                </div>
-                                                <div class="flex flex-col items-start">
-                                                    <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Doubles/wk</label>
-                                                    <input type="number" min="0" value="0"
-                                                           title="Double lessons per week (two consecutive periods)"
-                                                           class="double-input w-14 px-1 py-1 text-xs rounded border border-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-200 outline-none"
-                                                           onchange="saveAssignmentFromInput(this)">
-                                                </div>
-                                            </div>
+                                <div class="cell-nums">
+                                    <div>
+                                        <label>Lessons/wk</label>
+                                        <input type="number" min="1" value="1" title="Lessons per week"
+                                               class="lessons-input" onchange="saveAssignmentFromInput(this)">
+                                    </div>
+                                    <div>
+                                        <label>Doubles/wk</label>
+                                        <input type="number" min="0" value="0" title="Double lessons per week"
+                                               class="double-input" onchange="saveAssignmentFromInput(this)">
+                                    </div>
+                                </div>
 
-                                            <div class="save-status hidden" id="status-{{ subject.id }}-{{ stream_data.key }}">
-                                                <span class="saving-indicator">● Saving...</span>
-                                            </div>
-
-                                            <button onclick="deleteAssignment({{ subject.id }}, '{{ stream_data.key }}', this)" 
-                                                    class="text-rose-500 hover:text-rose-700 transition-colors hidden delete-btn">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1-1v3M4 7h16"></path></svg>
-                                            </button>
-                                        </div>
-                                    </td>
-                                    {% endfor %}
-                                </tr>
-                                {% empty %}
-                                <tr>
-                                    <td colspan="{{ grade_data.streams|length|add:1 }}" class="text-center py-4 text-slate-400 text-sm">
-                                        No subjects configured for this grade
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                {% empty %}
-                <div class="grade-card p-12 text-center">
-                    <div class="text-slate-400 mb-4">
-                        <svg class="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0 -3.332.477-4.5 1.253"></path></svg>
-                    </div>
-                    <h3 class="text-xl font-black text-slate-400 uppercase tracking-widest">No Grades Found</h3>
-                    <p class="text-slate-500 mt-2">Please set up your school structure first</p>
-                </div>
-                {% endfor %}
-            </div>
+                                <div class="cell-foot">
+                                    <div class="save-status hidden" id="status-{{ subject.id }}-{{ stream_data.key }}"></div>
+                                    <button onclick="deleteAssignment({{ subject.id }}, '{{ stream_data.key }}', this)"
+                                            class="delete-btn hidden" title="Remove assignment">
+                                        <svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1-1v3M4 7h16"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="{{ grade_data.streams|length|add:1 }}" style="text-align:center;padding:20px;color:var(--muted);font-size:13px">No subjects configured for this grade</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
+    {% empty %}
+    <div class="st-empty rise">
+        <h3>No grades found</h3>
+        <p>Set up your school structure first.</p>
+    </div>
+    {% endfor %}
+
+    <a href="{% url 'portal:reports_home' %}" class="st-back">← Back to reports hub</a>
+  </div>
 </div>
 
 {% if request.user.role == 'ADMIN' %}
 <!-- Delete Subject Warning Modal -->
 <div id="delete-subject-modal" class="delete-modal-overlay hidden">
     <div class="delete-modal">
-        <div class="bg-rose-50 border-b border-rose-100 px-6 py-4 flex items-start gap-3">
-            <div class="bg-rose-100 text-rose-600 rounded-full p-2 flex-shrink-0">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-            </div>
+        <div class="dm-hd">
+            <div class="dm-ic">⚠</div>
             <div>
-                <h3 class="text-lg font-black text-rose-700">Delete Subject</h3>
-                <p id="delete-subject-subtitle" class="text-xs text-rose-500 font-semibold uppercase tracking-wider">This action cannot be undone</p>
+                <h3>Delete subject</h3>
+                <p id="delete-subject-subtitle">This action cannot be undone</p>
             </div>
         </div>
-        <div class="px-6 py-5">
-            <p class="text-sm text-slate-700 mb-4">
-                You are about to <span id="delete-subject-verb">permanently delete</span>
-                <span id="delete-subject-name" class="font-black text-slate-900"></span>
-                from the school curriculum.
-            </p>
-            <div id="delete-subject-impact" class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-4 text-sm text-amber-800 space-y-1"></div>
-            <p id="delete-subject-note" class="text-xs text-slate-500">All related teacher assignments, marks, timetable entries and constraints will also be deleted.</p>
+        <div class="dm-bd">
+            <p style="margin:0">You are about to <span id="delete-subject-verb">permanently delete</span>
+                <span id="delete-subject-name" style="font-weight:800"></span> from the school curriculum.</p>
+            <div id="delete-subject-impact" class="dm-impact"></div>
+            <p id="delete-subject-note" class="dm-note">All related teacher assignments, marks, timetable entries and constraints will also be deleted.</p>
         </div>
-        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
-            <button type="button" onclick="hideDeleteSubjectModal()"
-                    class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 text-sm font-bold hover:bg-slate-100 transition-colors">
-                Cancel
-            </button>
+        <div class="dm-ft">
+            <button type="button" onclick="hideDeleteSubjectModal()" class="dm-cancel">Cancel</button>
             <form id="delete-subject-form" method="post" action="">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{{ request.path }}">
-                <button type="submit"
-                        class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition-colors">
-                    Yes, Delete Subject
-                </button>
+                <button type="submit" class="dm-del">Yes, delete subject</button>
             </form>
         </div>
     </div>
@@ -460,7 +279,6 @@
         const parts = [];
 
         if (impact.standard) {
-            // Standard curriculum subject -> unchecked at Subject Setup, record kept
             document.getElementById('delete-subject-verb').textContent = 'remove';
             document.getElementById('delete-subject-subtitle').textContent = 'Can be restored in Subject Setup';
             if (impact.assignments > 0) {
@@ -473,7 +291,6 @@
             document.getElementById('delete-subject-note').textContent =
                 'This is a standard curriculum subject, so it is deactivated rather than permanently deleted.';
         } else {
-            // Custom school-created subject -> fully deleted
             document.getElementById('delete-subject-verb').textContent = 'permanently delete';
             document.getElementById('delete-subject-subtitle').textContent = 'This action cannot be undone';
             if (impact.assignments > 0) {
@@ -521,7 +338,7 @@
         },
         {% endfor %}
     };
-    
+
     // Initialize existing assignments
     document.addEventListener('DOMContentLoaded', function() {
         for (const [key, assignment] of Object.entries(existingAssignments)) {
@@ -603,7 +420,6 @@
 
     function assignTeacher(subjectId, streamId, teacherId, selectElement, lessonsPerWeek, doubleLessonsPerWeek) {
         if (!teacherId) {
-            // If no teacher selected, we could delete the assignment
             return;
         }
 
@@ -634,7 +450,7 @@
         const statusElement = document.getElementById(`status-${subjectId}-${streamId}`);
         if (statusElement) {
             statusElement.classList.remove('hidden');
-            statusElement.innerHTML = '<span class="saving-indicator">● Saving...</span>';
+            statusElement.innerHTML = '● Saving…';
             statusElement.className = 'save-status saving';
         }
 
@@ -659,13 +475,12 @@
                 if (statusElement) {
                     statusElement.innerHTML = '✓ Saved';
                     statusElement.className = 'save-status saved';
-                    
+
                     setTimeout(() => {
                         statusElement.classList.add('hidden');
                     }, 2000);
                 }
-                
-                // Update the cell styling
+
                 if (!cell) {
                     cell = document.querySelector(`[data-subject-id="${subjectId}"][data-stream-id="${streamId}"]`);
                 }
@@ -686,10 +501,8 @@
                         deleteBtn.classList.remove('hidden');
                     }
 
-                    // Update assignment ID on the cell
                     cell.setAttribute('data-assignment-id', data.assignment_id);
 
-                    // Update the assignments data for future reference
                     existingAssignments[`${subjectId}_${streamId}`] = {
                         teacherId: teacherId,
                         assignmentId: data.assignment_id,
@@ -701,7 +514,7 @@
                 if (statusElement) {
                     statusElement.innerHTML = '✗ ' + (data.error || 'Error');
                     statusElement.className = 'save-status error';
-                    
+
                     setTimeout(() => {
                         statusElement.classList.add('hidden');
                     }, 3000);
@@ -714,7 +527,7 @@
             if (statusElement) {
                 statusElement.innerHTML = '✗ Error';
                 statusElement.className = 'save-status error';
-                
+
                 setTimeout(() => {
                     statusElement.classList.add('hidden');
                 }, 3000);
@@ -722,21 +535,20 @@
             alert('Failed to save assignment');
         });
     }
-    
+
     function deleteAssignment(subjectId, streamId, buttonElement) {
         if (!confirm('Are you sure you want to delete this assignment?')) {
             return;
         }
-        
-        // Get the assignment ID from the cell
+
         const cell = buttonElement.closest('.assignment-cell');
         const assignmentId = cell.getAttribute('data-assignment-id');
-        
+
         if (!assignmentId) {
             alert('No assignment to delete');
             return;
         }
-        
+
         fetch(`/api/subject-teachers/delete/${assignmentId}/`, {
             method: 'POST',
             headers: {
@@ -746,7 +558,6 @@
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                // Find the subject cell and remove assigned styling
                 if (cell) {
                     cell.classList.remove('assigned');
                     cell.removeAttribute('data-assignment-id');
@@ -763,10 +574,8 @@
                         doubleInput.value = 0;
                     }
 
-                    // Hide the delete button
                     buttonElement.classList.add('hidden');
 
-                    // Remove from assignments data
                     delete existingAssignments[`${subjectId}_${streamId}`];
                 }
             } else {
@@ -778,9 +587,8 @@
             alert('Failed to delete assignment');
         });
     }
-    
+
     function showAddSubject() {
-        // Redirect to subject setup page
         window.location.href = "{% url 'portal:subject_setup' %}";
     }
 </script>
