@@ -29,8 +29,8 @@
         <div class="s-field"><label>Parent/Guardian phone <span style="color:#c4242a">*</span></label><input name="guardian_phone" required class="s-input" value="{{ enquiry.guardian_phone|default:'' }}"></div>
         <div class="s-field"><label>Parent/Guardian email</label><input type="email" name="guardian_email" class="s-input"></div>
         <div class="s-field"><label>Sibling admission no. <span style="color:var(--muted)">(optional)</span></label><input name="sibling_admission_no" class="s-input"></div>
-        <div class="s-field"><label>Grade sought <span style="color:#c4242a">*</span></label><select name="grade_sought" required class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for g in grades %}<option value="{{ g.id }}" {% if enquiry and enquiry.grade_sought_id == g.id %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select></div>
-        <div class="s-field"><label>Stream</label><select name="stream_sought" class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for g in grades %}{% for s in g.streams.all %}<option value="{{ s.id }}">{{ g.name }} — {{ s.name|title }}</option>{% endfor %}{% endfor %}</select></div>
+        <div class="s-field"><label>Grade sought <span style="color:#c4242a">*</span></label><select name="grade_sought" id="apn-grade" required class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for g in grades %}<option value="{{ g.id }}" {% if enquiry and enquiry.grade_sought_id == g.id %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select></div>
+        <div class="s-field"><label>Stream</label><select name="stream_sought" id="apn-stream" class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for g in grades %}{% for s in g.streams.all %}<option value="{{ s.id }}" data-grade="{{ g.id }}">{{ g.name }} — {{ s.name|title }}</option>{% endfor %}{% endfor %}</select></div>
         <div class="s-field"><label>Photo <span style="color:var(--muted)">(optional)</span></label><input type="file" name="photo" accept="image/*" class="s-input" style="padding:5px"></div>
       </div>
       <div class="s-field"><label>Notes</label><textarea name="notes" rows="3" class="s-input"></textarea></div>
@@ -41,4 +41,23 @@
     </form>
   </div>
 </div>
+<script>
+// Keep the stream dropdown scoped to the chosen grade.
+(function () {
+    var grade = document.getElementById('apn-grade');
+    var stream = document.getElementById('apn-stream');
+    if (!grade || !stream) return;
+    function sync() {
+        var gid = grade.value;
+        Array.from(stream.options).forEach(function (o) {
+            if (!o.value) { o.hidden = false; return; }
+            o.hidden = !!gid && o.dataset.grade !== gid;
+        });
+        var sel = stream.options[stream.selectedIndex];
+        if (sel && sel.hidden) stream.value = '';
+    }
+    grade.addEventListener('change', sync);
+    sync();
+})();
+</script>
 {% endblock %}

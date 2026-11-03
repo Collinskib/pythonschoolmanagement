@@ -532,6 +532,13 @@ def application_new(request):
     enquiry_id = request.GET.get('enquiry')
     enquiry = AdmissionEnquiry.objects.filter(school=school, pk=enquiry_id).first() if enquiry_id else None
     if request.method == 'POST':
+        stream_id = request.POST.get('stream_sought') or None
+        if stream_id:
+            stream = StreamDefinition.objects.filter(pk=stream_id, school=school).first()
+            grade_id = request.POST.get('grade_sought') or None
+            if not stream or (grade_id and stream.grade_id != int(grade_id)):
+                messages.error(request, "Selected stream does not belong to the chosen grade.")
+                return redirect(request.get_full_path())
         app = AdmissionApplication.objects.create(
             school=school, enquiry=enquiry,
             first_name=request.POST.get('first_name', '').strip(),
@@ -640,6 +647,9 @@ def admit_transfer(request, pk):
     if not grade:
         messages.error(request, "Set a grade before admitting.")
         return redirect('portal:application_detail', pk=pk)
+    if stream and stream.grade_id != grade.id:
+        # guard against legacy mismatched grade/stream pairs on the application
+        stream = grade.streams.first()
     year = datetime.now().year
     serial = Student.objects.filter(school=school).count() + 1
     adm_no = f"ADM/{year}/{serial:04d}"
