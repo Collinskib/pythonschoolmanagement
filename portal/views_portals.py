@@ -77,8 +77,11 @@ def schedule_list(request):
             return redirect('portal:schedule_detail', pk=sched.pk)
         messages.error(request, "Name, grades, dates and weekdays are required.")
 
+    schedules = ExamSchedule.objects.filter(school=school).annotate(n_papers=Count('papers'))
     return render(request, 'portal/schedule/list.html', {
-        'schedules': ExamSchedule.objects.filter(school=school).annotate(n_papers=Count('papers')),
+        'schedules': schedules,
+        'n_draft': sum(1 for s in schedules if s.status == 'DRAFT'),
+        'n_published': sum(1 for s in schedules if s.status == 'PUBLISHED'),
         'grades': GradeDefinition.objects.filter(school=school).order_by('id'),
         'terms': AcademicTerm.objects.filter(school=school).order_by('-year'),
     })

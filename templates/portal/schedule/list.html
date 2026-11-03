@@ -4,31 +4,84 @@
 {% block extra_css %}
 {% include "portal/partials/sheet_ui.html" %}
 <style>
-    .sched-page .s-kpis { grid-template-columns: repeat(3, 1fr); }
-    .sched-create .s-field { margin-bottom: 12px; }
+    @keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+    .sched-page .rise { animation: rise .35s ease both; }
+    @media (prefers-reduced-motion: reduce) { .sched-page .rise { animation: none; } }
+
+    .sched-hero { position:relative; overflow:hidden; border-radius:14px; padding:26px 28px; margin-bottom:22px;
+        background:linear-gradient(120deg,#0f172a 0%,#312e81 60%,#4338ca 100%); color:#fff; }
+    .sched-hero::after { content:""; position:absolute; right:-70px; top:-80px; width:230px; height:230px;
+        border-radius:50%; background:rgba(255,255,255,.08); }
+    .sched-hero::before { content:""; position:absolute; right:70px; bottom:-100px; width:170px; height:170px;
+        border-radius:50%; background:rgba(255,255,255,.06); }
+    .sched-hero h1 { font-size:24px; font-weight:800; letter-spacing:-.02em; margin:0; }
+    .sched-hero p { opacity:.72; font-size:13px; margin:6px 0 0; max-width:560px; }
+
+    .sched-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:22px; }
+    .skpi { background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px 16px;
+        display:flex; align-items:center; gap:12px; }
+    .skpi .ic { width:38px; height:38px; border-radius:10px; display:grid; place-items:center; font-size:17px; flex-shrink:0; }
+    .skpi .v { font-size:22px; font-weight:800; line-height:1; }
+    .skpi .l { font-size:10.5px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.06em; margin-top:4px; }
+    .ic.ind { background:#eef2ff; color:#4f46e5; } .ic.grn { background:#ecfdf5; color:#059669; }
+    .ic.amb { background:#fffbeb; color:#d97706; } .ic.slt { background:#f1f5f9; color:#475569; }
+
+    .sched-create { border:1px solid var(--border); border-radius:12px; background:#fff; margin-bottom:22px; overflow:hidden; }
+    .sched-create > summary { list-style:none; display:flex; align-items:center; gap:10px; padding:14px 18px;
+        font-size:14px; font-weight:700; cursor:pointer; user-select:none; color:var(--text); }
+    .sched-create > summary::-webkit-details-marker { display:none; }
+    .sched-create > summary .plus { width:22px; height:22px; border-radius:7px; background:var(--accent); color:#fff;
+        display:grid; place-items:center; font-size:15px; font-weight:600; line-height:1; transition:transform .25s ease; }
+    .sched-create > summary .hint { margin-left:auto; font-size:12px; color:var(--muted); font-weight:500; }
+    .sched-create[open] > summary { border-bottom:1px solid var(--border); }
+    .sched-create[open] > summary .plus { transform:rotate(45deg); }
+    .sched-create form { padding:18px 20px; }
+    .sched-create .s-field { margin-bottom:12px; }
     .sched-dayticks { display:flex; gap:8px; flex-wrap:wrap; }
-    .sched-dayticks label { display:inline-flex; align-items:center; gap:5px; font-size:13px; padding:5px 10px; border:1px solid var(--control); border-radius:6px; cursor:pointer; }
-    .sched-dayticks input { accent-color: var(--accent); }
-    .sched-gradebox { max-height:150px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; padding:6px; }
+    .sched-dayticks label { display:inline-flex; align-items:center; gap:5px; font-size:13px; padding:5px 10px;
+        border:1px solid var(--control); border-radius:6px; cursor:pointer; }
+    .sched-dayticks label:has(input:checked) { border-color:var(--accent); background:#eef2ff; color:#3730a3; font-weight:600; }
+    .sched-dayticks input { accent-color:var(--accent); }
+    .sched-gradebox { max-height:150px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; padding:6px; }
+
+    .pill { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; padding:3px 10px;
+        border-radius:999px; letter-spacing:.02em; }
+    .pill::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+    .p-green { background:#ecfdf5; color:#047857; } .p-amber { background:#fffbeb; color:#b45309; }
+
+    .sched-table { border:1px solid var(--border); border-radius:12px; overflow:hidden; background:#fff; }
+    .sched-table .s-table thead th { background:#f8fafc; padding:11px 14px; }
+    .sched-table .s-table tbody tr { transition:background .15s; }
+    .sched-table .s-table tbody tr:hover { background:#f8fafc; }
+    .act-link { display:inline-flex; align-items:center; font-size:12px; font-weight:600; color:var(--accent);
+        padding:4px 10px; border-radius:6px; border:1px solid transparent; }
+    .act-link:hover { background:#eef2ff; border-color:#c7d2fe; }
+    .act-link.ghost { color:var(--muted); }
+    .act-link.ghost:hover { color:var(--text); background:var(--raised); border-color:var(--border); }
+
+    @media (max-width:720px) { .sched-kpis { grid-template-columns:repeat(2,1fr); } }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="sheet-page sched-page">
   <div class="sheet">
-    <div class="s-title-row">
-      <div><h1>Assessment schedule</h1><p class="s-sub">Exam timetables — days, sessions, papers and invigilation.</p></div>
+
+    <div class="sched-hero rise">
+      <h1>Assessment schedule</h1>
+      <p>Plan exam weeks — set days and sessions, generate the timetable, assign invigilators and publish.</p>
     </div>
 
-    <div class="s-kpis">
-      <div class="s-kpi"><span class="s-kpi-label">Schedules</span><span class="s-kpi-val">{{ schedules|length }}</span></div>
-      <div class="s-kpi"><span class="s-kpi-label">Draft</span><span class="s-kpi-val">{{ schedules|length }}</span></div>
-      <div class="s-kpi"><span class="s-kpi-label">Grades</span><span class="s-kpi-val">{{ grades|length }}</span></div>
+    <div class="sched-kpis rise" style="animation-delay:.05s">
+      <div class="skpi"><span class="ic ind">▤</span><div><div class="v">{{ schedules|length }}</div><div class="l">Schedules</div></div></div>
+      <div class="skpi"><span class="ic grn">✓</span><div><div class="v">{{ n_published }}</div><div class="l">Published</div></div></div>
+      <div class="skpi"><span class="ic amb">✎</span><div><div class="v">{{ n_draft }}</div><div class="l">Drafts</div></div></div>
+      <div class="skpi"><span class="ic slt">▦</span><div><div class="v">{{ grades|length }}</div><div class="l">Grades</div></div></div>
     </div>
 
-    <details class="sched-create" style="border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin-bottom:24px" {% if request.method == 'POST' %}open{% endif %}>
-      <summary style="font-size:14px;font-weight:600;cursor:pointer">New schedule</summary>
-      <form method="POST" style="margin-top:16px">
+    <details class="sched-create rise" style="animation-delay:.1s" {% if request.method == 'POST' %}open{% endif %}>
+      <summary><span class="plus">+</span> New schedule <span class="hint">name, term, days, sessions</span></summary>
+      <form method="POST">
         {% csrf_token %}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px">
           <div class="s-field"><label>Assessment name</label><input name="name" required class="s-input" placeholder="Midterm 2 Examination"></div>
@@ -52,7 +105,7 @@
         </div>
         <div class="s-field"><label>Grades sitting</label>
           <div class="sched-gradebox">
-            {% for g in grades %}<label class="s-check" style="display:flex;align-items:center;gap:8px;padding:5px 8px;font-size:13px;cursor:pointer"><input type="checkbox" name="grades" value="{{ g.id }}" style="accent-color:var(--accent)"> {{ g.name }}</label>{% endfor %}
+            {% for g in grades %}<label style="display:flex;align-items:center;gap:8px;padding:5px 8px;font-size:13px;cursor:pointer"><input type="checkbox" name="grades" value="{{ g.id }}" style="accent-color:var(--accent)"> {{ g.name }}</label>{% endfor %}
           </div>
         </div>
         <button class="s-btn s-btn-primary" type="submit">Create schedule</button>
@@ -60,26 +113,28 @@
     </details>
 
     {% if schedules %}
-    <table class="s-table">
-      <thead><tr><th>Schedule</th><th>Week</th><th>Papers</th><th>Status</th><th></th></tr></thead>
-      <tbody>
-        {% for s in schedules %}
-        <tr class="s-row">
-          <td><a href="{% url 'portal:schedule_detail' s.pk %}" style="font-weight:500;color:var(--text)">{{ s.name }}</a><div class="s-cell-muted" style="font-size:12px">{{ s.academic_term|default:"" }}</div></td>
-          <td class="s-cell-muted">{{ s.week_label|default:"—" }}</td>
-          <td class="num" style="font-variant-numeric:tabular-nums">{{ s.n_papers }}</td>
-          <td class="s-cell-muted">{{ s.get_status_display }}</td>
-          <td class="s-act">
-            <a href="{% url 'portal:schedule_detail' s.pk %}">Edit</a> ·
-            <a href="{% url 'portal:schedule_pdf' s.pk %}" target="_blank">PDF</a> ·
-            <a href="{% url 'portal:schedule_duty_pdf' s.pk %}" target="_blank">Duties</a>
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="sched-table rise" style="animation-delay:.15s">
+      <table class="s-table">
+        <thead><tr><th>Schedule</th><th>Week</th><th>Papers</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {% for s in schedules %}
+          <tr class="s-row">
+            <td><a href="{% url 'portal:schedule_detail' s.pk %}" style="font-weight:600;color:var(--text)">{{ s.name }}</a><div class="s-cell-muted" style="font-size:12px">{{ s.academic_term|default:"" }}</div></td>
+            <td class="s-cell-muted">{{ s.week_label|default:"—" }}</td>
+            <td class="num" style="font-variant-numeric:tabular-nums">{{ s.n_papers }}</td>
+            <td><span class="pill {% if s.status == 'PUBLISHED' %}p-green{% else %}p-amber{% endif %}">{{ s.get_status_display }}</span></td>
+            <td class="s-act" style="white-space:nowrap">
+              <a class="act-link" href="{% url 'portal:schedule_detail' s.pk %}">Open</a>
+              <a class="act-link ghost" href="{% url 'portal:schedule_pdf' s.pk %}" target="_blank">PDF</a>
+              <a class="act-link ghost" href="{% url 'portal:schedule_duty_pdf' s.pk %}" target="_blank">Duties</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
     {% else %}
-    <div class="s-empty"><p>No assessment schedules yet.</p><p class="s-empty-sub">Create one above — pick days, sessions and grades, then generate the timetable.</p></div>
+    <div class="s-empty rise"><p>No assessment schedules yet.</p><p class="s-empty-sub">Create one above — pick days, sessions and grades, then generate the timetable.</p></div>
     {% endif %}
   </div>
 </div>
