@@ -1,0 +1,109 @@
+{% extends 'portal/base.html' %}
+{% block title %}Health — Nurse Station | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Health — Nurse Station</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Health monitoring overview for {{ today|date:'l, d F Y' }}.</p>
+            </div>
+            <a href="{% url 'health:record_new' %}" class="cm-btn">＋ Log clinic visit</a>
+        </div>
+
+        {% include 'health/partials/subnav.html' %}
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+            <a href="{% url 'health:records' %}" class="cm-card card-blue hoverable p-4 block">
+                <div class="cm-stat-num">{{ stats.today_visits }}</div><div class="cm-stat-lbl">Today's visits</div>
+            </a>
+            <a href="{% url 'health:records' %}" class="cm-card card-amber hoverable p-4 block">
+                <div class="cm-stat-num">{{ stats.active_cases }}</div><div class="cm-stat-lbl">Active cases</div>
+            </a>
+            <a href="{% url 'health:records' %}" class="cm-card card-violet hoverable p-4 block">
+                <div class="cm-stat-num">{{ stats.followups_due }}</div><div class="cm-stat-lbl">Follow-ups due</div>
+            </a>
+            <a href="{% url 'health:records' %}?severity=CRITICAL" class="cm-card card-rose hoverable p-4 block">
+                <div class="cm-stat-num">{{ stats.critical }}</div><div class="cm-stat-lbl">Critical alerts</div>
+            </a>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+            <div class="cm-card p-4"><div class="cm-stat-num">{{ stats.checkups_month }}</div><div class="cm-stat-lbl">Checkups (month)</div></div>
+            <a href="{% url 'health:vitals' %}" class="cm-card hoverable p-4 block"><div class="cm-stat-num">{{ stats.vitals_total }}</div><div class="cm-stat-lbl">Total vitals</div></a>
+            <a href="{% url 'health:medications' %}" class="cm-card hoverable p-4 block"><div class="cm-stat-num">{{ stats.meds_today }}</div><div class="cm-stat-lbl">Meds today</div></a>
+            <a href="{% url 'health:immunizations' %}" class="cm-card hoverable p-4 block"><div class="cm-stat-num">{{ stats.immunizations }}</div><div class="cm-stat-lbl">Immunizations</div></a>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 cm-card overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+                    <h2 class="font-black text-slate-900">Latest health incidents</h2>
+                    <a href="{% url 'health:records' %}" class="text-xs font-bold text-emerald-700">View all →</a>
+                </div>
+                <table class="w-full">
+                    <tbody class="divide-y divide-slate-100">
+                        {% for r in recent %}
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="cm-td">
+                                <a href="{% url 'health:record_detail' r.pk %}" class="font-bold text-slate-900 hover:text-emerald-700">
+                                    {{ r.student.first_name }} {{ r.student.last_name }}</a>
+                                <div class="text-xs text-slate-400 font-semibold">{{ r.complaint|default:r.get_record_type_display }}</div>
+                            </td>
+                            <td class="cm-td">
+                                <span class="cm-badge {% if r.severity == 'CRITICAL' or r.severity == 'SEVERE' %}cm-badge-rose{% elif r.severity == 'MODERATE' %}cm-badge-amber{% else %}cm-badge-green{% endif %}">{{ r.get_severity_display }}</span>
+                            </td>
+                            <td class="cm-td text-xs text-slate-400">{{ r.incident_at|date:'d M H:i' }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No clinic visits recorded yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="space-y-6">
+                <div class="cm-card p-5 {% if critical %}border-l-4 border-rose-400{% endif %}">
+                    <h2 class="font-black text-rose-700 mb-3">Critical alerts</h2>
+                    <ul class="space-y-2 text-sm">
+                        {% for r in critical %}
+                        <li><a class="font-bold text-slate-800 hover:text-rose-700" href="{% url 'health:record_detail' r.pk %}">
+                            {{ r.student.first_name }} {{ r.student.last_name }}</a>
+                            <span class="text-xs text-slate-400 font-semibold"> — {{ r.get_severity_display }} · {{ r.complaint|truncatewords:5 }}</span></li>
+                        {% empty %}
+                        <li class="text-xs text-slate-400 font-semibold">No critical alerts.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                <div class="cm-card p-5">
+                    <h2 class="font-black text-slate-900 mb-3">Follow-ups pending</h2>
+                    <ul class="space-y-2 text-sm">
+                        {% for r in followups %}
+                        <li class="flex justify-between">
+                            <a class="font-bold text-slate-800 hover:text-emerald-700" href="{% url 'health:record_detail' r.pk %}">{{ r.student.first_name }} {{ r.student.last_name }}</a>
+                            <span class="cm-badge {% if r.follow_up_date < today %}cm-badge-rose{% else %}cm-badge-amber{% endif %}">{{ r.follow_up_date|date:'d M' }}</span>
+                        </li>
+                        {% empty %}
+                        <li class="text-xs text-slate-400 font-semibold">Nothing pending.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+
+                <div class="cm-card p-5">
+                    <h2 class="font-black text-slate-900 mb-3">Clinic supplies{% if low_stock %} — low stock{% endif %}</h2>
+                    <ul class="space-y-2 text-sm">
+                        {% for s in low_stock %}
+                        <li class="flex justify-between font-semibold text-rose-700"><span>{{ s.name }}</span><span>{{ s.quantity }} {{ s.unit }}</span></li>
+                        {% empty %}
+                        <li class="text-xs text-slate-400 font-semibold">All stocked.</li>
+                        {% endfor %}
+                    </ul>
+                    <a href="{% url 'health:supplies' %}" class="cm-mini cm-mini-slate mt-3">Manage inventory</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

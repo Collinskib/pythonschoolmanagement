@@ -1,0 +1,107 @@
+{% extends 'portal/base.html' %}
+{% block title %}{% if paper %}Edit{% else %}New{% endif %} Paper | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">{% if paper %}✏️ Edit Paper{% else %}🗒️ New Assessment Paper{% endif %}</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">
+                {% if paper %}Update the paper details — the header below stays locked.{% else %}Set the paper details, then build it from the question bank.{% endif %}
+            </p>
+        </div>
+
+        {% include 'assessments/partials/subnav.html' %}
+
+        <form method="POST" class="as-card p-6 space-y-6">
+            {% csrf_token %}
+
+            <div>
+                <label class="as-label">Paper title</label>
+                <input type="text" name="title" required class="as-input"
+                       value="{% if post %}{{ post.title }}{% elif paper %}{{ paper.title }}{% endif %}"
+                       placeholder="e.g. Grade 7 Mathematics — End Term 1">
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="as-label">Subject / Learning area</label>
+                    <select name="subject" class="as-input" required>
+                        <option value="">— choose —</option>
+                        {% for s in subjects %}
+                        <option value="{{ s.id }}" {% if post %}{% if post.subject == s.id|stringformat:'i' %}selected{% endif %}{% elif paper and paper.subject_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="as-label">Grade</label>
+                    <select name="grade" class="as-input" required>
+                        <option value="">— choose —</option>
+                        {% for g in grades %}
+                        <option value="{{ g.id }}" {% if post %}{% if post.grade == g.id|stringformat:'i' %}selected{% endif %}{% elif paper and paper.grade_id == g.id %}selected{% endif %}>{{ g.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="as-label">Assessment type</label>
+                    <select name="type" class="as-input">
+                        {% for v, l in paper_types %}
+                        <option value="{{ v }}" {% if post %}{% if post.type == v %}selected{% endif %}{% elif paper and paper.type == v %}selected{% endif %}>{{ l }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="as-label">Term</label>
+                    <select name="term" class="as-input">
+                        {% for v, l in terms %}
+                        <option value="{{ v }}" {% if post %}{% if post.term == v %}selected{% endif %}{% elif paper and paper.term == v %}selected{% endif %}>{{ l }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="as-label">Academic year</label>
+                    <input type="number" name="academic_year" class="as-input" min="2020" max="2100"
+                           value="{% if post %}{{ post.academic_year }}{% elif paper %}{{ paper.academic_year }}{% else %}{{ current_year|default:2026 }}{% endif %}">
+                </div>
+                <div>
+                    <label class="as-label">Time allowed (minutes)</label>
+                    <input type="number" name="duration_minutes" class="as-input" min="5" max="600"
+                           value="{% if post %}{{ post.duration_minutes }}{% elif paper %}{{ paper.duration_minutes }}{% else %}60{% endif %}">
+                </div>
+                <div>
+                    <label class="as-label">Version</label>
+                    <select name="version" class="as-input">
+                        {% for v in 'ABCDEF' %}
+                        <option value="{{ v }}" {% if post %}{% if post.version == v %}selected{% endif %}{% elif paper and paper.version == v %}selected{% endif %}>Version {{ v }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="text-[10px] text-slate-400 font-semibold mt-1 ml-1">Use the Duplicate action to make a matching Version B.</p>
+                </div>
+            </div>
+
+            <div>
+                <label class="as-label">Instructions to learners</label>
+                <textarea name="instructions" rows="4" class="as-input">{% if post %}{{ post.instructions }}{% elif paper %}{{ paper.instructions }}{% else %}1. Answer ALL questions in the spaces provided.
+2. Show all your working clearly.
+3. Calculators are not allowed.{% endif %}</textarea>
+            </div>
+
+            <div class="flex flex-wrap gap-3 pt-2">
+                <button type="submit" class="as-btn">{% if paper %}Save changes{% else %}Create &amp; build{% endif %}</button>
+                {% if paper %}
+                <a href="{% url 'assessments:paper_detail' paper.pk %}" class="as-btn-ghost">Back to builder</a>
+                {% else %}
+                <a href="{% url 'assessments:library' %}" class="as-btn-ghost">Cancel</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+{% include 'portal/partials/grade_subject_filter.html' %}
+<script>
+bindGradeSubjects(document.querySelector('select[name="grade"]'),
+                  document.querySelector('select[name="subject"]'));
+</script>
+{% endblock %}

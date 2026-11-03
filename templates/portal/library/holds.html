@@ -1,0 +1,129 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Book Holds | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .h-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.25rem; }
+    .h-label { display: block; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #64748b; margin-bottom: .25rem; }
+    .h-input { width: 100%; border: 1px solid #cbd5e1; border-radius: .5rem; padding: .45rem .6rem; font-size: .85rem; }
+    .h-btn { display: inline-flex; align-items: center; padding: .45rem .9rem; border-radius: .6rem; font-size: .8rem; font-weight: 700; border: none; cursor: pointer; }
+    .h-btn-primary { background: #0f172a; color: #fff; }
+    .h-btn-ghost { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+    .h-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .h-table th { text-align: left; padding: .55rem .6rem; font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; border-bottom: 2px solid #e2e8f0; }
+    .h-table td { padding: .55rem .6rem; border-bottom: 1px solid #f1f5f9; }
+    .h-badge { display: inline-block; padding: .15rem .55rem; border-radius: 9999px; font-size: .68rem; font-weight: 800; }
+    .b-pending { background: #fef9c3; color: #854d0e; }
+    .b-ready { background: #dcfce7; color: #166534; }
+    .b-done { background: #f1f5f9; color: #64748b; }
+    .h-icon { background: none; border: none; cursor: pointer; font-size: .75rem; font-weight: 700; color: #334155; padding: .2rem .4rem; }
+    .h-icon:hover { background: #f1f5f9; border-radius: .4rem; }
+    .h-grid { display: grid; grid-template-columns: 320px 1fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 900px) { .h-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen">
+    <div class="max-w-7xl mx-auto p-4 lg:p-8">
+        <h1 class="text-2xl font-black text-slate-900 mb-1">Book Holds</h1>
+        <p class="text-sm text-slate-500 mb-4">Reservation queue — when a copy frees up, the next pending hold is marked ready and expires after the policy's hold-expiry days.</p>
+
+        {% include 'portal/library/tabs.html' with active='holds' %}
+
+        <div class="h-grid mt-4">
+            <div class="h-card">
+                <h2 class="font-black text-slate-900 mb-3">Place a hold</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="h-label">Book</label>
+                        <select name="book" class="h-input" required>
+                            {% for book in books %}
+                            <option value="{{ book.id }}">{{ book.title }} — {{ book.author }}{% if book.available_copies %} ({{ book.available_copies }} in){% else %} (out){% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="h-label">Borrower type</label>
+                        <select name="borrower_type" id="hold-borrower-type" class="h-input" onchange="document.getElementById('hold-students').style.display=this.value==='student'?'':'none';document.getElementById('hold-teachers').style.display=this.value==='teacher'?'':'none';">
+                            <option value="student">Student</option>
+                            <option value="teacher">Teacher</option>
+                        </select>
+                    </div>
+                    <div class="mb-3" id="hold-students">
+                        <label class="h-label">Student</label>
+                        <select name="borrower_id" class="h-input" id="hold-student-select">
+                            {% for s in students %}
+                            <option value="{{ s.id }}">{{ s.first_name }} {{ s.last_name }} ({{ s.admission_number }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-4" id="hold-teachers" style="display:none">
+                        <label class="h-label">Teacher</label>
+                        <select class="h-input" id="hold-teacher-select" onchange="this.name='borrower_id'">
+                            {% for t in teachers %}
+                            <option value="{{ t.id }}">{{ t.first_name }} {{ t.last_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <script>
+                        // keep both selects submitting borrower_id correctly
+                        document.getElementById('hold-borrower-type').addEventListener('change', function () {
+                            var stu = document.getElementById('hold-student-select');
+                            var tea = document.getElementById('hold-teacher-select');
+                            if (this.value === 'student') { stu.name = 'borrower_id'; tea.name = ''; }
+                            else { stu.name = ''; tea.name = 'borrower_id'; }
+                        });
+                    </script>
+                    <button type="submit" class="h-btn h-btn-primary w-full">Place hold</button>
+                </form>
+            </div>
+
+            <div class="h-card">
+                <h2 class="font-black text-slate-900 mb-3">Queue <span class="text-slate-400 font-bold">({{ holds|length }})</span></h2>
+                {% if holds %}
+                <div class="overflow-x-auto">
+                    <table class="h-table">
+                        <thead><tr><th>Book</th><th>Borrower</th><th>Placed</th><th>Expires</th><th>Status</th><th></th></tr></thead>
+                        <tbody>
+                            {% for h in holds %}
+                            <tr>
+                                <td class="font-bold">{{ h.book.title }}</td>
+                                <td>
+                                    {% if h.student %}{{ h.student.first_name }} {{ h.student.last_name }} <span class="text-slate-400">({{ h.student.admission_number }})</span>
+                                    {% else %}{{ h.teacher.first_name }} {{ h.teacher.last_name }} <span class="text-slate-400">(staff)</span>{% endif %}
+                                </td>
+                                <td>{{ h.placed_on|date:"d M Y" }}</td>
+                                <td>{{ h.expires_on|date:"d M Y"|default:"—" }}</td>
+                                <td>
+                                    <span class="h-badge {% if h.status == 'PENDING' %}b-pending{% elif h.status == 'READY' %}b-ready{% else %}b-done{% endif %}">{{ h.get_status_display }}</span>
+                                </td>
+                                <td class="whitespace-nowrap">
+                                    {% if h.status == 'READY' %}
+                                    <form method="post" action="{% url 'portal:fulfil_hold' h.pk %}" style="display:inline">{% csrf_token %}
+                                        <button class="h-icon" type="submit">Fulfil</button>
+                                    </form>
+                                    {% endif %}
+                                    {% if h.status == 'PENDING' or h.status == 'READY' %}
+                                    <form method="post" action="{% url 'portal:cancel_hold' h.pk %}" style="display:inline">{% csrf_token %}
+                                        <button class="h-icon" type="submit">Cancel</button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-slate-500 text-center py-8">No holds placed yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

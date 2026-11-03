@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Certificate Verification</title>
+    <style>
+        body { font-family: Helvetica, Arial, sans-serif; background: #f1f5f9; margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .card { background: white; border-radius: 1rem; box-shadow: 0 10px 30px rgba(0,0,0,.08); padding: 2.5rem; max-width: 26rem; width: 90%; text-align: center; }
+        .band { height: 8px; border-radius: 1rem 1rem 0 0; margin: -2.5rem -2.5rem 1.5rem; background: linear-gradient(90deg,#141414 33%,#B01E24 33% 66%,#0B6B3A 66%); }
+        h1 { font-size: 1.1rem; letter-spacing: .15em; margin: 0 0 .5rem; }
+        .sub { color: #64748b; font-size: .8rem; margin-bottom: 1.5rem; }
+        .valid { color: #0B6B3A; font-weight: 900; font-size: 1.4rem; }
+        .revoked { color: #be123c; font-weight: 900; font-size: 1.4rem; }
+        dl { text-align: left; font-size: .85rem; margin: 1.2rem 0; }
+        dt { color: #64748b; font-size: .6rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; margin-top: .7rem; }
+        dd { margin: 0; font-weight: 700; }
+        form { margin-top: 1.5rem; display: flex; gap: .5rem; }
+        input { flex: 1; padding: .6rem .9rem; border: 1px solid #cbd5e1; border-radius: .6rem; font-size: .85rem; }
+        button { padding: .6rem 1.1rem; border: none; border-radius: .6rem; background: #0B6B3A; color: white; font-weight: 800; font-size: .75rem; cursor: pointer; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="band"></div>
+    <h1>CERTIFICATE VERIFICATION</h1>
+    <p class="sub">Official certificate authenticity check</p>
+
+    {% if rate_limited %}
+    <p class="revoked">Too many checks</p>
+    <p class="sub">Please wait a minute and try again.</p>
+    {% elif cert %}
+        {% if cert.status == 'REVOKED' %}
+        <p class="revoked">✗ REVOKED</p>
+        {% else %}
+        <p class="valid">✓ VALID</p>
+        {% endif %}
+        <dl>
+            <dt>Certificate number</dt><dd>{{ cert.number|default:'—' }}</dd>
+            <dt>Issued to</dt><dd>{{ cert.recipient_name }}</dd>
+            <dt>Certificate</dt><dd>Certificate of {{ cert.template.title_text|capfirst }}</dd>
+            <dt>Issue date</dt><dd>{{ cert.issue_date|date:'d M Y' }}</dd>
+            <dt>School</dt><dd>{{ cert.school.name }}</dd>
+        </dl>
+    {% elif token %}
+    <p class="revoked">Not found</p>
+    <p class="sub">No certificate matches “{{ token }}”. Check the number and try again.</p>
+    {% else %}
+    <p class="sub">Scan the QR on a certificate, or enter its number (e.g. SCH-2026-ACH-000001).</p>
+    {% endif %}
+
+    <form method="get" action="{% url 'certificates:verify_lookup' %}">
+        <input name="number" placeholder="Certificate number" value="{{ token }}">
+        <button>Check</button>
+    </form>
+</div>
+</body>
+</html>

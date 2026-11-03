@@ -1,0 +1,40 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% block title %}{{ cert.serial_no }}{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto p-4 md:p-8">
+    <div class="bg-white rounded-2xl border border-slate-200 p-6">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <h1 class="text-xl font-black text-slate-900">{{ cert.get_kind_display }}</h1>
+                <p class="text-sm text-slate-500">{{ cert.student.first_name }} {{ cert.student.last_name }} · {{ cert.serial_no }}</p>
+            </div>
+            <span class="text-[10px] font-black uppercase px-3 py-1.5 rounded-full {% if cert.status == 'ISSUED' %}bg-emerald-100 text-emerald-700{% elif cert.status == 'REVOKED' %}bg-rose-100 text-rose-600{% else %}bg-amber-100 text-amber-700{% endif %}">{{ cert.get_status_display }}</span>
+        </div>
+        {% if cert.status == 'REVOKED' %}
+        <p class="text-xs font-bold text-rose-600 mb-3">Revoked {{ cert.revoked_at|date:'d M Y' }}: {{ cert.revoke_reason }}</p>
+        {% endif %}
+        {% if cert.sha256 %}<p class="text-[10px] font-mono text-slate-400 mb-3">SHA-256: {{ cert.sha256 }}</p>{% endif %}
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'certificates:leaving_preview' cert.pk %}" target="_blank" class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-black uppercase">Preview</a>
+            <a href="{% url 'certificates:leaving_download' cert.pk %}" class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-black uppercase">Download{% if cert.is_issued %} (copy {{ cert.print_count }}){% endif %}</a>
+            {% if cert.is_editable %}<a href="{% url 'certificates:leaving_edit' cert.pk %}" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase">Edit</a>{% endif %}
+            {% if is_head %}
+            {% if cert.status == 'PENDING' %}
+            <form method="post" action="{% url 'certificates:leaving_approve' cert.pk %}" class="inline">{% csrf_token %}
+                <button class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black uppercase">Approve</button></form>
+            {% elif cert.status == 'APPROVED' %}
+            <form method="post" action="{% url 'certificates:leaving_issue' cert.pk %}" class="inline">{% csrf_token %}
+                <button class="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-black uppercase" onclick="return confirm('Issue and freeze this certificate?')">Issue</button></form>
+            {% elif cert.is_issued %}
+            <form method="post" action="{% url 'certificates:leaving_revoke' cert.pk %}" class="inline" onsubmit="var r=prompt('Revoke reason:');if(!r)return false;this.reason.value=r;">{% csrf_token %}
+                <input type="hidden" name="reason"><button class="px-4 py-2 bg-rose-600 text-white rounded-xl text-xs font-black uppercase">Revoke</button></form>
+            {% elif cert.status == 'REVOKED' %}
+            <form method="post" action="{% url 'certificates:leaving_reissue' cert.pk %}" class="inline">{% csrf_token %}
+                <button class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase">Re-issue (new draft)</button></form>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

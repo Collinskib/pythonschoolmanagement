@@ -1,0 +1,267 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Refer & Earn with Mwalimu Ease | School Management Affiliate Program{% endblock %}
+{% block meta_description %}Invite schools to Mwalimu Ease and earn a 10% commission on every school that subscribes. Get your unique referral code, track your earnings and grow your income.{% endblock %}
+{% block og_title %}Refer & Earn with Mwalimu Ease{% endblock %}
+{% block og_description %}Invite schools to Mwalimu Ease and earn a 10% commission on every paid subscription. Get your referral link today.{% endblock %}
+
+{% block extra_css %}
+<style>
+    .calculator-input {
+        background: #f1f5f9;
+        border: 2px solid transparent;
+        transition: all 0.3s;
+    }
+    .calculator-input:focus {
+        background: white;
+        border-color: #6366f1;
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+        outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        height: 20px;
+        width: 20px;
+        border-radius: 50%;
+        background: #4f46e5;
+        cursor: pointer;
+        margin-top: -8px;
+        box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 999px;
+        background: #e2e8f0;
+    }
+    input[type=range]::-moz-range-thumb {
+        height: 20px;
+        width: 20px;
+        border: none;
+        border-radius: 50%;
+        background: #4f46e5;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(79, 70, 229, 0.35);
+    }
+    input[type=range]::-moz-range-track {
+        height: 4px;
+        border-radius: 999px;
+        background: #e2e8f0;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50/50 pt-6 lg:pt-12 pb-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+        <div class="mb-8">
+            <h1 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">Refer & Earn</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Grow your network and earn 10% for every school that joins Mwalimu Ease.</p>
+        </div>
+
+        {% if not accepted or not payout_phone %}
+        <div class="gsap-reveal app-card p-6 sm:p-10 bg-white" data-aos="fade-up">
+            <div class="text-center max-w-2xl mx-auto mb-8">
+                <div class="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                </div>
+                <h2 class="text-xl font-black text-slate-900">Join the Affiliate Program</h2>
+                <p class="text-sm text-slate-500 mt-2">Accept the terms and provide a payout number to unlock your personal referral link and start earning.</p>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl p-6 border border-slate-100 mb-6 text-slate-600 text-sm leading-relaxed">
+                <h3 class="font-bold text-slate-900 mb-3 text-xs uppercase tracking-widest">Quick Summary</h3>
+                <ul class="space-y-2 list-disc list-inside">
+                    <li>You earn a 10% commission on every referred school that pays for Mwalimu Ease.</li>
+                    <li>Your commission is paid to the mobile number you provide below.</li>
+                    <li>This number is added once and cannot be changed. Payment will only be sent to this number.</li>
+                    <li>You must not spam, misrepresent Mwalimu Ease, or create fake referrals.</li>
+                    <li>We reserve the right to change the program or withhold fraudulent earnings.</li>
+                </ul>
+                <a href="{% url 'portal:affiliate_terms' %}" target="_blank" class="inline-flex items-center gap-1 mt-3 font-bold text-indigo-600 hover:text-indigo-700 text-xs uppercase tracking-widest">
+                    Read the full Affiliate Terms
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+                </a>
+            </div>
+
+            <form method="post" action="{% url 'portal:accept_affiliate_terms' %}" class="space-y-6 max-w-xl">
+                {% csrf_token %}
+                {% if not payout_phone %}
+                <div class="space-y-2">
+                    <label for="payout_phone" class="text-[10px] font-black uppercase tracking-widest text-slate-500">Payout mobile number</label>
+                    <input type="tel" name="payout_phone" id="payout_phone" required pattern="^[+]?[0-9 \-]{7,20}$" placeholder="+254 7XX XXX XXX" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+                    <p class="text-xs text-slate-400">Enter a valid mobile money number. This cannot be changed later.</p>
+                </div>
+                <div class="space-y-2">
+                    <label for="payout_phone_confirm" class="text-[10px] font-black uppercase tracking-widest text-slate-500">Confirm payout mobile number</label>
+                    <input type="tel" name="payout_phone_confirm" id="payout_phone_confirm" required pattern="^[+]?[0-9 \-]{7,20}$" placeholder="+254 7XX XXX XXX" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+                    <p class="text-xs text-slate-400">Enter the same number again for security.</p>
+                </div>
+                {% endif %}
+                {% if not accepted %}
+                <button type="submit" class="w-full inline-flex items-center justify-center gap-2 px-8 py-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-2xl text-xs font-black uppercase tracking-widest shadow-lg shadow-emerald-200 transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
+                    I Agree & Get My Referral Link
+                </button>
+                {% else %}
+                <button type="submit" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white rounded-2xl text-xs font-black uppercase tracking-widest shadow-lg shadow-emerald-200 transition-all">
+                    Save Payout Number
+                </button>
+                {% endif %}
+            </form>
+        </div>
+
+        {% else %}
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8" data-aos="fade-up">
+            <div class="gsap-reveal app-card p-6 bg-gradient-to-br from-emerald-500 to-teal-600 text-white">
+                <p class="text-[10px] font-black uppercase tracking-[0.2em] opacity-80 mb-1">Affiliate Balance</p>
+                <p class="text-4xl font-black tracking-tight">KES {{ balance|floatformat:2 }}</p>
+                <p class="text-xs font-semibold opacity-80 mt-2">Total commission earned so far</p>
+                <p class="mt-3 text-[10px] font-black uppercase tracking-widest opacity-90">Payout number: {{ payout_phone }}</p>
+                {% if whatsapp_link %}
+                <a href="{{ whatsapp_link }}" target="_blank" rel="noopener" class="mt-4 inline-flex items-center gap-2 px-5 py-3 bg-white text-emerald-600 rounded-full text-[10px] font-black uppercase tracking-widest hover:bg-emerald-50 transition-all shadow-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.8-1.59-3.852-1.59-5.973 0-6.048 4.924-10.97 10.97-10.97 2.953 0 5.727 1.15 7.812 3.238 2.085 2.087 3.233 4.861 3.233 7.811 0 6.049-4.925 10.97-10.97 10.97-2.06 0-4.058-.57-5.8-1.65l-6.482 1.735zm18.908-5.438c-2.273 2.272-5.294 3.525-8.508 3.525-6.624 0-12.019-5.394-12.019-12.019 0-6.625 5.395-12.019 12.019-12.019 6.625 0 12.019 5.394 12.019 12.019 0 2.91-1.031 5.683-2.914 7.867l1.322 4.871-4.919-1.34zm-1.29-9.023c-.178-.317-.598-.381-.89-.14-.188.159-1.428 1.08-2.002 1.079-.573 0-1.626-.568-2.006-1.58-.379-1.013.001-2.129 1.001-3.171 1.001-1.042 2.95-1.699 4.284-1.48 1.335.22 2.762 1.29 2.935 2.66.174 1.37-.847 3.001-2.132 4.349-.596.62-1.574.584-1.755.27-.183-.314.565-.1.565-.567z"/></svg>
+                    Pay me now
+                </a>
+                {% else %}
+                <p class="mt-4 text-xs font-black opacity-90">You have no balance yet. Share your link and refer more schools to start earning.</p>
+                {% endif %}
+            </div>
+
+            <div class="gsap-reveal app-card p-6 bg-white lg:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex-1 min-w-0">
+                    <p class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">Your Referral Link</p>
+                    <input id="referral-link" type="text" value="{{ referral_link }}" readonly class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-700 outline-none" onclick="this.select();">
+                    <p class="text-xs font-bold text-slate-400 mt-1">Referral Code: <span class="text-indigo-600">{{ referral_code }}</span></p>
+                </div>
+                <button onclick="copyReferralLink()" class="shrink-0 inline-flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-indigo-200 transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2" ry="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" /></svg>
+                    Copy Link
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8" data-aos="fade-up" data-aos-delay="100">
+            <div class="gsap-reveal app-card p-6 bg-white" x-data="{ schools: 4, payment: 50000 }" x-init="schools = 4; payment = 50000">
+                <h2 class="text-sm font-black text-slate-900 uppercase tracking-widest mb-4">Earnings Calculator</h2>
+                <div class="space-y-6">
+                    <div class="space-y-3">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">Schools you think you can refer</label>
+                        <input type="number" x-model.number="schools" class="calculator-input w-full px-6 py-4 rounded-2xl font-black text-2xl text-slate-900" placeholder="Number of schools...">
+                        <input type="range" min="0" max="100" step="1" x-model.number="schools" class="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-indigo-600 mt-2">
+                    </div>
+                    <div class="space-y-3">
+                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-1">Average payment per school (KES)</label>
+                        <input type="number" x-model.number="payment" class="calculator-input w-full px-6 py-4 rounded-2xl font-black text-2xl text-slate-900" placeholder="Payment per school...">
+                        <input type="range" min="10000" max="500000" step="5000" x-model.number="payment" class="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-indigo-600 mt-2">
+                    </div>
+                    <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-100">
+                        <p class="text-[10px] font-black uppercase tracking-widest text-emerald-600 mb-1">Your estimated 10% commission</p>
+                        <p class="text-3xl font-black text-emerald-700" x-text="'KES ' + (schools * payment * 0.10).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})">KES 20,000.00</p>
+                    </div>
+                    <p class="text-xs text-slate-500">Based on KES <span x-text="payment.toLocaleString()">50,000</span> per school.</p>
+                </div>
+            </div>
+
+            <div class="gsap-reveal app-card p-6 bg-white" data-aos="fade-up" data-aos-delay="150">
+                <h2 class="text-sm font-black text-slate-900 uppercase tracking-widest mb-4">How it works</h2>
+                <div class="space-y-4">
+                    <div class="flex gap-4">
+                        <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-black shrink-0">1</div>
+                        <p class="text-sm font-bold text-slate-600">Copy your link or share the code with a school that is not yet on Mwalimu Ease.</p>
+                    </div>
+                    <div class="flex gap-4">
+                        <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-black shrink-0">2</div>
+                        <p class="text-sm font-bold text-slate-600">The school signs up and starts using Mwalimu Ease.</p>
+                    </div>
+                    <div class="flex gap-4">
+                        <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-black shrink-0">3</div>
+                        <p class="text-sm font-bold text-slate-600">When the school pays, 10% of the amount is added to your affiliate balance.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="gsap-reveal app-card p-6 bg-white" data-aos="fade-up" data-aos-delay="200">
+            <h2 class="text-sm font-black text-slate-900 uppercase tracking-widest mb-4">Schools You Referred</h2>
+            {% if referrals %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/70 text-slate-400 text-[10px] uppercase tracking-widest">
+                            <th class="px-4 py-3 font-black border-b border-slate-100">School</th>
+                            <th class="px-4 py-3 font-black border-b border-slate-100">Referred</th>
+                            <th class="px-4 py-3 font-black border-b border-slate-100">Status</th>
+                            <th class="px-4 py-3 font-black border-b border-slate-100">Amount Paid</th>
+                            <th class="px-4 py-3 font-black border-b border-slate-100">Your Commission</th>
+                            <th class="px-4 py-3 font-black border-b border-slate-100">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-sm">
+                        {% for ref in referrals %}
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="px-4 py-3.5 font-bold text-slate-700">
+                                {% if ref.referred_school %}
+                                    {{ ref.referred_school.name }}
+                                {% else %}
+                                    {{ ref.school_name_at_signup|default:"Unknown school" }}
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3.5 text-slate-500 font-semibold">{{ ref.created_at|date:"M d, Y" }}</td>
+                            <td class="px-4 py-3.5">
+                                {% if ref.has_paid %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-emerald-100 text-emerald-700">Paid</span>
+                                {% else %}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-amber-100 text-amber-700">Pending</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-4 py-3.5 font-bold text-slate-700">KES {{ ref.amount_paid|floatformat:2 }}</td>
+                            <td class="px-4 py-3.5 font-bold text-emerald-600">KES {{ ref.commission_earned|floatformat:2 }}</td>
+                            <td class="px-4 py-3.5">
+                                <form method="post" action="{% url 'portal:record_referral_payment' %}" class="flex items-center gap-2">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="referral_id" value="{{ ref.id }}">
+                                    <input type="number" name="amount_paid" min="0" step="0.01" class="w-28 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:border-indigo-500" placeholder="Amount" required>
+                                    <button type="submit" class="text-[10px] px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black uppercase tracking-widest transition-all">Record</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-10">
+                <p class="text-slate-500 font-semibold text-sm">You haven't referred any schools yet. Share your link to get started.</p>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function copyReferralLink() {
+    const link = document.getElementById('referral-link');
+    link.select();
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(link.value).then(() => alert('Referral link copied!'));
+    } else {
+        document.execCommand('copy');
+        alert('Referral link copied!');
+    }
+}
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (typeof gsap !== 'undefined') {
+            const tl = gsap.timeline({ defaults: { ease: 'back.out(1.4)' } });
+            tl.from('h1', { y: 30, opacity: 0, duration: 0.8 })
+              .from('.gsap-reveal', { y: 40, opacity: 0, duration: 0.7, stagger: 0.12 }, '-=0.5')
+              .from('.gsap-reveal table tbody tr', { x: -20, opacity: 0, duration: 0.4, stagger: 0.05, ease: 'power2.out' }, '-=0.4');
+        }
+    });
+</script>
+{% endblock %}

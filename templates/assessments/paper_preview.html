@@ -1,0 +1,162 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ paper.title }} — Preview{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}
+<style>
+    .paper-sheet {
+        background: white; max-width: 52rem; margin: 0 auto;
+        border: 1px solid #e2e8f0; border-radius: 0.5rem;
+        padding: 2.5rem 3rem; font-family: Arial, Helvetica, sans-serif;
+        box-shadow: 0 10px 30px -10px rgba(11,46,99,0.15);
+    }
+    .title-band {
+        background: #0066CB; color: white; text-align: center;
+        font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+        padding: 0.55rem 1rem; border-radius: 0.35rem; margin: 1.5rem 0 0.4rem;
+        font-size: 0.95rem;
+    }
+    .title-band.scheme { background: #0B2E63; }
+    .sub-band { text-align: center; font-weight: 800; color: #0B2E63; letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.85rem; }
+    .confidential { text-align: center; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; color: #be123c; text-transform: uppercase; margin-top: 0.3rem; }
+    .detail-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 0.5rem 1.5rem; margin: 1.25rem 0; font-size: 0.85rem; color: #334155; }
+    .detail-grid .fill { border-bottom: 1px dotted #94a3b8; display: inline-block; min-width: 8rem; }
+    .instr-box { border: 1px solid #cbd5e1; border-radius: 0.4rem; padding: 0.75rem 1rem; font-size: 0.82rem; color: #334155; background: #f8fafc; }
+    .pq { display: flex; gap: 0.75rem; margin: 0.9rem 0; font-size: 0.9rem; color: #1F2937; }
+    .pq .n { font-weight: 800; flex-shrink: 0; }
+    .pq .m { margin-left: auto; font-weight: 700; color: #475569; white-space: nowrap; font-size: 0.78rem; }
+    .pq .opts { margin: 0.35rem 0 0.1rem 1.4rem; display: grid; gap: 0.2rem; }
+    .answer-lines { margin: 0.5rem 0 0 1.4rem; }
+    .answer-lines div { border-bottom: 1px dotted #cbd5e1; height: 1.35rem; }
+    .scheme-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 1rem; }
+    .scheme-table th { background: #0B2E63; color: white; padding: 0.5rem 0.75rem; text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .scheme-table td { border: 1px solid #cbd5e1; padding: 0.5rem 0.75rem; vertical-align: top; }
+    .paper-footer { margin-top: 2.5rem; padding-top: 0.75rem; border-top: 2px solid #0B2E63; display: flex; justify-content: space-between; font-size: 0.7rem; font-weight: 700; color: #0B2E63; }
+    .watermark { text-align: center; font-size: 0.7rem; color: #94a3b8; font-style: italic; margin-top: 0.4rem; }
+    @media print {
+        body { background: white !important; }
+        .no-print, nav, #toast-container, header { display: none !important; }
+        .paper-sheet { border: none; box-shadow: none; padding: 0; max-width: none; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-100 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="no-print mb-6 flex flex-wrap justify-between items-center gap-3">
+            <div>
+                <a href="{% url 'assessments:paper_detail' paper.pk %}" class="text-xs font-black text-blue-700 uppercase tracking-widest">← Back to builder</a>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight mt-1">
+                    {% if scheme %}Marking scheme preview{% else %}Paper preview{% endif %}
+                </h1>
+            </div>
+            <div class="flex gap-2">
+                {% if scheme %}
+                <a href="{% url 'assessments:paper_preview' paper.pk %}" class="as-btn-ghost">View paper</a>
+                {% else %}
+                <a href="{% url 'assessments:paper_preview' paper.pk %}?scheme=1" class="as-btn-ghost">View scheme</a>
+                {% endif %}
+                <button onclick="window.print()" class="as-btn">🖨 Print</button>
+            </div>
+        </div>
+
+        <div class="paper-sheet">
+            {% include 'assessments/partials/brand_header.html' %}
+
+            {% if not scheme %}
+            <!-- ================= QUESTION PAPER ================= -->
+            <div class="title-band">{{ paper.get_type_display }} Assessment — {{ paper.academic_year }}{% if paper.version != 'A' %} · Version {{ paper.version }}{% endif %}</div>
+            <div class="sub-band">{{ paper.subject.name }} | {{ paper.grade.name }}</div>
+
+            <div class="detail-grid">
+                <div>Name: <span class="fill">&nbsp;</span></div>
+                <div>Adm No: <span class="fill" style="min-width:5rem">&nbsp;</span></div>
+                <div>Class: <span class="fill" style="min-width:6rem">&nbsp;</span> &nbsp; Date: <span class="fill" style="min-width:5rem">&nbsp;</span></div>
+                <div>Time: {{ paper.duration_minutes }} min &nbsp;&nbsp; Marks: {{ paper.total_marks|floatformat:"-1" }}</div>
+            </div>
+
+            {% if paper.instructions %}
+            <div class="instr-box">
+                <strong>Instructions to learners</strong>
+                <div style="margin-top:0.3rem; white-space:pre-line">{{ paper.instructions }}</div>
+            </div>
+            {% endif %}
+
+            {% for section, rows in numbered_sections %}
+            <h3 style="font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:#0B2E63; font-size:0.85rem; margin-top:1.4rem; border-bottom:1px solid #cbd5e1; padding-bottom:0.3rem;">
+                {{ section.title }}
+            </h3>
+            {% if section.instructions %}<p style="font-size:0.8rem; font-style:italic; color:#475569; margin-top:0.3rem;">{{ section.instructions }}</p>{% endif %}
+            {% for num, item in rows %}{% include 'assessments/partials/paper_item.html' %}{% endfor %}
+            {% endfor %}
+
+            {% if numbered %}
+            {% if numbered_sections %}<h3 style="font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:#0B2E63; font-size:0.85rem; margin-top:1.4rem; border-bottom:1px solid #cbd5e1; padding-bottom:0.3rem;">Other Questions</h3>{% endif %}
+            {% for num, item in numbered %}{% include 'assessments/partials/paper_item.html' %}{% endfor %}
+            {% endif %}
+
+            <div class="paper-footer">
+                <span>Mwalimu Ease Assessment | Build for Kenyan Excellence</span>
+                <span>Page 1 of 1</span>
+                <span>Paper code: {{ paper.paper_code }}</span>
+            </div>
+
+            {% else %}
+            <!-- ================= MARKING SCHEME ================= -->
+            <div class="title-band scheme">Marking Scheme</div>
+            <div class="confidential">Confidential — teachers only</div>
+            <div class="sub-band" style="margin-top:0.5rem">{{ paper.subject.name }} | {{ paper.grade.name }} | {{ paper.get_term_display }} {{ paper.academic_year }}{% if paper.version != 'A' %} · Version {{ paper.version }}{% endif %}</div>
+
+            <table class="scheme-table">
+                <thead><tr><th style="width:3rem">Q</th><th>Expected answer / working</th><th style="width:4.5rem">Marks</th></tr></thead>
+                <tbody>
+                    {% for section, rows in numbered_sections %}
+                    {% if section %}<tr><td colspan="3" style="background:#f1f5f9; font-weight:800; text-transform:uppercase; font-size:0.72rem; letter-spacing:0.06em;">{{ section.title }}</td></tr>{% endif %}
+                    {% for num, item in rows %}
+                    <tr>
+                        <td style="font-weight:800">{{ num }}</td>
+                        <td>
+                            {% if item.question.is_objective %}{{ item.question.correct_answer_text|default:'—' }}{% endif %}
+                            {% if item.question.expected_answer %}<div style="{% if item.question.is_objective %}margin-top:0.3rem; color:#475569; font-size:0.8rem{% endif %}">{{ item.question.expected_answer|linebreaksbr }}</div>{% endif %}
+                            {% if not item.question.is_objective and not item.question.expected_answer %}<span style="color:#94a3b8">— no scheme notes —</span>{% endif %}
+                        </td>
+                        <td style="font-weight:700; text-align:center">{{ item.marks|floatformat:"-1" }}</td>
+                    </tr>
+                    {% endfor %}
+                    {% endfor %}
+                    {% for num, item in numbered %}
+                    <tr>
+                        <td style="font-weight:800">{{ num }}</td>
+                        <td>
+                            {% if item.question.is_objective %}{{ item.question.correct_answer_text|default:'—' }}{% endif %}
+                            {% if item.question.expected_answer %}<div style="{% if item.question.is_objective %}margin-top:0.3rem; color:#475569; font-size:0.8rem{% endif %}">{{ item.question.expected_answer|linebreaksbr }}</div>{% endif %}
+                            {% if not item.question.is_objective and not item.question.expected_answer %}<span style="color:#94a3b8">— no scheme notes —</span>{% endif %}
+                        </td>
+                        <td style="font-weight:700; text-align:center">{{ item.marks|floatformat:"-1" }}</td>
+                    </tr>
+                    {% endfor %}
+                    <tr>
+                        <td></td><td style="font-weight:800; text-align:right">Total</td>
+                        <td style="font-weight:800; text-align:center">{{ paper.total_marks|floatformat:"-1" }}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="instr-box" style="margin-top:1rem">
+                <strong>Marking notes</strong>
+                <div style="margin-top:0.3rem">M = method mark &nbsp; A = accuracy mark &nbsp; B = independent mark.<br>
+                Accept any correct alternative method. Award follow-through marks where an earlier error is carried.</div>
+            </div>
+
+            <div class="watermark">Licensed to {{ school.name|default:'School' }} — downloaded schemes are traceable to this account.</div>
+
+            <div class="paper-footer">
+                <span>Mwalimu Ease Assessment | Build for Kenyan Excellence</span>
+                <span>Scheme p. 1 of 1</span>
+                <span>Paper code: {{ paper.scheme_code }}</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

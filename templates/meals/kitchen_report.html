@@ -1,0 +1,70 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% block title %}Kitchen Report | Meals{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Kitchen Report</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Expected vs served counts per meal for {{ day }}.</p>
+            </div>
+            <form method="get" class="flex gap-2 items-end">
+                <div><label class="cm-label">Date</label><input type="date" name="date" value="{{ day }}" class="cm-input"></div>
+                <button class="cm-btn-ghost">Go</button>
+            </form>
+        </div>
+
+        {% include 'meals/partials/subnav.html' %}
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            {% for k, l in meal_types %}
+            <div class="cm-card p-4">
+                <div class="cm-stat-num">{{ expected|dict_get:k|length }}<span class="text-sm text-slate-400 font-bold"> / {{ served|dict_get:k }}</span></div>
+                <div class="cm-stat-lbl">{{ l }} — expected / served</div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            {% for k, l in meal_types %}
+            <div class="cm-card overflow-hidden">
+                <div class="px-5 py-3 border-b border-slate-100 bg-slate-50 font-black text-slate-800">
+                    {{ l }} <span class="text-xs text-slate-400 font-bold">— {{ expected|dict_get:k|length }} expected, {{ served|dict_get:k }} served</span>
+                </div>
+                <table class="w-full">
+                    <tbody class="divide-y divide-slate-100">
+                        {% for a in expected|dict_get:k %}
+                        <tr>
+                            <td class="cm-td text-xs font-bold">{{ a.student.first_name }} {{ a.student.last_name }}</td>
+                            <td class="cm-td text-xs">{{ a.student.grade }}{% if a.student.stream %} {{ a.student.stream.name }}{% endif %}</td>
+                            <td class="cm-td text-xs">{{ a.plan.name }}</td>
+                            <td class="cm-td">{% if a.has_allergy %}<span class="cm-badge cm-badge-rose">allergy</span>{% endif %}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td class="p-4 text-center text-xs text-slate-400 font-semibold">Nobody expected for {{ l|lower }}.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="cm-card p-5 {% if allergies %}border-l-4 border-rose-400{% endif %}">
+            <h2 class="font-black text-slate-900 mb-3">Dietary &amp; allergy watch list</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {% for a in allergies %}
+                <div class="text-sm font-semibold text-rose-700">
+                    {{ a.student.first_name }} {{ a.student.last_name }}
+                    <span class="text-xs text-slate-500">— {{ a.allergy_details|default:'allergy flagged' }} ({{ a.plan.name }})</span>
+                </div>
+                {% empty %}
+                <p class="text-xs text-slate-400 font-semibold">No allergy flags on active assignments.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

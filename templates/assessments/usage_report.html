@@ -1,0 +1,106 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Usage report — Mwalimu Ease Assessment</title>
+    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+    {% include 'assessments/partials/styles.html' %}
+    <style>body { background:#f8fafc !important; min-height:100vh; } .lx-shell { max-width:72rem; margin:0 auto; padding:1.5rem 1rem; }</style>
+</head>
+<body>
+<div class="lx-shell">
+    <div class="flex items-center justify-between mb-6">
+        {% include 'assessments/partials/brand_header.html' with slim=1 %}
+        <span class="as-badge as-badge-navy">Mwalimu team · internal</span>
+    </div>
+
+    <h1 class="text-2xl font-black text-slate-900 tracking-tight mb-1">Assessment Portal — usage by school</h1>
+    <p class="text-sm text-slate-500 font-semibold mb-6">Papers built, exams sat and branded downloads across all approved schools.</p>
+
+    <div class="as-card overflow-hidden mb-8">
+        <div class="overflow-x-auto">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr>
+                        <th class="as-th">School</th><th class="as-th">Code</th><th class="as-th">Papers</th>
+                        <th class="as-th">Assignments</th><th class="as-th">Attempts</th><th class="as-th">Downloads</th>
+                        <th class="as-th">Schemes</th><th class="as-th">Last download</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for s in schools %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="as-td font-bold">{{ s.name }}</td>
+                        <td class="as-td">{{ s.code }}</td>
+                        <td class="as-td">{{ s.n_papers }}</td>
+                        <td class="as-td">{{ s.n_assignments }}</td>
+                        <td class="as-td font-black">{{ s.n_attempts }}</td>
+                        <td class="as-td">{{ s.n_downloads }}</td>
+                        <td class="as-td">{% if s.n_scheme_downloads %}<span class="as-badge as-badge-amber">{{ s.n_scheme_downloads }}</span>{% else %}—{% endif %}</td>
+                        <td class="as-td text-xs text-slate-400">{{ s.last_download|date:"d M Y, H:i"|default:"—" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="as-card overflow-hidden">
+            <div class="px-5 pt-4 pb-2">
+                <p class="as-label" style="margin-left:0">Central library usage</p>
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Mwalimu questions on school papers</p>
+            </div>
+            {% if central_usage %}
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="as-th">Question</th><th class="as-th">Schools</th><th class="as-th">Used ×</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for q in central_usage %}
+                    <tr>
+                        <td class="as-td" style="max-width:18rem"><span class="block truncate">{{ q.text|striptags }}</span>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase">{{ q.subject.name }} · {{ q.grade.name }} · {{ q.get_qtype_display }}</span></td>
+                        <td class="as-td">{{ q.used_by_schools }}</td>
+                        <td class="as-td font-black">{{ q.times_used }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="text-sm text-slate-400 font-semibold px-5 pb-5">No central questions used yet.</p>
+            {% endif %}
+        </div>
+
+        <div class="as-card overflow-hidden">
+            <div class="px-5 pt-4 pb-2">
+                <p class="as-label" style="margin-left:0">Recent downloads</p>
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">latest 50 across all schools</p>
+            </div>
+            {% if recent_downloads %}
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="as-th">When</th><th class="as-th">School</th><th class="as-th">Paper</th><th class="as-th">Kind</th><th class="as-th">By</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for d in recent_downloads %}
+                    <tr>
+                        <td class="as-td whitespace-nowrap text-xs">{{ d.created_at|date:"d M, H:i" }}</td>
+                        <td class="as-td">{{ d.school.code }}</td>
+                        <td class="as-td"><span class="font-bold text-blue-800">{{ d.paper.paper_code }}</span></td>
+                        <td class="as-td"><span class="as-badge {% if d.kind == 'SCHEME' %}as-badge-amber{% elif d.kind == 'BOTH' %}as-badge-navy{% else %}as-badge-sky{% endif %}">{{ d.get_kind_display }}</span></td>
+                        <td class="as-td text-xs text-slate-500">{{ d.user.username }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="text-sm text-slate-400 font-semibold px-5 pb-5">No downloads yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+</body>
+</html>

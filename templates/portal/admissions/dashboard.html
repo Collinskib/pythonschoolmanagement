@@ -1,0 +1,121 @@
+{% extends "portal/base.html" %}
+{% load custom_filters %}
+
+{% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
+<style>
+    .adm-page .s-kpis { grid-template-columns: repeat(5, 1fr); }
+    .adm-cols { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+    @media (max-width:900px){ .adm-cols{grid-template-columns:1fr} .adm-page .s-kpis{grid-template-columns:repeat(2,1fr)} }
+    .adm-status { font-size:12px; font-weight:600; padding:2px 8px; border-radius:10px; display:inline-block; }
+    .adm-status.NEW { background:#f4f6f8; color:#5d5f60; }
+    .adm-status.APPLIED { background:#eef2ff; color:#4338ca; }
+    .adm-status.APPROVED { background:#eff6ff; color:#1d4ed8; }
+    .adm-status.OFFERED { background:#fffbeb; color:#92400e; }
+    .adm-status.ACCEPTED { background:#ecfdf5; color:#1e7b4f; }
+    .adm-status.ADMITTED { background:#ecfdf5; color:#1e7b4f; }
+    .adm-status.WAITING { background:#fff7ed; color:#c2410c; }
+    .adm-status.DECLINED, .adm-status.WITHDRAWN { background:#ffedea; color:#c4242a; }
+    .adm-status.FORM_ISSUED { background:#eef2ff; color:#4338ca; }
+    .adm-status.CLOSED { background:#f4f6f8; color:#6b6b6b; }
+    .adm-dupe { color:var(--negative); font-size:11px; font-weight:600; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sheet-page adm-page">
+  <div class="sheet">
+    <div class="s-title-row">
+      <div><h1>Admissions</h1><p class="s-sub">Enquiries, applications, decisions and admit-and-transfer.</p></div>
+      <a href="{% url 'portal:application_new' %}" class="s-btn s-btn-primary">New application</a>
+    </div>
+
+    <div class="s-kpis">
+      <div class="s-kpi"><span class="s-kpi-label">Enquiries</span><span class="s-kpi-val">{{ stats.enquiries }}</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Applications</span><span class="s-kpi-val">{{ stats.applications }}</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Offered</span><span class="s-kpi-val">{{ stats.offered }}</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Admitted</span><span class="s-kpi-val">{{ stats.admitted }}</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Form fees (KES)</span><span class="s-kpi-val">{{ stats.form_fees|floatformat:0 }}</span></div>
+    </div>
+
+    <div class="adm-cols">
+      <div>
+        <details style="border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:16px">
+          <summary style="font-weight:600;font-size:14px;cursor:pointer">New enquiry</summary>
+          <form method="POST" style="margin-top:12px">
+            {% csrf_token %}<input type="hidden" name="kind" value="enquiry">
+            <div class="s-field"><label>Learner name</label><input name="learner_name" required class="s-input"></div>
+            <div class="s-field"><label>Guardian</label><input name="guardian_name" required class="s-input"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div class="s-field"><label>Phone</label><input name="guardian_phone" required class="s-input"></div>
+              <div class="s-field"><label>Form fee (KES)</label><input type="number" name="form_fee" value="0" min="0" class="s-input"></div>
+            </div>
+            <div class="s-field"><label>Grade sought</label>
+              <select name="grade_sought" class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for g in grades %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select>
+            </div>
+            <button class="s-btn s-btn-primary">Save enquiry</button>
+          </form>
+        </details>
+
+        <h3 style="font-size:13px;font-weight:600;color:var(--muted);margin:0 0 8px">Enquiries</h3>
+        <table class="s-table">
+          <tbody>
+          {% for e in enquiries %}
+          <tr class="s-row">
+            <td><div class="s-name" style="font-size:13px">{{ e.learner_name }}</div><div class="s-cell-muted" style="font-size:12px">{{ e.guardian_name }} · {{ e.guardian_phone }}</div></td>
+            <td class="s-cell-muted" style="font-size:12px">{{ e.grade_sought.name|default:"—" }}</td>
+            <td><span class="adm-status {{ e.status }}">{{ e.get_status_display }}</span></td>
+            <td class="s-act">{% if e.status != 'ADMITTED' and e.status != 'CLOSED' %}<a href="{% url 'portal:application_new' %}?enquiry={{ e.id }}">Take admission</a>{% endif %}</td>
+          </tr>
+          {% empty %}<tr><td class="s-cell-muted" style="padding:16px 8px">No enquiries yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <h3 style="font-size:13px;font-weight:600;color:var(--muted);margin:0 0 8px">Applications</h3>
+        <table class="s-table">
+          <tbody>
+          {% for a in applications %}
+          <tr class="s-row">
+            <td>
+              <a href="{% url 'portal:application_detail' a.pk %}" class="s-name" style="font-size:13px;color:var(--text)">{{ a.full_name }}</a>
+              {% if a.id in dupes %}<span class="adm-dupe">possible duplicate</span>{% endif %}
+              <div class="s-cell-muted" style="font-size:12px">{{ a.guardian_name }} · {{ a.guardian_phone }}</div>
+            </td>
+            <td class="s-cell-muted" style="font-size:12px">{{ a.grade_sought.name|default:"—" }}</td>
+            <td><span class="adm-status {{ a.status }}">{{ a.get_status_display }}</span></td>
+            <td class="s-act"><a href="{% url 'portal:application_detail' a.pk %}">Open</a></td>
+          </tr>
+          {% empty %}<tr><td class="s-cell-muted" style="padding:16px 8px">No applications yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+
+        <details style="border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-top:20px">
+          <summary style="font-weight:600;font-size:13px;cursor:pointer">Capacity (seats per class)</summary>
+          <form method="POST" style="margin-top:10px">
+            {% csrf_token %}<input type="hidden" name="kind" value="capacity">
+            <table class="s-table">
+              <tbody>
+              {% for r in capacity_rows %}
+              <tr class="s-row">
+                <td style="font-size:13px">{{ r.grade.name }}{% if r.stream %} — {{ r.stream.name|title }}{% endif %}</td>
+                <td class="s-cell-muted" style="font-size:12px">{{ r.taken }} enrolled{% if r.left is not None %} · {{ r.left }} free{% endif %}</td>
+                <td class="s-act">
+                  {% if r.cap %}<input type="number" name="cap_{{ r.cap.id }}" value="{{ r.cap.seats }}" min="0" class="s-input" style="width:80px;height:28px;text-align:right">
+                  {% else %}<span class="s-cell-muted" style="font-size:12px">—</span>{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+            <button class="s-btn" style="margin-top:10px">Save seats</button>
+          </form>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,122 @@
+{% extends 'portal/base.html' %}
+{% block title %}Ballot — {{ election.title }}{% endblock %}
+{% block extra_css %}{% include 'elections/partials/styles.html' %}
+<style>
+    .orb, .grid-overlay, .animated-bg, .bg-canvas { display: none !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-100 py-8">
+    <div class="max-w-3xl mx-auto px-4">
+
+        <div class="el-card p-6 mb-6 text-center">
+            <p class="text-[10px] font-black uppercase tracking-[0.3em] text-indigo-500 mb-1">{{ election.school.name }}</p>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Vote for your leader</h1>
+            <p class="text-xs font-bold text-slate-500 mt-2">
+                Voting as <span class="text-indigo-600">{{ voter.student.first_name }} {{ voter.student.last_name }}</span>
+                · Polling station: <span class="text-indigo-600">{{ station_label }}</span>
+            </p>
+            <p class="text-[10px] text-slate-400 font-semibold mt-1">Pick one candidate per position — or Abstain. Your ballot is secret.</p>
+        </div>
+
+        <form method="POST" id="ballotForm">
+            {% csrf_token %}
+
+            {% if school_posts %}
+            <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3 ml-2">🏫 School-wide Positions</p>
+            {% endif %}
+            {% for block in school_posts %}
+            <div class="el-card p-6 mb-6">
+                <h2 class="text-base font-black text-slate-900 mb-4">{{ block.position.name }}</h2>
+                <div class="space-y-3">
+                    {% for cand in block.candidates %}
+                    <label class="ballot-option block">
+                        <input type="radio" name="pos_{{ block.position.id }}" value="{{ cand.id }}" class="sr-only" required>
+                        <div class="ballot-face flex items-center gap-4 p-4 border-2 border-slate-200 rounded-2xl bg-white">
+                            {% if cand.ballot_photo %}
+                            <img src="{{ cand.ballot_photo.url }}" class="w-14 h-14 rounded-2xl object-cover flex-shrink-0">
+                            {% else %}
+                            <div class="avatar-fallback !w-14 !h-14 !text-base">{{ cand.student.first_name|slice:":1" }}{{ cand.student.last_name|slice:":1" }}</div>
+                            {% endif %}
+                            <div class="flex-1 min-w-0">
+                                <p class="font-black text-slate-900">{{ cand.student.first_name }} {{ cand.student.last_name }}</p>
+                                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                                    {% if cand.student.stream %}{{ cand.student.stream.grade.name }} {{ cand.student.stream.name }}{% else %}{{ cand.student.grade.name }}{% endif %}
+                                </p>
+                                {% if cand.campaign_message %}
+                                <p class="text-xs text-slate-500 italic mt-1">"{{ cand.campaign_message|truncatechars:90 }}"</p>
+                                {% endif %}
+                            </div>
+                            <div class="w-6 h-6 rounded-full border-2 border-slate-300 flex-shrink-0 flex items-center justify-center">
+                                <div class="w-3 h-3 rounded-full bg-indigo-600 opacity-0 transition-opacity check-dot"></div>
+                            </div>
+                        </div>
+                    </label>
+                    {% endfor %}
+                    <label class="ballot-option block">
+                        <input type="radio" name="pos_{{ block.position.id }}" value="abstain" class="sr-only" required>
+                        <div class="ballot-face flex items-center gap-4 p-4 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50">
+                            <span class="text-slate-400 text-xl">⊘</span>
+                            <p class="font-bold text-slate-500 text-sm">Abstain — I choose not to vote for this position</p>
+                        </div>
+                    </label>
+                </div>
+            </div>
+            {% endfor %}
+
+            {% if station_posts %}
+            <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3 ml-2">📍 {{ station_label }} — Polling Station Positions</p>
+            {% endif %}
+            {% for block in station_posts %}
+            <div class="el-card p-6 mb-6 border-l-4 border-l-violet-400">
+                <h2 class="text-base font-black text-slate-900 mb-1">{{ block.position.name }}</h2>
+                <p class="text-[10px] font-bold text-violet-500 uppercase tracking-widest mb-4">Only {{ station_label }} votes here</p>
+                <div class="space-y-3">
+                    {% for cand in block.candidates %}
+                    <label class="ballot-option block">
+                        <input type="radio" name="pos_{{ block.position.id }}" value="{{ cand.id }}" class="sr-only" required>
+                        <div class="ballot-face flex items-center gap-4 p-4 border-2 border-slate-200 rounded-2xl bg-white">
+                            {% if cand.ballot_photo %}
+                            <img src="{{ cand.ballot_photo.url }}" class="w-14 h-14 rounded-2xl object-cover flex-shrink-0">
+                            {% else %}
+                            <div class="avatar-fallback !w-14 !h-14 !text-base">{{ cand.student.first_name|slice:":1" }}{{ cand.student.last_name|slice:":1" }}</div>
+                            {% endif %}
+                            <div class="flex-1 min-w-0">
+                                <p class="font-black text-slate-900">{{ cand.student.first_name }} {{ cand.student.last_name }}</p>
+                                {% if cand.campaign_message %}
+                                <p class="text-xs text-slate-500 italic mt-1">"{{ cand.campaign_message|truncatechars:90 }}"</p>
+                                {% endif %}
+                            </div>
+                            <div class="w-6 h-6 rounded-full border-2 border-slate-300 flex-shrink-0 flex items-center justify-center">
+                                <div class="w-3 h-3 rounded-full bg-indigo-600 opacity-0 transition-opacity check-dot"></div>
+                            </div>
+                        </div>
+                    </label>
+                    {% endfor %}
+                    <label class="ballot-option block">
+                        <input type="radio" name="pos_{{ block.position.id }}" value="abstain" class="sr-only" required>
+                        <div class="ballot-face flex items-center gap-4 p-4 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50">
+                            <span class="text-slate-400 text-xl">⊘</span>
+                            <p class="font-bold text-slate-500 text-sm">Abstain — I choose not to vote for this position</p>
+                        </div>
+                    </label>
+                </div>
+            </div>
+            {% endfor %}
+
+            <button type="submit"
+                    class="w-full py-5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-200 text-sm"
+                    onclick="return confirm('Cast your ballot? This cannot be undone.')">
+                🗳️ Cast My Ballot
+            </button>
+            <p class="text-center text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-4 mb-8">Your vote goes straight into the digital ballot box</p>
+        </form>
+    </div>
+</div>
+
+<style>
+    /* Highlight the selected radio's dot */
+    input:checked + .ballot-face .check-dot { opacity: 1 !important; }
+</style>
+{% endblock %}

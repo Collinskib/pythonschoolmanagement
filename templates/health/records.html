@@ -1,0 +1,67 @@
+{% extends 'portal/base.html' %}
+{% block title %}Health Records | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Health Records</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Clinic visits, incidents, checkups and emergencies.</p>
+            </div>
+            <a href="{% url 'health:record_new' %}" class="cm-btn">＋ New visit</a>
+        </div>
+
+        {% include 'health/partials/subnav.html' %}
+
+        <form method="get" class="cm-card p-4 mb-5 flex flex-wrap gap-3 items-end">
+            <div class="flex-1" style="min-width:12rem">
+                <label class="cm-label">Search</label>
+                <input name="q" value="{{ f_q }}" class="cm-input" placeholder="Learner, admission no., complaint">
+            </div>
+            <div>
+                <label class="cm-label">Type</label>
+                <select name="type" class="cm-input">
+                    <option value="">All</option>
+                    {% for k, l in record_types %}<option value="{{ k }}" {% if f_type == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="cm-label">Severity</label>
+                <select name="severity" class="cm-input">
+                    <option value="">All</option>
+                    {% for k, l in severities %}<option value="{{ k }}" {% if f_severity == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select>
+            </div>
+            <button class="cm-btn-ghost">Filter</button>
+        </form>
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Learner</th><th class="cm-th">Type</th><th class="cm-th">Complaint</th><th class="cm-th">Severity</th><th class="cm-th">Outcome</th><th class="cm-th">When</th><th class="cm-th"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for r in records %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td">
+                            <a href="{% url 'health:record_detail' r.pk %}" class="font-bold text-slate-900 hover:text-emerald-700">{{ r.student.first_name }} {{ r.student.last_name }}</a>
+                            <div class="text-xs text-slate-400 font-semibold">{{ r.student.admission_number }} · {{ r.student.grade }}{% if r.student.stream %} {{ r.student.stream.name }}{% endif %}</div>
+                        </td>
+                        <td class="cm-td text-xs font-bold">{{ r.get_record_type_display }}</td>
+                        <td class="cm-td text-xs">{{ r.complaint|default:'—'|truncatewords:8 }}</td>
+                        <td class="cm-td"><span class="cm-badge {% if r.severity == 'CRITICAL' or r.severity == 'SEVERE' %}cm-badge-rose{% elif r.severity == 'MODERATE' %}cm-badge-amber{% else %}cm-badge-green{% endif %}">{{ r.get_severity_display }}</span></td>
+                        <td class="cm-td text-xs">{{ r.get_outcome_display }}</td>
+                        <td class="cm-td text-xs text-slate-400">{{ r.incident_at|date:'d M Y H:i' }}</td>
+                        <td class="cm-td"><a href="{% url 'health:record_detail' r.pk %}" class="cm-mini cm-mini-slate">Open</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="p-8 text-center text-sm text-slate-400 font-semibold">No health records match.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

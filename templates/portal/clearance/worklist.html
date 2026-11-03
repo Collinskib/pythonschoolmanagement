@@ -1,0 +1,366 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Clearance Worklist | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .cl-page { padding:2rem 2.5rem; max-width:1250px; margin:0 auto; }
+    .cl-title { font-size:1.7rem; font-weight:900; color:#0f172a; letter-spacing:-.02em; }
+    .cl-sub { color:#64748b; font-size:14px; margin-top:4px; }
+    .cl-btn { display:inline-flex; align-items:center; gap:.4rem; padding:.55rem 1rem; font-size:.8rem; font-weight:700; border-radius:.55rem; border:1px solid #e2e8f0; background:#fff; color:#334155; cursor:pointer; text-decoration:none; transition:all .15s; }
+    .cl-btn:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .cl-btn-primary { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+    .cl-btn-primary:hover { background:#4338ca; }
+    .cl-btn-green { background:#10b981; border-color:#10b981; color:#fff; }
+    .cl-btn-green:hover { background:#059669; }
+    .cl-btn-red { background:#f43f5e; border-color:#f43f5e; color:#fff; }
+    .cl-btn-xs { padding:.35rem .7rem; font-size:11.5px; }
+
+    .cl-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; margin-bottom:1.5rem; }
+    .cl-card .hd { padding:14px 20px; border-bottom:1px solid #f1f5f9; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:#475569; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+
+    .cl-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:800; letter-spacing:.03em; }
+    .chip-green { background:#d1fae5; color:#047857; }
+    .chip-amber { background:#fef3c7; color:#b45309; }
+    .chip-red { background:#fee2e2; color:#b91c1c; }
+    .chip-blue { background:#dbeafe; color:#1d4ed8; }
+
+    .cl-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .cl-table th { text-align:left; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:#94a3b8; padding:10px 16px; border-bottom:1px solid #f1f5f9; background:#fafbfc; }
+    .cl-table td { padding:11px 16px; border-bottom:1px solid #f8fafc; vertical-align:middle; }
+    .cl-table tbody tr:hover { background:#f8fafc; }
+
+    .cl-check { width:16px; height:16px; accent-color:#4f46e5; cursor:pointer; }
+    .cl-label { display:block; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:#94a3b8; margin-bottom:6px; }
+    .cl-input, .cl-textarea { width:100%; padding:.55rem .85rem; border:1px solid #e2e8f0; border-radius:.55rem; background:#fff; font-size:13.5px; font-weight:600; color:#334155; }
+    .cl-input:focus, .cl-textarea:focus { border-color:#6366f1; outline:none; box-shadow:0 0 0 3px #eef2ff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cl-page" x-data="{ modal:false, mKind:'', mId:'', mLabel:'' }">
+
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1 class="cl-title">My Clearance Worklist</h1>
+            <p class="cl-sub">Checkpoints assigned to your departments and roles.</p>
+        </div>
+        {% if request.user.role == 'ADMIN' %}
+        <a href="{% url 'portal:clearance_dashboard' %}" class="cl-btn">All Sessions →</a>
+        {% endif %}
+    </div>
+
+    {% if request.user.role == 'ADMIN' and departments %}
+    <div class="cl-card" style="padding:14px 20px;margin-bottom:1.5rem">
+        <form method="get" class="flex flex-wrap items-center gap-3">
+            <label class="cl-label" style="margin:0">Filter by department</label>
+            <select name="dept" class="cl-input" style="width:auto;min-width:230px;padding:.45rem .8rem">
+                <option value="">All checkpoints</option>
+                <optgroup label="Departments">
+                    {% for d in departments %}
+                    <option value="dept-{{ d.pk }}" {% if selected_dept_id == d.pk %}selected{% endif %}>{{ d.name }}</option>
+                    {% endfor %}
+                </optgroup>
+                <optgroup label="Role checkpoints">
+                    {% for value, label in role_choices %}
+                    <option value="role-{{ value }}" {% if selected_role == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </optgroup>
+            </select>
+            <button type="submit" class="cl-btn cl-btn-primary">Apply</button>
+            {% if dept_filter %}
+            <a href="{% url 'portal:clearance_worklist' %}" class="cl-btn">Reset</a>
+            {% endif %}
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- Pending checkpoints (bulk actionable) -->
+    <form method="post" id="wl-bulk-form" action="{% url 'portal:clearance_bulk_update' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input type="hidden" name="dept" value="{{ dept_filter }}">
+        <div class="cl-card">
+            <div class="hd">
+                <span>Awaiting Your Sign-off <span class="cl-chip chip-amber" id="wl-pending-count" style="margin-left:6px">{{ pending_items|length }}</span></span>
+                <div class="flex items-center gap-2 normal-case">
+                    <input type="text" name="remarks" class="cl-input" style="width:220px;padding:.4rem .7rem;font-size:12px" placeholder="Optional shared remark">
+                    <button type="submit" class="cl-btn cl-btn-green cl-btn-xs" style="padding:.45rem .9rem">Clear Selected</button>
+                    {% if request.user.role == 'ADMIN' and pending_items %}
+                    <button type="submit" name="all" value="1" class="cl-btn cl-btn-red cl-btn-xs" style="padding:.45rem .9rem"
+                            onclick="return confirm('Clear ALL {{ pending_items|length }} pending checkpoint(s){% if dept_filter %} in this department{% endif %}? This cannot be undone.')">
+                        Clear All{% if dept_filter %} in Dept{% endif %}
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="cl-table">
+                    <thead>
+                        <tr>
+                            <th style="width:36px"><input type="checkbox" class="cl-check" id="wl-all"></th>
+                            <th>Student</th><th>Checkpoint</th><th>Reason</th><th>Opened</th><th style="width:170px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="wl-pending-body">
+                        {% for item in pending_items %}
+                        <tr>
+                            <td><input type="checkbox" name="items" value="{{ item.item_kind }}-{{ item.pk }}" class="cl-check wl-check"></td>
+                            <td>
+                                <div class="font-bold text-slate-900">{{ item.session.student.first_name }} {{ item.session.student.last_name }}</div>
+                                <div class="text-xs text-slate-400">{{ item.session.student.admission_number }} · {{ item.session.student.grade.name|default:'—' }}{% if item.session.student.stream %} {{ item.session.student.stream.name }}{% endif %}</div>
+                            </td>
+                            <td class="font-semibold text-slate-700">{{ item.item_label }}</td>
+                            <td class="text-xs text-slate-500">{{ item.session.get_reason_display }} · {{ item.session.academic_year }}</td>
+                            <td class="text-xs text-slate-400">{{ item.session.initiated_at|date:'d M' }}</td>
+                            <td class="whitespace-nowrap text-right">
+                                <button type="submit" formaction="{% url 'portal:clearance_update_item' item.item_kind item.pk %}"
+                                        name="action" value="clear" class="cl-btn cl-btn-green cl-btn-xs">Clear</button>
+                                <button type="button" class="cl-btn cl-btn-xs"
+                                        @click="modal=true; mKind='{{ item.item_kind }}'; mId={{ item.pk }}; mLabel='{{ item.item_label|escapejs }} — {{ item.session.student.first_name|escapejs }} {{ item.session.student.last_name|escapejs }}'">Flag</button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center py-10 text-slate-400">
+                            <div class="text-3xl mb-2">✅</div>
+                            <p class="font-bold text-slate-500">Nothing waiting on you</p>
+                            <p class="text-xs mt-1">New checkpoints appear here when an admin initiates student clearance.</p>
+                        </td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </form>
+
+    <!-- Flagged items -->
+    <div class="cl-card">
+        <div class="hd"><span>Flagged Liabilities <span class="cl-chip chip-red" id="wl-flagged-count" style="margin-left:6px">{{ flagged_items|length }}</span></span></div>
+        <div class="overflow-x-auto">
+            <table class="cl-table">
+                <thead>
+                    <tr><th>Student</th><th>Checkpoint</th><th>Flag</th><th>Flagged By</th><th style="width:170px"></th></tr>
+                </thead>
+                <tbody id="wl-flagged-body">
+                    {% for item in flagged_items %}
+                    <tr>
+                        <td>
+                            <div class="font-bold text-slate-900">{{ item.session.student.first_name }} {{ item.session.student.last_name }}</div>
+                            <div class="text-xs text-slate-400">{{ item.session.student.admission_number }}</div>
+                        </td>
+                        <td class="font-semibold text-slate-700">{{ item.item_label }}</td>
+                        <td class="text-xs text-rose-700" style="max-width:280px">{{ item.remarks|truncatewords:20 }}</td>
+                        <td class="text-xs text-slate-500">{{ item.cleared_by_name|default:'—' }}<div class="text-slate-400">{{ item.updated_at|date:'d M, H:i' }}</div></td>
+                        <td class="whitespace-nowrap text-right">
+                            {% if not item.cleared_by_id or item.cleared_by_id == request.user.pk or request.user.role == 'ADMIN' %}
+                            <form method="post" action="{% url 'portal:clearance_update_item' item.item_kind item.pk %}" class="inline wl-resolve-form">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="clear">
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                <button type="submit" class="cl-btn cl-btn-green cl-btn-xs">Resolve / Clear</button>
+                            </form>
+                            {% else %}
+                            <span class="text-[11px] text-slate-400">Admin override required</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center py-8 text-slate-400 text-sm">No flagged items.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Recently actioned -->
+    <div class="cl-card">
+        <div class="hd"><span>{% if dept_filter %}Cleared{% else %}Recently Cleared{% endif %}{% if dept_filter %} <span class="cl-chip chip-green" id="wl-done-count" style="margin-left:6px">{{ done_items|length }}</span>{% endif %}</span></div>
+        <div class="overflow-x-auto">
+            <table class="cl-table">
+                <thead>
+                    <tr><th>Student</th><th>Checkpoint</th><th>Signed By</th><th>When</th></tr>
+                </thead>
+                <tbody id="wl-done-body">
+                    {% for item in done_items %}
+                    <tr>
+                        <td>
+                            <div class="font-bold text-slate-900">{{ item.session.student.first_name }} {{ item.session.student.last_name }}</div>
+                            <div class="text-xs text-slate-400">{{ item.session.student.admission_number }}</div>
+                        </td>
+                        <td class="font-semibold text-slate-700">{{ item.item_label }} <span class="cl-chip chip-green" style="margin-left:6px">Cleared</span></td>
+                        <td class="text-xs text-slate-500">{{ item.cleared_by_name|default:'—' }}</td>
+                        <td class="text-xs text-slate-400">{{ item.updated_at|date:'d M, H:i' }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center py-8 text-slate-400 text-sm">Nothing cleared yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Students without this checkpoint (only when filtered) -->
+    {% if dept_filter %}
+    <div class="cl-card">
+        <div class="hd"><span>Students Without This Checkpoint <span class="cl-chip chip-blue" id="wl-other-count" style="margin-left:6px">{{ other_sessions|length }}</span></span></div>
+        <div class="overflow-x-auto">
+            <table class="cl-table">
+                <thead>
+                    <tr><th>Student</th><th>Reason</th><th>Opened</th><th>Status</th></tr>
+                </thead>
+                <tbody id="wl-other-body">
+                    {% for session in other_sessions %}
+                    <tr>
+                        <td>
+                            <div class="font-bold text-slate-900">{{ session.student.first_name }} {{ session.student.last_name }}</div>
+                            <div class="text-xs text-slate-400">{{ session.student.admission_number }} · {{ session.student.grade.name|default:'—' }}{% if session.student.stream %} {{ session.student.stream.name }}{% endif %}</div>
+                        </td>
+                        <td class="text-xs text-slate-500">{{ session.get_reason_display }} · {{ session.academic_year }}</td>
+                        <td class="text-xs text-slate-400">{{ session.initiated_at|date:'d M' }}</td>
+                        <td><span class="cl-chip chip-blue">Not required</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center py-8 text-slate-400 text-sm">Every student in clearance has this checkpoint.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Flag modal -->
+    <div x-show="modal" x-cloak class="fixed inset-0 z-[160] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="modal=false">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
+            <h3 class="font-black text-slate-900 text-lg mb-1">Flag Liability</h3>
+            <p class="text-xs text-slate-500 mb-4" x-text="mLabel"></p>
+            <form method="post" id="wl-flag-form" :action="'/clearance/item/' + mKind + '/' + mId + '/update/'">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="flag">
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <label class="cl-label">Remark <span class="text-rose-500">*</span></label>
+                <textarea name="remarks" rows="3" class="cl-textarea mb-4" required
+                          placeholder="e.g. Owes KES 500 for damaged lab equipment"></textarea>
+                <div class="flex justify-end gap-2">
+                    <button type="button" class="cl-btn" id="wl-flag-cancel" @click="modal=false">Cancel</button>
+                    <button type="submit" class="cl-btn cl-btn-red">Flag Liability</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    // select-all checkbox (delegated-safe: rows re-render via innerHTML swaps)
+    document.addEventListener('change', (e) => {
+        if (e.target.id === 'wl-all') {
+            document.querySelectorAll('.wl-check').forEach(b => { b.checked = e.target.checked; });
+        }
+    });
+
+    const csrf = () => (document.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '';
+
+    function toast(msg, ok) {
+        let el = document.getElementById('wl-toast');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'wl-toast';
+            el.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:300;padding:.7rem 1.1rem;border-radius:.6rem;font-size:13px;font-weight:700;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:opacity .3s;max-width:340px';
+            document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.style.background = ok ? '#10b981' : '#f43f5e';
+        el.style.opacity = '1';
+        clearTimeout(el._t);
+        el._t = setTimeout(() => { el.style.opacity = '0'; }, 3200);
+    }
+
+    async function post(url, fd) {
+        fd.set('csrfmiddlewaretoken', csrf());
+        try {
+            const res = await fetch(url, {
+                method: 'POST', body: fd,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            return await res.json();
+        } catch (err) {
+            return { ok: false, message: 'Network error — try again.' };
+        }
+    }
+
+    const REFRESH_IDS = [
+        'wl-pending-body', 'wl-flagged-body', 'wl-done-body', 'wl-other-body',
+        'wl-pending-count', 'wl-flagged-count', 'wl-done-count', 'wl-other-count',
+    ];
+    async function refreshLists() {
+        try {
+            const res = await fetch(window.location.href);
+            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+            REFRESH_IDS.forEach(id => {
+                const fresh = doc.getElementById(id), cur = document.getElementById(id);
+                if (fresh && cur) cur.innerHTML = fresh.innerHTML;
+            });
+            const all = document.getElementById('wl-all');
+            if (all) all.checked = false;
+        } catch (err) { /* leave state as-is */ }
+    }
+
+    // Per-row Clear buttons (formaction inside the bulk form)
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[formaction]');
+        if (!btn || btn.name !== 'action' || btn.value !== 'clear') return;
+        e.preventDefault();
+        btn.disabled = true;
+        const fd = new FormData();
+        fd.set('action', 'clear');
+        const data = await post(btn.getAttribute('formaction'), fd);
+        toast(data.message || 'Done.', data.ok);
+        if (data.ok) await refreshLists();
+        btn.disabled = false;
+    });
+
+    document.addEventListener('submit', async (e) => {
+        const form = e.target;
+
+        // Flag modal
+        if (form.id === 'wl-flag-form') {
+            e.preventDefault();
+            const fd = new FormData(form);
+            // NOTE: controls named "action" shadow form.action (named getter
+            // overrides built-ins) — always read the attribute instead.
+            const data = await post(form.getAttribute('action'), fd);
+            toast(data.message || 'Done.', data.ok);
+            if (data.ok) {
+                document.getElementById('wl-flag-cancel').click();
+                form.reset();
+                await refreshLists();
+            }
+            return;
+        }
+
+        // Flagged-item "Resolve / Clear" inline forms
+        if (form.classList.contains('wl-resolve-form')) {
+            e.preventDefault();
+            const data = await post(form.getAttribute('action'), new FormData(form));
+            toast(data.message || 'Done.', data.ok);
+            if (data.ok) await refreshLists();
+            return;
+        }
+
+        // Bulk form (Clear Selected / Clear All)
+        if (form.id === 'wl-bulk-form') {
+            e.preventDefault();
+            const fd = new FormData(form);
+            if (e.submitter && e.submitter.name) fd.set(e.submitter.name, e.submitter.value);
+            const data = await post(form.getAttribute('action'), fd);
+            toast(data.message || 'Done.', data.ok);
+            if (data.ok) await refreshLists();
+        }
+    });
+})();
+</script>
+{% endblock %}

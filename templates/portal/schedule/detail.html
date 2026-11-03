@@ -1,0 +1,157 @@
+{% extends "portal/base.html" %}
+{% load custom_filters %}
+
+{% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
+<style>
+    .sched-page .tt { width:100%; border-collapse:collapse; }
+    .sched-page .tt th { font-size:12px; font-weight:500; color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; }
+    .sched-page .tt td { border:1px solid var(--rule); padding:6px; vertical-align:top; min-width:110px; }
+    .sched-page .tt .daycell { font-size:12px; font-weight:600; white-space:nowrap; padding:8px 10px; }
+    .sched-page .tt .sesscell { font-size:12px; color:var(--muted); white-space:nowrap; }
+    .sched-page .cell { min-height:56px; font-size:12px; }
+    .sched-page .paper { border:1px solid var(--control); border-radius:6px; padding:6px 8px; background:#fff; }
+    .sched-page .paper.clash { border-color:var(--negative); background:#ffedea; }
+    .sched-page .paper .code { font-weight:600; font-size:12px; }
+    .sched-page .paper .who { font-size:11px; color:var(--muted); margin-top:2px; }
+    .sched-page .paper .edit { display:none; margin-top:4px; }
+    .sched-page .paper:hover .edit { display:block; }
+    .sched-page .edit select { width:100%; height:24px; font-size:11px; margin-top:2px; }
+    .sched-page .edit .mv { display:flex; gap:4px; }
+    .sched-page .edit .mv select { flex:1; }
+    .sched-page .paper[draggable="true"] { cursor:grab; }
+    .sched-page .paper.dragging { opacity:.4; }
+    .sched-page .cell.drop-ok { background:rgba(79,70,229,.07); outline:1px dashed var(--accent); outline-offset:-3px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sheet-page sched-page">
+  <div class="sheet">
+    <div class="s-title-row">
+      <div>
+        <h1>{{ sched.name }}</h1>
+        <p class="s-sub">{{ sched.get_status_display }} · {{ sched.week_label|default:"" }} · {{ sched.teachers_per_paper }} teacher{{ sched.teachers_per_paper|pluralize }} per paper{% if n_clashes %} · <span style="color:var(--negative)">{{ n_clashes }} clash{{ n_clashes|pluralize }}</span>{% endif %}</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a href="{% url 'portal:schedule_pdf' sched.pk %}" target="_blank" class="s-btn">Timetable PDF</a>
+        <a href="{% url 'portal:schedule_duty_pdf' sched.pk %}" target="_blank" class="s-btn">Duty list PDF</a>
+        {% if sched.status == 'DRAFT' %}
+        <form method="POST" action="{% url 'portal:schedule_generate' sched.pk %}" onsubmit="return confirm('Replace current papers with an auto-generated schedule?')">{% csrf_token %}<button class="s-btn s-btn-primary">Generate</button></form>
+        <form method="POST" action="{% url 'portal:schedule_publish' sched.pk %}">{% csrf_token %}<button class="s-btn">Publish</button></form>
+        {% else %}
+        <form method="POST" action="{% url 'portal:schedule_publish' sched.pk %}">{% csrf_token %}<button class="s-btn">Unpublish</button></form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="overflow-x:auto;margin-top:16px">
+    <table class="tt">
+      <thead><tr><th>Day</th><th>Time</th>{% for g in grades %}<th>{{ g.name }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for d in days %}
+          {% for s in sessions %}
+          <tr>
+            {% if forloop.first %}<td class="daycell" rowspan="{{ sessions|length }}">{{ d.date|date:"D d/m" }}{% if d.blocked %} <span class="s-cell-muted">(blocked)</span>{% endif %}</td>{% endif %}
+            <td class="sesscell">{{ s.label }}</td>
+            {% for g in grades %}
+              {% with paper=papers|dict_get:d.id|dict_get:s.id|dict_get:g.id %}
+              <td class="cell" data-day="{{ d.id }}" data-session="{{ s.id }}" data-grade="{{ g.id }}">
+                {% if paper %}
+                <div class="paper {% if paper.id in clash_paper_ids %}clash{% endif %}" data-paper="{{ paper.id }}" draggable="true">
+                  <div class="code">{{ paper.subject.code|default:paper.subject.name }}</div>
+                  <div class="who">{% for pt in paper.paper_teachers.all %}{{ pt.teacher.first_name }} {{ pt.teacher.last_name }}{% if not forloop.last %}, {% endif %}{% empty %}<em>no teacher</em>{% endfor %}</div>
+                  <div class="edit">
+                    <div class="mv">
+                      <select class="mv-day">{% for dd in days %}<option value="{{ dd.id }}" {% if dd.id == d.id %}selected{% endif %}>{{ dd.date|date:"D d/m" }}</option>{% endfor %}</select>
+                      <select class="mv-sess">{% for ss in sessions %}<option value="{{ ss.id }}" {% if ss.id == s.id %}selected{% endif %}>{{ ss.label }}</option>{% endfor %}</select>
+                      <button type="button" class="mv-go s-btn" style="height:24px;padding:0 8px;font-size:11px">Move</button>
+                    </div>
+                    <select class="t-sel" multiple size="2">
+                      {% for t in teachers %}<option value="{{ t.id }}" {% if t.id in paper|teacher_id_list %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}</option>{% endfor %}
+                    </select>
+                    <button type="button" class="t-save s-btn" style="height:24px;font-size:11px;margin-top:2px">Set teachers</button>
+                  </div>
+                </div>
+                {% endif %}
+              </td>
+              {% endwith %}
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="s-sub" style="margin-top:12px">Hover a paper to move it or change its teachers. Red cells are teacher clashes.</p>
+  </div>
+</div>
+
+<script>
+const CSRF = '{{ csrf_token }}';
+
+// ---- drag & drop: move or swap papers within the same grade column ----
+let dragPaper = null, dragGrade = null, dragCell = null;
+
+async function movePaper(paperId, dayId, sessionId) {
+  const res = await fetch("{% url 'portal:schedule_move' sched.pk %}", {
+    method: 'POST', headers: { 'X-CSRFToken': CSRF },
+    body: new URLSearchParams({ paper_id: paperId, day_id: dayId, session_id: sessionId })
+  });
+  return res.json();
+}
+
+document.querySelectorAll('.paper').forEach(p => {
+  p.addEventListener('dragstart', e => {
+    dragPaper = p.dataset.paper;
+    dragCell = p.closest('.cell');
+    dragGrade = dragCell.dataset.grade;
+    p.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragPaper);
+  });
+  p.addEventListener('dragend', () => {
+    p.classList.remove('dragging');
+    document.querySelectorAll('.cell.drop-ok').forEach(c => c.classList.remove('drop-ok'));
+  });
+});
+
+document.querySelectorAll('.cell').forEach(cell => {
+  cell.addEventListener('dragover', e => {
+    if (dragGrade && cell.dataset.grade === dragGrade && cell !== dragCell) {
+      e.preventDefault();
+      cell.classList.add('drop-ok');
+    }
+  });
+  cell.addEventListener('dragleave', () => cell.classList.remove('drop-ok'));
+  cell.addEventListener('drop', async e => {
+    e.preventDefault();
+    cell.classList.remove('drop-ok');
+    if (!dragPaper || cell.dataset.grade !== dragGrade || cell === dragCell) return;
+
+    const first = await movePaper(dragPaper, cell.dataset.day, cell.dataset.session);
+    if (!first.ok) { alert(first.error || 'Could not move paper.'); return; }
+    location.reload();
+  });
+});
+document.querySelectorAll('.mv-go').forEach(btn => btn.addEventListener('click', async e => {
+  const box = e.target.closest('.paper');
+  const res = await fetch("{% url 'portal:schedule_move' sched.pk %}", {
+    method:'POST', headers:{'X-CSRFToken':CSRF},
+    body:new URLSearchParams({paper_id: box.dataset.paper,
+      day_id: box.querySelector('.mv-day').value, session_id: box.querySelector('.mv-sess').value})});
+  const data = await res.json();
+  if (data.ok) location.reload(); else alert(data.error || 'Could not move paper.');
+}));
+document.querySelectorAll('.t-save').forEach(btn => btn.addEventListener('click', async e => {
+  const box = e.target.closest('.paper');
+  const sel = box.querySelector('.t-sel');
+  const params = new URLSearchParams({paper_id: box.dataset.paper});
+  [...sel.selectedOptions].forEach(o => params.append('teacher_ids', o.value));
+  const res = await fetch("{% url 'portal:schedule_assign_teachers' sched.pk %}", {method:'POST', headers:{'X-CSRFToken':CSRF}, body:params});
+  const data = await res.json();
+  if (data.ok) location.reload(); else alert('Could not save teachers.');
+}));
+
+</script>
+{% endblock %}

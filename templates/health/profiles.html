@@ -1,0 +1,71 @@
+{% extends 'portal/base.html' %}
+{% block title %}Medical Profiles | Health{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">Medical Profiles</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Important medical information per learner — allergies, conditions, blood group.</p>
+        </div>
+
+        {% include 'health/partials/subnav.html' %}
+
+        <form method="get" class="cm-card p-4 mb-5 flex gap-3 items-end">
+            <div class="flex-1">
+                <label class="cm-label">Find learner</label>
+                <input name="q" value="{{ f_q }}" class="cm-input" placeholder="Name or admission number">
+            </div>
+            <button class="cm-btn-ghost">Search</button>
+        </form>
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Learner</th><th class="cm-th">Class</th><th class="cm-th">Profile</th><th class="cm-th"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for s in students %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td font-bold">{{ s.first_name }} {{ s.last_name }}<div class="text-xs text-slate-400">{{ s.admission_number }}</div></td>
+                        <td class="cm-td text-xs">{{ s.grade }}{% if s.stream %} {{ s.stream.name }}{% endif %}</td>
+                        <td class="cm-td">
+                            {% if s.pk in with_profiles %}<span class="cm-badge cm-badge-green">On file</span>
+                            {% else %}<span class="cm-badge cm-badge-slate">Not created</span>{% endif %}
+                        </td>
+                        <td class="cm-td">
+                            <details class="cm-fold">
+                                <summary class="cm-mini cm-mini-blue">{% if s.pk in with_profiles %}Edit{% else %}Create{% endif %} profile</summary>
+                                <form method="post" class="mt-3 space-y-2 p-3 bg-slate-50 rounded-xl" style="min-width:20rem">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="student" value="{{ s.pk }}">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <label class="cm-label">Blood group</label>
+                                            <select name="blood_group" class="cm-input">
+                                                {% for k, l in blood_groups %}<option value="{{ k }}" {% if s.medical_profile.blood_group == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="cm-label">Genotype</label>
+                                            <input name="genotype" class="cm-input" maxlength="10" value="{{ s.medical_profile.genotype|default:'' }}" placeholder="AA / AS / SS">
+                                        </div>
+                                    </div>
+                                    <div><label class="cm-label">Allergies</label><textarea name="allergies" class="cm-input" rows="2">{{ s.medical_profile.allergies|default:'' }}</textarea></div>
+                                    <div><label class="cm-label">Chronic conditions</label><textarea name="chronic_conditions" class="cm-input" rows="2">{{ s.medical_profile.chronic_conditions|default:'' }}</textarea></div>
+                                    <div><label class="cm-label">Emergency notes</label><textarea name="emergency_notes" class="cm-input" rows="2" placeholder="Insurer, regular medication, instructions">{{ s.medical_profile.emergency_notes|default:'' }}</textarea></div>
+                                    <button class="cm-mini cm-mini-green">Save profile</button>
+                                </form>
+                            </details>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="p-8 text-center text-sm text-slate-400 font-semibold">No learners found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

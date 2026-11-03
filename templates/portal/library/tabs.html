@@ -1,0 +1,48 @@
+{# Shared library tab bar. Usage: {% include 'portal/library/tabs.html' with active=library_tab %} #}
+<style>
+    .lib-tabs { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: thin; padding: .25rem .125rem; }
+    .lib-tabs a {
+        flex: 0 0 auto; padding: .45rem .9rem; border-radius: 9999px;
+        font-size: .8rem; font-weight: 700; color: #475569; background: #f1f5f9;
+        border: 1px solid #e2e8f0; white-space: nowrap; text-decoration: none;
+    }
+    .lib-tabs a.lib-active { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .lib-tab-select { display: none; width: 100%; padding: .5rem; border: 1px solid #e2e8f0; border-radius: .75rem; font-weight: 700; margin-bottom: .75rem; }
+    @media (max-width: 640px) {
+        .lib-tabs { display: none; }
+        .lib-tab-select { display: block; }
+    }
+</style>
+{% url 'portal:library_dashboard' as url_dashboard %}
+{% url 'portal:book_list' as url_catalogue %}
+{% url 'portal:borrowing_list' as url_circulation %}
+{% url 'portal:library_holds' as url_holds %}
+{% url 'portal:borrowing_policies' as url_policies %}
+{% url 'portal:library_fines' as url_fines %}
+<nav class="lib-tabs" id="libTabs" aria-label="Library sections">
+    <a href="{{ url_dashboard }}" class="{% if active == 'dashboard' %}lib-active{% endif %}">Dashboard</a>
+    <a href="{{ url_catalogue }}" class="{% if active == 'catalogue' %}lib-active{% endif %}">Library Catalogue</a>
+    <a href="{{ url_circulation }}" class="{% if active == 'circulation' %}lib-active{% endif %}">Circulation</a>
+    <a href="{{ url_holds }}" class="{% if active == 'holds' %}lib-active{% endif %}">Holds</a>
+    <a href="{{ url_policies }}" class="{% if active == 'policies' %}lib-active{% endif %}">Borrowing Limits</a>
+    <a href="{{ url_fines }}" class="{% if active == 'fines' %}lib-active{% endif %}">Fines</a>
+    <a href="{{ url_catalogue }}?reports=1" class="{% if active == 'reports' %}lib-active{% endif %}">Reports</a>
+</nav>
+<select class="lib-tab-select" onchange="if (this.value) window.location.href = this.value;" aria-label="Library sections">
+    <option value="{{ url_dashboard }}" {% if active == 'dashboard' %}selected{% endif %}>Dashboard</option>
+    <option value="{{ url_catalogue }}" {% if active == 'catalogue' %}selected{% endif %}>Library Catalogue</option>
+    <option value="{{ url_circulation }}" {% if active == 'circulation' %}selected{% endif %}>Circulation</option>
+    <option value="{{ url_holds }}" {% if active == 'holds' %}selected{% endif %}>Holds</option>
+    <option value="{{ url_policies }}" {% if active == 'policies' %}selected{% endif %}>Borrowing Limits</option>
+    <option value="{{ url_fines }}" {% if active == 'fines' %}selected{% endif %}>Fines</option>
+    <option value="{{ url_catalogue }}?reports=1" {% if active == 'reports' %}selected{% endif %}>Reports</option>
+</select>
+<script>
+    (function () {
+        var bar = document.getElementById('libTabs');
+        if (bar) {
+            var active = bar.querySelector('.lib-active');
+            if (active) active.scrollIntoView({ inline: 'center', block: 'nearest' });
+        }
+    })();
+</script>

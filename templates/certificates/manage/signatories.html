@@ -1,0 +1,71 @@
+{% extends 'portal/base.html' %}
+{% block title %}Signatories | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">Signatories</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Approved signatories — only these names and signature images can appear on certificates.</p>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        {% if is_admin %}
+        <form method="post" enctype="multipart/form-data" class="cm-card p-5 mb-6 grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
+              action="{% if edit_sig %}{% url 'certificates:signatory_edit' edit_sig.pk %}{% else %}{% url 'certificates:signatory_new' %}{% endif %}">
+            {% csrf_token %}
+            <div>
+                <label class="cm-label">Name</label>
+                <input name="name" class="cm-input" value="{{ edit_sig.name|default:'' }}" required>
+            </div>
+            <div>
+                <label class="cm-label">Title</label>
+                <input name="title" class="cm-input" value="{{ edit_sig.title|default:'' }}" placeholder="e.g. Head Teacher" required>
+            </div>
+            <div>
+                <label class="cm-label">Signature image (PNG)</label>
+                <input type="file" name="signature_image" accept="image/*" class="cm-input">
+            </div>
+            <button class="cm-btn justify-center">{% if edit_sig %}Save{% else %}Add{% endif %}</button>
+        </form>
+        {% endif %}
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Name</th><th class="cm-th">Title</th><th class="cm-th">Signature</th><th class="cm-th">Status</th><th class="cm-th"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for s in signatories %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td font-bold">{{ s.name }}</td>
+                        <td class="cm-td">{{ s.title }}</td>
+                        <td class="cm-td">
+                            {% if s.signature_image %}<img src="{{ s.signature_image.url }}" alt="signature" style="height:2rem;object-fit:contain">
+                            {% else %}<span class="text-xs text-slate-300 font-bold">none</span>{% endif %}
+                        </td>
+                        <td class="cm-td">
+                            <span class="cm-badge {% if s.active %}cm-badge-green{% else %}cm-badge-slate{% endif %}">{% if s.active %}Active{% else %}Inactive{% endif %}</span>
+                        </td>
+                        <td class="cm-td">
+                            {% if is_admin %}
+                            <div class="flex gap-1">
+                                <a href="?edit={{ s.pk }}" class="cm-mini cm-mini-slate">Edit</a>
+                                <form method="post" action="{% url 'certificates:signatory_toggle' s.pk %}">{% csrf_token %}
+                                    <button class="cm-mini {% if s.active %}cm-mini-amber{% else %}cm-mini-green{% endif %}">{% if s.active %}Deactivate{% else %}Activate{% endif %}</button>
+                                </form>
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="p-8 text-center text-sm text-slate-400 font-semibold">No signatories yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

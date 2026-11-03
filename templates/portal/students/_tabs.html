@@ -1,0 +1,90 @@
+{# Student section tab navigation + action strip #}
+<style>
+    .stab {
+        display:inline-flex; align-items:center; gap:.5rem; padding:.75rem 1rem;
+        font-size:.875rem; font-weight:700; color:#64748b; white-space:nowrap;
+        border-bottom:2px solid transparent; transition:color .15s, border-color .15s;
+        text-decoration:none;
+    }
+    .stab:hover { color:#1e293b; border-bottom-color:#cbd5e1; }
+    .stab.active { color:#059669; border-bottom-color:#10b981; }
+    .stab svg { width:16px; height:16px; }
+    .tab-act {
+        display:inline-flex; align-items:center; gap:.35rem; padding:.45rem .8rem;
+        font-size:.75rem; font-weight:700; color:#475569; white-space:nowrap;
+        border-radius:.5rem; border:1px solid #e2e8f0; background:#fff;
+        transition:all .15s; cursor:pointer; text-decoration:none; line-height:1;
+    }
+    .tab-act:hover { background:#f8fafc; border-color:#cbd5e1; color:#1e293b; }
+    .tab-act.danger { color:#e11d48; border-color:#fecdd3; }
+    .tab-act.danger:hover { background:#fff1f2; }
+    .tab-act.go { color:#047857; border-color:#a7f3d0; }
+    .tab-act.go:hover { background:#ecfdf5; }
+    .stab-bar { border-bottom:1px solid #e2e8f0; margin-bottom:1.5rem; }
+    .stab-inner { display:flex; align-items:center; flex-wrap:wrap; gap:2px; }
+    .stab-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-left:auto; padding:6px 0; }
+    .stab-actions form { display:inline; }
+    @media (min-width:1280px) { .stab-inner { flex-wrap:nowrap; } }
+</style>
+
+<div class="stab-bar overflow-x-auto custom-scrollbar">
+    <div class="stab-inner min-w-max">
+        <nav class="flex items-center gap-1" aria-label="Students sections">
+            <a href="{% url 'portal:student_list' %}"
+               class="stab {% if request.resolver_match.url_name == 'student_list' %}active{% endif %}">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h3a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1h3a1 1 0 001-1V10"/></svg>
+                Dashboard
+            </a>
+            {% if request.user.role == "ADMIN" or request.user.teacher_profile.is_class_teacher %}
+            <a href="{% url 'portal:add_student' %}"
+               class="stab {% if request.resolver_match.url_name == 'add_student' %}active{% endif %}">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                Add Student
+            </a>
+            <a href="{% url 'portal:bulk_upload' %}"
+               class="stab {% if request.resolver_match.url_name == 'bulk_upload' %}active{% endif %}">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4"/></svg>
+                Bulk Import
+            </a>
+            {% endif %}
+            <a href="{% url 'portal:student_id_cards' %}"
+               class="stab {% if request.resolver_match.url_name == 'student_id_cards' %}active{% endif %}">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path stroke-linecap="round" d="M13 9h5M13 13h5M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2"/></svg>
+                ID Cards
+            </a>
+            <a href="{% url 'portal:alumni_list' %}"
+               class="stab {% if request.resolver_match.url_name == 'alumni_list' %}active{% endif %}">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5zm0 0v6"/></svg>
+                Alumni
+            </a>
+        </nav>
+
+        <div class="stab-actions">
+            {% if request.user.role == "ADMIN" or request.user.teacher_profile.is_class_teacher %}
+            <a href="{% url 'portal:scan_student_register' %}" class="tab-act">📸 Scan Register</a>
+            {% endif %}
+
+            <a href="{% url 'portal:download_student_registry_excel' %}" class="tab-act">📊 Download Excel</a>
+
+            {% if request.resolver_match.url_name == 'student_list' %}
+            <button type="button" @click="showPrintModal = true" class="tab-act">🖨️ Download PDF/Print</button>
+            {% else %}
+            <a href="{% url 'portal:student_list' %}?print=1" class="tab-act">🖨️ Download PDF/Print</a>
+            {% endif %}
+
+            {% if request.user.role == "ADMIN" %}
+            <a href="{% url 'portal:promote_students' %}" class="tab-act go">📈 Promote</a>
+            <form action="{% url 'portal:revert_promotions' %}" method="POST" onsubmit="return confirm('⚠️ REVERT ALERT: Undo the last promotion for all students? Sawa?')">
+                {% csrf_token %}
+                <button type="submit" class="tab-act">⏪ Revert</button>
+            </form>
+
+            {% if request.resolver_match.url_name == 'student_list' %}
+            <button type="button" @click="showDeleteModal = true" class="tab-act danger">🗑️ Bulk Delete</button>
+            {% else %}
+            <a href="{% url 'portal:student_list' %}?bulk_delete=1" class="tab-act danger">🗑️ Bulk Delete</a>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</div>

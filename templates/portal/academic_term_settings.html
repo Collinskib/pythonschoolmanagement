@@ -1,0 +1,178 @@
+{# templates/portal/academic_term_settings.html #}
+{% extends "portal/base.html" %}
+
+{% block extra_css %}
+<style>
+    /* Reuse assessment settings styles */
+    .mesh-gradient { display: none !important; }
+    @keyframes gradientShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+    .animated-bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: -2; background: linear-gradient(125deg, #0b3b5e, #1b4f72, #2c6e9e, #1b4f72, #0b3b5e); background-size: 400% 400%; animation: gradientShift 15s ease infinite; }
+    .grid-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px); background-size: 40px 40px; pointer-events: none; }
+    .orb { position: fixed; border-radius: 50%; filter: blur(80px); opacity: 0.2; pointer-events: none; animation: floatOrb 20s ease-in-out infinite; }
+    .orb-1 { width: 400px; height: 400px; background: #38bdf8; top: -100px; left: -100px; }
+    .orb-2 { width: 500px; height: 500px; background: #0284c7; bottom: -150px; right: -100px; animation-delay: -5s; }
+    @keyframes floatOrb { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(30px, -30px) scale(1.1); } }
+    .light-card { background: rgba(255, 255, 255, 0.95); border-radius: 1.5rem; border: 1px solid rgba(0, 0, 0, 0.05); box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.15); transition: all 0.2s ease; }
+    .light-card:hover { box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.25); transform: translateY(-2px); }
+    .light-card, .light-card * { color: #1e293b; }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-up { animation: fadeInUp 0.5s ease-out forwards; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16">
+    <div class="animate-fade-up mb-10">
+        <h2 class="text-3xl font-black text-slate-900 tracking-tight">Academic Term Management</h2>
+        <p class="text-slate-500 text-sm font-medium">Define and activate the current academic period</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+            <!-- New Term Form -->
+            <div class="lg:col-span-1 animate-fade-up">
+                <div class="light-card p-8">
+                    <h3 class="text-xl font-black text-slate-800 mb-6 flex items-center">
+                        <span class="mr-3 p-2 bg-indigo-50 rounded-xl text-lg text-indigo-600">📅</span>
+                        New Term
+                    </h3>
+                    <form id="new-term-form" method="POST" class="space-y-6">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="create">
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Term Name</label>
+                            <select name="name" required class="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-bold">
+                                <option value="Term 1">Term 1</option>
+                                <option value="Term 2">Term 2</option>
+                                <option value="Term 3">Term 3</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Year</label>
+                            <input type="number" name="year" value="{{ current_year }}" required class="w-full px-5 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-black">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Start Date</label>
+                                <input type="date" name="start_date" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">End Date</label>
+                                <input type="date" name="end_date" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold">
+                            </div>
+                        </div>
+                        <label class="flex items-center gap-3 cursor-pointer group">
+                            <input type="checkbox" name="is_active" class="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                            <span class="text-xs font-black text-slate-600 uppercase tracking-widest">Set as Active Term</span>
+                        </label>
+                        <button type="submit" class="w-full py-5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg active:scale-95 transition-all">
+                            Save Term
+                        </button>
+                    </form>
+                    <div id="term-error" role="alert" class="mt-3 text-sm hidden"></div>
+                </div>
+            </div>
+
+            <!-- Terms List -->
+            <div class="lg:col-span-2 animate-fade-up" style="animation-delay: 0.1s">
+                <div class="light-card overflow-hidden">
+                    <div class="p-8 border-b border-slate-100 bg-slate-50/50">
+                        <h3 class="font-black text-slate-800 text-xs uppercase tracking-widest">Defined Terms</h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr class="text-[10px] text-slate-500 uppercase tracking-widest font-black border-b border-slate-100">
+                                    <th class="px-8 py-5">Term</th>
+                                    <th class="py-5">Duration</th>
+                                    <th class="py-5 text-center">Status</th>
+                                    <th class="px-8 py-5 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for term in terms %}
+                                <tr class="hover:bg-slate-50 transition-all" data-term-name="{{ term.name|escape }}" data-term-year="{{ term.year }}">
+                                    <td class="px-8 py-5">
+                                        <div class="flex flex-col">
+                                            <span class="text-slate-800 font-black">{{ term.name }}</span>
+                                            <span class="text-[10px] text-slate-400 uppercase tracking-widest">{{ term.year }}</span>
+                                        </div>
+                                    </td>
+                                    <td class="py-5">
+                                        {% if term.start_date %}
+                                        <span class="text-xs font-bold text-slate-600">{{ term.start_date|date:"M d" }} - {{ term.end_date|date:"M d" }}</span>
+                                        {% else %}
+                                        <span class="text-xs italic text-slate-400">Not set</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="py-5 text-center">
+                                        {% if term.is_active %}
+                                        <span class="px-3 py-1 bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-widest rounded-full border border-emerald-100">Active</span>
+                                        {% else %}
+                                        <form method="POST" class="inline">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="set_active">
+                                            <input type="hidden" name="term_id" value="{{ term.id }}">
+                                            <button type="submit" class="text-[10px] font-black text-indigo-500 uppercase tracking-widest hover:text-indigo-700 transition-colors">Activate</button>
+                                        </form>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-8 py-5 text-right">
+                                        <form method="POST" class="inline" onsubmit="return confirm('Delete this term?')">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="delete">
+                                            <input type="hidden" name="term_id" value="{{ term.id }}">
+                                            <button type="submit" class="text-slate-400 hover:text-red-500 transition-colors">🗑️</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4" class="py-20 text-center text-slate-400 italic font-medium">No terms defined yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                </div>
+                </div>
+                </div>
+
+    <script>
+        (function(){
+            const form = document.getElementById('new-term-form');
+            const errorBox = document.getElementById('term-error');
+            if (!form) return;
+            function showError(msg){
+                errorBox.classList.remove('hidden');
+                errorBox.classList.remove('text-slate-400');
+                errorBox.classList.add('text-rose-600');
+                errorBox.textContent = msg;
+            }
+            function clearError(){
+                errorBox.classList.add('hidden');
+                errorBox.textContent = '';
+            }
+
+            form.addEventListener('submit', function(ev){
+                clearError();
+                const nameField = form.querySelector('[name="name"]');
+                const yearField = form.querySelector('[name="year"]');
+                if (!nameField || !yearField) return;
+                const name = (nameField.value || '').trim().toLowerCase();
+                const year = String((yearField.value || '').trim());
+                if (!name || !year) return; // server will validate
+
+                const rows = document.querySelectorAll('tbody tr[data-term-name]');
+                for (const r of rows){
+                    const existingName = (r.getAttribute('data-term-name') || '').trim().toLowerCase();
+                    const existingYear = String(r.getAttribute('data-term-year') || '').trim();
+                    if (existingName === name && existingYear === year){
+                        ev.preventDefault();
+                        showError(`Term "${nameField.value}" for ${year} already exists.`);
+                        return false;
+                    }
+                }
+            });
+        })();
+    </script>
+
+    {% endblock %}

@@ -1,0 +1,138 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+
+{% block title %}My Payroll | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
+            <div>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">My HR & Payroll</h1>
+                <p class="text-xs text-slate-400 font-semibold">{% if employment %}{{ employment.employee_number }} · {{ employment.job_title }}{% else %}Employment record not set up yet{% endif %}</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="{% url 'payroll:time_clock' %}" class="btn-ghost">🕐 Time Clock</a>
+                <a href="{% url 'payroll:leave_list' %}" class="btn-primary">＋ Apply for Leave</a>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            {% include 'payroll/partials/subnav.html' %}
+
+            <!-- Today clock status -->
+            <a href="{% url 'payroll:time_clock' %}" class="payroll-card hoverable flex items-center justify-between gap-4 px-6 py-4 mb-8 group">
+                <div class="flex items-center gap-4">
+                    <div class="w-11 h-11 rounded-2xl flex items-center justify-center {% if clock_state == 'in' %}bg-emerald-100 text-emerald-600{% elif clock_state == 'done' %}bg-sky-100 text-sky-600{% else %}bg-slate-100 text-slate-500{% endif %}">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <div>
+                        <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Today</p>
+                        <p class="font-black text-slate-900">
+                            {% if clock_state == 'in' %}On the clock since {{ today_att.clock_in|date:'H:i' }}
+                            {% elif clock_state == 'done' %}Done · {{ today_att.clock_in|date:'H:i' }} → {{ today_att.clock_out|date:'H:i' }} ({{ today_att.working_hours }}h)
+                            {% else %}You haven't clocked in yet{% endif %}
+                        </p>
+                    </div>
+                </div>
+                <span class="text-xs font-black uppercase tracking-widest {% if clock_state == 'in' %}text-rose-600{% else %}text-indigo-600{% endif %} group-hover:underline">
+                    {% if clock_state == 'in' %}Clock out →{% elif clock_state == 'done' %}View →{% else %}Clock in →{% endif %}
+                </span>
+            </a>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
+                <div class="payroll-card card-indigo p-6">
+                    <p class="text-indigo-600 font-black uppercase tracking-widest text-[10px] mb-2">Basic Salary</p>
+                    <h3 class="text-3xl font-black text-slate-900">{% if employment %}KSH {{ employment.basic_salary|kes }}{% else %}—{% endif %}</h3>
+                    <p class="text-xs text-slate-500 mt-1 font-semibold">{% if employment %}{{ employment.get_employment_type_display }}{% endif %}</p>
+                </div>
+                <div class="payroll-card card-emerald p-6">
+                    <p class="text-emerald-600 font-black uppercase tracking-widest text-[10px] mb-2">Attendance · 30d</p>
+                    <h3 class="text-3xl font-black text-slate-900">{% if att_pct is not None %}{{ att_pct }}%{% else %}—{% endif %}</h3>
+                    <p class="text-xs text-slate-500 mt-1 font-semibold">{{ att_marked }} day(s) marked</p>
+                </div>
+                <div class="payroll-card card-sky p-6">
+                    <p class="text-sky-600 font-black uppercase tracking-widest text-[10px] mb-2">Leave Taken</p>
+                    <h3 class="text-3xl font-black text-slate-900">{{ leave_days }}</h3>
+                    <p class="text-xs text-slate-500 mt-1 font-semibold">approved day(s) this year</p>
+                </div>
+                <div class="payroll-card card-amber p-6">
+                    <p class="text-amber-600 font-black uppercase tracking-widest text-[10px] mb-2">Pending Leave</p>
+                    <h3 class="text-3xl font-black text-slate-900">{{ pending_leave_count }}</h3>
+                    <p class="text-xs text-slate-500 mt-1 font-semibold">request(s) awaiting decision</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Payslips -->
+                <div>
+                    <div class="flex items-center justify-between mb-4 px-1">
+                        <h2 class="text-xl font-black text-slate-800">My Payslips</h2>
+                        <a href="{% url 'payroll:my_payslips' %}" class="text-xs font-black text-indigo-600 uppercase tracking-widest hover:underline">View all →</a>
+                    </div>
+                    <div class="payroll-card bg-white overflow-hidden">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100">
+                                    <th class="payroll-th">Month</th>
+                                    <th class="payroll-th">Net Pay</th>
+                                    <th class="payroll-th">Status</th>
+                                    <th class="payroll-th text-right"></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-50">
+                                {% for r in payslips %}
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4 font-black text-slate-900">{{ r.month_label }}</td>
+                                    <td class="px-6 py-4 font-black text-slate-900">KSH {{ r.net_pay|kes }}</td>
+                                    <td class="px-6 py-4"><span class="badge badge-{{ r.status|status_color }}">{{ r.get_status_display }}</span></td>
+                                    <td class="px-6 py-4 text-right"><a href="{% url 'payroll:payslip' r.pk %}" class="text-xs font-black text-indigo-600 uppercase tracking-widest hover:underline">View →</a></td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4" class="px-6 py-12 text-center text-slate-400 italic">No payslips released yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Leave -->
+                <div>
+                    <div class="flex items-center justify-between mb-4 px-1">
+                        <h2 class="text-xl font-black text-slate-800">My Leave Requests</h2>
+                        <a href="{% url 'payroll:leave_list' %}" class="text-xs font-black text-indigo-600 uppercase tracking-widest hover:underline">Manage →</a>
+                    </div>
+                    <div class="payroll-card bg-white overflow-hidden">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100">
+                                    <th class="payroll-th">Type</th>
+                                    <th class="payroll-th">Dates</th>
+                                    <th class="payroll-th">Days</th>
+                                    <th class="payroll-th">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-50">
+                                {% for l in my_leaves %}
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4 font-bold text-slate-900">{{ l.get_leave_type_display }}</td>
+                                    <td class="px-6 py-4 text-sm text-slate-600 font-semibold">{{ l.start_date|date:'d M' }} → {{ l.end_date|date:'d M Y' }}</td>
+                                    <td class="px-6 py-4 text-sm text-slate-600 font-semibold">{{ l.days }}</td>
+                                    <td class="px-6 py-4"><span class="badge badge-{{ l.status|status_color }}">{{ l.get_status_display }}</span></td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4" class="px-6 py-12 text-center text-slate-400 italic">No leave requests yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

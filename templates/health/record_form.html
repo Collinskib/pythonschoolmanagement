@@ -1,0 +1,136 @@
+{% extends 'portal/base.html' %}
+{% block title %}{% if record %}Edit{% else %}New{% endif %} Health Record | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">{% if record %}Edit record — {{ record.student }}{% else %}Log clinic visit{% endif %}</h1>
+        </div>
+
+        {% include 'health/partials/subnav.html' %}
+
+        <form method="post" class="cm-card p-6 space-y-5">
+            {% csrf_token %}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% if not record %}
+                <div>
+                    <label class="cm-label">Learner *</label>
+                    <input id="stuFilter" class="cm-input mb-2" placeholder="Type to filter…" autocomplete="off">
+                    <select name="student" id="stuSelect" class="cm-input" required>
+                        {% for s in students %}
+                        <option value="{{ s.pk }}" data-search="{{ s.first_name }} {{ s.last_name }} {{ s.admission_number }} {{ s.grade }} {{ s.stream }}">
+                            {{ s.first_name }} {{ s.last_name }} · {{ s.admission_number }} · {{ s.grade }}{% if s.stream %} {{ s.stream.name }}{% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+                <div>
+                    <label class="cm-label">Date &amp; time of incident *</label>
+                    <input type="datetime-local" name="incident_at" class="cm-input"
+                           value="{% if record %}{{ record.incident_at|date:'Y-m-d\\TH:i' }}{% else %}{{ now }}{% endif %}" required>
+                </div>
+                <div>
+                    <label class="cm-label">Record type</label>
+                    <select name="record_type" class="cm-input">
+                        {% for k, l in record_types %}<option value="{{ k }}" {% if record.record_type == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Severity</label>
+                    <select name="severity" class="cm-input">
+                        {% for k, l in severities %}<option value="{{ k }}" {% if record.severity == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="cm-label">Chief complaint</label>
+                    <input name="complaint" class="cm-input" maxlength="300" value="{{ record.complaint|default:'' }}" placeholder="e.g. Headache and nausea">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="cm-label">Symptoms</label>
+                    <textarea name="symptoms" class="cm-input" rows="2">{{ record.symptoms|default:'' }}</textarea>
+                </div>
+            </div>
+
+            <hr class="cm-divider">
+            <h3 class="font-black text-slate-900 text-sm">Treatment &amp; diagnosis</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="cm-label">Diagnosis</label>
+                    <textarea name="diagnosis" class="cm-input" rows="2">{{ record.diagnosis|default:'' }}</textarea>
+                </div>
+                <div>
+                    <label class="cm-label">Treatment provided</label>
+                    <textarea name="treatment_provided" class="cm-input" rows="2">{{ record.treatment_provided|default:'' }}</textarea>
+                </div>
+                <div>
+                    <label class="cm-label">Medication given</label>
+                    <input name="medication_given" class="cm-input" maxlength="300" value="{{ record.medication_given|default:'' }}" placeholder="e.g. Paracetamol 500mg ×1">
+                </div>
+                <div>
+                    <label class="cm-label">Outcome</label>
+                    <select name="outcome" class="cm-input">
+                        {% for k, l in outcomes %}<option value="{{ k }}" {% if record.outcome == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Hospital referral (if referred)</label>
+                    <input name="hospital_name" class="cm-input" maxlength="200" value="{{ record.hospital_name|default:'' }}" placeholder="Enter hospital name">
+                </div>
+                <div>
+                    <label class="cm-label">Attended by</label>
+                    <input name="attended_by" class="cm-input" maxlength="120" value="{{ record.attended_by|default:'' }}" placeholder="Nurse on duty">
+                </div>
+            </div>
+
+            <hr class="cm-divider">
+            <h3 class="font-black text-slate-900 text-sm">Follow-up</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <label class="text-xs font-bold text-slate-600 flex items-center gap-2 pb-3">
+                    <input type="checkbox" name="follow_up_required" class="rounded" {% if record.follow_up_required %}checked{% endif %}> Follow-up required
+                </label>
+                <div>
+                    <label class="cm-label">Follow-up date</label>
+                    <input type="date" name="follow_up_date" class="cm-input" value="{% if record.follow_up_date %}{{ record.follow_up_date|date:'Y-m-d' }}{% endif %}">
+                </div>
+                <div>
+                    <label class="cm-label">Follow-up notes</label>
+                    <input name="follow_up_notes" class="cm-input" value="{{ record.follow_up_notes|default:'' }}">
+                </div>
+            </div>
+
+            <hr class="cm-divider">
+            <h3 class="font-black text-slate-900 text-sm">Parent communication</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <label class="text-xs font-bold text-slate-600 flex items-center gap-2 pb-3">
+                    <input type="checkbox" name="parent_notified" class="rounded" {% if record.parent_notified %}checked{% endif %}> Parent notified
+                </label>
+                <div>
+                    <label class="cm-label">Contacted by</label>
+                    <input name="contacted_by" class="cm-input" maxlength="120" value="{{ record.contacted_by|default:'' }}">
+                </div>
+                <div>
+                    <label class="cm-label">Parent response</label>
+                    <input name="parent_response" class="cm-input" value="{{ record.parent_response|default:'' }}">
+                </div>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+                <button class="cm-btn">{% if record %}Save changes{% else %}Save record{% endif %}</button>
+                <a href="{% url 'health:records' %}" class="cm-btn-ghost">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+const f = document.getElementById('stuFilter');
+if (f) f.addEventListener('input', function () {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll('#stuSelect option').forEach(function (o) {
+        o.style.display = (o.dataset.search || '').toLowerCase().includes(q) ? '' : 'none';
+    });
+});
+</script>
+{% endblock %}

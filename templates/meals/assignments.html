@@ -1,0 +1,144 @@
+{% extends 'portal/base.html' %}
+{% block title %}Meal Assignments | Meals{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Meal Assignments</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Enrol learners on meal plans per term, with allergy flags for the kitchen.</p>
+            </div>
+            <a href="{% url 'meals:export' %}" class="cm-btn-ghost">Export CSV</a>
+        </div>
+
+        {% include 'meals/partials/subnav.html' %}
+
+        <form method="post" action="{% if edit_a %}{% url 'meals:assignment_edit' edit_a.pk %}{% else %}{% url 'meals:assignment_new' %}{% endif %}"
+              class="cm-card p-5 mb-6">
+            {% csrf_token %}
+            <h2 class="font-black text-slate-900 mb-4">{% if edit_a %}Edit assignment{% else %}Assign meal plan{% endif %}</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                {% if not edit_a %}
+                <div class="md:col-span-2">
+                    <label class="cm-label">Student *</label>
+                    <input id="stuFilter" class="cm-input mb-2" placeholder="Type to filter…" autocomplete="off">
+                    <select name="student" id="stuSelect" class="cm-input" required>
+                        {% for s in students %}
+                        <option value="{{ s.pk }}" data-search="{{ s.first_name }} {{ s.last_name }} {{ s.admission_number }} {{ s.grade }} {{ s.stream }}">
+                            {{ s.first_name }} {{ s.last_name }} · {{ s.admission_number }} · {{ s.grade }}{% if s.stream %} {{ s.stream.name }}{% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% else %}
+                <div class="md:col-span-2">
+                    <label class="cm-label">Student</label>
+                    <p class="font-bold text-slate-800 pt-2">{{ edit_a.student }}</p>
+                </div>
+                {% endif %}
+                <div>
+                    <label class="cm-label">Meal plan *</label>
+                    <select name="plan" class="cm-input" required>
+                        {% for p in plans %}<option value="{{ p.pk }}" {% if edit_a.plan_id == p.pk %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Term</label>
+                    <select name="term" class="cm-input">
+                        <option value="">— all terms —</option>
+                        {% for t in terms %}<option value="{{ t.pk }}" {% if edit_a.term_id == t.pk or not edit_a and current_term and t.pk == current_term.pk %}selected{% endif %}>{{ t }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 mt-3 items-end">
+                <label class="text-xs font-bold text-slate-600 flex items-center gap-2 pb-2">
+                    <input type="checkbox" name="has_allergy" class="rounded" {% if edit_a.has_allergy %}checked{% endif %}> Has allergies
+                </label>
+                <div class="md:col-span-2">
+                    <label class="cm-label">Allergy details</label>
+                    <input name="allergy_details" class="cm-input" value="{{ edit_a.allergy_details|default:'' }}" placeholder="e.g. Peanuts, dairy">
+                </div>
+                <div class="flex gap-2 items-center">
+                    <label class="text-xs font-bold text-slate-600 flex items-center gap-2">
+                        <input type="checkbox" name="is_active" class="rounded" {% if edit_a.is_active or not edit_a %}checked{% endif %}> Active
+                    </label>
+                    <button class="cm-btn">{% if edit_a %}Save{% else %}Assign{% endif %}</button>
+                    {% if edit_a %}<a href="{% url 'meals:assignments' %}" class="cm-btn-ghost">Cancel</a>{% endif %}
+                </div>
+            </div>
+        </form>
+
+        <form method="get" class="cm-card p-4 mb-5 flex flex-wrap gap-3 items-end">
+            <div class="flex-1" style="min-width:10rem">
+                <label class="cm-label">Search</label>
+                <input name="q" value="{{ f_q }}" class="cm-input" placeholder="Learner or admission no.">
+            </div>
+            <div>
+                <label class="cm-label">Plan</label>
+                <select name="plan" class="cm-input"><option value="">All Plans</option>
+                    {% for p in plans %}<option value="{{ p.pk }}" {% if f_plan == p.pk|stringformat:'i' %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="cm-label">Term</label>
+                <select name="term" class="cm-input"><option value="">All Terms</option>
+                    {% for t in terms %}<option value="{{ t.pk }}" {% if f_term == t.pk|stringformat:'i' %}selected{% endif %}>{{ t }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="cm-label">Stream</label>
+                <select name="stream" class="cm-input"><option value="">All Streams</option>
+                    {% for st in streams %}<option value="{{ st.pk }}" {% if f_stream == st.pk|stringformat:'i' %}selected{% endif %}>{{ st }}</option>{% endfor %}
+                </select>
+            </div>
+            <button class="cm-btn-ghost">Filter</button>
+        </form>
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Student</th><th class="cm-th">Class</th><th class="cm-th">Plan</th><th class="cm-th">Term</th><th class="cm-th">Allergy</th><th class="cm-th">Status</th><th class="cm-th"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for a in assignments %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td font-bold">{{ a.student.first_name }} {{ a.student.last_name }}
+                            <div class="text-xs text-slate-400 font-semibold">{{ a.student.admission_number }}</div>
+                        </td>
+                        <td class="cm-td text-xs">{{ a.student.grade }}{% if a.student.stream %} {{ a.student.stream.name }}{% endif %}</td>
+                        <td class="cm-td font-bold">{{ a.plan.name }}</td>
+                        <td class="cm-td text-xs">{{ a.term|default:'—' }}</td>
+                        <td class="cm-td">
+                            {% if a.has_allergy %}<span class="cm-badge cm-badge-rose">{{ a.allergy_details|default:'Allergy' }}</span>
+                            {% else %}<span class="text-xs text-slate-300 font-bold">—</span>{% endif %}
+                        </td>
+                        <td class="cm-td"><span class="cm-badge {% if a.is_active %}cm-badge-green{% else %}cm-badge-slate{% endif %}">{% if a.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+                        <td class="cm-td">
+                            <div class="flex gap-1">
+                                <a href="?edit={{ a.pk }}" class="cm-mini cm-mini-slate">Edit</a>
+                                <form method="post" action="{% url 'meals:assignment_delete' a.pk %}" onsubmit="return confirm('Remove this assignment?')">
+                                    {% csrf_token %}<button class="cm-mini cm-mini-rose">Remove</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="p-8 text-center text-sm text-slate-400 font-semibold">No meal assignments yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<script>
+const mf = document.getElementById('stuFilter');
+if (mf) mf.addEventListener('input', function () {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll('#stuSelect option').forEach(function (o) {
+        o.style.display = (o.dataset.search || '').toLowerCase().includes(q) ? '' : 'none';
+    });
+});
+</script>
+{% endblock %}

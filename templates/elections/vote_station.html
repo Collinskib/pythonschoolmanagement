@@ -1,0 +1,113 @@
+{% extends 'portal/base.html' %}
+{% block title %}Voting Station — {{ election.title }}{% endblock %}
+{% block extra_css %}
+<style>
+    body { background: linear-gradient(135deg, #0b3b5e, #1b4f72, #2c6e9e) !important; min-height: 100vh; }
+    .orb, .grid-overlay, .animated-bg, .bg-canvas { display: none !important; }
+    .vote-card {
+        background: rgba(255,255,255,0.97); border-radius: 2rem;
+        box-shadow: 0 25px 60px -15px rgba(0,0,0,0.4);
+    }
+    .code-input {
+        font-family: ui-monospace, monospace; font-size: 1.75rem; letter-spacing: 0.35em;
+        text-align: center; text-transform: uppercase;
+        padding: 1rem 1.5rem; border: 2px solid #e2e8f0; border-radius: 1.25rem;
+        width: 100%; outline: none; font-weight: 900; color: #0f172a;
+        transition: all 0.2s ease;
+    }
+    .code-input:focus { border-color: #4f46e5; box-shadow: 0 0 0 4px rgba(99,102,241,0.15); }
+    .pin-input {
+        font-family: ui-monospace, monospace; font-size: 1.5rem; letter-spacing: 0.5em;
+        text-align: center;
+        padding: 1rem 1.5rem; border: 2px solid #e2e8f0; border-radius: 1.25rem;
+        width: 100%; outline: none; font-weight: 900; color: #0f172a;
+        transition: all 0.2s ease;
+    }
+    .pin-input:focus { border-color: #7c3aed; box-shadow: 0 0 0 4px rgba(124,58,237,0.15); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center p-4">
+    <div class="vote-card w-full max-w-md p-10 text-center">
+
+        <div class="w-20 h-20 {% if unlocked %}bg-emerald-100 border-emerald-200{% else %}bg-violet-100 border-violet-200{% endif %} rounded-3xl mx-auto flex items-center justify-center mb-6 border">
+            <span class="text-4xl">{% if unlocked %}🗳️{% else %}🔐{% endif %}</span>
+        </div>
+        <h1 class="text-2xl font-black text-slate-900 tracking-tight">{{ election.title }}</h1>
+        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mt-2">
+            {{ election.school.name }} · {{ link.label }}
+        </p>
+
+        {% if unlocked %}
+            <!-- Kiosk mode: station unlocked, students vote with codes -->
+            <div class="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 border border-emerald-200 rounded-full">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="text-[10px] font-black uppercase tracking-widest text-emerald-700">Station open — {{ link.teacher.first_name }} {{ link.teacher.last_name }}</span>
+            </div>
+
+            {% if election.is_open %}
+            <p class="text-sm font-bold text-slate-600 mt-6 mb-4">Enter your unique voter code</p>
+            <form method="POST" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="act" value="code">
+                <input type="text" name="code" required maxlength="10" autocomplete="off"
+                       placeholder="XXXXXXXX" class="code-input" autofocus>
+                <button type="submit"
+                        class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-200">
+                    Verify &amp; Vote →
+                </button>
+            </form>
+            {% else %}
+            <div class="p-5 rounded-2xl mt-6 {% if election.status == 'DRAFT' %}bg-amber-50 text-amber-700{% else %}bg-slate-100 text-slate-600{% endif %} font-bold text-sm">
+                {% if election.status == 'DRAFT' %}⏳ Voting has not opened yet.{% else %}🔒 Voting has closed.{% endif %}
+            </div>
+            {% endif %}
+
+            <form method="POST" class="mt-6">
+                {% csrf_token %}
+                <input type="hidden" name="act" value="lock">
+                <button type="submit" class="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-rose-500 transition-colors"
+                        onclick="return confirm('Lock this station? Students will need the teacher PIN to continue voting.')">
+                    ⏻ End voting session
+                </button>
+            </form>
+
+        {% else %}
+            <!-- Teacher PIN gate -->
+            {% if link.status == 'PAUSED' %}
+            <div class="p-5 rounded-2xl mt-6 bg-amber-50 text-amber-700 font-bold text-sm">
+                ⏸ This voting station is paused by the returning officer.
+            </div>
+            {% elif link.status == 'CLOSED' %}
+            <div class="p-5 rounded-2xl mt-6 bg-slate-100 text-slate-600 font-bold text-sm">
+                🔒 This voting link has been closed.
+            </div>
+            {% elif locked_out %}
+            <div class="p-5 rounded-2xl mt-6 bg-rose-50 text-rose-600 font-bold text-sm">
+                🚫 Too many wrong PINs. Ask the returning officer to reset your PIN.
+            </div>
+            {% else %}
+            <p class="text-sm font-bold text-slate-600 mt-6 mb-4">
+                Teacher: enter your personal PIN to open this station
+            </p>
+            <form method="POST" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="act" value="unlock">
+                <input type="password" name="pin" required maxlength="6" inputmode="numeric"
+                       pattern="[0-9]*" autocomplete="off" placeholder="••••••" class="pin-input" autofocus>
+                <button type="submit"
+                        class="w-full py-4 bg-violet-600 hover:bg-violet-700 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-violet-200">
+                    Open Station 🔓
+                </button>
+            </form>
+            <p class="text-[10px] text-slate-400 font-bold mt-5">
+                Assigned to {{ link.teacher.first_name }} {{ link.teacher.last_name }}
+            </p>
+            {% endif %}
+        {% endif %}
+
+        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-8">One code · One ballot · Secret vote</p>
+    </div>
+</div>
+{% endblock %}

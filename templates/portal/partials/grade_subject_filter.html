@@ -1,0 +1,40 @@
+{% comment %}Grade→subject dependent dropdowns: once a grade is chosen, subject
+   selects only show subjects valid for that grade (same rules as
+   portal._get_grade_valid_subject_ids — includes legacy uncategorized
+   subjects and pathway/available_subjects overrides).
+   Include once per page, then call bindGradeSubjects(gradeSel, subjectSel).{% endcomment %}
+{{ grade_subject_map|json_script:"grade-subject-map" }}
+<script>
+(function () {
+    var node = document.getElementById('grade-subject-map');
+    if (!node) return;
+    var MAP = {};
+    try { MAP = JSON.parse(node.textContent || '{}'); } catch (e) {}
+    window.bindGradeSubjects = function (gradeSel, subjectSel) {
+        if (!gradeSel || !subjectSel) return;
+        // Snapshot every option once. Non-matching options are physically
+        // removed from the select — 'hidden'/'disabled' on <option> is
+        // ignored by several browsers (Safari ignores both entirely), so
+        // they still appeared in the list.
+        var all = Array.prototype.slice.call(subjectSel.options);
+        function apply() {
+            var gid = gradeSel.value;
+            var allowed = (gid && MAP[gid]) ? new Set(MAP[gid].map(String)) : null;
+            var cur = subjectSel.value;
+            while (subjectSel.options.length) subjectSel.remove(0);
+            all.forEach(function (o) {
+                if (!o.value || !allowed || allowed.has(o.value)) {
+                    subjectSel.appendChild(o);
+                }
+            });
+            if (cur && allowed && !allowed.has(cur)) {
+                subjectSel.value = '';
+            } else if (cur) {
+                subjectSel.value = cur;
+            }
+        }
+        gradeSel.addEventListener('change', apply);
+        apply();
+    };
+})();
+</script>

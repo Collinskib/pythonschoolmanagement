@@ -1,0 +1,36 @@
+{% extends 'assessments/learner/base.html' %}
+{% block title %}{{ link.title }} | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto mt-8">
+    <div class="as-card p-8">
+        {% include 'assessments/partials/brand_header.html' %}
+        <div class="text-center mt-6 mb-5">
+            <h1 class="text-xl font-black text-slate-900 tracking-tight">{{ link.title }}</h1>
+            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">{{ link.school.name }}</p>
+            {% if link.paper %}<p class="text-sm text-slate-500 font-semibold mt-2">{{ link.paper.subject.name }} · {{ link.paper.grade.name }} · {{ link.duration_minutes }} min</p>{% endif %}
+        </div>
+
+        {% if locked_out %}
+        <div class="as-card card-amber p-4 text-sm font-bold text-amber-800 text-center">
+            🔒 Locked after too many wrong tries. Ask your teacher for your PIN.
+        </div>
+        {% else %}
+        <form method="POST" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="as-label">Your exam PIN</label>
+                <input type="password" name="pin" required inputmode="numeric" autocomplete="one-time-code"
+                       class="as-input text-center" style="font-size:1.6rem;font-weight:900;letter-spacing:0.5em" maxlength="8" placeholder="······" autofocus>
+                <p class="text-[10px] text-slate-400 font-semibold mt-2 text-center">6 digits — on the slip your teacher gave you.</p>
+            </div>
+            <button type="submit" class="as-btn as-btn-green w-full justify-center" style="padding:0.9rem">Enter exam room</button>
+            {% if tries_left < 5 %}
+            <p class="text-center text-[10px] font-bold text-amber-600 uppercase tracking-widest">{{ tries_left }} tr{{ tries_left|pluralize:"ies,y" }} left</p>
+            {% endif %}
+        </form>
+        {% endif %}
+        <p class="text-center text-[10px] text-slate-400 font-semibold mt-5">No PIN? Ask your teacher — every learner has their own.</p>
+    </div>
+</div>
+{% endblock %}

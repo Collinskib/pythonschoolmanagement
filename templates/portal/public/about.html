@@ -3,9 +3,10 @@
 
 {% block title %}About Us | Mwalimu Ease{% endblock %}
 
-{% block meta_description %}Learn about Mwalimu Ease's mission to digitize and empower Kenyan schools. Our journey from a simple grading tool to a complete management ecosystem designed for stress-free education.{% endblock %}
+{% block meta_description %}Mwalimu Ease helps Kenyan school heads, bursars, and teachers spend less time on paperwork and more time on learners. Save hours, reduce errors, and protect your sanity.{% endblock %}
 
 {% block extra_css %}
+<link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
 <style>
     /* Override base.html dark styles for a clean light look */
     body {
@@ -15,17 +16,24 @@
     .animated-bg, .grid-overlay, .orb {
         display: none !important;
     }
-    
+
     .hero-gradient {
-        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent),
-                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
+        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.04), transparent),
+                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.04), transparent);
     }
 
-    .mission-card {
+    .mission-card,
+    .stat-card {
         background: white;
+        border-radius: 0.75rem;
         border: 1px solid #e2e8f0;
-        border-radius: 1.5rem;
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+        transition: all 0.2s ease;
+    }
+
+    .mission-card:hover,
+    .stat-card:hover {
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
     }
 
     .text-gradient {
@@ -33,9 +41,21 @@
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
     }
-    
-    h1, h2, h3, p, span {
-        color: #0f172a !important;
+
+    /* Background Animation Canvas styling */
+    #animation-canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    .relative-content {
+        position: relative;
+        z-index: 10;
     }
 </style>
 {% endblock %}
@@ -43,82 +63,236 @@
 {% block content %}
 {% include 'portal/partials/navbar_public.html' %}
 
-<div class="relative min-h-screen pt-32 hero-gradient pb-24">
-    <section class="px-6 max-w-4xl mx-auto">
+<div class="relative min-h-screen pt-32 hero-gradient pb-24 overflow-hidden">
+    <canvas id="animation-canvas"></canvas>
+
+    <section class="px-6 max-w-4xl mx-auto relative-content">
         <div class="space-y-16">
-            <div class="text-center">
-                <h1 class="text-5xl md:text-6xl font-black text-slate-900 mb-6">Our Mission: <br><span class="text-gradient">Simplifying Education.</span></h1>
-                <p class="text-xl text-slate-600 font-medium">Empowering Kenyan teachers with the professional tools they deserve to stay focused.</p>
+            <div class="text-center" data-aos="zoom-out" data-aos-duration="1000">
+                <h1 class="text-3xl sm:text-4xl md:text-5xl font-bold text-slate-900 mb-6">About <span class="text-gradient">Mwalimu Ease</span></h1>
+                <p class="text-lg text-slate-600 max-w-2xl mx-auto">Built to give Kenyan educators their evenings back — less paperwork, fewer fee disputes, and more time for what matters in school.</p>
             </div>
-            
-            <div class="space-y-12 text-lg text-slate-600 leading-relaxed font-medium">
-                <p>
-                    Mwalimu Ease was founded on a simple observation: teachers and administrators spend far too much time on manual paperwork and not enough time on what truly matters—the students.
+
+            <div class="space-y-12 text-lg text-slate-600 leading-relaxed">
+                <p data-aos="fade-up" data-aos-delay="100">
+                    If you run or teach in a Kenyan school, you know the weight: late-night marking, chasing fee payments, reconciling spreadsheets, and hunting through files for a single learner record. Mwalimu Ease was built from those exact moments — the stress of paperwork, the risk of lost data, and the slow creep of admin work that pulls teachers away from teaching.
                 </p>
 
-                <div class="mission-card p-10 relative overflow-hidden">
+                <div class="mission-card p-8 relative overflow-hidden" data-aos="flip-up" data-aos-duration="800" data-aos-delay="200">
                     <div class="absolute top-0 left-0 w-2 h-full bg-indigo-600"></div>
-                    <h2 class="text-2xl font-black text-slate-900 mb-4 italic">"Why should a teacher spend three days calculating marks when a system can do it in seconds?"</h2>
-                    <p class="text-indigo-600 font-bold uppercase tracking-widest text-xs">— The Mwalimu Ease Philosophy</p>
+                    <h2 class="text-2xl font-bold text-slate-900 mb-4 italic">"School administration should support teaching, not slow it down."</h2>
+                    <p class="text-indigo-600 font-semibold uppercase tracking-widest text-xs">— The Mwalimu Ease Philosophy</p>
                 </div>
 
-                <p>
-                    Since our inception, we've dedicated ourselves to building a robust, secure, and multi-tenant ecosystem that handles everything from the complex requirements of the CBE to the daily transparency needed in financial management.
+                <p data-aos="fade-up" data-aos-delay="100">
+                    School administration should support teaching, not slow it down. Mwalimu Ease brings student records, marks, fees, reports, and timetables into one calm, secure dashboard — so school heads, bursars, and teachers spend less time chasing information and more time running the school.
                 </p>
 
-                <h2 class="text-3xl font-black text-slate-900 mt-16 mb-6">Built for the Kenyan Context</h2>
-                <p>
-                    We understand local requirements. From M-Pesa integration to specific termly fee structures and automated ranking systems, Mwalimu Ease is built specifically for the needs of our local schools.
+                <h2 class="text-3xl font-bold text-slate-900 mt-16 mb-6" data-aos="fade-left">What changes when admin stops slowing you down</h2>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12">
+                    <div class="stat-card p-8 bg-white rounded-2xl border border-slate-200 shadow-sm" data-aos="fade-right" data-aos-delay="100">
+                        <div class="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center mb-6">
+                            <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-900 mb-2">Hours back for teachers</h3>
+                        <p class="text-sm text-slate-600">Enrolments, marks, and report cards stop being weekend work. Reduce marking errors and produce reports in minutes instead of days.</p>
+                    </div>
+
+                    <div class="stat-card p-8 bg-white rounded-2xl border border-slate-200 shadow-sm" data-aos="fade-left" data-aos-delay="200">
+                        <div class="w-12 h-12 bg-sky-50 rounded-xl flex items-center justify-center mb-6">
+                            <svg class="w-6 h-6 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-900 mb-2">Fewer fee disputes</h3>
+                        <p class="text-sm text-slate-600">Payments and balances are recorded clearly, so bursars can answer parent questions with confidence and close the books faster.</p>
+                    </div>
+
+                    <div class="stat-card p-8 bg-white rounded-2xl border border-slate-200 shadow-sm" data-aos="fade-right" data-aos-delay="300">
+                        <div class="w-12 h-12 bg-emerald-50 rounded-xl flex items-center justify-center mb-6">
+                            <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-900 mb-2">Less time searching</h3>
+                        <p class="text-sm text-slate-600">Books and items are tracked from one place, so nothing goes missing quietly and staff stop wasting hours on manual checks.</p>
+                    </div>
+
+                    <div class="stat-card p-8 bg-white rounded-2xl border border-slate-200 shadow-sm" data-aos="fade-left" data-aos-delay="400">
+                        <div class="w-12 h-12 bg-rose-50 rounded-xl flex items-center justify-center mb-6">
+                            <svg class="w-6 h-6 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-900 mb-2">Calmer term starts</h3>
+                        <p class="text-sm text-slate-600">Timetables are generated and shared without clashes, giving teachers and students a predictable rhythm from day one.</p>
+                    </div>
+                </div>
+
+                <h2 class="text-3xl font-bold text-slate-900 mt-16 mb-6" data-aos="fade-left">Built for the real pace of Kenyan schools</h2>
+                <p data-aos="fade-up" data-aos-delay="100">
+                    Mwalimu Ease is shaped by the realities of Kenyan education: termly fee cycles, multi-stream classes, CBE and 8-4-4 grading, and the need to work on the devices you already have. The old way means paperwork, spreadsheets, and last-minute panic. The new way is calm, organized, and fast — records when you need them, reports in minutes, and a clear view of fees and marks.
                 </p>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12">
-                    <div class="p-8 bg-white rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="stat-card p-8 bg-white rounded-2xl border border-slate-200 shadow-sm" data-aos="fade-right" data-aos-delay="200">
                         <div class="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center mb-6">
-                            <span class="text-2xl">🔒</span>
+                            <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                         </div>
-                        <h3 class="text-xl font-black text-slate-900 mb-2">Secure & Private</h3>
-                        <p class="text-sm">Your school's data is isolated and encrypted. We use industry-standard security to ensure records stay private.</p>
+                        <h3 class="text-xl font-bold text-slate-900 mb-2">Your data stays yours</h3>
+                        <p class="text-sm text-slate-600">Every school gets isolated records with controlled access, so learner information stays private and secure, not scattered across files and devices.</p>
                     </div>
-                    <div class="p-8 bg-white rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="stat-card p-8 bg-white rounded-2xl border border-slate-200 shadow-sm" data-aos="fade-left" data-aos-delay="300">
                         <div class="w-12 h-12 bg-sky-50 rounded-xl flex items-center justify-center mb-6">
-                            <span class="text-2xl">☁️</span>
+                            <svg class="w-6 h-6 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
                         </div>
-                        <h3 class="text-xl font-black text-slate-900 mb-2">Cloud-Powered</h3>
-                        <p class="text-sm">Access your dashboard from any device, anywhere. Whether you are in the office or at home, your data is always ready.</p>
+                        <h3 class="text-xl font-bold text-slate-900 mb-2">Support that understands schools</h3>
+                        <p class="text-sm text-slate-600">No expensive servers. No complicated IT team required. Access from any browser, and reach out when you need help from people who know Kenyan schools.</p>
                     </div>
                 </div>
             </div>
 
-            <div class="mt-20 flex flex-col items-center border-t border-slate-200 pt-20 text-center">
-                <h2 class="text-3xl font-black text-slate-900 mb-6">Ready to join the movement?</h2>
-                <a href="{% url 'portal:login' %}?mode=register" class="px-12 py-5 bg-indigo-600 text-white rounded-2xl font-black text-lg shadow-xl hover:bg-indigo-700 transition-all active:scale-95">
+            <div class="mt-20 flex flex-col items-center border-t border-slate-200 pt-20 text-center" data-aos="zoom-in" data-aos-duration="600">
+                <h2 class="text-3xl font-bold text-slate-900 mb-6">Is Mwalimu Ease right for your school?</h2>
+                <p class="max-w-2xl mx-auto text-slate-600 mb-8 text-lg">
+                    It is best for school heads, bursars, and teachers who want administration to support teaching, not slow it down. It is not a magic fix, an overnight transformation, or a substitute for sound school leadership — it is a calm, dependable tool that makes the daily work lighter.
+                </p>
+                {% if request.user.is_authenticated %}
+                <a href="{% url 'portal:dashboard' %}" class="py-3.5 px-6 inline-flex justify-center items-center gap-2 rounded-lg border border-transparent bg-indigo-600 text-white text-base font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all text-center">
+                    Your School Dashboard
+                </a>
+                {% else %}
+                <a href="{% url 'portal:login' %}?mode=register" class="py-3.5 px-6 inline-flex justify-center items-center gap-2 rounded-lg border border-transparent bg-indigo-600 text-white text-base font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all text-center">
                     Register Your School
                 </a>
+                {% endif %}
             </div>
         </div>
     </section>
 </div>
 
+<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // 1. Initialize structural scroll animations
+        AOS.init({
+            duration: 800,
+            offset: 80,
+            once: true,
+            easing: 'ease-out-cubic'
+        });
+
+        // 2. Interactive Network / Particle Background Animation Code
+        const canvas = document.getElementById('animation-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let particles = [];
+        const particleCount = 45;
+        const maxDistance = 120;
+
+        // Tracks mouse position to create a magnetic connection effect
+        let mouse = { x: null, y: null };
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY + window.scrollY; // accounts for page scroll offset
+        });
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = document.documentElement.scrollHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * (window.innerHeight * 1.5); // Focus cluster on the upper page fold
+                this.vx = (Math.random() - 0.5) * 0.4;
+                this.vy = (Math.random() - 0.5) * 0.4;
+                this.radius = Math.random() * 2 + 1.5;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Bounce points off the left and right window borders
+                if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+
+                // Subtle pull toward mouse cursor if within range
+                if (mouse.x && mouse.y) {
+                    let dx = mouse.x - this.x;
+                    let dy = mouse.y - this.y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < 200) {
+                        this.x += dx * 0.002;
+                        this.y += dy * 0.002;
+                    }
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(99, 102, 241, 0.15)';
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            for (let i = 0; i < particleCount; i++) {
+                particles.push(new Particle());
+            }
+        }
+        initParticles();
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+
+                // Connect nodes dynamically if they are near each other
+                for (let j = i + 1; j < particles.length; j++) {
+                    let dx = particles[i].x - particles[j].x;
+                    let dy = particles[i].y - particles[j].y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < maxDistance) {
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        // The line opacity drops cleanly the farther apart the nodes wander
+                        let alpha = (1 - dist / maxDistance) * 0.08;
+                        ctx.strokeStyle = `rgba(79, 70, 229, ${alpha})`;
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+        animate();
+    });
+</script>
+{% endblock %}
+
 {% block footer %}
 <footer class="py-12 bg-slate-900 text-slate-400">
     <div class="max-w-7xl mx-auto px-6 text-center">
         <div class="flex items-center justify-center space-x-2 mb-8">
-            <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center">
-                <span class="text-xl">🚀</span>
-            </div>
-            <span class="text-2xl font-black text-white tracking-tight">Mwalimu Ease</span>
+            <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease" class="w-10 h-10 rounded-xl">
+            <span class="text-2xl font-bold text-white tracking-tight">Mwalimu Ease</span>
         </div>
-        <p class="mb-8 px-4">Empowering Kenyan schools with simple tools for a better future.</p>
+        <p class="mb-8 px-4 text-slate-400 opacity-80">Empowering Kenyan schools with simple tools for a better future.</p>
         <div class="border-t border-slate-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
             <p class="text-sm">© 2026 Mwalimu Ease. All rights reserved.</p>
             <div class="flex space-x-6 text-sm">
+                <a href="{% url 'swap:swap_index' %}" class="hover:text-white transition-colors">Swaps</a>
                 <a href="{% url 'portal:privacy' %}" class="hover:text-white transition-colors">Privacy Policy</a>
                 <a href="{% url 'portal:terms' %}" class="hover:text-white transition-colors">Terms of Service</a>
-                <a href="{% url 'portal:about' %}" class="hover:text-white transition-colors">Contact</a>
+                <a href="{% url 'portal:support' %}" class="hover:text-white transition-colors">Contact</a>
             </div>
         </div>
     </div>
 </footer>
-{% endblock %}
-
 {% endblock %}

@@ -58,7 +58,7 @@
     }
 }" x-init="
     setTimeout(() => {
-        window.location.href = '{% url 'portal:download_credentials' %}?u={{ username|urlencode }}&p={{ password|urlencode }}&s={{ school_name|urlencode }}&c={{ school_code|urlencode }}';
+        window.location.href = '{% url 'portal:download_credentials' %}';
         downloaded = true;
     }, 1500);
 ">
@@ -80,13 +80,22 @@
         </div>
 
         <div class="p-8 md:p-10 bg-white">
+            {% if is_pending %}
+            <div class="mb-8 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-4 text-left">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-amber-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <div>
+                    <p class="text-xs font-black text-amber-800 uppercase tracking-wider">Awaiting Approval</p>
+                    <p class="text-[11px] text-amber-700 font-medium mt-1">Your school is under review. Keep these credentials — you'll get full access once approved.</p>
+                </div>
+            </div>
+            {% endif %}
             <!-- PDF Notification -->
             <div x-show="downloaded" x-transition 
                 class="mb-8 p-4 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center gap-4 text-left">
                 <span class="text-3xl">📄</span>
                 <div>
                     <p class="text-xs font-black text-emerald-800 uppercase tracking-wider">Login Details Saved</p>
-                    <p class="text-[10px] text-emerald-600 font-medium">A PDF with your access info has been saved to your device.</p>
+                    <p class="text-[10px] text-emerald-600 font-medium">A secure image with your access info has been saved to your device.</p>
                 </div>
             </div>
 
@@ -136,12 +145,38 @@
                 <p class="text-[11px] text-slate-400 font-medium leading-relaxed">
                     You will need your <span class="font-bold text-slate-900">School Code</span> and <span class="font-bold text-slate-900">Username</span> for future logins.
                 </p>
-                <a href="{% url 'portal:download_credentials' %}?u={{ username|urlencode }}&p={{ password|urlencode }}&s={{ school_name|urlencode }}&c={{ school_code|urlencode }}" 
+                <a href="{% url 'portal:download_credentials' %}" 
                    class="inline-block text-[10px] text-indigo-600 font-black uppercase tracking-widest hover:underline decoration-2 underline-offset-4">
-                    Download PDF Backup manually
+                    Download Image Backup manually
                 </a>
             </div>
         </div>
     </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<script>
+    window.onload = function() {
+        var duration = 3 * 1000;
+        var animationEnd = Date.now() + duration;
+        var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+        function randomInRange(min, max) {
+          return Math.random() * (max - min) + min;
+        }
+
+        var interval = setInterval(function() {
+          var timeLeft = animationEnd - Date.now();
+
+          if (timeLeft <= 0) {
+            return clearInterval(interval);
+          }
+
+          var particleCount = 50 * (timeLeft / duration);
+          // since particles fall down, start a bit higher than random
+          confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+          confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+        }, 250);
+    };
+</script>
 {% endblock %}

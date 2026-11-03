@@ -1,0 +1,106 @@
+<div class="page">
+
+    <!-- School header -->
+    <div class="doc-head">
+        {% if branding and branding.logo %}<img src="{{ branding.logo.url }}" class="logo" alt="School Logo">{% endif %}
+        <div class="names">
+            <h1>{% if branding and branding.report_card_name %}{{ branding.report_card_name }}{% else %}{{ school.name }}{% endif %}</h1>
+            {% if school.motto %}<p class="motto">"{{ school.motto }}"</p>{% endif %}
+            {% if school.address %}<p class="addr">{{ school.address }}{% if school.phone %} · {{ school.phone }}{% endif %}</p>{% endif %}
+        </div>
+        <div class="doc-id">
+            Clearance No.
+            <b>CL-{{ session.pk|stringformat:'05d' }}</b>
+            <span>{{ session.initiated_at|date:'d M Y' }}</span>
+        </div>
+    </div>
+
+    <div class="doc-title">
+        <h2>Student Clearance Certificate</h2>
+        <p>{{ session.get_reason_display }} — {{ session.academic_year }}{% if session.term %} · {{ session.term }}{% endif %}</p>
+    </div>
+
+    <!-- Student bio-data -->
+    <div class="bio">
+        <div><span class="k">Student Name</span><span class="v">{{ session.student.first_name }} {{ session.student.last_name }}</span></div>
+        <div><span class="k">Admission No.</span><span class="v">{{ session.student.admission_number }}</span></div>
+        <div><span class="k">Grade / Stream</span><span class="v">{{ session.student.grade.name|default:'—' }}{% if session.student.stream %} {{ session.student.stream.name }}{% endif %}</span></div>
+        <div><span class="k">Gender</span><span class="v">{{ session.student.get_gender_display|default:'—' }}</span></div>
+    </div>
+
+    <!-- Sign-off table -->
+    <table class="sign">
+        <thead>
+            <tr>
+                <th style="width:26px">#</th>
+                <th>Department / Office</th>
+                <th style="width:70px">Status</th>
+                <th style="width:110px">Signed By</th>
+                <th style="width:72px">Date</th>
+                <th style="width:96px">Signature</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in print_items %}
+            <tr>
+                <td>{{ item.serial }}</td>
+                <td>
+                    <div class="dept">{{ item.print_label }}</div>
+                    {% if not item.is_role and item.department.head_of_department %}
+                    <div class="remarks-cell">HOD: {{ item.department.head_of_department.first_name }} {{ item.department.head_of_department.last_name }}</div>
+                    {% endif %}
+                    {% if item.remarks %}<div class="remarks-cell">{{ item.remarks }}</div>{% endif %}
+                </td>
+                <td>
+                    {% if item.status == 'CLEARED' %}<span class="stamp ok">CLEARED</span>
+                    {% elif item.status == 'FLAGGED' %}<span class="stamp flag">FLAGGED</span>
+                    {% else %}<span class="stamp wait">PENDING</span>{% endif %}
+                </td>
+                <td>{{ item.cleared_by_name|default:'' }}</td>
+                <td>{% if item.cleared_at %}{{ item.cleared_at|date:'d/m/Y' }}{% endif %}</td>
+                <td>{% if item.signer_signature %}<img src="{{ item.signer_signature.url }}" class="sig-img" alt="Signature">{% else %}<span class="sig-line"></span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <p class="cert-note">
+        {% if session.status == 'APPROVED' %}
+        This is to certify that the above-named student has been cleared by all departments and offices of
+        {{ school.name }} and is free to collect their leaving / completion documents.
+        Approved on {{ session.completed_at|date:'d M Y'|default:'—' }}.
+        {% else %}
+        This student has NOT completed clearance — pending or flagged items above must be resolved
+        before the final certificate is issued.
+        {% endif %}
+    </p>
+
+    <!-- Authorisation -->
+    <div class="signoff">
+        <div class="box">
+            <div class="sig-space">
+                {% if class_teacher_signature %}<img src="{{ class_teacher_signature.url }}" alt="Signature">{% endif %}
+            </div>
+            <div class="role">Class Teacher</div>
+            <div class="who">{{ class_teacher_name }}&nbsp;</div>
+        </div>
+        <div class="box">
+            <div class="sig-space">
+                {% if branding and branding.head_signature %}<img src="{{ branding.head_signature.url }}" class="sig-img" alt="Signature">{% endif %}
+                {% if branding and branding.school_stamp %}<img src="{{ branding.school_stamp.url }}" class="stamp-img" alt="School Stamp">{% endif %}
+            </div>
+            <div class="role">{% if branding %}{{ branding.get_head_designation_display|default:'Head of Institution' }}{% else %}Head of Institution{% endif %}</div>
+            <div class="who">{% if branding %}{{ branding.head_name|default:'' }}{% endif %}</div>
+        </div>
+        <div class="box">
+            <div class="sig-space"></div>
+            <div class="role">Student Signature</div>
+            <div class="who">{{ session.student.first_name }} {{ session.student.last_name }}</div>
+        </div>
+    </div>
+
+    <div class="foot">
+        <span>{{ school.name }} — Official Clearance Document</span>
+        <span>Generated {{ generated_at|date:"d M Y, H:i" }} by Mwalimu Ease</span>
+    </div>
+</div>

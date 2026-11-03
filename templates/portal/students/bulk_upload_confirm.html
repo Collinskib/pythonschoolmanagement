@@ -1,66 +1,17 @@
-{% extends "portal/base.html" %}
+{% extends request.GET.embed|yesno:"portal/embed_base.html,portal/base.html" %}
 
 {% block extra_css %}
 <style>
-    /* ===== ANIMATED BLUE MESH GRADIENT BACKGROUND ===== */
-    @keyframes gradientShift {
-        0% { background-position: 0% 50%; }
-        50% { background-position: 100% 50%; }
-        100% { background-position: 0% 50%; }
-    }
-    .animated-bg {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: -2;
-        background: linear-gradient(125deg,
-            #0b3b5e,
-            #1b4f72,
-            #2c6e9e,
-            #1b4f72,
-            #0b3b5e);
-        background-size: 400% 400%;
-        animation: gradientShift 15s ease infinite;
-    }
-    .grid-overlay {
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        z-index: -1;
-        background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
-                          linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
-        background-size: 40px 40px;
-        pointer-events: none;
-    }
-    .orb {
-        position: fixed;
-        border-radius: 50%;
-        filter: blur(80px);
-        opacity: 0.2;
-        pointer-events: none;
-        animation: floatOrb 20s ease-in-out infinite;
-    }
-    .orb-1 { width: 400px; height: 400px; background: #38bdf8; top: -100px; left: -100px; }
-    .orb-2 { width: 500px; height: 500px; background: #0284c7; bottom: -150px; right: -100px; animation-delay: -5s; }
-    @keyframes floatOrb {
-        0%, 100% { transform: translate(0, 0) scale(1); }
-        50% { transform: translate(30px, -30px) scale(1.1); }
-    }
-
     /* ===== LIGHT CARDS ===== */
     .light-card {
-        background: rgba(255, 255, 255, 0.96);
+        background: rgba(255, 255, 255, 0.98);
         border-radius: 1.5rem;
         border: 1px solid rgba(0, 0, 0, 0.05);
-        box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.15);
+        box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.1);
         transition: all 0.2s ease;
     }
     .light-card:hover {
-        box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 25px 40px -12px rgba(0, 0, 0, 0.15);
         transform: translateY(-2px);
     }
     .light-card, .light-card * {
@@ -105,6 +56,12 @@
         transform: translateY(0);
     }
 
+    #records-viewport {
+        max-height: 60vh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
     @keyframes fadeInUp {
         from { opacity: 0; transform: translateY(20px); }
         to { opacity: 1; transform: translateY(0); }
@@ -116,17 +73,12 @@
 {% endblock %}
 
 {% block content %}
-<div class="animated-bg"></div>
-<div class="grid-overlay"></div>
-<div class="orb orb-1"></div>
-<div class="orb orb-2"></div>
-
 <div class="relative z-10 min-h-screen w-full p-6 lg:p-12">
     <div class="max-w-7xl mx-auto">
         <div class="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6 animate-fade-up">
             <div>
-                <h1 class="text-4xl font-black text-white drop-shadow-md tracking-tight">Review Uploaded Students</h1>
-                <p class="text-white/80 text-sm mt-2">Please verify the details below. Rows with <span class="text-red-400 font-bold">errors</span> cannot be saved.</p>
+                <h1 class="text-4xl font-black text-slate-900 drop-shadow-sm tracking-tight">Review Uploaded Students</h1>
+                <p class="text-slate-500 font-medium text-sm mt-2">Please verify the details below. Rows with <span class="text-red-500 font-bold underline decoration-2">errors</span> cannot be saved.</p>
             </div>
             <div class="flex gap-4">
                 <a href="{% url 'portal:bulk_upload' %}" class="px-6 py-4 light-card hover:shadow-xl text-slate-700 text-[10px] font-black uppercase tracking-widest rounded-2xl transition-all">
@@ -135,86 +87,296 @@
             </div>
         </div>
 
-        <form method="POST" action="{% url 'portal:bulk_upload' %}">
+        {{ students|json_script:"students-data" }}
+
+        <form method="POST" action="{% url 'portal:bulk_upload' %}" id="confirm-form" x-data="{ hasErrors: {{ has_errors|yesno:'true,false' }} }">
             {% csrf_token %}
             <input type="hidden" name="confirm_save" value="1">
-            
+
+            <div id="hidden-form-fields" class="hidden" aria-hidden="true"></div>
+
             <div class="light-card rounded-3xl overflow-hidden shadow-xl animate-fade-up" style="animation-delay: 0.1s">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="border-b border-slate-200 bg-slate-50">
-                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">#</th>
-                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">First Name</th>
-                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Last Name</th>
-                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">ADM No.</th>
-                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">ASM No.</th>
-                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Class (Grade Stream)</th>
-                                <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600 text-center">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            {% for s in students %}
-                            <tr class="hover:bg-slate-50 transition-colors {% if s.error %}bg-red-50{% endif %}">
-                                <td class="px-6 py-4 text-slate-500 font-mono text-xs">{{ s.row_idx }}</td>
-                                <td class="px-6 py-4">
-                                    <input type="text" name="first_name" value="{{ s.first_name }}" 
-                                        class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none">
-                                </td>
-                                <td class="px-6 py-4">
-                                    <input type="text" name="last_name" value="{{ s.last_name }}" 
-                                        class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none">
-                                </td>
-                                <td class="px-6 py-4">
-                                    <input type="text" name="admission_number" value="{{ s.admission_number }}" 
-                                        class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none font-mono">
-                                </td>
-                                <td class="px-6 py-4">
-                                    <input type="text" name="assessment_number" value="{{ s.assessment_number }}" 
-                                        class="w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none font-mono">
-                                </td>
-                                <td class="px-6 py-4">
-                                    <input type="hidden" name="stream_id" value="{{ s.stream_id|default:'' }}">
-                                    <div class="text-slate-700 text-sm">
-                                        {{ s.grade_name }} {{ s.stream_name }}
-                                        {% if not s.stream_id %}
-                                        <span class="block text-[10px] text-red-500 font-bold uppercase tracking-tighter">Unknown Stream</span>
-                                        {% endif %}
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4 text-center">
-                                    {% if s.error %}
-                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-red-100 text-red-500" title="{{ s.error }}">
-                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                        </span>
-                                        <p class="text-[10px] text-red-500 mt-1 max-w-[150px] mx-auto leading-tight">{{ s.error }}</p>
-                                    {% else %}
-                                        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-600">
-                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                                        </span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                <div class="p-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+                    <div class="flex items-center gap-4">
+                        <span class="px-3 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-black rounded-full uppercase tracking-widest">Previewing Data</span>
+                        <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest"><span id="students-count">{{ students|length }}</span> Students Identified</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button type="button" id="load-more" class="hidden px-4 py-2 bg-white border border-slate-200 text-slate-600 text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-slate-50 transition-colors">
+                            Load More
+                        </button>
+                        <button type="submit" class="px-4 py-2 bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-indigo-700 transition-colors shadow-sm">
+                            Save to Registry
+                        </button>
+                    </div>
                 </div>
-                
+
+                <div class="overflow-x-auto">
+                    <div id="records-viewport">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 bg-slate-50">
+                                    <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">#</th>
+                                    <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">First Name</th>
+                                    <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Last Name</th>
+                                    <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Gender</th>
+                                    <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">ADM No.</th>
+                                    <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">ASM No.</th>
+                                    <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Class (Grade Stream)</th>
+                                    {% if has_pathways %}
+                                    <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600">Pathway</th>
+                                    {% endif %}
+                                    <th class="px-6 py-5 text-[10px] font-black uppercase tracking-widest text-indigo-600 text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="records-tbody" class="divide-y divide-slate-100">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
                 <div class="p-8 bg-slate-50 border-t border-slate-200 flex flex-col md:flex-row items-center justify-between gap-6">
                     <div class="text-sm">
-                        <span class="text-slate-500">Total Students:</span> 
+                        <span class="text-slate-500">Total Students:</span>
                         <span class="text-slate-800 font-black ml-2">{{ students|length }}</span>
-                        {% if has_errors %}
-                        <span class="ml-6 text-red-500 font-bold">⚠️ Fix errors before saving</span>
-                        {% endif %}
+                        <template x-if="hasErrors">
+                            <span class="ml-6 text-amber-500 font-bold">⚠️ Correct identified errors before saving</span>
+                        </template>
                     </div>
-                    <button type="submit" {% if has_errors %}disabled{% endif %}
-                        class="w-full md:w-auto px-12 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:from-slate-300 disabled:to-slate-400 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-md hover:shadow-indigo-500/40 transform active:scale-[0.98]">
-                        Save to Registry
-                    </button>
                 </div>
             </div>
         </form>
     </div>
 </div>
+
+<script>
+(function() {
+    const students = JSON.parse(document.getElementById('students-data').textContent);
+    const hasPathways = students.some(s => s.pathway_name || s.pathway_id || s.grade_requires_pathway);
+    const tbody = document.getElementById('records-tbody');
+    const viewport = document.getElementById('records-viewport');
+    const loadMoreBtn = document.getElementById('load-more');
+    const form = document.getElementById('confirm-form');
+    const hiddenFields = document.getElementById('hidden-form-fields');
+
+    let offset = 0;
+    const BATCH = 50;
+
+    function textTd(text) {
+        const td = document.createElement('td');
+        td.className = 'px-6 py-4 text-slate-500 font-mono text-xs';
+        td.textContent = text == null ? '' : text;
+        return td;
+    }
+
+    function inputCell(rec, idx, field, extraClasses) {
+        const td = document.createElement('td');
+        td.className = 'px-6 py-4';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none' + (extraClasses ? ' ' + extraClasses : '');
+        input.dataset.idx = String(idx);
+        input.dataset.field = field;
+        input.value = rec[field] == null ? '' : rec[field];
+        input.setAttribute('@input', 'edited = true');
+        if (field === 'admission_number') {
+            input.setAttribute(':class', "{'border-red-500 bg-red-50': hasError && !edited}");
+        }
+        td.appendChild(input);
+        return td;
+    }
+
+    function genderCell(rec, idx) {
+        const td = document.createElement('td');
+        td.className = 'px-6 py-4';
+        const select = document.createElement('select');
+        select.className = 'w-full app-input rounded-lg px-3 py-2 text-slate-800 text-sm outline-none';
+        select.dataset.idx = String(idx);
+        select.dataset.field = 'gender';
+        select.setAttribute('@change', 'edited = true');
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Select';
+        select.appendChild(placeholder);
+        const male = document.createElement('option');
+        male.value = 'M';
+        male.textContent = 'Male';
+        if (rec.gender === 'M') male.selected = true;
+        select.appendChild(male);
+        const female = document.createElement('option');
+        female.value = 'F';
+        female.textContent = 'Female';
+        if (rec.gender === 'F') female.selected = true;
+        select.appendChild(female);
+        td.appendChild(select);
+        return td;
+    }
+
+    function classCell(rec) {
+        const td = document.createElement('td');
+        td.className = 'px-6 py-4';
+        const div = document.createElement('div');
+        div.className = 'text-slate-700 text-sm';
+        div.textContent = [rec.grade_name, rec.stream_name].filter(v => v != null && v !== '').join(' ');
+        if (!rec.stream_id && !rec.grade_id) {
+            const span = document.createElement('span');
+            span.className = 'block text-[10px] text-red-500 font-bold uppercase tracking-tighter';
+            span.textContent = 'No Class Assigned';
+            div.appendChild(span);
+        }
+        td.appendChild(div);
+        return td;
+    }
+
+    function pathwayCell(rec) {
+        const td = document.createElement('td');
+        td.className = 'px-6 py-4';
+        const div = document.createElement('div');
+        div.className = 'text-slate-700 text-sm';
+        if (rec.pathway_name) {
+            div.textContent = rec.pathway_name;
+        } else {
+            const em = document.createElement('span');
+            em.className = 'text-slate-400 italic';
+            em.textContent = '—';
+            div.appendChild(em);
+        }
+        if (rec.error && String(rec.error).indexOf('Pathway') !== -1) {
+            const err = document.createElement('span');
+            err.className = 'block text-[10px] text-red-500 font-bold uppercase tracking-tighter';
+            err.textContent = rec.error;
+            div.appendChild(err);
+        }
+        td.appendChild(div);
+        return td;
+    }
+
+    function statusCell(hasError, rec) {
+        const td = document.createElement('td');
+        td.className = 'px-6 py-4 text-center';
+
+        const okIcon = document.createElement('span');
+        okIcon.className = 'inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-600';
+        okIcon.setAttribute('x-show', 'hasError === false || edited');
+        okIcon.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+        td.appendChild(okIcon);
+
+        if (hasError) {
+            const errDiv = document.createElement('div');
+            errDiv.setAttribute('x-show', 'hasError && !edited');
+            const icon = document.createElement('span');
+            icon.className = 'inline-flex items-center justify-center w-8 h-8 rounded-full bg-red-100 text-red-500';
+            if (rec.error) icon.setAttribute('title', rec.error);
+            icon.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>';
+            errDiv.appendChild(icon);
+            const p = document.createElement('p');
+            p.className = 'text-[10px] text-red-500 mt-1 max-w-[150px] mx-auto leading-tight';
+            p.textContent = rec.error;
+            errDiv.appendChild(p);
+            td.appendChild(errDiv);
+        }
+
+        return td;
+    }
+
+    function createRow(rec, idx) {
+        const hasError = Boolean(rec.error);
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition-colors';
+        tr.setAttribute(':class', "{'bg-red-50': hasError && !edited}");
+        tr.setAttribute('x-data', '{ edited: false, hasError: ' + hasError + ' }');
+
+        tr.appendChild(textTd(rec.row_idx));
+        tr.appendChild(inputCell(rec, idx, 'first_name'));
+        tr.appendChild(inputCell(rec, idx, 'last_name'));
+        tr.appendChild(genderCell(rec, idx));
+        tr.appendChild(inputCell(rec, idx, 'admission_number', 'font-mono'));
+        tr.appendChild(inputCell(rec, idx, 'assessment_number', 'font-mono'));
+        tr.appendChild(classCell(rec));
+        if (hasPathways) {
+            tr.appendChild(pathwayCell(rec));
+        }
+        tr.appendChild(statusCell(hasError, rec));
+
+        return tr;
+    }
+
+    function renderRows(count) {
+        const fragment = document.createDocumentFragment();
+        const end = Math.min(offset + count, students.length);
+        for (let i = offset; i < end; i++) {
+            fragment.appendChild(createRow(students[i], i));
+        }
+        tbody.appendChild(fragment);
+        offset = end;
+
+        if (offset >= students.length) {
+            loadMoreBtn.classList.add('hidden');
+        } else {
+            loadMoreBtn.classList.remove('hidden');
+            loadMoreBtn.textContent = `Load ${Math.min(BATCH, students.length - offset)} more`;
+        }
+    }
+
+    function syncRecordFromElement(el) {
+        const idx = parseInt(el.dataset.idx, 10);
+        const field = el.dataset.field;
+        if (isNaN(idx) || !field) return;
+        students[idx][field] = el.value;
+    }
+
+    tbody.addEventListener('input', function(e) {
+        const el = e.target;
+        if (el.matches('input[data-idx][data-field]')) {
+            syncRecordFromElement(el);
+        }
+    });
+
+    tbody.addEventListener('change', function(e) {
+        const el = e.target;
+        if (el.matches('select[data-idx][data-field]')) {
+            syncRecordFromElement(el);
+        }
+    });
+
+    loadMoreBtn.addEventListener('click', () => renderRows(BATCH));
+
+    viewport.addEventListener('scroll', function() {
+        if (offset >= students.length) return;
+        const nearBottom = viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 200;
+        if (nearBottom) renderRows(BATCH);
+    });
+
+    form.addEventListener('submit', function(e) {
+        // Capture any edits in currently visible rows before building hidden inputs.
+        tbody.querySelectorAll('[data-idx][data-field]').forEach(syncRecordFromElement);
+
+        hiddenFields.innerHTML = '';
+        const fragment = document.createDocumentFragment();
+        for (let i = 0; i < students.length; i++) {
+            const rec = students[i];
+            const addInput = (name, value) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = name;
+                input.value = value == null ? '' : value;
+                fragment.appendChild(input);
+            };
+
+            addInput('first_name', rec.first_name);
+            addInput('last_name', rec.last_name);
+            addInput('gender', rec.gender);
+            addInput('admission_number', rec.admission_number);
+            addInput('assessment_number', rec.assessment_number);
+            addInput('stream_id', rec.stream_id);
+            addInput('grade_id', rec.grade_id);
+            addInput('pathway_id', rec.pathway_id);
+        }
+        hiddenFields.appendChild(fragment);
+    });
+
+    renderRows(BATCH);
+})();
+</script>
 {% endblock %}

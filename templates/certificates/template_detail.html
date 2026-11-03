@@ -1,0 +1,310 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}{{ template.name }} | Certificate Template{% endblock %}
+{% block meta_description %}View and customize the {{ template.name }} certificate template for Mwalimu Ease. Edit colors, fonts, titles and signature details.{% endblock %}
+
+{% block extra_css %}
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Dancing+Script:wght@400;700&family=Ewert&family=Fascinate&family=Great+Vibes&family=Lobster&family=Pacifico&family=Pirata+One&family=Rye&family=Sancreek&display=swap" rel="stylesheet">
+<style>
+    .app-input {
+        width: 100%;
+        background: white;
+        border: 2px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 0.75rem 1rem;
+        color: #0f172a;
+        outline: none;
+        transition: all 0.2s ease;
+    }
+    .app-input:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+    .app-input::placeholder {
+        color: #94a3b8;
+    }
+    select.app-input {
+        appearance: auto;
+        -webkit-appearance: menulist;
+    }
+    input[type="checkbox"].w-5 {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-6 py-10">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+        <div class="flex items-center gap-3">
+            <a href="{% url 'certificates:list' %}" class="text-slate-500 hover:text-indigo-600 font-semibold">&larr; Back</a>
+            <h1 class="text-3xl font-bold text-slate-900">{{ template.name }}</h1>
+        </div>
+        {% if not user.is_authenticated %}
+        <a href="{% url 'portal:login' %}" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition">Log in to Edit</a>
+        {% endif %}
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        {% if user.is_authenticated %}
+        <!-- Edit Form -->
+        <form method="post" enctype="multipart/form-data" class="app-card p-8 space-y-6">
+            {% csrf_token %}
+
+            <div>
+                <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.name.id_for_label }}">Template Name</label>
+                {{ form.name }}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.title.id_for_label }}">Certificate Title</label>
+                    {{ form.title }}
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.subtitle.id_for_label }}">Subtitle</label>
+                    {{ form.subtitle }}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.layout.id_for_label }}">Layout Style</label>
+                    {{ form.layout }}
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.font_family.id_for_label }}">Font Family</label>
+                    {{ form.font_family }}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.primary_color.id_for_label }}">Primary Color</label>
+                    <div class="flex items-center gap-3">
+                        {{ form.primary_color }}
+                        <input type="text" value="{{ template.primary_color }}" readonly class="text-sm font-mono text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 w-28">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.accent_color.id_for_label }}">Accent Color</label>
+                    <div class="flex items-center gap-3">
+                        {{ form.accent_color }}
+                        <input type="text" value="{{ template.accent_color }}" readonly class="text-sm font-mono text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 w-28">
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.signatory_name.id_for_label }}">Signatory Name</label>
+                    {{ form.signatory_name }}
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.signatory_title.id_for_label }}">Signatory Title</label>
+                    {{ form.signatory_title }}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.logo.id_for_label }}">Logo</label>
+                    {{ form.logo }}
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.border.id_for_label }}">Upload New Border</label>
+                    {{ form.border }}
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold text-slate-700 mb-2" for="{{ form.border_select.id_for_label }}">Or Select Existing Border</label>
+                {{ form.border_select }}
+            </div>
+
+            <div class="flex items-center gap-6">
+                <label class="flex items-center gap-2 text-sm font-bold text-slate-700">
+                    {{ form.show_seal }} Show Seal
+                </label>
+                <label class="flex items-center gap-2 text-sm font-bold text-slate-700">
+                    {{ form.is_active }} Active
+                </label>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button type="submit" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition">Save Template</button>
+                <a href="{% url 'certificates:list' %}" class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition">Cancel</a>
+            </div>
+        </form>
+        {% else %}
+        <!-- Public Read-Only Details -->
+        <div class="app-card p-8 space-y-4">
+            <h2 class="text-xl font-bold text-slate-900">Template Details</h2>
+            <div class="grid grid-cols-2 gap-4 text-sm">
+                <div class="text-slate-500">Title</div>
+                <div class="font-semibold text-slate-900">{{ template.title }}</div>
+                <div class="text-slate-500">Subtitle</div>
+                <div class="font-semibold text-slate-900">{{ template.subtitle|default:"—" }}</div>
+                <div class="text-slate-500">Layout</div>
+                <div class="font-semibold text-slate-900">{{ template.get_layout_display }}</div>
+                <div class="text-slate-500">Font</div>
+                <div class="font-semibold text-slate-900">{{ template.font_family }}</div>
+                <div class="text-slate-500">Signatory</div>
+                <div class="font-semibold text-slate-900">{{ template.signatory_name|default:"—" }}</div>
+            </div>
+            <div class="pt-4">
+                <a href="{% url 'portal:login' %}" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition">Log in to Customize</a>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Style Preview -->
+        <div class="app-card p-8">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold text-slate-900">Style Preview</h2>
+                <button type="button" onclick="printCertificate()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition">Print Certificate</button>
+            </div>
+            <div id="style-preview" class="min-h-[420px] flex flex-col items-center justify-center border-8 p-10 text-center rounded-2xl bg-white" style="border-color: {{ template.primary_color }}; color: {{ template.primary_color }}; font-family: {{ font_css_family }}; font-style: {{ font_css_style }}; font-weight: {{ font_css_weight }}; background-size: 100% 100%; background-position: center; background-repeat: no-repeat;{% if template.layout == 'bordered' and template.border %} background-image: url({{ template.border.url }});{% endif %}">
+                <p id="preview-of" class="text-sm uppercase tracking-widest mb-3" style="color: {{ template.accent_color }}">Certificate of</p>
+                <h3 id="preview-title" class="text-3xl font-bold mb-5" style="color: {{ template.primary_color }}">{{ template.title }}</h3>
+                <p id="preview-subtitle" class="text-lg text-slate-600 mb-8">{{ template.subtitle|default:"This certifies that" }}</p>
+                <p id="preview-recipient" class="text-4xl font-bold mb-3" style="color: {{ template.accent_color }}">Recipient Name</p>
+                <p id="preview-desc" class="text-base text-slate-500 mb-8">For outstanding achievement...</p>
+                <p id="preview-date" class="text-base" style="color: {{ template.primary_color }}">Issued today</p>
+                <div id="preview-signatory" class="mt-8 text-base" {% if not template.signatory_name %}style="display: none;"{% endif %}>
+                    <p id="preview-signatory-name" class="font-bold" style="color: {{ template.primary_color }}">{{ template.signatory_name }}</p>
+                    <p id="preview-signatory-title" class="text-slate-500">{{ template.signatory_title }}</p>
+                </div>
+            </div>
+            <div class="mt-6 flex items-center gap-3">
+                <span class="w-8 h-8 rounded-full border border-slate-200" style="background-color: {{ template.primary_color }}" title="Primary color"></span>
+                <span class="w-8 h-8 rounded-full border border-slate-200" style="background-color: {{ template.accent_color }}" title="Accent color"></span>
+                <span class="text-sm text-slate-500">Primary & accent colors</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const FONT_CSS = {{ font_css_json|safe }};
+
+    function printCertificate() {
+        const preview = document.getElementById('style-preview');
+        if (!preview) return;
+        const w = window.open('', '_blank');
+        w.document.write(`
+            <html>
+            <head>
+                <title>Certificate</title>
+                <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Dancing+Script:wght@400;700&family=Ewert&family=Fascinate&family=Great+Vibes&family=Lobster&family=Pacifico&family=Pirata+One&family=Rye&family=Sancreek&display=swap" rel="stylesheet">
+                <style>
+                    @page { size: A4 landscape; margin: 0; }
+                    body { margin: 0; background: #fff; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+                    #style-preview { width: 297mm !important; height: 210mm !important; min-height: 0 !important; margin: 0 !important; border-radius: 0 !important; box-sizing: border-box; }
+                </style>
+            </head>
+            <body>
+                ${preview.outerHTML}
+            </body>
+            </html>
+        `);
+        w.document.close();
+        w.focus();
+        setTimeout(function() { w.print(); }, 600);
+    }
+
+    // Live preview only runs when the edit form is present.
+    if (document.getElementById('id_font_family')) {
+        function getVal(id) {
+            const el = document.getElementById(id);
+            return el ? el.value : '';
+        }
+
+        function updatePreview() {
+            const preview = document.getElementById('style-preview');
+            if (!preview) return;
+
+            const primary = getVal('id_primary_color');
+            const accent = getVal('id_accent_color');
+            const title = getVal('id_title');
+            const subtitle = getVal('id_subtitle');
+            const signatory = getVal('id_signatory_name');
+            const signatoryTitle = getVal('id_signatory_title');
+            const fontValue = getVal('id_font_family');
+            const layout = getVal('id_layout');
+            const borderSelect = document.getElementById('id_border_select');
+            const borderFile = document.getElementById('id_border');
+
+            preview.style.borderColor = primary;
+            preview.style.color = primary;
+
+            const ofEl = document.getElementById('preview-of');
+            if (ofEl) ofEl.style.color = accent;
+
+            const titleEl = document.getElementById('preview-title');
+            if (titleEl) {
+                titleEl.textContent = title;
+                titleEl.style.color = primary;
+            }
+
+            const subtitleEl = document.getElementById('preview-subtitle');
+            if (subtitleEl) subtitleEl.textContent = subtitle || 'This certifies that';
+
+            const recipientEl = document.getElementById('preview-recipient');
+            if (recipientEl) recipientEl.style.color = accent;
+
+            const dateEl = document.getElementById('preview-date');
+            if (dateEl) dateEl.style.color = primary;
+
+            const sigNameEl = document.getElementById('preview-signatory-name');
+            const sigTitleEl = document.getElementById('preview-signatory-title');
+            const sigBox = document.getElementById('preview-signatory');
+            if (sigNameEl && sigTitleEl && sigBox) {
+                sigNameEl.textContent = signatory;
+                sigTitleEl.textContent = signatoryTitle;
+                sigNameEl.style.color = primary;
+                sigBox.style.display = signatory ? 'block' : 'none';
+            }
+
+            const fontData = FONT_CSS[fontValue] || FONT_CSS['Helvetica'];
+            if (fontData) {
+                preview.style.fontFamily = fontData[0];
+                preview.style.fontStyle = fontData[1];
+                preview.style.fontWeight = fontData[2];
+            }
+
+            // Show the selected border when the layout is bordered
+            if (layout === 'bordered') {
+                let borderUrl = '';
+                if (borderSelect && borderSelect.value) {
+                    borderUrl = '/media/certificates/borders/' + borderSelect.value;
+                } else if (borderFile && borderFile.files && borderFile.files[0]) {
+                    borderUrl = URL.createObjectURL(borderFile.files[0]);
+                } else {
+                    {% if template.border %}
+                    borderUrl = '{{ template.border.url }}';
+                    {% endif %}
+                }
+                preview.style.backgroundImage = borderUrl ? 'url(' + borderUrl + ')' : 'none';
+            } else {
+                preview.style.backgroundImage = 'none';
+            }
+        }
+
+        const fields = ['id_title', 'id_subtitle', 'id_font_family', 'id_layout', 'id_primary_color', 'id_accent_color', 'id_border_select', 'id_signatory_name', 'id_signatory_title'];
+        fields.forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('input', updatePreview);
+        });
+
+        const borderFile = document.getElementById('id_border');
+        if (borderFile) borderFile.addEventListener('change', updatePreview);
+
+        updatePreview();
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+
+{% block title %}Departments | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center px-8 bg-white border-b border-slate-200 shrink-0">
+            <a href="{% url 'payroll:payroll_home' %}" class="mr-4 text-slate-500 hover:text-indigo-600 transition-colors">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Departments</h1>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            {% include 'payroll/partials/subnav.html' %}
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Create -->
+                <div class="lg:col-span-1">
+                    <div class="payroll-card p-8 sticky top-0 bg-white">
+                        <h2 class="text-xl font-black text-slate-900 mb-6">New Department</h2>
+                        <form method="POST" class="space-y-6">
+                            {% csrf_token %}
+                            <div class="space-y-2">
+                                <label class="payroll-label">Department Name</label>
+                                <input type="text" name="name" required placeholder="e.g. Teaching, Administration, Security" class="payroll-input">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="payroll-label">Description</label>
+                                <textarea name="description" rows="3" placeholder="Optional description..." class="payroll-input resize-none"></textarea>
+                            </div>
+                            <button type="submit" class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black shadow-lg shadow-indigo-200 transition-all">Create Department</button>
+                        </form>
+                        {% if unassigned %}
+                        <p class="mt-4 text-xs font-bold text-amber-600 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">{{ unassigned }} active employee(s) are not assigned to a department.</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- List -->
+                <div class="lg:col-span-2">
+                    <div class="payroll-card bg-white overflow-hidden">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100">
+                                    <th class="payroll-th">Department</th>
+                                    <th class="payroll-th">Staff</th>
+                                    <th class="payroll-th">Total Salary</th>
+                                    <th class="payroll-th">Avg. Salary</th>
+                                    <th class="payroll-th text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-50">
+                                {% for d in departments %}
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-6 py-4">
+                                        <p class="font-black text-slate-900">{{ d.name }}</p>
+                                        <p class="text-xs text-slate-400 italic">{{ d.description|default:'—'|truncatechars:60 }}</p>
+                                    </td>
+                                    <td class="px-6 py-4 font-black text-slate-900">{{ d.emp_count }}</td>
+                                    <td class="px-6 py-4 font-black text-slate-900">KSH {{ d.total_salary|default:0|kes }}</td>
+                                    <td class="px-6 py-4 text-sm font-semibold text-slate-600">KSH {{ d.avg_salary|default:0|kes }}</td>
+                                    <td class="px-6 py-4 text-right">
+                                        <form action="{% url 'payroll:department_delete' d.id %}" method="POST" class="inline" onsubmit="return confirm('Delete department {{ d.name|escapejs }}? Employees will be unassigned.')">
+                                            {% csrf_token %}
+                                            <button type="submit" class="p-2 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 transition-all" title="Delete">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">No departments yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

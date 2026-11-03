@@ -1,0 +1,649 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}School Setup Wizard | Mwalimu Ease{% endblock %}
+
+{% block breadcrumbs_search %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-6 relative">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-8 text-center">
+            <h1 class="text-3xl font-black text-slate-900">School Setup Wizard</h1>
+            <p class="text-slate-600 mt-2 text-sm">Get your school ready in a few steps.</p>
+        </div>
+
+        <!-- Stepper -->
+        <nav class="setup-wizard-stepper" aria-label="Setup steps">
+            <ol class="flex flex-wrap items-stretch gap-2 sm:gap-0 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm overflow-hidden">
+                <li class="flex-1 min-w-[6rem] text-center">
+                    <a href="?step=school" class="block h-full px-3 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors {% if step == 'school' %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-500 hover:bg-slate-50 hover:text-slate-800{% endif %}">School</a>
+                </li>
+                <li class="hidden sm:flex items-center text-slate-300" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg></li>
+                <li class="flex-1 min-w-[6rem] text-center">
+                    <a href="?step=structure" class="block h-full px-3 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors {% if step == 'structure' %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-500 hover:bg-slate-50 hover:text-slate-800{% endif %}">Structure</a>
+                </li>
+                <li class="hidden sm:flex items-center text-slate-300" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg></li>
+                <li class="flex-1 min-w-[6rem] text-center">
+                    <a href="?step=subjects" class="block h-full px-3 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors {% if step == 'subjects' %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-500 hover:bg-slate-50 hover:text-slate-800{% endif %}">Subjects</a>
+                </li>
+                {% if has_senior %}
+                <li class="hidden sm:flex items-center text-slate-300" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg></li>
+                <li class="flex-1 min-w-[6rem] text-center">
+                    <a href="?step=pathways" class="block h-full px-3 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors {% if step == 'pathways' %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-500 hover:bg-slate-50 hover:text-slate-800{% endif %}">Pathways</a>
+                </li>
+                {% endif %}
+                <li class="hidden sm:flex items-center text-slate-300" aria-hidden="true"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg></li>
+                <li class="flex-1 min-w-[6rem] text-center">
+                    <a href="?step=finish" class="block h-full px-3 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors {% if step == 'finish' %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-500 hover:bg-slate-50 hover:text-slate-800{% endif %}">Finish</a>
+                </li>
+            </ol>
+        </nav>
+
+        <!-- Messages -->
+        {% if messages %}
+        <div class="mt-6 space-y-2">
+            {% for message in messages %}
+            <div class="p-4 rounded-2xl text-sm font-bold {% if message.tags == 'error' %}bg-rose-50 text-rose-700 border border-rose-100{% else %}bg-emerald-50 text-emerald-700 border border-emerald-100{% endif %}">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Step content -->
+        <div class="mt-6 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            {% if step == 'school' %}
+                {% if school_created %}
+                    <div class="p-8 sm:p-10 text-center">
+                        <div class="inline-flex items-center justify-center w-16 h-16 bg-emerald-100 rounded-full mb-4">
+                            <svg class="w-8 h-8 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        </div>
+                        <h2 class="text-2xl font-black text-slate-900 mb-2">School Created</h2>
+                        <p class="text-slate-600 text-sm mb-6">Your school has been set up. Keep these credentials somewhere safe.</p>
+                        {% if setup_creds and setup_creds.username %}
+                        <div class="max-w-md mx-auto mb-6 bg-slate-50 rounded-2xl p-6 border border-slate-200 text-left space-y-3">
+                            <div><span class="text-xs font-black text-slate-500 uppercase tracking-widest">School</span><p class="text-sm font-bold text-slate-900">{{ setup_creds.school_name }}</p></div>
+                            <div><span class="text-xs font-black text-slate-500 uppercase tracking-widest">School Code</span><p class="text-sm font-bold text-slate-900">{{ setup_creds.school_code }}</p></div>
+                            <div><span class="text-xs font-black text-slate-500 uppercase tracking-widest">Username</span><p class="text-sm font-bold text-slate-900">{{ setup_creds.username }}</p></div>
+                            <div><span class="text-xs font-black text-slate-500 uppercase tracking-widest">Password</span><p class="text-sm font-bold text-slate-900">{{ setup_creds.password }}</p></div>
+                        </div>
+                        <p class="text-slate-600 text-sm mb-6">Log in with your <strong>Username</strong>, <strong>School Code</strong> and <strong>Password</strong>.</p>
+                        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mb-6">
+                            <a href="{% url 'portal:download_credentials' %}" class="inline-flex items-center px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">
+                                Download PNG
+                            </a>
+                            <a href="{% url 'portal:download_credentials' %}?format=pdf" target="_blank" class="inline-flex items-center px-5 py-2.5 bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">
+                                Save as PDF
+                            </a>
+                        </div>
+                        <script>
+                            setTimeout(function() {
+                                window.location.href = "{% url 'portal:download_credentials' %}";
+                            }, 1500);
+                        </script>
+                        {% endif %}
+                        <a href="?step=structure" class="inline-flex items-center px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">
+                            Next: Structure
+                            <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                        </a>
+                    </div>
+                {% else %}
+                    <div class="p-8 sm:p-10">
+                        <h2 class="text-xl font-black text-slate-900 mb-2">1. School Information</h2>
+                        <p class="text-slate-500 text-sm mb-6">Enter your school details to create your account.</p>
+
+                        <form id="school-form" method="POST" action="{% url 'portal:setup_wizard' %}?step=school" class="space-y-5">
+                            {% csrf_token %}
+
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Official School Name</label>
+                                <input type="text" name="school_name" required placeholder="e.g., St. Mary's Academy"
+                                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all">
+                            </div>
+
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Unique School Code</label>
+                                <input type="text" name="school_code" required placeholder="e.g., SMA-2026"
+                                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all font-mono uppercase">
+                                <p class="text-[10px] text-slate-400 italic">This code is used for all staff logins.</p>
+                            </div>
+
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Recovery Email (Admin Email)</label>
+                                <input type="email" name="recovery_email" required placeholder="e.g., admin@gmail.com" value="{{ request.user.email|default:'' }}"
+                                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all">
+                            </div>
+
+                            <div class="space-y-1">
+                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest">School Phone Number</label>
+                                <input type="tel" name="school_phone" required placeholder="e.g., 0712 345 678"
+                                    pattern="^(?:\+?254|0)[71]\d{8}$"
+                                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all">
+                                <p class="text-[10px] text-slate-400 italic">Valid Kenyan number, e.g. 0712345678 or +254712345678.</p>
+                            </div>
+
+                            <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                                <label for="accept-terms" class="flex items-start gap-3 cursor-pointer">
+                                    <input id="accept-terms" type="checkbox" name="accept_terms" required class="mt-1 w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                                    <div class="text-sm">
+                                        <span class="font-bold text-slate-700">I accept the terms and conditions</span>
+                                        <p class="text-slate-500 text-xs mt-1">I agree to the <a href="{% url 'portal:terms' %}" target="_blank" onclick="event.stopPropagation()" class="text-indigo-600 font-bold hover:underline">Terms of Service</a> and <a href="{% url 'portal:privacy' %}" target="_blank" onclick="event.stopPropagation()" class="text-indigo-600 font-bold hover:underline">Privacy Policy</a>.</p>
+                                    </div>
+                                </label>
+                            </div>
+
+                            <button id="school-submit" type="submit" class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-100 active:scale-[0.98] flex items-center justify-center gap-2">
+                                <span class="btn-text">Create School</span>
+                                <svg class="btn-spinner hidden w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                            </button>
+                        </form>
+                    </div>
+                {% endif %}
+
+            {% elif step == 'structure' %}
+                <div class="p-8 sm:p-10" x-data="wizardStructure()">
+                    <h2 class="text-xl font-black text-slate-900 mb-2">2. Grades &amp; Streams</h2>
+                    <p class="text-slate-500 text-sm mb-6">Select the grades your school teaches and add streams for each grade.</p>
+
+                    {{ structure_data|json_script:"structure-data" }}
+
+                    <div class="mb-6 p-6 bg-indigo-50 rounded-2xl border border-indigo-100">
+                        <h3 class="text-sm font-black text-slate-900 uppercase tracking-widest mb-2">Bulk Streams</h3>
+                        <p class="text-xs text-slate-500 mb-3">Add the same streams to every selected grade (e.g., Main, East, West).</p>
+                        <div class="flex items-center gap-2 flex-nowrap min-w-0">
+                            <input type="text" x-model="bulkInput" placeholder="e.g., Main, East, West" @keydown.enter.prevent="applyBulkStreams()"
+                                   class="flex-1 min-w-0 px-3 h-9 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all">
+                            <button type="button" @click="applyBulkStreams()" :disabled="!bulkInput.trim()"
+                                    class="px-4 h-9 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-black text-[10px] uppercase tracking-widest rounded-xl transition-colors whitespace-nowrap flex-shrink-0">Apply to Selected</button>
+                        </div>
+                    </div>
+
+                    <div class="mb-6 flex items-center justify-between">
+                        <p class="text-sm text-slate-600">
+                            <span class="text-indigo-600 font-black text-xl" x-text="selectedCount()">0</span>
+                            <span class="text-slate-600 text-sm">grades selected</span>
+                        </p>
+                        <div class="flex gap-3">
+                            <button type="button" @click="selectAll()" class="text-xs font-black text-indigo-600 uppercase tracking-widest hover:text-indigo-800">Select All</button>
+                            <button type="button" @click="clearAll()" class="text-xs font-black text-slate-400 uppercase tracking-widest hover:text-rose-600">Clear All</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-8 items-start">
+                        <template x-for="grade in grades" :key="grade.name">
+                            <div class="rounded-2xl border-2 p-5 transition-all h-fit cursor-pointer"
+                                 :class="grade.selected ? 'bg-indigo-50 border-indigo-200' : 'bg-slate-50 border-slate-100'"
+                                 @click="grade.selected = !grade.selected">
+                                <div class="flex items-center justify-between mb-4 pointer-events-none">
+                                    <div class="flex items-center gap-3">
+                                        <input type="checkbox" x-model="grade.selected" @click.stop class="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 pointer-events-auto">
+                                        <div>
+                                            <h3 class="font-black text-slate-900 text-sm" x-text="grade.name"></h3>
+                                            <p class="text-[10px] font-black uppercase tracking-widest text-slate-500" x-text="formatCategory(grade.category_code)"></p>
+                                        </div>
+                                    </div>
+                                    <span class="text-[10px] font-black uppercase tracking-widest"
+                                          :class="grade.selected ? 'text-emerald-600' : 'text-slate-400'"
+                                          x-text="grade.selected ? 'Active' : 'Off'"></span>
+                                </div>
+
+                                <div x-show="grade.selected" @click.stop class="space-y-3 pointer-events-auto">
+                                    <div class="flex flex-wrap gap-2 min-h-[2.5rem]">
+                                        <template x-for="(stream, sIdx) in grade.streams" :key="stream.name">
+                                            <div class="px-3 py-1.5 bg-white border border-slate-200 rounded-full text-xs font-bold text-slate-700 flex items-center gap-2 shadow-sm">
+                                                <span x-text="stream.name"></span>
+                                                <button type="button" @click="grade.streams.splice(sIdx, 1)" class="text-slate-400 hover:text-rose-500 font-black leading-none">&times;</button>
+                                            </div>
+                                        </template>
+                                        <span x-show="grade.streams.length === 0" class="text-xs text-slate-400 italic">No streams yet.</span>
+                                    </div>
+                                    <div class="flex items-center gap-2 flex-nowrap min-w-0">
+                                        <input type="text" :id="'stream-input-' + grade.name" placeholder="Add stream..."
+                                               @keydown.enter.prevent="addStreamFromInput(grade.name, $event.target.value); $event.target.value = ''"
+                                               class="flex-1 min-w-0 px-3 h-9 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all">
+                                        <button type="button" @click="addStreamFromButton(grade.name)" class="px-4 h-9 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase tracking-widest rounded-xl transition-colors whitespace-nowrap flex-shrink-0">Add</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div x-show="message" class="mb-6 p-4 rounded-2xl text-sm font-bold text-center"
+                         :class="messageType === 'error' ? 'bg-rose-50 text-rose-700 border border-rose-100' : 'bg-emerald-50 text-emerald-700 border border-emerald-100'">
+                        <span x-text="message"></span>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row items-center justify-between gap-4 pt-6 border-t border-slate-100">
+                        <p class="text-sm text-slate-600">
+                            <span class="text-indigo-600 font-black text-xl" x-text="totalStreams()">0</span> streams across
+                            <span class="text-indigo-600 font-black text-xl" x-text="selectedCount()">0</span> grades.
+                        </p>
+                        <div class="flex gap-3">
+                            <a href="?step=school" class="px-5 py-2.5 bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Back</a>
+                            <button type="button" @click="saveStructure()" :disabled="saving"
+                                    class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors flex items-center gap-2">
+                                <span x-show="!saving">Save &amp; Continue</span>
+                                <span x-show="saving">Saving...</span>
+                                <svg x-show="saving" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            {% elif step == 'subjects' %}
+                <div class="p-8 sm:p-10" x-data="wizardSubjects()">
+                    <h2 class="text-xl font-black text-slate-900 mb-2">3. Subjects</h2>
+                    <p class="text-slate-500 text-sm mb-6">Select the subjects taught in each grade category. Add custom subjects if needed.</p>
+
+                    {{ subject_data|json_script:"subject-data" }}
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8 items-start">
+                        <template x-for="cat in categories" :key="cat.code">
+                            <div class="rounded-2xl border-2 p-5 transition-all h-fit"
+                                 :class="hasSelected(cat) ? 'bg-indigo-50 border-indigo-200' : 'bg-slate-50 border-slate-100'">
+                                <template x-if="cat.code === 'SS_CBC'">
+                                    <div class="text-center py-6">
+                                        <h3 class="font-black text-slate-900 text-sm mb-2" x-text="cat.name"></h3>
+                                        <p class="text-xs text-slate-500 mb-4">Senior secondary CBC subjects are configured through pathways.</p>
+                                        <a href="?step=pathways" class="inline-flex px-5 h-9 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase tracking-widest rounded-xl transition-colors items-center justify-center">Configure Pathways</a>
+                                    </div>
+                                </template>
+                                <template x-if="cat.code !== 'SS_CBC'">
+                                    <div>
+                                        <div class="flex items-center justify-between mb-4">
+                                            <h3 class="font-black text-slate-900 text-sm" x-text="cat.name"></h3>
+                                            <span class="text-[10px] font-black uppercase tracking-widest text-emerald-600" x-show="hasSelected(cat)">Active</span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-2 mb-4">
+                                            <template x-for="(sub, sIdx) in cat.subjects" :key="sub.name">
+                                                <button type="button" @click="toggleSubject(cat, sub)" :disabled="!!sub.saving"
+                                                        :class="sub.selected ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'"
+                                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 border rounded-full text-xs font-bold transition-colors">
+                                                    <svg x-show="!sub.selected" class="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                                                    <svg x-show="sub.selected" class="w-3 h-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg>
+                                                    <span x-text="sub.name"></span>
+                                                </button>
+                                            </template>
+                                        </div>
+                                        <div class="flex items-center gap-2 flex-nowrap min-w-0">
+                                            <input type="text" :id="'custom-subject-' + cat.code" placeholder="Add custom subject..."
+                                                   @keydown.enter.prevent="addCustom(cat.code, $event.target.value); $event.target.value = ''"
+                                                   class="flex-1 min-w-0 px-3 h-9 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all">
+                                            <button type="button" @click="addCustomFromInput(cat.code)" class="px-4 h-9 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-[10px] uppercase tracking-widest rounded-xl transition-colors whitespace-nowrap flex-shrink-0">Add</button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div x-show="message" class="mb-6 p-4 rounded-2xl text-sm font-bold text-center"
+                         :class="messageType === 'error' ? 'bg-rose-50 text-rose-700 border border-rose-100' : 'bg-emerald-50 text-emerald-700 border border-emerald-100'">
+                        <span x-text="message"></span>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-6 border-t border-slate-100">
+                        <a href="?step=structure" class="px-5 py-2.5 bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Back</a>
+                        <button type="button" @click="saveSubjects()" :disabled="saving"
+                                class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors flex items-center gap-2">
+                            <span x-show="!saving">Save &amp; Continue</span>
+                            <span x-show="saving">Saving...</span>
+                            <svg x-show="saving" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+            {% elif step == 'pathways' %}
+                <div class="p-8 sm:p-10">
+                    <h2 class="text-xl font-black text-slate-900 mb-2">4. Senior School Pathways</h2>
+                    <p class="text-slate-500 text-sm mb-6">Choose which senior school pathways your school will offer.</p>
+
+                    <div x-data="wizardPathways()">
+                            {{ pathway_data|json_script:"pathway-data" }}
+
+                            <p class="text-xs font-black uppercase tracking-widest text-slate-500 mb-3">1. Enable the pathways your school offers</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">
+                                <template x-for="p in pathways" :key="p.name">
+                                    <div class="rounded-2xl border-2 p-5 transition-all h-fit cursor-pointer"
+                                         :class="p.enabled ? 'bg-indigo-50 border-indigo-200' : 'bg-slate-50 border-slate-100'"
+                                         @click="p.enabled = !p.enabled">
+                                        <div class="flex items-center justify-between pointer-events-none">
+                                            <h3 class="font-black text-slate-900 text-sm" x-text="p.name"></h3>
+                                            <input type="checkbox" x-model="p.enabled" @click.stop class="w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 pointer-events-auto">
+                                        </div>
+                                        <p class="text-[10px] font-black uppercase tracking-widest mt-2"
+                                           :class="p.enabled ? 'text-emerald-600' : 'text-slate-400'"
+                                           x-text="p.enabled ? 'Enabled' : 'Off'"></p>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div class="pt-4 border-t border-slate-100 mb-3">
+                                <p class="text-xs font-black uppercase tracking-widest text-slate-500">2. Configure subject combinations</p>
+                            </div>
+                            <div class="mb-6 flex items-start gap-3 p-4 bg-indigo-50 border border-indigo-200 rounded-2xl">
+                                <svg class="w-5 h-5 text-indigo-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                                <p class="text-sm text-indigo-900 font-medium">
+                                    Don't worry about getting this perfect — you can change subject combinations anytime at the
+                                    <a href="{% url 'portal:senior_school_pathway_selector' %}" class="inline-flex items-center gap-1 font-bold text-indigo-700 underline underline-offset-2 decoration-indigo-300 hover:decoration-indigo-600 transition-colors">
+                                        pathway page
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                                    </a>
+                                </p>
+                            </div>
+                            {% include "portal/partials/pathway_selector_inner.html" with pathway_data=pathway_combinations %}
+
+                            <div x-show="message" class="mb-6 p-4 rounded-2xl text-sm font-bold text-center"
+                                 :class="messageType === 'error' ? 'bg-rose-50 text-rose-700 border border-rose-100' : 'bg-emerald-50 text-emerald-700 border border-emerald-100'">
+                                <span x-text="message"></span>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-6 border-t border-slate-100">
+                                <a href="?step=subjects" class="px-5 py-2.5 bg-white border border-slate-200 hover:border-indigo-300 text-slate-700 rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Back</a>
+                                <button type="button" @click="savePathways()" :disabled="saving"
+                                        class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors flex items-center gap-2">
+                                    <span x-show="!saving">Save &amp; Continue</span>
+                                    <span x-show="saving">Saving...</span>
+                                    <svg x-show="saving" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                                </button>
+                            </div>
+                    </div>
+                </div>
+
+            {% else %}
+                <div class="p-8 sm:p-10 text-center">
+                    <h2 class="text-xl font-black text-slate-900 mb-2">5. Finish Setup</h2>
+                    <p class="text-slate-500 text-sm mb-6">You're all set! Continue to the dashboard to start using the app.</p>
+                    <a href="{% url 'portal:dashboard' %}" class="inline-flex items-center px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">
+                        Go to Dashboard
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Loading overlay -->
+    <div id="wizard-loading" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white/90 hidden">
+        <div class="animate-spin rounded-full h-12 w-12 border-4 border-indigo-200 border-t-indigo-600"></div>
+        <p class="mt-4 text-sm font-bold text-slate-600">Loading step...</p>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const loader = document.getElementById('wizard-loading');
+        const form = document.getElementById('school-form');
+        const submitBtn = document.getElementById('school-submit');
+
+        function showLoader() { loader.classList.remove('hidden'); }
+        function hideLoader() { loader.classList.add('hidden'); }
+
+        // The loader is shown by default in HTML; hide once the page is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', hideLoader);
+        } else {
+            hideLoader();
+        }
+
+        if (form) {
+            form.addEventListener('submit', function() {
+                const btnText = submitBtn.querySelector('.btn-text');
+                const btnSpinner = submitBtn.querySelector('.btn-spinner');
+                if (btnText) btnText.textContent = 'Creating school...';
+                if (btnSpinner) btnSpinner.classList.remove('hidden');
+                submitBtn.disabled = true;
+                showLoader();
+            });
+        }
+    })();
+</script>
+
+<script>
+    function wizardPathways() {
+        return {
+            pathways: JSON.parse(document.getElementById('pathway-data').textContent),
+            saving: false,
+            message: '',
+            messageType: 'error',
+            async savePathways() {
+                this.saving = true;
+                this.message = '';
+                const enabledPathways = {};
+                this.pathways.forEach(p => { enabledPathways[p.name] = p.enabled; });
+                // Only send enabled_pathways — enabled_subjects are auto-saved
+                // by the embedded selector and would be overwritten here.
+                const payload = {
+                    enabled_pathways: enabledPathways
+                };
+                try {
+                    const response = await fetch("{% url 'portal:save_pathway_configuration' %}", {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': '{{ csrf_token }}'
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        window.location.href = "{% url 'portal:setup_wizard' %}?step=finish";
+                    } else {
+                        this.message = data.error || 'Could not save pathways.';
+                        this.messageType = 'error';
+                    }
+                } catch (error) {
+                    this.message = 'A network error occurred.';
+                    this.messageType = 'error';
+                } finally {
+                    this.saving = false;
+                }
+            }
+        }
+    }
+
+    function wizardSubjects() {
+        return {
+            categories: JSON.parse(document.getElementById('subject-data').textContent),
+            saving: false,
+            message: '',
+            messageType: 'error',
+            hasSelected(cat) {
+                return cat.subjects.some(s => s.selected);
+            },
+            addCustom(catCode, value) {
+                const name = (value || '').trim();
+                if (!name) return;
+                const cat = this.categories.find(c => c.code === catCode);
+                if (cat && !cat.subjects.some(s => s.name === name)) {
+                    const sub = { name: name, selected: true, saving: false };
+                    cat.subjects.push(sub);
+                    this.persistSubject(cat, sub);
+                }
+            },
+            toggleSubject(cat, sub) {
+                sub.selected = !sub.selected;
+                this.persistSubject(cat, sub);
+            },
+            async persistSubject(cat, sub) {
+                sub.saving = true;
+                this.message = '';
+                console.log('[subject-chip] saving', sub.name, '->', sub.selected);
+                try {
+                    const response = await fetch("{% url 'portal:setup_wizard' %}?step=subjects", {
+                        method: 'POST',
+                        signal: AbortSignal.timeout(8000),
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': '{{ csrf_token }}'
+                        },
+                        body: JSON.stringify({
+                            subjects: [{ name: sub.name, category_code: cat.code, selected: sub.selected }]
+                        })
+                    });
+                    const text = await response.text();
+                    let data = {};
+                    try { data = JSON.parse(text); } catch (e) {
+                        throw new Error('HTTP ' + response.status + ' (non-JSON response)');
+                    }
+                    if (!response.ok || !data.success) throw new Error(data.error || ('HTTP ' + response.status));
+                    console.log('[subject-chip] saved', sub.name);
+                } catch (error) {
+                    console.error('[subject-chip] save failed:', error.message);
+                    sub.selected = !sub.selected; // revert on failure
+                    this.message = 'Could not save "' + sub.name + '" (' + error.message + '). Please try again.';
+                    this.messageType = 'error';
+                } finally {
+                    sub.saving = false;
+                }
+            },
+            addCustomFromInput(catCode) {
+                const input = document.getElementById('custom-subject-' + catCode);
+                if (input) {
+                    this.addCustom(catCode, input.value);
+                    input.value = '';
+                    input.focus();
+                }
+            },
+            async saveSubjects() {
+                this.saving = true;
+                this.message = '';
+                const payload = {
+                    subjects: this.categories
+                        .filter(cat => cat.code !== 'SS_CBC')
+                        .flatMap(cat =>
+                            cat.subjects.filter(s => s.selected).map(s => ({
+                                name: s.name,
+                                category_code: cat.code
+                            }))
+                        )
+                };
+                try {
+                    const response = await fetch("{% url 'portal:setup_wizard' %}?step=subjects", {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': '{{ csrf_token }}'
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        window.location.href = "{% url 'portal:setup_wizard' %}?step={% if has_senior %}pathways{% else %}finish{% endif %}";
+                    } else {
+                        this.message = data.error || 'Could not save subjects.';
+                        this.messageType = 'error';
+                    }
+                } catch (error) {
+                    this.message = 'A network error occurred.';
+                    this.messageType = 'error';
+                } finally {
+                    this.saving = false;
+                }
+            }
+        }
+    }
+
+    function wizardStructure() {
+        return {
+            grades: JSON.parse(document.getElementById('structure-data').textContent),
+            saving: false,
+            message: '',
+            messageType: 'error',
+            bulkInput: '',
+            formatCategory(code) {
+                const map = {
+                    KINDERGARTEN: 'Kindergarten',
+                    LOWER_PRIMARY: 'Lower Primary',
+                    UPPER_PRIMARY: 'Upper Primary',
+                    JSS: 'Junior Secondary',
+                    SS_CBC: 'Senior Secondary (CBC)',
+                    SS_844: 'Senior Secondary (8-4-4)'
+                };
+                return map[code] || code;
+            },
+            selectedCount() {
+                return this.grades.filter(g => g.selected).length;
+            },
+            totalStreams() {
+                return this.grades.reduce((sum, g) => sum + (g.selected ? g.streams.length : 0), 0);
+            },
+            selectAll() {
+                this.grades.forEach(g => g.selected = true);
+            },
+            clearAll() {
+                this.grades.forEach(g => g.selected = false);
+            },
+            applyBulkStreams() {
+                const names = this.bulkInput.split(/[\,\n]/).map(s => s.trim()).filter(Boolean);
+                if (names.length === 0) return;
+                this.grades.forEach(g => {
+                    if (g.selected) {
+                        names.forEach(name => {
+                            if (!g.streams.some(s => s.name === name)) {
+                                g.streams.push({ name: name });
+                            }
+                        });
+                    }
+                });
+                this.bulkInput = '';
+            },
+            addStreamFromInput(gradeName, value) {
+                this.addStream(gradeName, value);
+            },
+            addStreamFromButton(gradeName) {
+                const input = document.getElementById('stream-input-' + gradeName);
+                if (input) {
+                    this.addStream(gradeName, input.value);
+                    input.value = '';
+                    input.focus();
+                }
+            },
+            addStream(gradeName, value) {
+                const name = (value || '').trim();
+                if (!name) return;
+                const grade = this.grades.find(g => g.name === gradeName);
+                if (grade && !grade.streams.some(s => s.name === name)) {
+                    grade.streams.push({ name: name });
+                }
+            },
+            async saveStructure() {
+                this.saving = true;
+                this.message = '';
+                const payload = {
+                    grades: this.grades
+                        .filter(g => g.selected)
+                        .map(g => ({
+                            name: g.name,
+                            category_code: g.category_code,
+                            streams: g.streams.map(s => ({ name: s.name }))
+                        }))
+                };
+                try {
+                    const response = await fetch("{% url 'portal:save_structure' %}", {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': '{{ csrf_token }}'
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        window.location.href = "{% url 'portal:setup_wizard' %}?step=subjects";
+                    } else {
+                        this.message = data.error || 'Could not save structure.';
+                        this.messageType = 'error';
+                    }
+                } catch (error) {
+                    this.message = 'A network error occurred.';
+                    this.messageType = 'error';
+                } finally {
+                    this.saving = false;
+                }
+            }
+        }
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Print Staff ID Cards | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .app-card { background:#fff; border-radius:1rem; border:1px solid #e2e8f0; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+    .pl-btn {
+        display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
+        padding:.625rem 1rem; font-size:.875rem; font-weight:600; border-radius:.5rem;
+        border:1px solid transparent; transition:all .2s; white-space:nowrap; cursor:pointer; text-decoration:none;
+    }
+    .pl-primary { background:#4f46e5; color:#fff; }
+    .pl-primary:hover { background:#4338ca; }
+    .pl-secondary { background:#fff; color:#334155; border-color:#e2e8f0; }
+    .pl-secondary:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .app-input { background:#fff !important; border:1px solid #e2e8f0 !important; color:#0f172a !important; border-radius:.75rem !important; padding:.625rem .9rem; width:100%; }
+    .micro-label { font-size:10px; font-weight:800; color:#94a3b8; text-transform:uppercase; letter-spacing:.12em; display:block; margin-bottom:6px; }
+    .page-title { font-size:2rem; font-weight:900; color:#0f172a; letter-spacing:-.02em; }
+    .page-sub { color:#475569; font-weight:500; margin-top:4px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
+    <div style="margin-bottom:1.5rem">
+        <h1 class="page-title">Print Staff ID Cards</h1>
+        <p class="page-sub">{{ teachers|length }} staff member{{ teachers|length|pluralize }} · {{ pages }} A4 page{{ pages|pluralize }} (front + back)</p>
+    </div>
+
+    {% if missing_photos %}
+    <div class="app-card" style="padding:20px; border-color:#fbbf24; background:#fffbeb; margin-bottom:1.5rem">
+        <p style="font-weight:900; color:#92400e; font-size:.9rem">⚠ {{ missing_photos|length }} staff member{{ missing_photos|length|pluralize }} ha{{ missing_photos|length|pluralize:"ve,s" }} no photo</p>
+        <p style="font-size:.8rem; color:#92400e; margin-top:4px">A placeholder is printed on their card — photos are set on each staff profile.</p>
+        <p style="font-size:.78rem; color:#78350f; margin-top:8px; font-weight:700">
+            {% for t in missing_photos %}{{ t.first_name }} {{ t.last_name }}{% if not forloop.last %} · {% endif %}{% endfor %}
+        </p>
+    </div>
+    {% endif %}
+
+    <div class="app-card" style="padding:24px; max-width:640px">
+        <form method="GET" action="{% url 'portal:staff_id_cards_pdf' %}">
+            {% if request.GET.teacher %}<input type="hidden" name="teacher" value="{{ request.GET.teacher }}">{% endif %}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="micro-label">Cards per A4 sheet</label>
+                    <select name="layout" class="app-input" style="font-size:14px">
+                        <option value="10" {% if opts.per_sheet == 10 %}selected{% endif %}>10 cards (2 × 5) — standard</option>
+                        <option value="8" {% if opts.per_sheet == 8 %}selected{% endif %}>8 cards (2 × 4) — safer margins</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="micro-label">Page order</label>
+                    <select name="order" class="app-input" style="font-size:14px">
+                        <option value="pairs" {% if opts.order == 'pairs' %}selected{% endif %}>Front + back pairs (duplex: flip on long edge)</option>
+                        <option value="separate" {% if opts.order == 'separate' %}selected{% endif %}>All fronts, then all backs</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="micro-label">Valid until</label>
+                    <input type="date" name="valid_until" value="{{ opts.valid_until|date:'Y-m-d' }}" class="app-input" style="font-size:14px">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="micro-label">Primary</label>
+                        <input type="color" name="primary" value="{{ opts.primary }}" class="app-input" style="padding:4px; height:42px">
+                    </div>
+                    <div>
+                        <label class="micro-label">Accent</label>
+                        <input type="color" name="secondary" value="{{ opts.secondary }}" class="app-input" style="padding:4px; height:42px">
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:20px; flex-wrap:wrap">
+                <button type="submit" class="pl-btn pl-primary">⬇️ Download PDF — print at 100% / Actual size</button>
+                <a href="{% url 'portal:teacher_list' %}" class="pl-btn pl-secondary">← Back</a>
+            </div>
+        </form>
+        <p style="font-size:11px; color:#94a3b8; font-weight:700; margin-top:14px">Administration posts print with their corner role ribbon on the photo badge. Cards are true ID size (85.6 × 54 mm); for duplex printing choose "flip on long edge", then cut along the crop marks.</p>
+    </div>
+</div>
+{% endblock %}

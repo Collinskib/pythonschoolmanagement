@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Candidate Application — {{ candidate.student.first_name }} {{ candidate.student.last_name }}</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; padding: 32px; }
+        .sheet { max-width: 700px; margin: 0 auto; border: 2px solid #0f172a; padding: 32px; }
+        .brand { text-align: center; margin-bottom: 6px; }
+        .brand .logo { width: 64px; height: 64px; object-fit: contain; }
+        h1 { font-size: 18px; text-align: center; margin: 0; letter-spacing: 2px; }
+        .contact { text-align: center; font-size: 10px; color: #64748b; margin: 4px 0 0; }
+        .sub { text-align: center; font-size: 11px; color: #475569; margin: 4px 0 24px; }
+        .rule { border-top: 1px solid #0f172a; margin: 24px 0; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        td { padding: 8px 4px; vertical-align: bottom; }
+        td.lbl { width: 190px; font-weight: 700; color: #475569; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+        td.val { border-bottom: 1px dotted #94a3b8; font-weight: 700; }
+        .section { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; color: #4f46e5; margin: 20px 0 8px; }
+        .check { font-size: 12px; line-height: 2; }
+        .box { display: inline-block; width: 12px; height: 12px; border: 1.5px solid #0f172a; margin-right: 6px; vertical-align: -1px; }
+        .sig { margin-top: 48px; display: flex; justify-content: space-between; font-size: 11px; }
+        .sig div { width: 45%; border-top: 1px solid #0f172a; padding-top: 6px; text-align: center; }
+        .status-PENDING { color: #64748b; }
+        @media print { .noprint { display: none; } body { padding: 0; } .sheet { border-width: 2px; } }
+        .noprint { max-width: 700px; margin: 0 auto 16px; }
+        .noprint button { padding: 8px 20px; font-weight: 700; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="noprint">
+        <button onclick="window.print()">🖨 Print / Save as PDF</button>
+        <button onclick="window.close()">Close</button>
+    </div>
+    <div class="sheet">
+        <div class="brand">
+            {% if branding and branding.logo %}
+            <img src="{{ branding.logo.url }}" alt="School logo" class="logo">
+            {% endif %}
+            <h1>{{ branding.report_card_name|default:election.school.name|upper }}</h1>
+            <p class="contact">
+                {% if election.school.motto %}{{ election.school.motto }} &middot; {% endif %}
+                {% if election.school.address %}{{ election.school.address|linebreaksbr }} &middot; {% endif %}
+                {% if election.school.phone %}Tel: {{ election.school.phone }}{% endif %}
+            </p>
+        </div>
+        <p class="sub">CANDIDATE APPLICATION FORM — {{ election.title }}</p>
+
+        <div class="section">1. Candidate Details</div>
+        <table>
+            <tr><td class="lbl">Full Name</td><td class="val">{{ candidate.student.first_name }} {{ candidate.student.last_name }}</td></tr>
+            <tr><td class="lbl">Admission Number</td><td class="val">{{ candidate.student.admission_number }}</td></tr>
+            <tr><td class="lbl">Grade / Stream</td><td class="val">{% if candidate.student.stream %}{{ candidate.student.stream.grade.name }} — {{ candidate.student.stream.name }}{% else %}{{ candidate.student.grade.name }}{% endif %}</td></tr>
+            <tr><td class="lbl">Position Applied For</td><td class="val">{{ candidate.position.name }} ({{ candidate.position.get_scope_display }})</td></tr>
+        </table>
+
+        <div class="section">2. Clearance</div>
+        <p class="check"><span class="box"></span> Cleared by the relevant departments (academics, discipline, finance)</p>
+
+        <div class="section">3. Vetting</div>
+        <table>
+            <tr><td class="lbl">Vetting Date</td><td class="val">{% if candidate.vetting_at %}{{ candidate.vetting_at|date:"l, d F Y — H:i" }}{% endif %}</td></tr>
+            <tr><td class="lbl">Election Board Decision</td><td class="val"></td></tr>
+        </table>
+
+        <div class="section">4. Declaration</div>
+        <p class="check" style="line-height:1.6">
+            I confirm that the information given is correct and I accept the rules of the
+            {{ election.title }} as set by the school election board.
+        </p>
+
+        <div class="sig">
+            <div>Candidate Signature &amp; Date</div>
+            <div>Returning Officer{% if election.returning_officer %} ({{ election.returning_officer.first_name }} {{ election.returning_officer.last_name }}){% endif %} — Signature &amp; Date</div>
+        </div>
+
+        <p class="sub" style="margin-top:24px">Status: {{ candidate.get_status_display }} · Generated {{ election.created_at|date:"d M Y" }}</p>
+    </div>
+</body>
+</html>

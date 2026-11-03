@@ -1,0 +1,122 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Edit Support Staff | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
+        <!-- Header -->
+        <div class="mb-8">
+            <a href="{% url 'portal:support_staff_list' %}" class="text-blue-600 hover:text-blue-800 text-sm font-medium mb-2 inline-block">
+                &larr; Back to Staff List
+            </a>
+            <h1 class="text-3xl font-bold text-gray-900">Edit Support Staff</h1>
+            <p class="mt-2 text-gray-600">Update the details for {{ staff.full_name }}</p>
+        </div>
+
+        <!-- Form -->
+        <div class="app-card">
+            <form method="post" class="px-6 py-6">
+                {% csrf_token %}
+                
+                <div class="space-y-6">
+                    <!-- Full Name -->
+                    <div>
+                        <label for="full_name" class="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
+                        <input type="text" 
+                               id="full_name" 
+                               name="full_name" 
+                               required 
+                               value="{{ staff.full_name }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                               placeholder="e.g., John Doe">
+                    </div>
+
+                    <!-- Role -->
+                    <div>
+                        <label for="role" class="block text-sm font-medium text-gray-700 mb-2">Role</label>
+                        <input type="text" 
+                               id="role" 
+                               name="role" 
+                               required 
+                               value="{{ staff.role }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                               placeholder="e.g., Security, Nurse, Accountant, Secretary">
+                    </div>
+
+                    <!-- Phone Number -->
+                    <div>
+                        <label for="phone_number" class="block text-sm font-medium text-gray-700 mb-2">Phone Number</label>
+                        <input type="tel" 
+                               id="phone_number" 
+                               name="phone_number" 
+                               required 
+                               pattern="^\+?[0-9 \-]{7,20}$"
+                               value="{{ staff.phone_number }}"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                               placeholder="e.g., +254 712 345 678">
+                        <p class="mt-1 text-sm text-gray-500">Include country code (e.g., +254 for Kenya)</p>
+                    </div>
+
+                    <!-- Account Info (Read-only) -->
+                    <div class="bg-slate-50 rounded-lg p-4">
+                        <p class="text-xs text-gray-500 uppercase tracking-wider mb-2">Account Information</p>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-xs text-gray-500 mb-1">Username</p>
+                                <p class="font-mono text-sm text-gray-900">{{ staff.user.username }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs text-gray-500 mb-1">Date Added</p>
+                                <p class="text-sm text-gray-900">{{ staff.created_at|date:"M d, Y" }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info Box -->
+                <div class="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                    <div class="flex">
+                        <svg class="w-5 h-5 text-blue-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <div class="text-sm text-blue-800">
+                            <p class="font-medium">Note</p>
+                            <p class="mt-1">You can update the staff member's personal information here. To change login credentials, you'll need to delete and recreate the account.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <div class="mt-6 flex justify-end space-x-3">
+                    <a href="{% url 'portal:support_staff_list' %}" class="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition">
+                        Cancel
+                    </a>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium">
+                        Update Staff Details
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

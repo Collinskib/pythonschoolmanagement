@@ -1,0 +1,804 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Timetable Settings | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<style>
+    tr.drop-target {
+        outline: 2px dashed #4f46e5;
+        background-color: #eef2ff !important;
+    }
+    .htmx-indicator { display: none; }
+    .htmx-request .htmx-indicator,
+    .htmx-indicator.htmx-request { display: inline-flex; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin { animation: spin 1s linear infinite; }
+</style>
+<div class="min-h-screen bg-slate-50 py-8">
+    <div x-data="{
+        tabSelected: parseInt(new URLSearchParams(window.location.search).get('tab')) || 1,
+        tabRepositionMarker(button){
+            this.$refs.tabMarker.style.width = button.offsetWidth + 'px';
+            this.$refs.tabMarker.style.height = button.offsetHeight + 'px';
+            this.$refs.tabMarker.style.left = button.offsetLeft + 'px';
+        }
+    }"
+    x-init="$nextTick(() => tabRepositionMarker($refs.tabButtons.children[tabSelected - 1] || $refs.tabButtons.firstElementChild))"
+    class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-8 flex flex-col gap-4">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900">Timetable Settings</h1>
+                <p class="text-slate-600 mt-2">Configure the rooms and daily periods used by your school timetable.</p>
+            </div>
+            {% include 'portal/partials/timetable_nav.html' %}
+        </div>
+
+        <!-- Settings tabs -->
+        <div class="relative w-full mb-6 bg-white/80 backdrop-blur-md rounded-2xl p-2 shadow-sm border border-slate-200/60">
+            <div x-ref="tabButtons" class="relative flex w-full h-12 p-1 gap-1 overflow-x-auto text-slate-500 bg-slate-100/50 rounded-xl select-none">
+                <button @click="tabSelected = 1; tabRepositionMarker($el);" type="button" :class="tabSelected == 1 ? 'text-indigo-600' : 'text-slate-500'" class="relative z-20 flex items-center justify-center w-full h-full min-w-[6.5rem] px-3 text-[11px] font-black uppercase tracking-widest transition-all rounded-lg whitespace-nowrap">Setup</button>
+                <button @click="tabSelected = 2; tabRepositionMarker($el);" type="button" :class="tabSelected == 2 ? 'text-indigo-600' : 'text-slate-500'" class="relative z-20 flex items-center justify-center w-full h-full min-w-[6.5rem] px-3 text-[11px] font-black uppercase tracking-widest transition-all rounded-lg whitespace-nowrap">Rooms</button>
+                <button @click="tabSelected = 3; tabRepositionMarker($el);" type="button" :class="tabSelected == 3 ? 'text-indigo-600' : 'text-slate-500'" class="relative z-20 flex items-center justify-center w-full h-full min-w-[6.5rem] px-3 text-[11px] font-black uppercase tracking-widest transition-all rounded-lg whitespace-nowrap">Periods</button>
+                <button @click="tabSelected = 4; tabRepositionMarker($el);" type="button" :class="tabSelected == 4 ? 'text-indigo-600' : 'text-slate-500'" class="relative z-20 flex items-center justify-center w-full h-full min-w-[8rem] px-3 text-[11px] font-black uppercase tracking-widest transition-all rounded-lg whitespace-nowrap">Teacher Constraints</button>
+                <button @click="tabSelected = 5; tabRepositionMarker($el);" type="button" :class="tabSelected == 5 ? 'text-indigo-600' : 'text-slate-500'" class="relative z-20 flex items-center justify-center w-full h-full min-w-[8rem] px-3 text-[11px] font-black uppercase tracking-widest transition-all rounded-lg whitespace-nowrap">Subject Constraints</button>
+                <div x-ref="tabMarker" class="absolute left-0 z-10 w-1/5 h-full duration-300 ease-out" x-cloak><div class="w-full h-full bg-white rounded-lg shadow-sm"></div></div>
+            </div>
+        </div>
+
+        <!-- Setup Checklist -->
+        <div x-show="tabSelected == 1" x-cloak class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+            <div class="p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Setup checklist</h2>
+                    <p class="text-xs text-slate-500 mt-1">Complete these before generating a timetable.</p>
+                </div>
+                {% if show_elective_groups %}
+                <a href="{% url 'portal:elective_group_settings' %}" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors text-center">Elective (optional) subjects</a>
+                {% endif %}
+                <a href="{% url 'portal:time_allocations' %}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors text-center">Next: Allocations</a>
+            </div>
+            <div class="p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-100 {% if rooms %}bg-emerald-50 border-emerald-100{% else %}bg-amber-50 border-amber-100{% endif %}">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs font-black {% if rooms %}bg-emerald-200 text-emerald-800{% else %}bg-amber-200 text-amber-800{% endif %}">{{ rooms|length }}</span>
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">Rooms</p>
+                        <p class="text-xs text-slate-500">{% if rooms %}Configured{% else %}Add rooms below{% endif %}</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-100 {% if periods %}bg-emerald-50 border-emerald-100{% else %}bg-amber-50 border-amber-100{% endif %}">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs font-black {% if periods %}bg-emerald-200 text-emerald-800{% else %}bg-amber-200 text-amber-800{% endif %}">{{ periods|length }}</span>
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">Daily periods</p>
+                        <p class="text-xs text-slate-500">{% if periods %}Configured{% else %}Add periods below{% endif %}</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-100 {% if subject_assignments_count %}bg-emerald-50 border-emerald-100{% else %}bg-rose-50 border-rose-100{% endif %}">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs font-black {% if subject_assignments_count %}bg-emerald-200 text-emerald-800{% else %}bg-rose-200 text-rose-800{% endif %}">{{ subject_assignments_count }}</span>
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">Subject teachers</p>
+                        <p class="text-xs text-slate-500">{% if subject_assignments_count %}Assigned{% else %}<a href="{% url 'portal:subject_teachers_setup' %}" class="text-indigo-600 font-bold hover:underline">Set up teachers</a>{% endif %}</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-100 {% if teacher_availability_count %}bg-sky-50 border-sky-100{% else %}bg-slate-50 border-slate-100{% endif %}">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs font-black {% if teacher_availability_count %}bg-sky-200 text-sky-800{% else %}bg-slate-200 text-slate-600{% endif %}">{{ teacher_availability_count }}</span>
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">Teacher constraints</p>
+                        <p class="text-xs text-slate-500">{% if teacher_availability_count %}Added{% else %}<a href="#teacher-constraints" class="text-indigo-600 font-bold hover:underline">Optional</a>{% endif %}</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-100 {% if subject_constraints_count %}bg-sky-50 border-sky-100{% else %}bg-slate-50 border-slate-100{% endif %}">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-xs font-black {% if subject_constraints_count %}bg-sky-200 text-sky-800{% else %}bg-slate-200 text-slate-600{% endif %}">{{ subject_constraints_count }}</span>
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">Subject constraints</p>
+                        <p class="text-xs text-slate-500">{% if subject_constraints_count %}Added{% else %}<a href="#subject-constraints" class="text-indigo-600 font-bold hover:underline">Optional</a>{% endif %}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rooms Section -->
+        <div x-show="tabSelected == 2" x-cloak class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+            <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-xl font-bold text-slate-900">Rooms</h2>
+                <span class="text-sm text-slate-500">{{ rooms|length }} room{{ rooms|length|pluralize }}</span>
+            </div>
+
+            <div class="p-6">
+                {% if rooms %}
+                <form method="post" action="{% url 'portal:bulk_delete_rooms' %}" id="rooms-bulk-form">
+                    {% csrf_token %}
+                    <div class="flex items-center justify-between mb-3 min-h-[36px]">
+                        <span id="room-selected-label" class="text-xs font-bold text-slate-400"></span>
+                        <button type="submit" id="room-bulk-delete-btn" onclick="return confirm('Delete the selected rooms? This cannot be undone.');" class="hidden items-center gap-2 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black uppercase tracking-widest transition-all">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                            Delete selected (<span id="room-selected-count">0</span>)
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-bold tracking-wider">
+                                <tr>
+                                    <th class="px-4 py-3 rounded-l-lg w-10">
+                                        <input type="checkbox" id="select-all-rooms" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 align-middle">
+                                    </th>
+                                    <th class="px-4 py-3">Name</th>
+                                    <th class="px-4 py-3">Capacity</th>
+                                    <th class="px-4 py-3">Lab</th>
+                                    <th class="px-4 py-3 rounded-r-lg text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for room in rooms %}
+                                <tr class="hover:bg-slate-50 transition-colors">
+                                    <td class="px-4 py-3">
+                                        <input type="checkbox" name="room_ids" value="{{ room.pk }}" class="room-select w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 align-middle">
+                                    </td>
+                                    <td class="px-4 py-3 font-semibold text-slate-800">{{ room.name }}</td>
+                                    <td class="px-4 py-3 text-slate-600">{{ room.capacity }}</td>
+                                    <td class="px-4 py-3">
+                                        {% if room.is_lab %}
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Yes</span>
+                                        {% else %}
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">No</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-4 py-3 text-right">
+                                        <a href="{% url 'portal:edit_room' room.pk %}" class="inline-flex items-center px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg text-xs font-bold hover:bg-indigo-100 transition-colors mr-2">Edit</a>
+                                        <button type="submit" formaction="{% url 'portal:delete_room' room.pk %}" onclick="return confirm('Delete this room?');" class="inline-flex items-center px-3 py-1.5 bg-rose-50 text-rose-700 rounded-lg text-xs font-bold hover:bg-rose-100 transition-colors">Delete</button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </form>
+                {% else %}
+                <p class="text-slate-500 text-sm">No rooms configured yet.</p>
+                {% endif %}
+
+                <form method="post" action="{% url 'portal:generate_rooms' %}" class="mt-6 bg-slate-50 p-4 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    {% csrf_token %}
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900">Generate Rooms Automatically</h3>
+                        <p class="text-xs text-slate-500 mt-1">Create rooms from all streams. If no streams exist, rooms will be created from grades instead.</p>
+                    </div>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Generate Rooms</button>
+                </form>
+
+                <div class="mt-6 pt-6 border-t border-slate-100">
+                    <h3 class="text-sm font-black text-slate-900 mb-4">Add Lab or Custom Room</h3>
+                    <form method="post" action="{% url 'portal:add_room' %}" class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end bg-slate-50 p-4 rounded-xl">
+                        {% csrf_token %}
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Room Name</label>
+                            <input type="text" name="name" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm" placeholder="e.g. Science Lab">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Capacity</label>
+                            <input type="number" name="capacity" value="40" min="1" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                        <div class="flex items-center gap-2 pb-2">
+                            <input type="checkbox" name="is_lab" id="is_lab" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                            <label for="is_lab" class="text-sm font-semibold text-slate-700">Is Lab</label>
+                        </div>
+                        <button type="submit" class="w-full md:w-auto px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Add Room</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Periods Section -->
+        <div x-show="tabSelected == 3" x-cloak class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-xl font-bold text-slate-900">Daily Periods by School Level</h2>
+                <span class="text-sm text-slate-500">{{ periods|length }} period{{ periods|length|pluralize }} total</span>
+            </div>
+
+            <div class="p-6 space-y-8">
+
+                <div class="bg-indigo-50 border border-indigo-100 p-5 rounded-xl">
+                    <h3 class="text-sm font-black text-slate-900 mb-4">Quick Period Builder</h3>
+                    <p class="text-xs text-slate-500 mb-4">Generate an entire school day for a learning level. Set a start time, lesson length and the durations for two breaks plus games and lunch blocks.</p>
+                    <form method="post" action="{% url 'portal:quick_generate_periods' %}" class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end" id="quickBuilderForm">
+                        {% csrf_token %}
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Level</label>
+                            <select name="learning_stage" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                {% for value, label in learning_stages %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Set name</label>
+                            <input type="text" name="period_group" value="default" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Start</label>
+                            <input type="time" name="start_time" value="08:00" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Lesson (minutes)</label>
+                            <select name="lesson_duration" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                <option value="35">35</option>
+                                <option value="40" selected>40</option>
+                                <option value="45">45</option>
+                                <option value="50">50</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Lessons</label>
+                            <input type="number" name="lesson_count" value="8" min="1" max="12" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Break 1 (minutes)</label>
+                            <input type="number" name="break1_duration" value="20" min="5" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Break 2 (minutes)</label>
+                            <input type="number" name="break2_duration" value="20" min="5" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Games (minutes)</label>
+                            <input type="number" name="games_duration" value="20" min="5" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Lunch (minutes)</label>
+                            <input type="number" name="lunch_duration" value="40" min="5" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                        <button type="submit" class="w-full md:w-auto px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Generate Day</button>
+                    </form>
+                </div>
+
+                {% for stage_value, stage_label in learning_stages %}
+                {% with stage_periods=periods_by_stage|get_item:stage_value %}
+                <details class="bg-white rounded-2xl border border-slate-200 p-4 group" data-stage="{{ stage_value }}" {% if not stage_periods %}open{% endif %}>
+                    <summary class="list-none cursor-pointer">
+                        <div class="flex items-center justify-between gap-4">
+                            <div class="flex items-center gap-3">
+                                <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                                <div>
+                                    <h3 class="text-lg font-black text-slate-900">{{ stage_label }}</h3>
+                                    <p class="text-xs text-slate-500">{{ stage_periods|length }} period{{ stage_periods|length|pluralize }} total</p>
+                                </div>
+                            </div>
+                        </div>
+                    </summary>
+
+                    <div class="mt-4 pt-4 border-t border-slate-100">
+                        <div class="flex items-center gap-2 mb-4">
+                            <form method="post" action="{% url 'portal:seed_default_periods' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="learning_stage" value="{{ stage_value }}">
+                                <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Seed Defaults</button>
+                            </form>
+                            <form method="post" action="{% url 'portal:delete_periods_for_level' %}" class="inline" onsubmit="return confirm('Delete all {{ stage_label }} periods?');">
+                                {% csrf_token %}
+                                <input type="hidden" name="learning_stage" value="{{ stage_value }}">
+                                <button type="submit" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Delete Level</button>
+                            </form>
+                        </div>
+
+                        {% if stage_periods %}
+                        {% regroup stage_periods by period_group as group_list %}
+                        <div class="mb-4">
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">View period set</label>
+                            <select onchange="filterPeriodGroups(this, '{{ stage_value }}')" class="period-group-filter w-full sm:w-auto px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white" data-stage="{{ stage_value }}">
+                                <option value="">All sets</option>
+                                {% for group in group_list %}
+                                <option value="{{ group.grouper }}">{{ group.grouper }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="space-y-6">
+                            {% for group in group_list %}
+                            <div class="rounded-xl border border-slate-200 overflow-hidden period-group" data-stage="{{ stage_value }}" data-group="{{ group.grouper }}">
+                                <div class="bg-slate-50 px-4 py-3 flex items-center justify-between">
+                                    <h4 class="text-sm font-black text-slate-900">{{ group.grouper }}</h4>
+                                    <div class="flex items-center gap-3">
+                                        <a href="#addPeriodForm" class="text-xs font-bold text-indigo-600 hover:text-indigo-800" onclick="document.getElementById('addPeriodForm').querySelector('select[name=learning_stage]').value='{{ stage_value }}'; document.getElementById('addPeriodForm').querySelector('input[name=period_group]').value='{{ group.grouper }}'; document.getElementById('addPeriodForm').scrollIntoView({behavior:'smooth'}); return false;">+ Add period</a>
+                                        <form method="post" action="{% url 'portal:delete_period_group' %}" class="inline" onsubmit="return confirm('Delete the {{ group.grouper }} set for {{ stage_label }}?');">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="learning_stage" value="{{ stage_value }}">
+                                            <input type="hidden" name="period_group" value="{{ group.grouper }}">
+                                            <button type="submit" class="text-xs font-bold text-rose-600 hover:text-rose-800">Delete set</button>
+                                        </form>
+                                    </div>
+                                </div>
+                                <div class="overflow-x-auto w-full min-w-0">
+                                    <table class="w-full text-sm text-left">
+                                        <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-bold tracking-wider">
+                                        <tr>
+                                            <th class="px-4 py-3 rounded-l-lg">#</th>
+                                            <th class="px-4 py-3">Name</th>
+                                            <th class="px-4 py-3">Start</th>
+                                            <th class="px-4 py-3">End</th>
+                                            <th class="px-4 py-3">Break</th>
+                                            <th class="px-4 py-3 rounded-r-lg text-right">Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        {% for period in group.list %}
+                                        <tr class="hover:bg-slate-50 transition-colors {% if period.is_break %}bg-amber-50/50 cursor-move{% endif %}" data-pk="{{ period.pk }}" data-is-break="{% if period.is_break %}true{% else %}false{% endif %}" {% if period.is_break %}draggable="true"{% endif %}>
+                                            <td class="px-4 py-3 text-slate-500">{{ period.sequence }}</td>
+                                            <td class="px-4 py-3">
+                                                <input type="text" name="name_{{ period.pk }}" value="{{ period.name }}" form="save-period-names-form" required maxlength="50" class="w-40 px-2 py-1 text-sm font-semibold text-slate-800 border border-slate-200 rounded-lg focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none">
+                                            </td>
+                                            <td class="px-4 py-3 text-slate-600">{{ period.start_time|time:'H:i' }}</td>
+                                            <td class="px-4 py-3 text-slate-600">{{ period.end_time|time:'H:i' }}</td>
+                                            <td class="px-4 py-3">
+                                                {% if period.is_break %}
+                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Break</span>
+                                                {% else %}
+                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Lesson</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="px-4 py-3 text-right">
+                                                <a href="{% url 'portal:edit_period' period.pk %}" class="inline-flex items-center px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg text-xs font-bold hover:bg-indigo-100 transition-colors mr-2">Edit</a>
+                                                <form method="post" action="{% url 'portal:delete_period' period.pk %}" class="inline" onsubmit="return confirm('Delete this period?');">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="inline-flex items-center px-3 py-1.5 bg-rose-50 text-rose-700 rounded-lg text-xs font-bold hover:bg-rose-100 transition-colors">Delete</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        </div>
+                        {% else %}
+                        <p class="text-slate-500 text-sm bg-slate-50 p-4 rounded-xl">No periods configured for {{ stage_label }} yet. Use the seed button or add one manually.</p>
+                        {% endif %}
+                    </div>
+                </details>
+                {% endwith %}
+                {% endfor %}
+
+                <form id="save-period-names-form" method="post" action="{% url 'portal:save_period_names' %}" class="flex flex-wrap items-center gap-4 mb-6 bg-indigo-50 p-4 rounded-xl" hx-post="{% url 'portal:save_period_names' %}" hx-target="#periods-save-status" hx-swap="innerHTML" hx-indicator="#periods-save-spinner" hx-trigger="change from:input[name^='name_']">
+                    {% csrf_token %}
+                    <span class="text-sm font-semibold text-slate-600">Period names will save automatically when you leave an input.</span>
+                    <span id="periods-save-spinner" class="htmx-indicator text-sm font-bold text-indigo-600 inline-flex items-center gap-2">
+                        <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                        Saving...
+                    </span>
+                    <span id="periods-save-status"></span>
+                </form>
+
+                <form method="post" action="{% url 'portal:add_period' %}" class="grid grid-cols-1 md:grid-cols-10 gap-4 items-end bg-slate-50 p-4 rounded-xl" id="addPeriodForm">
+                    {% csrf_token %}
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Name</label>
+                        <input type="text" name="name" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm" placeholder="e.g. Period 1">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Start</label>
+                        <input type="time" name="start_time" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">End</label>
+                        <input type="time" name="end_time" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Duration (minutes)</label>
+                        <select name="duration" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                            <option value="">Use end time</option>
+                            <option value="30">30</option>
+                            <option value="35">35</option>
+                            <option value="40">40</option>
+                            <option value="45">45</option>
+                            <option value="50">50</option>
+                            <option value="60">60</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Sequence</label>
+                        <input type="number" name="sequence" value="0" min="0" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Level</label>
+                        <select name="learning_stage" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                            {% for value, label in learning_stages %}
+                            <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Period Group</label>
+                        <input type="text" name="period_group" value="default" class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                    </div>
+                    <div class="flex items-center gap-2 pb-2">
+                        <input type="checkbox" name="is_break" id="is_break" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+                        <label for="is_break" class="text-sm font-semibold text-slate-700">Break</label>
+                    </div>
+                    <button type="submit" class="w-full md:w-auto px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Add Period</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Teacher Constraints Section -->
+        <div x-show="tabSelected == 4" x-cloak id="teacher-constraints" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+            <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-xl font-bold text-slate-900">Teacher Constraints</h2>
+                <span class="text-sm text-slate-500">Mark when a teacher is unavailable</span>
+            </div>
+            <div class="p-6 space-y-6">
+                {% if needs_level_teacher %}
+                <div class="bg-rose-50 border border-rose-100 rounded-xl p-4">
+                    <p class="text-sm font-bold text-rose-800 mb-2">
+                        <span class="font-black">{{ needs_level_teacher.first_name }} {{ needs_level_teacher.last_name }}</span> needs a school level before adding constraints.
+                    </p>
+                    <a href="{% url 'portal:edit_teacher' needs_level_teacher.id %}?next={{ request.path }}" class="inline-flex items-center px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">
+                        Set Level for {{ needs_level_teacher.first_name }} {{ needs_level_teacher.last_name }}
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if uncategorized_teachers %}
+                <div class="bg-amber-50 border border-amber-100 rounded-xl p-4">
+                    <p class="text-sm font-bold text-amber-800 mb-2">These teachers are not yet categorized by school level:</p>
+                    <p class="text-xs text-amber-700 mb-3">Click a teacher's name to assign their school level.</p>
+                    <div class="flex flex-wrap gap-2">
+                        {% for t in uncategorized_teachers %}
+                        <a href="{% url 'portal:edit_teacher' t.id %}?next={{ request.path }}" class="px-3 py-1.5 bg-white border border-amber-200 text-amber-800 rounded-lg text-xs font-bold hover:bg-amber-100 transition-colors">
+                            {{ t.name }}
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                {% for stage_value, stage_label in learning_stages %}
+                {% with stage_teachers=teachers_by_stage|get_item:stage_value stage_periods=periods_by_stage|get_item:stage_value stage_availability=availability_by_stage|get_item:stage_value %}
+                <details class="bg-white rounded-2xl border border-slate-200 p-4 group" data-stage="teacher-{{ stage_value }}" {% if not stage_teachers %}open{% endif %}>
+                    <summary class="list-none cursor-pointer">
+                        <div class="flex items-center justify-between gap-4">
+                            <div class="flex items-center gap-3">
+                                <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                                <div>
+                                    <h3 class="text-lg font-black text-slate-900">{{ stage_label }}</h3>
+                                    <p class="text-xs text-slate-500">{{ stage_teachers|length }} teacher{{ stage_teachers|length|pluralize }} &middot; {{ stage_availability|length }} constraint{{ stage_availability|length|pluralize }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </summary>
+
+                    <div class="mt-4 pt-4 border-t border-slate-100">
+                        {% if stage_teachers %}
+                        <form method="post" action="{% url 'portal:add_teacher_availability' %}" class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end bg-slate-50 p-4 rounded-xl mb-4">
+                            {% csrf_token %}
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Teacher</label>
+                                <select name="teacher_id" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                    <option value="">Select teacher</option>
+                                    {% for t in stage_teachers %}
+                                    <option value="{{ t.id }}">{{ t.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Day</label>
+                                <select name="day" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                    <option value="">Select day</option>
+                                    {% for d, label in days %}
+                                    <option value="{{ d }}">{{ label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Period</label>
+                                <select name="period_id" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                    <option value="">Select period</option>
+                                    {% for period in stage_periods %}
+                                    {% if not period.is_break %}
+                                    <option value="{{ period.id }}">{{ period.name }} ({{ period.start_time|time:'H:i' }} - {{ period.end_time|time:'H:i' }})</option>
+                                    {% endif %}
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="w-full md:w-auto px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Add Constraint</button>
+                        </form>
+
+                        {% if stage_availability %}
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-bold tracking-wider">
+                                    <tr>
+                                        <th class="px-4 py-3 rounded-l-lg">Teacher</th>
+                                        <th class="px-4 py-3">Day</th>
+                                        <th class="px-4 py-3">Period</th>
+                                        <th class="px-4 py-3 rounded-r-lg text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    {% for av in stage_availability %}
+                                    <tr class="hover:bg-slate-50 transition-colors">
+                                        <td class="px-4 py-3 font-semibold text-slate-800">{{ av.teacher.first_name }} {{ av.teacher.last_name }}</td>
+                                        <td class="px-4 py-3 text-slate-600">{{ av.get_day_display }}</td>
+                                        <td class="px-4 py-3 text-slate-600">{{ av.period.name }} ({{ av.period.start_time|time:'H:i' }} - {{ av.period.end_time|time:'H:i' }})</td>
+                                        <td class="px-4 py-3 text-right">
+                                            <form method="post" action="{% url 'portal:delete_teacher_availability' av.pk %}" class="inline" onsubmit="return confirm('Remove this constraint?');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="inline-flex items-center px-3 py-1.5 bg-rose-50 text-rose-700 rounded-lg text-xs font-bold hover:bg-rose-100 transition-colors">Delete</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-slate-500 text-sm bg-slate-50 p-4 rounded-xl">No constraints for {{ stage_label }} yet.</p>
+                        {% endif %}
+                        {% else %}
+                        <p class="text-slate-500 text-sm bg-slate-50 p-4 rounded-xl">No teachers assigned to {{ stage_label }} yet. Assign subjects to teachers first.</p>
+                        {% endif %}
+                    </div>
+                </details>
+                {% endwith %}
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Subject Constraints Section -->
+        <div x-show="tabSelected == 5" x-cloak id="subject-constraints" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+            <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-xl font-bold text-slate-900">Subject Constraints</h2>
+                <span class="text-sm text-slate-500">Stop a subject from being scheduled for a stream at a specific time</span>
+            </div>
+            <div class="p-6 space-y-6">
+                {% for stage_value, stage_label in learning_stages %}
+                {% with stage_streams=streams_by_stage|get_item:stage_value stage_periods=periods_by_stage|get_item:stage_value stage_constraints=subject_constraints_by_stage|get_item:stage_value %}
+                <details class="bg-white rounded-2xl border border-slate-200 p-4 group" data-stage="subject-{{ stage_value }}" {% if not stage_streams %}open{% endif %}>
+                    <summary class="list-none cursor-pointer">
+                        <div class="flex items-center justify-between gap-4">
+                            <div class="flex items-center gap-3">
+                                <svg class="w-5 h-5 text-slate-400 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                                <div>
+                                    <h3 class="text-lg font-black text-slate-900">{{ stage_label }}</h3>
+                                    <p class="text-xs text-slate-500">{{ stage_streams|length }} stream{{ stage_streams|length|pluralize }} &middot; {{ stage_constraints|length }} constraint{{ stage_constraints|length|pluralize }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </summary>
+
+                    <div class="mt-4 pt-4 border-t border-slate-100">
+                        {% if stage_streams %}
+                        <form method="post" action="{% url 'portal:add_subject_constraint' %}" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end bg-slate-50 p-4 rounded-xl mb-4">
+                            {% csrf_token %}
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Stream</label>
+                                <select name="stream_id" required class="subject-constraint-stream w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                    <option value="">Select stream</option>
+                                    {% for s in stage_streams %}
+                                    <option value="{{ s.id }}">{{ s.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Subject</label>
+                                <select name="subject_id" required class="subject-constraint-subject w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                    <option value="">Select a stream first</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Period</label>
+                                <select name="period_id" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                    <option value="">Select period</option>
+                                    {% for period in stage_periods %}
+                                    {% if not period.is_break %}
+                                    <option value="{{ period.id }}">{{ period.name }} ({{ period.start_time|time:'H:i' }} - {{ period.end_time|time:'H:i' }})</option>
+                                    {% endif %}
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="w-full md:w-auto px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Add Constraint</button>
+                        </form>
+
+                        {% if stage_constraints %}
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-bold tracking-wider">
+                                    <tr>
+                                        <th class="px-4 py-3 rounded-l-lg">Stream</th>
+                                        <th class="px-4 py-3">Subject</th>
+                                        <th class="px-4 py-3">Period</th>
+                                        <th class="px-4 py-3 rounded-r-lg text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    {% for c in stage_constraints %}
+                                    <tr class="hover:bg-slate-50 transition-colors">
+                                        <td class="px-4 py-3 font-semibold text-slate-800">{{ c.stream.grade.name }} - {{ c.stream.name }}</td>
+                                        <td class="px-4 py-3 text-slate-600">{{ c.subject.name }}</td>
+                                        <td class="px-4 py-3 text-slate-600">{{ c.period.name }} ({{ c.period.start_time|time:'H:i' }} - {{ c.period.end_time|time:'H:i' }})</td>
+                                        <td class="px-4 py-3 text-right">
+                                            <form method="post" action="{% url 'portal:delete_subject_constraint' c.pk %}" class="inline" onsubmit="return confirm('Remove this constraint?');">
+                                                {% csrf_token %}
+                                                <button type="submit" class="inline-flex items-center px-3 py-1.5 bg-rose-50 text-rose-700 rounded-lg text-xs font-bold hover:bg-rose-100 transition-colors">Delete</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <p class="text-slate-500 text-sm bg-slate-50 p-4 rounded-xl">No subject constraints for {{ stage_label }} yet.</p>
+                        {% endif %}
+                        {% else %}
+                        <p class="text-slate-500 text-sm bg-slate-50 p-4 rounded-xl">No streams for {{ stage_label }} yet.</p>
+                        {% endif %}
+                    </div>
+                </details>
+                {% endwith %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    const subjectsByStream = {{ subjects_by_stream_json|safe }};
+</script>
+<script>
+    function filterPeriodGroups(select, stage) {
+        const val = select.value;
+        document.querySelectorAll('.period-group[data-stage="' + stage + '"]').forEach(function(el) {
+            el.style.display = (!val || el.getAttribute('data-group') === val) ? '' : 'none';
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const key = 'timetableSettingsScrollY';
+        const saved = sessionStorage.getItem(key);
+        if (saved !== null) {
+            window.scrollTo({ top: parseInt(saved), behavior: 'auto' });
+            sessionStorage.removeItem(key);
+        }
+        window.addEventListener('beforeunload', function() {
+            sessionStorage.setItem(key, window.scrollY);
+        });
+
+        const builder = document.getElementById('quickBuilderForm');
+        const builderKey = 'quickBuilderValues';
+        if (builder) {
+            const savedBuilder = localStorage.getItem(builderKey);
+            if (savedBuilder) {
+                try {
+                    const data = JSON.parse(savedBuilder);
+                    for (const el of builder.elements) {
+                        if (el.name && data[el.name] !== undefined) {
+                            el.value = data[el.name];
+                        }
+                    }
+                } catch (e) {}
+            }
+            builder.addEventListener('input', function() {
+                const data = {};
+                for (const el of builder.elements) {
+                    if (el.name) data[el.name] = el.value;
+                }
+                localStorage.setItem(builderKey, JSON.stringify(data));
+            });
+        }
+
+        const stageKey = 'timetableStageOpen';
+        const stageState = JSON.parse(localStorage.getItem(stageKey) || '{}');
+        document.querySelectorAll('details[data-stage]').forEach(function(d) {
+            const stage = d.getAttribute('data-stage');
+            if (stageState[stage] !== undefined) {
+                d.open = stageState[stage];
+            }
+            d.addEventListener('toggle', function() {
+                stageState[stage] = d.open;
+                localStorage.setItem(stageKey, JSON.stringify(stageState));
+            });
+        });
+
+        const getCookie = function(name) {
+            const value = '; ' + document.cookie;
+            const parts = value.split('; ' + name + '=');
+            if (parts.length === 2) return parts.pop().split(';').shift();
+            return '';
+        };
+
+        let draggedPk = null;
+        document.querySelectorAll('tr[data-pk][data-is-break="true"]').forEach(function(row) {
+            row.addEventListener('dragstart', function(e) {
+                draggedPk = row.getAttribute('data-pk');
+                e.dataTransfer.effectAllowed = 'move';
+            });
+        });
+
+        function clearDropTargets() {
+            document.querySelectorAll('tr.drop-target').forEach(function(r) {
+                r.classList.remove('drop-target');
+            });
+        }
+
+        document.querySelectorAll('tr[data-pk]').forEach(function(row) {
+            row.addEventListener('dragenter', function(e) {
+                e.preventDefault();
+                clearDropTargets();
+                row.classList.add('drop-target');
+            });
+            row.addEventListener('dragleave', function(e) {
+                row.classList.remove('drop-target');
+            });
+            row.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+            });
+            row.addEventListener('drop', function(e) {
+                e.preventDefault();
+                clearDropTargets();
+                const targetPk = row.getAttribute('data-pk');
+                if (!draggedPk || draggedPk === targetPk) return;
+                fetch('/timetable/periods/reorder/', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken'),
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: 'period_id=' + encodeURIComponent(draggedPk) + '&after_id=' + encodeURIComponent(targetPk)
+                }).then(function() {
+                    window.location.reload();
+                });
+            });
+        });
+
+        function updateSubjectOptions(streamSelect) {
+            const form = streamSelect.closest('form');
+            const subjectSelect = form.querySelector('.subject-constraint-subject');
+            if (!subjectSelect) return;
+            const streamId = streamSelect.value;
+            const subjects = subjectsByStream[streamId] || [];
+            subjectSelect.innerHTML = '<option value="">Select subject</option>';
+            subjects.forEach(function(s) {
+                const opt = document.createElement('option');
+                opt.value = s.id;
+                opt.textContent = s.name;
+                subjectSelect.appendChild(opt);
+            });
+        }
+
+        document.querySelectorAll('.subject-constraint-stream').forEach(function(select) {
+            select.addEventListener('change', function() {
+                updateSubjectOptions(select);
+            });
+        });
+
+        // Room multi-select / bulk delete
+        const selectAll = document.getElementById('select-all-rooms');
+        const roomBoxes = document.querySelectorAll('.room-select');
+        const bulkBtn = document.getElementById('room-bulk-delete-btn');
+        const selectedCount = document.getElementById('room-selected-count');
+        const selectedLabel = document.getElementById('room-selected-label');
+
+        function updateRoomBulkBar() {
+            const checked = document.querySelectorAll('.room-select:checked').length;
+            if (selectedCount) selectedCount.textContent = checked;
+            if (selectedLabel) selectedLabel.textContent = checked ? checked + ' room(s) selected' : '';
+            if (bulkBtn) {
+                bulkBtn.classList.toggle('hidden', checked === 0);
+                bulkBtn.classList.toggle('inline-flex', checked > 0);
+            }
+            if (selectAll) {
+                selectAll.checked = checked > 0 && checked === roomBoxes.length;
+                selectAll.indeterminate = checked > 0 && checked < roomBoxes.length;
+            }
+        }
+
+        if (selectAll) {
+            selectAll.addEventListener('change', function() {
+                roomBoxes.forEach(function(b) { b.checked = selectAll.checked; });
+                updateRoomBulkBar();
+            });
+        }
+        roomBoxes.forEach(function(b) { b.addEventListener('change', updateRoomBulkBar); });
+    });
+</script>
+{% endblock %}

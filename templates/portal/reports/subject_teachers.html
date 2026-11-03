@@ -1,158 +1,787 @@
 {% extends 'portal/base.html' %}
 
-{% block title %}Faculty Assignment | Mwalimu Ease{% endblock %}
+{% block title %}Subject Teachers Assignment | Mwalimu Ease{% endblock %}
 
 {% block extra_css %}
 <style>
-    .report-card {
-        background: white;
-        border-radius: 2rem;
-        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 15px 30px -10px rgba(0, 0, 0, 0.3);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
     }
     
-    .card-sky { background: #f0f9ff; border-top: 5px solid #0ea5e9; }
-
-    .text-report-dark { color: #0f172a; }
-    .text-report-muted { color: #475569; }
+    .grade-card {
+        background: white;
+        border-radius: 1.5rem;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+    }
     
-    .report-input {
-        @apply w-full px-4 py-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-sky-500 outline-none transition-all text-slate-900 placeholder-slate-400 font-bold text-sm;
+    .grade-card:hover {
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+    
+    .stream-section {
+        border-left: 3px solid #0ea5e9;
+        background: #f0f9ff;
+        border-radius: 0.75rem;
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+    
+    .subject-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.75rem;
+        border-radius: 0.5rem;
+        background: white;
+        margin-bottom: 0.5rem;
+        transition: all 0.2s ease;
+        border: 1px solid #e2e8f0;
+    }
+    
+    .subject-row:hover {
+        border-color: #0ea5e9;
+        transform: translateX(4px);
+    }
+    
+    .subject-row.assigned {
+        background: #f0fdf4;
+        border-color: #10b981;
+    }
+    
+    .teacher-select {
+        padding: 0.5rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.5rem;
+        font-size: 0.875rem;
+        min-width: 200px;
+        background: white;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    
+    .teacher-select:focus {
+        outline: none;
+        border-color: #0ea5e9;
+        box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.1);
+    }
+    
+    .save-status {
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0.25rem 0.5rem;
+        border-radius: 0.375rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+    }
+    
+    .save-status.saving {
+        background: #dbeafe;
+        color: #1e40af;
+    }
+    
+    .save-status.saved {
+        background: #dcfce7;
+        color: #166534;
+    }
+    
+    .save-status.error {
+        background: #fee2e2;
+        color: #991b1b;
+    }
+    
+    .add-subject-btn {
+        background: #0ea5e9;
+        color: white;
+        border: none;
+        padding: 0.5rem 1rem;
+        border-radius: 0.5rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    
+    .add-subject-btn:hover {
+        background: #0284c7;
+    }
+    
+    .attention-btn {
+        background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+        color: white;
+        box-shadow: 0 10px 15px -3px rgba(234, 88, 12, 0.4);
+        animation: pulse-attention 2s infinite;
+        border: 2px solid white;
+    }
+
+    .attention-btn:hover {
+        background: linear-gradient(135deg, #fbbf24 0%, #f97316 100%);
+        transform: translateY(-2px) scale(1.05);
+        box-shadow: 0 14px 20px -3px rgba(234, 88, 12, 0.5);
+    }
+
+    @keyframes pulse-attention {
+        0%, 100% { transform: scale(1); box-shadow: 0 10px 15px -3px rgba(234, 88, 12, 0.4); }
+        50% { transform: scale(1.05); box-shadow: 0 14px 25px -3px rgba(234, 88, 12, 0.6); }
+    }
+
+    .quick-assign-panel {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+    
+    .hidden {
+        display: none !important;
+    }
+    
+    .assignment-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.875rem;
+    }
+    
+    .assignment-table th,
+    .assignment-table td {
+        padding: 0.75rem;
+        border-bottom: 1px solid #e2e8f0;
+        vertical-align: middle;
+    }
+    
+    .assignment-table th {
+        background: #f8fafc;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-size: 0.75rem;
+        color: #64748b;
+    }
+    
+    .assignment-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        align-items: flex-start;
+        padding: 0.5rem;
+        border-radius: 0.5rem;
+        border: 1px solid transparent;
+        transition: all 0.2s ease;
+        min-width: 180px;
+    }
+    
+    .assignment-cell:hover {
+        border-color: #0ea5e9;
+        background: #f0f9ff;
+    }
+    
+    .assignment-cell.assigned {
+        background: #f0fdf4;
+        border-color: #10b981;
+    }
+    
+    .assignment-cell .teacher-select {
+        min-width: auto;
+        width: 100%;
+    }
+
+    .subject-delete-btn {
+        color: #cbd5e1;
+        padding: 0.25rem;
+        border-radius: 0.375rem;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        flex-shrink: 0;
+    }
+
+    .subject-delete-btn:hover {
+        color: #e11d48;
+        background: #fff1f2;
+    }
+
+    .delete-modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.55);
+        backdrop-filter: blur(2px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 100;
+        padding: 1rem;
+    }
+
+    .delete-modal {
+        background: white;
+        border-radius: 1rem;
+        max-width: 28rem;
+        width: 100%;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+        animation: modal-in 0.2s ease-out;
+    }
+
+    @keyframes modal-in {
+        from { transform: scale(0.95) translateY(8px); opacity: 0; }
+        to { transform: scale(1) translateY(0); opacity: 1; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 100)">
-    {% include 'portal/partials/sidebar.html' with active='reports' %}
-
-    <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
-        <div class="max-w-6xl mx-auto">
+<div class="min-h-screen bg-transparent">
+    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16">
+        <div class="max-w-7xl mx-auto">
             
             <!-- Header Section -->
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-16"
-                 x-show="loaded"
-                 x-transition:enter="transition ease-out duration-700"
-                 x-transition:enter-start="opacity-0 -translate-x-8"
-                 x-transition:enter-end="opacity-100 translate-x-0">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
                 <div>
-                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-sky-300 hover:text-white mb-6 transition-colors group">
+                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-4 transition-colors group">
                         <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                        <span class="text-[10px] font-black uppercase tracking-widest">Back to Hub</span>
+                        <span class="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
                     </a>
-                    <h1 class="text-5xl font-black text-white tracking-tighter mb-4">
-                        Subject <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-indigo-300">Teachers</span>
+                    <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-2">
+                        Subject <span class="text-sky-600">Teachers</span> Assignment
                     </h1>
-                    <p class="text-slate-300 text-lg leading-relaxed max-w-xl font-medium">Delegate academic subjects to specialized faculty across institutional streams.</p>
+                    <p class="text-slate-600 text-sm">Manage subject teacher assignments by grade and stream</p>
+
+                    <div class="flex flex-wrap gap-3 mt-4">
+                        <div class="bg-white border border-slate-200 rounded-xl px-4 py-2 text-center min-w-[6rem] shadow-sm">
+                            <p class="text-[10px] font-black uppercase tracking-widest text-slate-500">Total</p>
+                            <p class="text-2xl font-black text-slate-900">{{ total_learning_areas }}</p>
+                        </div>
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2 text-center min-w-[6rem] shadow-sm">
+                            <p class="text-[10px] font-black uppercase tracking-widest text-emerald-700">Assigned</p>
+                            <p class="text-2xl font-black text-emerald-700">{{ assigned_learning_areas }}</p>
+                        </div>
+                        <div class="bg-rose-50 border border-rose-200 rounded-xl px-4 py-2 text-center min-w-[6rem] shadow-sm">
+                            <p class="text-[10px] font-black uppercase tracking-widest text-rose-700">Without teacher</p>
+                            <p class="text-2xl font-black text-rose-700">{{ unassigned_learning_areas }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-3">
+                    <a href="{% url 'portal:bulk_upload_subject_teachers' %}" class="attention-btn flex items-center gap-2 px-4 py-2 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
+                        Bulk Upload JSON
+                    </a>
+                    <a href="{% url 'portal:timetable_settings' %}" class="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
+                        🕒 Periods & Rooms
+                    </a>
+                    <a href="{% url 'portal:time_allocations' %}" class="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-black text-xs uppercase tracking-widest transition-all">
+                        📋 Time Allocations
+                    </a>
+                    <a href="{% url 'portal:timetable_generate' %}" class="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs uppercase tracking-widest transition-all">
+                        ⚙️ Generate Timetable
+                    </a>
                 </div>
             </div>
 
-            <!-- Creation Form -->
-            <div class="report-card card-sky p-10 mb-16"
-                 x-show="loaded"
-                 x-transition:enter="transition ease-out duration-700 delay-100"
-                 x-transition:enter-start="opacity-0 translate-y-8"
-                 x-transition:enter-end="opacity-100 translate-y-0">
-                
-                <form method="POST" class="space-y-8 relative z-10">
-                    {% csrf_token %}
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-report-muted font-black uppercase tracking-[0.2em] ml-2">Lead Instructor</label>
-                            <select name="teacher_id" required class="report-input">
-                                <option value="">Select Faculty</option>
-                                {% for teacher in teachers %}
-                                <option value="{{ teacher.id }}">{{ teacher.first_name }} {{ teacher.last_name }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-report-muted font-black uppercase tracking-[0.2em] ml-2">Academic Subject</label>
-                            <select name="subject_id" required class="report-input">
-                                <option value="">Select Subject</option>
-                                {% for subject in subjects %}
-                                <option value="{{ subject.id }}">{{ subject.name }} ({{ subject.system }})</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="space-y-4">
-                            <label class="text-[10px] text-report-muted font-black uppercase tracking-[0.2em] ml-2">Target Stream</label>
-                            <select name="stream_id" required class="report-input">
-                                <option value="">Select Stream</option>
-                                {% for stream in streams %}
-                                <option value="{{ stream.id }}">{{ stream.grade.name }} - {{ stream.name }}</option>
-                                {% endfor %}
-                            </select>
+            <!-- Grouped Assignments by Grade -->
+            <div class="space-y-6">
+                {% for grade, grade_data in grouped_data.items %}
+                <div class="grade-card">
+                    <div class="p-6 border-b border-slate-100">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h2 class="text-2xl font-black text-slate-900">{{ grade.name }}</h2>
+                                <p class="text-sm text-slate-500">{{ grade_data.stream_count }} stream{{ grade_data.stream_count|pluralize }} · {{ grade_data.subjects|length }} subject{{ grade_data.subjects|length|pluralize }}</p>
+                            </div>
+                            <button onclick="showAddSubject()" class="add-subject-btn">
+                                + Add Subject
+                            </button>
                         </div>
                     </div>
                     
-                    <div class="flex justify-end">
-                        <button type="submit" class="px-12 py-5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl font-black uppercase tracking-[0.3em] text-xs transition-all shadow-xl shadow-sky-200 active:scale-95">
-                            Commit Mapping
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            <!-- Assignments List -->
-            <div class="report-card overflow-hidden"
-                 x-show="loaded"
-                 x-transition:enter="transition ease-out duration-700 delay-200">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-100">
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-sky-600">Stream Assignment</th>
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-sky-600">Core Subject</th>
-                                <th class="px-8 py-6 text-[10px] font-black uppercase tracking-[0.2em] text-sky-600">Instructor</th>
-                                <th class="px-8 py-6 text-right"></th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-50 bg-white">
-                            {% for assignment in assignments %}
-                            <tr class="hover:bg-slate-50 transition-colors group/row">
-                                <td class="px-8 py-5">
-                                    <div class="text-sm font-black text-report-dark">{{ assignment.stream.grade.name }}</div>
-                                    <div class="text-[8px] text-report-muted font-black uppercase tracking-widest mt-1">{{ assignment.stream.name }} Stream</div>
-                                </td>
-                                <td class="px-8 py-5">
-                                    <span class="px-4 py-1.5 bg-sky-50 border border-sky-100 rounded-full text-[10px] font-black text-sky-700 group-hover/row:border-sky-300 transition-all">{{ assignment.subject.name }}</span>
-                                </td>
-                                <td class="px-8 py-5">
-                                    <div class="flex items-center gap-4">
-                                        <div class="w-10 h-10 rounded-xl bg-sky-100 flex items-center justify-center text-sky-700 font-black border border-sky-200 group-hover/row:scale-110 transition-all">
-                                            {{ assignment.teacher.first_name|first }}
+                    <div class="p-6 overflow-x-auto">
+                        <table class="assignment-table">
+                            <thead>
+                                <tr>
+                                    <th class="text-left">Subject</th>
+                                    {% for stream_data in grade_data.streams %}
+                                    <th class="text-center">{% if stream_data.stream %}{{ stream_data.stream.name }}{% else %}Whole Grade{% endif %}</th>
+                                    {% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for subject in grade_data.subjects %}
+                                <tr>
+                                    <td class="font-bold text-slate-800 whitespace-nowrap">
+                                        <div class="flex items-center gap-2">
+                                            <div>
+                                                {{ subject.name }}
+                                                <span class="block text-xs text-slate-500 font-normal">
+                                                    ({{ subject.get_system_display }})
+                                                </span>
+                                            </div>
+                                            {% if request.user.role == 'ADMIN' %}
+                                            <button type="button"
+                                                    onclick="confirmDeleteSubject({{ subject.id }}, '{{ subject.name|escapejs }}', this)"
+                                                    title="Delete subject"
+                                                    class="subject-delete-btn">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1-1v3M4 7h16"></path></svg>
+                                            </button>
+                                            {% endif %}
                                         </div>
-                                        <div class="text-sm font-black text-report-dark">{{ assignment.teacher.first_name }} {{ assignment.teacher.last_name }}</div>
-                                    </div>
-                                </td>
-                                <td class="px-8 py-5 text-right">
-                                    <form action="{% url 'portal:delete_subject_teacher' assignment.id %}" method="POST" class="inline">
-                                        {% csrf_token %}
-                                        <button type="submit" onclick="return confirm('Delete this assignment context?')" class="w-10 h-10 bg-rose-50 rounded-xl flex items-center justify-center text-rose-600 border border-rose-100 hover:bg-rose-600 hover:text-white transition-all opacity-0 group-hover/row:opacity-100 shadow-sm">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="4" class="px-8 py-20 text-center">
-                                    <div class="w-20 h-20 bg-slate-100 rounded-[2.5rem] flex items-center justify-center mx-auto mb-6 border border-slate-200">
-                                        <span class="text-4xl filter grayscale opacity-20">👤</span>
-                                    </div>
-                                    <h3 class="text-xl font-black text-report-muted uppercase tracking-widest">Zero Assignments Located</h3>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                                    </td>
+                                    {% for stream_data in grade_data.streams %}
+                                    <td class="text-center">
+                                        <div class="assignment-cell" 
+                                             data-subject-id="{{ subject.id }}" 
+                                             data-stream-id="{{ stream_data.key }}"
+                                             data-grade-id="{{ grade.id }}">
+                                            <select class="teacher-select" 
+                                                    onchange="assignTeacher({{ subject.id }}, '{{ stream_data.key }}', this.value, this)"
+                                                    id="select-{{ subject.id }}-{{ stream_data.key }}">
+                                                <option value="">Select Teacher</option>
+                                                {% for teacher in teachers %}
+                                                <option value="{{ teacher.id }}">{{ teacher.first_name }} {{ teacher.last_name }}</option>
+                                                {% endfor %}
+                                            </select>
+
+                                            <div class="flex items-center gap-2 mt-2">
+                                                <div class="flex flex-col items-start">
+                                                    <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Lessons/wk</label>
+                                                    <input type="number" min="1" value="1"
+                                                           title="Number of lessons per week for this subject"
+                                                           class="lessons-input w-14 px-1 py-1 text-xs rounded border border-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-200 outline-none"
+                                                           onchange="saveAssignmentFromInput(this)">
+                                                </div>
+                                                <div class="flex flex-col items-start">
+                                                    <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Doubles/wk</label>
+                                                    <input type="number" min="0" value="0"
+                                                           title="Double lessons per week (two consecutive periods)"
+                                                           class="double-input w-14 px-1 py-1 text-xs rounded border border-slate-200 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-200 outline-none"
+                                                           onchange="saveAssignmentFromInput(this)">
+                                                </div>
+                                            </div>
+
+                                            <div class="save-status hidden" id="status-{{ subject.id }}-{{ stream_data.key }}">
+                                                <span class="saving-indicator">● Saving...</span>
+                                            </div>
+
+                                            <button onclick="deleteAssignment({{ subject.id }}, '{{ stream_data.key }}', this)" 
+                                                    class="text-rose-500 hover:text-rose-700 transition-colors hidden delete-btn">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1-1v3M4 7h16"></path></svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                    {% endfor %}
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="{{ grade_data.streams|length|add:1 }}" class="text-center py-4 text-slate-400 text-sm">
+                                        No subjects configured for this grade
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
+                {% empty %}
+                <div class="grade-card p-12 text-center">
+                    <div class="text-slate-400 mb-4">
+                        <svg class="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0 -3.332.477-4.5 1.253"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-black text-slate-400 uppercase tracking-widest">No Grades Found</h3>
+                    <p class="text-slate-500 mt-2">Please set up your school structure first</p>
+                </div>
+                {% endfor %}
             </div>
         </div>
     </div>
 </div>
+
+{% if request.user.role == 'ADMIN' %}
+<!-- Delete Subject Warning Modal -->
+<div id="delete-subject-modal" class="delete-modal-overlay hidden">
+    <div class="delete-modal">
+        <div class="bg-rose-50 border-b border-rose-100 px-6 py-4 flex items-start gap-3">
+            <div class="bg-rose-100 text-rose-600 rounded-full p-2 flex-shrink-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </div>
+            <div>
+                <h3 class="text-lg font-black text-rose-700">Delete Subject</h3>
+                <p id="delete-subject-subtitle" class="text-xs text-rose-500 font-semibold uppercase tracking-wider">This action cannot be undone</p>
+            </div>
+        </div>
+        <div class="px-6 py-5">
+            <p class="text-sm text-slate-700 mb-4">
+                You are about to <span id="delete-subject-verb">permanently delete</span>
+                <span id="delete-subject-name" class="font-black text-slate-900"></span>
+                from the school curriculum.
+            </p>
+            <div id="delete-subject-impact" class="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 mb-4 text-sm text-amber-800 space-y-1"></div>
+            <p id="delete-subject-note" class="text-xs text-slate-500">All related teacher assignments, marks, timetable entries and constraints will also be deleted.</p>
+        </div>
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+            <button type="button" onclick="hideDeleteSubjectModal()"
+                    class="px-4 py-2 rounded-lg border border-slate-300 text-slate-600 text-sm font-bold hover:bg-slate-100 transition-colors">
+                Cancel
+            </button>
+            <form id="delete-subject-form" method="post" action="">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit"
+                        class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition-colors">
+                    Yes, Delete Subject
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+    // Per-subject deletion impact (assignments + marks that would be removed)
+    const subjectImpact = {{ subject_impact|safe|default:'{}' }};
+
+    const deleteSubjectModal = document.getElementById('delete-subject-modal');
+    const deleteSubjectForm = document.getElementById('delete-subject-form');
+
+    function confirmDeleteSubject(subjectId, subjectName) {
+        if (!deleteSubjectModal || !deleteSubjectForm) return;
+
+        document.getElementById('delete-subject-name').textContent = subjectName;
+
+        const impact = subjectImpact[subjectId] || { assignments: 0, marks: 0, standard: false };
+        const impactEl = document.getElementById('delete-subject-impact');
+        const parts = [];
+
+        if (impact.standard) {
+            // Standard curriculum subject -> unchecked at Subject Setup, record kept
+            document.getElementById('delete-subject-verb').textContent = 'remove';
+            document.getElementById('delete-subject-subtitle').textContent = 'Can be restored in Subject Setup';
+            if (impact.assignments > 0) {
+                parts.push(`<div>• <strong>${impact.assignments}</strong> teacher assignment${impact.assignments === 1 ? '' : 's'} will be removed</div>`);
+            }
+            parts.push('<div>• It will show as <strong>unchecked</strong> in Subject Setup — re-check it there to restore it</div>');
+            if (impact.marks > 0) {
+                parts.push(`<div>• Its <strong>${impact.marks}</strong> student mark${impact.marks === 1 ? '' : 's'} and history will be <strong>preserved</strong></div>`);
+            }
+            document.getElementById('delete-subject-note').textContent =
+                'This is a standard curriculum subject, so it is deactivated rather than permanently deleted.';
+        } else {
+            // Custom school-created subject -> fully deleted
+            document.getElementById('delete-subject-verb').textContent = 'permanently delete';
+            document.getElementById('delete-subject-subtitle').textContent = 'This action cannot be undone';
+            if (impact.assignments > 0) {
+                parts.push(`<div>• <strong>${impact.assignments}</strong> teacher assignment${impact.assignments === 1 ? '' : 's'} will be removed</div>`);
+            }
+            if (impact.marks > 0) {
+                parts.push(`<div>• <strong>${impact.marks}</strong> student mark${impact.marks === 1 ? '' : 's'} will be permanently lost</div>`);
+            }
+            if (parts.length === 0) {
+                parts.push('<div>• No teacher assignments or marks are linked to this subject</div>');
+            }
+            document.getElementById('delete-subject-note').textContent =
+                'This is a custom subject created by your school — it will be deleted completely along with its related data.';
+        }
+        impactEl.innerHTML = parts.join('');
+
+        deleteSubjectForm.action = `/academics/subjects/delete/${subjectId}/`;
+        deleteSubjectModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function hideDeleteSubjectModal() {
+        if (!deleteSubjectModal) return;
+        deleteSubjectModal.classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+
+    if (deleteSubjectModal) {
+        deleteSubjectModal.addEventListener('click', function(e) {
+            if (e.target === deleteSubjectModal) hideDeleteSubjectModal();
+        });
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') hideDeleteSubjectModal();
+        });
+    }
+
+    // Store existing assignments for initialization
+    const existingAssignments = {
+        {% for assignment in assignments %}
+        '{{ assignment.canonical_subject_id }}_{% if assignment.stream_id %}{{ assignment.stream_id }}{% else %}g{{ assignment.grade_id }}{% endif %}': {
+            teacherId: {{ assignment.teacher.id }},
+            assignmentId: {{ assignment.id }},
+            lessonsPerWeek: {{ assignment.lessons_per_week }},
+            doubleLessonsPerWeek: {{ assignment.double_lessons_per_week }}
+        },
+        {% endfor %}
+    };
+    
+    // Initialize existing assignments
+    document.addEventListener('DOMContentLoaded', function() {
+        for (const [key, assignment] of Object.entries(existingAssignments)) {
+            const [subjectId, streamId] = key.split('_');
+            const cell = document.querySelector(`[data-subject-id="${subjectId}"][data-stream-id="${streamId}"]`);
+            const select = cell?.querySelector('select');
+            const lessonsInput = cell?.querySelector('.lessons-input');
+            const doubleInput = cell?.querySelector('.double-input');
+            const deleteBtn = cell?.querySelector('.delete-btn');
+
+            if (select) {
+                select.value = assignment.teacherId;
+            }
+
+            if (lessonsInput) {
+                lessonsInput.value = assignment.lessonsPerWeek;
+            }
+            if (doubleInput) {
+                doubleInput.value = assignment.doubleLessonsPerWeek;
+            }
+
+            if (cell) {
+                cell.classList.add('assigned');
+                cell.setAttribute('data-assignment-id', assignment.assignmentId);
+            }
+
+            if (deleteBtn) {
+                deleteBtn.classList.remove('hidden');
+            }
+        }
+    });
+
+    function saveAssignmentFromInput(input) {
+        const cell = input.closest('.assignment-cell');
+        const subjectId = cell.getAttribute('data-subject-id');
+        const gradeId = cell.getAttribute('data-grade-id');
+        const isLessons = input.classList.contains('lessons-input');
+        const isDouble = input.classList.contains('double-input');
+        const newValue = input.value;
+
+        const cells = document.querySelectorAll(`.assignment-cell[data-subject-id="${subjectId}"][data-grade-id="${gradeId}"]`);
+        cells.forEach(targetCell => {
+            const targetSelect = targetCell.querySelector('select');
+            const lessonsInput = targetCell.querySelector('.lessons-input');
+            const doubleInput = targetCell.querySelector('.double-input');
+
+            let lessons = lessonsInput.value;
+            let doubleLessons = doubleInput.value;
+            if (isLessons) lessons = newValue;
+            if (isDouble) doubleLessons = newValue;
+
+            lessonsInput.value = lessons;
+            doubleInput.value = doubleLessons;
+
+            if (targetSelect && targetSelect.value) {
+                assignTeacher(
+                    targetCell.getAttribute('data-subject-id'),
+                    targetCell.getAttribute('data-stream-id'),
+                    targetSelect.value,
+                    targetSelect,
+                    parseInt(lessons) || 1,
+                    parseInt(doubleLessons) || 0
+                );
+            }
+        });
+    }
+
+    function getCsrfToken() {
+        const csrfEl = document.querySelector('[name=csrfmiddlewaretoken]');
+        if (csrfEl) return csrfEl.value;
+
+        const cookie = document.cookie
+            .split(';')
+            .map((part) => part.trim())
+            .find((part) => part.startsWith('csrftoken='));
+
+        return cookie ? decodeURIComponent(cookie.split('=')[1]) : '';
+    }
+
+    function assignTeacher(subjectId, streamId, teacherId, selectElement, lessonsPerWeek, doubleLessonsPerWeek) {
+        if (!teacherId) {
+            // If no teacher selected, we could delete the assignment
+            return;
+        }
+
+        let cell;
+        if (selectElement) {
+            cell = selectElement.closest('.assignment-cell');
+            if (!lessonsPerWeek) {
+                lessonsPerWeek = parseInt(cell?.querySelector('.lessons-input')?.value) || 1;
+            }
+            if (doubleLessonsPerWeek === undefined || doubleLessonsPerWeek === null) {
+                doubleLessonsPerWeek = parseInt(cell?.querySelector('.double-input')?.value) || 0;
+            }
+        } else {
+            if (!lessonsPerWeek) {
+                lessonsPerWeek = parseInt(document.getElementById('quick-lessons')?.value) || 1;
+            }
+            if (doubleLessonsPerWeek === undefined || doubleLessonsPerWeek === null) {
+                doubleLessonsPerWeek = parseInt(document.getElementById('quick-double')?.value) || 0;
+            }
+        }
+
+        // 'g<grade_id>' keys mark grade-level columns for grades without streams
+        const isGradeLevel = String(streamId).startsWith('g');
+        const gradeId = isGradeLevel
+            ? String(streamId).slice(1)
+            : (cell ? cell.getAttribute('data-grade-id') : null);
+
+        const statusElement = document.getElementById(`status-${subjectId}-${streamId}`);
+        if (statusElement) {
+            statusElement.classList.remove('hidden');
+            statusElement.innerHTML = '<span class="saving-indicator">● Saving...</span>';
+            statusElement.className = 'save-status saving';
+        }
+
+        fetch('/api/subject-teachers/save/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken(),
+            },
+            body: JSON.stringify({
+                subject_id: subjectId,
+                stream_id: isGradeLevel ? null : streamId,
+                grade_id: gradeId,
+                teacher_id: teacherId,
+                lessons_per_week: lessonsPerWeek,
+                double_lessons_per_week: doubleLessonsPerWeek
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                if (statusElement) {
+                    statusElement.innerHTML = '✓ Saved';
+                    statusElement.className = 'save-status saved';
+                    
+                    setTimeout(() => {
+                        statusElement.classList.add('hidden');
+                    }, 2000);
+                }
+                
+                // Update the cell styling
+                if (!cell) {
+                    cell = document.querySelector(`[data-subject-id="${subjectId}"][data-stream-id="${streamId}"]`);
+                }
+                const select = cell?.querySelector('select');
+                if (select) {
+                    select.value = teacherId;
+                }
+                const lessonsInput = cell?.querySelector('.lessons-input');
+                const doubleInput = cell?.querySelector('.double-input');
+                if (lessonsInput) lessonsInput.value = lessonsPerWeek;
+                if (doubleInput) doubleInput.value = doubleLessonsPerWeek;
+
+                if (cell) {
+                    cell.classList.add('assigned');
+
+                    const deleteBtn = cell.querySelector('.delete-btn');
+                    if (deleteBtn) {
+                        deleteBtn.classList.remove('hidden');
+                    }
+
+                    // Update assignment ID on the cell
+                    cell.setAttribute('data-assignment-id', data.assignment_id);
+
+                    // Update the assignments data for future reference
+                    existingAssignments[`${subjectId}_${streamId}`] = {
+                        teacherId: teacherId,
+                        assignmentId: data.assignment_id,
+                        lessonsPerWeek: lessonsPerWeek,
+                        doubleLessonsPerWeek: doubleLessonsPerWeek
+                    };
+                }
+            } else {
+                if (statusElement) {
+                    statusElement.innerHTML = '✗ ' + (data.error || 'Error');
+                    statusElement.className = 'save-status error';
+                    
+                    setTimeout(() => {
+                        statusElement.classList.add('hidden');
+                    }, 3000);
+                }
+                alert(data.error || 'Failed to save assignment');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            if (statusElement) {
+                statusElement.innerHTML = '✗ Error';
+                statusElement.className = 'save-status error';
+                
+                setTimeout(() => {
+                    statusElement.classList.add('hidden');
+                }, 3000);
+            }
+            alert('Failed to save assignment');
+        });
+    }
+    
+    function deleteAssignment(subjectId, streamId, buttonElement) {
+        if (!confirm('Are you sure you want to delete this assignment?')) {
+            return;
+        }
+        
+        // Get the assignment ID from the cell
+        const cell = buttonElement.closest('.assignment-cell');
+        const assignmentId = cell.getAttribute('data-assignment-id');
+        
+        if (!assignmentId) {
+            alert('No assignment to delete');
+            return;
+        }
+        
+        fetch(`/api/subject-teachers/delete/${assignmentId}/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCsrfToken(),
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Find the subject cell and remove assigned styling
+                if (cell) {
+                    cell.classList.remove('assigned');
+                    cell.removeAttribute('data-assignment-id');
+                    const select = cell.querySelector('select');
+                    const lessonsInput = cell.querySelector('.lessons-input');
+                    const doubleInput = cell.querySelector('.double-input');
+                    if (select) {
+                        select.value = '';
+                    }
+                    if (lessonsInput) {
+                        lessonsInput.value = 1;
+                    }
+                    if (doubleInput) {
+                        doubleInput.value = 0;
+                    }
+
+                    // Hide the delete button
+                    buttonElement.classList.add('hidden');
+
+                    // Remove from assignments data
+                    delete existingAssignments[`${subjectId}_${streamId}`];
+                }
+            } else {
+                alert(data.error || 'Failed to delete assignment');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Failed to delete assignment');
+        });
+    }
+    
+    function showAddSubject() {
+        // Redirect to subject setup page
+        window.location.href = "{% url 'portal:subject_setup' %}";
+    }
+</script>
 {% endblock %}

@@ -7,38 +7,243 @@
 {% block meta_description %}Login or Register for Mwalimu Ease - Kenya's modern, stress-free school management portal. Simplified administration for every school.{% endblock %}
 
 {% block extra_css %}
+<script src="{% static 'passkeys/js/base64url.js' %}"></script>
+<script src="{% static 'passkeys/js/helpers.js' %}"></script>
 <style>
-    /* Force light look to match the new "Beautiful Cards" style */
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
+    .login-page {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        position: relative;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.12), transparent 35%),
+            radial-gradient(circle at 90% 80%, rgba(14, 165, 233, 0.12), transparent 35%),
+            #f8fafc;
     }
-    .animated-bg, .grid-overlay, .orb {
-        display: none !important;
+
+    .login-page::before,
+    .login-page::after {
+        content: '';
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(80px);
+        opacity: 0.35;
+        animation: floatOrb 18s ease-in-out infinite;
+        pointer-events: none;
     }
-    
-    .hero-gradient {
-        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent),
-                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
+    .login-page::before {
+        width: 360px;
+        height: 360px;
+        background: rgba(99, 102, 241, 0.35);
+        top: -120px;
+        right: -80px;
+    }
+    .login-page::after {
+        width: 280px;
+        height: 280px;
+        background: rgba(14, 165, 233, 0.35);
+        bottom: -80px;
+        left: -60px;
+        animation-delay: -9s;
+    }
+
+    @keyframes floatOrb {
+        0%, 100% { transform: translate(0, 0) scale(1); }
+        33% { transform: translate(-30px, 20px) scale(1.05); }
+        66% { transform: translate(20px, -25px) scale(0.95); }
     }
 
     .auth-card {
-        background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 2rem;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08);
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid rgba(255, 255, 255, 0.7);
+        border-radius: 2.25rem;
+        box-shadow:
+            0 4px 6px -1px rgba(0, 0, 0, 0.05),
+            0 24px 48px -12px rgba(15, 23, 42, 0.15),
+            inset 0 1px 0 rgba(255, 255, 255, 0.8);
         overflow: hidden;
+        width: 100%;
+        max-width: 1100px;
+        animation: cardRise 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes cardRise {
+        from { opacity: 0; transform: translateY(30px) scale(0.98); }
+        to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .brand-panel {
+        background: linear-gradient(160deg, #4f46e5 0%, #0ea5e9 100%);
+        position: relative;
+        overflow: hidden;
+    }
+    .brand-panel::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background:
+            radial-gradient(circle at 20% 30%, rgba(255,255,255,0.15), transparent 40%),
+            radial-gradient(circle at 80% 70%, rgba(255,255,255,0.1), transparent 40%);
+        pointer-events: none;
+    }
+
+    .brand-shapes span {
+        position: absolute;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.08);
+        animation: drift 22s ease-in-out infinite;
+    }
+    .brand-shapes span:nth-child(1) { width: 120px; height: 120px; top: 10%; left: 15%; animation-delay: 0s; }
+    .brand-shapes span:nth-child(2) { width: 80px; height: 80px; top: 45%; right: 20%; animation-delay: -7s; }
+    .brand-shapes span:nth-child(3) { width: 160px; height: 160px; bottom: 5%; left: 30%; animation-delay: -14s; }
+
+    @keyframes drift {
+        0%, 100% { transform: translate(0, 0); }
+        50% { transform: translate(15px, -25px); }
+    }
+
+    .tab-pill {
+        position: relative;
+        border-radius: 9999px;
+        background: rgba(241, 245, 249, 0.8);
+        padding: 0.35rem;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.25rem;
+    }
+    @media (min-width: 640px) {
+        .tab-pill {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+    }
+
+    .tab-btn {
+        position: relative;
+        z-index: 1;
+        padding: 0.55rem 0.4rem;
+        border-radius: 9999px;
+        font-size: 0.7rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #64748b;
+        transition: color 0.25s ease;
+        text-align: center;
+        white-space: nowrap;
+    }
+    @media (min-width: 640px) {
+        .tab-btn { font-size: 0.72rem; padding: 0.65rem 0.5rem; }
+    }
+
+    .tab-btn.active {
+        color: #fff;
+        background: linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%);
+        box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.35);
     }
 
     .app-input {
-        background: #f8fafc !important;
-        border: 2px solid #e2e8f0 !important;
-        color: #0f172a !important;
-        font-weight: 600 !important;
+        width: 100%;
+        padding: 1rem 1.1rem;
+        background: #f8fafc;
+        border: 2px solid #e2e8f0;
+        border-radius: 1rem;
+        color: #0f172a;
+        font-weight: 600;
+        font-size: 0.95rem;
+        transition: all 0.25s ease;
+        outline: none;
     }
+    .app-input::placeholder { color: #94a3b8; }
+    .app-input:hover { border-color: #cbd5e1; background: #fff; }
     .app-input:focus {
-        border-color: #6366f1 !important;
-        background: white !important;
+        border-color: #6366f1;
+        background: #fff;
+        box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.12);
+    }
+
+    .input-group {
+        position: relative;
+    }
+    .input-group label {
+        display: block;
+        margin-bottom: 0.4rem;
+        font-size: 0.75rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #475569;
+    }
+
+    .submit-btn {
+        width: 100%;
+        padding: 1rem 1.5rem;
+        border-radius: 1rem;
+        background: linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%);
+        color: #fff;
+        font-weight: 800;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        box-shadow: 0 10px 20px -6px rgba(79, 70, 229, 0.4);
+        transition: all 0.25s ease;
+        position: relative;
+        overflow: hidden;
+    }
+    .submit-btn::after {
+        content: '';
+        position: absolute;
+        top: 0; left: -100%;
+        width: 100%; height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.25), transparent);
+        transition: left 0.6s ease;
+    }
+    .submit-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 16px 28px -8px rgba(79, 70, 229, 0.45);
+    }
+    .submit-btn:hover::after { left: 100%; }
+    .submit-btn:active { transform: translateY(0) scale(0.98); }
+
+    .google-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 0.85rem 1rem;
+        border-radius: 1rem;
+        background: #fff;
+        border: 2px solid #e2e8f0;
+        color: #0f172a;
+        font-weight: 800;
+        font-size: 0.85rem;
+        gap: 0.6rem;
+        transition: all 0.25s ease;
+    }
+    .google-btn:hover {
+        border-color: #6366f1;
+        background: #f8faff;
+        box-shadow: 0 8px 18px -4px rgba(99, 102, 241, 0.15);
+    }
+    .google-btn img { width: 1.25rem; height: 1.25rem; }
+
+    .error-banner {
+        background: #fff1f2;
+        border: 1px solid #fecdd3;
+        color: #e11d48;
+        padding: 0.85rem 1rem;
+        border-radius: 0.875rem;
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-align: center;
+        animation: shake 0.4s ease;
+    }
+    @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-6px); }
+        75% { transform: translateX(6px); }
     }
 
     .text-gradient {
@@ -47,99 +252,170 @@
         -webkit-text-fill-color: transparent;
     }
 
-    /* Ensure no invisible text */
-    label, h1, h2, h3, p, span {
-        color: #0f172a !important;
+    .checkbox-wrap input:checked + div { background: #4f46e5; border-color: #4f46e5; }
+    .checkbox-wrap input:checked + div svg { display: block; }
+
+    .feature-pill {
+        background: rgba(255,255,255,0.12);
+        border: 1px solid rgba(255,255,255,0.18);
+        backdrop-filter: blur(8px);
+        transition: all 0.3s ease;
     }
-    .text-indigo-100, .text-indigo-200, .text-white {
-        color: white !important;
+    .feature-pill:hover { background: rgba(255,255,255,0.2); transform: translateX(4px); }
+
+    .cursor-blink { animation: blink 1s step-end infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* Card vs background polish */
+    .login-page {
+        background:
+            radial-gradient(circle at 85% 15%, rgba(99, 102, 241, 0.10), transparent 30%),
+            radial-gradient(circle at 15% 85%, rgba(14, 165, 233, 0.10), transparent 30%),
+            linear-gradient(135deg, #eef2ff 0%, #f8fafc 50%, #f0f9ff 100%);
     }
+    .auth-card {
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid rgba(226, 232, 240, 0.8);
+        box-shadow:
+            0 4px 6px -1px rgba(0, 0, 0, 0.04),
+            0 24px 48px -12px rgba(15, 23, 42, 0.12),
+            inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        transition: transform 0.35s ease, box-shadow 0.35s ease;
+    }
+    .auth-card:hover {
+        transform: translateY(-6px);
+        box-shadow:
+            0 4px 6px -1px rgba(0, 0, 0, 0.04),
+            0 32px 64px -16px rgba(15, 23, 42, 0.18),
+            inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .form-panel {
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%);
+        backdrop-filter: blur(20px);
+    }
+    .form-panel h2 {
+        display: inline-block;
+        background: linear-gradient(to right, #4f46e5, #0ea5e9);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+    .app-input {
+        background: #fff;
+        box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .app-input:hover { background: #fff; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="relative min-h-screen w-full flex items-center justify-center p-6 hero-gradient" x-data="{ mode: '{{ request.GET.mode|default:'login' }}' }">
-    <div class="relative z-10 w-full max-w-5xl flex flex-col md:flex-row auth-card animate-slide-in">
-        
+<div class="login-page" x-data="{ mode: '{{ request.GET.mode|default:'login' }}' }" x-cloak>
+    <div class="auth-card relative z-10 grid grid-cols-1 lg:grid-cols-12">
+
         <!-- Left Branding Panel -->
-        <div class="hidden md:flex md:w-5/12 bg-indigo-600 p-12 flex-col justify-between text-white">
-            <div>
-                <div class="w-16 h-16 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center mb-8 border border-white/30">
-                    <span class="text-3xl">🚀</span>
+        <div class="brand-panel hidden lg:flex lg:col-span-5 p-10 xl:p-12 flex-col justify-between text-white">
+            <div class="brand-shapes">
+                <span></span><span></span><span></span>
+            </div>
+            <div class="relative z-10">
+                <div class="w-14 h-14 bg-white/15 backdrop-blur-md rounded-2xl flex items-center justify-center mb-8 border border-white/25 shadow-lg overflow-hidden">
+                    <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease" class="w-full h-full object-cover">
                 </div>
-                <h2 id="typewriter" class="text-4xl font-black mb-6 leading-tight min-h-[8rem] text-white"></h2>
-                <p class="text-indigo-100 text-lg mb-8 leading-relaxed font-medium">
+                <h2 id="typewriter" class="text-3xl xl:text-4xl font-black mb-5 leading-tight min-h-[5.5rem]"></h2>
+                <p class="text-indigo-100 text-base xl:text-lg leading-relaxed font-medium max-w-sm">
                     Mwalimu Ease: Simplified School Management. Join thousands of teachers moving to a stress-free future.
                 </p>
             </div>
 
-            <div class="space-y-4">
-                <div class="flex items-center space-x-4 bg-white/10 backdrop-blur-sm p-4 rounded-2xl border border-white/20">
-                    <span class="text-xl">✅</span>
-                    <span class="text-white font-bold uppercase tracking-widest text-[10px]">Automated Grading</span>
+            <div class="relative z-10 space-y-3 mt-10">
+                <div class="feature-pill flex items-center gap-3 p-3.5 rounded-2xl">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span class="text-sm font-bold">Automated Grading</span>
                 </div>
-                <div class="flex items-center space-x-4 bg-white/10 backdrop-blur-sm p-4 rounded-2xl border border-white/20">
-                    <span class="text-xl">✅</span>
-                    <span class="text-white font-bold uppercase tracking-widest text-[10px]">Financial Reporting</span>
+                <div class="feature-pill flex items-center gap-3 p-3.5 rounded-2xl">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span class="text-sm font-bold">Financial Reporting</span>
+                </div>
+                <div class="feature-pill flex items-center gap-3 p-3.5 rounded-2xl">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span class="text-sm font-bold">CBA Reports on Demand</span>
+                </div>
+                <div class="feature-pill flex items-center gap-3 p-3.5 rounded-2xl">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span class="text-sm font-bold">Timetable Generation</span>
                 </div>
             </div>
         </div>
 
         <!-- Right Action Panel -->
-        <div class="w-full md:w-7/12 p-8 sm:p-14 bg-white">
-            
-            <!-- Tab Switcher -->
-            <div class="flex p-1 bg-slate-100 rounded-2xl mb-10 max-w-[300px] mx-auto md:mx-0">
-                <button @click="mode = 'login'" 
-                        :class="mode === 'login' ? 'bg-white shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'"
-                        class="flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all">
-                    Login
-                </button>
-                <button @click="mode = 'register'" 
-                        :class="mode === 'register' ? 'bg-white shadow-sm text-indigo-600' : 'text-slate-500 hover:text-slate-700'"
-                        class="flex-1 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all">
-                    Get Started
-                </button>
+        <div class="form-panel col-span-1 lg:col-span-7 p-6 sm:p-10 xl:p-12 bg-white/80 backdrop-blur-sm">
+
+            <!-- Mobile brand -->
+            <div class="lg:hidden mb-6 text-center">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white mb-3 shadow-lg shadow-indigo-100 border border-slate-100 overflow-hidden">
+                    <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease" class="w-full h-full object-cover">
+                </div>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">Mwalimu Ease</h1>
+                <p class="text-slate-500 text-sm mt-1 font-medium">Simplified School Management</p>
             </div>
 
-            <!-- Login Workflow -->
-            <div x-show="mode === 'login'" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0">
-                <div class="mb-10 text-center md:text-left">
-                    <h2 class="text-3xl font-black text-slate-900 tracking-tight">Welcome Back</h2>
-                    <p class="text-slate-500 mt-2 font-medium italic">Log in to continue managing your school.</p>
+            <!-- Tab Switcher -->
+            <div class="tab-pill mb-8">
+                <button @click="mode = 'login'" class="tab-btn" :class="mode === 'login' ? 'active' : ''">Admin/Teacher</button>
+                <button @click="mode = 'support'" class="tab-btn" :class="mode === 'support' ? 'active' : ''">Support</button>
+                <button @click="mode = 'parent'" class="tab-btn" :class="mode === 'parent' ? 'active' : ''">Parent</button>
+                <button @click="mode = 'register'" class="tab-btn" :class="mode === 'register' ? 'active' : ''">Join</button>
+            </div>
+
+            <!-- Admin/Teacher Login -->
+            <div x-show="mode === 'login'"
+                 x-transition:enter="transition ease-out duration-300"
+                 x-transition:enter-start="opacity-0 translate-y-3"
+                 x-transition:enter-end="opacity-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-150"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0">
+                <div class="mb-6 text-center lg:text-left">
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Welcome Back</h2>
+                    <p class="text-slate-500 mt-1.5 text-sm sm:text-base font-medium">Log in to continue managing your school.</p>
                 </div>
 
-                <form method="POST" class="space-y-6">
+                <form method="POST" class="space-y-5">
                     {% csrf_token %}
-                    
+
                     {% if form.errors %}
-                    <div class="bg-rose-50 border border-rose-100 text-rose-600 p-4 rounded-2xl text-[10px] font-black uppercase tracking-widest mb-6 text-center">
-                        Verification Failed. Please check your login details.
+                    <div class="error-banner">
+                        Verification failed. Please check your login details.
                     </div>
                     {% endif %}
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="space-y-2">
-                            <label class="text-[10px] uppercase tracking-widest text-slate-500 font-black ml-1">School Code</label>
-                            <input type="text" name="school_code" required 
-                                class="app-input w-full px-5 py-4 rounded-2xl outline-none transition-all"
-                                placeholder="e.g., KIS-001">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div class="input-group">
+                            <label for="school_code">School Code</label>
+                            <input type="text" id="school_code" name="school_code" required
+                                class="app-input" placeholder="e.g., KIS-001">
                         </div>
-                        <div class="space-y-2">
-                            <label class="text-[10px] uppercase tracking-widest text-slate-500 font-black ml-1">Username</label>
-                            <input type="text" name="username" required 
-                                class="app-input w-full px-5 py-4 rounded-2xl outline-none transition-all"
-                                placeholder="your username">
+                        <div class="input-group">
+                            <label for="username">Username</label>
+                            <input type="text" id="username" name="username" required
+                                class="app-input" placeholder="your username">
                         </div>
                     </div>
 
-                    <div class="space-y-2">
-                        <label class="text-[10px] uppercase tracking-widest text-slate-500 font-black ml-1">Password</label>
+                    <div class="input-group">
+                        <label for="passwordInput">Password</label>
                         <div class="relative">
-                            <input type="password" name="password" id="passwordInput" required 
-                                class="app-input w-full px-5 py-4 rounded-2xl outline-none transition-all"
-                                placeholder="••••••••">
-                            <button type="button" onclick="togglePasswordVisibility()" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-indigo-600 transition-colors">
+                            <input type="password" name="password" id="passwordInput" required
+                                class="app-input pr-12" placeholder="••••••••">
+                            <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3.5 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-indigo-600 transition-colors rounded-full hover:bg-slate-100">
                                 <svg id="eyeIcon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.644C3.67 8.5 7.652 6 12 6c4.348 0 8.332 2.5 9.964 5.678a1.012 1.012 0 0 1 0 .644C20.33 15.5 16.348 18 12 18c-4.348 0-8.332-2.5-9.964-5.678Z" />
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
@@ -151,68 +427,244 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-between px-1">
-                        <label class="flex items-center gap-2 cursor-pointer group">
-                            <input type="checkbox" name="remember_me" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500/50 transition-all">
-                            <span class="text-[10px] text-slate-400 font-black uppercase tracking-widest group-hover:text-slate-900 transition-colors">Keep me signed in</span>
+                    <div class="flex items-center justify-between px-0.5">
+                        <label class="checkbox-wrap flex items-center gap-2.5 cursor-pointer group">
+                            <input type="checkbox" name="remember_me" class="sr-only">
+                            <div class="w-5 h-5 border-2 border-slate-300 rounded-md bg-white flex items-center justify-center transition-all group-hover:border-indigo-400">
+                                <svg class="w-3 h-3 text-white hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                </svg>
+                            </div>
+                            <span class="text-xs sm:text-sm text-slate-500 font-semibold group-hover:text-slate-700 transition-colors">Keep me signed in</span>
                         </label>
-                        <a href="javascript:void(0)" onclick="alert('Please contact your school administrator to reset your password.')" class="text-[10px] text-indigo-600 font-black uppercase tracking-widest hover:underline">Forgot?</a>
+                        <a href="{% url 'portal:password_reset' %}" class="text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-700 hover:underline">Forgot?</a>
                     </div>
 
-                    <button type="submit" 
-                        class="w-full py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-100 active:scale-95">
+                    <button type="submit" class="submit-btn">
+                        Log In Now
+                    </button>
+                </form>
+
+                <div class="mt-6">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="flex-1 h-px bg-slate-200"></div>
+                        <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">School admins</span>
+                        <div class="flex-1 h-px bg-slate-200"></div>
+                    </div>
+                    <a href="{% provider_login_url 'google' %}" class="google-btn group w-full">
+                        <img src="https://www.svgrepo.com/show/355037/google.svg" alt="Google" class="group-hover:scale-110 transition-transform">
+                        <span>Sign in with Google</span>
+                    </a>
+                    <p class="text-center text-[11px] font-semibold text-slate-400 mt-3 leading-relaxed">
+                        Admin forgot your password? Sign in with the Google account you registered with.
+                    </p>
+                </div>
+
+                <div class="mt-4">
+                    <button type="button" onclick="passkeySignIn()" class="google-btn group w-full">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-indigo-600 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7.864 4.243A7.5 7.5 0 0119.5 10.5c0 2.92-.556 5.709-1.568 8.268M5.742 6.364A7.465 7.465 0 004.5 10.5a7.464 7.464 0 01-1.15 3.993m1.989 3.559A11.209 11.209 0 008.25 10.5a3.75 3.75 0 117.5 0c0 .527-.021 1.049-.064 1.565M12 10.5a14.94 14.94 0 01-3.6 9.75m6.633-4.596a18.666 18.666 0 01-2.485 5.33"/>
+                        </svg>
+                        <span>Sign in with biometrics</span>
+                    </button>
+                    <p id="passkeyError" class="hidden text-center text-[11px] font-bold text-rose-500 mt-2"></p>
+                    <p class="text-center text-[11px] font-semibold text-slate-400 mt-2 leading-relaxed">
+                        Fingerprint, face, or screen lock — set it up under Account &rarr; Biometric Sign-In after logging in.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Support Staff Login -->
+            <div x-show="mode === 'support'"
+                 x-transition:enter="transition ease-out duration-300"
+                 x-transition:enter-start="opacity-0 translate-y-3"
+                 x-transition:enter-end="opacity-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-150"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0">
+                <div class="mb-6 text-center lg:text-left">
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Support Staff Login</h2>
+                    <p class="text-slate-500 mt-1.5 text-sm sm:text-base font-medium">Access your school's support portal.</p>
+                </div>
+
+                <form method="POST" class="space-y-5">
+                    {% csrf_token %}
+                    <input type="hidden" name="login_type" value="support_staff">
+
+                    {% if form.errors %}
+                    <div class="error-banner">
+                        Verification failed. Please check your login details.
+                    </div>
+                    {% endif %}
+
+                    <div class="input-group">
+                        <label for="support_username">Username</label>
+                        <input type="text" id="support_username" name="username" required
+                            class="app-input" placeholder="your username">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="passwordInputSupport">Password</label>
+                        <div class="relative">
+                            <input type="password" name="password" id="passwordInputSupport" required
+                                class="app-input pr-12" placeholder="••••••••">
+                            <button type="button" onclick="togglePasswordVisibilitySupport()" class="absolute right-3.5 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-indigo-600 transition-colors rounded-full hover:bg-slate-100">
+                                <svg id="eyeIconSupport" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.644C3.67 8.5 7.652 6 12 6c4.348 0 8.332 2.5 9.964 5.678a1.012 1.012 0 0 1 0 .644C20.33 15.5 16.348 18 12 18c-4.348 0-8.332-2.5-9.964-5.678Z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                </svg>
+                                <svg id="eyeSlashIconSupport" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 hidden">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between px-0.5">
+                        <label class="checkbox-wrap flex items-center gap-2.5 cursor-pointer group">
+                            <input type="checkbox" name="remember_me" class="sr-only">
+                            <div class="w-5 h-5 border-2 border-slate-300 rounded-md bg-white flex items-center justify-center transition-all group-hover:border-indigo-400">
+                                <svg class="w-3 h-3 text-white hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                </svg>
+                            </div>
+                            <span class="text-xs sm:text-sm text-slate-500 font-semibold group-hover:text-slate-700 transition-colors">Keep me signed in</span>
+                        </label>
+                        <a href="{% url 'portal:password_reset' %}" class="text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-700 hover:underline">Forgot?</a>
+                    </div>
+
+                    <button type="submit" class="submit-btn">
+                        Log In Now
+                    </button>
+                </form>
+            </div>
+
+            <!-- Parent Login -->
+            <div x-show="mode === 'parent'"
+                 x-transition:enter="transition ease-out duration-300"
+                 x-transition:enter-start="opacity-0 translate-y-3"
+                 x-transition:enter-end="opacity-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-150"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0">
+                <div class="mb-6 text-center lg:text-left">
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Parent Login</h2>
+                    <p class="text-slate-500 mt-1.5 text-sm sm:text-base font-medium">Access your child's performance and fee information.</p>
+                </div>
+
+                <form method="POST" class="space-y-5">
+                    {% csrf_token %}
+                    <input type="hidden" name="login_type" value="parent">
+
+                    {% if form.errors %}
+                    <div class="error-banner">
+                        Verification failed. Please check your login details.
+                    </div>
+                    {% endif %}
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div class="input-group">
+                            <label for="parent_school_code">School Code</label>
+                            <input type="text" id="parent_school_code" name="school_code" required
+                                class="app-input" placeholder="e.g., KIS-001">
+                        </div>
+                        <div class="input-group">
+                            <label for="parent_username">Phone or Email</label>
+                            <input type="text" id="parent_username" name="username" required
+                                class="app-input" placeholder="your phone or email">
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="passwordInputParent">Password</label>
+                        <div class="relative">
+                            <input type="password" name="password" id="passwordInputParent" required
+                                class="app-input pr-12" placeholder="••••••••">
+                            <button type="button" onclick="togglePasswordVisibilityParent()" class="absolute right-3.5 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-indigo-600 transition-colors rounded-full hover:bg-slate-100">
+                                <svg id="eyeIconParent" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.644C3.67 8.5 7.652 6 12 6c4.348 0 8.332 2.5 9.964 5.678a1.012 1.012 0 0 1 0 .644C20.33 15.5 16.348 18 12 18c-4.348 0 -8.332-2.5-9.964-5.678Z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                </svg>
+                                <svg id="eyeSlashIconParent" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 hidden">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between px-0.5">
+                        <label class="checkbox-wrap flex items-center gap-2.5 cursor-pointer group">
+                            <input type="checkbox" name="remember_me" class="sr-only">
+                            <div class="w-5 h-5 border-2 border-slate-300 rounded-md bg-white flex items-center justify-center transition-all group-hover:border-indigo-400">
+                                <svg class="w-3 h-3 text-white hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                </svg>
+                            </div>
+                            <span class="text-xs sm:text-sm text-slate-500 font-semibold group-hover:text-slate-700 transition-colors">Keep me signed in</span>
+                        </label>
+                        <a href="{% url 'portal:password_reset' %}" class="text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-700 hover:underline">Forgot?</a>
+                    </div>
+
+                    <button type="submit" class="submit-btn">
                         Log In Now
                     </button>
                 </form>
             </div>
 
             <!-- Get Started Workflow -->
-            <div x-show="mode === 'register'" x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4" x-transition:enter-end="opacity-100 translate-y-0">
-                <div class="mb-10 text-center md:text-left">
-                    <h2 class="text-3xl font-black text-slate-900 tracking-tight">Register Your School</h2>
-                    <p class="text-slate-500 mt-2 font-medium italic">Join Mwalimu Ease and reclaim your time.</p>
+            <div x-show="mode === 'register'"
+                 x-transition:enter="transition ease-out duration-300"
+                 x-transition:enter-start="opacity-0 translate-y-3"
+                 x-transition:enter-end="opacity-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-150"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0">
+                <div class="mb-6 text-center lg:text-left">
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Register Your School</h2>
+                    <p class="text-slate-500 mt-1.5 text-sm sm:text-base font-medium">Join Mwalimu Ease and reclaim your time.</p>
                 </div>
 
-                <div class="space-y-8">
-                    <div class="p-6 bg-indigo-50 border border-indigo-100 rounded-3xl">
-                        <h3 class="text-sm font-black text-indigo-600 uppercase tracking-widest mb-4">Why Mwalimu Ease?</h3>
+                <div class="space-y-6">
+                    <div class="p-5 sm:p-6 bg-gradient-to-br from-indigo-50 to-sky-50 border border-indigo-100 rounded-2xl">
+                        <h3 class="text-xs font-black text-indigo-600 uppercase tracking-widest mb-4">Why Mwalimu Ease?</h3>
                         <ul class="space-y-3">
-                            <li class="flex items-center text-xs font-bold text-slate-700">
-                                <span class="w-5 h-5 bg-indigo-600 text-white rounded-full flex items-center justify-center mr-3 text-[10px]">✓</span>
+                            <li class="flex items-center text-sm font-bold text-slate-700">
+                                <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center mr-3 text-xs">✓</span>
                                 Zero setup fees to get started
                             </li>
-                            <li class="flex items-center text-xs font-bold text-slate-700">
-                                <span class="w-5 h-5 bg-indigo-600 text-white rounded-full flex items-center justify-center mr-3 text-[10px]">✓</span>
+                            <li class="flex items-center text-sm font-bold text-slate-700">
+                                <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center mr-3 text-xs">✓</span>
                                 Instant CBE & 8-4-4 Grading
                             </li>
-                            <li class="flex items-center text-xs font-bold text-slate-700">
-                                <span class="w-5 h-5 bg-indigo-600 text-white rounded-full flex items-center justify-center mr-3 text-[10px]">✓</span>
+                            <li class="flex items-center text-sm font-bold text-slate-700">
+                                <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center mr-3 text-xs">✓</span>
                                 Easy Finance and Library Management
+                            </li>
+                            <li class="flex items-center text-sm font-bold text-slate-700">
+                                <span class="w-6 h-6 bg-indigo-600 text-white rounded-full flex items-center justify-center mr-3 text-xs">✓</span>
+                                Automated Timetable Generation
                             </li>
                         </ul>
                     </div>
 
-                    <div class="space-y-4">
-                        <p class="text-center text-[10px] font-black uppercase tracking-widest text-slate-400">Continue with Google for instant setup</p>
-                        <a href="{% provider_login_url 'google' %}" 
-                            class="w-full flex items-center justify-center py-5 bg-white border-2 border-slate-100 rounded-2xl hover:border-indigo-600 hover:bg-indigo-50 transition-all shadow-sm group active:scale-95">
-                            <img src="https://www.svgrepo.com/show/355037/google.svg" class="h-6 w-6 mr-4 group-hover:scale-110 transition-transform" alt="Google">
-                            <span class="text-sm font-black text-slate-900 uppercase tracking-widest">Register with Google</span>
+                    <div class="space-y-3">
+                        <p class="text-center text-xs font-bold uppercase tracking-widest text-slate-400">Continue with Google for instant setup</p>
+                        <a href="{% provider_login_url 'google' next='/setup/?intent=register' %}" class="google-btn group">
+                            <img src="https://www.svgrepo.com/show/355037/google.svg" alt="Google" class="group-hover:scale-110 transition-transform">
+                            <span>Register with Google</span>
                         </a>
                     </div>
 
-                    <p class="text-center text-[10px] text-slate-400 leading-relaxed max-w-xs mx-auto">
-                        By registering, you agree to our <a href="#" class="text-indigo-600 underline">Terms of Service</a> and <a href="#" class="text-indigo-600 underline">Privacy Policy</a>.
+                    <p class="text-center text-xs text-slate-400 leading-relaxed max-w-xs mx-auto">
+                        By registering, you agree to our <a href="#" class="text-indigo-600 hover:underline font-semibold">Terms of Service</a> and <a href="#" class="text-indigo-600 hover:underline font-semibold">Privacy Policy</a>.
                     </p>
                 </div>
             </div>
 
             <!-- Social Links / Support -->
-            <div class="mt-12 pt-8 border-t border-slate-100 flex items-center justify-between">
-                <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Have a question? <a href="{% url 'portal:about' %}" class="text-indigo-600">Contact Support</a></p>
-                <div class="flex space-x-4">
-                    <a href="{% url 'portal:landing' %}" class="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-indigo-600 transition-colors">Back to Home</a>
-                </div>
+            <div class="mt-10 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+                <p class="text-xs font-bold text-slate-400">Have a question? <a href="{% url 'portal:contact' %}" class="text-indigo-600 hover:underline">Contact Support</a></p>
+                <a href="{% url 'portal:landing' %}" class="text-xs font-bold text-slate-400 hover:text-indigo-600 transition-colors">Back to Home</a>
             </div>
         </div>
     </div>
@@ -220,9 +672,9 @@
 
 <script>
     const phrases = [
-        "Automated Grading.", 
+        "Automated Grading.",
         "CBA Reports on Demand.",
-        "Your free time is back!",  
+        "Your free time is back!",
         "Simplified Management."
     ];
     let i = 0, j = 0, current = "", isDeleting = false;
@@ -231,10 +683,10 @@
         if (isDeleting) j--; else j++;
         const el = document.getElementById("typewriter");
         if (el) {
-            el.innerHTML = current.substring(0, j) + '<span class="animate-pulse">|</span>';
-            if (!isDeleting && j === current.length) { setTimeout(() => isDeleting = true, 2000); }
+            el.innerHTML = current.substring(0, j) + '<span class="cursor-blink">|</span>';
+            if (!isDeleting && j === current.length) { setTimeout(() => isDeleting = true, 2200); }
             else if (isDeleting && j === 0) { isDeleting = false; i = (i + 1) % phrases.length; }
-            setTimeout(type, isDeleting ? 40 : 80);
+            setTimeout(type, isDeleting ? 45 : 90);
         }
     }
     document.addEventListener('DOMContentLoaded', type);
@@ -243,7 +695,72 @@
         const passwordInput = document.getElementById('passwordInput');
         const eyeIcon = document.getElementById('eyeIcon');
         const eyeSlashIcon = document.getElementById('eyeSlashIcon');
-        
+
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            eyeIcon.classList.add('hidden');
+            eyeSlashIcon.classList.remove('hidden');
+        } else {
+            passwordInput.type = 'password';
+            eyeIcon.classList.remove('hidden');
+            eyeSlashIcon.classList.add('hidden');
+        }
+    }
+
+    function togglePasswordVisibilitySupport() {
+        const passwordInput = document.getElementById('passwordInputSupport');
+        const eyeIcon = document.getElementById('eyeIconSupport');
+        const eyeSlashIcon = document.getElementById('eyeSlashIconSupport');
+
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            eyeIcon.classList.add('hidden');
+            eyeSlashIcon.classList.remove('hidden');
+        } else {
+            passwordInput.type = 'password';
+            eyeIcon.classList.remove('hidden');
+            eyeSlashIcon.classList.add('hidden');
+        }
+    }
+
+    async function passkeySignIn() {
+        const errEl = document.getElementById('passkeyError');
+        errEl.classList.add('hidden');
+        if (!window.PublicKeyCredential) {
+            errEl.innerText = 'This browser does not support biometric sign-in.';
+            errEl.classList.remove('hidden');
+            return;
+        }
+        try {
+            const resp = await fetch("{% url 'passkeys:auth_begin' %}");
+            if (!resp.ok) throw new Error('Could not start sign-in');
+            const options = await resp.json();
+            options.publicKey.challenge = base64url.decode(options.publicKey.challenge);
+            for (let c of options.publicKey.allowCredentials) c.id = base64url.decode(c.id);
+            const assertion = await navigator.credentials.get(options);
+            const res = await fetch("{% url 'portal:passkey_login' %}", {
+                method: 'POST',
+                headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/x-www-form-urlencoded'},
+                body: 'passkeys=' + encodeURIComponent(JSON.stringify(publicKeyCredentialToJSON(assertion)))
+            });
+            const data = await res.json();
+            if (data.status === 'OK') {
+                window.location.href = data.redirect;
+            } else {
+                errEl.innerText = data.message || 'Biometric sign-in failed.';
+                errEl.classList.remove('hidden');
+            }
+        } catch (e) {
+            errEl.innerText = 'Biometric sign-in isn\u2019t set up on this device yet. Log in with your password, then enable it under Account \u2192 Biometric Sign-In.';
+            errEl.classList.remove('hidden');
+        }
+    }
+
+    function togglePasswordVisibilityParent() {
+        const passwordInput = document.getElementById('passwordInputParent');
+        const eyeIcon = document.getElementById('eyeIconParent');
+        const eyeSlashIcon = document.getElementById('eyeSlashIconParent');
+
         if (passwordInput.type === 'password') {
             passwordInput.type = 'text';
             eyeIcon.classList.add('hidden');

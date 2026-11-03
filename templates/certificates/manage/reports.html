@@ -1,0 +1,48 @@
+{% extends 'portal/base.html' %}
+{% block title %}Reports | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">Reports</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Issuance registers and exports. Module registers live under each KPSEA / KJSEA / KSSEA tab.</p>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <div class="cm-card p-6">
+            <h2 class="font-black text-slate-900 mb-4">Certificate Issuance Register</h2>
+            <form method="get" action="{% url 'certificates:report_register_xlsx' %}" class="grid grid-cols-2 md:grid-cols-5 gap-3 items-end" id="repForm">
+                <div>
+                    <label class="cm-label">Status</label>
+                    <select name="status" class="cm-input">
+                        <option value="">All</option>
+                        {% for k, l in statuses %}<option value="{{ k }}">{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Category</label>
+                    <select name="category" class="cm-input">
+                        <option value="">All</option>
+                        {% for k, l in categories %}<option value="{{ k }}">{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Issued from</label>
+                    <input type="date" name="from" class="cm-input">
+                </div>
+                <div>
+                    <label class="cm-label">Issued to</label>
+                    <input type="date" name="to" class="cm-input">
+                </div>
+                <button class="cm-btn justify-center">Excel</button>
+            </form>
+            <button class="cm-btn-ghost mt-3" onclick="document.getElementById('repForm').action='{% url 'certificates:report_register_print' %}';document.getElementById('repForm').target='_blank';document.getElementById('repForm').submit()">
+                Print / save as PDF
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

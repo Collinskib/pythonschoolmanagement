@@ -1,0 +1,94 @@
+{% extends 'portal/base.html' %}
+{% block title %}Results — {{ assignment.paper.title }}{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap justify-between items-start gap-3">
+            <div>
+                <a href="{% url 'assessments:marking_queue' %}" class="text-xs font-black text-blue-700 uppercase tracking-widest">← Marking queue</a>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight mt-1">{{ assignment.paper.title }}</h1>
+                <p class="text-xs font-bold text-slate-500 mt-0.5">
+                    {{ assignment.paper.paper_code }} · {{ assignment.stream.grade.name }} {{ assignment.stream.name }} ·
+                    {{ assignment.open_at|date:"d M H:i" }} → {{ assignment.close_at|date:"d M H:i" }} · {{ total|floatformat:"-1" }} marks
+                </p>
+            </div>
+            <div class="flex gap-2">
+                <a href="{% url 'assessments:assignment_analytics' assignment.pk %}" class="as-btn">📊 Analytics</a>
+                <form method="POST" action="{% url 'assessments:assignment_release_all' assignment.pk %}" onsubmit="return confirm('Release all fully-marked results to learners?')">
+                    {% csrf_token %}
+                    <button class="as-btn as-btn-green">Release all marked</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="as-card overflow-hidden">
+            {% if attempt_rows %}
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-slate-50 border-b border-slate-100">
+                        <tr>
+                            <th class="as-th">Learner</th>
+                            <th class="as-th">Attempt</th>
+                            <th class="as-th">Status</th>
+                            <th class="as-th">Score</th>
+                            <th class="as-th">Pending</th>
+                            <th class="as-th">Integrity</th>
+                            <th class="as-th">Exception</th>
+                            <th class="as-th"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for a, g in attempt_rows %}
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="as-td">{{ a.student.first_name }} {{ a.student.last_name }}<br><span class="text-[11px] text-slate-400">{{ a.student.admission_number }}</span></td>
+                            <td class="as-td">#{{ a.attempt_no }}{% if a.auto_submitted %}<br><span class="text-[10px] text-amber-600 font-bold">auto-submit</span>{% endif %}</td>
+                            <td class="as-td"><span class="as-badge {% if a.status == 'RELEASED' %}as-badge-green{% elif a.status == 'MARKED' %}as-badge-sky{% elif a.status == 'SUBMITTED' %}as-badge-amber{% else %}as-badge-slate{% endif %}">{{ a.get_status_display }}</span></td>
+                            <td class="as-td font-black">{{ a.score|floatformat:"-1" }}<span class="text-slate-400 font-semibold">/{{ total|floatformat:"-1" }}</span></td>
+                            <td class="as-td">{% if a.pending %}<span class="as-badge as-badge-amber">{{ a.pending }}</span>{% else %}<span class="text-slate-300">—</span>{% endif %}</td>
+                            <td class="as-td">
+                                {% if a.tab_switches %}<span class="as-badge as-badge-rose" title="Left the exam tab">{{ a.tab_switches }} tab switch{{ a.tab_switches|pluralize:"es" }}</span>{% else %}<span class="text-slate-300">clean</span>{% endif %}
+                            </td>
+                            <td class="as-td">
+                                {% if g %}
+                                <span class="text-[10px] font-bold text-slate-500">+{{ g.extra_attempts }}att +{{ g.extra_minutes }}min<br><span class="text-slate-400">{{ g.reason|truncatechars:30 }}</span></span>
+                                {% endif %}
+                                <details class="mt-1">
+                                    <summary class="as-mini as-mini-slate" style="cursor:pointer; list-style:none">＋ Grant</summary>
+                                    <form method="POST" action="{% url 'assessments:grant_save' assignment.pk %}" class="mt-2 space-y-1.5" style="min-width:12rem">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="student" value="{{ a.student_id }}">
+                                        <input type="number" name="extra_attempts" min="0" max="5" placeholder="+ attempts" class="as-input" style="padding:0.35rem 0.6rem; font-size:0.75rem">
+                                        <input type="number" name="extra_minutes" min="0" max="120" placeholder="+ minutes" class="as-input" style="padding:0.35rem 0.6rem; font-size:0.75rem">
+                                        <input type="text" name="reason" required placeholder="Reason (required)" class="as-input" style="padding:0.35rem 0.6rem; font-size:0.75rem">
+                                        <button class="as-mini as-mini-blue">Save</button>
+                                    </form>
+                                </details>
+                            </td>
+                            <td class="as-td whitespace-nowrap text-right">
+                                {% if a.status != 'IN_PROGRESS' %}
+                                <a href="{% url 'assessments:attempt_mark' a.pk %}" class="as-mini {% if a.pending %}as-mini-amber{% else %}as-mini-blue{% endif %}">{% if a.pending %}Mark{% else %}Review{% endif %}</a>
+                                {% if a.status != 'RELEASED' %}
+                                <form method="POST" action="{% url 'assessments:attempt_release' a.pk %}" class="inline">{% csrf_token %}<button class="as-mini as-mini-green">Release</button></form>
+                                {% endif %}
+                                {% else %}
+                                <span class="text-[10px] font-bold text-slate-400 uppercase">in exam</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-10 text-center">
+                <p class="text-4xl mb-3">⏳</p>
+                <p class="font-black text-slate-700">No attempts yet</p>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Learners' attempts will appear here once they start or submit.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

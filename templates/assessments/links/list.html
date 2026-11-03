@@ -1,0 +1,59 @@
+{% extends 'portal/base.html' %}
+{% block title %}Exam Links | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap justify-between items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">🔗 Exam Links</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Create a secure link, share it, and learners sit the exam with their unique PIN.</p>
+            </div>
+            <a href="{% url 'assessments:exam_link_new' %}" class="as-btn">＋ New Exam Link</a>
+        </div>
+
+        {% include 'assessments/partials/subnav.html' with subnav='links' %}
+
+        <div class="as-card overflow-x-auto">
+            <table class="min-w-full">
+                <thead class="bg-slate-50">
+                    <tr>
+                        <th class="as-th">Exam</th>
+                        <th class="as-th">Classes</th>
+                        <th class="as-th">Window</th>
+                        <th class="as-th">Duration</th>
+                        <th class="as-th">Status</th>
+                        <th class="as-th">Learners</th>
+                        <th class="as-th">Submissions</th>
+                        <th class="as-th"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for link in links %}
+                    <tr>
+                        <td class="as-td">
+                            <p class="font-black">{{ link.title }}</p>
+                            <p class="text-[10px] font-bold text-slate-400 uppercase">{{ link.paper.paper_code }}{% if link.answer_mode != 'ONLINE' %} · {{ link.get_answer_mode_display }}{% endif %}</p>
+                        </td>
+                        <td class="as-td text-xs">{% for s in link.streams.all %}{{ s }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+                        <td class="as-td text-xs whitespace-nowrap">{{ link.opens_at|date:"d M H:i" }} → {{ link.closes_at|date:"d M H:i" }}</td>
+                        <td class="as-td">{{ link.duration_minutes }} min</td>
+                        <td class="as-td">
+                            {% with st=link.live_status %}
+                            <span class="as-badge {% if st == 'LIVE' %}as-badge-green{% elif st == 'SCHEDULED' %}as-badge-sky{% elif st == 'PAUSED' %}as-badge-amber{% else %}as-badge-slate{% endif %}">{{ st }}</span>
+                            {% endwith %}
+                        </td>
+                        <td class="as-td">{{ link.n_pins }}</td>
+                        <td class="as-td">{{ link.n_attempts }}</td>
+                        <td class="as-td"><a href="{% url 'assessments:exam_link_detail' link.pk %}" class="as-mini as-mini-blue">Open</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="as-td text-center text-slate-400 py-10">No exam links yet — create one and generate learner PINs.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

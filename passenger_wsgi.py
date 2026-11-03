@@ -1,12 +1,22 @@
 import os
 import sys
 
-# 1. Point to your application root directory
-sys.path.insert(0, '/home/jxfkouen/mwalimu_ease')
+# Dynamically compute the project root directory (BASE_DIR)
+# This allows the project to be moved between different hosting paths without code changes.
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-# 2. Tell Django which settings module to load
+# Insert the project root and the inner project settings folder into sys.path
+# sys.path.insert(0, ...) gives priority to local modules over global packages
+sys.path.insert(0, BASE_DIR)
+sys.path.insert(1, os.path.join(BASE_DIR, 'schoolmanagement'))
+
+# Set the Django settings module environment variable
 os.environ['DJANGO_SETTINGS_MODULE'] = 'schoolmanagement.settings'
 
-# 3. Expose the WSGI application callable for Phusion Passenger
-from django.core.wsgi import get_wsgi_application
-application = get_wsgi_application()
+# Expose the WSGI application callable for Phusion Passenger
+try:
+    from schoolmanagement.wsgi import application
+except ImportError:
+    # Fallback in case of path resolution issues during initial setup
+    from django.core.wsgi import get_wsgi_application
+    application = get_wsgi_application()

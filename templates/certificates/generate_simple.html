@@ -1,0 +1,388 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Generate Certificate | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-6 py-10">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-slate-900">Generate Certificate</h1>
+        <p class="text-slate-500 mt-1">Create a single certificate using one of the built-in templates.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        <form id="certificate-form" method="post" enctype="multipart/form-data" class="app-card p-8 space-y-6">
+            {% csrf_token %}
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Template</label>
+                    <select name="template" id="id_template" class="app-input">
+                        {% for t in templates %}
+                        <option value="{{ t.id }}">{{ t.name }} ({{ t.get_layout_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Issued Date</label>
+                    <input type="date" name="issued_date" id="id_issued_date" value="{{ today }}" class="app-input">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Certificate Image (optional)</label>
+                    <input type="file" name="certificate_image" id="id_certificate_image" accept="image/*" class="app-input">
+                    <p class="text-xs text-slate-500 mt-1">Upload a logo or image to include in the certificate.</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Certificate Border (optional)</label>
+                    <input type="file" name="certificate_border" id="id_certificate_border" accept="image/*" class="app-input mb-3">
+                    <select name="certificate_border_select" id="certificate_border_select" class="app-input">
+                        {% for b in border_files %}
+                        <option value="{{ b }}" {% if forloop.first %}selected{% endif %}>{{ b }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="text-xs text-slate-500 mt-1">Upload or choose a border. Used with the Bordered layout.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Recipient Name</label>
+                    <input type="text" name="recipient_name" required class="app-input" placeholder="e.g. Jane Wanjiku">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Certificate Type</label>
+                    <input type="text" name="certificate_type" class="app-input" placeholder="e.g. Best Mathematician">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold text-slate-700 mb-2">Description / Achievement</label>
+                <textarea name="description" id="id_description" rows="3" class="app-input" placeholder="e.g. For outstanding performance in mathematics..."></textarea>
+            </div>
+
+            <div>
+                <label class="block text-sm font-bold text-slate-700 mb-2">Additional Line</label>
+                <input type="text" name="additional_line" class="app-input" placeholder="e.g. Grade 8 East, 2026">
+            </div>
+
+            <div class="border-t border-slate-200 pt-6">
+                <h3 class="text-sm font-bold text-slate-900 mb-4">Customize Certificate</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Title</label>
+                        <input type="text" name="title" id="id_title" class="app-input" placeholder="Certificate title">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Subtitle</label>
+                        <input type="text" name="subtitle" id="id_subtitle" class="app-input" placeholder="Certificate subtitle">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Primary Color</label>
+                        <input type="color" name="primary_color" id="id_primary_color" class="w-16 h-10 rounded-xl border border-slate-200 cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Accent Color</label>
+                        <input type="color" name="accent_color" id="id_accent_color" class="w-16 h-10 rounded-xl border border-slate-200 cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Font Family</label>
+                        <select name="font_family" id="id_font_family" class="app-input">
+                            {% for value, label in font_choices %}
+                            <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Seal</label>
+                        <select name="seal_select" id="id_seal_select" class="app-input">
+                            <option value="">No seal</option>
+                            {% for value, label in seal_choices %}
+                            <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Signatory Name</label>
+                        <input type="text" name="signatory_name" id="id_signatory_name" class="app-input" placeholder="e.g. John Doe">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Signatory Title</label>
+                        <input type="text" name="signatory_title" id="id_signatory_title" class="app-input" placeholder="e.g. Principal">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button type="submit" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition">Generate PDF</button>
+                <a href="{% url 'certificates:list' %}" class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition">Cancel</a>
+            </div>
+        </form>
+
+        <div class="app-card p-6" id="preview-card">
+            <h2 class="text-xl font-bold text-slate-900 mb-4">Selected Template Preview</h2>
+            <p class="text-sm text-slate-500 mb-3" id="preview-template-name">No template selected</p>
+            <div id="style-preview" class="relative aspect-[297/210] w-full max-w-full flex flex-col items-center justify-center border-4 p-3 text-center rounded-2xl overflow-hidden" style="border-color: #e2e8f0; color: #e2e8f0; font-family: 'Helvetica Neue', Arial, sans-serif; font-style: normal; font-weight: 400; background-color: white; background-size: 100% 100%; background-position: center; background-repeat: no-repeat;">
+                <img id="preview-image" src="" alt="Certificate image preview" class="hidden max-h-10 object-contain mb-1 rounded shadow">
+                <p id="preview-of" class="text-xs uppercase tracking-widest mb-0.5" style="color: #94a3b8">Certificate of</p>
+                <h3 id="preview-title" class="text-xl font-bold leading-tight mb-1 break-words" style="color: #e2e8f0">Template Title</h3>
+                <p id="preview-subtitle" class="text-xs text-slate-600 mb-2">This certifies that</p>
+                <p id="preview-recipient" class="text-2xl font-bold leading-tight mb-1 break-words" style="color: #94a3b8">Recipient Name</p>
+                <p id="preview-description" class="text-xs text-slate-500 mb-2">For outstanding achievement...</p>
+                <p id="preview-issued" class="text-xs" style="color: #e2e8f0">Issued today</p>
+                <img id="preview-seal" src="" alt="" class="hidden absolute bottom-4 right-4 w-12 h-12 object-contain rounded-full shadow">
+            </div>
+            <div class="mt-6 flex items-center gap-3">
+                <span id="preview-primary" class="w-8 h-8 rounded-full border border-slate-200" style="background-color: #e2e8f0" title="Primary color"></span>
+                <span id="preview-accent" class="w-8 h-8 rounded-full border border-slate-200" style="background-color: #94a3b8" title="Accent color"></span>
+                <span class="text-sm text-slate-500">Primary & accent colors</span>
+            </div>
+            <div class="mt-6">
+                <button type="submit" form="certificate-form" class="w-full px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition">Generate PDF</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Dancing+Script:wght@400;700&family=Ewert&family=Fascinate&family=Great+Vibes&family=Lobster&family=Pacifico&family=Pirata+One&family=Rye&family=Sancreek&display=swap" rel="stylesheet">
+<style>
+    .app-input {
+        width: 100%;
+        background: white;
+        border: 2px solid #e2e8f0;
+        border-radius: 0.75rem;
+        padding: 0.75rem 1rem;
+        color: #0f172a;
+        outline: none;
+        transition: all 0.2s ease;
+    }
+    .app-input:focus {
+        border-color: #6366f1;
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+    .app-input::placeholder {
+        color: #94a3b8;
+    }
+    input[type="file"].app-input { padding: 0.55rem 1rem; }
+    select.app-input { appearance: auto; -webkit-appearance: menulist; }
+    textarea.app-input { resize: vertical; }
+    @media (min-width: 1024px) {
+        #preview-card {
+            position: sticky;
+            top: 2rem;
+            align-self: start;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const TEMPLATES = {{ templates_json|safe }};
+    const FONT_CSS = {{ font_css_json|safe }};
+    const BORDER_FILES = {{ border_files_json|safe }};
+
+    function filenameFromPath(path) {
+        if (!path) return '';
+        return path.split('/').pop();
+    }
+
+    function updatePreview() {
+        const select = document.getElementById('id_template');
+        const data = TEMPLATES[select.value] || {};
+        if (!data.layout) return;
+
+        const preview = document.getElementById('style-preview');
+        const nameEl = document.getElementById('preview-template-name');
+        const titleEl = document.getElementById('preview-title');
+        const subtitleEl = document.getElementById('preview-subtitle');
+        const ofEl = document.getElementById('preview-of');
+        const recipientEl = document.getElementById('preview-recipient');
+        const primaryEl = document.getElementById('preview-primary');
+        const accentEl = document.getElementById('preview-accent');
+        const borderSelect = document.getElementById('certificate_border_select');
+        const imageInput = document.getElementById('id_certificate_image');
+        const borderInput = document.getElementById('id_certificate_border');
+        const previewImage = document.getElementById('preview-image');
+        const sealSelect = document.getElementById('id_seal_select');
+        const previewSeal = document.getElementById('preview-seal');
+
+        const titleInput = document.getElementById('id_title');
+        const subtitleInput = document.getElementById('id_subtitle');
+        const primaryInput = document.getElementById('id_primary_color');
+        const accentInput = document.getElementById('id_accent_color');
+        const fontInput = document.getElementById('id_font_family');
+
+        const title = titleInput && titleInput.value.trim() ? titleInput.value.trim() : (data.title || 'Template Title');
+        const subtitle = subtitleInput ? subtitleInput.value : (data.subtitle || 'This certifies that');
+        const primary = primaryInput && primaryInput.value ? primaryInput.value : data.primary_color;
+        const accent = accentInput && accentInput.value ? accentInput.value : data.accent_color;
+        const fontFamily = fontInput && fontInput.value ? fontInput.value : data.font_family;
+
+        if (nameEl) nameEl.textContent = data.name || '';
+
+        preview.style.borderColor = primary;
+        preview.style.color = primary;
+        if (titleEl) {
+            titleEl.textContent = title;
+            titleEl.style.color = primary;
+        }
+        if (subtitleEl) subtitleEl.textContent = subtitle;
+        if (ofEl) ofEl.style.color = accent;
+        if (recipientEl) recipientEl.style.color = accent;
+
+        if (primaryEl) primaryEl.style.backgroundColor = primary;
+        if (accentEl) accentEl.style.backgroundColor = accent;
+
+        const fontData = FONT_CSS[fontFamily] || FONT_CSS['Helvetica'];
+        if (fontData) {
+            preview.style.fontFamily = fontData[0];
+            preview.style.fontStyle = fontData[1];
+            preview.style.fontWeight = fontData[2];
+        }
+
+        const recipientInput = document.querySelector('input[name="recipient_name"]');
+        if (recipientInput && recipientInput.value.trim()) {
+            recipientEl.textContent = recipientInput.value.trim();
+        } else {
+            recipientEl.textContent = 'Recipient Name';
+        }
+
+        const descriptionInput = document.getElementById('id_description');
+        const descriptionEl = document.getElementById('preview-description');
+        if (descriptionEl) {
+            descriptionEl.textContent = (descriptionInput && descriptionInput.value.trim()) ? descriptionInput.value.trim() : 'For outstanding achievement and dedication.';
+        }
+
+        const issuedInput = document.getElementById('id_issued_date');
+        const issuedEl = document.getElementById('preview-issued');
+        if (issuedEl) {
+            if (issuedInput && issuedInput.value) {
+                const d = new Date(issuedInput.value);
+                issuedEl.textContent = 'Issued on ' + d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+            } else {
+                issuedEl.textContent = 'Issued today';
+            }
+        }
+
+        if (previewSeal) {
+            if (sealSelect && sealSelect.value) {
+                previewSeal.src = '/media/certificates/seals/' + sealSelect.value;
+                previewSeal.classList.remove('hidden');
+            } else {
+                previewSeal.src = '';
+                previewSeal.classList.add('hidden');
+            }
+        }
+
+        // Logo image preview
+        if (previewImage) {
+            if (imageInput && imageInput.files && imageInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImage.src = e.target.result;
+                    previewImage.classList.remove('hidden');
+                };
+                reader.readAsDataURL(imageInput.files[0]);
+            } else {
+                previewImage.src = '';
+                previewImage.classList.add('hidden');
+            }
+        }
+
+        // Border preview handling
+        function applyBorder(src) {
+            preview.style.backgroundImage = src ? `url(${src})` : 'none';
+        }
+
+        if (borderInput && borderInput.files && borderInput.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) { applyBorder(e.target.result); };
+            reader.readAsDataURL(borderInput.files[0]);
+        } else {
+            let borderFile = '';
+            if (borderSelect && borderSelect.value) {
+                borderFile = borderSelect.value;
+            }
+            if (data.layout === 'bordered' || data.layout === 'simple') {
+                const templateBorder = filenameFromPath(data.border);
+                if (templateBorder) {
+                    borderFile = templateBorder;
+                } else if (BORDER_FILES.length > 0 && !borderSelect.value) {
+                    borderFile = BORDER_FILES[0];
+                }
+            }
+            if ((data.layout === 'bordered' || data.layout === 'simple') && borderFile) {
+                applyBorder(`/media/certificates/borders/${borderFile}`);
+                if (borderSelect) borderSelect.value = borderFile;
+            } else {
+                applyBorder('');
+            }
+        }
+    }
+
+    function loadTemplateDefaults() {
+        const select = document.getElementById('id_template');
+        const data = TEMPLATES[select.value] || {};
+        const titleInput = document.getElementById('id_title');
+        const subtitleInput = document.getElementById('id_subtitle');
+        const primaryInput = document.getElementById('id_primary_color');
+        const accentInput = document.getElementById('id_accent_color');
+        const fontInput = document.getElementById('id_font_family');
+        const sealSelect = document.getElementById('id_seal_select');
+        const signatoryNameInput = document.getElementById('id_signatory_name');
+        const signatoryTitleInput = document.getElementById('id_signatory_title');
+
+        if (titleInput) titleInput.value = data.title || '';
+        if (subtitleInput) subtitleInput.value = data.subtitle || '';
+        if (primaryInput) primaryInput.value = data.primary_color || '#000000';
+        if (accentInput) accentInput.value = data.accent_color || '#000000';
+        if (fontInput) fontInput.value = data.font_family || 'Helvetica';
+        if (sealSelect) sealSelect.value = '';
+        if (signatoryNameInput) signatoryNameInput.value = data.signatory_name || '';
+        if (signatoryTitleInput) signatoryTitleInput.value = data.signatory_title || '';
+    }
+
+    const select = document.getElementById('id_template');
+    if (select) select.addEventListener('change', () => { loadTemplateDefaults(); updatePreview(); });
+
+    const titleInput = document.getElementById('id_title');
+    if (titleInput) titleInput.addEventListener('input', updatePreview);
+    const subtitleInput = document.getElementById('id_subtitle');
+    if (subtitleInput) subtitleInput.addEventListener('input', updatePreview);
+    const primaryInput = document.getElementById('id_primary_color');
+    if (primaryInput) primaryInput.addEventListener('input', updatePreview);
+    const accentInput = document.getElementById('id_accent_color');
+    if (accentInput) accentInput.addEventListener('input', updatePreview);
+    const fontInput = document.getElementById('id_font_family');
+    if (fontInput) fontInput.addEventListener('change', updatePreview);
+
+    const borderSelect = document.getElementById('certificate_border_select');
+    if (borderSelect) borderSelect.addEventListener('change', updatePreview);
+
+    const recipientInput = document.querySelector('input[name="recipient_name"]');
+    if (recipientInput) recipientInput.addEventListener('input', updatePreview);
+
+    const descriptionInput = document.getElementById('id_description');
+    if (descriptionInput) descriptionInput.addEventListener('input', updatePreview);
+
+    const issuedInput = document.getElementById('id_issued_date');
+    if (issuedInput) issuedInput.addEventListener('change', updatePreview);
+
+    const imageInput = document.getElementById('id_certificate_image');
+    if (imageInput) imageInput.addEventListener('change', updatePreview);
+
+    const borderInput = document.getElementById('id_certificate_border');
+    if (borderInput) borderInput.addEventListener('change', updatePreview);
+
+    const sealSelect = document.getElementById('id_seal_select');
+    if (sealSelect) sealSelect.addEventListener('change', updatePreview);
+
+    loadTemplateDefaults();
+    updatePreview();
+</script>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Notifications | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .ntf-page { padding:2rem 1.5rem; max-width:900px; margin:0 auto; }
+    .ntf-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; }
+    .ntf-row { display:flex; gap:14px; padding:16px 20px; border-bottom:1px solid #f1f5f9; align-items:flex-start; transition:background .15s; text-decoration:none; color:inherit; }
+    .ntf-row:last-child { border-bottom:none; }
+    .ntf-row:hover { background:#f8fafc; }
+    .ntf-row.unread { background:#eef2ff; }
+    .ntf-row.unread:hover { background:#e0e7ff; }
+    .ntf-dot { width:10px; height:10px; border-radius:99px; margin-top:5px; flex-shrink:0; }
+    .ntf-dot.unread { background:#4f46e5; }
+    .ntf-dot.read { background:#e2e8f0; }
+    .ntf-kind { display:inline-block; padding:2px 8px; border-radius:9999px; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
+    .kind-ASSESSMENT { background:#dbeafe; color:#1d4ed8; }
+    .kind-ASSESSMENT_DEADLINE { background:#fee2e2; color:#b91c1c; }
+    .kind-CLEARANCE { background:#d1fae5; color:#047857; }
+    .kind-EVENT { background:#fef3c7; color:#b45309; }
+    .kind-TIMETABLE { background:#e0e7ff; color:#3730a3; }
+    .kind-ELECTION { background:#fce7f3; color:#be185d; }
+    .kind-GENERIC { background:#f1f5f9; color:#475569; }
+    .ntf-btn { display:inline-flex; align-items:center; gap:.4rem; padding:.55rem 1rem; font-size:.8rem; font-weight:700; border-radius:.55rem; border:1px solid #e2e8f0; background:#fff; color:#334155; cursor:pointer; text-decoration:none; }
+    .ntf-btn:hover { background:#f8fafc; }
+    .ntf-btn-primary { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ntf-page">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">Notifications</h1>
+            <p class="text-sm text-slate-500 mt-1">
+                {% if unread_count %}{{ unread_count }} unread{% else %}You're all caught up{% endif %}
+            </p>
+        </div>
+        {% if unread_count %}
+        <form method="post" action="{% url 'portal:notifications_mark_all' %}">
+            {% csrf_token %}
+            <button type="submit" class="ntf-btn ntf-btn-primary">Mark all read</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="ntf-card">
+        {% for n in notifications %}
+        <a href="{% url 'portal:notification_open' n.pk %}" class="ntf-row {% if not n.is_read %}unread{% endif %}">
+            <span class="ntf-dot {% if not n.is_read %}unread{% else %}read{% endif %}"></span>
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="ntf-kind kind-{{ n.kind }}">{{ n.get_kind_display }}</span>
+                    <span class="text-[11px] text-slate-400">{{ n.created_at|date:'d M Y, H:i' }}</span>
+                </div>
+                <p class="font-bold text-slate-900 text-sm mt-1">{{ n.title }}</p>
+                {% if n.body %}<p class="text-xs text-slate-500 mt-0.5">{{ n.body }}</p>{% endif %}
+            </div>
+            {% if n.link %}<span class="text-indigo-400 text-lg flex-shrink-0">→</span>{% endif %}
+        </a>
+        {% empty %}
+        <div class="text-center py-16 text-slate-400">
+            <div class="text-4xl mb-3">🔔</div>
+            <p class="font-bold text-slate-500">No notifications yet</p>
+            <p class="text-sm mt-1">Assessment updates, deadlines and clearance events will show up here.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

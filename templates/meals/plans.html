@@ -1,0 +1,97 @@
+{% extends 'portal/base.html' %}
+{% block title %}Meal Plans | Meals{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">Meal Plans</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Define meal schedules and pricing — term fee and/or daily rate.</p>
+        </div>
+
+        {% include 'meals/partials/subnav.html' %}
+
+        <form method="post" action="{% if edit_plan %}{% url 'meals:plan_edit' edit_plan.pk %}{% else %}{% url 'meals:plan_new' %}{% endif %}"
+              class="cm-card p-5 mb-6 space-y-4">
+            {% csrf_token %}
+            <h2 class="font-black text-slate-900">{% if edit_plan %}Edit {{ edit_plan.name }}{% else %}Create meal plan{% endif %}</h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div><label class="cm-label">Name *</label><input name="name" class="cm-input" required value="{{ edit_plan.name|default:'' }}" placeholder="Standard Day Meals"></div>
+                <div><label class="cm-label">Code</label><input name="code" class="cm-input" maxlength="20" value="{{ edit_plan.code|default:'' }}" placeholder="SDM"></div>
+                <div>
+                    <label class="cm-label">Plan type</label>
+                    <select name="plan_type" id="planType" class="cm-input">
+                        {% for k, l in plan_types %}<option value="{{ k }}" {% if edit_plan.plan_type == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div id="customMeals" class="hidden">
+                    <label class="cm-label">Custom meals</label>
+                    <div class="flex gap-3 pt-2">
+                        {% for k, l in meal_types %}
+                        <label class="text-xs font-bold text-slate-600 flex items-center gap-1">
+                            <input type="checkbox" name="custom_meals" value="{{ k }}" class="rounded"
+                                {% if edit_plan and k in edit_plan.meal_types %}checked{% endif %}> {{ l }}
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div><label class="cm-label">Term fee (KES)</label><input name="term_fee" type="number" step="0.01" min="0" class="cm-input" value="{{ edit_plan.term_fee|default:0 }}"></div>
+                <div><label class="cm-label">Daily rate (KES)</label><input name="daily_rate" type="number" step="0.01" min="0" class="cm-input" value="{{ edit_plan.daily_rate|default:0 }}"></div>
+                <div class="md:col-span-2"><label class="cm-label">Description</label><input name="description" class="cm-input" value="{{ edit_plan.description|default:'' }}" placeholder="Who the plan suits"></div>
+            </div>
+            <div class="flex items-center gap-4">
+                <label class="text-xs font-bold text-slate-600 flex items-center gap-2">
+                    <input type="checkbox" name="is_active" class="rounded" {% if edit_plan.is_active or not edit_plan %}checked{% endif %}> Available for enrollment
+                </label>
+                <button class="cm-btn">{% if edit_plan %}Save plan{% else %}Create plan{% endif %}</button>
+                {% if edit_plan %}<a href="{% url 'meals:plans' %}" class="cm-btn-ghost">Cancel</a>{% endif %}
+            </div>
+        </form>
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Plan</th><th class="cm-th">Meals</th><th class="cm-th">Pricing</th><th class="cm-th">Students</th><th class="cm-th">Status</th><th class="cm-th"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for p in plans %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td font-bold">{{ p.name }}
+                            <div class="text-xs text-slate-400 font-semibold">{{ p.get_plan_type_display }}{% if p.code %} · {{ p.code }}{% endif %}</div>
+                        </td>
+                        <td class="cm-td text-xs">{{ p.meal_types_display }}</td>
+                        <td class="cm-td text-xs font-semibold">
+                            {% if p.term_fee %}KES {{ p.term_fee|floatformat:0 }}/term{% endif %}
+                            {% if p.term_fee and p.daily_rate %} + {% endif %}
+                            {% if p.daily_rate %}KES {{ p.daily_rate|floatformat:0 }}/day{% endif %}
+                            {% if not p.term_fee and not p.daily_rate %}—{% endif %}
+                        </td>
+                        <td class="cm-td font-bold">{{ p.n }}</td>
+                        <td class="cm-td"><span class="cm-badge {% if p.is_active %}cm-badge-green{% else %}cm-badge-slate{% endif %}">{% if p.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+                        <td class="cm-td">
+                            <div class="flex gap-1">
+                                <a href="?edit={{ p.pk }}" class="cm-mini cm-mini-slate">Edit</a>
+                                <form method="post" action="{% url 'meals:plan_delete' p.pk %}" onsubmit="return confirm('Delete {{ p.name }}?')">
+                                    {% csrf_token %}<button class="cm-mini cm-mini-rose">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="p-8 text-center text-sm text-slate-400 font-semibold">No meal plans yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<script>
+function cmPlanType() {
+    document.getElementById('customMeals').classList.toggle('hidden',
+        document.getElementById('planType').value !== 'CUSTOM');
+}
+document.getElementById('planType').addEventListener('change', cmPlanType);
+cmPlanType();
+</script>
+{% endblock %}

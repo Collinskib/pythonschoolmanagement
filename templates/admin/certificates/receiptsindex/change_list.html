@@ -1,0 +1,118 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block title %}Receipts & Documents | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}
+<style>
+    .receipts-wrap {
+        padding: 28px;
+        background: #f8fafc;
+        min-height: calc(100vh - 60px);
+    }
+    .receipts-card {
+        max-width: 900px;
+        margin: 0 auto;
+        background: #ffffff;
+        border-radius: 18px;
+        box-shadow: 0 16px 40px -14px rgba(15, 23, 42, 0.1);
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+    }
+    .receipts-header {
+        padding: 24px 28px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .receipts-header h1 {
+        margin: 0;
+        font-size: 1.3rem;
+        font-weight: 800;
+        color: #0f172a;
+    }
+    .receipts-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 18px;
+        padding: 28px;
+    }
+    .receipts-item {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 22px;
+        border-radius: 14px;
+        border: 1px solid #e2e8f0;
+        background: #ffffff;
+        text-decoration: none;
+        color: inherit;
+        transition: all 0.2s ease;
+    }
+    .receipts-item:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.1);
+        border-color: #c7d2fe;
+    }
+    .receipts-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+    }
+    .receipts-icon.payment { background: #dbeafe; color: #1e40af; }
+    .receipts-icon.acknowledgment { background: #dcfce7; color: #166534; }
+    .receipts-icon.license { background: #f3e8ff; color: #7e22ce; }
+    .receipts-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .receipts-desc {
+        font-size: 0.8rem;
+        color: #64748b;
+        line-height: 1.4;
+    }
+    .receipts-action {
+        margin-top: auto;
+        padding-top: 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 700;
+        font-size: 0.8rem;
+        color: #4f46e5;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="receipts-wrap">
+    <div class="receipts-card">
+        <div class="receipts-header">
+            <h1>Receipts & Documents</h1>
+        </div>
+        <div class="receipts-grid">
+            <a href="{% url 'admin:cert_receipt_payment' %}" class="receipts-item">
+                <div class="receipts-icon payment">🧾</div>
+                <div class="receipts-title">Payment Receipt</div>
+                <div class="receipts-desc">Generate a printable payment receipt with payer, school and amount details.</div>
+                <div class="receipts-action">Open editor →</div>
+            </a>
+            <a href="{% url 'admin:cert_receipt_acknowledgment' %}" class="receipts-item">
+                <div class="receipts-icon acknowledgment">✉️</div>
+                <div class="receipts-title">Acknowledgment Note</div>
+                <div class="receipts-desc">Create an acknowledgment note confirming receipt of payment.</div>
+                <div class="receipts-action">Open editor →</div>
+            </a>
+            <a href="{% url 'admin:cert_receipt_license' %}" class="receipts-item">
+                <div class="receipts-icon license">📜</div>
+                <div class="receipts-title">Certificate of License</div>
+                <div class="receipts-desc">Issue a premium license certificate for a school or organization.</div>
+                <div class="receipts-action">Open editor →</div>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

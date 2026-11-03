@@ -1,0 +1,130 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}{{ student.first_name }}'s Performance | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card {
+        background: white;
+        border: 1px solid rgba(15, 23, 42, 0.05);
+        border-radius: 1.5rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }
+    .child-tab {
+        padding: 0.5rem 1rem;
+        border-radius: 0.75rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        transition: all 0.2s ease;
+    }
+    .child-tab.active {
+        background: #6366f1;
+        color: white;
+    }
+    .child-tab:not(.active) {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+    .child-tab:not(.active):hover {
+        background: #e2e8f0;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 p-4 md:p-8">
+    <div class="max-w-6xl mx-auto">
+        <!-- Child Navigation -->
+        {% if children_links|length > 1 %}
+        <div class="flex flex-wrap gap-2 mb-6">
+            {% for link in children_links %}
+            <a href="{% url 'portal:parent_student_performance' link.student.id %}" 
+               class="child-tab {% if link.student.id == student.id %}active{% endif %}">
+                {{ link.student.first_name }}
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-8">
+            <div>
+                <div class="flex items-center gap-3 mb-2">
+                    <a href="{% url 'portal:parent_dashboard' %}" class="text-slate-400 hover:text-indigo-600 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+                    </a>
+                    <h1 class="text-3xl font-black text-slate-900 tracking-tight">{{ student.first_name }}'s Performance</h1>
+                </div>
+                <p class="text-slate-500 font-medium">{{ student.grade.name }} - {{ student.stream.name }}</p>
+            </div>
+            <a href="{% url 'portal:parent_student_fees' student.id %}" 
+               class="inline-flex items-center gap-2 px-4 py-2 bg-white border-2 border-slate-200 hover:border-indigo-600 text-slate-600 hover:text-indigo-600 font-black uppercase tracking-widest rounded-xl transition-all text-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                View Fees
+            </a>
+        </div>
+
+        <!-- Performance Trend Chart -->
+        <div class="stat-card p-6 mb-6">
+            <h2 class="text-lg font-black text-slate-900 mb-4">Performance Trend</h2>
+            {% if trend_data %}
+            <div class="flex items-end gap-4 h-48">
+                {% for item in trend_data %}
+                <div class="flex-1 flex flex-col items-center">
+                    <div class="w-full bg-indigo-100 rounded-t-lg relative" style="height: {{ item.average }}%">
+                        <div class="absolute -top-6 left-1/2 -translate-x-1/2 text-xs font-black text-slate-700">{{ item.average }}</div>
+                    </div>
+                    <div class="text-xs font-black text-slate-500 mt-2 text-center leading-tight">{{ item.name|truncatewords:2 }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-8 text-slate-400">
+                <p class="font-medium">No performance data available yet.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Subject Breakdown -->
+        <div class="stat-card p-6">
+            <h2 class="text-lg font-black text-slate-900 mb-4">Subject Breakdown</h2>
+            {% if subject_data %}
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b border-slate-100">
+                            <th class="text-left py-3 px-4 text-xs font-black uppercase tracking-widest text-slate-400">Subject</th>
+                            <th class="text-center py-3 px-4 text-xs font-black uppercase tracking-widest text-slate-400">Average</th>
+                            <th class="text-center py-3 px-4 text-xs font-black uppercase tracking-widest text-slate-400">Assessments</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in subject_data %}
+                        <tr class="border-b border-slate-50 hover:bg-slate-50 transition-colors">
+                            <td class="py-3 px-4 font-bold text-slate-900">{{ item.subject.name }}</td>
+                            <td class="py-3 px-4 text-center">
+                                <span class="inline-block px-3 py-1 rounded-lg text-sm font-black
+                                    {% if item.average >= 70 %}bg-emerald-100 text-emerald-700
+                                    {% elif item.average >= 50 %}bg-amber-100 text-amber-700
+                                    {% else %}bg-rose-100 text-rose-700{% endif %}">
+                                    {{ item.average }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-4 text-center text-slate-600">{{ item.count }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-8 text-slate-400">
+                <p class="font-medium">No subject data available yet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

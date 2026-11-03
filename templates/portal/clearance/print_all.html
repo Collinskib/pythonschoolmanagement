@@ -1,0 +1,39 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clearance Certificates — {{ school.name }}</title>
+    <link href="{% static 'css/fonts.css' %}" rel="stylesheet">
+{% include 'portal/clearance/certificate_styles.html' %}
+    <style>
+        .page { page-break-after: always; margin-bottom:24px; }
+        .page:last-child { page-break-after: auto; }
+        .empty-state { max-width:560px; margin:80px auto; text-align:center; color:var(--muted); }
+        .empty-state h2 { color:var(--ink); font-size:20px; font-weight:900; }
+        @media print { .page { margin-bottom:0; } }
+    </style>
+</head>
+<body>
+
+<div class="toolbar no-print">
+    <button class="print" onclick="window.print()">Print / Save PDF</button>
+    <a class="back" href="{% url 'portal:clearance_dashboard' %}">Back to Clearance</a>
+</div>
+
+{% if not certs %}
+<div class="empty-state">
+    <h2>No cleared students</h2>
+    <p>There are no approved clearance sessions matching the current filters.</p>
+</div>
+{% endif %}
+
+{% for cert in certs %}
+{% with session=cert.session print_items=cert.print_items class_teacher_name=cert.class_teacher_name class_teacher_signature=cert.class_teacher_signature branding=cert.branding generated_at=cert.generated_at %}
+{% include 'portal/clearance/certificate_page.html' %}
+{% endwith %}
+{% endfor %}
+
+</body>
+</html>

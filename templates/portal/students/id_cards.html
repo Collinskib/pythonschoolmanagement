@@ -1,0 +1,396 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Student ID Cards{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* ---- shared page primitives (defined per-page in this codebase) ---- */
+    .app-card { background:#fff; border-radius:1rem; border:1px solid #e2e8f0; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+    .pl-btn {
+        display:inline-flex; align-items:center; justify-content:center; gap:.5rem;
+        padding:.625rem 1rem; font-size:.875rem; font-weight:600; border-radius:.5rem;
+        border:1px solid transparent; transition:all .2s; white-space:nowrap; cursor:pointer; text-decoration:none;
+    }
+    .pl-primary { background:#4f46e5; color:#fff; }
+    .pl-primary:hover { background:#4338ca; }
+    .pl-secondary { background:#fff; color:#334155; border-color:#e2e8f0; }
+    .pl-secondary:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .pl-ghost { background:transparent; color:#475569; }
+    .pl-ghost:hover { background:#f1f5f9; color:#1e293b; }
+    .app-input { background:#fff !important; border:1px solid #e2e8f0 !important; color:#0f172a !important; border-radius:.75rem !important; padding:.625rem .9rem; width:100%; }
+    .app-input[type="color"] { height:40px; padding:4px; }
+    .app-input[type="date"], .app-input[type="number"], select.app-input { height:40px; }
+    .app-input::placeholder { color:#94a3b8 !important; }
+    @keyframes fadeInUp { from { opacity:0; transform:translateY(20px);} to { opacity:1; transform:translateY(0);} }
+    .animate-fade-up { animation:fadeInUp .5s ease-out forwards; }
+    .micro-label { font-size:10px; font-weight:800; color:#94a3b8; text-transform:uppercase; letter-spacing:.12em; display:block; margin-bottom:6px; }
+    .page-title { font-size:2rem; font-weight:900; color:#0f172a; letter-spacing:-.02em; }
+    .page-sub { color:#475569; font-weight:500; margin-top:4px; }
+    .card-h { font-size:1.125rem; font-weight:900; color:#0f172a; }
+    .card-sub { font-size:11px; color:#94a3b8; font-weight:700; margin:2px 0 16px; }
+
+    /* ---- layout: picker + preview ---- */
+    .idcards-layout { display:grid; grid-template-columns:1fr; gap:1.5rem; }
+    @media (min-width:1024px) { .idcards-layout { grid-template-columns:380px minmax(0,1fr); } }
+    .pick-list { max-height:460px; overflow-y:auto; padding-right:4px; display:flex; flex-direction:column; gap:8px; }
+    .pick-meta { font-size:11px; font-weight:700; color:#94a3b8; margin:16px 0 8px; }
+    .student-pick { display:flex; align-items:center; gap:12px; padding:12px; border-radius:12px; border:1px solid #f1f5f9; transition:all .15s; text-decoration:none; }
+    .student-pick:hover { border-color:#c7d2fe; background:#f8fafc; }
+    .student-pick.active { border-color:#4f46e5; background:#eff6ff; }
+    .pick-avatar { width:40px; height:40px; border-radius:9999px; background:#f1f5f9; border:1px solid #e2e8f0; display:flex; align-items:center; justify-content:center; color:#64748b; font-weight:900; font-size:12px; overflow:hidden; flex-shrink:0; }
+    .pick-avatar img { width:100%; height:100%; object-fit:cover; }
+    .pick-name { font-weight:700; color:#1e293b; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .pick-adm { font-size:11px; color:#94a3b8; font-weight:700; }
+    .search-wrap { position:relative; }
+    .search-wrap .sicon { position:absolute; left:14px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:14px; }
+    .search-wrap input { padding-left:2.5rem; }
+    .actions-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:20px; }
+    .colors-panel { display:flex; flex-wrap:wrap; align-items:flex-end; gap:20px; padding:16px; margin-bottom:20px; }
+    .color-swatch { width:64px; height:40px; border-radius:8px; border:1px solid #e2e8f0; cursor:pointer; padding:2px; }
+    .hint-text { font-size:12px; color:#94a3b8; font-weight:700; margin-top:12px; }
+    .preview-scroll { overflow-x:auto; padding-bottom:16px; }
+
+    /* ---- ID Card ---- */
+    .idcard-scene { perspective:1600px; }
+    .idcard {
+        --idp:#2563eb;
+        --ids:#14b8a6;
+        position:relative; width:640px; height:404px;
+        transition:transform .7s cubic-bezier(.4,.2,.2,1);
+        transform-style:preserve-3d;
+        cursor:pointer;
+    }
+    .idcard.flipped { transform:rotateY(180deg); }
+    .idcard-face {
+        position:absolute; inset:0;
+        backface-visibility:hidden; -webkit-backface-visibility:hidden;
+        border-radius:22px; overflow:hidden; background:#fff;
+        box-shadow:0 20px 50px -12px rgba(2,6,23,.28); border:1px solid #e2e8f0;
+    }
+    .idcard-back { transform:rotateY(180deg); }
+    /* hard fallback: swap face visibility at flip midpoint */
+    .idcard-face { transition:visibility 0s .35s; }
+    .idcard:not(.flipped) .idcard-back { visibility:hidden; }
+    .idcard.flipped .idcard-front { visibility:hidden; }
+    .idcard-front-inner { position:relative; z-index:10; display:flex; height:100%; }
+    .idcard-title { font-size:34px; line-height:1.05; font-weight:900; letter-spacing:-.02em; color:var(--idp); }
+    .idcard-label { font-size:11px; font-weight:800; letter-spacing:.12em; color:var(--idp); text-transform:uppercase; }
+    .idcard-label-muted { font-size:11px; font-weight:800; letter-spacing:.12em; color:#64748b; text-transform:uppercase; }
+    .idcard-value {
+        font-size:14px; font-weight:800; color:#0f172a; text-transform:uppercase;
+        border-bottom:2px dotted #94a3b8; padding-bottom:2px;
+        min-height:20px; display:inline-block; min-width:180px; outline:none;
+    }
+    .idcard-value:focus { border-bottom-color:var(--idp); background:#f8fafc; }
+    .idcard-left { display:flex; flex-direction:column; justify-content:space-between; padding:28px 0 20px 28px; width:45%; }
+    .idcard-right { flex:1; position:relative; padding:28px 28px 20px 0; }
+    .idcard-ribbon {
+        position:absolute; top:0; right:0; width:86px; height:118px;
+        background:var(--idp);
+        clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);
+        display:flex; flex-direction:column; align-items:center; padding:12px 8px 0;
+    }
+    .idcard-ribbon-logo { width:44px; height:44px; border-radius:9999px; background:rgba(255,255,255,.95); display:flex; align-items:center; justify-content:center; overflow:hidden; }
+    .idcard-ribbon-logo img { width:100%; height:100%; object-fit:cover; }
+    .idcard-ribbon p { font-size:7px; font-weight:900; color:#fff; text-align:center; line-height:1.25; margin-top:6px; text-transform:uppercase; }
+    .idcard-fields { margin-top:96px; display:flex; flex-direction:column; gap:9px; padding-right:8px; }
+    .idcard-photoring {
+        width:150px; height:150px; border-radius:9999px; overflow:hidden;
+        border:5px solid var(--idp); box-shadow:0 10px 30px -8px rgba(2,6,23,.35);
+        display:flex; align-items:center; justify-content:center; flex-shrink:0;
+    }
+    .idcard-photoring img { width:100%; height:100%; object-fit:cover; }
+    .idcard-photo-placeholder { background:linear-gradient(135deg,#e2e8f0,#cbd5e1); text-align:center; color:#64748b; padding:0 12px; }
+    .idcard-photo-placeholder svg { width:40px; height:40px; margin:0 auto 4px; opacity:.6; display:block; }
+    .idcard-photo-placeholder p { font-size:9px; font-weight:700; line-height:1.3; }
+    .idcard-barcode { position:absolute; bottom:18px; right:28px; text-align:center; background:rgba(255,255,255,.85); padding:2px 6px; border-radius:4px; }
+    .idcard-waves { position:absolute; bottom:0; left:0; width:100%; pointer-events:none; }
+    .idcard-deco { position:absolute; right:135px; bottom:48px; pointer-events:none; }
+    .idcard-band { height:10px; width:100%; }
+    .idcard-back-inner { padding:28px; display:flex; flex-direction:column; height:calc(100% - 10px); }
+    .idcard-back-row { display:flex; align-items:center; gap:12px; }
+    .idcard-back-logo { width:48px; height:48px; border-radius:9999px; display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; }
+    .idcard-back-logo img { width:100%; height:100%; object-fit:cover; }
+    .idcard-back-school { font-weight:900; color:#0f172a; text-transform:uppercase; font-size:14px; line-height:1.25; }
+    .idcard-back-motto { font-size:10px; font-weight:700; color:#94a3b8; font-style:italic; }
+    .idcard-back-meta { margin-top:20px; display:flex; flex-direction:column; gap:10px; font-size:12px; font-weight:700; color:#475569; }
+    .idcard-back-note { margin-top:16px; font-size:10px; color:#94a3b8; font-weight:500; line-height:1.6; }
+    .idcard-back-foot { margin-top:auto; display:flex; align-items:flex-end; justify-content:space-between; }
+    .idcard-sign { width:144px; border-bottom:2px solid #cbd5e1; margin-bottom:4px; height:32px; display:flex; align-items:flex-end; }
+    .idcard-sign img { max-height:32px; object-fit:contain; }
+    .idcard-sign-cap { font-size:9px; font-weight:900; color:#94a3b8; text-transform:uppercase; letter-spacing:.15em; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar"
+     x-data="{ flipped: false, showColors: false, primary: '#2563eb', secondary: '#14b8a6' }">
+
+    <div class="animate-fade-up" style="margin-bottom:1.5rem">
+        <h1 class="page-title">Student ID Cards</h1>
+        <p class="page-sub">Select a student, customize and download a printable ID card</p>
+    </div>
+
+    {% include "portal/students/_tabs.html" %}
+
+    <div class="idcards-layout animate-fade-up" style="animation-delay:.05s">
+
+        <!-- ======================= Student picker ======================= -->
+        <div class="app-card" style="padding:24px; align-self:start">
+            <h2 class="card-h">Select Student</h2>
+            <p class="card-sub">Search and filter students</p>
+
+            <form method="GET" class="space-y-4">
+                <div>
+                    <label class="micro-label">Search</label>
+                    <div class="search-wrap">
+                        <span class="sicon">🔍</span>
+                        <input type="text" name="search" value="{{ search_query }}" placeholder="Name or ID..." class="app-input" style="font-size:14px">
+                    </div>
+                </div>
+                <div>
+                    <label class="micro-label">Filter by Class</label>
+                    <select name="grade" onchange="this.form.submit()" class="app-input" style="font-size:14px; cursor:pointer">
+                        <option value="">All Classes</option>
+                        {% for grade in grades %}
+                        <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="hidden">Apply</button>
+            </form>
+
+            <p class="pick-meta">{{ students|length }} student{{ students|length|pluralize }} found</p>
+
+            <div class="pick-list custom-scrollbar">
+                {% for student in students %}
+                <a href="?student={{ student.pk }}&search={{ search_query|urlencode }}&grade={{ selected_grade }}"
+                   class="student-pick {% if selected_student.pk == student.pk %}active{% endif %}">
+                    <div class="pick-avatar">
+                        {% if student.photo %}
+                        <img src="{{ student.photo.url }}" alt="">
+                        {% else %}
+                        {{ student.first_name|slice:":1" }}{{ student.last_name|slice:":1" }}
+                        {% endif %}
+                    </div>
+                    <div class="min-w-0">
+                        <div class="pick-name">{{ student.first_name }} {{ student.last_name }}</div>
+                        <div class="pick-adm">{{ student.admission_number }}</div>
+                    </div>
+                </a>
+                {% empty %}
+                <p class="text-sm text-slate-400 italic" style="padding:32px 0; text-align:center">No students match your filters.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- ======================= Card preview ======================= -->
+        <div>
+            <div class="actions-row">
+                <button @click="flipped = !flipped" class="pl-btn pl-primary">🔄 Flip card</button>
+                {% if selected_student %}
+                <form method="POST" action="{% url 'portal:student_id_photo' selected_student.pk %}"
+                      enctype="multipart/form-data" id="photoForm" style="display:inline">
+                    {% csrf_token %}
+                    <input type="file" name="photo" id="photoInput" accept="image/*" class="hidden"
+                           onchange="document.getElementById('photoForm').submit()">
+                    <button type="button" onclick="document.getElementById('photoInput').click()" class="pl-btn pl-secondary">🖼️ Change photo</button>
+                </form>
+                <button onclick="downloadCard()" class="pl-btn pl-secondary">⬇️ Download PNG</button>
+                <a href="{% url 'portal:student_id_cards_pdf' %}?student={{ selected_student.pk }}&preview=1" class="pl-btn pl-secondary">📄 Download PDF</a>
+                {% endif %}
+                <a href="{% url 'portal:student_id_cards_pdf' %}?preview=1{% if selected_grade %}&grade={{ selected_grade }}{% endif %}" class="pl-btn pl-secondary">🖨️ Bulk PDF</a>
+                <button @click="showColors = !showColors" class="pl-btn pl-secondary"
+                        x-text="showColors ? 'Hide Color Settings' : 'Show Color Settings'"></button>
+            </div>
+
+            <!-- Color settings -->
+            <div x-show="showColors" x-cloak x-transition class="app-card colors-panel">
+                <div>
+                    <label class="micro-label">Primary Color</label>
+                    <input type="color" x-model="primary" class="color-swatch">
+                </div>
+                <div>
+                    <label class="micro-label">Accent Color</label>
+                    <input type="color" x-model="secondary" class="color-swatch">
+                </div>
+                <button @click="primary = '#2563eb'; secondary = '#14b8a6'" class="pl-btn pl-ghost">Reset</button>
+            </div>
+
+            <!-- ======================= THE CARD ======================= -->
+            <div class="preview-scroll">
+            <div class="idcard-scene">
+            <div class="idcard" :class="{ 'flipped': flipped }" @click="flipped = !flipped"
+                 :style="`--idp:${primary}; --ids:${secondary}`" id="idCardScene">
+
+                <!-- ---------------- FRONT ---------------- -->
+                <div class="idcard-face idcard-front" id="idCardFront">
+                    <div class="idcard-front-inner">
+                        <div class="idcard-left">
+                            <h2 class="idcard-title">STUDENT ID<br>CARD</h2>
+                            <div class="idcard-photoring {% if not selected_student or not selected_student.photo %}idcard-photo-placeholder{% endif %}">
+                                {% if selected_student and selected_student.photo %}
+                                <img src="{{ selected_student.photo.url }}" alt="" crossorigin="anonymous">
+                                {% else %}
+                                <div>
+                                    <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path stroke-linecap="round" d="M4 20c1.4-3.4 4.4-5 8-5s6.6 1.6 8 5"/></svg>
+                                    <p>Select student or click Change Photo</p>
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <p class="idcard-label-muted">Valid Until:</p>
+                                <p class="text-sm font-black text-slate-900" style="text-transform:uppercase">{{ valid_until|date:"F Y" }}</p>
+                            </div>
+                        </div>
+
+                        <div class="idcard-right">
+                            <div class="idcard-ribbon">
+                                <div class="idcard-ribbon-logo">
+                                    {% if request.user.school.branding.logo %}
+                                    <img src="{{ request.user.school.branding.logo.url }}" alt="" crossorigin="anonymous">
+                                    {% else %}
+                                    <span style="font-size:18px">🏫</span>
+                                    {% endif %}
+                                </div>
+                                <p>{{ request.user.school.name|truncatechars:26 }}</p>
+                            </div>
+
+                            <div class="idcard-fields">
+                                <div>
+                                    <p class="idcard-label">Name:</p>
+                                    <span class="idcard-value" contenteditable="true" onclick="event.stopPropagation()">{{ selected_student.first_name|default:"STUDENT" }} {{ selected_student.last_name|default:"NAME" }}</span>
+                                </div>
+                                <div>
+                                    <p class="idcard-label">Student ID:</p>
+                                    <span class="idcard-value font-mono" contenteditable="true" onclick="event.stopPropagation()">{{ selected_student.admission_number|default:"ADM-0000-0000" }}</span>
+                                </div>
+                                <div>
+                                    <p class="idcard-label">Program:</p>
+                                    <span class="idcard-value" contenteditable="true" onclick="event.stopPropagation()">{% if selected_student %}{{ selected_student.grade.name|default:"—" }}{% if selected_student.stream %} ({{ selected_student.stream.name }}){% endif %}{% else %}CLASS / GRADE{% endif %}</span>
+                                </div>
+                                <div>
+                                    <p class="idcard-label">Gender:</p>
+                                    <span class="idcard-value" contenteditable="true" onclick="event.stopPropagation()">{{ selected_student.get_gender_display|default:"—" }}</span>
+                                </div>
+                                {% if selected_student.date_of_birth %}
+                                <div>
+                                    <p class="idcard-label">Date of Birth:</p>
+                                    <span class="idcard-value" contenteditable="true" onclick="event.stopPropagation()">{{ selected_student.date_of_birth|date:"d/m/Y" }}</span>
+                                </div>
+                                {% endif %}
+                                {% if selected_student.assessment_number %}
+                                <div>
+                                    <p class="idcard-label">Assessment No:</p>
+                                    <span class="idcard-value font-mono" contenteditable="true" onclick="event.stopPropagation()">{{ selected_student.assessment_number }}</span>
+                                </div>
+                                {% endif %}
+                            </div>
+
+                            <div class="idcard-barcode">
+                                <svg id="idBarcode" data-code="{{ selected_student.admission_number|default:'ADM0000' }}"></svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bottom wave -->
+                    <svg class="idcard-waves" height="115" viewBox="0 0 640 150" preserveAspectRatio="none">
+                        <path d="M0,90 C120,20 220,140 340,80 C460,20 540,110 640,60 L640,150 L0,150 Z" fill="var(--ids)" opacity="0.85"/>
+                        <path d="M0,120 C140,50 260,150 400,95 C520,50 580,130 640,90 L640,150 L0,150 Z" fill="var(--idp)" opacity="0.9"/>
+                    </svg>
+                    <!-- deco circles -->
+                    <svg class="idcard-deco" width="90" height="90" viewBox="0 0 90 90">
+                        <circle cx="30" cy="45" r="26" fill="none" stroke="var(--ids)" stroke-width="2.5" opacity=".7"/>
+                        <circle cx="58" cy="45" r="26" fill="none" stroke="var(--idp)" stroke-width="2.5" opacity=".5"/>
+                    </svg>
+                </div>
+
+                <!-- ---------------- BACK ---------------- -->
+                <div class="idcard-face idcard-back" id="idCardBack">
+                    <div class="idcard-band" :style="`background:linear-gradient(90deg,${primary},${secondary})`"></div>
+                    <div class="idcard-back-inner">
+                        <div class="idcard-back-row">
+                            <div class="idcard-back-logo" :style="`background:${primary}`">
+                                {% if request.user.school.branding.logo %}
+                                <img src="{{ request.user.school.branding.logo.url }}" alt="" crossorigin="anonymous">
+                                {% else %}
+                                <span style="font-size:20px">🏫</span>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <p class="idcard-back-school">{{ request.user.school.name }}</p>
+                                {% if request.user.school.motto %}<p class="idcard-back-motto">"{{ request.user.school.motto }}"</p>{% endif %}
+                            </div>
+                        </div>
+
+                        <div class="idcard-back-meta">
+                            <p><span class="idcard-label">Holder:</span> {{ selected_student.first_name|default:"—" }} {{ selected_student.last_name }}</p>
+                            <p><span class="idcard-label">Adm No:</span> <span class="font-mono">{{ selected_student.admission_number|default:"—" }}</span></p>
+                            {% if request.user.school.phone %}<p><span class="idcard-label">Tel:</span> {{ request.user.school.phone }}</p>{% endif %}
+                            {% if request.user.school.address %}<p><span class="idcard-label">Addr:</span> {{ request.user.school.address|truncatechars:60 }}</p>{% endif %}
+                        </div>
+
+                        <p class="idcard-back-note">
+                            This card remains the property of {{ request.user.school.name }}.
+                            If found, please return it to the school administration office.
+                        </p>
+
+                        <div class="idcard-back-foot">
+                            <div>
+                                <div class="idcard-sign">
+                                    {% if request.user.school.branding.head_signature %}
+                                    <img src="{{ request.user.school.branding.head_signature.url }}" alt="" crossorigin="anonymous">
+                                    {% endif %}
+                                </div>
+                                <p class="idcard-sign-cap">{{ request.user.school.branding.get_head_designation_display|default:"Principal" }}</p>
+                            </div>
+                            <svg id="idBarcodeBack" data-code="{{ selected_student.admission_number|default:'ADM0000' }}"></svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            </div>
+            </div>
+
+            <p class="hint-text">Click on the card or use the Flip button to see both sides. All fields are editable.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'vendor/html2canvas.min.js' %}"></script>
+<script src="{% static 'vendor/jsbarcode.min.js' %}"></script>
+<script>
+    function renderBarcodes() {
+        ['idBarcode', 'idBarcodeBack'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            try {
+                JsBarcode(el, el.dataset.code || 'ADM0000', {
+                    format: 'CODE128',
+                    height: 34,
+                    width: 1.4,
+                    margin: 0,
+                    fontSize: 11,
+                    displayValue: true,
+                });
+            } catch (e) { /* invalid chars — skip */ }
+        });
+    }
+    renderBarcodes();
+
+    function downloadCard() {
+        var flipped = document.getElementById('idCardScene').classList.contains('flipped');
+        var target = document.getElementById(flipped ? 'idCardBack' : 'idCardFront');
+        var name = "{{ selected_student.admission_number|default:'student'|escapejs }}";
+        html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' }).then(function (canvas) {
+            var a = document.createElement('a');
+            a.download = name + '-id-card' + (flipped ? '-back' : '') + '.png';
+            a.href = canvas.toDataURL('image/png');
+            a.click();
+        });
+    }
+</script>
+{% endblock %}

@@ -1,164 +1,614 @@
 {% extends 'portal/base.html' %}
+{% load custom_filters %}
 
-{% block title %}Finance Dashboard | Mwalimu Ease{% endblock %}
+{% block title %}Fee Dashboard | Mwalimu Ease{% endblock %}
 
 {% block extra_css %}
 <style>
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
-    }
-    .animated-bg, .grid-overlay, .orb {
-        display: none !important;
-    }
-    .finance-card {
-        background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 1.5rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        transition: all 0.3s ease;
-    }
-    .finance-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-    }
-    .card-indigo { background: #eef2ff; border-color: #c7d2fe; }
-    .card-emerald { background: #ecfdf5; border-color: #a7f3d0; }
-    .card-rose { background: #fff1f2; border-color: #fecdd3; }
-    .card-amber { background: #fffbeb; border-color: #fde68a; }
-    
-    .finance-input {
-        @apply w-full px-5 py-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-slate-900 placeholder-slate-400 font-medium;
-    }
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+
+    .fd-page { padding: 2rem 2.5rem; max-width: 1400px; margin: 0 auto; }
+    .fd-crumb { font-size:13px; color:#64748b; display:flex; align-items:center; gap:8px; margin-bottom:14px; }
+    .fd-crumb b { color:#0f172a; }
+    .fd-head { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:26px; }
+    .fd-title { font-size:2rem; font-weight:900; color:#0f172a; letter-spacing:-.02em; }
+    .fd-sub { color:#64748b; font-size:14px; margin-top:4px; }
+    .fd-controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .fd-select { padding:.6rem 2.2rem .6rem 1rem; border:1px solid #e2e8f0; border-radius:.6rem; background:#fff; font-size:14px; font-weight:600; color:#334155; cursor:pointer; }
+    .fd-btn { display:inline-flex; align-items:center; gap:.45rem; padding:.6rem 1.1rem; font-size:.875rem; font-weight:700; border-radius:.6rem; border:1px solid #e2e8f0; background:#fff; color:#334155; cursor:pointer; text-decoration:none; transition:all .15s; }
+    .fd-btn:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .fd-btn-purple { background:#9333ea; border-color:#9333ea; color:#fff; }
+    .fd-btn-purple:hover { background:#7e22ce; border-color:#7e22ce; }
+    .fd-btn-green { background:#10b981; border-color:#10b981; color:#fff; }
+    .fd-btn-green:hover { background:#059669; }
+    .fd-export-wrap { position:relative; }
+    .fd-export-menu { position:absolute; right:0; top:calc(100% + 6px); background:#fff; border:1px solid #e2e8f0; border-radius:.75rem; box-shadow:0 10px 30px rgba(2,6,23,.12); min-width:180px; z-index:40; overflow:hidden; }
+    .fd-export-menu a { display:block; padding:.7rem 1rem; font-size:13px; font-weight:600; color:#334155; text-decoration:none; }
+    .fd-export-menu a:hover { background:#f8fafc; }
+
+    /* ---- stat cards ---- */
+    .fd-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:18px; margin-bottom:26px; }
+    .fd-stat { position:relative; border-radius:14px; padding:22px 20px 18px; overflow:hidden; }
+    .fd-stat::after { content:''; position:absolute; left:0; right:0; bottom:0; height:4px; }
+    .fd-stat .lbl { font-size:13px; font-weight:600; color:#475569; }
+    .fd-stat .val { font-size:1.55rem; font-weight:800; color:#0f172a; margin-top:10px; letter-spacing:-.01em; }
+    .fd-stat .sub { font-size:12px; color:#64748b; margin-top:4px; }
+    .fd-stat .icn { position:absolute; top:18px; right:18px; width:42px; height:42px; border-radius:9999px; display:flex; align-items:center; justify-content:center; font-size:17px; }
+    .c-blue   { background:linear-gradient(135deg,#dbeafe,#eff6ff); } .c-blue::after{background:#3b82f6;} .c-blue .icn{background:#bfdbfe;color:#2563eb;}
+    .c-green  { background:linear-gradient(135deg,#d1fae5,#ecfdf5); } .c-green::after{background:#10b981;} .c-green .icn{background:#a7f3d0;color:#059669;}
+    .c-red    { background:linear-gradient(135deg,#fee2e2,#fef2f2); } .c-red::after{background:#ef4444;} .c-red .icn{background:#fecaca;color:#dc2626;}
+    .c-purple { background:linear-gradient(135deg,#ede9fe,#f5f3ff); } .c-purple::after{background:#8b5cf6;} .c-purple .icn{background:#ddd6fe;color:#7c3aed;}
+    .c-amber  { background:linear-gradient(135deg,#fef3c7,#fffbeb); } .c-amber::after{background:#f59e0b;} .c-amber .icn{background:#fde68a;color:#d97706;}
+    .c-sky    { background:linear-gradient(135deg,#e0f2fe,#f0f9ff); } .c-sky::after{background:#0ea5e9;} .c-sky .icn{background:#bae6fd;color:#0284c7;}
+
+    /* ---- tab bar ---- */
+    .fd-tabs { display:flex; gap:26px; border-bottom:1px solid #e2e8f0; background:#fff; border-radius:12px 12px 0 0; padding:0 20px; overflow-x:auto; }
+    .fd-tab { display:inline-flex; align-items:center; gap:7px; padding:14px 2px; font-size:14px; font-weight:600; color:#64748b; text-decoration:none; border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; }
+    .fd-tab:hover { color:#0f172a; }
+    .fd-tab.active { color:#0f172a; border-bottom-color:#0f172a; }
+    .fd-tab svg { width:15px; height:15px; }
+    .fd-body { background:#fff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; padding:26px; }
+    .fd-section-label { font-size:15px; font-weight:800; color:#0f172a; margin-bottom:16px; }
+
+    .fd-card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:20px 22px; }
+    .fd-card h3 { font-size:15px; font-weight:800; color:#0f172a; display:flex; align-items:center; gap:8px; }
+    .fd-card .hsub { font-size:12px; color:#94a3b8; margin-top:2px; }
+    .fd-grid-2 { display:grid; grid-template-columns:1fr; gap:18px; }
+    @media (min-width:1024px) { .fd-grid-2 { grid-template-columns:1fr 1fr; } }
+    .fd-grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:18px; }
+
+    /* invoice status tiles */
+    .inv-tile { border-radius:12px; padding:22px; text-align:center; }
+    .inv-tile .n { font-size:2rem; font-weight:900; color:#0f172a; }
+    .inv-tile .badge { display:inline-block; font-size:10px; font-weight:800; letter-spacing:.08em; padding:3px 12px; border-radius:9999px; margin:8px 0 6px; }
+    .inv-tile .amt { font-size:12px; font-weight:800; }
+    .t-red { background:#fef2f2; border:1px solid #fecaca; } .t-red .badge{background:#fee2e2;color:#b91c1c;} .t-red .amt{color:#dc2626;}
+    .t-amber { background:#fffbeb; border:1px solid #fde68a; } .t-amber .badge{background:#fef3c7;color:#b45309;} .t-amber .amt{color:#d97706;}
+    .t-green { background:#ecfdf5; border:1px solid #a7f3d0; } .t-green .badge{background:#d1fae5;color:#047857;} .t-green .amt{color:#059669;}
+
+    /* payment method tiles */
+    .pm-tile { border-radius:12px; padding:20px; }
+    .pm-tile .m { font-size:13px; font-weight:800; letter-spacing:.05em; }
+    .pm-tile .v { font-size:1.35rem; font-weight:900; margin-top:8px; }
+    .pm-tile .c { font-size:12px; color:#64748b; margin-top:4px; }
+    .pm-green { background:#ecfdf5; border:1px solid #a7f3d0; } .pm-green .m,.pm-green .v{color:#047857;}
+    .pm-blue { background:#eff6ff; border:1px solid #bfdbfe; } .pm-blue .m,.pm-blue .v{color:#1d4ed8;}
+    .pm-purple { background:#f5f3ff; border:1px solid #ddd6fe; } .pm-purple .m,.pm-purple .v{color:#6d28d9;}
+    .pm-amber { background:#fffbeb; border:1px solid #fde68a; } .pm-amber .m,.pm-amber .v{color:#b45309;}
+    .pm-slate { background:#f8fafc; border:1px solid #e2e8f0; } .pm-slate .m,.pm-slate .v{color:#334155;}
+
+    /* lists */
+    .fd-list-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border:1px solid #f1f5f9; border-radius:10px; margin-bottom:10px; }
+    .fd-list-item .nm { font-weight:700; font-size:14px; color:#0f172a; }
+    .fd-list-item .mt { font-size:11px; color:#94a3b8; margin-top:2px; }
+    .fd-rank { width:26px; height:26px; border-radius:9999px; background:#f1f5f9; color:#64748b; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .pill { display:inline-block; font-size:9px; font-weight:800; letter-spacing:.08em; padding:3px 10px; border-radius:9999px; }
+    .pill-red { background:#fee2e2; color:#b91c1c; }
+    .pill-green { background:#d1fae5; color:#047857; }
+    .pill-purple { background:#ede9fe; color:#6d28d9; }
+    .amt-green { color:#059669; font-weight:800; font-size:14px; }
+    .amt-red { color:#dc2626; font-weight:800; font-size:14px; }
+
+    /* aging + velocity */
+    .age-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:12px; margin-top:16px; }
+    .age-tile { border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; text-align:center; }
+    .age-tile .l { font-size:10px; font-weight:700; color:#64748b; }
+    .age-tile .c { font-size:1.3rem; font-weight:900; color:#0f172a; margin-top:4px; }
+    .age-tile .a { font-size:11px; font-weight:800; margin-top:2px; }
+    .vel-cards { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px; }
+    .vel-card { border-radius:12px; padding:18px; text-align:center; }
+    .vel-card .l { font-size:12px; font-weight:700; color:#475569; }
+    .vel-card .v { font-size:1.8rem; font-weight:900; margin-top:4px; }
+    .vel-card .s { font-size:11px; color:#94a3b8; margin-top:2px; }
+    .vel-row { display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:#475569; margin-bottom:5px; }
+    .vel-bar { height:7px; border-radius:9999px; background:#f1f5f9; margin-bottom:14px; overflow:hidden; }
+    .vel-bar > div { height:100%; border-radius:9999px; background:#10b981; }
+    .vel-bar > div.dark { background:#334155; }
+
+    /* forecast + segments */
+    .fc-card { border-radius:12px; padding:22px; }
+    .fc-card .l { font-size:13px; font-weight:700; color:#475569; }
+    .fc-card .v { font-size:1.6rem; font-weight:900; margin-top:6px; }
+    .fc-card .s { font-size:12px; color:#64748b; margin-top:4px; }
+    .seg-card { border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .seg-card .l { font-weight:800; font-size:14px; color:#0f172a; }
+    .seg-card .s { font-size:11px; color:#94a3b8; margin-top:2px; }
+    .seg-card .n { width:38px; height:38px; border-radius:9999px; display:flex; align-items:center; justify-content:center; font-weight:900; font-size:14px; }
+
+    /* reminders */
+    .rem-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:14px; }
+    .rem-stat { border-radius:12px; padding:16px; }
+    .rem-stat .l { font-size:12px; font-weight:700; color:#475569; display:flex; align-items:center; gap:6px; }
+    .rem-stat .v { font-size:1.5rem; font-weight:900; color:#0f172a; margin-top:6px; }
+    .rem-item { border:1px solid #f1f5f9; border-radius:10px; padding:14px 16px; margin-bottom:10px; }
+    .rem-item .msg { font-size:12px; color:#475569; margin:8px 0; line-height:1.5; }
+    .rem-item .foot { display:flex; justify-content:space-between; font-size:11px; color:#94a3b8; }
+    .op-subtabs { display:flex; gap:22px; border-bottom:1px solid #e2e8f0; margin-bottom:20px; }
+    .op-sub { padding:10px 2px; font-size:13px; font-weight:700; color:#64748b; text-decoration:none; border-bottom:2px solid transparent; margin-bottom:-1px; }
+    .op-sub.active { color:#7c3aed; border-bottom-color:#7c3aed; }
+    .qa-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:14px; }
+    .qa-card { border:1px solid #e2e8f0; border-radius:12px; padding:16px; display:flex; gap:12px; align-items:center; text-decoration:none; transition:all .15s; }
+    .qa-card:hover { border-color:#c7d2fe; background:#f8faff; }
+    .qa-card .qi { width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:17px; flex-shrink:0; }
+    .qa-card .ql { font-weight:800; font-size:13px; color:#0f172a; }
+    .qa-card .qs { font-size:10px; color:#94a3b8; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+
+    /* modal */
+    .fd-modal { position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(15,23,42,.55); backdrop-filter:blur(3px); }
+    .fd-modal-box { background:#fff; border-radius:16px; width:100%; max-width:440px; overflow:hidden; box-shadow:0 25px 60px rgba(2,6,23,.3); }
+    .fd-modal-head { padding:20px 24px; border-bottom:1px solid #f1f5f9; background:#faf5ff; }
+    .fd-modal-body { padding:24px; }
+    .chart-box { position:relative; height:280px; }
+    .chart-box-sm { position:relative; height:230px; }
+    .empty-state { padding:48px 20px; text-align:center; color:#94a3b8; font-size:13px; font-style:italic; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen bg-[#f8fafc]">
-    {% include 'portal/partials/sidebar.html' with active='finance' %}
+<div class="flex min-h-screen bg-[#f8fafc]" x-data="{ showReminder: false, showExport: false }">
+<div class="flex-1 overflow-y-auto custom-scrollbar">
+<div class="fd-page">
 
-    <div class="flex-1 flex flex-col h-screen overflow-hidden">
-        <!-- Header -->
-        <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
-            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Financial Overview</h1>
-            <div class="flex items-center space-x-4">
-                <a href="{% url 'portal:assign_fees_bulk' %}" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black shadow-lg shadow-indigo-200 transition-all flex items-center">
-                    <span class="mr-2 text-lg">⚖️</span> Assign Fees
-                </a>
-            </div>
-        </header>
+    <div class="fd-crumb">🏠 &nbsp;›&nbsp; Dashboard &nbsp;›&nbsp; Finance &nbsp;›&nbsp; <b>Fee Dashboard</b></div>
 
-        <!-- Main Content -->
-        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
-            <!-- Stats Grid -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                <div class="finance-card card-indigo p-6 relative overflow-hidden group">
-                    <div class="relative z-10">
-                        <p class="text-indigo-600 font-black uppercase tracking-widest text-[10px] mb-2">Total Expected</p>
-                        <h3 class="text-4xl font-black text-slate-900">KSH {{ total_expected|floatformat:2 }}</h3>
-                    </div>
-                    <span class="absolute -right-4 -bottom-4 text-8xl opacity-10 group-hover:scale-110 transition-transform duration-500">💰</span>
-                </div>
-                
-                <div class="finance-card card-emerald p-6 relative overflow-hidden group">
-                    <div class="relative z-10">
-                        <p class="text-emerald-600 font-black uppercase tracking-widest text-[10px] mb-2">Total Collected</p>
-                        <h3 class="text-4xl font-black text-slate-900">KSH {{ total_collected|floatformat:2 }}</h3>
-                    </div>
-                    <span class="absolute -right-4 -bottom-4 text-8xl opacity-10 group-hover:scale-110 transition-transform duration-500">📥</span>
-                </div>
-
-                <div class="finance-card card-rose p-6 relative overflow-hidden group">
-                    <div class="relative z-10">
-                        <p class="text-rose-600 font-black uppercase tracking-widest text-[10px] mb-2">Outstanding Balance</p>
-                        <h3 class="text-4xl font-black text-slate-900">KSH {{ total_pending|floatformat:2 }}</h3>
-                    </div>
-                    <span class="absolute -right-4 -bottom-4 text-8xl opacity-10 group-hover:scale-110 transition-transform duration-500">💳</span>
+    <div class="fd-head">
+        <div>
+            <h1 class="fd-title">Fee Dashboard</h1>
+            <p class="fd-sub">Comprehensive fee collection analytics and management</p>
+        </div>
+        <div class="fd-controls">
+            <form method="GET" id="termForm">
+                <input type="hidden" name="tab" value="{{ active_tab }}">
+                <select name="term" class="fd-select" onchange="document.getElementById('termForm').submit()">
+                    <option value="">🕐 All Terms</option>
+                    {% for t in terms %}
+                    <option value="{{ t }}" {% if selected_term == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+            <div class="fd-export-wrap">
+                <button @click="showExport = !showExport" class="fd-btn">⬇️ Export ⌄</button>
+                <div class="fd-export-menu" x-show="showExport" @click.outside="showExport = false" x-cloak>
+                    <a href="{% url 'portal:finance_dashboard_export' %}?term={{ selected_term|urlencode }}">📊 Excel Report (.xlsx)</a>
+                    <a href="{% url 'portal:stream_finance_view' %}">🏫 Stream Fee Records</a>
                 </div>
             </div>
+            <button @click="showReminder = true" class="fd-btn fd-btn-purple">💬 Send Reminders</button>
+        </div>
+    </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <!-- Quick Navigation -->
-                <div class="lg:col-span-1 space-y-4">
-                    <h2 class="text-xl font-black text-slate-800 mb-4 px-2">Finance Settings</h2>
-                    <a href="{% url 'portal:fee_categories' %}" class="flex items-center p-4 finance-card hover:bg-slate-50 transition-all group">
-                        <div class="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center mr-4 group-hover:scale-110 transition-transform border border-amber-200 shadow-sm">
-                            <span class="text-xl">🏷️</span>
-                        </div>
-                        <div>
-                            <p class="font-black text-slate-900">Fee Categories</p>
-                            <p class="text-[10px] text-slate-500 font-black uppercase tracking-wider">Tuition, Lunch, etc.</p>
-                        </div>
-                    </a>
-                    <a href="{% url 'portal:fee_structure' %}" class="flex items-center p-4 finance-card hover:bg-slate-50 transition-all group">
-                        <div class="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center mr-4 group-hover:scale-110 transition-transform border border-indigo-200 shadow-sm">
-                            <span class="text-xl">📊</span>
-                        </div>
-                        <div>
-                            <p class="font-black text-slate-900">Fee Structure</p>
-                            <p class="text-[10px] text-slate-500 font-black uppercase tracking-wider">Set amounts per grade</p>
-                        </div>
-                    </a>
-                    
-                    <a href="{% url 'portal:stream_finance_view' %}" class="flex items-center p-4 finance-card hover:bg-slate-50 transition-all group">
-                        <div class="w-12 h-12 bg-sky-100 rounded-xl flex items-center justify-center mr-4 group-hover:scale-110 transition-transform border border-sky-200 shadow-sm">
-                            <span class="text-xl">🏫</span>
-                        </div>
-                        <div>
-                            <p class="font-black text-slate-900">Stream Fee Records</p>
-                            <p class="text-[10px] text-slate-500 font-black uppercase tracking-wider">List students by stream</p>
-                        </div>
-                    </a>
-                    
-                    <div class="mt-8">
-                        <h2 class="text-xl font-black text-slate-800 mb-4 px-2">Student Search</h2>
-                        <div class="finance-card p-4 bg-white">
-                            <form action="{% url 'portal:student_list' %}" method="GET">
-                                <input type="hidden" name="assign_fees" value="true">
-                                <input type="text" name="search" placeholder="Enter Admission No..." class="finance-input mb-4">
-                                <button type="submit" class="w-full py-3 bg-slate-900 hover:bg-black text-white rounded-xl font-black transition-all shadow-md">
-                                    Manage Student Fees
-                                </button>
-                            </form>
-                        </div>
-                    </div>
+    <!-- ===================== headline stats ===================== -->
+    <div class="fd-stats">
+        <div class="fd-stat c-blue">
+            <p class="lbl">Total Billed</p>
+            <p class="val">KES {{ total_billed|kes }}</p>
+            <div class="icn">$</div>
+        </div>
+        <div class="fd-stat c-green">
+            <p class="lbl">Total Collected</p>
+            <p class="val">KES {{ total_collected|kes }}</p>
+            <p class="sub">{{ collection_rate }}% collection rate</p>
+            <div class="icn">↗</div>
+        </div>
+        <div class="fd-stat c-red">
+            <p class="lbl">Outstanding</p>
+            <p class="val">KES {{ outstanding|kes }}</p>
+            <p class="sub">
+                {% if total_credits %}Credits KES {{ total_credits|kes }} · {% endif %}
+                {% if unverified_total %}Unverified KES {{ unverified_total|kes }}{% endif %}
+            </p>
+            <div class="icn">⚠</div>
+        </div>
+        <div class="fd-stat c-purple">
+            <p class="lbl">Collection Rate</p>
+            <p class="val">{{ collection_rate }}%</p>
+            <div class="icn">✓</div>
+        </div>
+    </div>
+
+    <!-- ===================== tabs ===================== -->
+    <div class="fd-tabs">
+        <a class="fd-tab {% if active_tab == 'overview' %}active{% endif %}" href="?tab=overview&term={{ selected_term|urlencode }}">📊 Overview</a>
+        <a class="fd-tab {% if active_tab == 'analytics' %}active{% endif %}" href="?tab=analytics&term={{ selected_term|urlencode }}">📈 Analytics</a>
+        <a class="fd-tab {% if active_tab == 'insights' %}active{% endif %}" href="?tab=insights&term={{ selected_term|urlencode }}">↗ Insights</a>
+        <a class="fd-tab {% if active_tab == 'operations' %}active{% endif %}" href="?tab=operations&term={{ selected_term|urlencode }}">⚡ Operations</a>
+        <a class="fd-tab {% if active_tab == 'settings' %}active{% endif %}" href="?tab=settings&term={{ selected_term|urlencode }}">⚙️ Settings</a>
+    </div>
+    <div class="fd-body">
+
+    {% if active_tab == 'overview' %}
+    <!-- ==================== OVERVIEW ==================== -->
+        <p class="fd-section-label">Invoice Status Overview</p>
+        <div class="fd-grid-3" style="margin-bottom:22px">
+            <div class="inv-tile t-red">
+                <p class="n">{{ status_map.UNPAID.count }}</p>
+                <span class="badge">UNPAID</span>
+                <p class="amt">KES {{ status_map.UNPAID.balance|kes }}</p>
+            </div>
+            <div class="inv-tile t-amber">
+                <p class="n">{{ status_map.PARTIAL.count }}</p>
+                <span class="badge">PARTIAL</span>
+                <p class="amt">KES {{ status_map.PARTIAL.balance|kes }}</p>
+            </div>
+            <div class="inv-tile t-green">
+                <p class="n">{{ status_map.PAID.count }}</p>
+                <span class="badge">PAID</span>
+                <p class="amt">KES {{ status_map.PAID.balance|kes }}</p>
+            </div>
+        </div>
+
+        <div class="fd-grid-2" style="margin-bottom:22px">
+            <div class="fd-card">
+                <h3>📈 Monthly Collection Trend</h3>
+                <div class="chart-box"><canvas id="trendChart"></canvas></div>
+            </div>
+            <div class="fd-card">
+                <h3>📊 Fee Category Breakdown</h3>
+                <div class="chart-box"><canvas id="catChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="fd-card" style="margin-bottom:22px">
+            <h3>$ Collection by Payment Method</h3>
+            <div class="fd-grid-3" style="margin-top:14px">
+                {% for pm in payment_methods %}
+                <div class="pm-tile pm-{{ pm.color }}">
+                    <p class="m">{{ pm.label }}</p>
+                    <p class="v">KES {{ pm.total|kes }}</p>
+                    <p class="c">{{ pm.count }} transaction{{ pm.count|pluralize }}</p>
                 </div>
+                {% empty %}
+                <p class="empty-state" style="grid-column:1/-1">No payments recorded yet.</p>
+                {% endfor %}
+            </div>
+        </div>
 
-                <!-- Recent Transactions -->
-                <div class="lg:col-span-2">
-                    <h2 class="text-xl font-black text-slate-800 mb-4 px-2">Recent Transactions</h2>
-                    <div class="finance-card bg-white overflow-hidden">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-slate-50 border-b border-slate-100">
-                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Student</th>
-                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Fee Type</th>
-                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Amount</th>
-                                    <th class="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Date</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-50">
-                                {% for tx in recent_transactions %}
-                                <tr class="hover:bg-slate-50 transition-colors group">
-                                    <td class="px-6 py-4">
-                                        <p class="font-black text-slate-900">{{ tx.student_fee.student.first_name }} {{ tx.student_fee.student.last_name }}</p>
-                                        <p class="text-[10px] text-slate-500">{{ tx.student_fee.student.admission_number }}</p>
-                                    </td>
-                                    <td class="px-6 py-4 text-sm text-slate-600">{{ tx.student_fee.fee_structure.category.name }}</td>
-                                    <td class="px-6 py-4 font-black text-emerald-600">KSH {{ tx.amount }}</td>
-                                    <td class="px-6 py-4 text-sm text-slate-500">{{ tx.date|date:"M d, Y" }}</td>
-                                </tr>
-                                {% empty %}
-                                <tr>
-                                    <td colspan="4" class="px-6 py-12 text-center text-slate-400 italic">No recent transactions recorded</td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
+        <div class="fd-grid-2">
+            <div class="fd-card">
+                <h3>✅ Recent Payments</h3>
+                <div style="margin-top:14px">
+                {% for tx in recent_payments %}
+                    <div class="fd-list-item">
+                        <div>
+                            <p class="nm">{{ tx.student_fee.student.first_name }} {{ tx.student_fee.student.last_name }}</p>
+                            <p class="mt">{{ tx.reference|default:"—" }} &nbsp;•&nbsp; {{ tx.get_method_display|upper }}</p>
+                        </div>
+                        <div style="text-align:right">
+                            <p class="amt-green">KES {{ tx.amount|kes }}</p>
+                            <p class="mt">{{ tx.date|date:"d M" }}</p>
+                        </div>
                     </div>
+                {% empty %}
+                    <p class="empty-state">No payments recorded yet.</p>
+                {% endfor %}
                 </div>
             </div>
-        </main>
+            <div class="fd-card">
+                <h3>⚠️ Top Outstanding Balances</h3>
+                <div style="margin-top:14px">
+                {% for s in top_balances %}
+                    <div class="fd-list-item">
+                        <div style="display:flex; align-items:center; gap:12px">
+                            <span class="fd-rank">{{ forloop.counter }}</span>
+                            <div>
+                                <p class="nm">{{ s.student__first_name }} {{ s.student__last_name }}</p>
+                                <p class="mt">{{ s.student__admission_number }}</p>
+                            </div>
+                        </div>
+                        <div style="text-align:right">
+                            <p class="amt-red">KES {{ s.bal|kes }}</p>
+                            <span class="pill pill-red">UNPAID</span>
+                        </div>
+                    </div>
+                {% empty %}
+                    <p class="empty-state">No outstanding balances 🎉</p>
+                {% endfor %}
+                </div>
+            </div>
+        </div>
+
+    {% elif active_tab == 'analytics' %}
+    <!-- ==================== ANALYTICS ==================== -->
+        <p class="fd-section-label">Collection Performance Metrics</p>
+        <div class="fd-grid-2" style="margin-bottom:22px">
+            <div class="fd-card">
+                <h3>⚠️ Debt Aging Analysis</h3>
+                <p class="hsub">Outstanding balance: <b style="color:#dc2626">KES {{ outstanding|kes }}</b> • {{ open_invoices }} invoice{{ open_invoices|pluralize }}</p>
+                <div class="chart-box-sm" style="margin-top:12px"><canvas id="agingChart"></canvas></div>
+                <div class="age-tiles">
+                    {% for a in aging %}
+                    <div class="age-tile">
+                        <p class="l">{{ a.label }}</p>
+                        <p class="c">{{ a.count }}</p>
+                        <p class="a" style="color:{% if forloop.counter == 1 %}#2563eb{% elif forloop.counter == 2 %}#d97706{% elif forloop.counter == 3 %}#ea580c{% else %}#dc2626{% endif %}">KES {{ a.amount|kes }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="fd-card">
+                <h3>🕐 Collection Velocity</h3>
+                <p class="hsub">Based on {{ n_paid }} paid invoice{{ n_paid|pluralize }}</p>
+                <div class="vel-cards" style="margin-top:14px">
+                    <div class="vel-card" style="background:#eff6ff">
+                        <p class="l">Average Days</p>
+                        <p class="v" style="color:#1d4ed8">{{ vel_avg }}</p>
+                        <p class="s">to full payment</p>
+                    </div>
+                    <div class="vel-card" style="background:#f5f3ff">
+                        <p class="l">Median Days</p>
+                        <p class="v" style="color:#6d28d9">{{ vel_median }}</p>
+                        <p class="s">typical timeline</p>
+                    </div>
+                </div>
+                {% for b in vel_buckets %}
+                <div class="vel-row"><span>{{ b.label }}</span><span>{{ b.count }}{% if n_paid %} ({{ b.pct }}%){% endif %}</span></div>
+                <div class="vel-bar"><div {% if forloop.last %}class="dark"{% endif %} style="width:{{ b.pct }}%"></div></div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <p class="fd-section-label">Grade-Level Analysis</p>
+        <div class="fd-card" style="margin-bottom:22px">
+            <h3>🎓 Grade-wise Collection Comparison</h3>
+            <div class="chart-box" style="margin-top:12px"><canvas id="gradeChart"></canvas></div>
+        </div>
+
+        <p class="fd-section-label">Collection Forecast</p>
+        <div class="fd-grid-2">
+            <div class="fc-card" style="background:linear-gradient(135deg,#f5f3ff,#ede9fe); border:1px solid #ddd6fe">
+                <p class="l">Next Month Prediction</p>
+                <p class="v" style="color:#6d28d9">KES {{ forecast_next|kes }}</p>
+                <p class="s">{{ next_month_label }}</p>
+                <span class="pill pill-purple" style="margin-top:10px">medium confidence</span>
+            </div>
+            <div class="fc-card" style="background:linear-gradient(135deg,#eff6ff,#dbeafe); border:1px solid #bfdbfe">
+                <p class="l">Trend Direction</p>
+                <p class="v" style="color:#0f172a">{{ trend_direction }}</p>
+                <p class="s" style="color:{% if avg_change < 0 %}#dc2626{% else %}#059669{% endif %}">{{ avg_change|kes }} avg change</p>
+            </div>
+        </div>
+
+    {% elif active_tab == 'insights' %}
+    <!-- ==================== INSIGHTS ==================== -->
+        <p class="fd-section-label">Student Payment Behavior Analysis</p>
+        <div class="fd-card">
+            <h3>👥 Student Payment Behavior Segments</h3>
+            <p class="hsub">{{ students_analyzed }} student{{ students_analyzed|pluralize }} analyzed</p>
+            <div class="fd-grid-2" style="margin-top:16px; align-items:center">
+                <div class="chart-box"><canvas id="segChart"></canvas></div>
+                <div>
+                {% for s in segments %}
+                    <div class="seg-card">
+                        <div>
+                            <p class="l">{{ s.label }}</p>
+                            <p class="s">{{ s.pct }}% of students</p>
+                        </div>
+                        <div class="n" style="background:{{ s.color }}1a; color:{{ s.color }}">{{ s.count }}</div>
+                    </div>
+                {% endfor %}
+                </div>
+            </div>
+        </div>
+
+    {% elif active_tab == 'operations' %}
+    <!-- ==================== OPERATIONS ==================== -->
+        <div class="op-subtabs">
+            <a class="op-sub active" href="?tab=operations&term={{ selected_term|urlencode }}">✉️ Communication</a>
+            <a class="op-sub" href="?tab=operations&sub=tools&term={{ selected_term|urlencode }}">⚡ Quick Actions &amp; Tools</a>
+        </div>
+
+        {% if request.GET.sub == 'tools' %}
+        <p class="fd-section-label">Quick Actions &amp; Tools</p>
+        <div class="qa-grid">
+            <a class="qa-card" href="{% url 'portal:assign_fees_bulk' %}"><div class="qi" style="background:#eef2ff">⚖️</div><div><p class="ql">Assign Fees</p><p class="qs">Bulk fee assignment</p></div></a>
+            <a class="qa-card" href="{% url 'portal:fee_categories' %}"><div class="qi" style="background:#fffbeb">🏷️</div><div><p class="ql">Fee Categories</p><p class="qs">Tuition, lunch, etc.</p></div></a>
+            <a class="qa-card" href="{% url 'portal:fee_structure' %}"><div class="qi" style="background:#eff6ff">📊</div><div><p class="ql">Fee Structure</p><p class="qs">Amounts per grade</p></div></a>
+            <a class="qa-card" href="{% url 'portal:stream_finance_view' %}"><div class="qi" style="background:#f0f9ff">🏫</div><div><p class="ql">Stream Records</p><p class="qs">Fees by stream</p></div></a>
+            <a class="qa-card" href="{% url 'portal:student_list' %}?assign_fees=true"><div class="qi" style="background:#ecfdf5">🎓</div><div><p class="ql">Student Fees</p><p class="qs">Per-student finance</p></div></a>
+        </div>
+        {% else %}
+        <p class="fd-section-label">Reminder Management</p>
+        <div class="fd-card" style="margin-bottom:22px">
+            <h3>🚩 Reminder Management</h3>
+            <p class="hsub">SMS/Email reminder history and statistics</p>
+            <div class="rem-stats" style="margin-top:16px">
+                <div class="rem-stat" style="background:#eff6ff"><p class="l">🕐 Scheduled</p><p class="v">{{ reminder_stats.scheduled }}</p></div>
+                <div class="rem-stat" style="background:#f5f3ff"><p class="l">📤 Sent</p><p class="v">{{ reminder_stats.sent }}</p></div>
+                <div class="rem-stat" style="background:#ecfdf5"><p class="l">✅ Delivered</p><p class="v">{{ reminder_stats.delivered }}</p></div>
+                <div class="rem-stat" style="background:#fef2f2"><p class="l">❌ Failed</p><p class="v">{{ reminder_stats.failed }}</p></div>
+                <div class="rem-stat" style="background:#fffbeb"><p class="l">📈 Delivery</p><p class="v">{{ delivery_rate }}%</p></div>
+            </div>
+        </div>
+
+        <div class="fd-card">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px">
+                <h3>Recent Reminders</h3>
+                <button @click="showReminder = true" class="fd-btn fd-btn-green">📤 New Reminder</button>
+            </div>
+            {% for r in recent_reminders %}
+            <div class="rem-item">
+                <span class="pill {% if r.status == 'FAILED' %}pill-red{% elif r.status == 'DELIVERED' %}pill-green{% else %}pill-purple{% endif %}">{{ r.get_status_display|upper }}</span>
+                <p class="msg">{{ r.message|truncatechars:180 }}</p>
+                <div class="foot">
+                    <span>{{ r.student_fee.student.admission_number }} • {{ r.student_fee.fee_structure.term }}</span>
+                    <span>{{ r.created_at|date:"d/m/Y" }}</span>
+                </div>
+            </div>
+            {% empty %}
+            <p class="empty-state">No reminders sent yet.</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+    {% else %}
+    <!-- ==================== SETTINGS ==================== -->
+        <p class="fd-section-label">Fee Management Configuration</p>
+        <div class="qa-grid" style="margin-bottom:22px">
+            <a class="qa-card" href="{% url 'portal:fee_categories' %}"><div class="qi" style="background:#fffbeb">🏷️</div><div><p class="ql">Fee Categories</p><p class="qs">Create &amp; edit categories</p></div></a>
+            <a class="qa-card" href="{% url 'portal:fee_structure' %}"><div class="qi" style="background:#eff6ff">📊</div><div><p class="ql">Fee Structure</p><p class="qs">Amounts per grade &amp; term</p></div></a>
+            <a class="qa-card" href="{% url 'portal:assign_fees_bulk' %}"><div class="qi" style="background:#eef2ff">⚖️</div><div><p class="ql">Assign Fees</p><p class="qs">Bulk-assign to students</p></div></a>
+            <a class="qa-card" href="{% url 'portal:stream_finance_view' %}"><div class="qi" style="background:#f0f9ff">🏫</div><div><p class="ql">Stream Records</p><p class="qs">Per-stream fee view</p></div></a>
+            <a class="qa-card" href="{% url 'portal:student_list' %}"><div class="qi" style="background:#ecfdf5">🎓</div><div><p class="ql">Student Fees</p><p class="qs">Individual fee records</p></div></a>
+        </div>
+        <div class="fd-card">
+            <h3>Reminder Defaults</h3>
+            <p class="hsub">Reminders are sent via SMS to each guardian of a student with an outstanding balance.
+               One reminder per student is generated per send — use the <b>Send Reminders</b> button above to dispatch.</p>
+        </div>
+    {% endif %}
     </div>
 </div>
+</div>
+
+<!-- ===================== Send Reminders modal ===================== -->
+<div class="fd-modal" x-show="showReminder" x-cloak>
+    <div class="fd-modal-box" @click.outside="showReminder = false">
+        <div class="fd-modal-head">
+            <h3 style="font-weight:900; color:#0f172a">Send Fee Reminders</h3>
+            <p style="font-size:11px; color:#7c3aed; font-weight:700; text-transform:uppercase; letter-spacing:.1em">SMS reminder to guardians</p>
+        </div>
+        <form method="POST" action="{% url 'portal:finance_send_reminders' %}" class="fd-modal-body">
+            {% csrf_token %}
+            <input type="hidden" name="term" value="{{ selected_term }}">
+            <p style="font-size:13px; color:#475569; line-height:1.6">
+                This will generate a fee-balance reminder for <b>every student with an outstanding balance</b>
+                {% if selected_term %} in <b>{{ selected_term }}</b>{% else %} across <b>all terms</b>{% endif %}.
+                Each guardian receives one message showing the balance and due term.
+            </p>
+            <div style="display:flex; gap:10px; margin-top:22px">
+                <button type="button" @click="showReminder = false" class="fd-btn" style="flex:1">Cancel</button>
+                <button type="submit" class="fd-btn fd-btn-purple" style="flex:1">Send Reminders</button>
+            </div>
+        </form>
+    </div>
+</div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+    const gridColor = '#f1f5f9';
+    const tickColor = '#94a3b8';
+    Chart.defaults.font.family = 'Inter, sans-serif';
+    Chart.defaults.color = tickColor;
+
+    {% if active_tab == 'overview' %}
+    // Monthly collection trend — column chart with value labels (F6)
+    var tc = document.getElementById('trendChart');
+    if (tc) {
+        var ctx = tc.getContext('2d');
+        var values = {{ trend_values|safe }};
+        var hasData = values.some(function (v) { return v > 0; });
+        new Chart(ctx, {
+            type: 'bar',
+            data: { labels: {{ trend_labels|safe }},
+                    datasets: [{ label: 'collected', data: values,
+                                 backgroundColor: '#6366f1', borderRadius: 6,
+                                 maxBarThickness: 42 }] },
+            options: { maintainAspectRatio: false,
+                       plugins: {
+                           legend: { display: true, position: 'bottom', labels: { boxWidth: 12 } },
+                           tooltip: { callbacks: { label: function (c) { return 'KES ' + c.parsed.y.toLocaleString(); } } },
+                       },
+                       scales: { x: { grid: { display: false } },
+                                 y: { grid: { color: gridColor }, ticks: { callback: v => 'KES ' + (v >= 1000 ? (v / 1000) + 'k' : v) } } } },
+            plugins: [{
+                id: 'valueLabels',
+                afterDatasetsDraw: function (chart) {
+                    var ctx2 = chart.ctx;
+                    chart.data.datasets[0].data.forEach(function (v, i) {
+                        var bar = chart.getDatasetMeta(0).data[i];
+                        if (bar && v > 0) {
+                            ctx2.save();
+                            ctx2.fillStyle = '#475569';
+                            ctx2.font = 'bold 9px Inter, sans-serif';
+                            ctx2.textAlign = 'center';
+                            ctx2.fillText(v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + 'k' : v, bar.x, bar.y - 4);
+                            ctx2.restore();
+                        }
+                    });
+                },
+                id: 'emptyState',
+                afterDraw: function (chart) {
+                    if (!hasData) {
+                        var c = chart.ctx;
+                        c.save();
+                        c.fillStyle = '#94a3b8';
+                        c.font = 'bold 12px Inter, sans-serif';
+                        c.textAlign = 'center';
+                        c.fillText('No payments recorded in this period', chart.width / 2, chart.height / 2);
+                        c.restore();
+                    }
+                },
+            }],
+        });
+    }
+    // Category pie
+    var cc = document.getElementById('catChart');
+    if (cc) {
+        new Chart(cc.getContext('2d'), {
+            type: 'pie',
+            data: { labels: {{ cat_labels|safe }},
+                    datasets: [{ data: {{ cat_values|safe }},
+                                 backgroundColor: ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#3b82f6','#ef4444','#14b8a6','#f97316','#64748b'],
+                                 borderWidth: 2, borderColor: '#fff' }] },
+            options: { maintainAspectRatio: false,
+                       plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } },
+                                  tooltip: { callbacks: { label: c => ' KES ' + Number(c.parsed).toLocaleString() } } } }
+        });
+    }
+    {% endif %}
+
+    {% if active_tab == 'analytics' %}
+    var ac = document.getElementById('agingChart');
+    if (ac) {
+        new Chart(ac.getContext('2d'), {
+            type: 'bar',
+            data: { labels: {{ aging_labels|safe }},
+                    datasets: [{ label: 'amount', data: {{ aging_values|safe }},
+                                 backgroundColor: '#3b82f6', borderRadius: 6, maxBarThickness: 70 }] },
+            options: { maintainAspectRatio: false,
+                       plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12 } },
+                                  tooltip: { callbacks: { label: c => ' KES ' + Number(c.parsed.y).toLocaleString() } } },
+                       scales: { x: { grid: { display: false } },
+                                 y: { grid: { color: gridColor }, ticks: { callback: v => v.toLocaleString() } } } }
+        });
+    }
+    var gc = document.getElementById('gradeChart');
+    if (gc) {
+        new Chart(gc.getContext('2d'), {
+            type: 'bar',
+            data: { labels: {{ grade_labels|safe }},
+                    datasets: [
+                        { label: 'Billed', data: {{ grade_billed|safe }}, backgroundColor: '#c7d2fe', borderRadius: 5, maxBarThickness: 40 },
+                        { label: 'Collected', data: {{ grade_collected|safe }}, backgroundColor: '#34d399', borderRadius: 5, maxBarThickness: 40 }
+                    ] },
+            options: { maintainAspectRatio: false,
+                       plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } },
+                                  tooltip: { callbacks: { label: c => ' KES ' + Number(c.parsed.y).toLocaleString() } } },
+                       scales: { x: { grid: { display: false } },
+                                 y: { grid: { color: gridColor }, ticks: { callback: v => v.toLocaleString() } } } }
+        });
+    }
+    {% endif %}
+
+    {% if active_tab == 'insights' %}
+    var sc = document.getElementById('segChart');
+    if (sc) {
+        new Chart(sc.getContext('2d'), {
+            type: 'doughnut',
+            data: { labels: {{ seg_labels|safe }},
+                    datasets: [{ data: {{ seg_values|safe }},
+                                 backgroundColor: {{ seg_colors|safe }},
+                                 borderWidth: 2, borderColor: '#fff' }] },
+            options: { maintainAspectRatio: false, cutout: '55%',
+                       plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } } } }
+        });
+    }
+    {% endif %}
+})();
+</script>
 {% endblock %}

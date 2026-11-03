@@ -1,0 +1,52 @@
+{% extends 'portal/base.html' %}
+{% block title %}Batch #{{ batch.pk }} | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Batch #{{ batch.pk }}</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">
+                    {{ batch.template.name }} · created {{ batch.created_at|date:'d M Y H:i' }} by {{ batch.created_by }}
+                </p>
+            </div>
+            <span class="cm-badge {% if batch.status == 'APPROVED' %}cm-badge-green{% else %}cm-badge-amber{% endif %}" style="font-size:0.8rem;padding:0.4rem 1rem">{{ batch.get_status_display }}</span>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <div class="flex flex-wrap gap-2 mb-6">
+            {% if is_admin and batch.status == 'PENDING' %}
+            <form method="post" action="{% url 'certificates:batch_approve' batch.pk %}">{% csrf_token %}
+                <button class="cm-btn">Approve whole batch</button>
+            </form>
+            {% endif %}
+            <a href="{% url 'certificates:batch_download' batch.pk 'merged' %}" class="cm-btn-ghost">Merged print-run PDF</a>
+            <a href="{% url 'certificates:batch_download' batch.pk 'zip' %}" class="cm-btn-ghost">ZIP of individual PDFs</a>
+        </div>
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Number</th><th class="cm-th">Recipient</th><th class="cm-th">Class</th><th class="cm-th">Status</th><th class="cm-th"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for cert in certificates %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td text-xs font-mono">{{ cert.number|default:'—' }}</td>
+                        <td class="cm-td font-bold">{{ cert.recipient_name }} <span class="text-xs text-slate-400 font-semibold">{{ cert.admission_no }}</span></td>
+                        <td class="cm-td text-xs">{{ cert.class_label }}</td>
+                        <td class="cm-td">
+                            <span class="cm-badge {% if cert.status == 'ISSUED' %}cm-badge-violet{% elif cert.status == 'APPROVED' %}cm-badge-green{% elif cert.status == 'PENDING' %}cm-badge-amber{% elif cert.status == 'REVOKED' %}cm-badge-rose{% else %}cm-badge-slate{% endif %}">{{ cert.get_status_display }}</span>
+                        </td>
+                        <td class="cm-td"><a href="{% url 'certificates:manage_detail' cert.pk %}" class="cm-mini cm-mini-slate">Open</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

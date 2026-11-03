@@ -1,0 +1,23 @@
+{% extends 'portal/base.html' %}
+{% block title %}Issuance Register{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto p-4 md:p-8">
+    <div class="flex items-center justify-between mb-5">
+        <h1 class="text-2xl font-black text-slate-900">Leaving-Certificate Issuance Register</h1>
+        <a href="?export=xlsx" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700">Export Excel</a>
+    </div>
+    <div class="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
+        {% for c in certs %}
+        <div class="flex items-center gap-3 px-5 py-3">
+            <div class="flex-1">
+                <p class="font-black text-slate-900 text-sm">{{ c.student.first_name }} {{ c.student.last_name }} <span class="text-slate-400 font-bold">· {{ c.kind }}</span></p>
+                <p class="text-[11px] text-slate-400 font-bold">{{ c.serial_no }} · Ass. {{ c.assessment_no|default:'—' }} · Issued {{ c.issue_date|date:'d/m/Y'|default:'—' }} · {{ c.print_count }} print(s)</p>
+            </div>
+            {% if c.replaces %}<span class="text-[9px] font-black text-slate-400">replaces {{ c.replaces.serial_no }}</span>{% endif %}
+            <span class="text-[9px] font-black uppercase px-2 py-1 rounded-full {% if c.status == 'ISSUED' %}bg-emerald-100 text-emerald-700{% elif c.status == 'REVOKED' %}bg-rose-100 text-rose-600{% else %}bg-amber-100 text-amber-700{% endif %}">{{ c.get_status_display }}</span>
+            <a href="{% url 'certificates:leaving_detail' c.pk %}" class="text-[10px] font-black text-indigo-600 uppercase">Open →</a>
+        </div>
+        {% empty %}<p class="px-5 py-8 text-sm text-slate-400">Nothing issued yet.</p>{% endfor %}
+    </div>
+</div>
+{% endblock %}

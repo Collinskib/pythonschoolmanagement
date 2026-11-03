@@ -1,0 +1,171 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% block title %}Certificates | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Certificates</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">
+                    Official certificates, tracked issuance and national assessment documents.
+                </p>
+            </div>
+            <a href="{% url 'certificates:manage_generate' %}" class="cm-btn">＋ Issue Certificate</a>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        {# Status cards #}
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-4">
+            <a href="{% url 'certificates:manage_all' %}" class="cm-card card-blue hoverable p-4 block">
+                <div class="cm-stat-num">{{ total }}</div>
+                <div class="cm-stat-lbl">Total</div>
+            </a>
+            <a href="{% url 'certificates:manage_all' %}?status=DRAFT" class="cm-card card-slate hoverable p-4 block">
+                <div class="cm-stat-num">{{ counts.DRAFT|default:0 }}</div>
+                <div class="cm-stat-lbl">Drafts</div>
+            </a>
+            <a href="{% url 'certificates:manage_pending' %}" class="cm-card card-amber hoverable p-4 block">
+                <div class="cm-stat-num">{{ counts.PENDING|default:0 }}</div>
+                <div class="cm-stat-lbl">Pending</div>
+            </a>
+            <a href="{% url 'certificates:manage_all' %}?status=APPROVED" class="cm-card card-green hoverable p-4 block">
+                <div class="cm-stat-num">{{ counts.APPROVED|default:0 }}</div>
+                <div class="cm-stat-lbl">Approved</div>
+            </a>
+            <a href="{% url 'certificates:manage_all' %}?status=ISSUED" class="cm-card card-violet hoverable p-4 block">
+                <div class="cm-stat-num">{{ counts.ISSUED|default:0 }}</div>
+                <div class="cm-stat-lbl">Issued</div>
+            </a>
+            <a href="{% url 'certificates:manage_all' %}?status=REVOKED" class="cm-card card-rose hoverable p-4 block">
+                <div class="cm-stat-num">{{ counts.REVOKED|default:0 }}</div>
+                <div class="cm-stat-lbl">Revoked</div>
+            </a>
+        </div>
+
+        {# Category cards #}
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-8">
+            {% for key, label in categories %}
+            <a href="{% url 'certificates:manage_all' %}?category={{ key }}"
+               class="cm-card hoverable p-4 block {% cycle 'card-blue' 'card-green' 'card-violet' 'card-amber' 'card-slate' %}">
+                <div class="text-xl font-black text-slate-900">{{ cat_counts|get_item:key|default:0 }}</div>
+                <div class="cm-stat-lbl">{{ label }}</div>
+            </a>
+            {% endfor %}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {# Recent certificates #}
+            <div class="lg:col-span-2 cm-card overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <h2 class="font-black text-slate-900">Recent Certificates</h2>
+                    <a href="{% url 'certificates:manage_all' %}" class="text-xs font-bold text-emerald-700">View all →</a>
+                </div>
+                {% if recent %}
+                <table class="w-full">
+                    <tbody class="divide-y divide-slate-100">
+                        {% for cert in recent %}
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="cm-td">
+                                <a href="{% url 'certificates:manage_detail' cert.pk %}" class="font-bold text-slate-900 hover:text-emerald-700">{{ cert.recipient_name }}</a>
+                                <div class="text-xs text-slate-400 font-semibold">{{ cert.number|default:'unnumbered' }}{% if cert.admission_no %} · {{ cert.admission_no }}{% endif %}</div>
+                            </td>
+                            <td class="cm-td text-slate-500 text-xs">{{ cert.template.name }}</td>
+                            <td class="cm-td">
+                                <span class="cm-badge {% if cert.status == 'ISSUED' %}cm-badge-violet{% elif cert.status == 'APPROVED' %}cm-badge-green{% elif cert.status == 'PENDING' %}cm-badge-amber{% elif cert.status == 'REVOKED' %}cm-badge-rose{% else %}cm-badge-slate{% endif %}">{{ cert.get_status_display }}</span>
+                            </td>
+                            <td class="cm-td text-xs text-slate-400">{{ cert.issue_date|date:'d M Y' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="p-8 text-center text-sm text-slate-400 font-semibold">
+                    No certificates yet — hit <b>Issue Certificate</b> to create the first one.
+                </p>
+                {% endif %}
+            </div>
+
+            <div class="space-y-6">
+                {# National assessment module cards #}
+                <div class="cm-card p-5">
+                    <h2 class="font-black text-slate-900 mb-4">National Assessment Documents</h2>
+                    <div class="space-y-3">
+                        <a href="{% url 'certificates:module_dashboard' 'KPSEA' %}" class="block p-3 rounded-xl bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 transition">
+                            <div class="flex justify-between items-center">
+                                <span class="font-black text-emerald-900 text-sm">KPSEA · Grade 6</span>
+                                <span class="cm-badge cm-badge-green">{{ module_stats.KPSEA.uncollected }} uncollected</span>
+                            </div>
+                            <div class="text-xs text-emerald-800 font-semibold mt-1">
+                                {{ module_stats.KPSEA.registered }} registered · {{ module_stats.KPSEA.received }} received · {{ module_stats.KPSEA.issued }} issued
+                            </div>
+                        </a>
+                        <a href="{% url 'certificates:module_dashboard' 'KJSEA' %}" class="block p-3 rounded-xl bg-sky-50 border border-sky-100 hover:bg-sky-100 transition">
+                            <div class="flex justify-between items-center">
+                                <span class="font-black text-sky-900 text-sm">KJSEA · Grade 9</span>
+                                <span class="cm-badge cm-badge-sky">{{ module_stats.KJSEA.uncollected }} uncollected</span>
+                            </div>
+                            <div class="text-xs text-sky-800 font-semibold mt-1">
+                                {{ module_stats.KJSEA.registered }} registered · {{ module_stats.KJSEA.received }} received · {{ module_stats.KJSEA.issued }} issued
+                            </div>
+                        </a>
+                        <a href="{% url 'certificates:module_dashboard' 'KSSEA' %}" class="block p-3 rounded-xl bg-violet-50 border border-violet-100 hover:bg-violet-100 transition">
+                            <div class="flex justify-between items-center">
+                                <span class="font-black text-violet-900 text-sm">KSSEA · Grade 12</span>
+                                <span class="cm-badge cm-badge-violet">{{ module_stats.KSSEA.uncollected }} uncollected</span>
+                            </div>
+                            <div class="text-xs text-violet-800 font-semibold mt-1">
+                                {{ module_stats.KSSEA.registered }} registered · {{ module_stats.KSSEA.received }} received · {{ module_stats.KSSEA.issued }} issued
+                            </div>
+                        </a>
+                    </div>
+                </div>
+
+                {# Leaving certificate generator (kjsea blueprint) #}
+                <div class="cm-card p-5">
+                    <h2 class="font-black text-slate-900 mb-1">Leaving Certificates</h2>
+                    <p class="text-xs text-slate-500 font-semibold mb-4">Generate, approve and issue exact-format national leaving certificates.</p>
+                    <div class="space-y-3">
+                        <a href="{% url 'certificates:leaving' 'KPSEA' %}" class="block p-3 rounded-xl bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 transition">
+                            <div class="flex justify-between items-center">
+                                <span class="font-black text-indigo-900 text-sm">KPSEA · Grade 6</span>
+                                <span class="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Open →</span>
+                            </div>
+                        </a>
+                        <a href="{% url 'certificates:leaving' 'KJSEA' %}" class="block p-3 rounded-xl bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 transition">
+                            <div class="flex justify-between items-center">
+                                <span class="font-black text-indigo-900 text-sm">KJSEA · Grade 9</span>
+                                <span class="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Open →</span>
+                            </div>
+                        </a>
+                        <div class="flex gap-2">
+                            <a href="{% url 'certificates:leaving_register' %}" class="flex-1 text-center p-2.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-black text-slate-600 uppercase tracking-wider transition">Register</a>
+                            <a href="{% url 'certificates:leaving_settings' %}" class="flex-1 text-center p-2.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 text-xs font-black text-slate-600 uppercase tracking-wider transition">Settings</a>
+                        </div>
+                    </div>
+                </div>
+
+                {# Pending batches #}
+                <div class="cm-card p-5">
+                    <h2 class="font-black text-slate-900 mb-3">Pending Batches</h2>
+                    {% if pending_batches %}
+                    <ul class="space-y-2">
+                        {% for b in pending_batches %}
+                        <li class="flex items-center justify-between text-sm">
+                            <a href="{% url 'certificates:manage_batch' b.pk %}" class="font-bold text-slate-700 hover:text-emerald-700">Batch #{{ b.pk }} · {{ b.n }} certs</a>
+                            <span class="cm-badge cm-badge-amber">Pending</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-xs text-slate-400 font-semibold">No bulk batches awaiting approval.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

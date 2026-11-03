@@ -1,0 +1,88 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% block title %}Edit {{ cert.serial_no }}{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto p-4 md:p-8">
+    <h1 class="text-2xl font-black text-slate-900 mb-1">{{ cert.get_kind_display }}</h1>
+    <p class="text-sm text-slate-500 mb-5">{{ cert.student.first_name }} {{ cert.student.last_name }} · {{ cert.serial_no }}</p>
+    <form method="post" class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+        {% csrf_token %}
+        <div class="grid md:grid-cols-2 gap-3">
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Learner name</span>
+                <input name="learner_name" value="{{ p.learner_name }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            {% if cert.kind != 'KJSEA' %}
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Assessment No.</span>
+                <input name="assessment_no" value="{{ cert.assessment_no }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            {% endif %}
+            {% if cert.kind == 'KJSEA' %}
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Assessment Number</span>
+                <input name="upi" value="{{ cert.upi }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">School (paragraph blank)</span>
+                <input name="school_blank" value="{{ p.school_blank }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Year of completion</span>
+                <input name="year_done" value="{{ p.year_done }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            {% else %}
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Entered (school name)</span>
+                <input name="entered_school" value="{{ p.entered_school }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Enrolled on</span>
+                <input name="enrolled_on" value="{{ p.enrolled_on }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">In grade</span>
+                <input name="in_grade" value="{{ p.in_grade }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Left on</span>
+                <input name="left_on" value="{{ p.left_on }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">At grade</span>
+                <input name="at_grade" value="{{ p.at_grade }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            <label class="block md:col-span-2"><span class="text-[10px] font-black uppercase text-slate-400">Course text (after "COMPLETED THE APPROVED COURSE FOR")</span>
+                <input name="course_text" value="{{ p.course_text }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            {% endif %}
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Date of birth</span>
+                <input name="dob" value="{{ p.dob }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Head of Institution name</span>
+                <input name="hoi_name" value="{{ p.hoi_name }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+        </div>
+        {% if cert.kind == 'KPSEA' %}
+        <div><span class="text-[10px] font-black uppercase text-slate-400">Core competencies report (2 lines)</span>
+            <textarea name="cc_report" maxlength="200" rows="2" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm">{{ p.cc_report }}</textarea></div>
+        <div><span class="text-[10px] font-black uppercase text-slate-400">Social / behaviour report (2 lines)</span>
+            <textarea name="social_report" maxlength="200" rows="2" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm">{{ p.social_report }}</textarea></div>
+        <div><span class="text-[10px] font-black uppercase text-slate-400">CSL participation (2 lines)</span>
+            <textarea name="csl_report" maxlength="200" rows="2" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm">{{ p.csl_report }}</textarea></div>
+        {% else %}
+        <div class="grid md:grid-cols-2 gap-3">
+            <div class="border border-slate-200 rounded-xl p-3">
+                <p class="text-[10px] font-black uppercase text-slate-400 mb-2">Core competencies demonstrated <span class="normal-case font-normal">(tick only demonstrated)</span></p>
+                <div class="flex flex-col gap-1.5">
+                    {% for code, label in competencies %}
+                    <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="ticks" value="{{ code }}" {% if code in p.ticks %}checked{% endif %}> {{ label }}</label>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="border border-slate-200 rounded-xl p-3">
+                <p class="text-[10px] font-black uppercase text-slate-400 mb-2">Values acquired / exhibited <span class="normal-case font-normal">(tick only values exhibited)</span></p>
+                <div class="grid grid-cols-2 gap-1.5">
+                    {% for code, label in values %}
+                    <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="ticks" value="{{ code }}" {% if code in p.ticks %}checked{% endif %}> {{ label }}</label>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="grid md:grid-cols-2 gap-3">
+            {% for area, y in pci_rows %}
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">PCI — {{ area|title }}</span>
+                <input name="pci_{{ area }}" value="{{ p.pci|get_item:area }}" maxlength="120" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            {% endfor %}
+        </div>
+        <div class="grid gap-3">
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Co-curricular activities (line 1)</span>
+                <input name="cocurricular" value="{{ p.cocurricular }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+            <label class="block"><span class="text-[10px] font-black uppercase text-slate-400">Line 2</span>
+                <input name="cocurricular2" value="{{ p.cocurricular2 }}" class="mt-1 w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"></label>
+        </div>
+        {% endif %}
+        <div class="flex gap-2 pt-2">
+            <button class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase">Save → Pending approval</button>
+            <a href="{% url 'certificates:leaving_preview' cert.pk %}" target="_blank" class="px-5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-black uppercase">Preview PDF</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

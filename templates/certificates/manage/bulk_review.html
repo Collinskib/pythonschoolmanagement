@@ -1,0 +1,50 @@
+{% extends 'portal/base.html' %}
+{% block title %}Review Batch | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Review Batch</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">
+                    {{ rows|length }} row(s) · {{ template.name }} · issue date {{ issue_date }}
+                    {% if errors %}— <span class="text-rose-600 font-bold">{{ errors }} with errors will be skipped</span>{% endif %}
+                </p>
+            </div>
+            {% if errors %}<a href="{% url 'certificates:bulk_errors' %}" class="cm-btn-ghost">Download error report</a>{% endif %}
+        </div>
+
+        <div class="cm-card overflow-hidden mb-6">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">#</th><th class="cm-th">Name</th><th class="cm-th">Admission no.</th><th class="cm-th">Class</th><th class="cm-th">Award</th><th class="cm-th">Status</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for r in rows %}
+                    <tr class="{% if r.error %}bg-rose-50{% else %}hover:bg-slate-50/60{% endif %}">
+                        <td class="cm-td text-xs text-slate-400">{{ forloop.counter }}</td>
+                        <td class="cm-td font-bold {% if r.error %}text-rose-700{% endif %}">{{ r.name|default:'—' }}</td>
+                        <td class="cm-td text-xs">{{ r.adm|default:'—' }}</td>
+                        <td class="cm-td text-xs">{{ r.cls|default:'—' }}</td>
+                        <td class="cm-td text-xs">{{ r.award|default:'—' }}</td>
+                        <td class="cm-td">
+                            {% if r.error %}<span class="cm-badge cm-badge-rose">{{ r.error }}</span>
+                            {% else %}<span class="cm-badge cm-badge-green">OK</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <form method="post" class="flex gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="stage" value="confirm">
+            <button class="cm-btn" {% if errors == rows|length %}disabled style="opacity:.5"{% endif %}>Submit batch for approval</button>
+            <a href="{% url 'certificates:manage_bulk' %}" class="cm-btn-ghost">← Back</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

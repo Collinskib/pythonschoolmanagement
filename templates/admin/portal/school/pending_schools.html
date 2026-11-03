@@ -1,0 +1,240 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .master-schools-wrap { padding: 20px; }
+    .master-schools-card {
+        background: #fff;
+        border-radius: 16px;
+        box-shadow: 0 10px 40px -10px rgba(15, 23, 42, 0.12);
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+    }
+    .master-schools-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px 24px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .master-schools-header h1 {
+        font-size: 20px;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+    }
+    .master-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .master-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+    .master-btn-primary { background: #4f46e5; color: #fff; }
+    .master-btn-primary:hover { background: #4338ca; }
+    .master-btn-secondary { background: #f1f5f9; color: #0f172a; border: 1px solid #e2e8f0; }
+    .master-btn-secondary:hover { background: #e2e8f0; }
+    .master-table-wrap { overflow-x: auto; padding-top: 34px; }
+    .master-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .master-table th {
+        background: #0f172a !important;
+        color: #ffffff !important;
+        font-weight: 800;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 14px 16px;
+        text-align: left;
+        border-bottom: 2px solid #334155;
+        white-space: nowrap;
+    }
+    .master-table td {
+        padding: 14px 16px;
+        border-bottom: 1px solid #f1f5f9;
+        color: #0f172a !important;
+        background: #ffffff !important;
+        vertical-align: middle;
+        white-space: nowrap;
+        font-weight: 500;
+    }
+    .master-table tr:nth-child(even) td { background: #f8fafc !important; }
+    .master-table td.wrap { white-space: normal; }
+    .master-table tr:hover td { background: #eef2ff !important; }
+    .approval-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .approval-pending { background: #fef3c7; color: #92400e; }
+    .btn-approve, .btn-reject {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border: none;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .btn-approve { background: #059669; color: #fff; }
+    .btn-approve:hover { background: #047857; }
+    .btn-reject { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
+    .btn-reject:hover { background: #ffedd5; }
+    .action-forms { display: inline-flex; gap: 8px; }
+    /* Custom tooltips — native title tooltips render unreadable in some themes */
+    [data-tip] {
+        position: relative;
+    }
+    [data-tip]::after {
+        content: attr(data-tip);
+        position: absolute;
+        bottom: calc(100% + 8px);
+        left: 50%;
+        transform: translateX(-50%);
+        background: #0f172a;
+        color: #ffffff;
+        padding: 5px 10px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.15s ease;
+        z-index: 60;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+    [data-tip]:hover::after {
+        opacity: 1;
+    }
+    .master-empty {
+        text-align: center;
+        padding: 60px 20px !important;
+        color: #94a3b8;
+        font-weight: 600;
+        font-size: 14px;
+    }
+    .phone-actions { display: inline-flex; gap: 4px; margin-left: 6px; }
+    .phone-actions a {
+        display: inline-flex;
+        width: 24px; height: 24px;
+        align-items: center; justify-content: center;
+        border-radius: 6px;
+    }
+    .phone-call { background: #eef2ff; color: #4f46e5; }
+    .phone-whatsapp { background: #ecfdf5; color: #059669; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="master-schools-wrap">
+    <div class="master-schools-card">
+        <div class="master-schools-header">
+            <h1>Pending School Approvals</h1>
+            <div class="master-actions">
+                <a href="{% url 'admin:master_schools' %}" class="master-btn master-btn-secondary">Master Schools Table</a>
+                <a href="{% url 'admin:index' %}" class="master-btn master-btn-secondary">Back to Admin</a>
+            </div>
+        </div>
+
+        <div class="master-table-wrap" tabindex="0">
+            <table class="master-table">
+                <thead>
+                    <tr>
+                        <th>School</th>
+                        <th>Code</th>
+                        <th>Phone</th>
+                        <th>Admin Name</th>
+                        <th>Admin Email</th>
+                        <th>Registered</th>
+                        <th>Referrer</th>
+                        <th>Approval</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <td class="wrap"><strong>{{ row.school.name }}</strong></td>
+                        <td>{{ row.school.code }}</td>
+                        <td>
+                            <span>{{ row.school_phone }}</span>
+                            {% if row.phone_wa %}
+                            <span class="phone-actions">
+                                <a href="tel:{{ row.phone_clean }}" class="phone-call" data-tip="Call">
+                                    <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.57 12.57 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.57 12.57 0 002.81.7 2 2 0 011.72 2z"/></svg>
+                                </a>
+                                <a href="https://wa.me/{{ row.phone_wa }}" target="_blank" class="phone-whatsapp" data-tip="WhatsApp">
+                                    <svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.521.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.521-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.007-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347"/></svg>
+                                </a>
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="wrap">{{ row.admin_name }}</td>
+                        <td class="wrap">{{ row.admin_email }}</td>
+                        <td>{{ row.registration_date|date:"M d, Y H:i" }}</td>
+                        <td class="wrap">{{ row.referrer }}</td>
+                        <td><span class="approval-badge approval-pending">Pending</span></td>
+                        <td>
+                            <div class="action-forms">
+                                <form method="post" action="{% url 'admin:school_approve' row.school.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-approve">
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+                                        Approve
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'admin:school_reject' row.school.id %}" onsubmit="return confirm('Reject this school? It will not get access.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-reject">
+                                        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>
+                                        Reject
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" class="master-empty">No schools waiting for approval.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const wrap = document.querySelector('.master-table-wrap');
+    if (!wrap) return;
+    document.addEventListener('keydown', function(e) {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if (document.activeElement === wrap || wrap.matches(':hover')) {
+            e.preventDefault();
+            wrap.scrollLeft += (e.key === 'ArrowRight' ? 80 : -80);
+        }
+    });
+});
+</script>
+{% endblock %}

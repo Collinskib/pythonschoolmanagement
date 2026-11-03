@@ -1,0 +1,363 @@
+{% comment %}
+Shared pathway combination selector — used by the standalone selector page and the setup wizard.
+Expects `pathway_data` = SENIOR_SCHOOL_COMBINATIONS dict.
+When nested inside wizardPathways() scope, tabs are filtered to enabled pathways.
+{% endcomment %}
+<style>
+    [x-cloak] { display: none !important; }
+    .combo-card { transition: all 0.2s ease; }
+    .combo-card.selected { border-color: #4f46e5; background: #eef2ff; }
+    .subject-pill { display: inline-block; }
+</style>
+
+<div x-data="pathwaySelector()" x-init="init()"
+     x-effect="if (visiblePathwayNames.length && !visiblePathwayNames.includes(activePathway)) activePathway = visiblePathwayNames[0]">
+    {% csrf_token %}
+
+    <div class="mb-6">
+        <p class="text-sm text-slate-600">Choose a pathway, select subject combinations, and save. Compulsory subjects are automatically added.</p>
+    </div>
+
+    <div x-show="message" x-cloak
+         :class="messageIsError ? 'bg-red-50 text-red-700 border-red-100' : 'bg-emerald-50 text-emerald-700 border-emerald-100'"
+         class="mb-6 p-4 rounded-2xl text-sm font-bold border"
+         x-text="message">
+    </div>
+
+    <div class="mb-6">
+        <label class="text-xs font-black uppercase tracking-widest text-slate-500 mb-2 block">Select a pathway to configure</label>
+        <div class="bg-slate-100 p-1.5 rounded-2xl inline-flex flex-wrap w-full md:w-auto">
+            <template x-for="name in visiblePathwayNames" :key="name">
+                <button @click="activePathway = name"
+                        :class="activePathway === name
+                            ? 'bg-white text-indigo-600 shadow-sm ring-1 ring-black/5'
+                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'"
+                        class="flex-1 md:flex-none px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition m-0.5"
+                        x-text="name">
+                </button>
+            </template>
+        </div>
+        <p x-show="!visiblePathwayNames.length" x-cloak class="mt-2 text-xs font-bold text-slate-400">Enable a pathway above to configure its subject combinations.</p>
+    </div>
+
+    <div class="mb-6" x-show="visiblePathwayNames.length">
+        <input x-model="searchQuery" type="text"
+               placeholder="Search by combination code or subject name..."
+               class="w-full md:w-96 px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm font-semibold">
+    </div>
+
+    <div class="mb-6" x-show="visiblePathwayNames.length">
+        <h2 class="text-xs font-black uppercase tracking-widest text-slate-500 mb-3">
+            Compulsory Subjects for <span x-text="activePathway" class="text-indigo-600"></span> (auto-saved)
+        </h2>
+        <div class="mb-4 flex items-end gap-3">
+            <div class="flex-1">
+                <label class="block text-xs font-black uppercase tracking-widest text-slate-500 mb-1">Add custom compulsory subject</label>
+                <input x-model="newCompulsory" @keydown.enter="addCustomCompulsory" type="text"
+                       placeholder="e.g. Agriculture"
+                       class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm font-semibold">
+            </div>
+            <button @click="addCustomCompulsory" :disabled="!newCompulsory.trim()"
+                    class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-300 text-white rounded-xl font-black text-sm uppercase tracking-wider transition">
+                Add
+            </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div @click="toggleIct()"
+                 :class="ictEnabled ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300'"
+                 class="flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition select-none">
+                <input type="checkbox" :checked="ictEnabled"
+                       class="w-5 h-5 accent-indigo-600 flex-shrink-0 pointer-events-none">
+                <span class="font-bold text-sm">ICT Skills</span>
+            </div>
+            <div @click="togglePe()"
+                 :class="peEnabled ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300'"
+                 class="flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition select-none">
+                <input type="checkbox" :checked="peEnabled"
+                       class="w-5 h-5 accent-indigo-600 flex-shrink-0 pointer-events-none">
+                <span class="font-bold text-sm">Physical Education</span>
+            </div>
+            <div @click="togglePastoral()"
+                 :class="pastoralEnabled ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300'"
+                 class="flex items-center gap-3 px-4 py-3 rounded-xl border cursor-pointer transition select-none">
+                <input type="checkbox" :checked="pastoralEnabled"
+                       class="w-5 h-5 accent-indigo-600 flex-shrink-0 pointer-events-none">
+                <span class="font-bold text-sm">Pastoral Studies</span>
+            </div>
+            <template x-for="subj in compulsorySubjects" :key="subj">
+                <div class="flex items-center gap-3 px-4 py-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900">
+                    <svg class="w-5 h-5 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                    </svg>
+                    <span class="font-bold text-sm" x-text="subj"></span>
+                </div>
+            </template>
+            <template x-for="subj in customCompulsory" :key="subj">
+                <div class="flex items-center justify-between gap-3 px-4 py-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900">
+                    <div class="flex items-center gap-3">
+                        <svg class="w-5 h-5 text-emerald-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                        </svg>
+                        <span class="font-bold text-sm" x-text="subj"></span>
+                    </div>
+                    <button @click.stop="removeCustom(subj)" type="button"
+                            class="text-emerald-600 hover:text-red-600 font-bold text-lg leading-none p-1">
+                        &times;
+                    </button>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    <div class="flex justify-end mb-6" x-show="visiblePathwayNames.length">
+        <button @click="saveConfiguration()" :disabled="saving"
+                class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white rounded-xl font-black text-sm uppercase tracking-wider transition">
+            <span x-show="saving">Saving...</span>
+            <span x-show="!saving">Save Selection</span>
+        </button>
+    </div>
+
+    <div x-show="visiblePathwayNames.length">
+        <template x-for="track in filteredTracks" :key="track.name">
+            <div class="mb-8">
+                <h3 class="text-lg font-black text-slate-900 mb-3" x-text="track.name"></h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <template x-for="combo in track.combinations" :key="combo.code">
+                        <div @click="toggleCombination(track.name, combo)"
+                             :class="isCombinationSelected(track.name, combo) ? 'selected border-2 border-indigo-600' : 'border border-slate-200 bg-white hover:border-indigo-300 hover:shadow-md'"
+                             class="combo-card p-4 rounded-2xl cursor-pointer">
+                            <div class="flex items-start justify-between mb-3">
+                                <div class="flex items-center gap-3">
+                                    <input type="checkbox" :checked="isCombinationSelected(track.name, combo)"
+                                           class="w-5 h-5 accent-indigo-600 pointer-events-none">
+                                    <span class="font-black text-slate-900 text-sm" x-text="combo.code"></span>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <template x-for="subj in combo.subjects" :key="subj">
+                                    <span class="subject-pill px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold"
+                                          x-text="subj"></span>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </template>
+    </div>
+</div>
+
+<script>
+function pathwaySelector() {
+    return {
+        pathwayData: {{ pathway_data|safe }},
+        activePathway: '',
+        searchQuery: '',
+        enabledSubjects: {},
+        enabledPathways: {},
+        selectedCombinations: {},
+        saving: false,
+        message: '',
+        messageIsError: false,
+        saveTimeout: null,
+        ictEnabled: false,
+        peEnabled: false,
+        pastoralEnabled: false,
+        newCompulsory: '',
+        customCompulsory: [],
+
+        init() {
+            this.activePathway = 'STEM' in this.pathwayData ? 'STEM' : (Object.keys(this.pathwayData)[0] || '');
+            this.loadConfiguration();
+        },
+
+        // When nested inside the setup wizard's wizardPathways() scope, `pathways`
+        // is the parent's checklist — only show enabled pathway tabs.
+        get visiblePathwayNames() {
+            const names = Object.keys(this.pathwayData);
+            if (!Array.isArray(this.pathways)) return names;
+            const enabled = new Set(this.pathways.filter(p => p.enabled).map(p => p.name));
+            return names.filter(n => enabled.has(n));
+        },
+
+        get compulsorySubjects() {
+            const base = [
+                'English',
+                'Kiswahili / Kenyan Sign Language (KSL)',
+                'Community Service Learning (CSL)'
+            ];
+            const math = this.activePathway === 'STEM' ? 'Core Mathematics (STEM)' : 'Essential Mathematics';
+            return [...base, math];
+        },
+
+        get filteredTracks() {
+            const q = this.searchQuery.toLowerCase().trim();
+            const tracks = this.pathwayData[this.activePathway] || {};
+            const out = [];
+            for (const [trackName, combinations] of Object.entries(tracks)) {
+                const filtered = combinations.filter(combo => {
+                    if (combo.code.toLowerCase().includes(q)) return true;
+                    return combo.subjects.some(s => s.toLowerCase().includes(q));
+                });
+                if (filtered.length) {
+                    out.push({ name: trackName, combinations: filtered });
+                }
+            }
+            return out;
+        },
+
+        isCombinationSelected(trackName, combo) {
+            const key = `${this.activePathway}-${trackName}`;
+            return (this.selectedCombinations[key] || []).includes(combo.code);
+        },
+
+        toggleCombination(trackName, combo) {
+            const key = `${this.activePathway}-${trackName}`;
+            if (!this.selectedCombinations[key]) {
+                this.selectedCombinations[key] = [];
+            }
+            const idx = this.selectedCombinations[key].indexOf(combo.code);
+            if (idx > -1) {
+                this.selectedCombinations[key].splice(idx, 1);
+            } else {
+                this.selectedCombinations[key].push(combo.code);
+            }
+            this.recomputeEnabledSubjects(this.activePathway, trackName);
+
+            // Auto-save after a short debounce
+            if (this.saveTimeout) clearTimeout(this.saveTimeout);
+            this.saveTimeout = setTimeout(() => this.saveConfiguration(), 800);
+        },
+
+        toggleIct() {
+            this.ictEnabled = !this.ictEnabled;
+            if (this.saveTimeout) clearTimeout(this.saveTimeout);
+            this.saveTimeout = setTimeout(() => this.saveConfiguration(), 800);
+        },
+
+        togglePe() {
+            this.peEnabled = !this.peEnabled;
+            if (this.saveTimeout) clearTimeout(this.saveTimeout);
+            this.saveTimeout = setTimeout(() => this.saveConfiguration(), 800);
+        },
+
+        togglePastoral() {
+            this.pastoralEnabled = !this.pastoralEnabled;
+            if (this.saveTimeout) clearTimeout(this.saveTimeout);
+            this.saveTimeout = setTimeout(() => this.saveConfiguration(), 800);
+        },
+
+        addCustomCompulsory() {
+            const name = this.newCompulsory.trim();
+            if (!name) return;
+            if (!this.customCompulsory.includes(name)) {
+                this.customCompulsory.push(name);
+            }
+            this.newCompulsory = '';
+            if (this.saveTimeout) clearTimeout(this.saveTimeout);
+            this.saveTimeout = setTimeout(() => this.saveConfiguration(), 800);
+        },
+
+        removeCustom(name) {
+            const idx = this.customCompulsory.indexOf(name);
+            if (idx > -1) {
+                this.customCompulsory.splice(idx, 1);
+            }
+            if (this.saveTimeout) clearTimeout(this.saveTimeout);
+            this.saveTimeout = setTimeout(() => this.saveConfiguration(), 800);
+        },
+
+        recomputeEnabledSubjects(pathwayName, trackName) {
+            const key = `${pathwayName}-${trackName}`;
+            const combinations = this.pathwayData[pathwayName][trackName];
+            const selected = this.selectedCombinations[key] || [];
+            const set = new Set();
+            for (const combo of combinations) {
+                if (selected.includes(combo.code)) {
+                    combo.subjects.forEach(s => set.add(s));
+                }
+            }
+            this.enabledSubjects[key] = Array.from(set);
+        },
+
+        async loadConfiguration() {
+            try {
+                const response = await fetch('/api/load-pathway-configuration/');
+                const data = await response.json();
+                if (data.success) {
+                    this.enabledSubjects = data.enabled_subjects || {};
+                    this.enabledPathways = data.enabled_pathways || {};
+                    this.ictEnabled = data.ict_enabled || false;
+                    this.peEnabled = data.pe_enabled || false;
+                    this.pastoralEnabled = data.pastoral_enabled || false;
+                    this.customCompulsory = data.custom_compulsory || [];
+                    this.selectedCombinations = {};
+
+                    for (const [pathwayName, tracks] of Object.entries(this.pathwayData)) {
+                        for (const [trackName, combinations] of Object.entries(tracks)) {
+                            const key = `${pathwayName}-${trackName}`;
+                            const selected = [];
+                            for (const combo of combinations) {
+                                if (combo.subjects.every(s => (this.enabledSubjects[key] || []).includes(s))) {
+                                    selected.push(combo.code);
+                                }
+                            }
+                            if (selected.length) {
+                                this.selectedCombinations[key] = selected;
+                            }
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('Failed to load configuration:', error);
+            }
+        },
+
+        async saveConfiguration() {
+            this.saving = true;
+            this.message = '';
+            try {
+                const csrfToken = this.$root.querySelector('[name=csrfmiddlewaretoken]')?.value
+                    || document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+                const payload = {
+                    enabled_pathways: this.enabledPathways,
+                    enabled_subjects: this.enabledSubjects,
+                    ict_enabled: this.ictEnabled,
+                    pe_enabled: this.peEnabled,
+                    pastoral_enabled: this.pastoralEnabled,
+                    custom_compulsory: this.customCompulsory
+                };
+                // When nested in the wizard, merge the parent's pathway checklist so
+                // auto-save always reflects the current enabled set.
+                if (Array.isArray(this.pathways)) {
+                    this.pathways.forEach(p => { this.enabledPathways[p.name] = p.enabled; });
+                    payload.enabled_pathways = this.enabledPathways;
+                }
+                const response = await fetch('/api/save-pathway-configuration/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (data.success) {
+                    this.message = data.message || 'Configuration saved successfully!';
+                    this.messageIsError = false;
+                } else {
+                    this.message = data.error || 'Failed to save configuration.';
+                    this.messageIsError = true;
+                }
+            } catch (error) {
+                this.message = 'Failed to save configuration. Please try again.';
+                this.messageIsError = true;
+                console.error('Save error:', error);
+            } finally {
+                this.saving = false;
+                setTimeout(() => { this.message = ''; }, 5000);
+            }
+        }
+    };
+}
+</script>

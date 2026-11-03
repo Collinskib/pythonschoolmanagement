@@ -1,0 +1,94 @@
+{% extends 'portal/docs/base_docs.html' %}
+{% load static %}
+
+{% block title %}{{ article.title }} | Mwalimu Ease Docs{% endblock %}
+{% block meta_description %}{{ article.description }}{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+<div class="docs-shell">
+    <div class="docs-crumbs"><a href="{% url 'portal:landing' %}">Home</a> / <a href="{% url 'portal:docs_index' %}">Docs</a> / {{ article.title }}</div>
+
+    <div class="docs-layout">
+        <aside class="docs-side">
+            <h3>Tutorials</h3>
+            {% for a in articles %}
+            <a href="{% url 'portal:docs_article' a.slug %}" {% if a.slug == article.slug %}class="active"{% endif %}>{{ a.title }}</a>
+            {% endfor %}
+        </aside>
+
+        <article class="docs-article">
+            <h1>{{ article.title }}</h1>
+            <div class="docs-meta">
+                <span class="pill">{{ article.category }}</span>
+                <span>{{ article.minutes }} min read</span>
+                <span>Last updated Oct 2026</span>
+            </div>
+
+            <p>This tutorial covers the full assessment cycle in Mwalimu Ease: defining your term's assessments, capturing marks (by hand or bulk upload), tracking who still owes marks, and generating CBC-aligned report cards parents can verify.</p>
+
+            <h2>1. Set up the term's assessments</h2>
+            <p>Before marks can go in, an admin defines the assessments for the term. Open <strong>Academics &rarr; Assessment Setup</strong> (or <em>Assessment Setup</em> in the menu). Create one assessment per milestone — for example <em>Opener Exam</em>, <em>Mid-Term</em> and <em>End-Term</em> — each tied to an academic term with a marks-entry <strong>deadline</strong>.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/assessments.webp' %}" alt="Assessment setup page listing the term's assessments">
+                <figcaption>Assessments are created per term with a marks-entry deadline.</figcaption>
+            </figure>
+            <div class="docs-callout">
+                <strong>Deadlines drive reminders</strong>
+                When a deadline is 3 days away and a teacher still has missing marks, the system notifies them automatically. You can adjust a deadline at any time from this page.
+            </div>
+
+            <h2>2. Enter marks</h2>
+            <p>Teachers open <strong>Marks &rarr; Marks Entry</strong>, pick the grade, stream, assessment and subject, and get a grid of learners with score fields — one column per paper if the subject is split into papers (e.g. <em>Maths Paper 1 / Paper 2</em>). Scores save in one action, and CBC performance levels are computed automatically.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/marks_entry.webp' %}" alt="Marks entry — choose grade, stream, assessment and subject">
+                <figcaption>Marks entry: pick the class and subject, fill the grid, save.</figcaption>
+            </figure>
+            <ul>
+                <li>Teachers only see the classes and subjects they're assigned to — admins see everything.</li>
+                <li>Editing a saved score is fine up to the deadline; report cards always use the latest values.</li>
+            </ul>
+
+            <h3>Bulk upload (with AI)</h3>
+            <p>For a whole class at once, use <strong>Bulk Upload Marks</strong>: download the Excel template, fill in scores and upload — or photograph a handwritten mark sheet and let the AI read it into the grid for review before saving.</p>
+
+            <h2>3. Track completion</h2>
+            <p>Under <strong>Marks &rarr; Completion Status</strong> admins see, per class and subject, how many learners have scores for each assessment — the quickest way to spot the two teachers who haven't submitted before report-card day.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/completion.webp' %}" alt="Marks completion status per class and subject">
+                <figcaption>Completion status shows which classes still owe marks.</figcaption>
+            </figure>
+
+            <h2>4. Generate CBC report cards</h2>
+            <p>Open <strong>Assessment Reports</strong> (Reports home), choose the term and class, then <em>Generate</em>. Mwalimu Ease compiles each learner's scores across subjects into a branded, CBC-aligned report card — performance levels, class position, attendance summary and teacher comments where configured.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/reports.webp' %}" alt="The reports home with report card generation">
+                <figcaption>Reports home — generate cards per student or a whole class.</figcaption>
+            </figure>
+            <ul>
+                <li><strong>Preview before printing</strong> — open one card to check branding and grading before running the whole class.</li>
+                <li><strong>Downloads</strong> — PDF for printing/sharing, Excel for analysis.</li>
+                <li><strong>Branding</strong> — the card picks up your school logo, colours and motto from <em>Reports &rarr; Branding</em>.</li>
+            </ul>
+            <div class="docs-callout">
+                <strong>Parent access</strong>
+                Once cards are generated, parents view them from the parent portal — no printing required unless you want to.
+            </div>
+
+            <h2>5. Class analysis</h2>
+            <p>Alongside the cards, <em>Rankings</em> and the <em>Broadsheet</em> give you the class-level view: per-subject means, top performers, and learners who need support — useful for staff meetings and parent days.</p>
+
+            <h2>What's next?</h2>
+            <ul>
+                <li><a href="{% url 'portal:docs_article' 'reports-and-analytics' %}"><strong>Reports:</strong> broadsheets, rankings, progress reports, transcripts and newsletters.</a></li>
+                <li><strong>Assessment Portal:</strong> compose question papers, run timed online exams and auto-mark objective items.</li>
+                <li><strong>Finance:</strong> bill fees per term and track collections against the ledger.</li>
+            </ul>
+            <div class="docs-callout">
+                <strong>Stuck?</strong>
+                Visit <a href="{% url 'portal:support' %}">Support</a> — we answer within one school day.
+            </div>
+        </article>
+    </div>
+</div>
+{% endblock %}

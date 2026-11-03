@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Library Letter — {{ borrower_name }}</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; padding: 32px; background: #f1f5f9; }
+        .sheet { max-width: 700px; margin: 0 auto; border: 1px solid #e2e8f0; padding: 40px; background: #fff; }
+        .brand { text-align: center; margin-bottom: 6px; }
+        .brand .logo { width: 64px; height: 64px; object-fit: contain; }
+        h1 { font-size: 18px; text-align: center; margin: 0; letter-spacing: 2px; }
+        .contact { text-align: center; font-size: 10px; color: #64748b; margin: 4px 0 0; }
+        .rule { border-top: 2px solid #0f172a; margin: 20px 0; }
+        .meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 24px; }
+        .subject { font-size: 12px; font-weight: 800; letter-spacing: 1px; margin: 20px 0; text-transform: uppercase; }
+        .body-text { font-size: 13px; line-height: 1.8; color: #1e293b; }
+        table.details { width: 100%; border-collapse: collapse; font-size: 12px; margin: 18px 0; }
+        table.details td { padding: 8px 10px; border: 1px solid #e2e8f0; }
+        table.details td.lbl { width: 200px; font-weight: 700; color: #475569; text-transform: uppercase; font-size: 10px; letter-spacing: 1px; background: #f8fafc; }
+        table.books { width: 100%; border-collapse: collapse; font-size: 11px; margin: 18px 0; }
+        table.books th { padding: 7px 10px; border: 1px solid #e2e8f0; background: #f8fafc; font-weight: 800; color: #475569; text-transform: uppercase; font-size: 9px; letter-spacing: 1px; text-align: left; }
+        table.books td { padding: 8px 10px; border: 1px solid #e2e8f0; }
+        .overdue-flag { color: #e11d48; font-weight: 800; }
+        .sig { margin-top: 40px; display: flex; justify-content: space-between; font-size: 11px; }
+        .sig .col { width: 45%; }
+        .sig .img-space { height: 54px; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+        .sig .img-space img.sig-img { max-height: 50px; max-width: 170px; }
+        .sig .img-space img.stamp-img { position: absolute; right: 4px; bottom: 0; max-width: 84px; opacity: .85; transform: rotate(-8deg); }
+        .sig .line { border-top: 1px solid #0f172a; padding-top: 6px; text-align: center; }
+        .sig .role { font-size: 9px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; }
+        @media print { .noprint { display: none; } body { padding: 0; background: #fff; } .sheet { border: none; padding: 0; } }
+        .noprint { max-width: 700px; margin: 0 auto 16px; display: flex; gap: 8px; }
+        .noprint button, .noprint a { padding: 8px 20px; font-weight: 700; cursor: pointer; border: 1px solid #cbd5e1; background: #fff; border-radius: 8px; text-decoration: none; color: #0f172a; font-size: 13px; }
+        .noprint button { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+    </style>
+</head>
+<body>
+    <div class="noprint">
+        <button onclick="window.print()">🖨 Print / Save as PDF</button>
+        {% if include_all %}
+        <a href="{% url 'portal:borrowing_letter' borrowing.pk %}" target="_blank">This book only</a>
+        {% else %}
+        <a href="{% url 'portal:borrowing_letter' borrowing.pk %}?all=1" target="_blank">Include all outstanding books</a>
+        {% endif %}
+        <a href="{% url 'portal:borrowing_list' %}">← Back to Borrowing History</a>
+    </div>
+    <div class="sheet">
+        <div class="brand">
+            {% if branding and branding.logo %}
+            <img src="{{ branding.logo.url }}" alt="School logo" class="logo">
+            {% endif %}
+            <h1>{{ branding.report_card_name|default:school.name|upper }}</h1>
+            <p class="contact">
+                {% if school.motto %}{{ school.motto }} &middot; {% endif %}
+                {% if school.address %}{{ school.address|linebreaksbr }} &middot; {% endif %}
+                {% if school.phone %}Tel: {{ school.phone }}{% endif %}
+            </p>
+        </div>
+        <div class="rule"></div>
+
+        <div class="meta">
+            <span>Date: <b>{{ today|date:"d M Y" }}</b></span>
+            <span>Ref: LIB/{{ borrowing.pk }}</span>
+        </div>
+
+        <div class="meta" style="display:block">
+            <p style="margin:0"><b>{{ borrower_name }}</b></p>
+            <p style="margin:2px 0 0; color:#64748b">{{ borrower_detail }}</p>
+        </div>
+
+        <p class="subject">
+            {% if include_all %}RE: OUTSTANDING LIBRARY BOOKS ({{ outstanding|length }})
+            {% else %}RE: OVERDUE LIBRARY BOOK — "{{ borrowing.book.title|upper }}"{% endif %}
+        </p>
+
+        <p class="body-text">Dear {{ borrower_name }},</p>
+
+        {% if include_all %}
+        <p class="body-text">
+            Our records show that the following library book{{ outstanding|length|pluralize }} issued to you
+            {{ outstanding|length|pluralize:"has,have" }} not been returned. Details are listed below.
+        </p>
+
+        <table class="books">
+            <thead>
+                <tr>
+                    <th style="width:24px">#</th>
+                    <th>Book Title</th>
+                    <th style="width:80px">Issued</th>
+                    <th style="width:80px">Due</th>
+                    <th style="width:70px">Days Overdue</th>
+                    <th style="width:70px">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in outstanding %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>
+                        <b>{{ b.book.title }}</b>
+                        <div style="color:#64748b; font-size:10px">{{ b.book.author }}{% if b.book.isbn %} · ISBN {{ b.book.isbn }}{% endif %}</div>
+                    </td>
+                    <td>{{ b.issue_date|date:"d M Y" }}</td>
+                    <td>{{ b.due_date|date:"d M Y" }}</td>
+                    <td class="{% if b.letter_days_overdue %}overdue-flag{% endif %}">{{ b.letter_days_overdue }}</td>
+                    <td>{{ b.get_status_display }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="body-text">
+            Our records show that the following library book was issued to you and has not been
+            returned. It is now <span class="overdue-flag">{{ days_overdue }} day{{ days_overdue|pluralize }} overdue</span>.
+        </p>
+
+        <table class="details">
+            <tr><td class="lbl">Book Title</td><td><b>{{ borrowing.book.title }}</b></td></tr>
+            <tr><td class="lbl">Author</td><td>{{ borrowing.book.author }}</td></tr>
+            {% if borrowing.book.isbn %}<tr><td class="lbl">ISBN</td><td>{{ borrowing.book.isbn }}</td></tr>{% endif %}
+            <tr><td class="lbl">Date Issued</td><td>{{ borrowing.issue_date|date:"d M Y" }}</td></tr>
+            <tr><td class="lbl">Due Date</td><td>{{ borrowing.due_date|date:"d M Y" }}</td></tr>
+            <tr><td class="lbl">Days Overdue</td><td class="overdue-flag">{{ days_overdue }}</td></tr>
+        </table>
+        {% endif %}
+
+        <p class="body-text">
+            Kindly return {% if include_all %}the books{% else %}the book{% endif %} to the school
+            library immediately, or contact the librarian if any have been lost or damaged.
+        </p>
+        <p class="body-text">Yours faithfully,</p>
+
+        <div class="sig">
+            <div class="col">
+                <div class="img-space">
+                    {% if librarian_signature %}<img src="{{ librarian_signature.url }}" class="sig-img" alt="Librarian signature">{% endif %}
+                </div>
+                <div class="line">
+                    <p style="margin:0; font-weight:700">{{ librarian_name|default:"&nbsp;" }}</p>
+                    <p class="role" style="margin:2px 0 0">Librarian — Signature &amp; Date</p>
+                </div>
+            </div>
+            <div class="col">
+                <div class="img-space">
+                    {% if branding and branding.head_signature %}<img src="{{ branding.head_signature.url }}" class="sig-img" alt="Head signature">{% endif %}
+                    {% if branding and branding.school_stamp %}<img src="{{ branding.school_stamp.url }}" class="stamp-img" alt="School stamp">{% endif %}
+                </div>
+                <div class="line">
+                    <p style="margin:0; font-weight:700">{% if branding and branding.head_name %}{{ branding.head_name }}{% else %}&nbsp;{% endif %}</p>
+                    <p class="role" style="margin:2px 0 0">{{ head_title }} — Signature &amp; Stamp</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

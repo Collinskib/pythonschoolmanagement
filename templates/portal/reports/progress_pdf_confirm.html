@@ -1,0 +1,56 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Download {{ title }} | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .app-card { background:#fff; border-radius:1rem; border:1px solid #e2e8f0; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+    .pl-btn { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; padding:.625rem 1rem; font-size:.875rem; font-weight:600; border-radius:.5rem; border:1px solid transparent; transition:all .2s; white-space:nowrap; cursor:pointer; text-decoration:none; }
+    .pl-primary { background:#4f46e5; color:#fff; }
+    .pl-primary:hover { background:#4338ca; }
+    .pl-secondary { background:#fff; color:#334155; border-color:#e2e8f0; }
+    .pl-secondary:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .page-title { font-size:2rem; font-weight:900; color:#0f172a; letter-spacing:-.02em; }
+    .page-sub { color:#475569; font-weight:500; margin-top:4px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
+    <div style="margin-bottom:1.5rem">
+        <h1 class="page-title">{{ title }}</h1>
+        <p class="page-sub">
+            {% if rtype == 'student' %}{{ students.0.first_name }} {{ students.0.last_name }} ({{ students.0.admission_number }})
+            {% elif rtype == 'class' %}{{ grade.name }} · {{ students|length }} learner{{ students|length|pluralize }}
+            {% else %}{{ subject.name }}{% if grade %} · {{ grade.name }}{% endif %}{% endif %}
+        </p>
+    </div>
+
+    {% if missing_branding or missing_details %}
+    <div class="app-card" style="padding:20px; border-color:#fbbf24; background:#fffbeb; margin-bottom:1.5rem; max-width:640px">
+        <p style="font-weight:900; color:#92400e; font-size:.9rem">⚠ Incomplete school profile</p>
+        <p style="font-size:.8rem; color:#92400e; margin-top:4px">
+            {% if missing_branding %}The official school logo is missing. {% endif %}
+            {% if missing_details %}School contact details (address/phone) are empty.{% endif %}
+            The report still prints, but for the full official header set these under Settings → Branding &amp; School Profile.
+        </p>
+    </div>
+    {% endif %}
+
+    <div class="app-card" style="padding:24px; max-width:640px">
+        <p style="font-size:.8rem; font-weight:700; color:#334155; margin-bottom:14px">
+            A4 portrait, print-safe. Every page carries the school header, signature lines and a page number.
+            {% if rtype == 'class' %}Bulk mode prints one learner per page; ZIP gives one file per learner.{% endif %}
+        </p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap">
+            <a href="?{{ query }}" class="pl-btn pl-primary">⬇️ Download PDF</a>
+            {% if rtype == 'class' %}
+            <a href="?{{ query }}&bulk=1" class="pl-btn pl-secondary">📚 Bulk — one learner per page</a>
+            <a href="?{{ query }}&zip=1" class="pl-btn pl-secondary">🗜 ZIP (separate files)</a>
+            {% endif %}
+            <a href="{% url 'portal:progress_report' %}" class="pl-btn pl-secondary">← Back</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

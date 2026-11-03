@@ -1,0 +1,159 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Clearance Departments | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .cl-page { padding:2rem 2.5rem; max-width:1250px; margin:0 auto; }
+    .cl-title { font-size:1.7rem; font-weight:900; color:#0f172a; letter-spacing:-.02em; }
+    .cl-sub { color:#64748b; font-size:14px; margin-top:4px; }
+    .cl-btn { display:inline-flex; align-items:center; gap:.4rem; padding:.55rem 1rem; font-size:.8rem; font-weight:700; border-radius:.55rem; border:1px solid #e2e8f0; background:#fff; color:#334155; cursor:pointer; text-decoration:none; transition:all .15s; }
+    .cl-btn:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .cl-btn-primary { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+    .cl-btn-primary:hover { background:#4338ca; }
+    .cl-btn-xs { padding:.35rem .7rem; font-size:11.5px; }
+
+    .cl-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; margin-bottom:1.25rem; }
+    .cl-card .hd { padding:14px 20px; border-bottom:1px solid #f1f5f9; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:#475569; }
+    .cl-card .bd { padding:18px 20px; }
+
+    .cl-chip { display:inline-flex; align-items:center; padding:2px 9px; border-radius:9999px; font-size:10.5px; font-weight:800; letter-spacing:.03em; }
+    .chip-indigo { background:#e0e7ff; color:#3730a3; }
+    .chip-amber { background:#fef3c7; color:#b45309; }
+    .chip-slate { background:#f1f5f9; color:#475569; }
+    .chip-rose { background:#ffe4e6; color:#be123c; }
+
+    .cl-label { display:block; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:#94a3b8; margin-bottom:5px; }
+    .cl-input, .cl-select { width:100%; padding:.5rem .75rem; border:1px solid #e2e8f0; border-radius:.5rem; background:#fff; font-size:13px; font-weight:600; color:#334155; }
+    .cl-input:focus, .cl-select:focus { border-color:#6366f1; outline:none; box-shadow:0 0 0 3px #eef2ff; }
+    select[multiple].cl-select { height:110px; padding:.4rem; }
+    select[multiple].cl-select option { padding:3px 8px; border-radius:4px; }
+
+    .dept-row { border-bottom:1px solid #f1f5f9; padding:16px 20px; }
+    .dept-row:last-child { border-bottom:none; }
+    .dept-grid { display:grid; grid-template-columns:1fr; gap:16px; align-items:start; }
+    @media (min-width:900px) { .dept-grid { grid-template-columns:3fr 3fr 4fr 2fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cl-page">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <a href="{% url 'portal:clearance_dashboard' %}" class="text-xs font-bold text-indigo-500 hover:text-indigo-700">← Clearance Dashboard</a>
+            <h1 class="cl-title mt-1">Clearance Departments</h1>
+            <p class="cl-sub">Departments, their heads, and the subjects that link students to each sign-off.</p>
+        </div>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="seed">
+            <button type="submit" class="cl-btn cl-btn-primary">⚡ Seed Standard Departments</button>
+        </form>
+    </div>
+
+    <!-- Add department -->
+    <div class="cl-card">
+        <div class="hd">Add Department</div>
+        <div class="bd">
+            <form method="post" class="grid md:grid-cols-5 gap-3 items-end">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add">
+                <div>
+                    <label class="cl-label">Name</label>
+                    <input type="text" name="name" class="cl-input" required placeholder="e.g. Guidance & Counselling">
+                </div>
+                <div>
+                    <label class="cl-label">Code</label>
+                    <input type="text" name="code" class="cl-input" required placeholder="GUID" maxlength="20">
+                </div>
+                <div>
+                    <label class="cl-label">Type</label>
+                    <select name="dept_type" class="cl-select">
+                        <option value="ACADEMIC">Academic</option>
+                        <option value="OPERATIONAL">Operational / Role</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="cl-label">Role Key (operational only)</label>
+                    <select name="role_key" class="cl-select">
+                        <option value="">—</option>
+                        {% for val, label in role_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="flex gap-2 items-center">
+                    <label class="flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" name="is_conditional"> Conditional</label>
+                    <button type="submit" class="cl-btn cl-btn-primary">Add</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Department list -->
+    <div class="cl-card">
+        <div class="hd">Configured Departments ({{ departments|length }})</div>
+        {% for dept in departments %}
+        <div class="dept-row">
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save">
+                <input type="hidden" name="dept_id" value="{{ dept.id }}">
+                <div class="dept-grid">
+                    <div>
+                        <label class="cl-label">Name</label>
+                        <input type="text" name="name" value="{{ dept.name }}" class="cl-input">
+                        <div class="mt-2 flex gap-1 flex-wrap">
+                            <span class="cl-chip chip-slate">{{ dept.code }}</span>
+                            {% if dept.dept_type == 'ACADEMIC' %}<span class="cl-chip chip-indigo">Academic</span>
+                            {% else %}<span class="cl-chip chip-amber">Operational{% if dept.role_key %} · {{ dept.role_key }}{% endif %}</span>{% endif %}
+                            {% if not dept.is_active %}<span class="cl-chip chip-rose">Inactive</span>{% endif %}
+                            {% if dept.is_conditional %}<span class="cl-chip chip-slate">Conditional</span>{% endif %}
+                        </div>
+                    </div>
+                    <div>
+                        <label class="cl-label">Head of Department</label>
+                        <select name="head_of_department" class="cl-select">
+                            <option value="">— Unassigned —</option>
+                            {% for t in teachers %}
+                            <option value="{{ t.id }}" {% if dept.head_of_department_id == t.id %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="cl-label">Linked Subjects ({{ dept.subjects.count }})</label>
+                        <select name="subjects" class="cl-select" multiple>
+                            {% for s in subjects %}
+                            <option value="{{ s.id }}" {% if s in dept.subjects.all %}selected{% endif %}>{{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <p class="text-[10px] text-slate-400 mt-1">Hold Ctrl/Cmd to select several. Students taking these subjects get this checkpoint.</p>
+                    </div>
+                    <div class="flex flex-col gap-2 pt-4">
+                        <label class="flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" name="is_active" {% if dept.is_active %}checked{% endif %}> Active</label>
+                        <label class="flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" name="is_conditional" {% if dept.is_conditional %}checked{% endif %}> Conditional</label>
+                        <div class="flex gap-2">
+                            <button type="submit" class="cl-btn cl-btn-primary cl-btn-xs">Save</button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+            <form method="post" onsubmit="return confirm('Remove {{ dept.name|escapejs }}?');" class="mt-1">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="dept_id" value="{{ dept.id }}">
+                <button type="submit" class="text-[11px] font-bold text-rose-400 hover:text-rose-600">Remove department</button>
+            </form>
+        </div>
+        {% empty %}
+        <div class="text-center py-12 text-slate-400">
+            <div class="text-4xl mb-3">🏛️</div>
+            <p class="font-bold text-slate-500">No departments configured</p>
+            <p class="text-sm mt-1">Seed the standard Kenyan school departments to get started.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

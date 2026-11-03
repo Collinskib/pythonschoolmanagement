@@ -1,0 +1,102 @@
+{% extends 'portal/base.html' %}
+{% block title %}Learner PINs | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">⚿ Learner Exam PINs</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Learners sign in to the assessment portal with their admission number and a PIN. PINs are stored securely and shown only once, right after generation.</p>
+        </div>
+
+        {% include 'assessments/partials/subnav.html' with subnav='pins' %}
+
+        {% if batch %}
+        <div class="as-card card-green p-6 mb-6">
+            <div class="flex items-center justify-between gap-3 mb-4">
+                <h2 class="font-black text-slate-900">🔑 Newly generated PINs — copy or print now</h2>
+                <a href="{% url 'assessments:pins_print' %}" target="_blank" class="as-btn">🖨 Print sheet</a>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead><tr><th class="as-th">Adm No</th><th class="as-th">Learner</th><th class="as-th">PIN</th></tr></thead>
+                    <tbody>
+                        {% for student, pin in batch %}
+                        <tr class="border-t border-slate-100">
+                            <td class="as-td">{{ student.admission_number }}</td>
+                            <td class="as-td">{{ student.first_name }} {{ student.last_name }}</td>
+                            <td class="as-td"><span class="font-black text-lg tracking-[0.3em] text-blue-800">{{ pin }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-3">These PINs will not be shown again — learners who forget theirs need a reset.</p>
+        </div>
+        {% endif %}
+
+        <form method="GET" class="as-card p-5 mb-6">
+            <div class="flex flex-wrap items-end gap-3">
+                <div class="flex-1 min-w-[220px]">
+                    <label class="as-label">Class / stream</label>
+                    <select name="stream" class="as-input" required>
+                        <option value="">— choose —</option>
+                        {% for s in streams %}
+                        <option value="{{ s.pk }}" {% if selected_stream and selected_stream.pk == s.pk %}selected{% endif %}>{{ s.grade.name }} {{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button class="as-btn-ghost">View learners</button>
+            </div>
+        </form>
+
+        {% if selected_stream %}
+        <div class="as-card overflow-hidden">
+            <div class="p-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100">
+                <h2 class="font-black text-slate-900">{{ selected_stream.grade.name }} {{ selected_stream.name }} — {{ students|length }} learners</h2>
+                <form method="POST" onsubmit="return confirm('Generate PINs for all learners in {{ selected_stream }} who do not have one?')">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="generate">
+                    <input type="hidden" name="stream" value="{{ selected_stream.pk }}">
+                    <button class="as-btn as-btn-green">⚿ Generate missing PINs</button>
+                </form>
+            </div>
+            {% if students %}
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-slate-50"><tr><th class="as-th">Adm No</th><th class="as-th">Learner</th><th class="as-th">PIN status</th><th class="as-th"></th></tr></thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for st in students %}
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="as-td">{{ st.admission_number }}</td>
+                            <td class="as-td">{{ st.first_name }} {{ st.last_name }}</td>
+                            <td class="as-td">
+                                {% if st.exam_pin_hash %}
+                                <span class="as-badge as-badge-green">Issued {{ st.exam_pin_issued_at|date:'d M' }}</span>
+                                {% else %}
+                                <span class="as-badge as-badge-amber">No PIN</span>
+                                {% endif %}
+                            </td>
+                            <td class="as-td text-right">
+                                <form method="POST" class="inline" onsubmit="return confirm('Reset the PIN for {{ st.first_name }} {{ st.last_name }}? The old PIN stops working.')">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="reset">
+                                    <input type="hidden" name="student" value="{{ st.pk }}">
+                                    <button class="as-mini as-mini-slate">Reset PIN</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="p-8 text-center text-sm text-slate-400 font-semibold">No active learners in this stream.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

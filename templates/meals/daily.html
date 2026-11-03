@@ -1,0 +1,75 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% block title %}Daily Register | Meals{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Daily Register</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Tick each meal a learner was served — saving replaces the day's register{% if term %} (term: {{ term }}){% endif %}.</p>
+            </div>
+            <form method="get" class="flex gap-2 items-end">
+                <div><label class="cm-label">Date</label><input type="date" name="date" value="{{ day }}" class="cm-input"></div>
+                {% if all_terms %}<input type="hidden" name="all_terms" value="1">{% endif %}
+                <button class="cm-btn-ghost">Go</button>
+            </form>
+        </div>
+
+        {% include 'meals/partials/subnav.html' %}
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            {% for k, l in meal_types %}
+            <div class="cm-card p-4"><div class="cm-stat-num">{{ counts|dict_get:k }}</div><div class="cm-stat-lbl">{{ l }} served</div></div>
+            {% endfor %}
+        </div>
+
+        <form method="post" action="{% url 'meals:daily_save' %}">
+            {% csrf_token %}
+            <input type="hidden" name="date" value="{{ day }}">
+            {% if all_terms %}<input type="hidden" name="all_terms" value="1">{% endif %}
+
+            <div class="cm-card overflow-hidden mb-4">
+                <table class="w-full">
+                    <thead class="bg-slate-50 border-b border-slate-100">
+                        <tr>
+                            <th class="cm-th">Student</th><th class="cm-th">Class</th><th class="cm-th">Plan</th>
+                            {% for k, l in meal_types %}<th class="cm-th text-center">{{ l }}</th>{% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for row in rows %}
+                        <tr class="hover:bg-slate-50/60 {% if row.assignment.has_allergy %}bg-red-50/40{% endif %}">
+                            <td class="cm-td font-bold">{{ row.assignment.student.first_name }} {{ row.assignment.student.last_name }}
+                                {% if row.assignment.has_allergy %}<span class="cm-badge cm-badge-rose">{{ row.assignment.allergy_details|default:'allergy' }}</span>{% endif %}
+                            </td>
+                            <td class="cm-td text-xs">{{ row.assignment.student.grade }}{% if row.assignment.student.stream %} {{ row.assignment.student.stream.name }}{% endif %}</td>
+                            <td class="cm-td text-xs font-semibold">{{ row.assignment.plan.name }}</td>
+                            {% for k, l in meal_types %}
+                            <td class="cm-td text-center">
+                                {% if k in row.meals %}
+                                <input type="checkbox" name="served" value="{{ row.assignment.student_id }}:{{ k }}" class="rounded" {% if row.served|dict_get:k %}checked{% endif %}>
+                                {% else %}<span class="text-slate-200">·</span>{% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="p-8 text-center text-sm text-slate-400 font-semibold">
+                            No active meal assignments{% if term and not all_terms %} for {{ term }}{% endif %}.
+                            {% if term and not all_terms %}<a href="?date={{ day }}&all_terms=1" class="text-emerald-700 font-bold">Show all terms</a>{% endif %}
+                        </td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if rows %}
+            <div class="flex gap-2">
+                <button class="cm-btn">Save register</button>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+{% endblock %}

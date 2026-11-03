@@ -1,0 +1,199 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% block title %}{{ cohort }} Register | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">{{ cohort.level }} {{ cohort.year }} Register</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">
+                    {{ cohort.grade.name|default:'' }} ·
+                    {% if cohort.delivery_note %}<a class="text-emerald-700" href="{{ cohort.delivery_note.url }}">delivery note</a> ·{% endif %}
+                    every document traced from receipt to handover.
+                </p>
+            </div>
+            {% if is_admin %}<a href="{% url 'certificates:cohort_export' level cohort.pk %}" class="cm-btn-ghost">Export register (Excel)</a>{% endif %}
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+            {% for k, l in statuses %}
+            <a href="?status={{ k }}" class="cm-card hoverable p-4 block">
+                <div class="cm-stat-num">{{ counts|get_item:k|default:0 }}</div>
+                <div class="cm-stat-lbl">{{ l }}</div>
+            </a>
+            {% endfor %}
+        </div>
+
+        {% if open_discrepancies %}
+        <div class="cm-card p-5 mb-6 border-l-4 border-rose-400">
+            <h2 class="font-black text-rose-700 mb-3">Open discrepancies</h2>
+            <ul class="space-y-2 text-sm">
+                {% for d in open_discrepancies %}
+                <li class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-semibold text-slate-700"><b>{{ d.record.learner_name }}</b> — {{ d.description }} <span class="text-xs text-slate-400">({{ d.created_at|date:'d M' }})</span></span>
+                    {% if is_admin %}
+                    <form method="post" action="{% url 'certificates:discrepancy_resolve' level d.pk %}">{% csrf_token %}
+                        <button class="cm-mini cm-mini-green">Resolve</button>
+                    </form>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <div class="lg:col-span-3">
+                <form method="get" class="cm-card p-4 mb-4 flex flex-wrap gap-3 items-end">
+                    <div class="flex-1 min-w-40">
+                        <label class="cm-label">Search</label>
+                        <input name="q" value="{{ f_q }}" class="cm-input" placeholder="Name, index or admission no.">
+                    </div>
+                    <div>
+                        <label class="cm-label">Status</label>
+                        <select name="status" class="cm-input">
+                            <option value="">All</option>
+                            {% for k, l in statuses %}<option value="{{ k }}" {% if f_status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="cm-label">Stream</label>
+                        <select name="stream" class="cm-input">
+                            <option value="">All</option>
+                            {% for s in streams %}<option value="{{ s }}" {% if f_stream == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <button class="cm-btn-ghost">Filter</button>
+                </form>
+
+                <form method="post" id="bulkForm">{% csrf_token %}</form>
+                    <div class="cm-card overflow-hidden">
+                        <table class="w-full">
+                            <thead class="bg-slate-50 border-b border-slate-100">
+                                <tr>
+                                    <th class="cm-th"><input type="checkbox" onclick="document.querySelectorAll('.rec-check').forEach(c=>c.checked=this.checked)"></th>
+                                    <th class="cm-th">Learner</th><th class="cm-th">Index no.</th><th class="cm-th">Adm no.</th><th class="cm-th">Stream</th><th class="cm-th">Status</th><th class="cm-th">Collector</th><th class="cm-th"></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                {% for r in records %}
+                                <tr class="hover:bg-slate-50/60">
+                                    <td class="cm-td"><input type="checkbox" name="records" value="{{ r.pk }}" class="rec-check rounded" form="bulkForm"></td>
+                                    <td class="cm-td font-bold">
+                                        {{ r.learner_name }}
+                                        {% if r.is_replacement %}<span class="cm-badge cm-badge-amber">Replacement</span>{% endif %}
+                                        {% if r.replacement_requested %}<span class="cm-badge cm-badge-rose">Replace requested</span>{% endif %}
+                                    </td>
+                                    <td class="cm-td text-xs">{{ r.index_no|default:'—' }}</td>
+                                    <td class="cm-td text-xs">{{ r.admission_no|default:'—' }}</td>
+                                    <td class="cm-td text-xs">{{ r.stream_label|default:'—' }}</td>
+                                    <td class="cm-td">
+                                        <span class="cm-badge {% if r.status == 'ISSUED' or r.status == 'ARCHIVED' %}cm-badge-violet{% elif r.status == 'VERIFIED' %}cm-badge-green{% elif r.status == 'RECEIVED' %}cm-badge-sky{% else %}cm-badge-slate{% endif %}">{{ r.get_status_display }}</span>
+                                    </td>
+                                    <td class="cm-td text-xs">{{ r.collector_name|default:'—' }}</td>
+                                    <td class="cm-td">
+                                        <details class="cm-fold">
+                                            <summary class="cm-mini cm-mini-slate">Actions</summary>
+                                            <div class="mt-2 space-y-3 p-3 bg-slate-50 rounded-xl" style="min-width:16rem">
+                                                <div class="text-xs font-bold text-slate-500">
+                                                    {% if r.received_on %}Received {{ r.received_on|date:'d M Y' }} by {{ r.received_by }} ({{ r.receive_condition }})<br>{% endif %}
+                                                    {% if r.verified_on %}Verified {{ r.verified_on|date:'d M Y' }}<br>{% endif %}
+                                                    {% if r.issued_on %}Issued {{ r.issued_on|date:'d M Y' }} to {{ r.collector_name }} ({{ r.collector_relation }})<br>{% endif %}
+                                                    {% if r.proof_file %}<a class="text-emerald-700" href="{{ r.proof_file.url }}">Collection proof</a><br>{% endif %}
+                                                    {% if r.notes %}<span class="text-slate-400">{{ r.notes }}</span>{% endif %}
+                                                </div>
+                                                {% if is_admin %}
+                                                {% if r.status == 'VERIFIED' or r.status == 'RECEIVED' %}
+                                                <div>
+                                                    <div class="cm-label">Issue to collector</div>
+                                                    <form method="post" enctype="multipart/form-data" action="{% url 'certificates:record_issue' level r.pk %}" class="space-y-1">
+                                                        {% csrf_token %}
+                                                        <input name="collector_name" class="cm-input" placeholder="Collector name" required>
+                                                        <input name="collector_relation" class="cm-input" placeholder="Relationship (e.g. Mother)">
+                                                        <select name="collector_id_type" class="cm-input">
+                                                            <option value="">ID type…</option>
+                                                            {% for k, l in id_types %}<option value="{{ k }}">{{ l }}</option>{% endfor %}
+                                                        </select>
+                                                        <input type="file" name="proof_file" class="cm-input" title="Signed slip / photo">
+                                                        <button class="cm-mini cm-mini-violet">Mark issued</button>
+                                                    </form>
+                                                </div>
+                                                {% endif %}
+                                                <div>
+                                                    <div class="cm-label">Log discrepancy</div>
+                                                    <form method="post" action="{% url 'certificates:discrepancy_add' level r.pk %}" class="flex gap-1">
+                                                        {% csrf_token %}
+                                                        <input name="description" class="cm-input" placeholder="What's wrong?" required>
+                                                        <button class="cm-mini cm-mini-rose">Log</button>
+                                                    </form>
+                                                </div>
+                                                {% if r.status == 'ISSUED' %}
+                                                <form method="post" action="{% url 'certificates:record_archive' level r.pk %}">{% csrf_token %}
+                                                    <button class="cm-mini cm-mini-slate">Archive record</button>
+                                                </form>
+                                                {% endif %}
+                                                {% if r.replacement_requested %}
+                                                <form method="post" action="{% url 'certificates:record_replace_approve' level r.pk %}">{% csrf_token %}
+                                                    <button class="cm-mini cm-mini-amber">Approve replacement</button>
+                                                </form>
+                                                {% endif %}
+                                                {% endif %}
+                                                {% if not r.replacement_requested and not r.is_replacement %}
+                                                <div>
+                                                    <div class="cm-label">Lost document?</div>
+                                                    <form method="post" action="{% url 'certificates:record_replace_request' level r.pk %}" class="flex gap-1">
+                                                        {% csrf_token %}
+                                                        <input name="reason" class="cm-input" placeholder="Reason" required>
+                                                        <button class="cm-mini cm-mini-amber">Request</button>
+                                                    </form>
+                                                </div>
+                                                {% endif %}
+                                            </div>
+                                        </details>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="8" class="p-8 text-center text-sm text-slate-400 font-semibold">Register is empty — import learners to begin.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {% if is_admin and records %}
+                    <div class="cm-card p-4 mt-4 flex flex-wrap gap-3 items-end">
+                        <div>
+                            <label class="cm-label">Received on</label>
+                            <input type="date" name="received_on" class="cm-input" form="bulkForm">
+                        </div>
+                        <div>
+                            <label class="cm-label">Received by</label>
+                            <input name="received_by" class="cm-input" form="bulkForm" placeholder="Name">
+                        </div>
+                        <div>
+                            <label class="cm-label">Condition</label>
+                            <input name="condition" class="cm-input" form="bulkForm" placeholder="e.g. Good">
+                        </div>
+                        <button formaction="{% url 'certificates:cohort_receive' level cohort.pk %}" form="bulkForm" class="cm-mini cm-mini-blue" style="padding:.6rem 1rem">Mark received</button>
+                        <button formaction="{% url 'certificates:cohort_verify' level cohort.pk %}" form="bulkForm" class="cm-mini cm-mini-green" style="padding:.6rem 1rem">Verify selected</button>
+                    </div>
+                    {% endif %}
+            </div>
+
+            {% if is_admin %}
+            <form method="post" enctype="multipart/form-data" action="{% url 'certificates:cohort_import' level cohort.pk %}" class="cm-card p-5 space-y-3 self-start">
+                {% csrf_token %}
+                <h2 class="font-black text-slate-900">Import register</h2>
+                <p class="text-xs text-slate-400 font-semibold">CSV / XLSX — columns: name, index_no, admission_no, stream</p>
+                <input type="file" name="roster" accept=".csv,.xlsx" class="cm-input" required>
+                <button class="cm-btn w-full justify-center">Import</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

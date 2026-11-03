@@ -1,0 +1,378 @@
+{% load static %}
+
+<!-- Sticky desktop navbar -->
+<style>
+  [x-cloak] { display: none !important; }
+  .hs-dropdown .hs-dropdown-menu {
+    display: block !important;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 120ms ease 300ms, visibility 0ms 420ms;
+  }
+  .hs-dropdown .hs-dropdown-menu.grid {
+    display: grid !important;
+  }
+  .hs-dropdown:hover .hs-dropdown-menu,
+  .hs-dropdown .hs-dropdown-menu:not(.hidden) {
+    display: block !important;
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 120ms ease, visibility 0ms;
+  }
+  .hs-dropdown:hover .hs-dropdown-menu.grid,
+  .hs-dropdown .hs-dropdown-menu.grid:not(.hidden) {
+    display: grid !important;
+  }
+  .hs-dropdown:hover .chevron,
+  .hs-dropdown-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+</style>
+
+<header class="hidden lg:block sticky top-0 z-[100] w-full border-b border-slate-200 bg-white/95 backdrop-blur"
+        x-data="{ userOpen: false }" @click.outside="userOpen = false">
+  <nav class="mx-auto flex h-16 max-w-7xl items-center justify-between px-6">
+
+    <!-- Branding -->
+    <a href="{% url 'portal:dashboard' %}" class="flex items-center gap-2.5 flex-shrink-0">
+      {% if school.branding.logo %}
+      <img src="{{ school.branding.logo.url }}" alt="{{ school.name }}" class="h-9 w-9 rounded-xl object-cover">
+      {% else %}
+      <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+          <path d="M6 12v5c3 3 9 3 12 0v-5" />
+        </svg>
+      </span>
+      {% endif %}
+      <span class="text-base font-bold text-slate-900 tracking-tight whitespace-nowrap">{{ school.name|truncatechars:24|default:"Mwalimu Ease" }}</span>
+    </a>
+
+    <!-- Main Navigation -->
+    <div class="flex items-center gap-1">
+
+        {% if request.user.role == 'PARENT' %}
+        <a href="{% url 'portal:parent_dashboard' %}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">Dashboard</a>
+        <a href="{% url 'portal:parent_activate' %}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">Add Child</a>
+        <a href="{% url 'portal:newsletter_list' %}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">Newsletters</a>
+
+        {% elif request.user.role == 'SUPPORT_STAFF' %}
+        <a href="{% url 'portal:support_staff_home' %}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">Dashboard</a>
+        <a href="{% url 'portal:staff_messages' %}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">Messages</a>
+        <a href="{% url 'portal:newsletter_list' %}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">Newsletters</a>
+        <a href="{% url 'payroll:payroll_home' %}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">My Payroll</a>
+
+        {% else %}
+        <!-- Admin / Teacher Navigation -->
+
+        <a href="{% url 'portal:dashboard' %}" class="px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">Dashboard</a>
+
+        <!-- Academics Mega Menu -->
+        <div class="hs-dropdown --trigger:hover relative" data-hs-dropdown>
+          <button type="button" class="hs-dropdown-toggle flex items-center gap-x-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none transition-colors" aria-haspopup="menu" aria-expanded="false">
+            <span>Academics</span>
+            <svg class="chevron w-3.5 h-3.5 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div class="hs-dropdown-menu hidden absolute top-full left-0 mt-2 w-[640px] bg-white border border-slate-200 rounded-xl shadow-lg p-5 z-50" role="menu" aria-orientation="vertical">
+            <div class="grid grid-cols-3 gap-6">
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Students</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:student_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Students List</a>
+                  <a href="{% url 'portal:add_student' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Add Student</a>
+                  <a href="{% url 'portal:promote_students' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Promote Students</a>
+                  <a href="{% url 'portal:bulk_upload' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Bulk Upload</a>
+                  <a href="{% url 'portal:alumni_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Alumni</a>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Faculty</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:teacher_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Teachers</a>
+                  {% if request.user.role == 'ADMIN' %}
+                  <a href="{% url 'portal:add_teacher' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Add Teacher</a>
+                  <a href="{% url 'portal:parent_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Parents</a>
+                  <a href="{% url 'portal:class_teachers_setup' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Class Teacher Hub</a>
+                  {% endif %}
+                </div>
+              </div>
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Structure</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:structure' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Grades & Streams</a>
+                  <a href="{% url 'portal:subject_setup' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Subjects</a>
+                  <a href="{% url 'portal:senior_school_pathway_selector' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Pathways</a>
+                  <a href="{% url 'portal:academic_term_settings' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Academic Terms</a>
+                  <a href="{% url 'portal:academic_calendar' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Calendar &amp; Sessions</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exams Mega Menu -->
+        <div class="hs-dropdown --trigger:hover relative" data-hs-dropdown>
+          <button type="button" class="hs-dropdown-toggle flex items-center gap-x-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none transition-colors" aria-haspopup="menu" aria-expanded="false">
+            <span>Exams</span>
+            <svg class="chevron w-3.5 h-3.5 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div class="hs-dropdown-menu hidden absolute top-full left-0 mt-2 w-[640px] bg-white border border-slate-200 rounded-xl shadow-lg p-5 z-50" role="menu" aria-orientation="vertical">
+            <div class="grid grid-cols-3 gap-6">
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Setup</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:assessment_settings' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Assessments</a>
+                  <a href="{% url 'portal:academic_term_settings' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Academic Terms</a>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Entry</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:marks_entry' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Enter Marks</a>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Results</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:reports_home' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Generate Reports</a>
+                  <a href="{% url 'portal:progress_report' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Progress Reports</a>
+                  <a href="{% url 'portal:raw_marks' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Mark Sheet</a>
+                  <a href="{% url 'portal:transcripts' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Transcripts</a>
+                  <a href="{% url 'portal:view_rankings' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">View Rankings</a>
+                  <a href="{% url 'certificates:manage_dashboard' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Certificates</a>
+                  <a href="{% url 'certificates:leaving' 'KPSEA' %}" class="flex items-center gap-x-3 py-2 px-3 pl-6 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">↳ Leaving Certificates</a>
+                  <a href="{% url 'health:dashboard' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Health / Nurse</a>
+                  <a href="{% url 'meals:dashboard' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Meals</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Timetable Mega Menu -->
+        <div class="hs-dropdown --trigger:hover relative" data-hs-dropdown>
+          <button type="button" class="hs-dropdown-toggle flex items-center gap-x-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none transition-colors" aria-haspopup="menu" aria-expanded="false">
+            <span>Timetable</span>
+            <svg class="chevron w-3.5 h-3.5 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div class="hs-dropdown-menu hidden absolute top-full left-0 mt-2 w-72 bg-white border border-slate-200 rounded-xl shadow-lg p-5 z-50" role="menu" aria-orientation="vertical">
+            <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Scheduling</h4>
+            <div class="space-y-1">
+              {% if request.user.role == 'ADMIN' %}
+              <a href="{% url 'portal:timetable_generate' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Generate Timetable</a>
+              <a href="{% url 'portal:timetable_master' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Master Timetable</a>
+              <a href="{% url 'portal:timetable_settings' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Periods & Rooms</a>
+              <a href="{% url 'portal:time_allocations' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Subject Allocations</a>
+              <a href="{% url 'portal:timetable_teachers' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Teacher Timetables</a>
+              {% endif %}
+              {% if request.user.teacher_profile %}
+              <a href="{% url 'portal:timetable_teacher' request.user.teacher_profile.id %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">My Timetable</a>
+              {% else %}
+              <a href="{% url 'portal:timetable_public' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">School Timetable</a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Operations Mega Menu -->
+        <div class="hs-dropdown --trigger:hover relative" data-hs-dropdown>
+          <button type="button" class="hs-dropdown-toggle flex items-center gap-x-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none transition-colors" aria-haspopup="menu" aria-expanded="false">
+            <span>Operations</span>
+            <svg class="chevron w-3.5 h-3.5 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div class="hs-dropdown-menu hidden absolute top-full left-0 mt-2 w-[640px] bg-white border border-slate-200 rounded-xl shadow-lg p-5 z-50" role="menu" aria-orientation="vertical">
+            <div class="grid grid-cols-3 gap-6">
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Finance</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:finance_dashboard' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Finance Dashboard</a>
+                  <a href="{% url 'portal:fee_structure' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Fee Structure</a>
+                  <a href="{% url 'portal:finance_dashboard' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Student Ledger</a>
+                  <a href="{% url 'portal:assign_fees_bulk' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Bulk Fee Assignment</a>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Library</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:library_dashboard' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Library Dashboard</a>
+                  <a href="{% url 'portal:book_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Book Catalog</a>
+                  <a href="{% url 'portal:borrowing_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Issue / Return</a>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Tools</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:newsletter_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Newsletters</a>
+                  <a href="{% url 'portal:blog_home' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">News</a>
+                  <a href="{% url 'portal:mwalimu_hub' %}" target="_blank" rel="noopener" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">
+                    Mwalimu Hub
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                  </a>
+                  {% if request.user.role == 'ADMIN' %}
+                  <a href="{% url 'portal:support_staff_dashboard' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Support Staff</a>
+                  <a href="{% url 'elections:list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Elections</a>
+                  {% endif %}
+                  <a href="#" onclick="event.preventDefault(); window.dispatchEvent(new CustomEvent('open-bulk-sms-modal'));" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-rose-600 transition-colors">Bulk SMS</a>
+                  {% if request.user.role == 'ADMIN' %}
+                  <a href="{% url 'portal:refer_and_earn' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors">Refer & Earn</a>
+                  <a href="{% url 'portal:upgrade' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-semibold text-amber-700 hover:bg-amber-50 transition-colors">Upgrade to Pro</a>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Payroll Mega Menu -->
+        <div class="hs-dropdown --trigger:hover relative" data-hs-dropdown>
+          <button type="button" class="hs-dropdown-toggle flex items-center gap-x-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none transition-colors" aria-haspopup="menu" aria-expanded="false">
+            <span>Payroll</span>
+            <svg class="chevron w-3.5 h-3.5 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          {% if request.user.role == 'ADMIN' %}
+          <div class="hs-dropdown-menu hidden absolute top-full left-0 mt-2 w-[640px] bg-white border border-slate-200 rounded-xl shadow-lg p-5 z-50" role="menu" aria-orientation="vertical">
+            <div class="grid grid-cols-3 gap-6">
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Staff</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'payroll:payroll_home' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Payroll Centre</a>
+                  <a href="{% url 'payroll:staff_directory' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Staff & Compensation</a>
+                  <a href="{% url 'payroll:departments' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Departments</a>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Attendance & Leave</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'payroll:time_clock' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Time Clock</a>
+                  <a href="{% url 'payroll:attendance_mark' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Mark Attendance</a>
+                  <a href="{% url 'payroll:attendance_history' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Attendance History</a>
+                  <a href="{% url 'payroll:leave_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Leave Requests</a>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Payslips</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'payroll:payroll_records' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Payroll Records</a>
+                  <a href="{% url 'payroll:payroll_generate' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Generate Payslip</a>
+                  <a href="{% url 'payroll:payroll_export' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Export Excel</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% else %}
+          <div class="hs-dropdown-menu hidden absolute top-full left-0 mt-2 w-72 bg-white border border-slate-200 rounded-xl shadow-lg p-5 z-50" role="menu" aria-orientation="vertical">
+            <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">My Payroll</h4>
+            <div class="space-y-1">
+              <a href="{% url 'payroll:payroll_home' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Overview</a>
+              <a href="{% url 'payroll:time_clock' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Time Clock</a>
+              <a href="{% url 'payroll:my_payslips' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">My Payslips</a>
+              <a href="{% url 'payroll:leave_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">My Leave</a>
+              <a href="{% url 'payroll:attendance_history' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">My Attendance</a>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Settings Mega Menu -->
+        <div class="hs-dropdown --trigger:hover relative" data-hs-dropdown>
+          <button type="button" class="hs-dropdown-toggle flex items-center gap-x-1.5 px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none transition-colors" aria-haspopup="menu" aria-expanded="false">
+            <span>Settings</span>
+            <svg class="chevron w-3.5 h-3.5 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div class="hs-dropdown-menu hidden absolute top-full right-0 mt-2 w-[480px] bg-white border border-slate-200 rounded-xl shadow-lg p-5 z-50" role="menu" aria-orientation="vertical">
+            <div class="grid grid-cols-2 gap-6">
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">School</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:init_structure' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Grades</a>
+                  <a href="{% url 'portal:academic_term_settings' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Terms</a>
+                  <a href="{% url 'portal:timetable_settings' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Periods & Rooms</a>
+                  <a href="{% url 'portal:time_allocations' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Subject Allocations</a>
+                </div>
+              </div>
+              <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3 pl-1">Administration</h4>
+                <div class="space-y-1">
+                  <a href="{% url 'portal:school_address' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">School Profile</a>
+                  <a href="{% url 'portal:branding_setup' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Branding</a>
+                  <a href="{% url 'portal:admin_profile' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Profile</a>
+                  <a href="{% url 'portal:activity_logs' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Activity Log</a>
+                  <a href="{% url 'portal:support' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Contact Support</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right Side -->
+    <div class="flex items-center gap-3 flex-shrink-0">
+      <a href="{% url 'portal:support' %}" title="Support" aria-label="Support">
+        <div class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-colors">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        </div>
+      </a>
+
+      <!-- Theme Toggle -->
+      <button type="button"
+              onclick="const d=document.documentElement.classList.toggle('dark');localStorage.setItem('theme',d?'dark':'light')"
+              class="theme-toggle w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-colors"
+              title="Toggle dark mode"
+              aria-label="Toggle dark mode">
+        <svg class="icon-moon w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        <svg class="icon-sun w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+      </button>
+
+      <!-- User Dropdown -->
+      <div class="relative">
+        <button @click="userOpen = !userOpen" class="flex items-center gap-2.5 pl-3 pr-2 py-1.5 rounded-lg hover:bg-slate-100 transition-colors">
+          <div class="flex flex-col items-end">
+            <span class="text-xs font-semibold text-slate-900 whitespace-nowrap">{{ request.user.username }}</span>
+            <span class="text-[10px] font-medium text-slate-400 whitespace-nowrap">{{ request.user.get_role_display }}</span>
+          </div>
+          <div class="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold">
+            {{ request.user.first_name|slice:":1"|default:request.user.username|slice:":1" }}
+          </div>
+        </button>
+        <div x-show="userOpen" x-cloak
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 translate-y-2"
+             x-transition:enter-end="opacity-100 translate-y-0"
+             x-transition:leave="transition ease-in duration-150"
+             x-transition:leave-start="opacity-100 translate-y-0"
+             x-transition:leave-end="opacity-0 -translate-y-2"
+             class="absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-lg border border-slate-200 p-2 z-[160]">
+          <div class="px-3 py-2.5 mb-1 border-b border-slate-100">
+            <p class="text-sm font-medium text-slate-900 truncate">{{ request.user.email|default:request.user.username }}</p>
+          </div>
+          <div class="space-y-0.5 flex flex-col">
+            <button @click="if(window.deferredPrompt) { window.deferredPrompt.prompt(); } else { alert('PWA installation is only available on supported browsers via HTTPS or localhost.'); }"
+                    class="flex items-center gap-x-3 px-3 py-2 rounded-lg hover:bg-slate-50 text-sm font-medium text-slate-700 transition-colors text-left w-full">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Install App
+            </button>
+            <a href="{% url 'portal:biometric_settings' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg hover:bg-slate-50 text-sm font-medium text-slate-700 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.864 4.243A7.5 7.5 0 0119.5 10.5c0 2.92-.556 5.709-1.568 8.268M5.742 6.364A7.465 7.465 0 004.5 10.5a7.464 7.464 0 01-1.15 3.993m1.989 3.559A11.209 11.209 0 008.25 10.5a3.75 3.75 0 117.5 0c0 .527-.021 1.049-.064 1.565M12 10.5a14.94 14.94 0 01-3.6 9.75m6.633-4.596a18.666 18.666 0 01-2.485 5.33"/></svg>
+              Biometric Sign-In
+            </a>
+            <a href="{% url 'portal:admin_profile' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg hover:bg-slate-50 text-sm font-medium text-slate-700 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 002.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00.33 1.82V9a1.65 1.65 0 001 1.51 1.65 1.65 0 002.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00.33 1.82V9a1.65 1.65 0 001 1.51 1.65 1.65 0 001 1.51 1.65 1.65 0 002.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00.33-1.82V9a1.65 1.65 0 001 1.51 1.65 1.65 0 00-1.51 1z"/></svg>
+              Settings
+            </a>
+            <a href="{% url 'portal:support' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg hover:bg-slate-50 text-sm font-medium text-slate-700 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3m.08 4h.01"/></svg>
+              Support
+            </a>
+            <a href="{% url 'portal:contact' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg hover:bg-slate-50 text-sm font-medium text-slate-700 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+              Contact
+            </a>
+            <a href="{% url 'portal:logout' %}" class="flex items-center gap-x-3 px-3 py-2 rounded-lg hover:bg-rose-50 text-sm font-medium text-rose-600 transition-colors">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+              Sign Out
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+</header>

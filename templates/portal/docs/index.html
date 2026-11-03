@@ -1,0 +1,30 @@
+{% extends 'portal/docs/base_docs.html' %}
+
+{% block title %}Help &amp; Tutorials | Mwalimu Ease Docs{% endblock %}
+{% block meta_description %}Step-by-step tutorials for running your school on Mwalimu Ease — setup, students, teachers, fees, timetable, library and more.{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+<div class="docs-shell">
+    <div class="docs-crumbs"><a href="{% url 'portal:landing' %}">Home</a> / Docs</div>
+    <div style="max-width:40rem;margin-bottom:2.5rem">
+        <h1 style="font-size:2.25rem;font-weight:900;color:#0f172a;line-height:1.15;margin-bottom:.75rem">Mwalimu Ease Docs</h1>
+        <p style="color:#64748b;font-size:1rem">Step-by-step tutorials for every part of the portal — from your first login to report cards, fees, timetables and the library.</p>
+    </div>
+
+    {% for cat in categories %}
+    <section style="margin-bottom:2.5rem">
+        <h2 style="font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:#94a3b8;margin-bottom:1rem">{{ cat.name }}</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:1rem">
+            {% for a in cat.articles %}
+            <a class="docs-card" href="{% url 'portal:docs_article' a.slug %}">
+                <h3>{{ a.title }}</h3>
+                <p>{{ a.description }}</p>
+                <span class="meta">{{ a.minutes }} min read</span>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+    {% endfor %}
+</div>
+{% endblock %}

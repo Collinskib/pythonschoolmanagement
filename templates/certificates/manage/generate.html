@@ -1,0 +1,85 @@
+{% extends 'portal/base.html' %}
+{% block title %}Issue Certificate | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Issue Certificate</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Single certificate on the locked official layout.</p>
+            </div>
+            <a href="{% url 'certificates:manage_bulk' %}" class="cm-btn-ghost">Bulk for a group →</a>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <form method="post" class="cm-card p-6 space-y-4" id="certForm">
+                {% csrf_token %}
+                <div>
+                    <label class="cm-label">Template</label>
+                    <select name="template" class="cm-input" required>
+                        {% for t in templates %}
+                        <option value="{{ t.pk }}">{{ t.name }} — Certificate of {{ t.title_text|capfirst }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Learner (search &amp; select)</label>
+                    <input id="stuFilter" class="cm-input mb-2" placeholder="Type to filter learners…" autocomplete="off">
+                    <select name="student_id" id="stuSelect" class="cm-input" size="6">
+                        <option value="">— manual entry instead —</option>
+                        {% for s in students %}
+                        <option value="{{ s.pk }}" data-search="{{ s.first_name }} {{ s.last_name }} {{ s.admission_number }} {{ s.grade }} {{ s.stream }}">
+                            {{ s.first_name }} {{ s.last_name }} · {{ s.admission_number }} · {{ s.grade }}{% if s.stream %} {{ s.stream }}{% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="cm-label">Recipient name (if no learner picked)</label>
+                        <input name="recipient_name" class="cm-input" maxlength="60" placeholder="Name Surname">
+                    </div>
+                    <div>
+                        <label class="cm-label">Admission no.</label>
+                        <input name="admission_no" class="cm-input" maxlength="50">
+                    </div>
+                </div>
+                <div>
+                    <label class="cm-label">Achievement (bold caption)</label>
+                    <input name="achievement" class="cm-input" maxlength="200" placeholder="e.g. OUTSTANDING ACADEMIC PERFORMANCE">
+                </div>
+                <div>
+                    <label class="cm-label">Award / course / grade completed</label>
+                    <input name="award_line" class="cm-input" maxlength="300" placeholder="e.g. the Grade 6 Academic Year">
+                </div>
+                <div>
+                    <label class="cm-label">Date of issue</label>
+                    <input type="date" name="issue_date" value="{{ today }}" class="cm-input" required>
+                </div>
+                <div class="flex flex-wrap gap-2 pt-2">
+                    <button type="submit" name="submit" value="1" class="cm-btn">Submit for approval</button>
+                    <button type="submit" class="cm-btn-ghost">Save as draft</button>
+                    <button type="submit" formaction="{% url 'certificates:preview_draft' %}" formtarget="certPreview" class="cm-btn-ghost">Preview ↻</button>
+                </div>
+            </form>
+            <div>
+                <iframe name="certPreview" class="cm-frame" title="Live certificate preview"></iframe>
+                <p class="text-xs text-slate-400 font-semibold mt-2">Fill the form and press <b>Preview</b> — the official layout renders with your wording.</p>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.getElementById('stuFilter').addEventListener('input', function () {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll('#stuSelect option').forEach(function (o) {
+        if (!o.value) return;
+        o.style.display = (o.dataset.search || '').toLowerCase().includes(q) ? '' : 'none';
+    });
+});
+</script>
+{% endblock %}

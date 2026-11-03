@@ -1,0 +1,81 @@
+{% extends 'assessments/learner/base.html' %}
+{% block title %}My Assessments | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="mb-6 mt-2">
+    <h1 class="text-2xl font-black text-slate-900 tracking-tight">Hello, {{ student.first_name }} 👋</h1>
+    <p class="text-sm text-slate-500 font-semibold mt-1">{{ student.stream }} · your assigned assessments appear here.</p>
+</div>
+
+{% if open_now %}
+<h2 class="as-label mb-3" style="margin-left:0">Open now</h2>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+    {% for c in open_now %}
+    <div class="as-card p-5">
+        <div class="flex items-start justify-between gap-2 mb-2">
+            <h3 class="font-black text-slate-900">{{ c.paper.title }}</h3>
+            <span class="as-badge as-badge-green">Open</span>
+        </div>
+        <p class="text-xs font-bold text-slate-500 mb-1">{{ c.paper.subject.name }} · {{ c.paper.grade.name }} · {{ c.paper.get_type_display }}</p>
+        <p class="text-[11px] font-semibold text-slate-400 mb-4">
+            {{ c.paper.duration_minutes }} min · {{ c.paper.question_count }} questions · closes {{ c.assignment.close_at|date:"d M, H:i" }}
+            · attempt{{ c.allowed|pluralize }} {{ c.used }}/{{ c.allowed }}
+        </p>
+        {% if c.open_attempt %}
+        <a href="{% url 'assessments:exam_take' c.open_attempt.pk %}" class="as-btn as-btn-green">▶ Resume exam</a>
+        {% elif c.can_start %}
+        <a href="{% url 'assessments:exam_briefing' c.assignment.pk %}" class="as-btn as-btn-green">Start</a>
+        {% else %}
+        <span class="as-badge as-badge-slate">No attempts left</span>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if upcoming %}
+<h2 class="as-label mb-3" style="margin-left:0">Coming up</h2>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+    {% for c in upcoming %}
+    <div class="as-card p-5 opacity-80">
+        <div class="flex items-start justify-between gap-2 mb-2">
+            <h3 class="font-black text-slate-900">{{ c.paper.title }}</h3>
+            <span class="as-badge as-badge-amber">Upcoming</span>
+        </div>
+        <p class="text-xs font-bold text-slate-500 mb-1">{{ c.paper.subject.name }} · {{ c.paper.get_type_display }}</p>
+        <p class="text-[11px] font-semibold text-slate-400">opens {{ c.assignment.open_at|date:"d M Y, H:i" }} · {{ c.paper.duration_minutes }} min</p>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if done %}
+<h2 class="as-label mb-3" style="margin-left:0">Done</h2>
+<div class="space-y-2 mb-8">
+    {% for c in done %}
+    <div class="as-card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <p class="font-black text-slate-800 text-sm">{{ c.paper.title }}</p>
+            <p class="text-[11px] font-semibold text-slate-400">{{ c.paper.subject.name }} · {{ c.assignment.close_at|date:"d M Y" }}</p>
+        </div>
+        <div class="flex items-center gap-2">
+            {% if c.released %}
+            <span class="as-badge as-badge-green">Score: {{ c.released.score|floatformat:"-1" }} / {{ c.paper.total_marks|floatformat:"-1" }}</span>
+            <a href="{% url 'assessments:exam_result' c.released.pk %}" class="as-mini as-mini-blue">View result</a>
+            {% else %}
+            <span class="as-badge as-badge-slate">Submitted — awaiting results</span>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if not open_now and not upcoming and not done %}
+<div class="as-card p-10 text-center">
+    <p class="text-4xl mb-3">📭</p>
+    <p class="font-black text-slate-700">Nothing assigned yet</p>
+    <p class="text-sm text-slate-500 font-semibold mt-1">When your teacher assigns an assessment to your class it will appear here.</p>
+</div>
+{% endif %}
+{% endblock %}

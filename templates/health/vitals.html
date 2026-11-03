@@ -1,0 +1,62 @@
+{% extends 'portal/base.html' %}
+{% block title %}Vitals | Health{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">Vitals</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Temperature, pulse, blood pressure, weight and SpO2 captures.</p>
+        </div>
+
+        {% include 'health/partials/subnav.html' %}
+
+        <form method="post" action="{% url 'health:vital_new' %}" class="cm-card p-5 mb-6">
+            {% csrf_token %}
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3 items-end">
+                <div class="col-span-2">
+                    <label class="cm-label">Learner *</label>
+                    <select name="student" class="cm-input" required>
+                        {% for s in students %}<option value="{{ s.pk }}">{{ s.first_name }} {{ s.last_name }} · {{ s.admission_number }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div><label class="cm-label">Temp °C</label><input name="temperature_c" type="number" step="0.1" class="cm-input" placeholder="36.6"></div>
+                <div><label class="cm-label">Pulse bpm</label><input name="pulse_bpm" type="number" class="cm-input"></div>
+                <div><label class="cm-label">SpO2 %</label><input name="spo2" type="number" class="cm-input"></div>
+                <div><label class="cm-label">BP systolic</label><input name="bp_systolic" type="number" class="cm-input"></div>
+                <div><label class="cm-label">BP diastolic</label><input name="bp_diastolic" type="number" class="cm-input"></div>
+                <div><label class="cm-label">Weight kg</label><input name="weight_kg" type="number" step="0.1" class="cm-input"></div>
+                <div><label class="cm-label">Height cm</label><input name="height_cm" type="number" step="0.1" class="cm-input"></div>
+                <div><label class="cm-label">Notes</label><input name="notes" class="cm-input"></div>
+            </div>
+            <button class="cm-btn mt-4">Record vitals</button>
+        </form>
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Learner</th><th class="cm-th">Time</th><th class="cm-th">Temp</th><th class="cm-th">Pulse</th><th class="cm-th">BP</th><th class="cm-th">SpO2</th><th class="cm-th">Weight</th><th class="cm-th">Height</th><th class="cm-th">By</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for v in vitals %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td font-bold">{{ v.student.first_name }} {{ v.student.last_name }}<div class="text-xs text-slate-400">{{ v.student.grade }}</div></td>
+                        <td class="cm-td text-xs">{{ v.recorded_at|date:'d M H:i' }}</td>
+                        <td class="cm-td">{{ v.temperature_c|default:'—' }}</td>
+                        <td class="cm-td">{{ v.pulse_bpm|default:'—' }}</td>
+                        <td class="cm-td">{{ v.bp_systolic|default:'—' }}/{{ v.bp_diastolic|default:'—' }}</td>
+                        <td class="cm-td">{{ v.spo2|default:'—' }}</td>
+                        <td class="cm-td">{{ v.weight_kg|default:'—' }}</td>
+                        <td class="cm-td">{{ v.height_cm|default:'—' }}</td>
+                        <td class="cm-td text-xs text-slate-400">{{ v.recorded_by|default:'—' }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="p-8 text-center text-sm text-slate-400 font-semibold">No vitals recorded yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

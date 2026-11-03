@@ -1,0 +1,87 @@
+{% extends 'portal/base.html' %}
+{% block title %}Meals | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Meals Management</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">
+                    Meal plans, learner assignments and the daily serving register
+                    {% if term %}· current term: <b>{{ term }}</b>{% endif %}
+                </p>
+            </div>
+            <a href="{% url 'meals:assignments' %}" class="cm-btn">＋ Assign student</a>
+        </div>
+
+        {% include 'meals/partials/subnav.html' %}
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+            <a href="{% url 'meals:plans' %}" class="cm-card card-blue hoverable p-4 block">
+                <div class="cm-stat-num">{{ total_plans }}</div><div class="cm-stat-lbl">Total plans</div>
+            </a>
+            <a href="{% url 'meals:assignments' %}" class="cm-card card-green hoverable p-4 block">
+                <div class="cm-stat-num">{{ total_students }}</div><div class="cm-stat-lbl">Total students</div>
+            </a>
+            <a href="{% url 'meals:assignments' %}?q=" class="cm-card card-amber hoverable p-4 block">
+                <div class="cm-stat-num">{{ allergic }}</div><div class="cm-stat-lbl">Students with allergies</div>
+            </a>
+            <div class="cm-card card-violet p-4">
+                <div class="cm-stat-num">{{ revenue|floatformat:0 }}</div><div class="cm-stat-lbl">Term fees (KES)</div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+            <div class="cm-card p-4"><div class="cm-stat-num">{{ served.BREAKFAST|default:0 }}</div><div class="cm-stat-lbl">Breakfast today</div></div>
+            <div class="cm-card p-4"><div class="cm-stat-num">{{ served.LUNCH|default:0 }}</div><div class="cm-stat-lbl">Lunch today</div></div>
+            <div class="cm-card p-4"><div class="cm-stat-num">{{ served.DINNER|default:0 }}</div><div class="cm-stat-lbl">Dinner today</div></div>
+            <div class="cm-card p-4"><div class="cm-stat-num">{{ served.TEA|default:0 }}</div><div class="cm-stat-lbl">Tea today</div></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="cm-card overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+                    <h2 class="font-black text-slate-900">Meal plans</h2>
+                    <a href="{% url 'meals:plans' %}" class="text-xs font-bold text-emerald-700">Manage →</a>
+                </div>
+                <table class="w-full">
+                    <tbody class="divide-y divide-slate-100">
+                        {% for p in plans %}
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="cm-td font-bold">{{ p.name }} <span class="text-xs text-slate-400 font-semibold">{{ p.get_plan_type_display }}</span></td>
+                            <td class="cm-td text-xs">{{ p.meal_types_display }}</td>
+                            <td class="cm-td text-xs font-bold">{{ p.n }} students</td>
+                            <td class="cm-td text-xs text-slate-400">KES {{ p.term_fee|floatformat:0 }}/term</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No meal plans yet — create one under Meal Plans.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="cm-card overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+                    <h2 class="font-black text-slate-900">Served today — {{ today|date:'d M Y' }}</h2>
+                    <a href="{% url 'meals:daily' %}" class="text-xs font-bold text-emerald-700">Open register →</a>
+                </div>
+                <table class="w-full">
+                    <tbody class="divide-y divide-slate-100">
+                        {% for s in recent_served %}
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="cm-td font-bold">{{ s.student.first_name }} {{ s.student.last_name }}</td>
+                            <td class="cm-td"><span class="cm-badge cm-badge-green">{{ s.get_meal_type_display }}</span></td>
+                            <td class="cm-td text-xs text-slate-400">{{ s.plan.name|default:'—' }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">Nothing served yet today.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

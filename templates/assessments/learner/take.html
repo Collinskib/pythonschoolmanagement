@@ -1,0 +1,372 @@
+{% extends 'assessments/learner/base.html' %}
+{% load custom_filters %}
+{% load static %}
+{% block title %}{{ paper.title }} | Mwalimu Ease<script src="{% static 'vendor/tinymce/tinymce.min.js' %}"></script>
+<script src="{% static 'js/rich_editor.js' %}"></script>
+<script>
+initRichEditor('.text-ans', {
+    baseUrl: '{% static "vendor/tinymce" %}',
+    height: 140, draw: false, chart: false,
+    onInit(ed) {
+        ed.on('input change undo redo', () => markDirty(ed.getElement()));
+    }
+});
+</script>
+{% endblock %}
+{% block extra_css %}
+<style>
+    .lx-shell { max-width: 62rem; }
+    .exam-bar {
+        position: sticky; top: 0; z-index: 30; background: rgba(255,255,255,0.92);
+        backdrop-filter: blur(8px); border-bottom: 1px solid #e2e8f0;
+        display: flex; align-items: center; gap: 1rem; padding: 0.6rem 0;
+    }
+    .timer {
+        margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 900;
+        font-size: 1.3rem; color: #0B2E63; padding: 0.25rem 0.9rem; border-radius: 0.75rem;
+        background: #EAF2FD;
+    }
+    .timer.low { background: #fef3c7; color: #b45309; animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: 0.7; } }
+    .palette { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.4rem, 1fr)); gap: 0.4rem; }
+    .pal-btn {
+        aspect-ratio: 1; border-radius: 0.6rem; border: 1.5px solid #e2e8f0; background: white;
+        font-weight: 800; font-size: 0.72rem; color: #475569; cursor: pointer; transition: all .12s;
+    }
+    .pal-btn:hover { border-color: #0066CB; }
+    .pal-btn.answered { background: #e3f3da; border-color: #5CB335; color: #3d7a1f; }
+    .pal-btn.flagged { background: #fef3c7; border-color: #E09A00; color: #b45309; }
+    .pal-btn.current { outline: 2.5px solid #0066CB; outline-offset: 1px; }
+    .qcard { display: none; }
+    .qcard.on { display: block; }
+    .opt-btn {
+        display: flex; align-items: center; gap: 0.75rem; width: 100%; text-align: left;
+        padding: 0.85rem 1.1rem; border: 1.5px solid #e2e8f0; border-radius: 0.875rem;
+        background: white; font-weight: 600; font-size: 1rem; color: #1F2937; cursor: pointer;
+        transition: all .12s; margin-bottom: 0.6rem;
+    }
+    .opt-btn:hover { border-color: #0066CB; background: #EAF2FD; }
+    .opt-btn.sel { border-color: #0066CB; background: #EAF2FD; box-shadow: 0 0 0 2px rgba(0,102,203,0.2); }
+    .opt-btn .bullet { width: 1.6rem; height: 1.6rem; border-radius: 999px; border: 2px solid #cbd5e1; display:flex; align-items:center; justify-content:center; font-size:0.7rem; font-weight:900; flex-shrink:0; }
+    .opt-btn.sel .bullet { background:#0066CB; border-color:#0066CB; color:white; }
+    .save-dot { font-size: 0.72rem; font-weight: 800; color: #64748b; }
+    .save-dot.ok { color: #3d7a1f; }
+    #review-modal { position: fixed; inset: 0; z-index: 50; background: rgba(15,23,42,0.5); display: none; align-items: center; justify-content: center; padding: 1rem; }
+    #review-modal.on { display: flex; }
+</style>
+<script src="{% static 'vendor/tinymce/tinymce.min.js' %}"></script>
+<script src="{% static 'js/rich_editor.js' %}"></script>
+<script>
+initRichEditor('.text-ans', {
+    baseUrl: '{% static "vendor/tinymce" %}',
+    height: 140, draw: false, chart: false,
+    onInit(ed) {
+        ed.on('input change undo redo', () => markDirty(ed.getElement()));
+    }
+});
+</script>
+{% endblock %}
+
+{% block content %}
+<form id="exam-form" method="POST" action="{% url 'assessments:exam_submit' attempt.pk %}">{% csrf_token %}</form>
+
+<div class="exam-bar -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 mb-4">
+    <span class="text-sm font-black text-slate-800 hidden sm:block">{{ paper.subject.name }} · {{ paper.grade.name }}</span>
+    <span class="timer" id="timer">--:--</span>
+    <span class="save-dot" id="save-dot">Autosave on</span>
+    <button type="button" onclick="openReview()" class="as-mini as-mini-green" style="padding:0.5rem 1rem">Submit exam</button>
+</div>
+
+{% if exam_link and exam_link.source_file %}
+<div class="as-card card-blue p-4 mb-4 flex flex-wrap items-center gap-3">
+    <span class="text-2xl">📄</span>
+    <div class="flex-1">
+        <p class="text-sm font-black text-blue-900">Question paper file</p>
+        <p class="text-[11px] font-semibold text-blue-700">Open it to read the questions, then answer in the numbered boxes.</p>
+    </div>
+    <a href="{{ exam_link.source_file.url }}" target="_blank" class="as-mini as-mini-blue" style="padding:0.55rem 1.1rem">Open paper ↗</a>
+</div>
+{% endif %}
+
+{% if exam_link and exam_link.answer_mode == 'PHOTO_UPLOAD' %}
+<div class="as-card card-amber p-4 mb-4">
+    <p class="text-sm font-black text-amber-900">📸 Photo of your written work</p>
+    <p class="text-[11px] font-semibold text-amber-700 mb-2">Write your answers on paper first, take a clear photo, then upload here before submitting.</p>
+    <div class="flex items-center gap-3 flex-wrap">
+        <input type="file" id="work-file" accept="image/*,.pdf" class="text-xs font-semibold text-slate-600">
+        <button type="button" class="as-mini as-mini-amber" style="padding:0.55rem 1.1rem" onclick="uploadWork()">Upload work</button>
+        <span id="work-status" class="text-[11px] font-bold text-slate-500">{% if attempt.work_upload %}✔ {{ attempt.work_upload.name|slice:"12:" }} on file{% endif %}</span>
+    </div>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 md:grid-cols-4 gap-5 items-start">
+    <!-- Palette -->
+    <div class="as-card p-4 md:sticky md:top-20 order-2 md:order-1">
+        <p class="as-label" style="margin-left:0">Questions</p>
+        <div class="palette" id="palette"></div>
+        <div class="mt-3 space-y-1 text-[10px] font-bold text-slate-400">
+            <p><span class="inline-block w-3 h-3 rounded" style="background:#e3f3da;border:1px solid #5CB335"></span> Answered</p>
+            <p><span class="inline-block w-3 h-3 rounded" style="background:#fef3c7;border:1px solid #E09A00"></span> Flagged</p>
+        </div>
+    </div>
+
+    <!-- Questions -->
+    <div class="md:col-span-3 order-1 md:order-2">
+        {% for c in cards %}
+        <div class="qcard as-card p-6 {% if forloop.first %}on{% endif %}" id="q-{{ c.item_id }}" data-item="{{ c.item_id }}" data-qtype="{{ c.qtype }}">
+            <div class="flex items-center justify-between mb-3">
+                <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                    Question {{ c.pos }} of {{ cards|length }}{% if c.section %} · {{ c.section }}{% endif %}
+                </p>
+                <span class="as-badge as-badge-sky">{{ c.marks|floatformat:"-1" }} mark{{ c.marks|floatformat:"-1"|pluralize }}</span>
+            </div>
+            <div class="as-qtext mb-5 rich-text" style="font-size:1.05rem">{{ c.text|qhtml }}</div>
+
+            {% if c.qtype == 'MCQ' %}
+                {% for opt in c.options %}
+                <button type="button" class="opt-btn" data-kind="mcq" data-val="{{ forloop.counter0 }}" onclick="pickMcq(this)">
+                    <span class="bullet">{{ 'ABCDEFGH'|slice:forloop.counter|last }}</span><span>{{ opt }}</span>
+                </button>
+                {% endfor %}
+            {% elif c.qtype == 'TRUE_FALSE' %}
+                <button type="button" class="opt-btn" data-kind="tf" data-val="true" onclick="pickTf(this, true)"><span class="bullet">✓</span><span>True</span></button>
+                <button type="button" class="opt-btn" data-kind="tf" data-val="false" onclick="pickTf(this, false)"><span class="bullet">✗</span><span>False</span></button>
+            {% elif c.qtype == 'MATCHING' %}
+                <div class="space-y-2.5">
+                    {% for left in c.pairs_left %}
+                    <div class="flex items-center gap-3">
+                        <span class="flex-1 font-bold text-sm text-slate-700">{{ forloop.counter }}. {{ left }}</span>
+                        <select class="as-input match-sel" data-left="{{ forloop.counter0 }}" style="max-width:14rem" onchange="markDirty(this)">
+                            <option value="">— match —</option>
+                            {% for right in c.options %}<option value="{{ forloop.counter0 }}">{{ 'ABCDEFGH'|slice:forloop.counter|last }}. {{ right }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <textarea class="as-input text-ans" rows="{% if c.qtype == 'SHORT_ANSWER' %}2{% else %}6{% endif %}"
+                          placeholder="{% if c.qtype == 'SHORT_ANSWER' %}Type the answer…{% else %}Write your answer here — your teacher will mark it{% endif %}"
+                          oninput="markDirty(this)"></textarea>
+            {% endif %}
+
+            <div class="flex items-center justify-between mt-6 pt-4 border-t border-slate-100">
+                <button type="button" class="as-btn-ghost" onclick="nav(-1)">← Previous</button>
+                <button type="button" class="as-btn-ghost flag-btn" onclick="toggleFlag(this)">🚩 Flag</button>
+                <button type="button" class="as-btn" onclick="nav(1)">Next →</button>
+            </div>
+        </div>
+        {% endfor %}
+
+        <p class="text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-6">Answers autosave every 30 seconds</p>
+    </div>
+</div>
+
+<!-- Review modal -->
+<div id="review-modal">
+    <div class="as-card p-6 max-w-sm w-full">
+        <h3 class="font-black text-slate-900 text-lg mb-3">Submit exam?</h3>
+        <div class="space-y-2 text-sm font-semibold text-slate-600 mb-5" id="review-stats"></div>
+        <div class="flex gap-2">
+            <button type="button" class="as-btn-ghost flex-1 justify-center" onclick="closeReview()">Keep working</button>
+            <button type="button" class="as-btn as-btn-green flex-1 justify-center" onclick="doSubmit()">Submit</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const SAVE_URL = "{% url 'assessments:exam_save' attempt.pk %}";
+const RESULT_URL = "{% url 'assessments:exam_result' attempt.pk %}";
+const CSRF = document.querySelector('#exam-form [name=csrfmiddlewaretoken]').value;
+const SAVED = {{ saved_json|safe }};
+const ITEMS = [...document.querySelectorAll('.qcard')].map(el => el.dataset.item);
+let cur = 0, dirty = new Set(), flags = {}, secondsLeft = {{ attempt.seconds_left }}, tabSwitches = {{ tab_switches }}, lastSentTabs = tabSwitches;
+let submitted = false;
+
+// ---------- restore saved state ----------
+for (const [itemId, s] of Object.entries(SAVED)) {
+    const card = document.getElementById('q-' + itemId);
+    if (!card) continue;
+    flags[itemId] = !!s.flagged;
+    if (s.option !== undefined && s.option !== null) {
+        const btn = card.querySelector(`.opt-btn[data-kind="mcq"][data-val="${s.option}"]`);
+        if (btn) btn.classList.add('sel');
+    }
+    if (s.bool !== undefined && s.bool !== null) {
+        const btn = card.querySelector(`.opt-btn[data-kind="tf"][data-val="${s.bool}"]`);
+        if (btn) btn.classList.add('sel');
+    }
+    if (s.pairs) for (const [l, r] of Object.entries(s.pairs)) {
+        const sel = card.querySelector(`.match-sel[data-left="${l}"]`);
+        if (sel) sel.value = r;
+    }
+    if (s.text !== undefined) { const ta = card.querySelector('.text-ans'); if (ta) ta.value = s.text; }
+    updateFlagBtn(card);
+}
+
+function cardOf(el) { return el.closest('.qcard'); }
+function markDirty(el) { dirty.add(cardOf(el).dataset.item); updatePalette(); }
+
+function pickMcq(btn) {
+    const card = cardOf(btn);
+    card.querySelectorAll('.opt-btn[data-kind="mcq"]').forEach(b => b.classList.remove('sel'));
+    btn.classList.add('sel');
+    dirty.add(card.dataset.item); updatePalette();
+}
+function pickTf(btn, v) {
+    const card = cardOf(btn);
+    card.querySelectorAll('.opt-btn[data-kind="tf"]').forEach(b => b.classList.remove('sel'));
+    btn.classList.add('sel');
+    dirty.add(card.dataset.item); updatePalette();
+}
+function toggleFlag(btn) {
+    const card = cardOf(btn);
+    const id = card.dataset.item;
+    flags[id] = !flags[id];
+    dirty.add(id);
+    updateFlagBtn(card); updatePalette();
+}
+function updateFlagBtn(card) {
+    const b = card.querySelector('.flag-btn');
+    if (b) b.innerHTML = flags[card.dataset.item] ? '🚩 Flagged' : '🚩 Flag';
+}
+function isAnswered(card) {
+    const t = card.dataset.qtype;
+    if (t === 'MCQ' || t === 'TRUE_FALSE') return !!card.querySelector('.opt-btn.sel');
+    if (t === 'MATCHING') return [...card.querySelectorAll('.match-sel')].some(s => s.value !== '');
+    const ta = card.querySelector('.text-ans');
+    if (!ta) return false;
+    const ed = window.tinymce && tinymce.editors.find(e => e.getElement() === ta);
+    const txt = ed ? ed.getContent({format: 'text'}) : ta.value;
+    return txt.trim() !== '';
+}
+function collect(card) {
+    const t = card.dataset.qtype;
+    if (t === 'MCQ') { const s = card.querySelector('.opt-btn.sel'); return {option: s ? parseInt(s.dataset.val) : null}; }
+    if (t === 'TRUE_FALSE') { const s = card.querySelector('.opt-btn.sel'); return {bool: s ? s.dataset.val === 'true' : null}; }
+    if (t === 'MATCHING') {
+        const pairs = {};
+        card.querySelectorAll('.match-sel').forEach(s => { if (s.value !== '') pairs[s.dataset.left] = parseInt(s.value); });
+        return {pairs};
+    }
+    return {text: card.querySelector('.text-ans').value};
+}
+
+// ---------- palette + nav ----------
+function updatePalette() {
+    document.getElementById('palette').innerHTML = ITEMS.map((id, i) => {
+        const card = document.getElementById('q-' + id);
+        let cls = 'pal-btn';
+        if (isAnswered(card)) cls += ' answered';
+        if (flags[id]) cls += ' flagged';
+        if (i === cur) cls += ' current';
+        return `<button type="button" class="${cls}" onclick="go(${i})">${i + 1}</button>`;
+    }).join('');
+}
+function go(i) { saveNow(); cur = Math.max(0, Math.min(ITEMS.length - 1, i)); show(); }
+function nav(d) { go(cur + d); }
+function show() {
+    document.querySelectorAll('.qcard').forEach((c, i) => c.classList.toggle('on', i === cur));
+    updatePalette();
+    window.scrollTo({top: 0, behavior: 'smooth'});
+}
+
+// ---------- timer ----------
+function tick() {
+    const m = Math.floor(secondsLeft / 60), s = secondsLeft % 60;
+    const el = document.getElementById('timer');
+    el.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    el.classList.toggle('low', secondsLeft < 300);
+    if (secondsLeft <= 0 && !submitted) { submitted = true; saveNow(true); document.getElementById('exam-form').submit(); return; }
+    secondsLeft--;
+}
+setInterval(tick, 1000); tick();
+
+// ---------- autosave ----------
+let saving = false;
+async function saveNow(sync) {
+    if (window.tinymce) tinymce.triggerSave();
+    if (saving && !sync) return;
+    saving = true;
+    const answers = {};
+    document.querySelectorAll('.qcard').forEach(card => {
+        if (dirty.has(card.dataset.item) || sync) answers[card.dataset.item] = collect(card);
+    });
+    if (!Object.keys(answers).length && !Object.keys(flags).length && tabSwitches === lastSentTabs && !sync) { saving = false; return; }
+    try {
+        const resp = await fetch(SAVE_URL, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+            body: JSON.stringify({answers, flags, tab_switches: tabSwitches}),
+        });
+        const data = await resp.json();
+        if (data.finalized) { window.location.href = data.redirect; return; }
+        if (data.ok) {
+            dirty.clear();
+            lastSentTabs = tabSwitches;
+            secondsLeft = data.seconds_left;
+            const d = document.getElementById('save-dot');
+            d.textContent = 'Saved ✓'; d.classList.add('ok');
+            setTimeout(() => { d.textContent = 'Autosave on'; d.classList.remove('ok'); }, 2500);
+        }
+    } catch (e) { /* offline — next tick retries */ }
+    saving = false;
+}
+setInterval(saveNow, 30000);
+
+// tab-switch integrity signal
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { tabSwitches++; saveNow(); }
+});
+
+// ---------- review + submit ----------
+function openReview() {
+    let unanswered = 0, flagged = 0;
+    document.querySelectorAll('.qcard').forEach(card => {
+        if (!isAnswered(card)) unanswered++;
+        if (flags[card.dataset.item]) flagged++;
+    });
+    document.getElementById('review-stats').innerHTML =
+        `<p>📋 ${ITEMS.length} questions · <b>${ITEMS.length - unanswered}</b> answered</p>` +
+        (unanswered ? `<p class="text-rose-600">⚠ ${unanswered} unanswered question${unanswered > 1 ? 's' : ''}</p>` : '') +
+        (flagged ? `<p class="text-amber-600">🚩 ${flagged} flagged for review</p>` : '');
+    document.getElementById('review-modal').classList.add('on');
+}
+function closeReview() { document.getElementById('review-modal').classList.remove('on'); }
+function doSubmit() { submitted = true; saveNow(true); document.getElementById('exam-form').submit(); }
+
+{% if exam_link and exam_link.answer_mode == 'PHOTO_UPLOAD' %}
+async function uploadWork() {
+    const f = document.getElementById('work-file').files[0];
+    const st = document.getElementById('work-status');
+    if (!f) { st.textContent = 'Choose a photo/file first'; return; }
+    const fd = new FormData();
+    fd.append('work', f);
+    st.textContent = 'Uploading…';
+    try {
+        const r = await fetch("{% url 'assessments:exam_work_upload' attempt.pk %}", {
+            method: 'POST', body: fd,
+            headers: {'X-CSRFToken': CSRF},
+        });
+        const j = await r.json();
+        st.textContent = j.ok ? '✔ Uploaded: ' + j.name : ('⚠ ' + (j.error || 'upload failed'));
+    } catch (e) { st.textContent = '⚠ Upload failed — check connection'; }
+}
+{% endif %}
+
+// warn on leaving mid-exam
+window.addEventListener('beforeunload', e => { if (!submitted) { e.preventDefault(); e.returnValue = ''; } });
+show();
+</script>
+<script src="{% static 'vendor/tinymce/tinymce.min.js' %}"></script>
+<script src="{% static 'js/rich_editor.js' %}"></script>
+<script>
+initRichEditor('.text-ans', {
+    baseUrl: '{% static "vendor/tinymce" %}',
+    height: 140, draw: false, chart: false,
+    onInit(ed) {
+        ed.on('input change undo redo', () => markDirty(ed.getElement()));
+    }
+});
+</script>
+{% endblock %}

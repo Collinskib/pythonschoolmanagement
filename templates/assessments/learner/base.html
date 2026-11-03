@@ -1,0 +1,41 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Mwalimu Ease Assessment{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+    {% include 'assessments/partials/styles.html' %}
+    <style>
+        body { background: #f8fafc !important; min-height: 100vh; }
+        .lx-shell { max-width: 56rem; margin: 0 auto; padding: 1rem; }
+        .lx-topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="lx-shell">
+        <div class="lx-topbar">
+            {% include 'assessments/partials/brand_header.html' with slim=1 %}
+            {% if student %}
+            <div class="text-right">
+                <p class="text-xs font-black text-slate-700">{{ student.first_name }} {{ student.last_name }}</p>
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{{ student.admission_number }}</p>
+                <a href="{% url 'assessments:learner_logout' %}" class="text-[10px] font-black text-blue-700 uppercase tracking-widest">Log out</a>
+            </div>
+            {% endif %}
+        </div>
+        {% if messages %}
+        <div class="space-y-2 mb-4">
+            {% for message in messages %}
+            <div class="as-card p-3 text-sm font-bold {% if message.tags == 'success' %}text-emerald-700{% else %}text-rose-700{% endif %}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+        <p class="text-center text-[10px] font-bold text-slate-300 uppercase tracking-[0.25em] mt-10 mb-4">Mwalimu Ease Assessment · Build for Kenyan Excellence</p>
+    </div>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,247 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .master-schools-wrap { padding: 20px; }
+    .master-schools-card {
+        background: #fff;
+        border-radius: 16px;
+        box-shadow: 0 10px 40px -10px rgba(15, 23, 42, 0.12);
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+    }
+    .master-schools-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px 24px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .master-schools-header h1 {
+        font-size: 20px;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+    }
+    .master-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .master-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+    .master-btn-secondary { background: #f1f5f9; color: #0f172a; border: 1px solid #e2e8f0; }
+    .master-btn-secondary:hover { background: #e2e8f0; }
+    .master-table-wrap { overflow-x: auto; padding-top: 34px; }
+    .master-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .master-table th {
+        background: #0f172a !important;
+        color: #ffffff !important;
+        font-weight: 800;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 14px 16px;
+        text-align: left;
+        border-bottom: 2px solid #334155;
+        white-space: nowrap;
+    }
+    .master-table td {
+        padding: 12px 16px;
+        border-bottom: 1px solid #f1f5f9;
+        color: #0f172a !important;
+        background: #ffffff !important;
+        vertical-align: middle;
+        white-space: nowrap;
+        font-weight: 500;
+    }
+    .master-table tr:nth-child(even) td { background: #f8fafc !important; }
+    .master-table tr:hover td { background: #eef2ff !important; }
+    .master-table td.wrap { white-space: normal; }
+    .cat-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .cat-delete { background: #fee2e2; color: #b91c1c; }
+    .cat-create { background: #d1fae5; color: #065f46; }
+    .cat-update { background: #e0e7ff; color: #4338ca; }
+    .cat-other { background: #f1f5f9; color: #475569; }
+    .master-empty {
+        text-align: center;
+        padding: 60px 20px !important;
+        color: #94a3b8;
+        font-weight: 600;
+        font-size: 14px;
+    }
+    .log-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        padding: 14px 24px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .log-filters select, .log-filters input {
+        padding: 8px 12px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        font-size: 13px;
+        background: #fff;
+        color: #0f172a;
+    }
+    .log-filters .filter-btn {
+        padding: 8px 18px;
+        background: #4f46e5;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        cursor: pointer;
+    }
+    .log-filters .filter-btn:hover { background: #4338ca; }
+    .log-filters .reset-link {
+        font-size: 12px;
+        font-weight: 700;
+        color: #64748b;
+        text-decoration: none;
+        text-transform: uppercase;
+    }
+    .log-filters .reset-link:hover { color: #0f172a; }
+    .pager {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 24px;
+        border-top: 1px solid #e2e8f0;
+        font-size: 12px;
+        font-weight: 600;
+        color: #64748b;
+    }
+    .pager a {
+        padding: 6px 14px;
+        background: #f1f5f9;
+        border-radius: 8px;
+        color: #0f172a;
+        text-decoration: none;
+        font-weight: 700;
+    }
+    .pager a:hover { background: #e2e8f0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="master-schools-wrap">
+    <div class="master-schools-card">
+        <div class="master-schools-header">
+            <h1>School Activity Logs</h1>
+            <div class="master-actions">
+                <a href="{% url 'admin:master_schools' %}" class="master-btn master-btn-secondary">Master Schools Table</a>
+                <a href="{% url 'admin:pending_schools' %}" class="master-btn master-btn-secondary">Pending Approvals</a>
+                <a href="{% url 'admin:index' %}" class="master-btn master-btn-secondary">Back to Admin</a>
+            </div>
+        </div>
+
+        <form method="get" class="log-filters">
+            <select name="school">
+                <option value="">All schools</option>
+                {% for s in schools %}
+                <option value="{{ s.id }}" {% if school_id == s.id|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+            </select>
+            <select name="category">
+                <option value="">All actions</option>
+                <option value="CREATE" {% if category == 'CREATE' %}selected{% endif %}>Creates</option>
+                <option value="UPDATE" {% if category == 'UPDATE' %}selected{% endif %}>Updates</option>
+                <option value="DELETE" {% if category == 'DELETE' %}selected{% endif %}>Deletes</option>
+                <option value="OTHER" {% if category == 'OTHER' %}selected{% endif %}>Other</option>
+            </select>
+            <input type="text" name="q" value="{{ q }}" placeholder="Search action, member, school…" style="min-width: 220px;">
+            <button type="submit" class="filter-btn">Filter</button>
+            <a href="{% url 'admin:school_activity_logs' %}" class="reset-link">Reset</a>
+        </form>
+
+        <div class="master-table-wrap" tabindex="0">
+            <table class="master-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>School</th>
+                        <th>Member</th>
+                        <th>Type</th>
+                        <th>Action</th>
+                        <th>Details</th>
+                        <th>IP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in page_obj %}
+                    <tr>
+                        <td>{{ log.created_at|date:"M d, Y H:i" }}</td>
+                        <td><strong>{{ log.school.name }}</strong></td>
+                        <td class="wrap">{{ log.actor_name|default:"Unknown" }}</td>
+                        <td>
+                            <span class="cat-badge cat-{{ log.category|lower }}">{{ log.category }}</span>
+                        </td>
+                        <td class="wrap">{{ log.action }}</td>
+                        <td class="wrap" style="max-width: 280px; font-size: 11px; color: #64748b !important;">{{ log.details|default:"—" }}</td>
+                        <td style="font-family: monospace; font-size: 11px;">{{ log.ip_address|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="master-empty">No activity recorded yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="pager">
+            <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} — {{ page_obj.paginator.count }} entries</span>
+            <span style="display: inline-flex; gap: 8px;">
+                {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}&school={{ school_id }}&category={{ category }}&q={{ q }}">← Prev</a>
+                {% endif %}
+                {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}&school={{ school_id }}&category={{ category }}&q={{ q }}">Next →</a>
+                {% endif %}
+            </span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const wrap = document.querySelector('.master-table-wrap');
+    if (!wrap) return;
+    document.addEventListener('keydown', function(e) {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if (document.activeElement === wrap || wrap.matches(':hover')) {
+            e.preventDefault();
+            wrap.scrollLeft += (e.key === 'ArrowRight' ? 80 : -80);
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,617 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Teacher Swap Kenya - Station Match & Transfer | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border-width: 0;
+    }
+
+    .mobile-filter-drawer {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: white;
+        z-index: 50;
+        border-top-left-radius: 2rem;
+        border-top-right-radius: 2rem;
+        padding: 2rem;
+        box-shadow: 0 -10px 40px rgba(0,0,0,0.1);
+        transform: translateY(100%);
+        transition: transform 0.3s ease;
+    }
+    .mobile-filter-drawer.open { transform: translateY(0); }
+
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+
+    .app-input {
+        border: 2px solid #e2e8f0;
+        background-color: #f1f5f9;
+        transition: all 0.2s;
+    }
+    .app-input:focus {
+        background-color: white;
+        border-color: #0ea5e9;
+        outline: none;
+    }
+
+    [x-cloak] { display: none !important; }
+    .hidden { display: none !important; }
+</style>
+
+<!-- Structured Data for SEO -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Teacher Swap Kenya - Mwalimu Ease",
+  "description": "Connecting teachers in Kenya for station swaps across Primary, Junior, and Senior Secondary levels.",
+  "provider": {
+    "@type": "Organization",
+    "name": "Mwalimu Ease"
+  }
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<div id="swap-app" x-cloak x-data="swapApp()" x-init="init()" class="min-h-screen pb-20 md:pb-0 font-sans selection:bg-sky-100">
+    <!-- Loading Screen -->
+    <div x-show="!loaded" class="fixed inset-0 flex items-center justify-center bg-white z-50">
+        <div class="flex flex-col items-center gap-4">
+            <div class="w-12 h-12 border-4 border-sky-100 border-t-sky-500 rounded-full animate-spin"></div>
+            <p class="text-xs font-black text-slate-400 uppercase tracking-widest">Initializing MwalimuSwap...</p>
+        </div>
+    </div>
+
+    <!-- Error Screen -->
+    <div x-show="error" class="fixed inset-0 flex items-center justify-center bg-white z-50">
+        <div class="flex flex-col items-center gap-4 text-center p-8">
+            <div class="text-4xl mb-4">⚠️</div>
+            <h3 class="text-xl font-black text-slate-800">Something went wrong</h3>
+            <p class="text-slate-500 max-w-xs" x-text="error"></p>
+            <button @click="location.reload()" class="mt-4 px-6 py-2 bg-sky-500 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-sky-600">Reload</button>
+        </div>
+    </div>
+
+    <!-- Navbar -->
+    <nav x-show="loaded && !error" class="bg-white border-b border-slate-100 py-4 px-6 md:px-12 flex justify-between items-center sticky top-0 z-40 shadow-sm">
+        <div class="flex items-center gap-3 cursor-pointer" @click="view='landing'">
+            <div class="w-10 h-10 bg-gradient-to-br from-sky-500 to-indigo-600 rounded-xl flex items-center justify-center text-white font-black text-xl shadow-lg">S</div>
+            <h1 class="text-xl font-black text-slate-800 tracking-tight hidden sm:block">MwalimuSwap</h1>
+        </div>
+        <div class="flex items-center gap-4 md:gap-8">
+            <button @click="view='landing'" :class="view === 'landing' ? 'text-sky-600' : 'text-slate-500 hover:text-sky-500'" class="text-sm font-bold transition-colors">Explore</button>
+            <button x-show="user" @click="view='chat'" :class="view === 'chat' ? 'text-sky-600' : 'text-slate-500 hover:text-sky-500'" class="text-sm font-bold transition-colors relative">
+                Messages
+                <span x-show="user && user.total_unread > 0" x-text="user.total_unread" class="absolute -top-1 -right-2 bg-rose-500 text-white text-[8px] font-black w-4 h-4 flex items-center justify-center rounded-full"></span>
+            </button>
+            <div x-show="user" class="flex items-center gap-3 bg-slate-50 px-4 py-2 rounded-2xl border border-slate-100 hidden md:flex">
+                <span class="text-xs font-black text-slate-700 uppercase tracking-widest" x-text="user ? (user.full_name || '').split(' ')[0] : ''"></span>
+                <button @click="logout()" class="text-[10px] font-black text-rose-500 uppercase hover:text-rose-600">Logout</button>
+            </div>
+            <div x-show="!user" class="flex items-center gap-2 md:gap-3">
+                <button @click="showLogin=true" class="text-sm font-bold text-slate-500 hover:text-sky-500">Login</button>
+                <button @click="showRegister=true" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 md:px-5 py-2 md:py-2.5 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all shadow-lg">Sign Up</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Warning Banner -->
+    <div x-show="warning" class="bg-amber-50 border-b border-amber-200 px-6 md:px-12 py-3 text-amber-800 text-sm font-bold flex items-center justify-between">
+        <span x-text="warning"></span>
+        <button @click="warning=null" class="text-amber-600 hover:text-amber-700">✕</button>
+    </div>
+
+    <!-- Landing View -->
+    <main x-show="loaded && !error && view==='landing'" class="max-w-7xl mx-auto px-6 md:px-12 py-10 md:py-16">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <!-- Sidebar Filters -->
+            <aside class="hidden md:block">
+                <div class="bg-white p-8 rounded-3xl shadow-xl border border-slate-50 sticky top-28 space-y-6">
+                    <h3 class="font-black text-slate-800 text-sm uppercase tracking-widest flex items-center gap-3">
+                        <span class="p-2 bg-sky-50 text-sky-500 rounded-lg">🔍</span>
+                        Narrow your swap
+                    </h3>
+                    
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">School Level</label>
+                        <select x-model="filterLevel" @change="fetchRequests()" class="app-input w-full px-4 py-3 rounded-2xl text-sm font-bold">
+                            <option value="">All Levels</option>
+                            <option value="PRIMARY">Primary</option>
+                            <option value="JUNIOR">Junior Secondary</option>
+                            <option value="SENIOR">Senior Secondary</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Region</label>
+                        <select x-model="filterRegion" @change="fetchRequests()" class="app-input w-full px-4 py-3 rounded-2xl text-sm font-bold">
+                            <option value="">All Regions</option>
+                            <template x-for="region in Object.keys(locations)" :key="region">
+                                <option :value="region" x-text="region"></option>
+                            </template>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">County</label>
+                        <select x-model="filterCounty" @change="fetchRequests()" :disabled="!filterRegion" class="app-input w-full px-4 py-3 rounded-2xl text-sm font-bold">
+                            <option value="">All Counties</option>
+                            <template x-for="county in (filterRegion && locations[filterRegion] ? Object.keys(locations[filterRegion]) : [])" :key="county">
+                                <option :value="county" x-text="county"></option>
+                            </template>
+                        </select>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Requests Grid -->
+            <article class="md:col-span-3">
+                <div x-show="loading" class="flex justify-center py-20">
+                    <p class="text-slate-400 font-bold">Loading swaps...</p>
+                </div>
+
+                <div x-show="!loading && requests.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <template x-for="req in requests" :key="req.id">
+                        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 hover:shadow-lg transition-all">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <h4 class="font-black text-slate-800" x-text="req.full_name"></h4>
+                                    <p class="text-xs text-slate-400 font-bold mt-1" x-text="`${req.school_level_display} • ${req.current_county}`"></p>
+                                </div>
+                                <button @click="toggleLike(req.id)" class="p-2 rounded-full transition-all" :class="req.user_liked ? 'text-rose-500 bg-rose-50' : 'text-slate-300 bg-slate-50'">❤️</button>
+                            </div>
+
+                            <div class="space-y-2 mb-4 text-sm text-slate-600">
+                                <p><strong>Current:</strong> <span x-text="`${req.current_county}/${req.current_sub_county}`"></span></p>
+                                <p><strong>Prefers:</strong> <span x-text="`${req.preferred_county}/${req.preferred_sub_county}`"></span></p>
+                            </div>
+
+                            <button @click="openChat(req)" class="w-full bg-sky-500 text-white py-2 rounded-xl font-bold text-sm uppercase hover:bg-sky-600">
+                                Message
+                            </button>
+                        </div>
+                    </template>
+                </div>
+
+                <div x-show="!loading && requests.length === 0" class="text-center py-12">
+                    <p class="text-slate-400 text-sm font-bold">No swaps found. Adjust filters or check back later!</p>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <!-- Chat View -->
+    <main x-show="loaded && !error && view==='chat'" class="max-w-7xl mx-auto px-4 md:px-12 py-6 h-[calc(100vh-80px)]">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-50 h-full flex flex-col md:flex-row overflow-hidden">
+            <!-- Conversations -->
+            <div class="w-full md:w-96 border-r border-slate-50 flex flex-col bg-slate-50/30">
+                <div class="p-6 border-b border-slate-100 bg-white">
+                    <h3 class="font-black text-slate-800 uppercase tracking-widest text-xs">Your swap chats</h3>
+                </div>
+                <div class="flex-1 overflow-y-auto p-4 space-y-2">
+                    <template x-for="conv in conversations" :key="conv.id">
+                        <div @click="selectConversation(conv)" :class="selectedConversation?.id === conv.id ? 'bg-white shadow-lg border-sky-100' : 'hover:bg-white/60'" class="p-4 rounded-2xl cursor-pointer transition-all border border-transparent">
+                            <p class="font-black text-sm" :class="selectedConversation?.id === conv.id ? 'text-sky-600' : 'text-slate-700'" x-text="conv.full_name"></p>
+                            <p class="text-[10px] text-slate-400 font-bold" x-text="conv.last_seen || 'Active'"></p>
+                        </div>
+                    </template>
+                    <div x-show="conversations.length === 0" class="p-8 text-center text-slate-400 text-xs font-black">
+                        No conversations
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat Area -->
+            <div class="flex-1 flex flex-col">
+                <template x-if="selectedConversation">
+                    <div class="flex flex-col h-full">
+                        <div class="p-4 bg-white border-b border-slate-50 flex items-center justify-between">
+                            <h4 class="font-black text-slate-800" x-text="selectedConversation.full_name"></h4>
+                            <button @click="selectedConversation=null" class="md:hidden text-slate-400">←</button>
+                        </div>
+
+                        <div class="flex-1 overflow-y-auto p-6 space-y-4">
+                            <template x-for="msg in messages" :key="msg.id">
+                                <div :class="msg.sender_id === (user?.id || user?.pk) ? 'justify-end' : 'justify-start'" class="flex">
+                                    <div :class="msg.sender_id === (user?.id || user?.pk) ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 border'" class="p-3 rounded-2xl max-w-xs">
+                                        <p class="text-sm" x-text="msg.body"></p>
+                                        <p class="text-[10px] mt-1 opacity-75" x-text="new Date(msg.sent_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})"></p>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <form @submit.prevent="sendMessage" class="p-4 bg-white border-t flex gap-3">
+                            <input x-model="newMessage" type="text" placeholder="Message..." class="flex-1 app-input border-2 rounded-xl px-4 py-2">
+                            <button type="submit" class="bg-sky-500 text-white p-2 rounded-xl font-bold hover:bg-sky-600">➤</button>
+                        </form>
+                    </div>
+                </template>
+
+                <template x-if="!selectedConversation">
+                    <div class="flex items-center justify-center h-full text-slate-400 text-center">
+                        <p class="font-black">Select a chat</p>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </main>
+
+    <!-- Login Modal -->
+    <div x-show="showLogin" class="fixed inset-0 bg-slate-900/50 z-[100] flex items-center justify-center p-4 backdrop-blur-sm" @click.self="showLogin=false">
+        <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl p-8">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-black text-slate-900">Login</h3>
+                <button @click="showLogin=false" class="text-2xl text-slate-400">✕</button>
+            </div>
+            <form @submit.prevent="handleLogin" class="space-y-4">
+                <input x-model="loginForm.email" type="email" placeholder="Email" required class="app-input w-full px-4 py-3 rounded-xl">
+                <input x-model="loginForm.password" type="password" placeholder="Password" required class="app-input w-full px-4 py-3 rounded-xl">
+                <button type="submit" class="w-full bg-slate-900 text-white py-3 rounded-xl font-black uppercase text-xs">Login</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Register Modal -->
+    <div x-show="showRegister" class="fixed inset-0 bg-slate-900/50 z-[100] flex items-center justify-center p-4 backdrop-blur-sm" @click.self="showRegister=false">
+        <div class="bg-white rounded-2xl w-full max-w-md max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                <h3 class="text-xl font-black">Register</h3>
+                <button @click="showRegister=false" class="text-2xl text-slate-400">✕</button>
+            </div>
+            <form @submit.prevent="handleRegister" class="flex-1 overflow-y-auto p-6 space-y-4">
+                <input x-model="registerForm.full_name" type="text" placeholder="Full Name" required class="app-input w-full px-4 py-3 rounded-xl">
+                <select x-model="registerForm.school_level" required class="app-input w-full px-4 py-3 rounded-xl">
+                    <option value="PRIMARY">Primary</option>
+                    <option value="JUNIOR">Junior Secondary</option>
+                    <option value="SENIOR">Senior Secondary</option>
+                </select>
+                <input x-model="registerForm.email" type="email" placeholder="Email" required class="app-input w-full px-4 py-3 rounded-xl">
+                <input x-model="registerForm.password" type="password" placeholder="Password" required class="app-input w-full px-4 py-3 rounded-xl">
+                
+                <div class="border-t pt-4">
+                    <p class="text-xs font-black text-slate-600 mb-3">YOUR CURRENT STATION</p>
+                    <div>
+                        <label class="text-xs font-black uppercase mb-2 block">Region</label>
+                        <select x-model="registerForm.current_region" @change="registerForm.current_county=''" required class="app-input w-full px-4 py-2 rounded-xl text-sm">
+                            <option value="">Select Region</option>
+                            <template x-for="region in Object.keys(locations)" :key="region">
+                                <option :value="region" x-text="region"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="mt-2">
+                        <label class="text-xs font-black uppercase mb-2 block">County</label>
+                        <select x-model="registerForm.current_county" @change="registerForm.current_sub_county=''" :disabled="!registerForm.current_region" required class="app-input w-full px-4 py-2 rounded-xl text-sm">
+                            <option value="">Select County</option>
+                            <template x-for="county in (registerForm.current_region && locations[registerForm.current_region] ? Object.keys(locations[registerForm.current_region]) : [])" :key="county">
+                                <option :value="county" x-text="county"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="mt-2">
+                        <label class="text-xs font-black uppercase mb-2 block">Sub-County</label>
+                        <select x-model="registerForm.current_sub_county" :disabled="!registerForm.current_county" required class="app-input w-full px-4 py-2 rounded-xl text-sm">
+                            <option value="">Select Sub-County</option>
+                            <template x-for="sub in (registerForm.current_region && registerForm.current_county && locations[registerForm.current_region] && locations[registerForm.current_region][registerForm.current_county] ? locations[registerForm.current_region][registerForm.current_county] : [])" :key="sub">
+                                <option :value="sub" x-text="sub"></option>
+                            </template>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="border-t pt-4">
+                    <p class="text-xs font-black text-slate-600 mb-3">WHERE YOU WANT TO SWAP TO</p>
+                    <div>
+                        <label class="text-xs font-black uppercase mb-2 block">Region</label>
+                        <select x-model="registerForm.preferred_region" @change="registerForm.preferred_county=''" required class="app-input w-full px-4 py-2 rounded-xl text-sm">
+                            <option value="">Select Region</option>
+                            <template x-for="region in Object.keys(locations)" :key="region">
+                                <option :value="region" x-text="region"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="mt-2">
+                        <label class="text-xs font-black uppercase mb-2 block">County</label>
+                        <select x-model="registerForm.preferred_county" @change="registerForm.preferred_sub_county=''" :disabled="!registerForm.preferred_region" required class="app-input w-full px-4 py-2 rounded-xl text-sm">
+                            <option value="">Select County</option>
+                            <template x-for="county in (registerForm.preferred_region && locations[registerForm.preferred_region] ? Object.keys(locations[registerForm.preferred_region]) : [])" :key="county">
+                                <option :value="county" x-text="county"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div class="mt-2">
+                        <label class="text-xs font-black uppercase mb-2 block">Sub-County</label>
+                        <select x-model="registerForm.preferred_sub_county" :disabled="!registerForm.preferred_county" required class="app-input w-full px-4 py-2 rounded-xl text-sm">
+                            <option value="">Select Sub-County</option>
+                            <template x-for="sub in (registerForm.preferred_region && registerForm.preferred_county && locations[registerForm.preferred_region] && locations[registerForm.preferred_region][registerForm.preferred_county] ? locations[registerForm.preferred_region][registerForm.preferred_county] : [])" :key="sub">
+                                <option :value="sub" x-text="sub"></option>
+                            </template>
+                        </select>
+                    </div>
+                </div>
+
+                <label class="flex items-center gap-2">
+                    <input x-model="registerForm.terms_accepted" type="checkbox" required>
+                    <span class="text-xs text-slate-600">I agree to terms and will not send money</span>
+                </label>
+
+                <button type="submit" class="w-full bg-emerald-500 text-white py-3 rounded-xl font-bold uppercase text-sm">Register</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Alpine.js CDN -->
+
+<!-- Alpine.js JavaScript Logic -->
+<script defer>
+function swapApp() {
+    return {
+        loaded: false,
+        error: null,
+        warning: null,
+        view: 'landing',
+        user: null,
+        token: localStorage.getItem('swap_token') || '',
+        showLogin: false,
+        showRegister: false,
+        
+        // Data
+        requests: [],
+        locations: {},
+        conversations: [],
+        messages: [],
+        selectedConversation: null,
+        
+        // Filters
+        filterLevel: '',
+        filterRegion: '',
+        filterCounty: '',
+        
+        // Forms
+        loginForm: { email: '', password: '' },
+        registerForm: {
+            full_name: '',
+            school_level: 'PRIMARY',
+            email: '',
+            password: '',
+            current_region: '',
+            current_county: '',
+            current_sub_county: '',
+            preferred_region: '',
+            preferred_county: '',
+            preferred_sub_county: '',
+            terms_accepted: false
+        },
+        newMessage: '',
+        loading: false,
+
+        safeJSONParse(value, fallback = null) {
+            try { return JSON.parse(value); } catch { return fallback; }
+        },
+
+        async init() {
+            try {
+                this.user = this.safeJSONParse(localStorage.getItem('swapper_user'));
+                try {
+                    await this.fetchLocations();
+                } catch (err) {
+                    console.warn('Locations fetch failed:', err);
+                    this.warning = 'Unable to load locations. Some features may be limited.';
+                    this.locations = {};
+                }
+                try {
+                    await this.fetchRequests();
+                } catch (err) {
+                    console.warn('Requests fetch failed:', err);
+                }
+                if (this.token && this.user) {
+                    try {
+                        await this.fetchConversations();
+                        setInterval(() => this.fetchConversations(), 5000);
+                    } catch (err) {
+                        console.warn('Conversations fetch failed:', err);
+                    }
+                }
+                this.loaded = true;
+            } catch (err) {
+                console.error('Init error:', err);
+                this.error = 'Failed to initialize. Please refresh.';
+            }
+        },
+
+        async fetch(url, options = {}) {
+            const headers = { 'Content-Type': 'application/json', ...options.headers };
+            if (this.token) headers['Authorization'] = `Bearer ${this.token}`;
+            
+            const response = await fetch(url, { ...options, headers });
+            if (!response.ok) throw new Error(`API error: ${response.statusText}`);
+            return response.json();
+        },
+
+        async fetchLocations() {
+            this.locations = await this.fetch('/swap/api/locations/');
+        },
+
+        async fetchRequests() {
+            this.loading = true;
+            try {
+                const params = new URLSearchParams();
+                if (this.filterRegion) params.append('region', this.filterRegion);
+                if (this.filterCounty) params.append('county', this.filterCounty);
+                if (this.filterLevel) params.append('school_level', this.filterLevel);
+                
+                const data = await this.fetch(`/swap/api/requests/?${params}`);
+                this.requests = data.results || [];
+            } catch (err) {
+                console.error('Fetch requests error:', err);
+            } finally {
+                this.loading = false;
+            }
+        },
+
+        async fetchConversations() {
+            if (!this.token) return;
+            try {
+                const data = await this.fetch('/swap/api/messages/');
+                this.conversations = data.conversations || [];
+                const total = this.conversations.reduce((acc, c) => acc + (c.unread_count || 0), 0);
+                if (this.user) this.user.total_unread = total;
+            } catch (err) {
+                console.error('Fetch conversations error:', err);
+            }
+        },
+
+        async fetchMessages(peerId) {
+            if (!this.token || !peerId) return;
+            try {
+                const data = await this.fetch(`/swap/api/messages/?peer_id=${peerId}`);
+                this.messages = data.messages || [];
+            } catch (err) {
+                console.error('Fetch messages error:', err);
+            }
+        },
+
+        async handleLogin() {
+            try {
+                const data = await this.fetch('/swap/api/login/', {
+                    method: 'POST',
+                    body: JSON.stringify(this.loginForm)
+                });
+                
+                this.token = data.token;
+                this.user = data.swapper;
+                localStorage.setItem('swap_token', this.token);
+                localStorage.setItem('swapper_user', JSON.stringify(this.user));
+                this.showLogin = false;
+                this.loginForm = { email: '', password: '' };
+                await this.fetchConversations();
+            } catch (err) {
+                alert('Login failed: ' + err.message);
+            }
+        },
+
+        async handleRegister() {
+            try {
+                const data = await this.fetch('/swap/api/register/', {
+                    method: 'POST',
+                    body: JSON.stringify(this.registerForm)
+                });
+                
+                this.token = data.token;
+                this.user = data.swapper;
+                localStorage.setItem('swap_token', this.token);
+                localStorage.setItem('swapper_user', JSON.stringify(this.user));
+                this.showRegister = false;
+                this.registerForm = {
+                    full_name: '',
+                    school_level: 'PRIMARY',
+                    email: '',
+                    password: '',
+                    current_region: '',
+                    current_county: '',
+                    current_sub_county: '',
+                    preferred_region: '',
+                    preferred_county: '',
+                    preferred_sub_county: '',
+                    terms_accepted: false
+                };
+                await this.fetchConversations();
+            } catch (err) {
+                alert('Registration failed: ' + err.message);
+            }
+        },
+
+        async sendMessage() {
+            if (!this.newMessage.trim() || !this.selectedConversation) return;
+            
+            try {
+                await this.fetch('/swap/api/messages/', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        recipient_id: this.selectedConversation.id,
+                        body: this.newMessage
+                    })
+                });
+                this.newMessage = '';
+                await this.fetchMessages(this.selectedConversation.id);
+            } catch (err) {
+                alert('Failed to send: ' + err.message);
+            }
+        },
+
+        async toggleLike(requestId) {
+            if (!this.user) {
+                this.showLogin = true;
+                return;
+            }
+            
+            try {
+                await this.fetch('/swap/api/like/', {
+                    method: 'POST',
+                    body: JSON.stringify({ request_id: requestId })
+                });
+                await this.fetchRequests();
+            } catch (err) {
+                console.error('Like error:', err);
+            }
+        },
+
+        selectConversation(conversation) {
+            this.selectedConversation = conversation;
+            this.fetchMessages(conversation.id);
+        },
+
+        openChat(req) {
+            if (!this.user) {
+                this.showLogin = true;
+                return;
+            }
+            this.selectedConversation = {
+                id: req.swapper_id,
+                full_name: req.full_name,
+                last_seen: 'Active Chat'
+            };
+            this.view = 'chat';
+            this.fetchMessages(req.swapper_id);
+        },
+
+        logout() {
+            localStorage.removeItem('swap_token');
+            localStorage.removeItem('swapper_user');
+            this.token = '';
+            this.user = null;
+            this.view = 'landing';
+            this.fetchRequests();
+        }
+    };
+}
+</script>
+
+<!-- Service Worker Registration -->
+<script>
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/static/sw.js')
+            .then(reg => console.log('SW registered'))
+            .catch(err => console.log('SW registration failed'));
+    });
+}
+</script>
+{% endblock %}

@@ -1,4 +1,4 @@
-{% extends "portal/base.html" %}
+{% extends request.GET.embed|yesno:"portal/embed_base.html,portal/base.html" %}
 
 {% block extra_css %}
 <style>
@@ -112,6 +112,9 @@
     .animate-fade-up {
         animation: fadeInUp 0.5s ease-out forwards;
     }
+    
+    /* Utility style to hide element flickering prior to Alpine initialization */
+    [x-cloak] { display: none !important; }
 </style>
 {% endblock %}
 
@@ -121,35 +124,163 @@
 <div class="orb orb-1"></div>
 <div class="orb orb-2"></div>
 
-<div class="relative z-10 min-h-screen w-full flex items-center justify-center p-4 md:p-6">
+<div class="relative z-10 min-h-screen w-full flex flex-col items-center justify-center p-4 md:p-6">
+    <div class="w-full max-w-2xl light-card px-4 pt-3 mb-6 animate-fade-up">{% include "portal/students/_tabs.html" %}</div>
     <div class="w-full max-w-2xl light-card shadow-xl p-8 md:p-10 animate-fade-up">
-        <div class="mb-10 text-center">
-            <div class="inline-flex items-center justify-center w-16 h-16 bg-indigo-100 rounded-2xl mb-4 border border-indigo-200">
-                <span class="text-3xl">🎓</span>
+        <div class="mb-8">
+            <h1 class="text-3xl font-black text-slate-800 tracking-tight">Student enrolment</h1>
+            <p class="text-slate-500 text-sm mt-2">Add a new student to <span class="text-slate-800 font-bold">{{ request.user.school.name }}</span></p>
+            
+            <div class="mt-6 p-4 bg-indigo-50 border border-indigo-100 rounded-2xl flex items-center gap-4 animate-pulse">
+                <span class="text-xl">📊</span>
+                <p class="text-[10px] font-bold text-indigo-700 uppercase tracking-widest leading-relaxed">
+                    Have many students? 
+                    <a href="{% url 'portal:bulk_upload' %}" class="underline decoration-2 underline-offset-4 hover:text-indigo-900 transition-colors">
+                        Use Bulk Upload
+                    </a> 
+                    to save time!
+                </p>
             </div>
-            <h1 class="text-3xl font-black text-slate-800 tracking-tight">Student Enrolment</h1>
-            <p class="text-slate-500 text-sm mt-2">Add a new student to <br><span class="text-slate-800 font-bold">{{ request.user.school.name }}</span></p>
+
+            <div class="mt-4 p-4 bg-emerald-50 border border-emerald-100 rounded-2xl flex items-center gap-4">
+                <span class="text-xl">📸</span>
+                <p class="text-[10px] font-bold text-emerald-700 uppercase tracking-widest leading-relaxed">
+                    Have a paper class register?
+                    <a href="{% url 'portal:scan_student_register' %}" class="underline decoration-2 underline-offset-4 hover:text-emerald-900 transition-colors">
+                        Scan it with OCR
+                    </a>
+                    and add students instantly.
+                </p>
+            </div>
         </div>
 
-        <form method="POST" class="space-y-6">
+        <form method="POST" enctype="multipart/form-data" class="space-y-6" id="studentForm">
             {% csrf_token %}
+
+            <div class="flex flex-col items-center justify-center mb-8" x-data="{ 
+                photoPreview: null,
+                cameraActive: false,
+                facingMode: 'user',
+                useCamera() {
+                    this.cameraActive = true;
+                    this.$nextTick(() => this.startStream());
+                },
+                startStream() {
+                    const video = this.$refs.video;
+                    navigator.mediaDevices.getUserMedia({ video: { facingMode: this.facingMode } })
+                        .then(stream => {
+                            video.srcObject = stream;
+                            video.play();
+                        });
+                },
+                flipCamera() {
+                    this.facingMode = this.facingMode === 'user' ? 'environment' : 'user';
+                    const video = this.$refs.video;
+                    if (video.srcObject) {
+                        video.srcObject.getTracks().forEach(track => track.stop());
+                    }
+                    this.startStream();
+                },
+                takePhoto() {
+                    const video = this.$refs.video;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    const ctx = canvas.getContext('2d');
+                    if (this.facingMode === 'user') {
+                        ctx.translate(canvas.width, 0);
+                        ctx.scale(-1, 1);
+                    }
+                    ctx.drawImage(video, 0, 0);
+                    this.photoPreview = canvas.toDataURL('image/jpeg');
+                    this.$refs.photo_base64.value = this.photoPreview;
+                    this.stopCamera();
+                },
+                stopCamera() {
+                    const video = this.$refs.video;
+                    if (video.srcObject) {
+                        video.srcObject.getTracks().forEach(track => track.stop());
+                    }
+                    this.cameraActive = false;
+                },
+                removePhoto() {
+                    this.photoPreview = null;
+                    this.$refs.photoInput.value = '';
+                    this.$refs.photo_base64.value = '';
+                }
+            }">
+                <div class="relative group">
+                    <div class="w-32 h-32 rounded-[2.5rem] bg-slate-100 border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden shadow-inner group-hover:border-indigo-400 transition-all">
+                        <template x-if="!photoPreview && !cameraActive">
+                            <span class="text-4xl">📸</span>
+                        </template>
+                        <template x-if="photoPreview && !cameraActive">
+                            <img :src="photoPreview" class="w-full h-full object-cover">
+                        </template>
+                        <div x-show="cameraActive" class="w-full h-full bg-black relative">
+                            <video x-ref="video" class="w-full h-full object-cover" :style="facingMode === 'user' ? 'transform: scaleX(-1);' : ''"></video>
+                            <button type="button" @click="flipCamera()" title="Flip camera"
+                                class="absolute bottom-1 right-1 w-7 h-7 rounded-full text-white text-xs flex items-center justify-center backdrop-blur-sm"
+                                style="background: rgba(0,0,0,0.5)">🔄</button>
+                        </div>
+                    </div>
+                    
+                    <button type="button" x-show="photoPreview" @click="removePhoto()" class="absolute -top-2 -right-2 w-8 h-8 bg-rose-500 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-rose-600 transition-all scale-0 group-hover:scale-100">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <div class="flex gap-3 mt-4">
+                    <button type="button" @click="$refs.photoInput.click()" class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-600 hover:bg-slate-50 transition-all flex items-center gap-2">
+                        <span>📁</span> Upload File
+                    </button>
+                    <button type="button" x-show="!cameraActive" @click="useCamera()" class="px-4 py-2 bg-indigo-50 border border-indigo-100 rounded-xl text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-indigo-100 transition-all flex items-center gap-2">
+                        <span>📹</span> Use Camera
+                    </button>
+                    <button type="button" x-show="cameraActive" @click="takePhoto()" class="px-4 py-2 bg-emerald-500 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-emerald-100 transition-all flex items-center gap-2">
+                        <span>⚡</span> Capture
+                    </button>
+                </div>
+
+                <input type="file" x-ref="photoInput" name="photo" accept="image/*" class="hidden" @change="
+                    const file = $event.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (e) => { photoPreview = e.target.result; };
+                        reader.readAsDataURL(file);
+                    }
+                ">
+                <input type="hidden" name="photo_base64" x-ref="photo_base64">
+            </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="space-y-2">
                     <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Student First Name</label>
                     <input type="text" name="first_name" required 
                         placeholder="e.g., John"
-                        class="w-full px-5 py-4 app-input rounded-2xl focus:outline-none transition-all">
+                        pattern="^\S+$"
+                        title="Only a single name is allowed (no spaces)"
+                        class="w-full px-5 py-4 app-input rounded-2xl focus:outline-none transition-all single-name-input">
                 </div>
                 <div class="space-y-2">
                     <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Student Last Name</label>
                     <input type="text" name="last_name" required 
                         placeholder="e.g., Doe"
-                        class="w-full px-5 py-4 app-input rounded-2xl focus:outline-none transition-all">
+                        pattern="^\S+$"
+                        title="Only a single name is allowed (no spaces)"
+                        class="w-full px-5 py-4 app-input rounded-2xl focus:outline-none transition-all single-name-input">
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Gender</label>
+                    <select name="gender" required class="w-full px-5 py-4 app-input rounded-2xl focus:outline-none transition-all">
+                        <option value="">Select</option>
+                        <option value="M">Male</option>
+                        <option value="F">Female</option>
+                    </select>
+                </div>
                 <div class="space-y-2">
                     <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Admission Number</label>
                     <input type="text" name="admission_number" required 
@@ -162,29 +293,203 @@
                         placeholder="e.g., ASM-990"
                         class="w-full px-5 py-4 app-input rounded-2xl font-mono focus:outline-none transition-all">
                 </div>
+                <div class="space-y-2">
+                    <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Date of Birth (Optional)</label>
+                    <input type="date" name="date_of_birth"
+                        class="w-full px-5 py-4 app-input rounded-2xl focus:outline-none transition-all">
+                </div>
             </div>
 
-            <div class="space-y-2">
-                <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Stream Assignment</label>
+            <div class="space-y-4 border-t border-slate-100 pt-6" x-data="{ hasStreams: true }">
+                <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1 block mb-1">Class Assignment Mode</label>
+                
+                <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl">
+                    <button type="button" 
+                        @click="hasStreams = true; document.getElementById('gradeSelect').value = ''; updatePathwayVisibility(false);"
+                        :class="hasStreams ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
+                        class="py-2.5 text-center text-[10px] font-black uppercase tracking-widest rounded-xl transition-all">
+                        🏫 Class Has Streams
+                    </button>
+                    <button type="button" 
+                        @click="hasStreams = false; document.getElementById('streamSelect').value = ''; updatePathwayVisibility(false);"
+                        :class="!hasStreams ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
+                        class="py-2.5 text-center text-[10px] font-black uppercase tracking-widest rounded-xl transition-all">
+                        🏢 No Streams (Grade Only)
+                    </button>
+                </div>
+
+                <div class="space-y-2" x-show="hasStreams" x-transition>
+                    <label class="text-[10px] uppercase tracking-widest text-slate-500 font-black ml-1">Select Stream</label>
+                    <div class="relative">
+                        <select name="stream" id="streamSelect" 
+                            class="w-full px-5 py-4 app-input rounded-2xl appearance-none focus:outline-none transition-all cursor-pointer">
+                            <option value="">-- Select Stream --</option>
+                            {% for grade in grades %}
+                                <optgroup label="{{ grade.name }}" class="font-black uppercase text-[10px] tracking-widest">
+                                    {% for stream in grade.streams.all %}
+                                        <option value="{{ stream.id }}" data-grade-requires-pathway="{{ grade.requires_pathway }}">
+                                            {{ grade.name }} {{ stream.name }}
+                                        </option>
+                                    {% endfor %}
+                                </optgroup>
+                            {% endfor %}
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-500">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-2" x-show="!hasStreams" x-transition x-cloak>
+                    <label class="text-[10px] uppercase tracking-widest text-slate-500 font-black ml-1">Select Grade</label>
+                    <div class="relative">
+                        <select name="grade_id" id="gradeSelect" 
+                            class="w-full px-5 py-4 app-input rounded-2xl appearance-none focus:outline-none transition-all cursor-pointer">
+                            <option value="">-- Select Grade --</option>
+                            {% for grade in grades %}
+                                {% if not grade.streams.all %}
+                                    <option value="{{ grade.id }}" data-requires-pathway="{{ grade.requires_pathway }}">{{ grade.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-500">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="pathwayContainer" class="space-y-2" style="display: none;">
+                <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Pathway (Required for this Grade)</label>
                 <div class="relative">
-                    <select name="stream" required 
+                    <select name="pathway" id="pathwaySelect"
                         class="w-full px-5 py-4 app-input rounded-2xl appearance-none focus:outline-none transition-all cursor-pointer">
-                        <option value="">-- Select Stream --</option>
-                        {% for grade in grades %}
-                            <optgroup label="{{ grade.name }}" class="font-black uppercase text-[10px] tracking-widest">
-                                {% for stream in grade.streams.all %}
-                                    <option value="{{ stream.id }}">
-                                        {{ grade.name }} {{ stream.name }}
-                                    </option>
-                                {% endfor %}
-                            </optgroup>
+                        <option value="">-- Select Pathway --</option>
+                        {% for pathway in pathways %}
+                            <option value="{{ pathway.id }}">{{ pathway.name }}</option>
                         {% endfor %}
                     </select>
                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-500">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
                     </div>
                 </div>
+                <p class="text-[9px] text-slate-500 italic">Select one of: STEM, Social Sciences, or Arts and Sports</p>
             </div>
+
+            <div id="combinationContainer" class="space-y-2" style="display: none;">
+                <label class="text-[10px] uppercase tracking-widest text-indigo-600 font-black ml-1">Subject Combination (Required)</label>
+                <div class="relative">
+                    <select name="subject_combination" id="combinationSelect"
+                        class="w-full px-5 py-4 app-input rounded-2xl appearance-none focus:outline-none transition-all cursor-pointer">
+                        <option value="">-- Select Subject Combination --</option>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-5 text-indigo-500">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+                    </div>
+                </div>
+                <p id="combinationSubjects" class="text-[9px] text-slate-500 italic"></p>
+            </div>
+
+            <div id="trackContainer" class="space-y-2" style="display: none;">
+                <label class="text-[10px] uppercase tracking-widest text-emerald-600 font-black ml-1">Track (Auto-filled)</label>
+                <input type="text" id="trackDisplay" readonly
+                    class="w-full px-5 py-4 app-input rounded-2xl bg-emerald-50 border-emerald-100 text-emerald-700 font-bold focus:outline-none cursor-not-allowed">
+                <input type="hidden" name="track" id="trackInput">
+            </div>
+
+            {{ pathway_combinations|json_script:"pathwayCombinationsData" }}
+            <script>
+                const streamSelect = document.getElementById('streamSelect');
+                const gradeSelect = document.getElementById('gradeSelect');
+                const pathwayContainer = document.getElementById('pathwayContainer');
+                const pathwaySelect = document.getElementById('pathwaySelect');
+                const combinationContainer = document.getElementById('combinationContainer');
+                const combinationSelect = document.getElementById('combinationSelect');
+                const combinationSubjects = document.getElementById('combinationSubjects');
+                const trackContainer = document.getElementById('trackContainer');
+                const trackDisplay = document.getElementById('trackDisplay');
+                const trackInput = document.getElementById('trackInput');
+                const combosByPathway = JSON.parse(document.getElementById('pathwayCombinationsData').textContent);
+
+                function resetCombination() {
+                    combinationSelect.innerHTML = '<option value="">-- Select Subject Combination --</option>';
+                    combinationSelect.required = false;
+                    combinationContainer.style.display = 'none';
+                    combinationSubjects.textContent = '';
+                    trackInput.value = '';
+                    trackDisplay.value = '';
+                    trackContainer.style.display = 'none';
+                }
+
+                function populateCombinations() {
+                    resetCombination();
+                    const tracks = combosByPathway[pathwaySelect.value] || [];
+                    if (!tracks.some(t => t.combinations.length > 0)) return;
+
+                    for (const track of tracks) {
+                        if (!track.combinations.length) continue;
+                        const group = document.createElement('optgroup');
+                        group.label = track.name;
+                        for (const combo of track.combinations) {
+                            const opt = document.createElement('option');
+                            opt.value = combo.code;
+                            opt.dataset.trackId = track.id;
+                            opt.dataset.trackName = track.name;
+                            opt.dataset.subjects = combo.subjects.join(', ');
+                            opt.textContent = combo.code + ' — ' + combo.subjects.join(', ');
+                            group.appendChild(opt);
+                        }
+                        combinationSelect.appendChild(group);
+                    }
+                    combinationContainer.style.display = 'block';
+                    combinationSelect.required = true;
+                }
+
+                pathwaySelect.addEventListener('change', populateCombinations);
+
+                combinationSelect.addEventListener('change', function() {
+                    const opt = this.options[this.selectedIndex];
+                    if (opt && opt.value) {
+                        trackInput.value = opt.dataset.trackId;
+                        trackDisplay.value = opt.dataset.trackName;
+                        trackContainer.style.display = 'block';
+                        combinationSubjects.textContent = 'Subjects: ' + opt.dataset.subjects;
+                    } else {
+                        trackInput.value = '';
+                        trackDisplay.value = '';
+                        trackContainer.style.display = 'none';
+                        combinationSubjects.textContent = '';
+                    }
+                });
+
+                function updatePathwayVisibility(requires) {
+                    if (requires) {
+                        pathwayContainer.style.display = 'block';
+                        pathwaySelect.required = true;
+                    } else {
+                        pathwayContainer.style.display = 'none';
+                        pathwaySelect.required = false;
+                        pathwaySelect.value = '';
+                    }
+                    resetCombination();
+                }
+
+                if (streamSelect) {
+                    streamSelect.addEventListener('change', function() {
+                        const selectedOption = this.options[this.selectedIndex];
+                        const requiresPathway = (selectedOption && selectedOption.getAttribute('data-grade-requires-pathway') === 'True');
+                        updatePathwayVisibility(requiresPathway);
+                    });
+                }
+
+                if (gradeSelect) {
+                    gradeSelect.addEventListener('change', function() {
+                        const selectedOption = this.options[this.selectedIndex];
+                        const requiresPathway = (selectedOption && selectedOption.getAttribute('data-requires-pathway') === 'True');
+                        updatePathwayVisibility(requiresPathway);
+                    });
+                }
+            </script>
 
             <div class="flex flex-col sm:flex-row items-center gap-4 pt-6">
                 <a href="{% url 'portal:student_list' %}" 

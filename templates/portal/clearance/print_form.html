@@ -1,0 +1,26 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clearance Form — {{ session.student.first_name }} {{ session.student.last_name }}</title>
+    <link href="{% static 'css/fonts.css' %}" rel="stylesheet">
+{% include 'portal/clearance/certificate_styles.html' %}
+
+</head>
+<body>
+
+<div class="toolbar no-print">
+    <button class="print" onclick="window.print()">Print / Save PDF</button>
+    {% if request.user.role == 'ADMIN' %}
+    <a class="back" href="{% url 'portal:clearance_session_detail' session.pk %}">Back to Session</a>
+    {% else %}
+    <a class="back" href="{% url 'portal:clearance_worklist' %}">Back to Worklist</a>
+    {% endif %}
+</div>
+
+{% include 'portal/clearance/certificate_page.html' %}
+
+</body>
+</html>

@@ -1,0 +1,243 @@
+{% extends 'portal/base.html' %}
+{% block title %}Assessment Library | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="mb-6 flex flex-wrap justify-between items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">📝 Assessment Portal</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Question bank, ready-made papers and the test builder.</p>
+            </div>
+            <div class="flex gap-2">
+                <a href="{% url 'assessments:question_create' %}" class="as-btn-ghost">＋ Question</a>
+                <a href="{% url 'assessments:paper_create' %}" class="as-btn">＋ New Paper</a>
+            </div>
+        </div>
+
+        {% include 'assessments/partials/subnav.html' with subnav='library' %}
+
+        <div class="flex gap-2 mb-6">
+            <a href="{% url 'assessments:library_tab' 'papers' %}" class="as-tab {% if tab == 'papers' %}on{% endif %}">Papers</a>
+            <a href="{% url 'assessments:library_tab' 'questions' %}" class="as-tab {% if tab == 'questions' %}on{% endif %}">Question Bank <span class="opacity-70">({{ question_total }})</span></a>
+        </div>
+
+        {% if tab == 'papers' %}
+        <!-- ================= PAPERS ================= -->
+        <form method="GET" action="{% url 'assessments:library_tab' 'papers' %}" class="as-card p-5 mb-6">
+            <div class="flex flex-wrap items-end gap-3">
+                <div class="flex-1 min-w-[200px]">
+                    <label class="as-label">Search papers</label>
+                    <input type="text" name="pq" value="{{ request.GET.pq }}" placeholder="Title or paper code…" class="as-input">
+                </div>
+                <div class="min-w-[150px]">
+                    <label class="as-label">Subject</label>
+                    <select name="psubject" class="as-input">
+                        <option value="">All</option>
+                        {% for s in subjects %}<option value="{{ s.id }}" {% if request.GET.psubject == s.id|stringformat:'i' %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="min-w-[130px]">
+                    <label class="as-label">Grade</label>
+                    <select name="pgrade" class="as-input">
+                        <option value="">All</option>
+                        {% for g in grades %}<option value="{{ g.id }}" {% if request.GET.pgrade == g.id|stringformat:'i' %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="min-w-[130px]">
+                    <label class="as-label">Type</label>
+                    <select name="ptype" class="as-input">
+                        <option value="">All</option>
+                        {% for v, l in paper_types %}<option value="{{ v }}" {% if request.GET.ptype == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="min-w-[130px]">
+                    <label class="as-label">Status</label>
+                    <select name="pstatus" class="as-input">
+                        <option value="">All</option>
+                        {% for v, l in paper_statuses %}<option value="{{ v }}" {% if request.GET.pstatus == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="as-btn-ghost">Filter</button>
+            </div>
+        </form>
+
+        {% if papers %}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {% for p in papers %}
+            <div class="as-card hoverable p-6">
+                <div class="flex items-start justify-between gap-3 mb-3">
+                    <div>
+                        <a href="{% url 'assessments:paper_detail' p.pk %}" class="text-lg font-black text-slate-900 hover:text-blue-700">{{ p.title }}</a>
+                        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
+                            {{ p.paper_code }} · Version {{ p.version }}
+                        </p>
+                    </div>
+                    <span class="as-badge {% if p.status == 'PUBLISHED' %}as-badge-green{% elif p.status == 'IN_REVIEW' %}as-badge-amber{% elif p.status == 'CLOSED' %}as-badge-slate{% else %}as-badge-sky{% endif %}">{{ p.get_status_display }}</span>
+                </div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-slate-500 mb-4">
+                    <span>{{ p.subject.name }}</span><span>·</span>
+                    <span>{{ p.grade.name }}</span><span>·</span>
+                    <span>{{ p.get_type_display }}</span><span>·</span>
+                    <span>{{ p.get_term_display }} {{ p.academic_year }}</span>
+                </div>
+                <div class="grid grid-cols-3 gap-3 text-center mb-4">
+                    <div class="p-2.5 bg-slate-50 rounded-xl">
+                        <p class="text-lg font-black text-slate-900">{{ p.n_items }}</p>
+                        <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Questions</p>
+                    </div>
+                    <div class="p-2.5 bg-slate-50 rounded-xl">
+                        <p class="text-lg font-black text-slate-900">{{ p.marks_total|default:0|floatformat:"-1" }}</p>
+                        <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Marks</p>
+                    </div>
+                    <div class="p-2.5 bg-slate-50 rounded-xl">
+                        <p class="text-lg font-black text-slate-900">{{ p.duration_minutes }}</p>
+                        <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Minutes</p>
+                    </div>
+                </div>
+                <div class="flex gap-2">
+                    <a href="{% url 'assessments:paper_detail' p.pk %}" class="as-mini as-mini-blue">Open builder</a>
+                    <a href="{% url 'assessments:paper_preview' p.pk %}" class="as-mini as-mini-slate">Preview</a>
+                    <a href="{% url 'assessments:paper_download' p.pk %}" class="as-mini as-mini-slate">⬇</a>
+                    {% if p.status == 'PUBLISHED' %}
+                    <a href="{% url 'assessments:paper_assign' p.pk %}" class="as-mini as-mini-green">Assign</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="as-card p-10 text-center">
+            <p class="text-4xl mb-3">🗂️</p>
+            <p class="font-black text-slate-700">No papers yet</p>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Build your first assessment paper from the question bank.</p>
+            <a href="{% url 'assessments:paper_create' %}" class="as-btn mt-5">＋ Create a paper</a>
+        </div>
+        {% endif %}
+
+        {% else %}
+        <!-- ================= QUESTION BANK ================= -->
+        <form method="GET" action="{% url 'assessments:library_tab' 'questions' %}" class="as-card p-5 mb-6">
+            <div class="flex flex-wrap items-end gap-3">
+                <div class="flex-1 min-w-[200px]">
+                    <label class="as-label">Search</label>
+                    <input type="text" name="q" value="{{ request.GET.q }}" placeholder="Question text, strand, topic…" class="as-input">
+                </div>
+                <div class="min-w-[140px]">
+                    <label class="as-label">Subject</label>
+                    <select name="subject" class="as-input">
+                        <option value="">All</option>
+                        {% for s in subjects %}<option value="{{ s.id }}" {% if request.GET.subject == s.id|stringformat:'i' %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="min-w-[120px]">
+                    <label class="as-label">Grade</label>
+                    <select name="grade" class="as-input">
+                        <option value="">All</option>
+                        {% for g in grades %}<option value="{{ g.id }}" {% if request.GET.grade == g.id|stringformat:'i' %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="min-w-[120px]">
+                    <label class="as-label">Type</label>
+                    <select name="qtype" class="as-input">
+                        <option value="">All</option>
+                        {% for v, l in qtypes %}<option value="{{ v }}" {% if request.GET.qtype == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="min-w-[110px]">
+                    <label class="as-label">Difficulty</label>
+                    <select name="difficulty" class="as-input">
+                        <option value="">All</option>
+                        {% for v, l in difficulties %}<option value="{{ v }}" {% if request.GET.difficulty == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="min-w-[100px]">
+                    <label class="as-label">Term</label>
+                    <select name="term" class="as-input">
+                        <option value="">Any</option>
+                        {% for v, l in terms %}<option value="{{ v }}" {% if request.GET.term == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="min-w-[110px]">
+                    <label class="as-label">Strand</label>
+                    <input type="text" name="strand" value="{{ request.GET.strand }}" class="as-input">
+                </div>
+                <div class="min-w-[110px]">
+                    <label class="as-label">Topic</label>
+                    <input type="text" name="topic" value="{{ request.GET.topic }}" class="as-input">
+                </div>
+                <button type="submit" class="as-btn-ghost">Filter</button>
+            </div>
+        </form>
+
+        <div class="as-card overflow-hidden">
+            {% if questions %}
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-slate-50 border-b border-slate-100">
+                        <tr>
+                            <th class="as-th">Question</th>
+                            <th class="as-th">Subject · Grade</th>
+                            <th class="as-th">Strand / Topic</th>
+                            <th class="as-th">Type</th>
+                            <th class="as-th">Marks</th>
+                            <th class="as-th">Difficulty</th>
+                            <th class="as-th"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for q in questions %}
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="as-td max-w-md">
+                                <p class="as-qtext">{{ q.text|striptags|truncatewords:30 }}</p>
+                                {% if q.qtype == 'MCQ' %}
+                                <p class="text-[11px] text-slate-400 font-semibold mt-1">{{ q.options|length }} options · answer: {{ q.correct_answer_text|truncatechars:40 }}</p>
+                                {% elif q.qtype == 'TRUE_FALSE' %}
+                                <p class="text-[11px] text-slate-400 font-semibold mt-1">answer: {{ q.correct_answer_text }}</p>
+                                {% elif q.qtype == 'MATCHING' %}
+                                <p class="text-[11px] text-slate-400 font-semibold mt-1">{{ q.pairs|length }} pairs</p>
+                                {% endif %}
+                                {% if q.is_central %}<span class="as-badge as-badge-navy mt-1">Mwalimu Library</span>{% endif %}
+                            </td>
+                            <td class="as-td whitespace-nowrap">{{ q.subject.name }}<br><span class="text-[11px] text-slate-400">{{ q.grade.name }}</span></td>
+                            <td class="as-td"><span class="text-xs">{{ q.strand|default:'—' }}<br>{{ q.topic|default:'' }}</span></td>
+                            <td class="as-td"><span class="as-badge as-badge-sky">{{ q.get_qtype_display }}</span></td>
+                            <td class="as-td">{{ q.marks|floatformat:"-1" }}</td>
+                            <td class="as-td"><span class="as-badge {% if q.difficulty == 'EASY' %}as-badge-green{% elif q.difficulty == 'HARD' %}as-badge-rose{% else %}as-badge-amber{% endif %}">{{ q.get_difficulty_display }}</span></td>
+                            <td class="as-td whitespace-nowrap">
+                                {% if not q.is_central %}
+                                <a href="{% url 'assessments:question_edit' q.pk %}" class="as-mini as-mini-blue">Edit</a>
+                                <form method="POST" action="{% url 'assessments:question_delete' q.pk %}" class="inline" onsubmit="return confirm('Delete this question?')">
+                                    {% csrf_token %}
+                                    <button class="as-mini as-mini-rose">Del</button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest px-4 py-3 border-t border-slate-100">Showing {{ questions|length }} of {{ question_total }} · {{ central_count }} central Mwalimu library items</p>
+            {% else %}
+            <div class="p-10 text-center">
+                <p class="text-4xl mb-3">🏦</p>
+                <p class="font-black text-slate-700">The question bank is empty</p>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Add questions tagged by subject, grade, strand and topic.</p>
+                <a href="{% url 'assessments:question_create' %}" class="as-btn mt-5">＋ Add a question</a>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% include 'portal/partials/grade_subject_filter.html' %}
+<script>
+    bindGradeSubjects(document.querySelector('select[name="pgrade"]'),
+                      document.querySelector('select[name="psubject"]'));
+    bindGradeSubjects(document.querySelector('select[name="grade"]'),
+                      document.querySelector('select[name="subject"]'));
+</script>
+{% endblock %}

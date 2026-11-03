@@ -1,0 +1,485 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% block title %}{{ election.title }} | Elections{% endblock %}
+{% block extra_css %}{% include 'elections/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8" x-data="{ editCandidate: null, showSettings: false }">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <!-- Header -->
+        <div class="mb-8">
+            <a href="{% url 'elections:list' %}" class="text-indigo-600 hover:text-indigo-800 text-xs font-black uppercase tracking-widest">&larr; All Elections</a>
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h1 class="text-3xl font-black text-slate-900 tracking-tight">{{ election.title }}</h1>
+                    <p class="text-sm text-slate-500 font-semibold mt-1">
+                        {% if election.academic_term %}{{ election.academic_term.name }} {{ election.academic_term.year }} · {% endif %}
+                        Created {{ election.created_at|date:"d M Y" }}
+                        {% if election.returning_officer %}
+                        · Returning Officer: <span class="text-slate-700">{{ election.returning_officer.first_name }} {{ election.returning_officer.last_name }}</span>
+                        {% else %}
+                        · <span class="text-amber-600">No returning officer assigned</span>
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="badge {% if election.status == 'OPEN' %}badge-emerald{% elif election.status == 'CLOSED' %}badge-amber{% elif election.status == 'DECLARED' %}badge-violet{% else %}badge-slate{% endif %} !text-xs !px-4 !py-1.5">
+                        {{ election.get_status_display }}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action bar -->
+        <div class="el-card p-5 mb-8 flex flex-wrap items-center gap-3">
+            <form method="POST" action="{% url 'elections:status' election.pk %}" class="contents">
+                {% csrf_token %}
+                {% if election.status == 'DRAFT' %}
+                <button name="action" value="open" class="btn-primary">▶ Open Voting</button>
+                {% elif election.status == 'OPEN' %}
+                <button name="action" value="close" class="btn-danger !py-2.5 !px-5" onclick="return confirm('Close voting? No more ballots can be cast.')">■ Close Voting</button>
+                <button name="action" value="back_to_draft" class="btn-ghost">↩ Back to Draft</button>
+                {% elif election.status == 'CLOSED' %}
+                <button name="action" value="declare" class="btn-primary" onclick="return confirm('Declare results? This locks the election.')">🏆 Declare Results</button>
+                <button name="action" value="reopen" class="btn-ghost">↩ Reopen Voting</button>
+                {% endif %}
+            </form>
+            <span class="flex-1"></span>
+            <a href="{% url 'elections:results' election.pk %}" class="btn-ghost">📊 Results Dashboard</a>
+            <a href="{% url 'elections:campaign' election.pk %}" target="_blank" class="btn-ghost">📣 Campaign Corner</a>
+            <a href="{{ booth_url }}" target="_blank" class="btn-ghost">🗳️ Voting Link</a>
+            <button @click="showSettings = true" class="btn-ghost">⚙️ Settings</button>
+            {% if election.status == 'DRAFT' %}
+            <form method="POST" action="{% url 'elections:delete' election.pk %}" onsubmit="return confirm('Delete this election entirely?')">
+                {% csrf_token %}
+                <button class="btn-danger">🗑</button>
+            </form>
+            {% endif %}
+        </div>
+
+        <!-- Pipeline funnel -->
+        <div class="el-card p-6 mb-8">
+            <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-5">Candidate Pipeline</h2>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                {% for status, label in statuses %}
+                <div class="p-4 rounded-2xl text-center
+                    {% if status == 'APPLIED' %}bg-slate-50{% elif status == 'CLEARED' %}bg-sky-50{% elif status == 'VETTED' %}bg-amber-50{% elif status == 'SHORTLISTED' %}bg-emerald-50{% else %}bg-rose-50{% endif %}">
+                    <p class="text-3xl font-black
+                        {% if status == 'APPLIED' %}text-slate-700{% elif status == 'CLEARED' %}text-sky-700{% elif status == 'VETTED' %}text-amber-700{% elif status == 'SHORTLISTED' %}text-emerald-700{% else %}text-rose-700{% endif %}">
+                        {{ funnel|get_item:status|default:0 }}
+                    </p>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-500 mt-1">{{ label }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="text-[10px] text-slate-400 font-semibold mt-4 ml-1">Only <span class="font-black text-emerald-600">SHORTLISTED</span> candidates appear on the digital ballot paper.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+            <!-- Positions -->
+            <div class="el-card p-6">
+                <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Positions ({{ positions|length }})</h2>
+                <div class="space-y-2 mb-5">
+                    {% for position in positions %}
+                    <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+                        <div>
+                            <p class="font-black text-slate-800 text-sm">{{ position.name }}</p>
+                            <p class="text-[9px] font-bold uppercase tracking-widest {% if position.scope == 'STATION' %}text-violet-500{% else %}text-slate-400{% endif %}">
+                                {{ position.get_scope_display }}
+                            </p>
+                        </div>
+                        <form method="POST" action="{% url 'elections:position_delete' election.pk position.pk %}" onsubmit="return confirm('Remove position {{ position.name }}?')">
+                            {% csrf_token %}
+                            <button class="btn-mini btn-mini-rose">✕</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+                <form method="POST" action="{% url 'elections:position_add' election.pk %}" class="space-y-3 pt-4 border-t border-slate-100">
+                    {% csrf_token %}
+                    <input type="text" name="name" required placeholder="e.g. Games Captain" class="el-input !py-2.5 text-sm">
+                    <select name="scope" class="el-input !py-2.5 text-sm">
+                        <option value="SCHOOL">Whole School</option>
+                        <option value="STATION">Per Polling Station (e.g. Class Rep)</option>
+                    </select>
+                    <button class="btn-primary w-full justify-center">＋ Add Position</button>
+                </form>
+            </div>
+
+            <!-- Voter codes -->
+            <div class="el-card p-6">
+                <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Voter Codes</h2>
+                <div class="grid grid-cols-2 gap-3 mb-5">
+                    <div class="p-4 bg-indigo-50 rounded-2xl text-center">
+                        <p class="text-3xl font-black text-indigo-700">{{ codes_count }}</p>
+                        <p class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Codes Issued</p>
+                    </div>
+                    <div class="p-4 bg-emerald-50 rounded-2xl text-center">
+                        <p class="text-3xl font-black text-emerald-700">{{ codes_used }}</p>
+                        <p class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Used</p>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-500 font-semibold mb-4">Each student votes once with a unique code. Generate codes from the student registry, print and distribute them.</p>
+                <form method="POST" action="{% url 'elections:codes_generate' election.pk %}">
+                    {% csrf_token %}
+                    <button class="btn-primary w-full justify-center mb-2">⚡ Generate Missing Codes</button>
+                </form>
+                {% if codes_count %}
+                <a href="{% url 'elections:codes_print' election.pk %}" target="_blank" class="btn-ghost w-full justify-center">🖨 Print Codes</a>
+                {% endif %}
+            </div>
+
+            <!-- Shareable public voting link -->
+            <div class="el-card p-6">
+                <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">Shareable Voting Link</h2>
+                <p class="text-xs text-slate-500 font-semibold mb-3">Anyone with this link can vote — no account needed, just their unique voter code.</p>
+
+                <div class="flex items-center gap-3 mb-3">
+                    <img src="{{ booth_qr }}" alt="Voting link QR" class="w-20 h-20 rounded-xl border border-slate-200 flex-shrink-0">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[10px] font-mono text-slate-500 break-all">{{ booth_url }}</p>
+                        <span class="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest {% if election.vote_link_enabled %}bg-emerald-100 text-emerald-700{% else %}bg-rose-100 text-rose-600{% endif %}">
+                            {% if election.vote_link_enabled %}● Link active{% else %}○ Link off{% endif %}
+                        </span>
+                        <p class="text-[10px] font-bold text-slate-400 mt-1">Turnout: {{ turnout_used }}/{{ turnout_total }} codes used</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <button type="button" onclick="navigator.clipboard.writeText('{{ booth_url }}');this.textContent='✓ Copied'"
+                            class="btn-ghost justify-center !py-2 text-[10px]">📋 Copy</button>
+                    <a href="https://wa.me/?text={{ booth_url|urlencode }}" target="_blank" class="btn-ghost justify-center !py-2 text-[10px]">💬 WhatsApp</a>
+                    <a href="sms:?body={{ booth_url|urlencode }}" class="btn-ghost justify-center !py-2 text-[10px]">📱 SMS</a>
+                    <a href="mailto:?subject={{ election.title|urlencode }}%20voting%20link&body={{ booth_url|urlencode }}" class="btn-ghost justify-center !py-2 text-[10px]">✉️ Email</a>
+                </div>
+
+                <form method="POST" action="{% url 'elections:vote_link_action' election.pk %}" class="grid grid-cols-2 gap-2">
+                    {% csrf_token %}
+                    <button name="action" value="toggle" class="btn-ghost justify-center !py-2 text-[10px]">
+                        {% if election.vote_link_enabled %}⏸ Disable link{% else %}▶ Enable link{% endif %}
+                    </button>
+                    <button name="action" value="regenerate" class="btn-ghost justify-center !py-2 text-[10px]"
+                            onclick="return confirm('Regenerate the link? The old link stops working immediately.')">↻ New link</button>
+                </form>
+            </div>
+
+            <!-- Voting station links -->
+            <div class="el-card p-6">
+                <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Voting Station Links</h2>
+                <p class="text-xs text-slate-500 font-semibold mb-4">A secure link per device. The assigned teacher opens it, enters their personal PIN once, then students vote with their codes — no staff login on the device.</p>
+
+                {% for vl in voting_links %}
+                <div class="p-3 rounded-xl border {% if vl.status == 'ACTIVE' %}border-emerald-200 bg-emerald-50{% elif vl.status == 'PAUSED' %}border-amber-200 bg-amber-50{% else %}border-slate-200 bg-slate-50{% endif %} mb-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="text-sm font-black text-slate-800 truncate">{{ vl.label }}</p>
+                            <p class="text-[10px] font-bold text-slate-500 truncate">
+                                👤 {{ vl.teacher.first_name }} {{ vl.teacher.last_name }} · {{ vl.status }}
+                            </p>
+                        </div>
+                        <button type="button" onclick="navigator.clipboard.writeText('{{ request.scheme }}://{{ request.get_host }}/vote/{{ vl.token }}/');this.textContent='✓'"
+                                class="flex-shrink-0 px-2.5 py-1.5 text-[10px] font-black bg-white border border-slate-200 rounded-lg hover:border-indigo-300 text-slate-600">📋 Copy</button>
+                    </div>
+                    <p class="text-[10px] font-mono text-slate-400 truncate mt-1">/vote/{{ vl.token }}/</p>
+                    {% if vlink_pins %}
+                        {% with pin=vlink_pins|get_item:vl.pk %}
+                        {% if pin %}
+                        <p class="mt-2 text-sm font-black text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2">
+                            Teacher PIN: <span class="font-mono tracking-[0.3em]">{{ pin }}</span> — shown once
+                        </p>
+                        {% endif %}
+                        {% endwith %}
+                    {% endif %}
+                    <div class="flex gap-1.5 mt-2 flex-wrap">
+                        {% if vl.status == 'ACTIVE' %}
+                        <form method="POST" action="{% url 'elections:voting_link_action' election.pk vl.pk %}">{% csrf_token %}<input type="hidden" name="action" value="pause"><button class="px-2 py-1 text-[9px] font-black uppercase rounded-lg bg-amber-100 text-amber-700 hover:bg-amber-200">Pause</button></form>
+                        {% else %}
+                        <form method="POST" action="{% url 'elections:voting_link_action' election.pk vl.pk %}">{% csrf_token %}<input type="hidden" name="action" value="resume"><button class="px-2 py-1 text-[9px] font-black uppercase rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200">Resume</button></form>
+                        {% endif %}
+                        <form method="POST" action="{% url 'elections:voting_link_action' election.pk vl.pk %}">{% csrf_token %}<input type="hidden" name="action" value="reset_pin"><button class="px-2 py-1 text-[9px] font-black uppercase rounded-lg bg-indigo-100 text-indigo-700 hover:bg-indigo-200" onclick="return confirm('Reset the teacher PIN?')">New PIN</button></form>
+                        <form method="POST" action="{% url 'elections:voting_link_action' election.pk vl.pk %}" onsubmit="return confirm('Delete this voting link?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="px-2 py-1 text-[9px] font-black uppercase rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200">Delete</button></form>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="text-xs text-slate-400 font-semibold mb-3">No station links yet.</p>
+                {% endfor %}
+
+                <form method="POST" action="{% url 'elections:voting_link_create' election.pk %}" class="space-y-2 mt-2">
+                    {% csrf_token %}
+                    <select name="teacher" class="el-input" required>
+                        <option value="">— Assign teacher —</option>
+                        {% for teacher in teachers %}
+                        <option value="{{ teacher.id }}">{{ teacher.first_name }} {{ teacher.last_name }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="text" name="label" class="el-input" placeholder="Station label (e.g. Main Hall — Tablet 1)" maxlength="100">
+                    <button class="btn-primary w-full justify-center">🔗 Create Voting Link</button>
+                </form>
+            </div>
+
+            <!-- Polling stations + vetting -->
+            <div class="el-card p-6">
+                <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Polling Stations ({{ stations|length }})</h2>
+                <div class="flex flex-wrap gap-2 mb-6">
+                    {% for station in stations %}
+                    <span class="badge badge-sky">{{ station.label }}</span>
+                    {% endfor %}
+                </div>
+                <p class="text-[10px] text-slate-400 font-semibold mb-5">Each stream is a polling station. Grades without streams count as their own station.</p>
+
+                <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-3 pt-4 border-t border-slate-100">Vetting Schedule</h2>
+                <div class="space-y-2 max-h-48 overflow-y-auto">
+                    {% for cand in vetting_schedule %}
+                    <div class="flex items-center gap-3 p-2 bg-amber-50 rounded-xl">
+                        <span class="text-amber-500">📅</span>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-black text-slate-800 truncate">{{ cand.student.first_name }} {{ cand.student.last_name }}</p>
+                            <p class="text-[9px] font-bold text-amber-600">{{ cand.vetting_at|date:"d M Y H:i" }} · {{ cand.position.name }}</p>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-xs text-slate-400 italic">No vetting dates set.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Candidates by position -->
+        {% for position in positions %}
+        <div class="el-card p-6 mb-6">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <h2 class="text-lg font-black text-slate-900">{{ position.name }}</h2>
+                    <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">{{ position.get_scope_display }}</p>
+                </div>
+                <span class="badge badge-slate">{{ position.candidates.all|length }} candidate(s)</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b border-slate-100">
+                            <th class="el-th">Candidate</th>
+                            <th class="el-th">Station</th>
+                            <th class="el-th">Status</th>
+                            <th class="el-th">Vetting</th>
+                            <th class="el-th text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                        {% for cand in position.candidates.all %}
+                        <tr>
+                            <td class="el-td">
+                                <div class="flex items-center gap-3">
+                                    {% if cand.ballot_photo %}
+                                    <img src="{{ cand.ballot_photo.url }}" class="candidate-photo">
+                                    {% else %}
+                                    <div class="avatar-fallback">{{ cand.student.first_name|slice:":1" }}{{ cand.student.last_name|slice:":1" }}</div>
+                                    {% endif %}
+                                    <div>
+                                        <p class="font-black text-slate-900">{{ cand.student.first_name }} {{ cand.student.last_name }}</p>
+                                        <p class="text-[10px] font-bold text-slate-400 font-mono">{{ cand.student.admission_number }}</p>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="el-td text-slate-500 text-xs">
+                                {% if cand.student.stream %}{{ cand.student.stream.grade.name }} {{ cand.student.stream.name }}{% else %}{{ cand.student.grade.name }}{% endif %}
+                            </td>
+                            <td class="el-td">
+                                {% if cand.declared_unopposed %}
+                                <span class="badge badge-emerald" title="Declared winner — no other candidates">★ Winner · Unopposed</span>
+                                {% else %}
+                                <span class="badge {% if cand.status == 'SHORTLISTED' %}badge-emerald{% elif cand.status == 'VETTED' %}badge-amber{% elif cand.status == 'CLEARED' %}badge-sky{% elif cand.status == 'REJECTED' %}badge-rose{% else %}badge-slate{% endif %}">
+                                    {{ cand.get_status_display }}
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="el-td text-xs text-slate-500">{{ cand.vetting_at|date:"d M Y H:i"|default:"—" }}</td>
+                            <td class="el-td text-right">
+                                <div class="flex justify-end gap-1.5 flex-wrap">
+                                    {% if cand.status != 'SHORTLISTED' and cand.status != 'REJECTED' %}
+                                    <form method="POST" action="{% url 'elections:candidate_status' election.pk cand.pk %}" class="inline">
+                                        {% csrf_token %}
+                                        <button name="action" value="advance" class="btn-mini btn-mini-emerald" title="Move to next stage">
+                                            → {% if cand.status == 'APPLIED' %}Clear{% elif cand.status == 'CLEARED' %}Vet{% else %}Shortlist{% endif %}
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="{% url 'elections:candidate_status' election.pk cand.pk %}" class="inline">
+                                        {% csrf_token %}
+                                        <button name="action" value="reject" class="btn-mini btn-mini-rose" onclick="return confirm('Reject this candidate?')">Reject</button>
+                                    </form>
+                                    {% elif cand.status == 'REJECTED' %}
+                                    <form method="POST" action="{% url 'elections:candidate_status' election.pk cand.pk %}" class="inline">
+                                        {% csrf_token %}
+                                        <button name="action" value="reset" class="btn-mini btn-mini-slate">↩ Re-apply</button>
+                                    </form>
+                                    {% endif %}
+                                    {% if cand.declared_unopposed %}
+                                    <form method="POST" action="{% url 'elections:candidate_status' election.pk cand.pk %}" class="inline"
+                                          onsubmit="return confirm('Revoke the unopposed declaration for {{ cand.student.first_name|escapejs }}?')">
+                                        {% csrf_token %}
+                                        <button name="action" value="revoke_unopposed" class="btn-mini btn-mini-rose" title="Revoke unopposed win">↩ Unopposed</button>
+                                    </form>
+                                    {% elif position.unopposed_candidate and position.unopposed_candidate.pk == cand.pk %}
+                                    <form method="POST" action="{% url 'elections:candidate_status' election.pk cand.pk %}" class="inline"
+                                          onsubmit="return confirm('Declare {{ cand.student.first_name|escapejs }} winner of {{ position.name|escapejs }} unopposed? No vote will be needed.')">
+                                        {% csrf_token %}
+                                        <button name="action" value="declare_unopposed" class="btn-mini btn-mini-emerald" title="Declare winner — no other candidates applied">★ Unopposed</button>
+                                    </form>
+                                    {% endif %}
+                                    <button type="button" class="btn-mini btn-mini-indigo"
+                                        @click='editCandidate = {
+                                            id: {{ cand.pk }},
+                                            name: "{{ cand.student.first_name|escapejs }} {{ cand.student.last_name|escapejs }}",
+                                            position: "{{ position.name|escapejs }}",
+                                            manifesto: {{ cand.manifesto|escapejs|safe|default:'""' }},
+                                            campaign_message: {{ cand.campaign_message|escapejs|safe|default:'""' }},
+                                            vetting_at: "{% if cand.vetting_at %}{{ cand.vetting_at|date:"Y-m-d\TH:i" }}{% endif %}",
+                                            update_url: "{% url 'elections:candidate_update' election.pk cand.pk %}",
+                                            application_url: "{% url 'elections:candidate_application' election.pk cand.pk %}"
+                                        }'>✎ Edit</button>
+                                    <a href="{% url 'elections:candidate_application' election.pk cand.pk %}" target="_blank" class="btn-mini btn-mini-slate" title="Printable application form">🖨 Form</a>
+                                    {% if not cand.votes.exists %}
+                                    <form method="POST" action="{% url 'elections:candidate_delete' election.pk cand.pk %}" class="inline" onsubmit="return confirm('Remove this candidate?')">
+                                        {% csrf_token %}
+                                        <button class="btn-mini btn-mini-rose">✕</button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="el-td text-center text-slate-400 italic py-6">No candidates for this position yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endfor %}
+
+        <!-- Add candidate -->
+        <div class="el-card p-6 mb-8">
+            <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">Add Candidate from Student Registry</h2>
+            <form method="POST" action="{% url 'elections:candidate_add' election.pk %}" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                {% csrf_token %}
+                <div>
+                    <label class="el-label">Position</label>
+                    <select name="position" required class="el-input">
+                        {% for position in positions %}
+                        <option value="{{ position.id }}">{{ position.name }} ({{ position.get_scope_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="el-label">Student</label>
+                    <select name="student" required class="el-input">
+                        {% for student in students %}
+                        <option value="{{ student.id }}">
+                            {{ student.first_name }} {{ student.last_name }} — {{ student.admission_number }} · {% if student.stream %}{{ student.stream.grade.name }} {{ student.stream.name }}{% else %}{{ student.grade.name }}{% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button class="btn-primary">＋ Add Candidate</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== Candidate edit modal ===== -->
+    <div x-show="editCandidate" x-cloak class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div @click.outside="editCandidate = null" class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden max-h-[90vh] overflow-y-auto">
+            <div class="p-6 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                <div>
+                    <h3 class="text-lg font-black text-slate-900" x-text="editCandidate?.name"></h3>
+                    <p class="text-xs text-slate-500 font-bold uppercase tracking-widest" x-text="editCandidate?.position"></p>
+                </div>
+                <button @click="editCandidate = null" class="text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
+            </div>
+            <form method="POST" :action="editCandidate?.update_url" enctype="multipart/form-data" class="p-6 space-y-5">
+                {% csrf_token %}
+                <div>
+                    <label class="el-label">Vetting Date & Time</label>
+                    <input type="datetime-local" name="vetting_at" class="el-input" :value="editCandidate?.vetting_at">
+                </div>
+                <div>
+                    <label class="el-label">Manifesto</label>
+                    <textarea name="manifesto" rows="4" class="el-input" placeholder="What the candidate stands for…" x-text="editCandidate?.manifesto"></textarea>
+                </div>
+                <div>
+                    <label class="el-label">Campaign Message</label>
+                    <textarea name="campaign_message" rows="2" class="el-input" placeholder="Short campaign slogan shown in the campaign corner…" x-text="editCandidate?.campaign_message"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="el-label">Ballot Photo</label>
+                        <input type="file" name="photo" accept="image/*" class="el-input !py-2 text-xs">
+                        <label class="flex items-center gap-2 mt-2 text-xs font-bold text-slate-500">
+                            <input type="checkbox" name="remove_photo" value="true" class="w-4 h-4 rounded border-slate-300"> Remove photo
+                        </label>
+                    </div>
+                    <div>
+                        <label class="el-label">Campaign Poster</label>
+                        <input type="file" name="poster" accept="image/*" class="el-input !py-2 text-xs">
+                        <label class="flex items-center gap-2 mt-2 text-xs font-bold text-slate-500">
+                            <input type="checkbox" name="remove_poster" value="true" class="w-4 h-4 rounded border-slate-300"> Remove poster
+                        </label>
+                    </div>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <a :href="editCandidate?.application_url" target="_blank" class="btn-ghost flex-1 justify-center">🖨 Application Form</a>
+                    <button type="submit" class="btn-primary flex-1 justify-center">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== Election settings modal ===== -->
+    <div x-show="showSettings" x-cloak class="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div @click.outside="showSettings = false" class="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div class="p-6 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                <h3 class="text-lg font-black text-slate-900">Election Settings</h3>
+                <button @click="showSettings = false" class="text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
+            </div>
+            <form method="POST" action="{% url 'elections:update' election.pk %}" class="p-6 space-y-5">
+                {% csrf_token %}
+                <div>
+                    <label class="el-label">Title</label>
+                    <input type="text" name="title" value="{{ election.title }}" required class="el-input">
+                </div>
+                <div>
+                    <label class="el-label">Academic Term</label>
+                    <select name="academic_term" class="el-input">
+                        <option value="">— None —</option>
+                        {% for term in terms %}
+                        <option value="{{ term.id }}" {% if election.academic_term_id == term.id %}selected{% endif %}>{{ term.name }} {{ term.year }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="el-label">Returning Officer</label>
+                    <select name="returning_officer" class="el-input">
+                        <option value="">— Not assigned —</option>
+                        {% for teacher in teachers %}
+                        <option value="{{ teacher.id }}" {% if election.returning_officer_id == teacher.id %}selected{% endif %}>{{ teacher.first_name }} {{ teacher.last_name }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="text-[10px] text-slate-400 font-semibold mt-1">The teacher who presides over the election and signs off results &amp; certificates.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="el-label">Voting Opens (optional)</label>
+                        <input type="datetime-local" name="voting_opens" class="el-input" value="{% if election.voting_opens %}{{ election.voting_opens|date:'Y-m-d\TH:i' }}{% endif %}">
+                    </div>
+                    <div>
+                        <label class="el-label">Voting Closes (optional)</label>
+                        <input type="datetime-local" name="voting_closes" class="el-input" value="{% if election.voting_closes %}{{ election.voting_closes|date:'Y-m-d\TH:i' }}{% endif %}">
+                    </div>
+                </div>
+                <p class="text-[10px] text-slate-400 font-semibold">Leave the times empty to control voting manually with the Open/Close buttons.</p>
+                <button type="submit" class="btn-primary w-full justify-center">Save Settings</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

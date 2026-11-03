@@ -1,0 +1,61 @@
+{% extends 'portal/base.html' %}
+{% block title %}Vote — {{ election.title }}{% endblock %}
+{% block extra_css %}
+<style>
+    body { background: linear-gradient(135deg, #0b3b5e, #1b4f72, #2c6e9e) !important; min-height: 100vh; }
+    .orb, .grid-overlay, .animated-bg, .bg-canvas { display: none !important; }
+    .vote-card {
+        background: rgba(255,255,255,0.97); border-radius: 2rem;
+        box-shadow: 0 25px 60px -15px rgba(0,0,0,0.4);
+    }
+    .code-input {
+        font-family: ui-monospace, monospace; font-size: 1.75rem; letter-spacing: 0.35em;
+        text-align: center; text-transform: uppercase;
+        padding: 1rem 1.5rem; border: 2px solid #e2e8f0; border-radius: 1.25rem;
+        width: 100%; outline: none; font-weight: 900; color: #0f172a;
+        transition: all 0.2s ease;
+    }
+    .code-input:focus { border-color: #4f46e5; box-shadow: 0 0 0 4px rgba(99,102,241,0.15); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center p-4">
+    <div class="vote-card w-full max-w-md p-10 text-center">
+        <div class="w-20 h-20 bg-indigo-100 rounded-3xl mx-auto flex items-center justify-center mb-6 border border-indigo-200">
+            <span class="text-4xl">🗳️</span>
+        </div>
+        <h1 class="text-2xl font-black text-slate-900 tracking-tight">{{ election.title }}</h1>
+        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest mt-2 mb-8">{{ election.school.name }}</p>
+
+        {% if locked_out %}
+        <div class="p-5 rounded-2xl bg-rose-50 text-rose-600 font-bold text-sm">
+            🚫 Too many wrong codes on this device. Ask an election official for help.
+        </div>
+        {% elif election.is_open %}
+        <p class="text-sm font-bold text-slate-600 mb-4">Enter your unique voter code to continue</p>
+        <form method="POST" class="space-y-4">
+            {% csrf_token %}
+            <input type="text" name="code" required maxlength="10" autocomplete="off"
+                   placeholder="XXXXXXXX" class="code-input" autofocus>
+            <button type="submit"
+                    class="w-full py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-indigo-200">
+                Verify &amp; Vote →
+            </button>
+        </form>
+        {% else %}
+        <div class="p-5 rounded-2xl {% if election.status == 'DRAFT' %}bg-amber-50 text-amber-700{% elif election.status == 'CLOSED' %}bg-slate-100 text-slate-600{% else %}bg-violet-50 text-violet-700{% endif %} font-bold text-sm">
+            {% if election.status == 'DRAFT' %}
+            ⏳ Voting has not opened yet.
+            {% elif election.status == 'CLOSED' %}
+            🔒 Voting has closed. Results are being compiled.
+            {% else %}
+            🏆 Voting has closed and results have been declared.
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-8">One code · One ballot · Secret vote</p>
+    </div>
+</div>
+{% endblock %}

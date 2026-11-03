@@ -1,8 +1,24 @@
 {% extends 'portal/base.html' %}
+{% load custom_filters %}
 
 {% block title %}School Branding | Mwalimu Ease{% endblock %}
 
 {% block extra_css %}
+<style>
+    .br-page { background:#f3f4f8 !important; font-family:"IBM Plex Sans",Inter,system-ui,sans-serif; }
+    .br-page h1 { font-size:22px !important; font-weight:600 !important; letter-spacing:-0.01em !important; margin-bottom:6px !important; }
+    .br-page .report-card { background:#fff !important; border:1px solid #eaeaea !important; border-radius:10px !important; box-shadow:none !important; padding:22px 24px !important; }
+    .br-page .report-card h3 { font-size:14px !important; font-weight:600 !important; }
+    .br-page .report-card h3 span { width:26px !important; height:26px !important; border-radius:6px !important; font-size:10px !important; }
+    .br-page label { font-size:12px !important; font-weight:500 !important; color:#5d5f60 !important; text-transform:none !important; letter-spacing:0 !important; }
+    .br-page input[type=text], .br-page input[type=email], .br-page input[type=url], .br-page input[type=number], .br-page textarea, .br-page select {
+        background:#fff !important; border:1px solid #cdced1 !important; border-radius:6px !important; font-size:14px !important; font-weight:400 !important; padding:8px 12px !important; }
+    .br-page input:focus, .br-page select:focus, .br-page textarea:focus { border-color:#4f46e5 !important; box-shadow:0 0 0 3px rgba(79,70,229,.13) !important; }
+    .br-page input[type=color] { width:44px; height:32px; padding:2px; border:1px solid #cdced1; border-radius:6px; }
+    .br-page button, .br-page a[class*="bg-"] { border-radius:6px !important; font-size:12px !important; font-weight:500 !important; letter-spacing:0 !important; text-transform:none !important; box-shadow:none !important; }
+    .br-page .report-card > div[style*="border-top"], .br-page .report-card[style*="border-top"] { border-top-width:3px !important; }
+</style>
+
 <style>
     .report-card {
         background: white;
@@ -10,8 +26,8 @@
         transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
         position: relative;
         overflow: hidden;
-        box-shadow: 0 15px 30px -10px rgba(0, 0, 0, 0.3);
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 15px 30px -10px rgba(0, 0, 0, 0.03);
+        border: 1px solid rgba(15, 23, 42, 0.05);
     }
     
     .card-sky { background: #f0f9ff; border-top: 5px solid #0ea5e9; }
@@ -19,96 +35,92 @@
     .card-violet { background: #f5f3ff; border-top: 5px solid #8b5cf6; }
 
     .text-report-dark { color: #0f172a; }
-    .text-report-muted { color: #475569; }
-    
-    .file-input-label {
-        @apply block w-full text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2;
-    }
+    .text-report-muted { color: #64748b; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen" 
-     x-data="{ 
-        loaded: false,
-        logoPreview: '{% if branding.logo %}{{ branding.logo.url }}{% endif %}',
-        stampPreview: '{% if branding.school_stamp %}{{ branding.school_stamp.url }}{% endif %}',
-        sigPreview: '{% if branding.head_signature %}{{ branding.head_signature.url }}{% endif %}',
-        previewImage(event, type) {
-            const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    if (type === 'logo') this.logoPreview = e.target.result;
-                    if (type === 'stamp') this.stampPreview = e.target.result;
-                    if (type === 'sig') this.sigPreview = e.target.result;
-                };
-                reader.readAsDataURL(file);
-            }
-        }
-     }" 
-     x-init="setTimeout(() => loaded = true, 100)">
-    
-    {% include 'portal/partials/sidebar.html' with active='reports' %}
-
-    <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
-        <div class="max-w-4xl mx-auto">
+<div class="br-page min-h-screen bg-transparent" x-data="{ 
+    loaded: false, 
+    logoPreview: '{% if branding.logo %}{{ branding.logo.url }}{% endif %}',
+    stampPreview: '{% if branding.school_stamp %}{{ branding.school_stamp.url }}{% endif %}',
+    sigPreview: '{% if branding.head_signature %}{{ branding.head_signature.url }}{% endif %}',
+    ttSigPreview: '{% if branding.timetabler_signature %}{{ branding.timetabler_signature.url }}{% endif %}',
+    clearLogo: false,
+    clearStamp: false,
+    clearSig: false,
+    clearTtSig: false,
+    saving: false,
+    autoSaving: false,
+    autoSaveMsg: ''
+}" x-init="setTimeout(() => loaded = true, 100)">
+    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
+        <div class="max-w-6xl mx-auto">
             
-            <!-- Header Section -->
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-16"
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-12"
                  x-show="loaded"
                  x-transition:enter="transition ease-out duration-700"
                  x-transition:enter-start="opacity-0 -translate-x-8"
                  x-transition:enter-end="opacity-100 translate-x-0">
                 <div>
-                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-sky-300 hover:text-white mb-6 transition-colors group">
+                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-6 transition-colors group">
                         <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                         <span class="text-[10px] font-black uppercase tracking-widest">Back to Hub</span>
                     </a>
-                    <h1 class="text-5xl font-black text-white tracking-tighter mb-4">
-                        Visual <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 to-indigo-300">Identity</span>
+                    <h1 class="text-5xl font-black text-slate-900 tracking-tighter mb-4">
+                        Visual <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-600 to-indigo-600">Identity</span>
                     </h1>
-                    <p class="text-slate-300 text-lg leading-relaxed font-medium">Configure official institutional branding for all generated documents.</p>
+                    <p class="text-slate-600 text-lg leading-relaxed font-medium">Configure official institutional branding for all generated documents.</p>
                 </div>
                 
-                <a href="{% url 'portal:preview_report_pdf' %}" target="_blank" 
-                   class="px-8 py-4 bg-white text-sky-700 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] transition-all flex items-center gap-3 active:scale-95 group shadow-2xl border-2 border-sky-100">
-                    <div class="w-8 h-8 bg-sky-100 rounded-lg flex items-center justify-center text-sky-600 group-hover:bg-sky-200 transition-all">
+                <a href="{% url 'portal:preview_report_pdf' %}?is_sample=true" target="_blank" 
+                   class="px-8 py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] transition-all flex items-center gap-3 active:scale-95 group shadow-xl shadow-indigo-100 border-2 border-indigo-500">
+                    <div class="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center text-white group-hover:bg-white/30 transition-all">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                     </div>
-                    Live Preview
+                    Preview Sample Report
                 </a>
             </div>
 
-            <form method="POST" enctype="multipart/form-data" class="space-y-12"
+            <form method="POST" id="brandingForm" enctype="multipart/form-data" class="space-y-12"
                   x-show="loaded"
                   x-transition:enter="transition ease-out duration-700 delay-100"
                   x-transition:enter-start="opacity-0 translate-y-8"
-                  x-transition:enter-end="opacity-100 translate-y-0">
+                  x-transition:enter-end="opacity-100 translate-y-0"
+                  @submit="saving = true">
                 {% csrf_token %}
-                
-                <!-- School Name for Reports -->
-                <div class="report-card p-10 bg-white border-t-5 border-indigo-500">
+                <input type="hidden" name="clear_logo" :value="clearLogo">
+                <input type="hidden" name="clear_stamp" :value="clearStamp">
+                <input type="hidden" name="clear_sig" :value="clearSig">
+                <input type="hidden" name="clear_tt_sig" :value="clearTtSig">
+
+                <!-- School Name -->
+                <div class="report-card p-10">
                     <h3 class="text-xl font-black text-report-dark mb-6 flex items-center gap-4">
                         <span class="w-10 h-10 bg-indigo-500/10 rounded-xl flex items-center justify-center text-indigo-600 text-xs border border-indigo-500/20">00</span>
                         Report Card Display Name
                     </h3>
                     <div class="space-y-2">
-                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Custom School Name (displayed on reports)</label>
+                        <label class="text-[10px] font-black uppercase tracking-widest text-slate-600 ml-1">Custom School Name (displayed on reports)</label>
                         <input type="text" name="report_card_name" value="{{ branding.report_card_name|default:request.user.school.name }}" 
                                class="w-full px-6 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl font-black text-slate-900 outline-none focus:border-indigo-500 transition-all"
                                placeholder="e.g. ST. JUDE'S ACADEMY">
-                        <p class="text-[10px] text-slate-400 italic font-medium ml-1">If left blank, the default school name will be used.</p>
+                        <p class="text-[10px] text-slate-600 italic font-medium ml-1">If left blank, the default school name will be used.</p>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                     <!-- Logo Upload -->
                     <div class="report-card card-sky p-10 group relative">
-                        <h3 class="text-xl font-black text-report-dark mb-8 flex items-center gap-4">
-                            <span class="w-10 h-10 bg-sky-500/10 rounded-xl flex items-center justify-center text-sky-600 text-xs border border-sky-500/20">01</span>
-                            Institution Logo
-                        </h3>
+                        <div class="flex justify-between items-start mb-8">
+                            <h3 class="text-xl font-black text-report-dark flex items-center gap-4">
+                                <span class="w-10 h-10 bg-sky-500/10 rounded-xl flex items-center justify-center text-sky-600 text-xs border border-sky-500/20">01</span>
+                                Institution Logo
+                            </h3>
+                            <button type="button" @click="logoPreview = ''; clearLogo = true" x-show="logoPreview" class="p-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-all active:scale-90">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
                         <div class="flex flex-col items-center">
                             <div class="relative w-40 h-40 mb-8 p-4 bg-white rounded-[2.5rem] border-2 border-dashed border-sky-200 flex items-center justify-center overflow-hidden shadow-inner">
                                 <template x-if="logoPreview">
@@ -118,17 +130,25 @@
                                     <svg class="w-16 h-16 text-sky-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                                 </template>
                             </div>
-                            <input type="file" name="logo" @change="previewImage($event, 'logo')" class="block w-full text-[10px] text-report-muted file:mr-4 file:py-3 file:px-6 file:rounded-xl file:border-0 file:text-[10px] file:font-black file:uppercase file:tracking-widest file:bg-sky-600 file:text-white hover:file:bg-sky-500 transition-all cursor-pointer">
-                            <p class="text-[10px] text-report-muted font-bold uppercase tracking-widest mt-6 italic">512x512 Transparent PNG</p>
+                            <input type="file" name="logo" @change="autoSaveImage($event, 'logo')" class="block w-full text-[10px] text-slate-600 file:mr-4 file:py-3 file:px-6 file:rounded-xl file:border-0 file:text-[10px] file:font-black file:uppercase file:tracking-widest file:bg-sky-600 file:text-white hover:file:bg-sky-500 transition-all cursor-pointer">
+                            <div class="h-5 mt-2 flex justify-center">
+                                <span x-show="autoSaveMsg" x-text="autoSaveMsg" class="text-[10px] font-black uppercase tracking-widest" :class="autoSaving ? 'text-sky-600' : 'text-emerald-600'"></span>
+                            </div>
+                            <p class="text-[10px] text-slate-600 font-bold uppercase tracking-widest mt-6 italic">512x512 Transparent PNG</p>
                         </div>
                     </div>
 
                     <!-- Stamp Upload -->
                     <div class="report-card card-emerald p-10 group relative">
-                        <h3 class="text-xl font-black text-report-dark mb-8 flex items-center gap-4">
-                            <span class="w-10 h-10 bg-emerald-500/10 rounded-xl flex items-center justify-center text-emerald-600 text-xs border border-emerald-500/20">02</span>
-                            Official Stamp
-                        </h3>
+                        <div class="flex justify-between items-start mb-8">
+                            <h3 class="text-xl font-black text-report-dark flex items-center gap-4">
+                                <span class="w-10 h-10 bg-emerald-500/10 rounded-xl flex items-center justify-center text-emerald-600 text-xs border border-emerald-500/20">02</span>
+                                Official Stamp
+                            </h3>
+                            <button type="button" @click="stampPreview = ''; clearStamp = true" x-show="stampPreview" class="p-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-all active:scale-90">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
                         <div class="flex flex-col items-center">
                             <div class="relative w-40 h-40 mb-8 p-4 bg-white rounded-full border-2 border-dashed border-emerald-200 flex items-center justify-center overflow-hidden shadow-inner">
                                 <template x-if="stampPreview">
@@ -138,43 +158,367 @@
                                     <svg class="w-16 h-16 text-emerald-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
                                 </template>
                             </div>
-                            <input type="file" name="school_stamp" @change="previewImage($event, 'stamp')" class="block w-full text-[10px] text-report-muted file:mr-4 file:py-3 file:px-6 file:rounded-xl file:border-0 file:text-[10px] file:font-black file:uppercase file:tracking-widest file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 transition-all cursor-pointer">
-                            <p class="text-[10px] text-report-muted font-bold uppercase tracking-widest mt-6 italic">Required for Reports</p>
+                            <input type="file" name="school_stamp" @change="autoSaveImage($event, 'stamp')" class="block w-full text-[10px] text-slate-600 file:mr-4 file:py-3 file:px-6 file:rounded-xl file:border-0 file:text-[10px] file:font-black file:uppercase file:tracking-widest file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 transition-all cursor-pointer">
+                            <div class="h-5 mt-2 flex justify-center">
+                                <span x-show="autoSaveMsg" x-text="autoSaveMsg" class="text-[10px] font-black uppercase tracking-widest" :class="autoSaving ? 'text-emerald-600' : 'text-emerald-600'"></span>
+                            </div>
+                            <p class="text-[10px] text-slate-600 font-bold uppercase tracking-widest mt-6 italic">Required for Reports</p>
                         </div>
                     </div>
 
                     <!-- Signature Upload -->
                     <div class="report-card card-violet p-10 group relative md:col-span-2">
-                        <h3 class="text-xl font-black text-report-dark mb-8 flex items-center gap-4">
-                            <span class="w-10 h-10 bg-violet-500/10 rounded-xl flex items-center justify-center text-violet-600 text-xs border border-violet-500/20">03</span>
-                            Headteacher Signature
-                        </h3>
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
+                            <h3 class="text-xl font-black text-report-dark flex items-center gap-4">
+                                <span class="w-10 h-10 bg-violet-500/10 rounded-xl flex items-center justify-center text-violet-600 text-xs border border-violet-500/20">03</span>
+                                Authority Signature
+                            </h3>
+                            <div class="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
+                                <div class="w-full md:w-64">
+                                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-600 ml-1">Official Designation</label>
+                                    <select name="head_designation" class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl font-black text-slate-900 text-xs outline-none focus:border-violet-500 transition-all mb-4">
+                                        <option value="HEAD_OF_INSTITUTION" {% if branding.head_designation == 'HEAD_OF_INSTITUTION' %}selected{% endif %}>Head of Institution</option>
+                                        <option value="PRINCIPAL" {% if branding.head_designation == 'PRINCIPAL' %}selected{% endif %}>Principal</option>
+                                    </select>
+                                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-600 ml-1">Name of Authority</label>
+                                    <input type="text" name="head_name" value="{{ branding.head_name|default:'' }}" 
+                                           class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl font-black text-slate-900 text-xs outline-none focus:border-violet-500 transition-all"
+                                           placeholder="e.g. MR. JOHN KAMAU">
+                                </div>
+                                <div class="flex flex-col gap-2">
+                                    <button type="button" onclick="openSignatureModal()" class="px-6 py-3 bg-indigo-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-indigo-700 transition-all active:scale-95 flex items-center gap-2">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                        Draw Signature
+                                    </button>
+                                    <button type="button" @click="sigPreview = ''; clearSig = true" x-show="sigPreview" class="p-3 bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-all active:scale-90 flex items-center gap-2 font-black text-[10px] uppercase tracking-widest">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
                         <div class="flex flex-col lg:flex-row items-center gap-12">
-                            <div class="w-full lg:w-96 h-32 bg-white rounded-3xl border-2 border-dashed border-violet-200 flex items-center justify-center p-6 shadow-inner transition-all overflow-hidden">
-                                <template x-if="sigPreview">
-                                    <img :src="sigPreview" class="max-w-full max-h-full object-contain filter contrast-125">
-                                </template>
-                                <template x-if="!sigPreview">
-                                    <svg class="w-12 h-12 text-violet-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                                </template>
+                            <div class="w-full lg:w-96 h-32 rounded-3xl border-2 border-dashed flex items-center justify-center p-6 shadow-inner transition-all overflow-hidden"
+                             :class="sigPreview ? 'bg-slate-100 border-violet-300' : 'bg-white border-violet-200'">
+                                <img :src="sigPreview" id="sig-display" x-show="sigPreview" class="max-w-full max-h-full object-contain filter contrast-125">
+                                <svg id="sig-placeholder" x-show="!sigPreview" class="w-12 h-12 text-violet-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                             </div>
                             <div class="flex-1 space-y-4">
-                                <input type="file" name="head_signature" @change="previewImage($event, 'sig')" class="block w-full text-[10px] text-report-muted file:mr-4 file:py-3 file:px-6 file:rounded-xl file:border-0 file:text-[10px] file:font-black file:uppercase file:tracking-widest file:bg-violet-600 file:text-white hover:file:bg-violet-500 transition-all cursor-pointer">
-                                <p class="text-report-muted text-sm leading-relaxed font-medium">Ensure the signature is captured on a plain white background for optimal results on digital reports.</p>
+                                <input type="hidden" name="signature_base64" id="signature_base64">
+                                
+                                <div class="h-5 mt-2 flex justify-center">
+                                    <span x-show="autoSaveMsg" x-text="autoSaveMsg" class="text-[10px] font-black uppercase tracking-widest" :class="autoSaving ? 'text-violet-600' : 'text-emerald-600'"></span>
+                                </div>
+                                <p class="text-slate-600 text-sm leading-relaxed font-medium">Drawn with the pad button above — saves automatically.</p>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Timetabler Signature -->
+                    <div class="report-card p-10 group relative md:col-span-2" style="background:#f8fafc; border-top:5px solid #0f766e;">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
+                            <div>
+                                <h3 class="text-xl font-black text-report-dark flex items-center gap-4">
+                                    <span class="w-10 h-10 bg-teal-500/10 rounded-xl flex items-center justify-center text-teal-700 text-xs border border-teal-500/20">04</span>
+                                    Timetabler Signature
+                                </h3>
+                                <p class="text-xs text-slate-500 font-medium mt-2 ml-14">Auto-placed on the Timetabler line of every printed timetable. Falls back to the printing user's teacher signature if left blank.</p>
+                            </div>
+                            <div class="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto">
+                                <div class="w-full md:w-64">
+                                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-600 ml-1">Timetabler Name</label>
+                                    <input type="text" name="timetabler_name" value="{{ branding.timetabler_name|default:'' }}"
+                                           class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl font-black text-slate-900 text-xs outline-none focus:border-teal-500 transition-all"
+                                           placeholder="e.g. MRS. JANE NJERI">
+                                </div>
+                                <div class="flex flex-col gap-2">
+                                    <button type="button" onclick="openSignatureModal('tt')" class="px-6 py-3 bg-teal-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-teal-700 transition-all active:scale-95 flex items-center gap-2">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                        Draw Signature
+                                    </button>
+                                    <button type="button" @click="ttSigPreview = ''; clearTtSig = true" x-show="ttSigPreview" class="p-3 bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-all active:scale-90 flex items-center gap-2 font-black text-[10px] uppercase tracking-widest">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col lg:flex-row items-center gap-12">
+                            <div class="w-full lg:w-96 h-32 rounded-3xl border-2 border-dashed flex items-center justify-center p-6 shadow-inner transition-all overflow-hidden"
+                             :class="ttSigPreview ? 'bg-slate-100 border-teal-300' : 'bg-white border-teal-200'">
+                                <img :src="ttSigPreview" id="tt-sig-display" x-show="ttSigPreview" class="max-w-full max-h-full object-contain filter contrast-125">
+                                <svg id="tt-sig-placeholder" x-show="!ttSigPreview" class="w-12 h-12 text-teal-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                            </div>
+                            <div class="flex-1 space-y-4">
+                                <input type="hidden" name="tt_signature_base64" id="tt_signature_base64">
+                                
+                                <p class="text-slate-600 text-sm leading-relaxed font-medium">Drawn with the pad button above — used on all generated timetables.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Role Ribbons (upgrade blueprint §5) -->
+                    <div class="report-card p-10 group relative md:col-span-2" style="background:#f8fafc; border-top:5px solid #7c3aed;">
+                        <h3 class="text-xl font-black text-report-dark flex items-center gap-4 mb-2">
+                            <span class="w-10 h-10 bg-purple-500/10 rounded-xl flex items-center justify-center text-purple-600 text-xs border border-purple-500/20">05</span>
+                            Administrator Role Ribbons
+                        </h3>
+                        <p class="text-xs text-slate-500 font-medium mb-8 ml-14">The diagonal band shown on a staff member's profile photo. Edit the short label and colour per role — plain teachers show no ribbon.</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {% for role_key in admin_role_order %}
+                            {% with style=ribbon_styles|get_item:role_key %}
+                            <div class="bg-white rounded-2xl border border-slate-200 p-4">
+                                <p class="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-3">{{ style.name }}</p>
+                                <div class="flex items-center gap-3">
+                                    <input type="color" name="ribbon_colour_{{ role_key }}" value="{{ style.colour }}"
+                                           class="w-10 h-10 rounded-lg border border-slate-200 cursor-pointer p-1 flex-shrink-0">
+                                    <input type="text" name="ribbon_label_{{ role_key }}" value="{{ style.label }}" maxlength="20"
+                                           class="w-full px-3 py-2.5 bg-slate-50 border-2 border-slate-100 rounded-xl font-black text-slate-900 text-[11px] uppercase outline-none focus:border-purple-500 transition-all">
+                                </div>
+                                <div class="mt-3 flex justify-center">
+                                    <span class="relative inline-block w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 overflow-hidden">
+                                        <span class="absolute inset-0 overflow-hidden rounded-full">
+                                            <span class="absolute text-white font-black" style="top:14%;left:-38%;width:125%;transform:rotate(-45deg);background:{{ style.colour }};font-size:9px;letter-spacing:.05em;line-height:1.6;text-align:center;" id="ribbonPrev_{{ role_key }}">{{ style.label }}</span>
+                                        </span>
+                                    </span>
+                                </div>
+                            </div>
+                            {% endwith %}
+                            {% endfor %}
                         </div>
                     </div>
                 </div>
 
                 <div class="flex justify-end pt-12">
-                    <button type="submit" 
-                            class="px-12 py-5 bg-white text-indigo-700 hover:bg-indigo-50 rounded-2xl font-black uppercase tracking-[0.3em] text-xs transition-all shadow-2xl active:scale-95 border-2 border-indigo-100">
-                        Synchronize Identity
-                    </button>
+                </div>
                 </div>
             </form>
         </div>
     </div>
 </div>
-{% endblock %}
 
+<!-- Signature Modal -->
+<div id="sig-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-[2.5rem] w-full max-w-lg overflow-hidden shadow-2xl animate-fade-up">
+        <div class="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+            <div>
+                <h3 class="text-xl font-black text-slate-900 tracking-tight">Draw Signature</h3>
+                <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">Sign on the canvas below</p>
+            </div>
+            <button type="button" onclick="closeSignatureModal()" class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-rose-500 transition-all shadow-sm">✕</button>
+        </div>
+        
+        <div class="p-8">
+            <div class="relative bg-slate-50 border-2 border-slate-100 rounded-3xl overflow-hidden mb-6">
+                <canvas id="signature-pad" class="w-full h-64 cursor-crosshair"></canvas>
+            </div>
+            
+            <div class="flex gap-4">
+                <button type="button" onclick="clearSignature()" class="flex-1 py-4 bg-slate-100 text-slate-600 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-200 transition-all">Clear</button>
+                <button type="button" onclick="saveSignature()" class="flex-[2] py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all">Apply Signature</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
+<script>
+    let signaturePad;
+    let sigTarget = 'head';
+    
+    function openSignatureModal(target) {
+        sigTarget = target || 'head';
+        const modal = document.getElementById('sig-modal');
+        modal.classList.remove('hidden');
+        
+        const canvas = document.getElementById('signature-pad');
+        if (!signaturePad) {
+            function resizeCanvas() {
+                const ratio =  Math.max(window.devicePixelRatio || 1, 1);
+                canvas.width = canvas.offsetWidth * ratio;
+                canvas.height = canvas.offsetHeight * ratio;
+                canvas.getContext("2d").scale(ratio, ratio);
+                if (signaturePad) signaturePad.clear();
+            }
+            window.onresize = resizeCanvas;
+            resizeCanvas();
+            
+            signaturePad = new SignaturePad(canvas, {
+                backgroundColor: 'rgba(255, 255, 255, 0)',
+                penColor: 'rgb(0, 0, 0)'
+            });
+        } else {
+            signaturePad.clear();
+        }
+    }
+
+    function closeSignatureModal() {
+        document.getElementById('sig-modal').classList.add('hidden');
+    }
+
+    function clearSignature() {
+        signaturePad.clear();
+    }
+
+    function saveSignature() {
+        if (signaturePad.isEmpty()) {
+            alert("Please provide a signature first.");
+            return;
+        }
+        
+        const canvas = document.getElementById('signature-pad');
+        const trimmedCanvas = trimCanvas(canvas);
+        const dataUrl = trimmedCanvas.toDataURL();
+        
+        const isTt = sigTarget === 'tt';
+        const signatureInput = document.getElementById(isTt ? 'tt_signature_base64' : 'signature_base64');
+        if (signatureInput) {
+            signatureInput.value = dataUrl;
+        }
+        
+        // Update Alpine state if available
+        const root = document.querySelector('[x-data]');
+        if (root && root.__x && root.__x.$data) {
+            if (isTt) {
+                root.__x.$data.ttSigPreview = dataUrl;
+                root.__x.$data.clearTtSig = false;
+            } else {
+                root.__x.$data.sigPreview = dataUrl;
+                root.__x.$data.clearSig = false;
+            }
+        }
+        
+        // Fallback preview update for direct DOM if Alpine data isn't available yet
+        const sigDisplay = document.getElementById(isTt ? 'tt-sig-display' : 'sig-display');
+        const sigPlaceholder = document.getElementById(isTt ? 'tt-sig-placeholder' : 'sig-placeholder');
+        if (sigDisplay) {
+            sigDisplay.src = dataUrl;
+            sigDisplay.classList.remove('hidden');
+        }
+        if (sigPlaceholder) {
+            sigPlaceholder.classList.add('hidden');
+        }
+        
+        closeSignatureModal();
+    }
+
+    function trimCanvas(canvas) {
+        const ctx = canvas.getContext('2d');
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const l = pixels.data.length;
+        let i;
+        let bound = { top: null, left: null, right: null, bottom: null };
+        let x, y;
+
+        for (i = 0; i < l; i += 4) {
+            if (pixels.data[i + 3] !== 0) {
+                x = (i / 4) % canvas.width;
+                y = ~~((i / 4) / canvas.width);
+                if (bound.top === null) bound.top = y;
+                if (bound.left === null) bound.left = x;
+                else if (x < bound.left) bound.left = x;
+                if (bound.right === null) bound.right = x;
+                else if (bound.right < x) bound.right = x;
+                if (bound.bottom === null) bound.bottom = y;
+                else if (bound.bottom < y) bound.bottom = y;
+            }
+        }
+        
+        if (bound.top === null) return canvas;
+
+        const trimHeight = bound.bottom - bound.top + 2;
+        const trimWidth = bound.right - bound.left + 2;
+        const trimmed = document.createElement('canvas');
+        trimmed.width = trimWidth;
+        trimmed.height = trimHeight;
+        const copy = trimmed.getContext('2d');
+        copy.fillStyle = '#ffffff';
+        copy.fillRect(0, 0, trimWidth, trimHeight);
+        copy.putImageData(ctx.getImageData(bound.left, bound.top, trimWidth, trimHeight), 0, 0);
+        return trimmed;
+    }
+
+    function previewImage(event, type) {
+        const file = event.target.files[0];
+        if (!file) return;
+        
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const alpineData = document.querySelector('[x-data]').__x.$data;
+            if (type === 'logo') {
+                alpineData.logoPreview = e.target.result;
+                alpineData.clearLogo = false;
+            } else if (type === 'stamp') {
+                alpineData.stampPreview = e.target.result;
+                alpineData.clearStamp = false;
+            } else if (type === 'sig') {
+                alpineData.sigPreview = e.target.result;
+                alpineData.clearSig = false;
+            } else if (type === 'ttsig') {
+                alpineData.ttSigPreview = e.target.result;
+                alpineData.clearTtSig = false;
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+
+    async function autoSaveImage(event, type) {
+        previewImage(event, type);
+        await autoSave(type);
+    }
+
+    async function autoSave(type) {
+        const form = document.getElementById('brandingForm');
+        const formData = new FormData(form);
+        const alpineData = document.querySelector('[x-data]').__x.$data;
+
+        alpineData.autoSaving = true;
+        alpineData.autoSaveMsg = 'Saving...';
+
+        try {
+            const response = await fetch('{% url 'portal:branding_setup' %}', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: formData
+            });
+            const data = await response.json();
+            if (data.success) {
+                if (type === 'logo' && data.logo_url) {
+                    alpineData.logoPreview = data.logo_url + '?t=' + Date.now();
+                } else if (type === 'stamp' && data.stamp_url) {
+                    alpineData.stampPreview = data.stamp_url + '?t=' + Date.now();
+                } else if (type === 'sig' && data.sig_url) {
+                    alpineData.sigPreview = data.sig_url + '?t=' + Date.now();
+                } else if (type === 'ttsig' && data.tt_sig_url) {
+                    alpineData.ttSigPreview = data.tt_sig_url + '?t=' + Date.now();
+                }
+                alpineData.autoSaveMsg = 'Saved!';
+                setTimeout(() => { alpineData.autoSaveMsg = ''; }, 2000);
+            } else {
+                alpineData.autoSaveMsg = 'Save failed';
+            }
+        } catch (err) {
+            console.error(err);
+            alpineData.autoSaveMsg = 'Save failed';
+        } finally {
+            alpineData.autoSaving = false;
+        }
+    }
+
+    // autosave any form field — text debounced, selects/colours immediate
+    let _asTimer;
+    function autoSaveField() { clearTimeout(_asTimer); _asTimer = setTimeout(() => autoSave(), 900); }
+    document.getElementById('brandingForm').addEventListener('input', e => {
+        if (e.target.matches('input[type=text],input[type=email],input[type=number],input[type=url],textarea,select')) autoSaveField();
+    });
+    document.getElementById('brandingForm').addEventListener('change', e => {
+        if (e.target.matches('input[type=color],input[type=checkbox],input[type=radio]')) autoSave();
+    });
+    const _saveSig = saveSignature;
+    saveSignature = function () { const before = signaturePad.isEmpty(); _saveSig(); if (!before) autoSave(); };
+</script>
+<button type="submit" form="brandingForm"
+        class="br-save-fab"
+        style="position:fixed;bottom:24px;right:24px;z-index:60;background:#131416;color:#fff;border:0;border-radius:999px;font-size:14px;font-weight:600;padding:14px 28px;box-shadow:0 10px 26px rgba(0,0,0,.22);cursor:pointer">
+        Save changes
+</button>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends 'portal/docs/base_docs.html' %}
+{% load static %}
+
+{% block title %}{{ article.title }} | Mwalimu Ease Docs{% endblock %}
+{% block meta_description %}{{ article.description }}{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+<div class="docs-shell">
+    <div class="docs-crumbs"><a href="{% url 'portal:landing' %}">Home</a> / <a href="{% url 'portal:docs_index' %}">Docs</a> / {{ article.title }}</div>
+
+    <div class="docs-layout">
+        <aside class="docs-side">
+            <h3>Tutorials</h3>
+            {% for a in articles %}
+            <a href="{% url 'portal:docs_article' a.slug %}" {% if a.slug == article.slug %}class="active"{% endif %}>{{ a.title }}</a>
+            {% endfor %}
+        </aside>
+
+        <article class="docs-article">
+            <h1>{{ article.title }}</h1>
+            <div class="docs-meta">
+                <span class="pill">{{ article.category }}</span>
+                <span>{{ article.minutes }} min read</span>
+                <span>Last updated Oct 2026</span>
+            </div>
+
+            <p>The Reports hub is where marks become documents: branded report cards, class broadsheets, rankings, progress reports, transcripts and newsletters. This tutorial covers the whole area — the one-off setup, the term-end generation flow, and every report type.</p>
+
+            <h2>1. The Reports hub</h2>
+            <p>Open <strong>Assessment Reports</strong> in the menu. The hub shows your readiness at a glance — registered students, assessments created, the current exam — plus a guided <em>Start Here</em> checklist and a recommended next step.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/reports.webp' %}" alt="The Reports hub with stats and the Start Here checklist">
+                <figcaption>Reports hub — the checklist walks you through prerequisites before generating.</figcaption>
+            </figure>
+            <p>The checklist matters: report cards only assemble correctly when your grade structure, subjects, teacher assignments, marks and branding are all in place. Anything missing is flagged before you waste a generation run.</p>
+
+            <h2>2. Branding your documents first</h2>
+            <p>Before your first run, visit <strong>Reports &rarr; Branding</strong>. This is where the school logo, colours, motto and signature block come from — they appear on report cards, transcripts, newsletters and certificates.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/branding.webp' %}" alt="Report branding settings with logo, colours and motto">
+                <figcaption>Set your logo, colours and motto once — every generated document inherits them.</figcaption>
+            </figure>
+
+            <h2>3. Generating report cards</h2>
+            <p>Click <strong>Generate Reports</strong>. Pick the assessment, class and stream, choose what goes on the card (scores, CBC performance levels, position in class, attendance, conduct, teacher and head-teacher comments), then preview one card before running the whole class.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/generate.webp' %}" alt="The report card generation form">
+                <figcaption>Pick assessment, class and the sections to include on each card.</figcaption>
+            </figure>
+            <ul>
+                <li><strong>Preview</strong> — opens one learner's card so you can check layout and data first.</li>
+                <li><strong>PDF</strong> — print-ready cards, individually or merged for the whole class.</li>
+                <li><strong>Excel</strong> — the same data as a spreadsheet for analysis or import elsewhere.</li>
+                <li><strong>HTML</strong> — a browser version you can share or archive.</li>
+            </ul>
+            <p>Cards pull marks from every subject automatically and grade them on the CBC performance scale (Exceeding / Meeting / Approaching / Below Expectation).</p>
+
+            <h2>4. Broadsheet &amp; raw marks</h2>
+            <p>The <strong>Broadsheet</strong> (Raw Marks report) is the teacher's-eye view of a whole class: every learner down the side, every subject across the top, means and totals computed. Use it to sanity-check marks before cards go out and to spot a subject where the whole class dipped.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/raw_marks.webp' %}" alt="The broadsheet showing students against subjects">
+                <figcaption>Broadsheet — the full class &times; subject marks matrix.</figcaption>
+            </figure>
+
+            <h2>5. Rankings</h2>
+            <p><strong>Rankings</strong> orders a class or stream by total or mean across one assessment or several combined. Filter by grade, stream or pathway, and switch grading system when comparing across curricula. Useful for prize-giving, identifying top performers, and flagging learners who need support.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/rankings.webp' %}" alt="Rankings page ordering students by performance">
+                <figcaption>Rankings — combine assessments or pick one, per class or pathway.</figcaption>
+            </figure>
+
+            <h2>6. Progress reports</h2>
+            <p><strong>Progress Reports</strong> track performance over time — a learner or a subject across assessments and years. This is the report for "how is this student trending?" conversations at parent meetings.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/progress.webp' %}" alt="Progress report filters for student, subject and year">
+                <figcaption>Progress reports track a learner or subject across terms and years.</figcaption>
+            </figure>
+
+            <h2>7. Transcripts</h2>
+            <p><strong>Transcripts</strong> compile a learner's complete academic record across years into one official document — the thing a transferring or graduating student actually needs. Select the student and the years to include; the transcript renders with the same school branding.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/transcripts.webp' %}" alt="Transcript generation form">
+                <figcaption>Transcripts — a learner's full record across years in one document.</figcaption>
+            </figure>
+
+            <h2>8. Newsletters</h2>
+            <p><strong>Newsletters</strong> lets you write branded school updates — term highlights, exam dates, fee reminders — preview them, then publish. Drafts stay private until published.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/newsletters.webp' %}" alt="The newsletters list">
+                <figcaption>Write, preview and publish branded newsletters.</figcaption>
+            </figure>
+
+            <h2>9. Marks completion</h2>
+            <p>Covered in detail in <a href="{% url 'portal:docs_article' 'assessments-and-report-cards' %}">Assessments &amp; report cards</a> — <em>Completion Status</em> shows which classes still owe marks per assessment, and <em>Notify Teachers</em> nudges everyone who's behind.</p>
+
+            <h2>Tips</h2>
+            <ul>
+                <li>Generate a single-card preview before bulk runs — branding issues are much cheaper to catch early.</li>
+                <li>Run the broadsheet first; a missing subject column usually means an assignment or marks-entry gap.</li>
+                <li>Rankings are admin-only; broadsheets and progress reports are available to teachers for their classes.</li>
+            </ul>
+            <div class="docs-callout">
+                <strong>Stuck?</strong>
+                Visit <a href="{% url 'portal:support' %}">Support</a> — we answer within one school day.
+            </div>
+        </article>
+    </div>
+</div>
+{% endblock %}

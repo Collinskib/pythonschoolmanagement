@@ -1,0 +1,38 @@
+{% load custom_filters %}
+{% comment %}Renders one numbered question row on the printed-style paper.
+   Expects: num, item (PaperItem with .question){% endcomment %}
+<div class="pq">
+    <span class="n">{{ num }}.</span>
+    <div style="flex:1; min-width:0">
+        <span class="rich-text">{{ item.question.text|qhtml }}</span>
+        {% if item.question.qtype == 'MCQ' %}
+        <div class="opts">
+            {% for opt in item.question.options %}
+            <div>{{ 'ABCDEFGH'|slice:forloop.counter|last }})&nbsp; {{ opt }}</div>
+            {% endfor %}
+        </div>
+        {% elif item.question.qtype == 'TRUE_FALSE' %}
+        <div class="opts"><div>True &nbsp;&nbsp; ☐ &nbsp;&nbsp;&nbsp; False &nbsp;&nbsp; ☐</div></div>
+        {% elif item.question.qtype == 'MATCHING' %}
+        <div class="opts" style="grid-template-columns:1fr 1fr; column-gap:2rem">
+            <div>
+                {% for p in item.question.pairs %}
+                <div style="padding:0.15rem 0">{{ forloop.counter }}.&nbsp; {{ p.left }}</div>
+                {% endfor %}
+            </div>
+            <div>
+                {% for p in item.question.pairs %}
+                <div style="padding:0.15rem 0">{{ 'ABCDEFGH'|slice:forloop.counter|last }}.&nbsp; ____________</div>
+                {% endfor %}
+            </div>
+        </div>
+        {% elif item.question.qtype == 'SHORT_ANSWER' %}
+        <div class="answer-lines"><div></div></div>
+        {% else %}
+        <div class="answer-lines">
+            {% for i in "xxxxxx" %}{% if forloop.counter <= item.marks and forloop.counter <= 6 %}<div></div>{% endif %}{% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    <span class="m">({{ item.marks|floatformat:"-1" }} mark{{ item.marks|floatformat:"-1"|pluralize }})</span>
+</div>
