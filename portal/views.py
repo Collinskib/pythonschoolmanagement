@@ -21352,7 +21352,7 @@ def _availability_entities(school, entity_type):
     """Choices shown in the selection-mode entity picker."""
     if entity_type == Availability.EntityType.TEACHER:
         return [
-            {'id': t.id, 'label': f"{t.first_name} {t.last_name}"}
+            {'id': t.id, 'label': f"{t.first_name} {t.last_name}", 'stage': t.assigned_level or ''}
             for t in TeacherProfile.objects.filter(school=school).order_by('first_name', 'last_name')
         ]
     if entity_type == Availability.EntityType.STREAM:

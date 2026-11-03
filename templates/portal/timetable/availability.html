@@ -52,9 +52,9 @@
                 </div>
                 <div>
                     <label class="av-label">Item</label>
-                    <select name="entity" class="av-input" onchange="this.form.submit()">
+                    <select name="entity" id="entity-select" class="av-input" onchange="autoStageThenSubmit(this)">
                         {% for e in entities %}
-                        <option value="{{ e.id }}" {% if e.id == entity_id %}selected{% endif %}>{{ e.label }}</option>
+                        <option value="{{ e.id }}" data-stage="{{ e.stage|default:'' }}" {% if e.id == entity_id %}selected{% endif %}>{{ e.label }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -79,6 +79,23 @@
                 {% endif %}
             </form>
         </div>
+
+        <script>
+        // Auto-select the item's own level (e.g. a teacher's assigned_level) when it exists.
+        function autoStageThenSubmit(sel) {
+            var stage = sel.options[sel.selectedIndex].dataset.stage;
+            var stageSelect = sel.form.querySelector('select[name="stage"]');
+            if (stage && stageSelect) {
+                for (var i = 0; i < stageSelect.options.length; i++) {
+                    if (stageSelect.options[i].value === stage) {
+                        stageSelect.value = stage;
+                        break;
+                    }
+                }
+            }
+            sel.form.submit();
+        }
+        </script>
 
         {% if grid %}
         <form method="post" action="{% url 'portal:availability_save' %}" id="grid-form">
