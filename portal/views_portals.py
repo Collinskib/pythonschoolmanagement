@@ -321,7 +321,7 @@ def schedule_pdf(request, pk):
 
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{sched.name.replace(" ", "_")}_timetable.pdf"'
-    doc = SimpleDocTemplate(resp, pagesize=landscape(A4), topMargin=12*mm, bottomMargin=14*mm, leftMargin=12*mm, rightMargin=12*mm)
+    doc = SimpleDocTemplate(resp, pagesize=landscape(A4), topMargin=12*mm, bottomMargin=30*mm, leftMargin=12*mm, rightMargin=12*mm)
     els = []
     _pdf_header(els, school, branding, f"{sched.name.upper()} TIMETABLE", styles)
 
@@ -371,7 +371,12 @@ def schedule_pdf(request, pk):
         from reportlab.platypus import Spacer
         els.append(Spacer(1, 8*mm))
         els.append(Paragraph(f"<para alignment='center'><font size=8 color='#5d5f60'><b><i>{school.motto}</i></b></font></para>", styles['Small']))
-    doc.build(els)
+
+    def _footer(c, d):
+        from .views import _draw_pdf_signature_footer
+        _draw_pdf_signature_footer(c, d, branding=branding, user=request.user, officer_role='Timetabler')
+
+    doc.build(els, onFirstPage=_footer, onLaterPages=_footer)
     return resp
 
 
