@@ -10,6 +10,7 @@ from django.db import transaction
 from django.db.models import Count, Sum, Avg, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .models import (
@@ -237,29 +238,63 @@ def schedule_publish(request, pk):
     sched.status = 'PUBLISHED' if sched.status == 'DRAFT' else 'DRAFT'
     sched.save(update_fields=['status'])
     messages.success(request, f"Schedule is now {sched.get_status_display().lower()}.")
+    if sched.status == 'PUBLISHED':
+        _notify_schedule_duties(request, sched)
     return redirect('portal:schedule_detail', pk=pk)
+
+
+def _notify_schedule_duties(request, sched):
+    """Notify each teacher of their invigilation duties when a schedule publishes."""
+    from .notifications import notify
+    from .models import Notification
+
+    duties = {}
+    papers = (sched.papers
+              .select_related('subject', 'grade', 'day', 'session')
+              .prefetch_related('paper_teachers__teacher'))
+    for p in papers:
+        for pt in p.paper_teachers.all():
+            entry = duties.setdefault(pt.teacher_id, {'teacher': pt.teacher, 'items': []})
+            entry['items'].append(
+                f"{p.day.date:%a %d/%m} · {p.session.label} · {p.subject.name} "
+                f"({p.grade.name}) — {pt.get_role_display()}"
+            )
+
+    link = reverse('portal:schedule_detail', args=[sched.pk])
+    for tid, info in duties.items():
+        count = len(info['items'])
+        notify(
+            sched.school, [info['teacher']],
+            title=f"Invigilation duties — {sched.name}",
+            body=f"You have been assigned {count} dut{'y' if count == 1 else 'ies'}:\n" + "\n".join(info['items']),
+            kind=Notification.Kind.ASSESSMENT,
+            link=link,
+            actor=request.user,
+            dedupe_key=f"sched_{sched.pk}_duty_{tid}_{count}",
+        )
 
 
 def _pdf_header(elements, school, branding, title, styles):
     from reportlab.platypus import Paragraph, Spacer, Image
     from reportlab.lib.units import mm
-    row = []
+    from reportlab.lib.enums import TA_CENTER
+    from reportlab.lib.styles import ParagraphStyle
+
+    name_style = ParagraphStyle('HeaderName', parent=styles['Title'], alignment=TA_CENTER, spaceBefore=2)
+    contact_style = ParagraphStyle('HeaderContact', parent=styles['Small'], alignment=TA_CENTER)
+    title_style = ParagraphStyle('HeaderTitle', parent=styles['Heading2'], alignment=TA_CENTER, spaceBefore=6)
+
     if branding and branding.logo:
         try:
             img = Image(branding.logo.path, width=16*mm, height=16*mm)
-            row.append(img)
+            img.hAlign = 'CENTER'
+            elements.append(img)
+            elements.append(Spacer(1, 4))
         except Exception:
             pass
-    cell = [Paragraph(f"<b>{school.name}</b>", styles['Title']),
-            Paragraph(f"{school.address or ''} &nbsp;|&nbsp; {school.contact_email or ''} &nbsp;|&nbsp; {school.phone or ''}", styles['Small']),
-            Paragraph(f"<b>{title}</b>", styles['Heading2'])]
-    if row:
-        from reportlab.platypus import Table, TableStyle
-        t = Table([[row[0], cell]], colWidths=[20*mm, None])
-        t.setStyle(TableStyle([('VALIGN', (0,0), (-1,-1), 'MIDDLE')]))
-        elements.append(t)
-    else:
-        elements.extend(cell)
+    elements.append(Paragraph(f"<b>{school.name}</b>", name_style))
+    elements.append(Paragraph(f"{school.address or ''} &nbsp;|&nbsp; {school.contact_email or ''} &nbsp;|&nbsp; {school.phone or ''}", contact_style))
+    elements.append(Paragraph(f"<b>{title}</b>", title_style))
     elements.append(Spacer(1, 6))
 
 

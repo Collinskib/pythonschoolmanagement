@@ -7236,11 +7236,27 @@ def dashboard_view(request):
     grade_count = GradeDefinition.objects.filter(school=school).count()
     
     # Context for the UI
+    # command-center attention metrics
+    attention = {}
+    try:
+        from .models_portals import AdmissionEnquiry, AdmissionApplication, ExamSchedule
+        attention['enquiries'] = AdmissionEnquiry.objects.filter(school=school, status='NEW').count()
+        attention['applications'] = AdmissionApplication.objects.filter(
+            school=school, status__in=['APPLIED', 'APPROVED']).count()
+        attention['draft_schedules'] = ExamSchedule.objects.filter(school=school, status='DRAFT').count()
+    except Exception:
+        pass
+    attention['marks_missing'] = Mark.objects.filter(school=school, score__isnull=True).count()
+    attention['unpaid'] = Invoice.objects.filter(school=school, status__in=['UNPAID', 'PARTIAL']).count()         if 'Invoice' in dir() else 0
+    attention['upcoming_evals'] = Assessment.objects.filter(
+        school=school, start_date__gte=timezone.now().date()).count() if hasattr(Assessment, 'start_date') else 0
+
     context = {
         'school': school,
         'student_count': student_count,
         'teacher_count': teacher_count,
         'grade_count': grade_count,
+        'attention': attention,
         'is_admin': user.role == User.Role.ADMIN,
         # Get recent students added to this school
         'recent_students': Student.objects.filter(school=school, is_alumni=False).order_by('-id')[:5],
@@ -7367,11 +7383,11 @@ def bulk_upload_students(request):
                 students_data = json.loads(records_json)
             except json.JSONDecodeError:
                 messages.error(request, "Invalid data submitted. Please try uploading again.")
-                return redirect('portal:bulk_upload')
+                return redirect(request.get_full_path())
             return _preview_bulk_upload_students(request, school, students_data)
 
         messages.error(request, "Bulk upload requires JavaScript. If JavaScript is enabled, please use the Upload & Review button.")
-        return redirect('portal:bulk_upload')
+        return redirect(request.get_full_path())
 
     return render(request, 'portal/students/bulk_upload_form.html', {'grades': grades})
 
@@ -7492,7 +7508,7 @@ def _save_bulk_upload_students(request, school):
 def _preview_bulk_upload_students(request, school, students_data):
     if not isinstance(students_data, list):
         messages.error(request, "Invalid data submitted.")
-        return redirect('portal:bulk_upload')
+        return redirect(request.get_full_path())
 
     adms = [str(s.get('admission_number', '')).strip() for s in students_data if s.get('admission_number')]
     seen_adms = set()
@@ -7887,7 +7903,7 @@ def add_student(request):
 
         if len(f_name.split()) > 1 or len(l_name.split()) > 1:
             messages.error(request, "Only a single name is allowed in each box (no spaces).")
-            return redirect('portal:add_student')
+            return redirect(request.get_full_path())
 
         stream_id = request.POST.get('stream')
         grade_id = request.POST.get('grade_id')
@@ -7903,12 +7919,12 @@ def add_student(request):
             # grade-only enrollment
             if not grade_id:
                 messages.error(request, "Please select a Stream or Grade.")
-                return redirect('portal:add_student')
+                return redirect(request.get_full_path())
             target_grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
             # If grade has streams, require selecting a stream
             if target_grade.streams.exists():
                 messages.error(request, f"Grade {target_grade.name} has defined streams; please select a stream.")
-                return redirect('portal:add_student')
+                return redirect(request.get_full_path())
 
         # Check if pathway is required for this grade
         track = None
@@ -7917,12 +7933,12 @@ def add_student(request):
             pathway_id = request.POST.get('pathway')
             if not pathway_id:
                 messages.error(request, f"Pathway selection is required for {target_grade.name}.")
-                return redirect('portal:add_student')
+                return redirect(request.get_full_path())
             try:
                 pathway = Pathway.objects.get(id=pathway_id)
             except Pathway.DoesNotExist:
                 messages.error(request, "Selected pathway not found.")
-                return redirect('portal:add_student')
+                return redirect(request.get_full_path())
 
             # Subject combination -> determines the student's track
             track_id = request.POST.get('track')
@@ -7935,12 +7951,12 @@ def add_student(request):
                 track = Track.objects.filter(id=track_id, pathway=pathway).first()
                 if not track:
                     messages.error(request, "Selected track does not belong to the chosen pathway.")
-                    return redirect('portal:add_student')
+                    return redirect(request.get_full_path())
 
             if combos_available:
                 if not track or not subject_combination:
                     messages.error(request, "Please select a subject combination for this pathway.")
-                    return redirect('portal:add_student')
+                    return redirect(request.get_full_path())
                 valid_codes = {
                     c['code']
                     for t in pathway_tracks if t['id'] == track.id
@@ -7948,7 +7964,7 @@ def add_student(request):
                 }
                 if subject_combination not in valid_codes:
                     messages.error(request, "Selected subject combination is not valid for this track.")
-                    return redirect('portal:add_student')
+                    return redirect(request.get_full_path())
             else:
                 track = None
                 subject_combination = ''
@@ -7973,7 +7989,7 @@ def add_student(request):
         except IntegrityError as exc:
             if 'unique_adm_per_school' in str(exc):
                 messages.error(request, "Duplicate admission number for this school. Please use a different admission number.")
-                return redirect('portal:add_student')
+                return redirect(request.get_full_path())
             raise
 
         # Handle Photo
@@ -8053,29 +8069,29 @@ def scan_student_register(request):
             if request.user.role != User.Role.ADMIN:
                 if selected_stream.id != teacher.assigned_stream_id:
                     messages.error(request, "Access Denied: You can only scan registers for your own class.")
-                    return redirect('portal:scan_student_register')
+                    return redirect(request.get_full_path())
         else:
             if not grade_id:
                 messages.error(request, "Please select a Stream or Grade.")
-                return redirect('portal:scan_student_register')
+                return redirect(request.get_full_path())
             target_grade = get_object_or_404(GradeDefinition, id=grade_id, school=school)
             if request.user.role != User.Role.ADMIN and target_grade.id != teacher.assigned_grade_id:
                 messages.error(request, "Access Denied: You can only scan registers for your own class.")
-                return redirect('portal:scan_student_register')
+                return redirect(request.get_full_path())
             if target_grade.streams.exists():
                 messages.error(request, f"Grade {target_grade.name} has defined streams; please select a stream.")
-                return redirect('portal:scan_student_register')
+                return redirect(request.get_full_path())
 
         if target_grade and target_grade.requires_pathway:
             pathway_id = request.POST.get('pathway')
             if not pathway_id:
                 messages.error(request, f"Pathway selection is required for {target_grade.name}.")
-                return redirect('portal:scan_student_register')
+                return redirect(request.get_full_path())
             try:
                 pathway = Pathway.objects.get(id=pathway_id)
             except Pathway.DoesNotExist:
                 messages.error(request, "Selected pathway not found.")
-                return redirect('portal:scan_student_register')
+                return redirect(request.get_full_path())
 
         if request.POST.get('confirm'):
             first_names = request.POST.getlist('first_name')
@@ -11722,6 +11738,28 @@ def get_students_for_marks(request):
         except:
             pass
 
+    # Previous-assessment scores for this subject (drives the improvement
+    # summary on the marks-entry page). Same-named subject rows share marks.
+    prev_scores = {}
+    prev_assessment_name = None
+    prev_assessment = Assessment.objects.filter(
+        school=school, id__lt=assessment.id
+    ).order_by('-id').first()
+    if prev_assessment:
+        prev_assessment_name = prev_assessment.name
+        same_name_ids = _subject_name_groups(school).get(subject.name.strip().casefold(), [subject.id])
+        for pm in Mark.objects.filter(
+            student__in=students,
+            assessment=prev_assessment,
+            subject_id__in=same_name_ids,
+        ).values('student_id', 'score', 'max_score'):
+            if pm['score'] is None or pm['score'] < 0:
+                continue
+            try:
+                prev_scores[pm['student_id']] = normalize_score(float(pm['score']), pm['max_score'])
+            except (TypeError, ValueError):
+                continue
+
     data = []
     for student in students:
         data.append({
@@ -11733,11 +11771,13 @@ def get_students_for_marks(request):
             'score': marks_map.get(student.id, ""),
             'max_score': max_score_map.get(student.id, config['max_score']),
             'paper_scores': paper_scores_map.get(student.id, {}),
+            'prev_score': prev_scores.get(student.id),
         })
 
     return JsonResponse({
         'students': data,
         'max_score': config['max_score'],
+        'prev_assessment_name': prev_assessment_name,
         'subject_teacher': subject_teacher,
         'is_multi_paper': config['is_multi_paper'],
         'entry_mode': config['entry_mode'],
@@ -13794,6 +13834,31 @@ def _rankings_computed(request):
                             'delta_pct': round(best['d_pct'], 1),
                             'delta_pts': best['d_pts'],
                         }
+
+        # Most improved student overall vs the previous assessment
+        if prev_assessment:
+            best_ov = None
+            for r in rankings:
+                if grading_system == 'CBC':
+                    if r['deviation_points'] is None:
+                        continue
+                    key = (r['deviation_points'], r['deviation'] or 0)
+                else:
+                    if r['deviation'] is None:
+                        continue
+                    key = (r['deviation'],)
+                if best_ov is None or key > best_ov['key']:
+                    best_ov = {'key': key, 'r': r}
+            if best_ov:
+                r = best_ov['r']
+                summary['most_improved_overall'] = {
+                    'student': r['student'],
+                    'delta_pct': r['deviation'],
+                    'delta_pts': r['deviation_points'],
+                    'prev_avg': r['prev_avg'],
+                    'total_avg': r['total_avg'],
+                    'prev_assessment_name': prev_assessment.name,
+                }
 
         # Rank Subjects by Performance
         summary['ranked_subjects'] = sorted(

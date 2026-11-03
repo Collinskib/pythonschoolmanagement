@@ -104,6 +104,32 @@
     <script defer src="{% static 'vendor/preline.js' %}"></script>
 </head>
 <body>
+    {% if messages %}
+    <div id="toast-container" class="fixed top-6 right-6 z-[200] space-y-3 max-w-sm w-full">
+        {% for message in messages %}
+        <div x-data="{ show: true }"
+        x-show="show"
+        x-init="setTimeout(() => show = false, 4500)"
+        class="toast-premium p-4 {% if message.tags == 'success' %}border-emerald-200/50{% else %}border-rose-200/50{% endif %}">
+        <div class="flex items-start gap-3">
+            <div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center {% if message.tags == 'success' %}bg-emerald-50 text-emerald-500{% else %}bg-rose-50 text-rose-500{% endif %}">
+                {% if message.tags == 'success' %}
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                {% else %}
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                {% endif %}
+            </div>
+            <div class="flex-1 pt-0.5">
+                <p class="font-semibold text-sm text-slate-800">{{ message }}</p>
+            </div>
+            <button @click="show = false" class="flex-shrink-0 text-slate-300 hover:text-slate-500 transition-colors mt-0.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+    </div>
+    {% endfor %}
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
     {% block extra_js %}{% endblock %}
     <script>

@@ -256,6 +256,16 @@ class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors rou
 
 <!-- ===== SCRIPTS ===== -->
 <script>
+    // ── Re-mount toasts stashed before an in-page reload (inline panels) ──
+    (function () {
+        var html = sessionStorage.getItem('me_pending_toasts');
+        if (!html) return;
+        sessionStorage.removeItem('me_pending_toasts');
+        var wrap = document.createElement('div');
+        wrap.innerHTML = html;
+        while (wrap.firstChild) document.body.appendChild(wrap.firstChild);
+    })();
+
     // ── Toast auto-dismiss ──
     setTimeout(() => {
         document.querySelectorAll('.toast-premium').forEach(el => {
