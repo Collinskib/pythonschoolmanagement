@@ -1,0 +1,63 @@
+{% extends 'assessments/learner/base.html' %}
+{% block title %}{{ link.title }} | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="as-card p-8 mt-4">
+    {% include 'assessments/partials/brand_header.html' %}
+
+    <div class="text-center mt-6 mb-2" style="background:#0066CB;color:white;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;padding:0.55rem 1rem;border-radius:0.35rem;font-size:0.95rem;">
+        {{ link.title }}
+    </div>
+    <p class="text-center font-black text-slate-800 uppercase tracking-widest text-sm mt-1">
+        {{ link.school.name }} · {{ link.paper.subject.name }} | {{ link.paper.grade.name }}
+    </p>
+    <p class="text-center text-sm text-slate-500 font-semibold mt-2">👤 {{ student.first_name }} {{ student.last_name }} · {{ student.admission_number }}</p>
+
+    <div class="grid grid-cols-3 gap-3 text-center my-6">
+        <div class="p-3 bg-slate-50 rounded-xl">
+            <p class="text-xl font-black text-slate-900">{{ link.paper.question_count }}</p>
+            <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Questions</p>
+        </div>
+        <div class="p-3 bg-slate-50 rounded-xl">
+            <p class="text-xl font-black text-slate-900">{{ link.paper.total_marks|floatformat:"-1" }}</p>
+            <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Marks</p>
+        </div>
+        <div class="p-3 bg-slate-50 rounded-xl">
+            <p class="text-xl font-black text-slate-900">{{ link.duration_minutes }}</p>
+            <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Minutes</p>
+        </div>
+    </div>
+
+    {% if link.paper.instructions %}
+    <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 font-semibold mb-6">
+        <p class="as-label" style="margin-left:0">Instructions</p>
+        <div style="white-space:pre-line">{{ link.paper.instructions }}</div>
+    </div>
+    {% endif %}
+
+    {% if link.source_file %}
+    <a href="{{ link.source_file.url }}" target="_blank" class="as-card card-blue p-4 block text-center text-sm font-black text-blue-700 mb-6">
+        📄 Open the question paper file
+    </a>
+    {% endif %}
+
+    <div class="text-xs text-slate-500 font-semibold space-y-1.5 mb-6">
+        <p>⏱ The clock runs on the server — closing this page does not pause it.</p>
+        <p>💾 Answers are saved automatically about every 30 seconds.</p>
+        <p>🔑 Your PIN works once — you can't sit the same exam twice.</p>
+    </div>
+
+    {% if open_attempt %}
+    <a href="{% url 'assessments:exam_take' open_attempt.pk %}" class="as-btn as-btn-green w-full justify-center block text-center" style="padding:1rem; font-size:0.95rem">Resume your exam</a>
+    {% elif last_attempt %}
+    <div class="as-card card-green p-4 text-center text-sm font-bold text-green-800">You have submitted this exam.</div>
+    {% elif open %}
+    <form method="POST" action="{% url 'assessments:link_start' link.token %}">
+        {% csrf_token %}
+        <button type="submit" class="as-btn as-btn-green w-full justify-center" style="padding:1rem; font-size:0.95rem">Start exam</button>
+    </form>
+    {% else %}
+    <div class="as-card card-amber p-4 text-center text-sm font-bold text-amber-800">This exam is not open right now.</div>
+    {% endif %}
+</div>
+{% endblock %}

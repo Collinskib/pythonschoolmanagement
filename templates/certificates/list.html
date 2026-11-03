@@ -1,0 +1,113 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Certificate Generator | Mwalimu Ease{% endblock %}
+{% block meta_description %}Generate professional, customizable certificates for students, staff and school events. Choose from classic, modern, elegant, sporty and academic templates.{% endblock %}
+{% block og_title %}Certificate Generator | Mwalimu Ease{% endblock %}
+{% block og_description %}Create and download beautifully designed certificates with Mwalimu Ease. Multiple templates, simple or bulk generation.{% endblock %}
+{% block og_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'bg/og-image.png' %}{% endblock %}
+{% block twitter_title %}Certificate Generator | Mwalimu Ease{% endblock %}
+{% block twitter_description %}Create and download beautifully designed certificates with Mwalimu Ease. Multiple templates, simple or bulk generation.{% endblock %}
+{% block twitter_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'bg/og-image.png' %}{% endblock %}
+
+{% block extra_css %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Mwalimu Ease Certificate Generator",
+  "description": "Generate professional, customizable certificates for students, staff and school events with multiple template styles.",
+  "url": "{{ request.scheme }}://{{ request.get_host }}{% url 'certificates:list' %}",
+  "applicationCategory": "EducationApplication",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "KES"
+  }
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-6 py-10">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+        <div>
+            <h1 class="text-3xl font-bold text-slate-900">Certificate Generator</h1>
+            <p class="text-slate-500 mt-1">Create and download professional certificates for students, staff or school events.</p>
+        </div>
+        <div class="flex gap-3">
+            {% if user.is_authenticated %}
+            <a href="{% url 'certificates:generate_simple' %}" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition">Single</a>
+            <a href="{% url 'certificates:generate_bulk' %}" class="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition">Bulk</a>
+            {% else %}
+            <a href="{% url 'certificates:generate_simple' %}" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition">Generate Certificate</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <section class="mb-12" aria-label="Certificate templates">
+        <h2 class="text-xl font-bold text-slate-900 mb-4">Available Templates</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {% for t in templates %}
+            <a href="{% url 'certificates:template_detail' t.id %}" class="app-card p-6 block group">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{{ t.get_layout_display }}</div>
+                <h3 class="text-xl font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">{{ t.name }}</h3>
+                <p class="text-slate-500 text-sm mt-1">{{ t.title }}</p>
+                <div class="flex items-center justify-between mt-4">
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-full border border-slate-200" style="background-color: {{ t.primary_color }}" title="Primary color"></span>
+                        <span class="w-5 h-5 rounded-full border border-slate-200" style="background-color: {{ t.accent_color }}" title="Accent color"></span>
+                    </div>
+                    <span class="text-xs font-bold text-indigo-600">Open &rarr;</span>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if is_public %}
+    <section class="app-card p-8 text-center mb-10" aria-label="Call to action">
+        <h2 class="text-2xl font-bold text-slate-900 mb-2">Ready to generate certificates?</h2>
+        <p class="text-slate-500 mb-6">Sign in to your Mwalimu Ease account to create single or bulk certificates for your school.</p>
+        <a href="{% url 'portal:login' %}" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl transition">Log in to Generate</a>
+    </section>
+    {% endif %}
+
+    <section aria-label="Recently generated certificates">
+        <h2 class="text-xl font-bold text-slate-900 mb-4">Recently Generated</h2>
+        <div class="app-card overflow-hidden">
+            <table class="w-full text-left">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr>
+                        <th class="p-4 font-semibold text-slate-600">Recipient</th>
+                        <th class="p-4 font-semibold text-slate-600">Type</th>
+                        <th class="p-4 font-semibold text-slate-600">Template</th>
+                        <th class="p-4 font-semibold text-slate-600">Date</th>
+                        {% if not is_public %}<th class="p-4 font-semibold text-slate-600">Actions</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in certificates %}
+                    <tr class="border-b border-slate-50 last:border-0">
+                        <td class="p-4 font-medium text-slate-900">{{ c.recipient_name }}</td>
+                        <td class="p-4 text-slate-600">{{ c.certificate_type }}</td>
+                        <td class="p-4 text-slate-600">{{ c.template.name }}</td>
+                        <td class="p-4 text-slate-600">{{ c.issued_date }}</td>
+                        {% if not is_public %}
+                        <td class="p-4 flex gap-2">
+                            <a href="{% url 'certificates:download' c.id %}" class="text-indigo-600 hover:text-indigo-800 font-medium">Download</a>
+                            <a href="{% url 'certificates:preview' c.id %}" target="_blank" class="text-slate-500 hover:text-slate-700 font-medium">Preview</a>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="{% if is_public %}4{% else %}5{% endif %}" class="p-8 text-center text-slate-400">No certificates generated yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

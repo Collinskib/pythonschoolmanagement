@@ -1,0 +1,29 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify paper — {{ paper.paper_code }}</title>
+    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+    {% include 'assessments/partials/styles.html' %}
+    <style>body { background:#f8fafc !important; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:1rem }</style>
+</head>
+<body>
+    <div class="as-card p-8 max-w-md w-full text-center">
+        <div class="flex justify-center mb-4">{% include 'assessments/partials/brand_header.html' with slim=1 %}</div>
+        <div class="mx-auto w-14 h-14 rounded-full flex items-center justify-center mb-4" style="background:#e3f3da">
+            <span style="font-size:1.8rem">✓</span>
+        </div>
+        <h1 class="text-xl font-black text-slate-900">Genuine Mwalimu Ease paper</h1>
+        <p class="text-sm font-semibold text-slate-500 mt-1">This paper code verifies on the portal.</p>
+        <div class="mt-5 p-4 bg-slate-50 rounded-xl text-left space-y-1.5 text-sm font-semibold text-slate-700">
+            <p><span class="text-slate-400 text-[10px] uppercase tracking-widest font-black">Paper code</span><br>{{ paper.paper_code }}</p>
+            <p><span class="text-slate-400 text-[10px] uppercase tracking-widest font-black">Paper</span><br>{{ paper.title }}</p>
+            <p><span class="text-slate-400 text-[10px] uppercase tracking-widest font-black">Details</span><br>{{ paper.subject.name }} · {{ paper.grade.name }} · {{ paper.get_type_display }} · {{ paper.get_term_display }} {{ paper.academic_year }}</p>
+            <p><span class="text-slate-400 text-[10px] uppercase tracking-widest font-black">Issued by</span><br>{{ paper.school.name }}</p>
+        </div>
+        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-5">Mwalimu Ease Assessment · Build for Kenyan Excellence</p>
+    </div>
+</body>
+</html>

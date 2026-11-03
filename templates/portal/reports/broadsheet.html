@@ -1,153 +1,942 @@
 {% extends 'portal/base.html' %}
+{% load custom_filters %}
 
 {% block title %}Mark Sheet | Mwalimu Ease{% endblock %}
 
 {% block extra_css %}
 <style>
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
-    }
-    .animated-bg, .grid-overlay, .orb {
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .white-card { background: white; border: 1px solid #e2e8f0; border-radius: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); transition: all 0.3s ease; }
+    .white-card:hover { box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+    .mark-input-custom { width:100%; padding:0.75rem 1.25rem; background:#fff; border:1px solid #e2e8f0; border-radius:0.75rem; outline:none; transition:all .15s; color:#0f172a; font-weight:500 }
+    .mark-input-custom:focus { border-color:#6366f1; box-shadow:0 0 0 2px rgba(99,102,241,0.08); }
+
+    /* Hide main interface when generating PDF */
+    body.generating-pdf .min-h-screen {
         display: none !important;
     }
-    .white-card {
+
+    body.generating-pdf {
+        overflow: hidden;
+    }
+
+    /* PDF export container styling (kept only for the preview modal rendering, no longer used for capture) */
+    .pdf-export-container {
+        display: none;
+    }
+
+    /* --- Native print output --- */
+    #print-mount { display: none; }
+
+    @page {
+        size: A4 landscape;
+        margin: 10mm;
+    }
+
+    @media print {
+        body * { visibility: hidden; }
+        #print-mount, #print-mount * { visibility: visible; }
+        #print-mount {
+            display: block !important;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+        }
+        .pdf-preview-modal, .no-print { display: none !important; }
+    }
+
+    /* PDF Preview Modal */
+    .pdf-preview-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.8);
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+
+    .pdf-preview-content {
         background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 1.5rem;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-        transition: all 0.3s ease;
+        border-radius: 1rem;
+        max-width: 900px;
+        max-height: 90vh;
+        width: 100%;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
     }
-    .white-card:hover {
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+
+    .pdf-preview-header {
+        padding: 1.5rem;
+        border-bottom: 1px solid #e2e8f0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
     }
-    .mark-input {
-        @apply w-full px-5 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-slate-900 placeholder-slate-400 font-medium;
+
+    .pdf-preview-body {
+        padding: 2rem;
+        overflow-y: auto;
+        flex: 1;
+        background: #f8fafc;
+    }
+
+    .pdf-preview-body .print-content {
+        background: white;
+        padding: 20px;
+        border-radius: 0.5rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .pdf-preview-footer {
+        padding: 1rem 1.5rem;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        gap: 1rem;
+        justify-content: flex-end;
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen bg-[#f8fafc]" x-data="{ loaded: false }" x-init="setTimeout(() => loaded = true, 50)">
-    {% include 'portal/partials/sidebar.html' with active='reports' %}
+<div class="min-h-screen bg-transparent">
+  <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar no-print">
+    <div id="broadsheet-root" class="max-w-7xl mx-auto" x-data="broadsheetApp()" x-cloak>
+      
+      <div x-show="metaLoading" class="flex flex-col items-center justify-center p-20">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
+        <p class="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Loading Core Systems...</p>
+      </div>
 
-    <div class="flex-1 p-8 lg:p-12 overflow-y-auto custom-scrollbar">
-        <div class="max-w-7xl mx-auto">
-            
-            <!-- Header -->
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-12">
-                <div>
-                    <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-slate-500 hover:text-indigo-600 mb-6 transition-colors group">
-                        <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                        <span class="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
-                    </a>
-                    <h1 class="text-4xl font-black text-slate-900 tracking-tight mb-2">
-                        Official <span class="text-indigo-600">Mark Sheet</span>
-                    </h1>
-                    <p class="text-slate-500 font-medium">Detailed performance matrix for your students and subjects.</p>
-                </div>
-            </div>
+      <div x-show="!metaLoading" class="animate-fade-up">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12 no-print">
+          <div>
+            <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-6 transition-colors group">
+              <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+              <span class="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
+            </a>
+            <h1 class="text-4xl font-black text-slate-900 tracking-tight mb-2">Official <span class="text-indigo-600">Mark Sheet</span></h1>
+            <p class="text-slate-600 font-medium">Detailed performance matrix for your students and subjects.</p>
+          </div>
 
-            <!-- Filters (White Card) -->
-            <div class="white-card p-8 mb-12">
-                <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div class="space-y-2">
-                        <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Grade</label>
-                        <select name="grade_id" class="mark-input appearance-none" required>
-                            <option value="">Select Grade</option>
-                            {% for grade in grades %}
-                            <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"i" %}selected{% endif %}>{{ grade.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="space-y-2">
-                        <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Assessment</label>
-                        <select name="assessment_id" class="mark-input appearance-none" required>
-                            <option value="">Select Assessment</option>
-                            {% for assessment in assessments %}
-                            <option value="{{ assessment.id }}" {% if selected_assessment == assessment.id|stringformat:"i" %}selected{% endif %}>{{ assessment.name }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="flex items-end">
-                        <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl transition-all uppercase text-[10px] tracking-widest shadow-lg shadow-indigo-100 flex items-center justify-center gap-3">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                            Generate Mark Sheet
-                        </button>
-                    </div>
-                </form>
-            </div>
-
-            {% if data %}
-            <!-- Results Table (White Card) -->
-            <div class="white-card overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-100">
-                                <th class="px-6 py-5 text-left text-[10px] font-black text-slate-500 uppercase tracking-widest">#</th>
-                                <th class="px-6 py-5 text-left text-[10px] font-black text-slate-500 uppercase tracking-widest">Student Details</th>
-                                {% for subject in subjects %}
-                                <th class="px-6 py-5 text-center text-[10px] font-black text-slate-500 uppercase tracking-widest min-w-[100px]">{{ subject.name }}</th>
-                                {% endfor %}
-                                <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Total</th>
-                                <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Mean</th>
-                                <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Grade</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            {% for row in data %}
-                            <tr class="hover:bg-slate-50/80 transition-colors group">
-                                <td class="px-6 py-5 text-xs font-bold text-slate-400">{{ forloop.counter }}</td>
-                                <td class="px-6 py-5">
-                                    <div class="flex items-center gap-3">
-                                        <div class="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-black text-slate-500 border border-slate-200">
-                                            {{ row.student.first_name|first }}{{ row.student.last_name|first }}
-                                        </div>
-                                        <div>
-                                            <div class="text-sm font-black text-slate-800">{{ row.student.first_name }} {{ row.student.last_name }}</div>
-                                            <div class="text-[10px] text-slate-400 font-bold tracking-wider">{{ row.student.admission_number }}</div>
-                                        </div>
-                                    </div>
-                                </td>
-                                {% for mark in row.marks %}
-                                <td class="px-6 py-5 text-center">
-                                    <span class="text-sm font-bold {% if mark == '-' %}text-slate-200{% else %}text-slate-700{% endif %}">{{ mark }}</span>
-                                </td>
-                                {% endfor %}
-                                <td class="px-6 py-5 text-center bg-indigo-50/30">
-                                    <span class="text-sm font-black text-indigo-600">{{ row.total|floatformat:1 }}</span>
-                                </td>
-                                <td class="px-6 py-5 text-center bg-indigo-50/30">
-                                    <span class="text-sm font-black text-indigo-600">{{ row.avg|floatformat:1 }}</span>
-                                </td>
-                                <td class="px-6 py-5 text-center bg-indigo-50/30">
-                                    <span class="px-3 py-1 bg-white border border-indigo-100 rounded-lg text-[10px] font-black text-indigo-600 shadow-sm">
-                                        {{ row.student.get_performance_level }}
-                                    </span>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-            {% elif selected_grade %}
-            <div class="white-card p-20 text-center border-dashed border-2 border-slate-200 bg-slate-50/30">
-                <div class="w-20 h-20 bg-white rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-sm border border-slate-100">
-                    <span class="text-3xl opacity-40">📊</span>
-                </div>
-                <h2 class="text-2xl font-black text-slate-800 mb-2">No Records Found</h2>
-                <p class="text-slate-500 max-w-md mx-auto">We couldn't find any marks for the selected grade and assessment. Please ensure marks have been recorded first.</p>
+          <div class="flex items-center gap-3">
+            {% if is_paid_account %}
+            <button x-show="data" @click="printBroadsheet" class="w-full md:w-auto px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all shadow-lg flex items-center justify-center gap-3 active:scale-95 no-print">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+              <span>Export PDF</span>
+            </button>
+            {% else %}
+            <div class="px-4 py-2 bg-amber-50 border border-amber-200 rounded-xl">
+              <span class="text-[0.5rem] font-bold text-amber-700 uppercase tracking-widest">PDF Export available on Pro</span>
             </div>
             {% endif %}
-
-            <div class="mt-12 flex justify-center pb-12">
-                <a href="{% url 'portal:reports_home' %}" class="px-8 py-3 bg-white border border-slate-200 rounded-xl text-[10px] font-black text-slate-500 hover:text-indigo-600 hover:border-indigo-100 transition-all uppercase tracking-widest shadow-sm">
-                    Return to Hub
-                </a>
-            </div>
+          </div>
         </div>
+
+        <div class="white-card p-6 md:p-8 mb-12 no-print">
+          <form @submit.prevent="fetchBroadsheet" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
+            <div class="space-y-2">
+              <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Grade Level</label>
+              <select x-model="filters.grade_id" @change="onGradeChange" class="mark-input-custom" required>
+                <option value="">Select Grade</option>
+                <template x-for="g in grades" :key="g.id"><option :value="g.id" x-text="g.name"></option></template>
+              </select>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Stream (Optional)</label>
+              <select x-model="filters.stream_id" class="mark-input-custom">
+                <option value="">All Streams</option>
+                <template x-for="s in streams" :key="s.id"><option :value="s.id" x-text="s.name"></option></template>
+              </select>
+            </div>
+
+            <div class="space-y-2" x-show="isSeniorGrade()" x-ref="pathwayField"></div>
+
+            <div class="space-y-2">
+              <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Assessment Type</label>
+              <select x-model="filters.assessment_id" class="mark-input-custom" required>
+                <option value="">Select Assessment</option>
+                <template x-for="a in visibleAssessments" :key="a.id"><option :value="a.id" x-text="a.name"></option></template>
+              </select>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2">Sort By</label>
+              <select x-model="filters.sort" class="mark-input-custom">
+                <option value="name">Name (A-Z)</option>
+                <option value="ranked">Ranked (Mean %)</option>
+                <option value="admission">Admission #</option>
+              </select>
+            </div>
+
+            <div class="flex items-end">
+              <button type="submit" :class="{'opacity-70': loading}" class="w-full py-4 bg-slate-900 hover:bg-black text-white font-black rounded-xl transition-all uppercase text-[10px] tracking-widest shadow-lg flex items-center justify-center gap-3 active:scale-95">
+                <span x-show="!loading">Generate Matrix</span>
+                <span x-show="loading">Generating...</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div id="results" class="no-print">
+          <div x-show="loading" class="white-card p-20 text-center mb-12 flex flex-col items-center">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mb-4"></div>
+            <p class="text-slate-500 font-bold uppercase tracking-widest text-[10px]">Processing Results...</p>
+          </div>
+
+          <div x-show="data" class="space-y-6 relative">
+            {% if not is_paid_account %}
+            <div class="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden z-10 opacity-[0.04]">
+              <div class="text-[10rem] font-black -rotate-12 uppercase whitespace-nowrap">Trial Version • Trial Version</div>
+            </div>
+            {% endif %}
+            <template x-if="data && data.pathway_tables && data.pathway_tables.length">
+              <div class="space-y-8">
+                <template x-for="(tbl, tIdx) in data.pathway_tables" :key="tIdx">
+                  <div class="white-card overflow-hidden">
+                    <div class="p-8 border-b border-slate-50 bg-slate-50/50">
+                      <div class="flex items-center justify-between">
+                        <div>
+                          <h2 class="text-xl font-black text-slate-900"><span x-text="data.school_name"></span> • <span x-text="tbl.pathway"></span></h2>
+                          <p class="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">Academic Mark Sheet - <span x-text="data.assessment_name"></span></p>
+                        </div>
+                        <div class="text-right">
+                          <span class="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black uppercase tracking-widest border border-indigo-100"><span x-text="data.grade_name"></span></span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                      <table class="w-full border-collapse">
+                        <thead>
+                          <tr class="bg-slate-50/50 border-b border-slate-100">
+                            <th class="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">#</th>
+                            <th class="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Student</th>
+                            <th class="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Gender</th>
+                            <template x-for="sub in tbl.subjects"><th class="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest min-w-[80px]" x-text="sub"></th></template>
+                            <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Total</th>
+                            <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Mean</th>
+                            <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Grade</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                          <template x-for="(row, idx) in tbl.students" :key="idx">
+                            <tr class="hover:bg-slate-50/80 transition-colors group">
+                              <td class="px-6 py-5 text-xs font-bold text-slate-300" x-text="idx + 1"></td>
+                              <td class="px-6 py-5">
+                                <div class="flex items-center gap-3">
+                                  <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-[10px] font-black text-slate-500 border border-slate-200 group-hover:bg-indigo-600 group-hover:text-white transition-all" x-text="(row.name||'').charAt(0)"></div>
+                                  <div>
+                                    <div class="text-sm font-black text-slate-800" x-text="row.name"></div>
+                                    <div class="text-[9px] text-slate-400 font-bold tracking-wider" x-text="row.adm"></div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td class="px-6 py-5 text-center"><span class="text-[10px] font-black text-slate-500 uppercase" x-text="row.gender"></span></td>
+                              <template x-for="(mark, mIdx) in row.marks"><td class="px-6 py-5 text-center"><span class="text-sm font-bold" x-text="mark"></span></td></template>
+                              <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="text-sm font-black text-indigo-600" x-text="row.total"></span></td>
+                              <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="text-sm font-black text-indigo-600" x-text="row.avg + '%' "></span></td>
+                              <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="px-3 py-1 bg-white border border-indigo-100 rounded-lg text-[10px] font-black text-indigo-600 shadow-sm" x-text="row.grade"></span></td>
+                            </tr>
+                          </template>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+
+            <div x-show="data && !(data.pathway_tables && data.pathway_tables.length)" class="hidden lg:block white-card overflow-hidden mb-12 relative">
+              {% if not is_paid_account %}
+              <div class="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden z-10 opacity-[0.04]">
+                <div class="text-[10rem] font-black -rotate-12 uppercase whitespace-nowrap">Trial Version • Trial Version</div>
+              </div>
+              {% endif %}
+              <div class="p-8 border-b border-slate-50 bg-slate-50/50">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h2 class="text-xl font-black text-slate-900" x-text="data.school_name"></h2>
+                    <p class="text-xs text-slate-500 font-bold uppercase tracking-widest mt-1">Academic Mark Sheet - <span x-text="data.assessment_name"></span></p>
+                  </div>
+                  <div class="text-right">
+                    <span class="px-4 py-2 bg-indigo-50 text-indigo-600 rounded-xl text-[10px] font-black uppercase tracking-widest border border-indigo-100">
+                      <span x-text="data.grade_name"></span> <span x-text="data.stream_name !== 'All Streams' ? '- ' + data.stream_name : ''"></span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full border-collapse">
+                  <thead>
+                    <tr class="bg-slate-50/50 border-b border-slate-100">
+                      <th class="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">#</th>
+                      <th class="px-6 py-5 text-left text-[10px] font-black text-slate-400 uppercase tracking-widest">Student</th>
+                      <th class="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">Gender</th>
+                      <template x-for="sub in data.subjects"><th class="px-6 py-5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest min-w-[80px]" x-text="sub"></th></template>
+                      <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Total</th>
+                      <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Mean</th>
+                      <th class="px-6 py-5 text-center text-[10px] font-black text-indigo-600 uppercase tracking-widest bg-indigo-50/50">Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    <template x-for="(row, idx) in data.students" :key="idx">
+                      <tr class="hover:bg-slate-50/80 transition-colors group">
+                        <td class="px-6 py-5 text-xs font-bold text-slate-300" x-text="idx + 1"></td>
+                        <td class="px-6 py-5">
+                          <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-[10px] font-black text-slate-500 border border-slate-200 group-hover:bg-indigo-600 group-hover:text-white transition-all" x-text="(row.name||'').charAt(0)"></div>
+                            <div>
+                              <div class="text-sm font-black text-slate-800" x-text="row.name"></div>
+                              <div class="text-[9px] text-slate-400 font-bold tracking-wider" x-text="row.adm"></div>
+                            </div>
+                          </div>
+                        </td>
+                        <td class="px-6 py-5 text-center"><span class="text-[10px] font-black text-slate-500 uppercase" x-text="row.gender"></span></td>
+                        <template x-for="(mark, mIdx) in row.marks"><td class="px-6 py-5 text-center"><span class="text-sm font-bold" x-text="mark"></span></td></template>
+                        <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="text-sm font-black text-indigo-600" x-text="row.total"></span></td>
+                        <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="text-sm font-black text-indigo-600" x-text="row.avg + '%' "></span></td>
+                        <td class="px-6 py-5 text-center bg-indigo-50/20"><span class="px-3 py-1 bg-white border border-indigo-100 rounded-lg text-[10px] font-black text-indigo-600 shadow-sm" x-text="row.grade"></span></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="lg:hidden space-y-6 mb-12 relative">
+              {% if not is_paid_account %}
+              <div class="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden z-10 opacity-[0.04]">
+                <div class="text-[10rem] font-black -rotate-12 uppercase whitespace-nowrap">Trial Version • Trial Version</div>
+              </div>
+              {% endif %}
+              <template x-if="data && data.pathway_tables && data.pathway_tables.length">
+                <template x-for="(tbl, tIdx) in data.pathway_tables" :key="tIdx">
+                  <div>
+                    <h3 class="text-lg font-black mb-3" x-text="tbl.pathway"></h3>
+                    <template x-for="(row, idx) in tbl.students" :key="idx">
+                      <div class="white-card p-6 space-y-6 hover:scale-[1.02] transition-all">
+                        <div class="flex items-center justify-between">
+                          <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 font-black border border-indigo-100 shadow-sm" x-text="(row.name||'').split(' ').filter(n => n).map(n => n[0]).join('')"></div>
+                            <div>
+                              <div class="text-base font-black text-slate-800" x-text="row.name"></div>
+                              <div class="text-[10px] text-slate-400 font-bold tracking-wider uppercase" x-text="row.adm"></div>
+                              <div class="text-[9px] text-indigo-600 font-black uppercase mt-1" x-text="row.gender"></div>
+                            </div>
+                          </div>
+                          <div class="text-right"><span class="px-3 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-black uppercase tracking-widest shadow-lg shadow-indigo-100" x-text="row.grade"></span></div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                          <template x-for="(sub, mIdx) in tbl.subjects" :key="mIdx">
+                            <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center justify-center text-center">
+                              <span class="text-[8px] text-slate-400 font-black uppercase tracking-widest mb-1" x-text="sub"></span>
+                              <span class="text-sm font-black text-slate-700" x-text="row.marks[mIdx]"></span>
+                            </div>
+                          </template>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50">
+                          <div class="text-center">
+                            <span class="text-[9px] text-slate-400 font-black uppercase tracking-widest block mb-1">Total Marks</span>
+                            <span class="text-lg font-black text-indigo-600" x-text="row.total"></span>
+                          </div>
+                          <div class="text-center">
+                            <span class="text-[9px] text-slate-400 font-black uppercase tracking-widest block mb-1">Mean Score</span>
+                            <span class="text-lg font-black text-indigo-600" x-text="row.avg + '%' "></span>
+                          </div>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+              </template>
+
+              <template x-if="data && !(data.pathway_tables && data.pathway_tables.length)">
+                <div class="relative">
+                  {% if not is_paid_account %}
+                  <div class="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden z-10 opacity-[0.04]">
+                    <div class="text-[10rem] font-black -rotate-12 uppercase whitespace-nowrap">Trial Version • Trial Version</div>
+                  </div>
+                  {% endif %}
+                  <template x-for="(row, idx) in data.students" :key="idx">
+                  <div class="white-card p-6 space-y-6 hover:scale-[1.02] transition-all">
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-600 font-black border border-indigo-100 shadow-sm" x-text="(row.name||'').split(' ').filter(n => n).map(n => n[0]).join('')"></div>
+                        <div>
+                          <div class="text-base font-black text-slate-800" x-text="row.name"></div>
+                          <div class="text-[10px] text-slate-400 font-bold tracking-wider uppercase" x-text="row.adm"></div>
+                          <div class="text-[9px] text-indigo-600 font-black uppercase mt-1" x-text="row.gender"></div>
+                        </div>
+                      </div>
+                      <div class="text-right"><span class="px-3 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-black uppercase tracking-widest shadow-lg shadow-indigo-100" x-text="row.grade"></span></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <template x-for="(sub, mIdx) in data.subjects" :key="mIdx">
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center justify-center text-center">
+                          <span class="text-[8px] text-slate-400 font-black uppercase tracking-widest mb-1" x-text="sub"></span>
+                          <span class="text-sm font-black text-slate-700" x-text="row.marks[mIdx]"></span>
+                        </div>
+                      </template>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50">
+                      <div class="text-center">
+                        <span class="text-[9px] text-slate-400 font-black uppercase tracking-widest block mb-1">Total Marks</span>
+                        <span class="text-lg font-black text-indigo-600" x-text="row.total"></span>
+                      </div>
+                      <div class="text-center">
+                        <span class="text-[9px] text-slate-400 font-black uppercase tracking-widest block mb-1">Mean Score</span>
+                        <span class="text-lg font-black text-indigo-600" x-text="row.avg + '%' "></span>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <div class="flex justify-center pb-12 no-print">
+            <a href="{% url 'portal:reports_home' %}" class="px-8 py-4 bg-indigo-600 hover:bg-indigo-700 rounded-2xl text-[10px] font-black text-white transition-all uppercase tracking-[0.2em] shadow-xl active:scale-95">Return to Hub</a>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- PDF Preview Modal -->
+      <div x-show="showPdfPreview" class="pdf-preview-modal" x-cloak>
+        <div class="pdf-preview-content">
+          <div class="pdf-preview-header">
+            <div>
+              <h3 class="text-lg font-black text-slate-900">PDF Preview</h3>
+              <p class="text-sm text-slate-500">Review your mark sheet before exporting</p>
+            </div>
+            <button @click="closePdfPreview" class="text-slate-400 hover:text-slate-600 transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="pdf-preview-body" x-html="pdfPreviewContent"></div>
+          <div class="pdf-preview-footer">
+            <button @click="closePdfPreview" class="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-sm transition-all">
+              Cancel
+            </button>
+            <button @click="printPdf" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm transition-all flex items-center gap-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+              Print / Download PDF
+            </button>
+          </div>
+        </div>
+      </div>
+
     </div>
+  </div>
 </div>
+
+<div id="print-mount"></div>
+
+<script>
+function broadsheetApp(){
+  return {
+    grades: [],
+    assessments: [],
+    streams: [],
+    pathways: [],
+    filters: { grade_id: '', stream_id: '', pathway_id: '', assessment_id: '', sort: 'name' },
+    data: null,
+    loading: false,
+    metaLoading: true,
+    error: null,
+    _metaAbort: null,
+    showPdfPreview: false,
+    pdfPreviewContent: '',
+
+    init() {
+      this.fetchMetadata();
+    },
+
+    async fetchMetadata(gradeId = '') { 
+      if (this._metaAbort) this._metaAbort.abort();
+      this._metaAbort = new AbortController();
+      try {
+        const url = `?format=json&type=metadata${gradeId ? '&grade_id=' + gradeId : ''}`;
+        const resp = await fetch(url, { signal: this._metaAbort.signal });
+        if (!resp.ok) { 
+          const err = await resp.json().catch(() => ({})); 
+          throw new Error(err.error || 'Server ' + resp.status); 
+        }
+        const r = await resp.json();
+        
+        if (!gradeId) { 
+          this.grades = r.grades || []; 
+          this.assessments = r.assessments || []; 
+        }
+        this.streams = r.streams || [];
+        
+        this.pathways = this.uniquePathways(r.pathways || []);
+        this.rebuildPathwayDropdown();
+      } catch (e) { 
+        if (e.name !== 'AbortError') { 
+          console.error(e); 
+          this.error = 'Failed to load metadata: ' + e.message; 
+        }
+      } finally { 
+        this.metaLoading = false; 
+      }
+    },
+
+    normalizePathwayName(name) {
+      return String(name || '')
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    },
+
+    uniquePathways(rawPathways) {
+      const seen = new Set();
+      return (rawPathways || []).filter((pathway) => {
+        const key = this.normalizePathwayName(pathway.name) || String(pathway.id || '');
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    },
+
+    rebuildPathwayDropdown() {
+      this.$nextTick(() => {
+        const host = this.$refs.pathwayField;
+        if (!host) return;
+
+        host.replaceChildren();
+        if (!this.isSeniorGrade()) {
+          this.filters.pathway_id = '';
+          return;
+        }
+
+        const label = document.createElement('label');
+        label.className = 'text-[10px] text-slate-500 font-black uppercase tracking-widest ml-2';
+        label.textContent = 'Pathway (Senior Only)';
+
+        const select = document.createElement('select');
+        select.className = 'mark-input-custom';
+        select.value = this.filters.pathway_id || '';
+        select.addEventListener('change', (event) => {
+          this.filters.pathway_id = event.target.value;
+          this.data = null;
+        });
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = '-- Select Pathway --';
+        select.appendChild(placeholder);
+
+        const allOption = document.createElement('option');
+        allOption.value = 'all';
+        allOption.textContent = 'All Pathways';
+        select.appendChild(allOption);
+
+        this.pathways.forEach((pathway) => {
+          const option = document.createElement('option');
+          option.value = pathway.id;
+          option.textContent = pathway.name;
+          select.appendChild(option);
+        });
+
+        host.appendChild(label);
+        host.appendChild(select);
+      });
+    },
+
+    get visibleAssessments() {
+      const gid = String(this.filters.grade_id || '');
+      return this.assessments.filter(a => {
+        const gids = (a.grade_ids || []).map(String);
+        return !gid || gids.length === 0 || gids.includes(gid);
+      });
+    },
+
+    onGradeChange() { 
+      this.filters.stream_id = ''; 
+      this.filters.pathway_id = '';
+      this.pathways = [];
+      this.rebuildPathwayDropdown();
+      this.fetchMetadata(this.filters.grade_id);
+      if (!this.isSeniorGrade()) {
+        this.filters.pathway_id = '';
+      }
+      if (this.filters.assessment_id && !this.visibleAssessments.some(a => String(a.id) === String(this.filters.assessment_id))) {
+        this.filters.assessment_id = '';
+      }
+      this.data = null; // Clear marks component layout instantly on grade switch
+    },
+
+    isSeniorGrade() {
+      if (!this.filters.grade_id) return false;
+      const grade = this.grades.find(g => g.id == this.filters.grade_id);
+      if (!grade) return false;
+      if (typeof grade.requires_pathway !== 'undefined') return Boolean(grade.requires_pathway);
+      const name = grade.name || '';
+      return name.includes('10') || name.includes('11') || name.includes('12');
+    },
+
+    async fetchBroadsheet(e) { 
+      if (e && e.preventDefault) e.preventDefault(); 
+      if (!this.filters.grade_id || !this.filters.assessment_id) { 
+        alert('Please select Grade and Assessment.'); 
+        return; 
+      }
+      
+      this.data = null; // Fix: Clear previous matrix arrays cleanly before loading new parameters
+      this.loading = true; 
+      this.error = null; 
+      try { 
+        const q = new URLSearchParams({ ...this.filters, format: 'json' }).toString(); 
+        const resp = await fetch('?' + q); 
+        if (!resp.ok) { 
+          const err = await resp.json().catch(() => ({})); 
+          throw new Error(err.error || 'Server ' + resp.status); 
+        } 
+        this.data = await resp.json(); 
+        setTimeout(() => { 
+          const el = document.getElementById('results'); 
+          if (el) el.scrollIntoView({ behavior: 'smooth' }); 
+        }, 120);
+      } catch (e) { 
+        console.error(e); 
+        this.error = 'Failed to load broadsheet: ' + e.message; 
+      } finally { 
+        this.loading = false; 
+      } 
+    },
+
+    printBroadsheet() {
+      try {
+        console.log('printBroadsheet called');
+        console.log('Current data:', this.data);
+        
+        if (!this.data) {
+          alert('Please generate the broadsheet first.');
+          return;
+        }
+
+        // Generate the print HTML content
+        const printContent = this.generatePrintHTML();
+
+        console.log('Generated print content length:', printContent.length);
+
+        if (!printContent || printContent.length < 100) {
+          console.error('Generated print content is empty or too short');
+          alert('Failed to generate print content. Please check console for details.');
+          return;
+        }
+
+        // Show preview modal with the content
+        this.pdfPreviewContent = printContent;
+        this.showPdfPreview = true;
+        console.log('Preview modal should now be visible');
+      } catch (error) {
+        alert('Error in printBroadsheet: ' + error.message);
+        console.error('Error:', error);
+      }
+    },
+
+    closePdfPreview() {
+      this.showPdfPreview = false;
+      this.pdfPreviewContent = '';
+    },
+
+    printPdf() {
+      // Generate fresh print HTML
+      const printContent = this.generatePrintHTML();
+
+      if (!printContent || printContent.length < 100) {
+        console.error('Generated print content is empty or too short');
+        alert('Failed to generate print content. Please check console for details.');
+        return;
+      }
+
+      // Mount the printable content into the hidden #print-mount node.
+      // @media print rules (see extra_css) hide everything else and show
+      // only this node, so window.print() renders real HTML/CSS via the
+      // browser's own print engine instead of a canvas screenshot.
+      const mount = document.getElementById('print-mount');
+      mount.innerHTML = printContent;
+
+      // Close preview modal without Alpine.js transition
+      this.showPdfPreview = false;
+      this.pdfPreviewContent = '';
+
+      // Let the DOM paint before invoking print
+      setTimeout(() => {
+        window.print();
+      }, 100);
+    },
+
+    generatePrintHTML() {
+      const data = this.data;
+      console.log('Generating print HTML with data:', data);
+
+      // Data validation
+      if (!data) {
+        console.error('No data available for print');
+        return '';
+      }
+
+      let html = '';
+
+      // Header HTML with fallbacks
+      const schoolName = data.school_name || 'School Name';
+      const assessmentName = data.assessment_name || 'Assessment';
+      const gradeName = data.grade_name || 'Grade';
+      const streamName = data.stream_name || 'All Streams';
+      const logoUrl = data.logo_url || '';
+
+      const headerHTML = `
+        <div class="print-header">
+          ${logoUrl ? `<div class="print-logo-container"><img src="${logoUrl}" alt="School Logo" class="print-logo" crossorigin="anonymous"></div>` : ''}
+          <div class="print-school-name">${schoolName}</div>
+          <div class="print-subtitle">Academic Mark Sheet</div>
+          <div class="print-grade-info">
+            ${assessmentName} | ${gradeName} | ${streamName !== 'All Streams' ? streamName : 'All Streams'}
+          </div>
+        </div>
+      `;
+
+      // Generate table HTML with validation
+      const generateTableHTML = (subjects, students) => {
+        if (!subjects || !Array.isArray(subjects) || subjects.length === 0) {
+          console.warn('No subjects available for table');
+          return '<p>No subjects available</p>';
+        }
+
+        if (!students || !Array.isArray(students) || students.length === 0) {
+          console.warn('No students available for table');
+          return '<p>No students available</p>';
+        }
+
+        const headerRow = subjects.map(sub => `<th>${sub}</th>`).join('');
+        const headerRowFull = `
+          <tr>
+            <th>#</th>
+            <th>ADM</th>
+            <th class="text-left">Student</th>
+            <th>Gender</th>
+            ${headerRow}
+            <th>Total</th>
+            <th>Mean</th>
+            <th>Grade</th>
+          </tr>
+        `;
+
+        const bodyRows = students.map((row, idx) => {
+          const marks = row.marks || [];
+          const marksCells = marks.map(mark => `<td>${mark}</td>`).join('');
+          return `
+            <tr>
+              <td>${idx + 1}</td>
+              <td>${row.adm || ''}</td>
+              <td class="text-left student-name">${row.name || ''}</td>
+              <td>${row.gender || ''}</td>
+              ${marksCells}
+              <td>${row.total || 0}</td>
+              <td>${row.avg || 0}%</td>
+              <td>${row.grade || ''}</td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <table class="print-table">
+            <thead>${headerRowFull}</thead>
+            <tbody>${bodyRows}</tbody>
+          </table>
+        `;
+      };
+
+      // Pathway tables or regular table
+      if (data.pathway_tables && Array.isArray(data.pathway_tables) && data.pathway_tables.length > 0) {
+        console.log('Generating pathway tables:', data.pathway_tables.length);
+        data.pathway_tables.forEach((tbl, tIdx) => {
+          if (tIdx > 0) {
+            html += '<div class="pathway-divider"></div>';
+          }
+          const pathwayHeader = `
+            <div class="print-header" style="${tIdx > 0 ? 'page-break-before: always;' : ''}">
+              ${logoUrl ? `<img src="${logoUrl}" alt="School Logo" class="print-logo" crossorigin="anonymous">` : ''}
+              <div class="print-school-name">${schoolName}</div>
+              <div class="print-subtitle">${tbl.pathway || 'Pathway'} - Academic Mark Sheet</div>
+              <div class="print-grade-info">
+                ${assessmentName} | ${gradeName}
+              </div>
+            </div>
+          `;
+          html += pathwayHeader;
+          html += generateTableHTML(tbl.subjects, tbl.students);
+        });
+      } else {
+        console.log('Generating regular table');
+        html += headerHTML;
+        html += generateTableHTML(data.subjects, data.students);
+      }
+
+      // Wrap in container with styles
+      const finalHTML = `
+        <style>
+          @import url('/static/css/fonts.css');
+
+          * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+          }
+
+          .print-content {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #ffffff;
+            padding: 12mm 10mm;
+            color: #1f2937;
+            min-height: 100vh;
+            font-size: 9pt;
+          }
+
+          .print-header {
+            text-align: center;
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #1f2937;
+          }
+
+          .print-logo-container { margin-bottom: 10px; }
+
+          .print-logo {
+            max-width: 60px;
+            max-height: 60px;
+            display: block;
+            margin: 0 auto;
+            border: 1px solid #e5e7eb;
+            border-radius: 4px;
+            padding: 4px;
+          }
+
+          @media print {
+            .print-logo {
+              max-width: 130px;
+              max-height: 130px;
+            }
+          }
+
+          .print-school-name {
+            font-size: 18pt;
+            font-weight: 700;
+            color: #111827;
+            margin-bottom: 4px;
+          }
+
+          .print-subtitle {
+            font-size: 11pt;
+            font-weight: 600;
+            color: #4b5563;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+          }
+
+          .print-grade-info {
+            font-size: 9pt;
+            color: #6b7280;
+          }
+
+          .print-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 8pt;
+            margin-top: 14px;
+            border: 1px solid #d1d5db;
+          }
+
+          .print-table thead {
+            background: #f3f4f6;
+          }
+
+          .print-table th {
+            padding: 10px 6px;
+            text-align: center;
+            font-weight: 600;
+            font-size: 7pt;
+            text-transform: uppercase;
+            color: #374151;
+            border: 1px solid #d1d5db;
+            white-space: nowrap;
+          }
+
+          .print-table th.text-left,
+          .print-table td.text-left {
+            text-align: left;
+          }
+
+          .print-table tbody tr:nth-child(even) {
+            background: #f9fafb;
+          }
+
+          .print-table tbody tr {
+            border-bottom: 1px solid #e5e7eb;
+          }
+
+          .print-table td {
+            padding: 8px 5px;
+            text-align: center;
+            border: 1px solid #d1d5db;
+            color: #1f2937;
+            font-weight: 500;
+          }
+
+          .print-table td.student-name {
+            font-weight: 600;
+            text-align: left;
+          }
+
+          .pathway-divider {
+            height: 1px;
+            background: #d1d5db;
+            margin: 20px 0;
+          }
+
+          .footer-info {
+            text-align: center;
+            margin-top: 20px;
+            padding: 10px;
+            border-top: 1px solid #e5e7eb;
+            font-size: 8pt;
+            color: #6b7280;
+          }
+
+          .footer-info strong {
+            color: #111827;
+            font-weight: 600;
+          }
+        </style>
+        <div class="print-content">
+          ${html}
+          <div class="footer-info">
+            <strong>Official Academic Record</strong> • Generated on ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} • <strong>Mwalimu Ease</strong> School Management System
+          </div>
+        </div>
+      `;
+
+      console.log('Generated HTML length:', finalHTML.length);
+      return finalHTML;
+    }
+  }
+}
+</script>
 {% endblock %}

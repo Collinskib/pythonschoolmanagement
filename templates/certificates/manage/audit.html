@@ -1,0 +1,44 @@
+{% extends 'portal/base.html' %}
+{% block title %}Audit Log | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">Audit Log</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Every status change, issue, revoke and download — with actor and time.</p>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <form method="get" class="cm-card p-4 mb-5 flex gap-3 items-end">
+            <div class="flex-1">
+                <label class="cm-label">Search</label>
+                <input name="q" value="{{ f_q }}" class="cm-input" placeholder="Action, details or actor">
+            </div>
+            <button class="cm-btn-ghost">Filter</button>
+        </form>
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">When</th><th class="cm-th">Actor</th><th class="cm-th">Action</th><th class="cm-th">Details</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for e in entries %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td text-xs whitespace-nowrap">{{ e.created_at|date:'d M Y H:i' }}</td>
+                        <td class="cm-td text-xs">{{ e.actor_name|default:'system' }}</td>
+                        <td class="cm-td font-bold">{{ e.action }}</td>
+                        <td class="cm-td text-xs text-slate-500">{{ e.details }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="p-8 text-center text-sm text-slate-400 font-semibold">No activity recorded yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

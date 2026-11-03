@@ -1,0 +1,386 @@
+# Project Notes
+
+## Tests
+
+Run tests against the in-memory SQLite settings module (production defaults to
+MySQL via `.env`):
+
+```bash
+DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python manage.py test portal.tests_clearance portal.tests_calendar portal.tests_notifications elections assessments
+```
+
+`test_settings.py` also sets `RATE_LIMIT = 1000000` — the global 100 req/min
+limiter trips mid-suite since all test traffic comes from 127.0.0.1.
+
+Older suites (`portal/tests.py`) were written before
+`SchoolApprovalMiddleware` and fail because their test schools default to
+`approval_status=PENDING` — new tests must create schools with
+`approval_status='APPROVED'`.
+
+## Student promotion
+
+`/students/promote/` is a 2-step wizard (admin only): each class
+(grade + stream with active students) gets a destination dropdown
+(any stream in the school, "keep here", or "graduate to alumni";
+defaults follow the legacy next-grade rule). If a chosen target stream
+still has students who aren't moving, a confirmation screen offers
+per-class merge / cancel-move / promote-occupants-first radios. A bare
+POST with no `dest_*` fields still runs the old auto-promote defaults.
+`revert_promotions` is unchanged and undoes everything via
+`previous_grade`/`previous_stream`.
+
+## Scheduled jobs
+
+Assessment marks-entry deadline reminders are sent by an idempotent management
+command — run daily via cron:
+
+```bash
+venv/bin/python manage.py send_assessment_reminders        # notify teachers with missing marks 3 days out
+venv/bin/python manage.py send_assessment_reminders --days 7
+```
+
+Notifications older than 14 days are purged automatically when anyone opens
+`/notifications/`, and by a cron command covering all schools:
+
+```bash
+venv/bin/python manage.py purge_old_notifications          # delete notifications > 14 days old
+venv/bin/python manage.py purge_old_notifications --days 30
+```
+
+## Assessment Portal (`assessments` app)
+
+Implements the Assessment Portal blueprint (`Mwalimu_Ease_Assessment_Portal_Blueprint.pdf`)
+in phases. Built so far (blueprint modules 1–2):
+
+- `Question` — banked items (MCQ / true-false / matching / short answer /
+  structured / essay) tagged by subject, grade, strand, topic, difficulty.
+  `school=None` = centrally curated library item (read-only to schools).
+- `AssessmentPaper` — a composed test; `paper_code` is generated in the
+  blueprint format `ME-[Subject]-[Grade]-[Term]-[Version]` (unique per school);
+  `-MS` suffix for its marking scheme. Lifecycle: DRAFT → IN_REVIEW →
+  PUBLISHED → CLOSED; only drafts/in-review are editable.
+- `PaperSection` / `PaperItem` — sections and ordered question placement.
+- `PaperAssignment` — publishes a paper to a stream with an open/close window,
+  attempt limit and shuffle flags (consumed by the future exam engine).
+- `Student.exam_pin_hash` — learner sign-in is admission no + PIN (hashed,
+  shown once at generation); manage via `/assessments/pins/`.
+
+Also built (blueprint module 3 — exam engine, `assessments/exam_views.py`):
+
+- Learner portal at `/assessments/exam/` — school code + admission no + PIN
+  sign-in (session keys `learner_student_id`/`learner_school_id`, NOT a Django
+  `User`; `learner_required` decorator guards learner views).
+- `ExamAttempt` — server-fixed `deadline` (start + duration + grant minutes);
+  stored `question_order`/`option_order` for shuffles; tab-switch + IP logs.
+- `ExamResponse` — autosaved via POST `/save/` (~30s); answers stored against
+  ORIGINAL option indices (display→original mapped server-side).
+- `finalize_attempt()` — auto-marks MCQ/TF/matching/short-answer, flags
+  subjective items `needs_marking`; called on submit, on deadline expiry and
+  lazily whenever staff open results.
+- Marking: `/assessments/marking/` queue → assignment results → per-attempt
+  marking → `RELEASED` makes scores+feedback visible to the learner.
+- `ExamGrant` — per-learner extra attempts/minutes with a required reason.
+
+Also built (blueprint module 4 — paper/scheme generator,
+`assessments/pdfgen.py` + `download_views.py`):
+
+- `/assessments/papers/<id>/download/` — paper, scheme or both (zip) in
+  PDF (reportlab) or Word (python-docx), colour or grayscale.
+- Locked brand header, `paper_code`/`-MS` scheme code, QR footer pointing at
+  public `/assessments/verify/<school_code>/<paper_code>/` (no auth, no
+  question content leaked).
+- Scheme files get a licence watermark + `PaperDownload.watermark_id`
+  (e.g. `DL-7X4K2`) traceable at `/assessments/downloads/`; each download
+  also hits the ActivityLog.
+- Deps added: `qrcode==8.2`, `python-docx==1.2.0` (+`lxml`).
+
+Also built (blueprint module 5 — results & analytics, `analytics_views.py`):
+
+- `/assessments/marking/<assignment_id>/analytics/` — mean/median/high/low,
+  CBC performance levels (EE ≥80, ME 60–79, AE 40–59, BE <40), class
+  ranking, item analysis (avg marks, % full marks, Easy/Moderate/Hard,
+  MCQ distractor counts).
+- Export-to-marks action pushes fully-marked scores into `portal.Mark`
+  under a chosen report-card `Assessment` — feeds the report cards.
+- Notifications: parents (via `ParentStudentLink`) are notified when a
+  paper is assigned to their child's stream and when results release.
+
+Also built (blueprint phase-5 admin pieces):
+
+- **Moderation workflow** — `AssessmentModerator` grants teachers publish
+  rights (admins always can); teachers only submit for review. Moderators
+  approve or "return for revision" with a `review_note`; both actions
+  notify the author + moderators. Manage at `/assessments/moderators/`
+  (admin only).
+- **Licence check** — branded downloads are gated on `school.is_paid`
+  (same flag other Pro features use); everything else stays free.
+- **Usage report** — `/assessments/usage/` (site superuser only): per-school
+  papers/assignments/attempts/downloads, central-library question usage,
+  recent download activity across tenants.
+
+Not built (out of scope per user): SMS/M-Pesa integrations. Remaining
+blueprint gaps are minor: offline answer queue sync is handled by
+autosave-resume, and email channels would slot into `notify()`.
+
+## Certificate Management Portal (`certificates` app)
+
+Implements `Certmanager.pdf` (blueprint v1.1) — official Kenyan certificate
+generator plus KPSEA/KJSEA/KSSEA document registers. The legacy public
+generator (`generate_simple`/`generate_bulk`, PIL-based `CertificateTemplate`/
+`GeneratedCertificate`) is untouched; staff hitting `/certificates/` are
+redirected to the portal.
+
+- `/certificates/manage/` — dashboard tabs: Dashboard, Pending, All
+  Certificates, Templates, Signatories, Bulk, KPSEA, KJSEA, KSSEA, Reports,
+  Audit Log. Green "Issue Certificate" opens `/manage/generate/`.
+- Models (`certificates/models.py`): `Signatory`, `OfficialTemplate`
+  (category, 3-letter `code`, title, wording `{{award}}/{{date}}/{{name}}`,
+  palette, orientation, name_color, signatories M2M — layout zones A–F,K
+  locked), `Certificate` (Draft→Pending→Approved→Issued, Revoked needs a
+  reason; `reissued_from` links corrections), `CertificateBatch`,
+  `CertNumberSequence` (GLOBAL per year+code — numbers are platform-unique
+  so public verification is unambiguous), `AssessmentCohort`,
+  `AssessmentRecord` (Register→Received→Verified→Issued→Archived, collector
+  fields, replacement flow), `Discrepancy`.
+- `official.py` — reportlab renderer enforcing the locked zones: Kenya
+  emblem badge | tricolor divider | school logo, three header lines
+  (logo pulled from `SchoolBranding.logo`, reused as ~10% watermark),
+  ribbon frame + tricolor top/bottom bands, `CERTIFICATE OF {title}`,
+  brush-script name auto-fit 24–44pt, citation, up to 3 signatory
+  lines, QR + `SCH-YYYY-CAT-000001` (assigned on first real render via
+  `ensure_number`). QR/verify URLs use the random `qr_token`, not the
+  number. `DancingScript-*.ttf` in `static/certificates/fonts/` were
+  corrupt placeholders — replaced with real TTFs from fonts.gstatic.com.
+- Theming is per-template: `palette` preset (KENYA/BLUE/GOLD) plus per-colour
+  hex overrides `body_color`/`trim_color`/`accent_color`/`title_color`
+  (blank = inherit preset) and `name_color`; fonts `title_font`,
+  `name_font` (script list only — locked to brush scripts per blueprint),
+  `body_font` resolve via `official._fonts` with `safe_font` fallbacks.
+  The template form's Preview button POSTs to `template_preview_draft`
+  (unsaved render).
+- Permissions: ADMIN does everything; TEACHER can create drafts/bulk for
+  their assigned class stream only (`_teacher_scope`), view elsewhere.
+- Bulk: stream / grade / manual ticks / typed names / CSV-XLSX upload
+  (adm no. or name match; columns award, achievement optional) → review
+  screen flags errors in red → one batch submitted for approval. Outputs:
+  merged print-run PDF or ZIP (rendered on demand — no job queue; the
+  >20 async rule is a documented gap).
+- Public verify: `/certificates/verify/` (lookup) and `/verify/<token>/`,
+  shows name/type/date/school/status only, rate-limited 30/min per IP.
+- National modules: per-level dashboard (registered/received/issued/
+  uncollected/discrepancies + 30d & 7d alerts), cohorts per year, CSV/XLSX
+  register import, bulk receive (date/by/condition/delivery note),
+  verify cross-checks name/index vs the Student register → auto-opens
+  discrepancies on mismatch, issue records collector+relation+ID type+proof
+  scan, replacement request → admin approve creates linked record.
+  Exports: Excel register per cohort (+status/from/to filters), plus the
+  cert issuance register (Excel / print-PDF) and ActivityLog audit tab.
+- Tests: `certificates/tests_portal.py` (19 tests) — run with
+  `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
+  manage.py test certificates.tests_portal`.
+
+## Health (`health` app) — school clinic / nurse station
+
+Server-side copy of the cbcsms `/dashboard/nurse` feature set, at `/health/`:
+
+- `HealthRecord` — clinic visit/incident log. Types ILLNESS/INJURY/CHECKUP/
+  MEDICATION/INCIDENT/EMERGENCY/OTHER; severity MILD→CRITICAL; outcome
+  (ONGOING_TREATMENT/IMPROVING/RECOVERED/SENT_HOME/REFERRED); complaint,
+  symptoms, diagnosis, treatment, medication given, hospital referral,
+  follow-up required/date/notes, parent-notified block
+  (notified_at/contacted_by/response), attended_by. SEVERE/CRITICAL records
+  notify all school admins via `notify()`.
+- `Vital` — temp/pulse/BP/weight/height/SpO2 captures, linkable to a record.
+- `MedicalProfile` — per-student (OneToOne) blood group, genotype, allergies,
+  chronic conditions, emergency notes; edited inline at `/health/profiles/`.
+- `MedicationLog` — dose log; `ClinicSupply` — inventory with
+  `reorder_level` → `is_low` and a ±adjust action; `Immunization` — vaccine
+  tracker with `next_due` → due/overdue alerts.
+- Dashboard stats mirror the SPA: today's visits, active cases, follow-ups
+  due, critical alerts, checkups this month, vitals, meds today,
+  immunizations, emergencies, referrals.
+
+## Meals (`meals` app) — at `/meals/`
+
+Server-side copy of the cbcsms `/dashboard/meals` feature set:
+
+- `MealPlan` — name/code, `plan_type` (BREAKFAST_ONLY…FULL_BOARD/CUSTOM;
+  `PLAN_MEALS` maps type→meal list, CUSTOM uses `custom_meals` CSV),
+  `term_fee` + `daily_rate`, `is_active`. Deleting a plan with assignments
+  deactivates instead.
+- `MealAssignment` — student + plan + optional `AcademicTerm`, allergy flag +
+  details; duplicate (student, plan, term) actives are blocked.
+- `MealAttendance` — daily register; unique (school, student, date, meal_type).
+  `/meals/daily/` renders one checkbox grid (assignments × the plan's meal
+  types); saving replaces the day's ticks.
+- `/meals/kitchen/` — expected-vs-served per meal + allergy watch list.
+  `/meals/export/` — CSV/XLSX of assignments (filterable).
+
+## Conventions
+
+- Multi-tenancy: models inherit `SchoolOwnedModel` (`school` FK); always scope
+  queries by `request.user.school`.
+- Notifications: use `portal.notifications.notify(school, recipients, title=...,
+  kind=..., link=..., dedupe_key=...)` — dedupe_key makes repeat triggers
+  idempotent. Recipients may be `User`, `TeacherProfile`, or `SupportStaffProfile`.
+- Templates use pre-compiled `static/css/tailwind.css` — there is no build step;
+  only classes already in that file work. Arbitrary values
+  (e.g. `xl:col-span-3`, `py-2.5`, `min-w-[10rem]`) may be missing — check with
+  `grep` against the file or use scoped custom classes in `{% block extra_css %}`.
+
+## Portal Update Blueprint (update.pdf, v1.0)
+
+Implements the Timetable/Finance/Library update blueprint. Highlights:
+
+- **Library policy engine** — `BorrowPolicy` resolves most-specific-first
+  (borrower type + grade category → type only → system default 3/14/10).
+  Auto-seeds starter rules on first visit to `/library/policies/` and via
+  `venv/bin/python manage.py seed_borrow_policies`. Holds queue at
+  `/library/holds/`, fines at `/library/fines/` — overdue fines post to the
+  student's `LedgerEntry` on return; waiving (reason required) posts a WAIVER
+  reversal. Renewal honors `renewals_allowed`. Row actions:
+  edit/activate/duplicate/delete; policy list exports to PDF + Excel
+  (`/library/policies/export/?fmt=`). All mutations hit the ActivityLog.
+- **Finance** — `LedgerEntry` is the single per-student ledger
+  (CHARGE/PAYMENT/WAIVER/CREDIT/REFUND/FINE + running balance); fees post a
+  CHARGE on assignment, verified `Transaction`s post PAYMENT. `record_payment`
+  is now a search-first flow (admission no./name/guardian phone via
+  `/finance/student-search/`), splits across invoices (`pay_<fee_id>` fields),
+  caps applied amount at the invoice total — excess becomes a CREDIT ledger
+  entry (`Transaction.credited_amount`), groups transactions via
+  `payment_group`, and lands on a printable receipt
+  (`/finance/receipt/<group>/`). Unverified deposits (verified=0) stay out of
+  income until `/finance/transactions/<id>/verify/`. Dashboard Outstanding is
+  now Σ positive balances with Credits and Unverified on their own lines;
+  monthly trend is a labelled column chart. `/finance/expenses/` and
+  `/finance/routes/` (test-route flag + archive) are new.
+- **Timetable** — `Period` gained `kind` (LESSON/BREAK/ASSEMBLY/ACTIVITY —
+  `is_break` kept in sync both ways), `period_no`, `double_pair`, `locked`.
+  `SubjectAssignment` gained `max_per_day`, `double_mode`,
+  `spread_across_week`, `allow_parallel` (generator honours max_per_day and
+  spread). `TeacherAvailability` rows now carry a 3-state `state`; the generic
+  `Availability` model backs the new selection-mode grid at
+  `/timetable/availability/` (teacher/stream/subject cells, A/C/N, drag-paint,
+  row/column headers, "Set for more" copy, grey = placed lesson). Generator
+  treats N as hard, C as a soft penalty. Publishing a `TimetableBatch` now
+  records `published_by` and locks entries + the covered period grid.
+  New PDFs: lesson grid (`/timetable/lesson-grid/pdf/`), subject timetable
+  (`/timetable/subject/<id>/` + `/pdf/`), matrix & constraints
+  (`/timetable/matrix/pdf/`).
+- Tests: `portal/tests_update_blueprint.py` (26 tests).
+
+## Mwalimu Ease Upgrade Blueprint (update.pdf, v2)
+
+Five modules — tests in `portal/tests_upgrade_v2.py` and `assessments/tests_links.py`:
+
+- **Exam links** (`assessments/link_views.py`): staff create a secret link at
+  `/assessments/links/` — pick a published paper or upload a file (PDF/Word/image),
+  choose streams + window + duration + shuffle/late-join/hide-results flags.
+  Generating creates `ExamLink` + one `PaperAssignment(exam_link=…)` per stream +
+  one `ExamLinkPin` (6-digit, hashed + `pin_lookup` for blind lookup, shown once
+  via a session batch + printable slips). Learners use `/exam/<token>/` (public,
+  at root level) → PIN gate (5 session tries then lock) → briefing → the shared
+  exam engine (`exam_take`/`exam_save`/`exam_submit`). `hide_results=False` +
+  fully objective → auto-`RELEASED` in `finalize_attempt`. Pause/resume/close/
+  delete on the detail page; close auto-submits open sittings. Uploaded papers
+  get `answer_mode`: `ANSWER_SHEET` (numbered boxes built as scratch questions)
+  or `PHOTO_UPLOAD` (learner uploads `ExamAttempt.work_upload`). Reusing a PIN on
+  a second device flags `ExamAttempt.second_device`.
+- **Student ID cards** (`portal/idcards_pdf.py`): `/students/id-cards/pdf/` —
+  true CR80 (85.6×54 mm) fronts/backs on A4 portrait, 10/sheet (2×5, 6 mm
+  gutters) or safer 8/sheet (2×4). Back pages mirror each row's columns for
+  long-edge duplex. Front: school ribbon+logo, photo (square-cropped, grey
+  initials placeholder when missing), fields, valid-until, Code 128 barcode.
+  Back: property notice, contact, principal signature, QR → public
+  `/students/id-verify/<signed-token>/`. `?preview=1` shows a confirmation page
+  with the missing-photo warning list; scope by `student`/`students`/`stream`/
+  `grade`/all; `order=pairs|separate`; `primary`/`secondary` hex colours.
+- **Menu** (`templates/portal/partials/navbar_mobile.html` — the real nav on all
+  screens): regrouped into Home / School / People / Assessment / Academics /
+  Student Portfolios / Finance & Operations / System & Help. Timetable and
+  Library groups expose their page tabs as menu links; accordion open state is
+  remembered per user in `localStorage['mn-open-groups']`; the search box filters
+  sub-headings too. The old `sidebar.html` is dead code.
+- **Student Portfolios**: section + group renamed ("Assessments & Reports" →
+  "Student Portfolios", "Report Cards & Analytics" → "Academic Portfolio",
+  "Broadsheet View" → "Raw Marks"). `/reports/broadsheet/` already redirected to
+  `raw_marks` (kept for `?format=json` consumers).
+- **Administrator roles**: `AdminRole` enum (7 posts: Head, Deputy Head,
+  Principal, DP Academics, DP Admin, Director of Studies, Dean of Studies) on
+  `TeacherProfile.admin_role` + `extra_duties` JSON + `phone`/`photo`.
+  Admin-post holders get `User.role=ADMIN`. `role_avatar.html` partial draws the
+  diagonal corner ribbon (works for photo AND initials avatar); ribbon text/
+  colour per role is editable in Branding (`RoleRibbonStyle` +
+  `role_ribbon_styles(school)`, merged defaults cached on the school instance).
+  Shown in teacher list, edit form, and both nav avatars. Staff ID cards
+  (`/teachers/id-cards/pdf/`, admin only) reuse the CR80/A4 generator —
+  `build_staff_id_cards_pdf` in `portal/idcards_pdf.py` prints the ribbon as a
+  diagonal band on the photo badge plus a colour chip; `?preview=1` warns on
+  missing photos; `?teacher=<pk>` prints one card.
+- **Voting station links** (`elections/link_views.py`, model `VotingLink`):
+  admins create a `/vote/<token>/` link on the election detail page, assign a
+  teacher + label; a 6-digit personal teacher PIN is hashed (`sha256(pk:pin)`)
+  and shown once. The teacher opens the link, enters the PIN (5 tries then
+  session lockout) → the device unlocks into kiosk mode: students enter their
+  `VoterCode` and vote on the shared ballot; "Next Voter" on the done page
+  returns to the code entry until the teacher hits "End voting session".
+  Admin actions on the detail card: pause/resume/close/delete + PIN reset.
+
+## Public Docs (`/docs/`)
+
+Public tutorial pages live under `/docs/` (index) and `/docs/<slug>/`. Articles
+are registered in `DOCS_ARTICLES` in `portal/views.py` (slug, title, category,
+minutes, template path) and rendered by `docs_index`/`docs_article`; each is a
+standalone template in `templates/portal/docs/` extending
+`portal/docs/base_docs.html` (sidebar + prose styles already included).
+`DocsSitemap` auto-adds every registered article to `/sitemap.xml` — new
+articles need nothing beyond a registry entry + template.
+
+Screenshots go in `static/docs/*.webp` and are captured against the live site
+with Playwright via `scripts/capture_docs_screenshots.py` (logs in as
+`admin@demo` on Demo Primary School, captures PNG then stores WebP). The script
+temporarily flips `has_completed_setup` to screenshot the setup wizard and
+hides the mobile topbar/close controls that leak into desktop view.
+
+## Update Blueprint v2 (update2.pdf)
+
+- **Level-scoped subjects** — `_grade_subject_map(school)` (portal/views.py)
+  feeds `templates/portal/partials/grade_subject_filter.html`, a shared
+  partial exposing `bindGradeSubjects(gradeSel, subjectSel)` that hides
+  irrelevant subject options when the grade changes. Wired into the paper
+  form, question form, assessments library filters, bank picker, exam-link
+  upload form and Progress Insights. The subject→level mapping is editable
+  per subject via `grade_categories` in `/setup/subjects/` (one subject can
+  belong to multiple levels).
+- **Progress report PDFs** — `portal/progress_pdf.py`, served by
+  `portal:progress_report_pdf` (`/reports/progress/pdf/`): `type=student|
+  class|subject`, `preview=1` confirmation page with missing-logo/details
+  warning, `bulk=1` one-learner-per-page merged PDF, `zip=1` per-learner
+  ZIP. A4 portrait branded header (logo/name/motto/address/phone/email/
+  website/county+sub-county/reg code — the extra admin fields live on
+  `School` and are edited at `/profile/address/`). `TrendChart` flowable
+  draws the per-assessment mean sparkline on student/class/subject
+  reports; student cards show BOTH stream and class positions.
+- `_grade_subject_map` is cached per school (`gsmap:<pk>`, 5 min) and
+  invalidated by `invalidate_grade_subject_map` in subject_setup,
+  save_structure, initialize_standard_structure and
+  save_grade_subject_configuration.
+- **Shareable voting link** — `Election.vote_token` + `vote_link_enabled`;
+  public booth at `/v/<token>/` (`vote_booth`, code-only, no login, 5-bad-
+  code device lockout). Admin toggles/regenerates from the election detail
+  card (`elections:vote_link_action`) which also shows QR + WhatsApp/SMS/
+  email share links and live turnout. Legacy `/elections/<pk>/vote/`
+  redirects to the booth. Teacher-PIN station links still live at
+  `/vote/<token>/` — different feature (polling stations).
+- **Elections admin-only** — menu link is `{% if user.role == 'ADMIN' %}`
+  in `navbar_mobile.html`; every staff-facing view calls
+  `_admin_or_redirect` (teachers are bounced to dashboard).
+- **Timetable review** — `/timetable/review/<id>/` groups actions into
+  Build / Set-up / Output / Publish rows, with a conflict summary
+  (`_timetable_conflicts`: teacher double-bookings, unplaced lessons,
+  constraint violations) and a status chip incl. ARCHIVED
+  (`portal:archive_timetable` — archived batches vanish from non-admin
+  views since only PUBLISHED are visible to them). Downloads dropdown adds
+  per-grade (`download_grade_timetable_pdf`) and per-subject/per-teacher
+  PDFs. Parents get a "Class Timetable" link per child on
+  `portal:parent_dashboard` → `timetable_stream` (published batches only).

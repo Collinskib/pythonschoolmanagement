@@ -1,0 +1,83 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}{{ subject.name }} Timetable | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .st-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.25rem; }
+    .st-table { border-collapse: collapse; width: 100%; }
+    .st-table th, .st-table td { border: 1px solid #e2e8f0; padding: .4rem; }
+    .st-table th { background: #0f172a; color: #fff; font-size: .7rem; font-weight: 800; }
+    .st-cell { min-width: 7rem; font-size: .72rem; text-align: center; vertical-align: top; }
+    .st-entry { margin-bottom: .3rem; }
+    .st-entry b { font-size: .78rem; }
+    .st-par { font-size: .6rem; font-weight: 800; color: #854d0e; background: #fef9c3; border-radius: .3rem; padding: 0 .3rem; }
+    .st-select { border: 1px solid #cbd5e1; border-radius: .5rem; padding: .4rem .6rem; font-size: .85rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen">
+    <div class="max-w-6xl mx-auto p-4 lg:p-8">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+                <h1 class="text-2xl font-black text-slate-900">{{ subject.name }} — subject timetable</h1>
+                <p class="text-sm text-slate-500">Parallel lessons and teachers per slot · {{ batch.academic_term }} · {{ total_lessons }} lessons/week</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <select class="st-select" onchange="window.location.href=this.value">
+                    {% for s in subjects %}
+                    <option value="{% url 'portal:timetable_subject' s.id %}" {% if s.id == subject.id %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+                {% if not no_timetable %}
+                <a href="{% url 'portal:download_subject_timetable_pdf' subject.id %}" class="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-bold">Download PDF</a>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if no_timetable %}
+        <div class="st-card text-center py-12 text-slate-500">No timetable generated yet.</div>
+        {% else %}
+        <div class="st-card overflow-x-auto">
+            <table class="st-table">
+                <thead>
+                    <tr>
+                        <th>Period</th>
+                        {% for value, label in days %}<th>{{ label }}</th>{% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in grid %}
+                    <tr>
+                        <th style="background:#f1f5f9;color:#334155">{{ row.period.name }}<br><span style="font-weight:400">{{ row.period.start_time|time:"H:i" }}–{{ row.period.end_time|time:"H:i" }}</span></th>
+                        {% for cell in row.cells %}
+                        <td class="st-cell">
+                            {% if cell.parallel > 1 %}<span class="st-par">×{{ cell.parallel }}</span>{% endif %}
+                            {% for e in cell.entries %}
+                            <div class="st-entry"><b>{% if e.stream %}{{ e.grade.name }}-{{ e.stream.name }}{% else %}{{ e.grade.name }}{% endif %}</b><br>{{ e.teacher_label }}</div>
+                            {% endfor %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if teacher_counts %}
+        <div class="st-card mt-4">
+            <h2 class="font-black text-slate-900 mb-2 text-sm">Department load</h2>
+            <div class="flex flex-wrap gap-3">
+                {% for name, count in teacher_counts %}
+                <span class="text-sm bg-slate-100 rounded-full px-3 py-1 font-bold text-slate-700">{{ name }} · {{ count }} lesson{{ count|pluralize }}</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

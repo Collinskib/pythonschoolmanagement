@@ -1,0 +1,120 @@
+{% extends "portal/base.html" %}
+{% load custom_filters %}
+
+{% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
+<style>
+    .anb-page .s-kpis { grid-template-columns: repeat(4, 1fr); }
+    .anb-grid { overflow-x:auto; }
+    .anb-grid table { border-collapse:collapse; width:100%; }
+    .anb-grid th, .anb-grid td { border:1px solid var(--rule); padding:5px 8px; font-size:12px; text-align:center; }
+    .anb-grid th { background:var(--raised); font-weight:500; color:var(--muted); white-space:nowrap; }
+    .anb-grid td.who { text-align:left; white-space:nowrap; font-weight:500; }
+    .anb-grid select { height:26px; font-size:12px; border:1px solid var(--control); border-radius:4px; }
+    .anb-rank, .anb-subj { margin-top:28px; }
+    .anb-cols { display:grid; grid-template-columns:1.4fr 1fr; gap:28px; }
+    @media (max-width:900px){ .anb-cols{grid-template-columns:1fr} .anb-page .s-kpis{grid-template-columns:repeat(2,1fr)} }
+    .anb-lv { font-size:10px; padding:1px 5px; border-radius:4px; border:1px solid var(--border); }
+    .anb-lv.EE1,.anb-lv.EE2 { background:#ecfdf5; color:#1e7b4f; }
+    .anb-lv.ME1,.anb-lv.ME2 { background:#eef2ff; color:#4338ca; }
+    .anb-lv.AE1,.anb-lv.AE2 { background:#fffbeb; color:#92400e; }
+    .anb-lv.BE1,.anb-lv.BE2 { background:#ffedea; color:#c4242a; }
+    .anb-dist { display:flex; height:10px; border-radius:5px; overflow:hidden; background:var(--raised); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sheet-page anb-page">
+  <div class="sheet">
+    <div class="s-title-row">
+      <div><h1>{{ batch.label }}</h1><p class="s-sub">{{ setup.get_exam_type_display }} · {{ setup.grade.name }} · out of {{ max_pts }} points</p></div>
+      <div style="display:flex;gap:8px">
+        <a href="{% url 'portal:analysis_excel_template' batch.pk %}" class="s-btn">CSV template</a>
+      </div>
+    </div>
+
+    <div class="s-kpis">
+      <div class="s-kpi"><span class="s-kpi-label">Learners</span><span class="s-kpi-val">{{ students|length }}</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Learning areas</span><span class="s-kpi-val">{{ subjects|length }}</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Max points</span><span class="s-kpi-val">{{ max_pts }}</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Entries</span><span class="s-kpi-val">{{ n_results }}</span></div>
+    </div>
+
+    <form method="POST" action="{% url 'portal:analysis_excel_upload' batch.pk %}" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:flex-end;margin-bottom:24px;border:1px solid var(--border);border-radius:8px;padding:14px">
+      {% csrf_token %}
+      <div class="s-field" style="margin:0;flex:1"><label>Import CSV (levels EE1–BE2 or % scores)</label><input type="file" name="file" accept=".csv" required class="s-input" style="padding:5px"></div>
+      <button class="s-btn">Import</button>
+    </form>
+
+    <form method="POST">
+      {% csrf_token %}
+      <div class="anb-grid">
+        <table>
+          <thead><tr><th style="text-align:left">Learner</th>{% for s in subjects %}<th>{{ s.code|default:s.name|truncatechars:8 }}</th>{% endfor %}<th>Pts</th><th>Rank</th></tr></thead>
+          <tbody>
+          {% for row in ranking %}
+          <tr>
+            <td class="who">{{ row.student.first_name }} {{ row.student.last_name }}<div class="s-mono" style="font-size:11px">{{ row.student.admission_number }}</div></td>
+            {% for sub in subjects %}
+            {% with r=results|dict_get:row.student.id|dict_get:sub.id %}
+            <td>
+              <select name="r_{{ row.student.id }}_{{ sub.id }}">
+                <option value="">—</option>
+                {% for lv in levels %}<option value="{{ lv.0 }}" {% if r.level == lv.0 %}selected{% endif %}>{{ lv.0 }}</option>{% endfor %}
+              </select>
+            </td>
+            {% endwith %}
+            {% endfor %}
+            <td><strong>{{ row.pts }}</strong></td>
+            <td class="s-cell-muted">{% if row.entered %}#{{ row.rank }}{% else %}—{% endif %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="20" class="s-cell-muted" style="padding:20px">No active learners in {{ setup.grade.name }}.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <button class="s-btn s-btn-primary" style="margin-top:14px">Save results</button>
+    </form>
+
+    <div class="anb-cols">
+      <div class="anb-rank">
+        <h3 style="font-size:13px;font-weight:600;margin:0 0 8px">Overall ranking</h3>
+        <table class="s-table">
+          <thead><tr><th>#</th><th>Learner</th><th>Adm no.</th><th class="num">Pts</th><th class="num">Mean</th><th></th></tr></thead>
+          <tbody>
+            {% for row in ranking %}{% if row.entered %}
+            <tr class="s-row">
+              <td class="s-mono">{{ row.rank }}</td>
+              <td style="font-size:13px;font-weight:500">{{ row.student.first_name }} {{ row.student.last_name }}</td>
+              <td class="s-mono">{{ row.student.admission_number }}</td>
+              <td class="num"><strong>{{ row.pts }}</strong> <span class="s-cell-muted">/ {{ max_pts }}</span></td>
+              <td class="num">{{ row.mean }}</td>
+              <td class="s-act"><a href="{% url 'portal:result_slip_pdf' batch.pk row.student.id %}" target="_blank">Slip</a></td>
+            </tr>
+            {% endif %}{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="anb-subj">
+        <h3 style="font-size:13px;font-weight:600;margin:0 0 8px">Subject performance</h3>
+        <table class="s-table">
+          <thead><tr><th>Learning area</th><th class="num">Mean</th><th class="num">ME+</th><th>Levels</th></tr></thead>
+          <tbody>
+            {% for st in subj_stats %}
+            <tr class="s-row">
+              <td style="font-size:13px">{{ st.subject.name }}</td>
+              <td class="num">{{ st.mean }}</td>
+              <td class="num">{{ st.me_plus }}%</td>
+              <td>
+                <div class="anb-dist">{% for lv in levels %}{% with n=st.dist|dict_get:lv.0 %}{% if n %}<span class="anb-lv {{ lv.0 }}" style="flex:{{ n }};border:0;border-radius:0" title="{{ lv.0 }}: {{ n }}"></span>{% endif %}{% endwith %}{% endfor %}</div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

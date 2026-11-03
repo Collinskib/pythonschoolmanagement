@@ -1,0 +1,285 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% block title %}{{ paper.title }} | Builder{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}
+<style>
+    .item-row { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.875rem 0; border-bottom: 1px dashed #e2e8f0; }
+    .item-row:last-child { border-bottom: none; }
+    .q-num { width: 2rem; height: 2rem; border-radius: 0.625rem; background: #EAF2FD; color: #0066CB; font-weight: 900; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .mini-form { display: inline; }
+    .marks-input { width: 4rem; padding: 0.3rem 0.5rem; border: 1px solid #cbd5e1; border-radius: 0.5rem; font-size: 0.75rem; font-weight: 700; text-align: center; }
+    .sec-select { padding: 0.3rem 0.4rem; border: 1px solid #cbd5e1; border-radius: 0.5rem; font-size: 0.7rem; font-weight: 600; color: #475569; max-width: 9rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <!-- Header -->
+        <div class="as-card p-6 mb-6">
+            <div class="flex flex-wrap justify-between items-start gap-4">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <h1 class="text-2xl font-black text-slate-900 tracking-tight">{{ paper.title }}</h1>
+                        <span class="as-badge {% if paper.status == 'PUBLISHED' %}as-badge-green{% elif paper.status == 'IN_REVIEW' %}as-badge-amber{% elif paper.status == 'CLOSED' %}as-badge-slate{% else %}as-badge-sky{% endif %}">{{ paper.get_status_display }}</span>
+                    </div>
+                    <p class="text-xs text-slate-500 font-bold mt-1.5">
+                        <span class="text-blue-700 font-black">{{ paper.paper_code }}</span> · Version {{ paper.version }} ·
+                        {{ paper.subject.name }} · {{ paper.grade.name }} · {{ paper.get_type_display }} ·
+                        {{ paper.get_term_display }} {{ paper.academic_year }} · {{ paper.duration_minutes }} min
+                    </p>
+                    <p class="text-xs text-slate-400 font-semibold mt-0.5">
+                        {{ paper.question_count }} question{{ paper.question_count|pluralize }} · {{ paper.total_marks|floatformat:"-1" }} marks total
+                        {% if paper.created_by %} · by {{ paper.created_by.get_full_name|default:paper.created_by.username }}{% endif %}
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    {% if paper.is_editable %}
+                    <a href="{% url 'assessments:paper_edit' paper.pk %}" class="as-btn-ghost">Edit details</a>
+                    {% endif %}
+                    <a href="{% url 'assessments:paper_preview' paper.pk %}" class="as-btn-ghost">Preview</a>
+                    <a href="{% url 'assessments:paper_preview' paper.pk %}?scheme=1" class="as-btn-ghost">Scheme</a>
+                    <a href="{% url 'assessments:paper_download' paper.pk %}" class="as-btn">⬇ Download</a>
+                    <form method="POST" action="{% url 'assessments:paper_duplicate' paper.pk %}" class="mini-form" onsubmit="return confirm('Duplicate this paper as the next version?')">
+                        {% csrf_token %}<button class="as-btn-ghost">Duplicate version</button>
+                    </form>
+                </div>
+            </div>
+
+            <hr class="as-divider">
+
+            <!-- Lifecycle actions -->
+            <div class="flex flex-wrap items-center gap-2">
+                {% if paper.status == 'DRAFT' %}
+                <form method="POST" action="{% url 'assessments:paper_status' paper.pk %}" class="mini-form">{% csrf_token %}
+                    <button name="action" value="submit_review" class="as-mini as-mini-amber">Submit for review</button>
+                </form>
+                {% if can_moderate %}
+                <form method="POST" action="{% url 'assessments:paper_status' paper.pk %}" class="mini-form">{% csrf_token %}
+                    <button name="action" value="publish" class="as-mini as-mini-green">Publish</button>
+                </form>
+                {% endif %}
+                <form method="POST" action="{% url 'assessments:paper_delete' paper.pk %}" class="mini-form" onsubmit="return confirm('Delete this draft paper?')">{% csrf_token %}
+                    <button class="as-mini as-mini-rose">Delete draft</button>
+                </form>
+                {% elif paper.status == 'IN_REVIEW' %}
+                {% if can_moderate %}
+                <form method="POST" action="{% url 'assessments:paper_status' paper.pk %}" class="mini-form">{% csrf_token %}
+                    <button name="action" value="publish" class="as-mini as-mini-green">Approve &amp; publish</button>
+                </form>
+                <details>
+                    <summary class="as-mini as-mini-rose" style="cursor:pointer; list-style:none">Return for revision</summary>
+                    <form method="POST" action="{% url 'assessments:paper_status' paper.pk %}" class="mt-2 flex gap-1.5">
+                        {% csrf_token %}
+                        <input type="text" name="review_note" required maxlength="255" placeholder="Reason for returning" class="as-input" style="padding:0.35rem 0.6rem; font-size:0.75rem">
+                        <button name="action" value="return_draft" class="as-mini as-mini-rose">Return</button>
+                    </form>
+                </details>
+                {% endif %}
+                <form method="POST" action="{% url 'assessments:paper_status' paper.pk %}" class="mini-form">{% csrf_token %}
+                    <button name="action" value="revert_draft" class="as-mini as-mini-slate">Back to draft</button>
+                </form>
+                {% elif paper.status == 'PUBLISHED' %}
+                <a href="{% url 'assessments:paper_assign' paper.pk %}" class="as-mini as-mini-green">＋ Assign to classes</a>
+                <form method="POST" action="{% url 'assessments:paper_status' paper.pk %}" class="mini-form">{% csrf_token %}
+                    <button name="action" value="revert_draft" class="as-mini as-mini-slate">Back to draft</button>
+                </form>
+                <form method="POST" action="{% url 'assessments:paper_status' paper.pk %}" class="mini-form" onsubmit="return confirm('Close this paper?')">{% csrf_token %}
+                    <button name="action" value="close" class="as-mini as-mini-slate">Close paper</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-6">
+
+            <!-- ============ COMPOSITION ============ -->
+            <div class="xl:col-span-3 col-span-3 space-y-6">
+
+                {% if not paper.is_editable %}
+                <div class="as-card card-amber p-4 text-sm font-bold text-amber-800">
+                    This paper is {{ paper.get_status_display }}{% if not can_moderate and paper.status == 'IN_REVIEW' %} — awaiting approval by an admin or moderator{% else %} — revert to draft to change its contents{% endif %}.
+                </div>
+                {% endif %}
+                {% if paper.status == 'DRAFT' and paper.review_note %}
+                <div class="as-card card-amber p-4 text-sm font-bold text-amber-800">
+                    ↩ Returned by moderator: {{ paper.review_note }}
+                </div>
+                {% endif %}
+
+                {% for section, rows in groups %}
+                <div class="as-card p-5">
+                    <div class="flex items-start justify-between gap-3 mb-2">
+                        <div>
+                            <h2 class="font-black text-slate-900 uppercase tracking-wide text-sm">
+                                {% if section %}{{ section.title }}{% else %}Questions{% endif %}
+                            </h2>
+                            {% if section.instructions %}<p class="text-xs text-slate-500 font-semibold mt-0.5">{{ section.instructions }}</p>{% endif %}
+                        </div>
+                        {% if section and paper.is_editable %}
+                        <form method="POST" action="{% url 'assessments:section_delete' paper.pk section.pk %}" onsubmit="return confirm('Remove this section? Its questions stay on the paper.')">
+                            {% csrf_token %}<button class="as-mini as-mini-rose">Remove section</button>
+                        </form>
+                        {% endif %}
+                    </div>
+
+                    {% for num, item in rows %}
+                    <div class="item-row">
+                        <span class="q-num">{{ num }}</span>
+                        <div class="flex-1 min-w-0">
+                            <p class="as-qtext">{{ item.question.text|qhtml }}</p>
+                            <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                                <span class="as-badge as-badge-sky">{{ item.question.get_qtype_display }}</span>
+                                {% if item.question.topic %}<span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{{ item.question.topic }}</span>{% endif %}
+                                <span class="as-badge {% if item.question.difficulty == 'EASY' %}as-badge-green{% elif item.question.difficulty == 'HARD' %}as-badge-rose{% else %}as-badge-amber{% endif %}">{{ item.question.get_difficulty_display }}</span>
+                            </div>
+                        </div>
+                        {% if paper.is_editable %}
+                        <div class="flex flex-col items-end gap-1.5 flex-shrink-0">
+                            <form method="POST" action="{% url 'assessments:item_update' paper.pk item.pk %}" class="mini-form flex items-center gap-1">
+                                {% csrf_token %}
+                                <input type="number" name="marks" value='{{ item.marks|floatformat:"-1" }}' min="0.5" step="0.5" class="marks-input" title="Marks">
+                                {% if sections %}
+                                <select name="section" class="sec-select" onchange="this.form.submit()">
+                                    <option value="">No section</option>
+                                    {% for s in sections %}<option value="{{ s.pk }}" {% if item.section_id == s.pk %}selected{% endif %}>{{ s.title }}</option>{% endfor %}
+                                </select>
+                                {% endif %}
+                                <button class="as-mini as-mini-slate" title="Save marks">✓</button>
+                            </form>
+                            <div class="flex gap-1">
+                                <form method="POST" action="{% url 'assessments:item_move' paper.pk item.pk %}" class="mini-form">{% csrf_token %}<button name="direction" value="up" class="as-mini as-mini-slate">↑</button></form>
+                                <form method="POST" action="{% url 'assessments:item_move' paper.pk item.pk %}" class="mini-form">{% csrf_token %}<button name="direction" value="down" class="as-mini as-mini-slate">↓</button></form>
+                                <form method="POST" action="{% url 'assessments:item_remove' paper.pk item.pk %}" class="mini-form" onsubmit="return confirm('Remove this question from the paper?')">{% csrf_token %}<button class="as-mini as-mini-rose">×</button></form>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <p class="text-sm text-slate-400 font-semibold py-2">No questions in this section yet.</p>
+                    {% endfor %}
+                </div>
+                {% empty %}
+                <div class="as-card p-10 text-center">
+                    <p class="text-4xl mb-3">🧩</p>
+                    <p class="font-black text-slate-700">Start building</p>
+                    <p class="text-sm text-slate-500 font-semibold mt-1">Pick questions from the bank on the right, or write one from scratch.</p>
+                </div>
+                {% endfor %}
+
+                {% if paper.is_editable %}
+                <div class="as-card p-5">
+                    <h2 class="as-label mb-3" style="margin-left:0">Add section</h2>
+                    <form method="POST" action="{% url 'assessments:section_add' paper.pk %}" class="flex flex-wrap items-end gap-3">
+                        {% csrf_token %}
+                        <div class="flex-1 min-w-[160px]">
+                            <input type="text" name="title" class="as-input" placeholder="e.g. Section A — Multiple choice">
+                        </div>
+                        <div class="flex-1 min-w-[200px]">
+                            <input type="text" name="instructions" class="as-input" placeholder="Instructions (optional) e.g. Answer all questions">
+                        </div>
+                        <button class="as-btn-ghost">＋ Section</button>
+                    </form>
+                </div>
+                {% endif %}
+
+                <!-- Assignments -->
+                {% if assignments %}
+                <div class="as-card p-5">
+                    <h2 class="as-label mb-3" style="margin-left:0">Assigned classes</h2>
+                    <div class="space-y-2">
+                        {% for a in assignments %}
+                        <div class="flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-50 rounded-xl">
+                            <div class="text-sm font-bold text-slate-700">
+                                {{ a.stream.grade.name }} {{ a.stream.name }}
+                                <span class="text-xs font-semibold text-slate-400">· {{ a.open_at|date:"d M Y H:i" }} → {{ a.close_at|date:"d M Y H:i" }} · {{ a.max_attempts }} attempt{{ a.max_attempts|pluralize }}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="as-badge {% if a.window_status == 'OPEN' %}as-badge-green{% elif a.window_status == 'UPCOMING' %}as-badge-amber{% else %}as-badge-slate{% endif %}">{{ a.window_status }}</span>
+                                <form method="POST" action="{% url 'assessments:assignment_delete' paper.pk a.pk %}" onsubmit="return confirm('Remove this assignment?')">{% csrf_token %}<button class="as-mini as-mini-rose">×</button></form>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ============ BANK PICKER ============ -->
+            <div class="xl:col-span-2">
+                {% if paper.is_editable %}
+                <div class="as-card p-5 sticky top-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="font-black text-slate-900 text-sm uppercase tracking-wide">🏦 Pick from bank</h2>
+                        <a href="{% url 'assessments:scratch_question_add' paper.pk %}" class="as-mini as-mini-green">＋ From scratch</a>
+                    </div>
+                    <form method="GET" class="space-y-2.5 mb-4">
+                        <input type="text" name="bq" value="{{ request.GET.bq }}" placeholder="Search text / strand / topic…" class="as-input">
+                        <div class="grid grid-cols-2 gap-2">
+                            <select name="bsubject" class="as-input">
+                                <option value="">All subjects</option>
+                                {% for s in subjects %}<option value="{{ s.id }}" {% if bsubject == s.id|stringformat:'i' %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                            </select>
+                            <select name="bgrade" class="as-input">
+                                <option value="">All grades</option>
+                                {% for g in grades %}<option value="{{ g.id }}" {% if bgrade == g.id|stringformat:'i' %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+                            </select>
+                            <select name="bqtype" class="as-input">
+                                <option value="">All types</option>
+                                {% for v, l in qtypes %}<option value="{{ v }}" {% if request.GET.bqtype == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                            </select>
+                            <select name="bdifficulty" class="as-input">
+                                <option value="">Any difficulty</option>
+                                {% for v, l in difficulties %}<option value="{{ v }}" {% if request.GET.bdifficulty == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <button class="as-btn-ghost w-full justify-center">Filter bank</button>
+                    </form>
+
+                    <form method="POST" action="{% url 'assessments:paper_add_questions' paper.pk %}">
+                        {% csrf_token %}
+                        <div class="max-h-[28rem] overflow-y-auto space-y-1.5 pr-1">
+                            {% for q in bank %}
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-100 hover:bg-slate-50 cursor-pointer {% if q.pk in used_ids %}opacity-45{% endif %}">
+                                <input type="checkbox" name="question_ids" value="{{ q.pk }}" {% if q.pk in used_ids %}disabled{% endif %} class="mt-1 w-4 h-4 accent-blue-600 flex-shrink-0">
+                                <span class="min-w-0">
+                                    <span class="block text-xs font-bold text-slate-800 leading-snug">{{ q.text|striptags|truncatechars:110 }}</span>
+                                    <span class="block text-[10px] font-bold text-slate-400 mt-0.5 uppercase tracking-wide">
+                                        {{ q.get_qtype_display }} · {{ q.marks|floatformat:"-1" }}m · {{ q.subject.name }} · {{ q.grade.name }}{% if q.is_central %} · Mwalimu{% endif %}
+                                        {% if q.pk in used_ids %}· <span class="text-emerald-600">on paper</span>{% endif %}
+                                    </span>
+                                </span>
+                            </label>
+                            {% empty %}
+                            <p class="text-xs text-slate-400 font-semibold text-center py-6">No bank questions match — <a href="{% url 'assessments:scratch_question_add' paper.pk %}" class="text-blue-600 font-bold">write one</a>.</p>
+                            {% endfor %}
+                        </div>
+                        <hr class="as-divider">
+                        <div class="flex items-end gap-2">
+                            <div class="flex-1">
+                                <label class="as-label">Add to section</label>
+                                <select name="section" class="as-input">
+                                    <option value="">— No section —</option>
+                                    {% for s in sections %}<option value="{{ s.pk }}">{{ s.title }}</option>{% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="as-btn">Add selected</button>
+                        </div>
+                    </form>
+                </div>
+                {% else %}
+                <div class="as-card p-5">
+                    <a href="{% url 'assessments:paper_preview' paper.pk %}" class="as-btn w-full justify-center">View branded preview</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% include 'portal/partials/grade_subject_filter.html' %}
+<script>
+    bindGradeSubjects(document.querySelector('select[name="bgrade"]'),
+                      document.querySelector('select[name="bsubject"]'));
+</script>
+{% endblock %}

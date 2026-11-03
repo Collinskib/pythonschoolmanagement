@@ -1,0 +1,484 @@
+{% load static %}
+{% load custom_filters %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Transcripts | Mwalimu Ease</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="{% static 'css/fonts.css' %}" rel="stylesheet">
+    <style>
+        :root {
+            --theme-color: #4f46e5;
+            --theme-bg-light: #f5f3ff;
+            --theme-border-light: #e0e7ff;
+        }
+
+        body { font-family: 'Inter', sans-serif; }
+        h1, h2, h3, .font-black { font-family: 'Inter', sans-serif; }
+
+        @page { size: A4 portrait; margin: 0; }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; padding: 0 !important; margin: 0 !important; }
+            #transcripts-wrapper { margin: 0 !important; padding: 0 !important; }
+            .report-page {
+                margin: 0 !important; box-shadow: none !important; border: none !important;
+                width: 210mm !important; height: calc(297mm - 1px) !important;
+                break-after: auto; page-break-after: auto;
+                break-inside: avoid; page-break-inside: avoid;
+            }
+            .report-page + .report-page { break-before: page; page-break-before: always; }
+        }
+
+        .report-page {
+            width: 210mm;
+            height: 297mm;
+            padding: 12mm 12mm;
+            margin: 20px auto;
+            background: white;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            position: relative;
+            --page-pad-x: 12mm;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        .report-page::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 9mm;
+            background: linear-gradient(to bottom, #a3e635 0%, #38bdf8 100%);
+        }
+        .edge-lines {
+            margin-left: calc(-1 * var(--page-pad-x));
+            margin-right: calc(-1 * var(--page-pad-x) + 2mm);
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .edge-line-lime { height: 3.5px; background: #a3e635; }
+        .edge-line-blue { height: 2px; background: #38bdf8; }
+        .edge-lines-in-table {
+            margin-left: calc(-1 * var(--page-pad-x) - 1px);
+            margin-right: calc(-1 * var(--page-pad-x) - 1px + 2mm);
+        }
+        .report-page table { table-layout: fixed; width: 100%; }
+        .report-page th, .report-page td { word-break: break-word; white-space: normal; }
+        .marks-table tbody td + td,
+        .marks-table thead tr:nth-child(2) th + th,
+        .marks-table thead tr:nth-child(3) th {
+            background-image: linear-gradient(to bottom, #a3e635, #38bdf8);
+            background-size: 1.5px 100%;
+            background-repeat: no-repeat;
+            background-position: left top;
+        }
+        .marks-table tbody td:nth-child(even),
+        .marks-table thead tr:nth-child(2) th:nth-child(even),
+        .marks-table thead tr:nth-child(3) th:nth-child(odd) {
+            background-image: linear-gradient(to bottom, #38bdf8, #a3e635);
+        }
+        .report-page tbody tr { page-break-inside: avoid; }
+        .density-tight .marks-table th,
+        .density-tight .marks-table td { padding-top: 0.1rem; padding-bottom: 0.1rem; }
+
+        .watermark {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 70px; color: rgba(0,0,0,0.025);
+            pointer-events: none; z-index: 0; white-space: nowrap; font-weight: 900;
+        }
+        .watermark-free {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 42px; color: rgba(239,68,68,0.07);
+            pointer-events: none; z-index: 0; white-space: nowrap; font-weight: 900;
+        }
+
+        * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; }
+
+        .theme-accent { color: var(--theme-color); }
+        .theme-bg { background-color: var(--theme-color); }
+        .theme-border { border-color: var(--theme-color); }
+        .theme-bg-light { background-color: var(--theme-bg-light); }
+        .theme-border-light { border-color: var(--theme-border-light); }
+    </style>
+</head>
+<body class="bg-slate-100 py-6">
+
+    <div class="no-print fixed top-5 right-5 z-50 flex flex-col gap-4 p-4 bg-white/90 backdrop-blur rounded-3xl shadow-2xl border border-white/20">
+        <div class="flex flex-col gap-2">
+            <span class="text-[9px] font-black uppercase text-slate-400 tracking-widest ml-1">Theme Color</span>
+            <div class="flex gap-2">
+                <button onclick="setTheme('#4f46e5', '#f5f3ff', '#e0e7ff')" class="w-8 h-8 rounded-full bg-indigo-600 border-2 border-white shadow-sm hover:scale-110 transition-transform"></button>
+                <button onclick="setTheme('#0ea5e9', '#f0f9ff', '#e0f2fe')" class="w-8 h-8 rounded-full bg-sky-500 border-2 border-white shadow-sm hover:scale-110 transition-transform"></button>
+                <button onclick="setTheme('#10b981', '#f0fdf4', '#dcfce7')" class="w-8 h-8 rounded-full bg-emerald-500 border-2 border-white shadow-sm hover:scale-110 transition-transform"></button>
+                <button onclick="setTheme('#f43f5e', '#fff1f2', '#ffe4e6')" class="w-8 h-8 rounded-full bg-rose-500 border-2 border-white shadow-sm hover:scale-110 transition-transform"></button>
+                <button onclick="setTheme('#0f172a', '#f8fafc', '#f1f5f9')" class="w-8 h-8 rounded-full bg-slate-900 border-2 border-white shadow-sm hover:scale-110 transition-transform"></button>
+                <label title="Custom color" class="w-8 h-8 rounded-full border-2 border-white shadow-sm hover:scale-110 transition-transform cursor-pointer relative overflow-hidden" style="background: conic-gradient(#f43f5e, #f59e0b, #a3e635, #38bdf8, #6366f1, #f43f5e);">
+                    <input type="color" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" oninput="applyCustomTheme(this.value)">
+                </label>
+            </div>
+        </div>
+
+        <div class="h-px bg-slate-100 w-full"></div>
+
+        <button onclick="handlePrint()" class="px-6 py-4 theme-bg text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl hover:opacity-90 transition-all active:scale-95 flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 00-2 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            Print
+        </button>
+        <button onclick="handlePDF()" class="px-6 py-4 bg-emerald-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl hover:bg-emerald-700 transition-all active:scale-95 flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
+            Save PDF
+        </button>
+        {% if not is_paid_account %}
+        <div class="px-4 py-2 bg-amber-50 border border-amber-200 rounded-xl">
+            <span class="text-[9px] font-bold text-amber-700 uppercase tracking-widest">PDF & Print available on Pro</span>
+        </div>
+        {% endif %}
+        <a href="{% url 'portal:transcripts' %}" class="px-6 py-3 bg-white text-slate-400 font-black text-[10px] uppercase tracking-widest hover:text-slate-600 transition-all text-center">
+            Back to Form
+        </a>
+    </div>
+
+    <div id="transcripts-wrapper">
+        {% for report in reports %}
+        <div class="report-page {% if report.subject_rows|length > 16 %}density-tight{% endif %} flex flex-col justify-between relative">
+            <div class="watermark uppercase">{{ school.name }}</div>
+
+            {% if not school.is_paid %}
+            <div class="watermark-free">TEST ONLY - FREE ACCOUNT</div>
+            {% endif %}
+
+            <div class="report-main flex-grow flex flex-col gap-1.5 justify-start relative z-10">
+                <!-- School header (same as report card) -->
+                <div class="school-header relative z-10 flex items-center justify-between px-1 py-1.5">
+                    <div class="flex items-center gap-3">
+                        {% if branding and branding.logo %}
+                        <img src="{{ branding.logo.url }}" class="w-16 h-16 object-contain" alt="Logo">
+                        {% endif %}
+                    </div>
+                    <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center w-[70%]">
+                        <h1 class="text-xl font-black theme-accent uppercase tracking-tight leading-tight truncate">{% if branding %}{{ branding.report_card_name|default:school.name }}{% else %}{{ school.name }}{% endif %}</h1>
+                        <p class="text-[10px] font-bold text-slate-600 mt-0.5 leading-none">{{ school.address|default:"Official Student Transcript" }}</p>
+                        {% if school.motto %}
+                        <p class="text-[8px] italic font-semibold text-slate-500 mt-0.5 leading-none">Motto: {{ school.motto }}</p>
+                        {% endif %}
+                        <div class="flex justify-center gap-3 mt-0.5">
+                            {% if school.phone %}<p class="text-[7.5px] text-slate-500 font-bold uppercase tracking-wider">Tel: {{ school.phone }}</p>{% endif %}
+                            {% if school.contact_email %}<p class="text-[7.5px] text-slate-500 font-bold uppercase tracking-wider">Email: {{ school.contact_email }}</p>{% endif %}
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 inline-block">
+                            <span class="text-[6.5px] font-black uppercase tracking-widest text-slate-400 block">Academic Year</span>
+                            <p class="text-sm font-black text-slate-900 leading-none">{{ report.year }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="edge-lines">
+                    <div class="edge-line-lime"></div>
+                    <div class="edge-line-blue"></div>
+                </div>
+
+                <div class="text-center">
+                    <h2 class="text-xs font-black theme-accent uppercase tracking-[0.12em] border-y border-slate-100 py-0.5">Official Student Transcript — {{ report.year }}</h2>
+                </div>
+
+                <!-- Student panel -->
+                <div class="student-panel flex items-start justify-between gap-3 bg-slate-50 p-2 rounded-xl border border-slate-100">
+                    <div class="grid grid-cols-2 gap-2 flex-grow">
+                        <div class="space-y-0.5">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[7.5px] font-black text-slate-400 uppercase tracking-widest w-16">Student Name</span>
+                                <span class="text-[11px] font-black theme-accent uppercase truncate">{{ report.student.first_name }} {{ report.student.last_name }}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[7.5px] font-black text-slate-400 uppercase tracking-widest w-16">Adm Number</span>
+                                <span class="text-[11px] font-black theme-accent">{{ report.student.admission_number }}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[7.5px] font-black text-slate-400 uppercase tracking-widest w-16">Gender</span>
+                                <span class="text-[11px] font-black theme-accent uppercase">{{ report.student.get_gender_display|default:"---" }}</span>
+                            </div>
+                        </div>
+                        <div class="space-y-0.5">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[7.5px] font-black text-slate-400 uppercase tracking-widest w-12">Grade</span>
+                                <span class="text-[11px] font-black theme-accent uppercase">{{ report.student.grade.name }}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[7.5px] font-black text-slate-400 uppercase tracking-widest w-12">Stream</span>
+                                <span class="text-[11px] font-black theme-accent uppercase">{{ report.student.stream.name|default:'—' }}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-[7.5px] font-black text-slate-400 uppercase tracking-widest w-12">System</span>
+                                <span class="text-[11px] font-black theme-accent uppercase">{% if report.system == 'CBC' %}CBE{% elif report.system == '844' %}8-4-4{% else %}{{ report.system }}{% endif %}</span>
+                            </div>
+                        </div>
+                    </div>
+                    {% if report.student.photo %}
+                    <div class="flex-shrink-0 ml-2">
+                        <img src="{{ report.student.photo.url }}" class="w-12 h-12 object-cover rounded-md border border-slate-200" alt="Student Photo">
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Marks table -->
+                <div class="border border-slate-200 rounded-xl overflow-hidden flex-grow">
+                    <table class="marks-table min-w-full border-collapse table-fixed">
+                        <colgroup>
+                            <col style="width: {{ subject_width }}%" />
+                            {% for term in terms %}
+                                {% for a in term_assessments|get_item:term %}
+                                <col style="width: {{ assessment_width }}%" />
+                                {% endfor %}
+                            {% endfor %}
+                            <col style="width: 6%" />
+                            <col style="width: 6%" />
+                            <col style="width: 20%" />
+                            <col style="width: 10%" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <td colspan="{{ terms|length|add:100 }}" class="p-0">
+                                    <div class="edge-lines edge-lines-in-table">
+                                        <div class="edge-line-lime"></div>
+                                        <div class="edge-line-blue"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr class="theme-accent">
+                                <th rowspan="2" class="px-2 py-1 text-left text-[8px] font-black uppercase tracking-widest">Learning Area</th>
+                                {% for term in terms %}
+                                    {% with term_assessments_list=term_assessments|get_item:term %}
+                                    {% if term_assessments_list %}
+                                    <th colspan="{{ term_assessments_list|length }}" class="px-1 py-1 text-center text-[8px] font-black uppercase tracking-widest">{{ term_labels|get_item:term }}</th>
+                                    {% endif %}
+                                    {% endwith %}
+                                {% endfor %}
+                                <th rowspan="2" class="px-1 py-1 text-center text-[8px] font-black uppercase tracking-widest">Mean</th>
+                                <th rowspan="2" class="px-1 py-1 text-center text-[8px] font-black uppercase tracking-widest">Grade</th>
+                                <th rowspan="2" class="px-2 py-1 text-left text-[8px] font-black uppercase tracking-widest">Remarks</th>
+                                <th rowspan="2" class="px-1 py-1 text-left text-[8px] font-black uppercase tracking-widest">Teacher</th>
+                            </tr>
+                            <tr class="theme-accent">
+                                {% for term in terms %}
+                                    {% for a in term_assessments|get_item:term %}
+                                    <th class="px-1 py-1 text-center text-[6px] font-black tracking-widest leading-tight normal-case break-words">{{ a.name }}</th>
+                                    {% endfor %}
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-slate-700">
+                            {% for row in report.subject_rows %}
+                            <tr class="{% if forloop.counter|divisibleby:2 %}bg-slate-50/40{% endif %}">
+                                <td class="px-2 py-0.5 font-bold text-[10px] uppercase text-slate-900 truncate leading-tight">{{ row.subject.name }}</td>
+                                {% for term in terms %}
+                                    {% for a in term_assessments|get_item:term %}
+                                    {% with score_data=row.assessment_scores|get_item:a.id %}
+                                    <td class="px-1 py-0.5 text-center font-black text-[10px]">
+                                        {% if score_data|get_item:'cancelled' %}
+                                        <span class="text-amber-500">Y</span>
+                                        {% elif score_data|get_item:'score' is not None %}
+                                        <span class="text-slate-900">{{ score_data|get_item:'score'|floatformat:1 }}</span>
+                                        {% else %}
+                                        <span class="text-slate-300">—</span>
+                                        {% endif %}
+                                    </td>
+                                    {% endwith %}
+                                    {% endfor %}
+                                {% endfor %}
+                                <td class="px-1 py-0.5 text-center">
+                                    {% if row.mean is not None %}
+                                    <span class="font-black text-[10px] text-slate-900">{{ row.mean|floatformat:1 }}</span>
+                                    {% else %}<span class="text-slate-300 font-black">—</span>{% endif %}
+                                </td>
+                                <td class="px-1 py-0.5 text-center">
+                                    <span class="font-black theme-accent text-[10px]">{{ row.grade }}</span>
+                                </td>
+                                <td class="px-2 py-0.5 text-[8px] italic font-semibold text-slate-900 leading-tight">{{ row.comment }}</td>
+                                <td class="px-1 py-0.5 text-[8px] font-bold text-slate-900 leading-tight truncate">
+                                    {% if row.teacher %}{{ row.teacher.first_name }} {{ row.teacher.last_name }}{% else %}-{% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Term means -->
+                <div class="grid grid-cols-3 gap-2">
+                    {% for term in terms %}
+                    {% with ts=report.term_summaries|get_item:term %}
+                    <div class="theme-bg-light p-1 rounded-lg border theme-border-light flex items-center justify-between">
+                        <span class="text-[7.5px] font-black theme-accent uppercase tracking-widest">{{ term_labels|get_item:term }} Mean</span>
+                        <span class="text-[11px] font-black theme-accent">
+                            {% if ts|get_item:'mean' is not None %}{{ ts|get_item:'mean' }}% · {{ ts|get_item:'points_display' }}{% else %}—{% endif %}
+                        </span>
+                    </div>
+                    {% endwith %}
+                    {% endfor %}
+                </div>
+
+                <!-- Points + mean summary bar (same as report card) -->
+                <div class="theme-bg-light px-2 py-0.5 rounded-lg border theme-border-light flex items-center justify-between">
+                    <div class="flex items-baseline gap-1.5">
+                        <span class="text-[7.5px] font-black text-slate-600 uppercase tracking-[0.1em]">Average Points</span>
+                        <span class="text-[11px] font-black theme-accent">{{ report.overall_points }}</span>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <span class="text-[7.5px] font-black text-slate-600 uppercase tracking-[0.1em]">Mean Percentage</span>
+                        <span class="text-[11px] font-black theme-accent">
+                            {% if report.overall_mean is not None %}{{ report.overall_mean|floatformat:1 }}% · {{ report.overall_grade }}{% else %}—{% endif %}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="remarks-footer mt-2 flex flex-col gap-1.5">
+                <!-- Grading scale strip (identical to report card) -->
+                <div class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-[8.5px] font-black tracking-wider uppercase flex items-center justify-between shadow-sm">
+                    <span class="text-black font-black">Grading Scale:</span>
+                    <div class="flex flex-wrap justify-end gap-x-2.5 gap-y-0.5 max-w-[85%]">
+                        {% with grade_name=report.student.grade.name|lower %}
+                        {% if grade_name == "form 3" or grade_name == "form 4" %}
+                            <span><b class="text-emerald-700">A:</b> 80-100</span>
+                            <span><b class="text-teal-700">B:</b> 60-79</span>
+                            <span><b class="text-amber-700">C:</b> 40-59</span>
+                            <span><b class="text-orange-700">D:</b> 20-39</span>
+                            <span><b class="text-rose-600">E:</b> 0-19</span>
+                        {% else %}
+                            <span><b class="text-emerald-700">EE1:</b> 90-100</span>
+                            <span><b class="text-emerald-600">EE2:</b> 75-89</span>
+                            <span><b class="text-indigo-700">ME1:</b> 58-74</span>
+                            <span><b class="text-indigo-600">ME2:</b> 41-57</span>
+                            <span><b class="text-amber-700">AE1:</b> 31-40</span>
+                            <span><b class="text-amber-500">AE2:</b> 21-30</span>
+                            <span><b class="text-rose-700">BE1:</b> 11-20</span>
+                            <span><b class="text-rose-500">BE2:</b> 0-10</span>
+                        {% endif %}
+                        {% endwith %}
+                    </div>
+                </div>
+
+                <!-- Signature blocks (same as report card footer) -->
+                <div class="grid grid-cols-2 gap-4 relative pb-2">
+                    <div class="space-y-1 flex flex-col justify-between">
+                        <div class="relative">
+                            <span class="text-[7.5px] font-black theme-accent uppercase tracking-widest block ml-1">Class Teacher's Remarks</span>
+                            <div class="bg-slate-50 p-1.5 rounded-lg border border-slate-100 flex-grow flex items-center justify-center">
+                                <p class="text-[8.5px] font-bold text-slate-900 italic leading-tight text-center">{{ report.ct_remarks }}</p>
+                            </div>
+                        </div>
+                        <div class="space-y-0.5 pt-0.5 border-t border-slate-200">
+                            <div class="flex items-end gap-1.5 min-h-[16px]">
+                                <span class="text-[7px] font-black text-slate-400 uppercase tracking-widest">Name:</span>
+                                <div class="flex-grow border-b border-slate-200 pb-0.5 flex items-end">
+                                    {% if report.class_teacher %}
+                                    <span class="text-[10px] font-black theme-accent uppercase leading-none">{{ report.class_teacher.first_name }} {{ report.class_teacher.last_name }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="flex items-end gap-1.5 relative min-h-[16px]">
+                                <span class="text-[7px] font-black text-slate-400 uppercase tracking-widest">Signature:</span>
+                                <div class="flex-grow border-b border-slate-200 relative h-5">
+                                    {% if report.class_teacher.signature %}
+                                    <img src="{{ report.class_teacher.signature.url }}" class="absolute bottom-0.5 left-1 h-5 object-contain" alt="Signature">
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1 flex flex-col justify-between">
+                        <div class="relative">
+                            <span class="text-[7.5px] font-black theme-accent uppercase tracking-widest block ml-1">{% if branding and branding.head_designation %}{{ branding.get_head_designation_display }}{% else %}Head of Institution{% endif %}'s Remarks</span>
+                            <div class="bg-slate-50 p-1.5 rounded-lg border border-slate-100 flex-grow flex items-center justify-center">
+                                <p class="text-[8.5px] font-bold text-slate-900 italic leading-tight text-center">{{ report.ht_remarks }}</p>
+                            </div>
+                        </div>
+                        <div class="space-y-0.5 pt-0.5 border-t border-slate-200">
+                            <div class="flex items-end gap-1.5 min-h-[16px]">
+                                <span class="text-[7px] font-black text-slate-400 uppercase tracking-widest">Name:</span>
+                                <div class="flex-grow border-b border-slate-200 pb-0.5 flex items-end">
+                                    {% if branding and branding.head_name %}
+                                    <span class="text-[10px] font-black theme-accent uppercase leading-none">{{ branding.head_name }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="flex items-end gap-1.5 relative min-h-[16px]">
+                                <span class="text-[7px] font-black text-slate-400 uppercase tracking-widest">Signature:</span>
+                                <div class="flex-grow border-b border-slate-200 relative h-5">
+                                    {% if branding and branding.head_signature %}
+                                    <img src="{{ branding.head_signature.url }}" class="absolute bottom-0.5 left-1 h-5 object-contain" alt="Signature">
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if branding and branding.school_stamp %}
+                    <div class="absolute bottom-1 right-2 flex flex-col items-center">
+                        <img src="{{ branding.school_stamp.url }}" class="w-12 h-12 object-contain opacity-80" alt="Stamp">
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="edge-lines">
+                    <div class="edge-line-lime"></div>
+                    <div class="edge-line-blue"></div>
+                </div>
+
+                <div class="pt-2 pb-2 text-center">
+                    <p class="text-[7px] font-black uppercase tracking-wider mb-0.5 text-slate-500">This transcript has been issued without erasure or alteration and is only valid with an official school stamp.</p>
+                    <p class="text-[6px] font-black uppercase tracking-[0.4em] text-slate-400">Official Academic Document • Mwalimu Ease Excellence</p>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <script>
+        const isPaidAccount = {{ is_paid_account|lower }};
+
+        function setTheme(color, bg, border) {
+            document.documentElement.style.setProperty('--theme-color', color);
+            document.documentElement.style.setProperty('--theme-bg-light', bg);
+            document.documentElement.style.setProperty('--theme-border-light', border);
+        }
+        function applyCustomTheme(hex) {
+            const c = hex.replace('#', '');
+            const r = parseInt(c.substr(0, 2), 16), g = parseInt(c.substr(2, 2), 16), b = parseInt(c.substr(4, 2), 16);
+            const mix = pct => '#' + [r, g, b]
+                .map(v => Math.round(v + (255 - v) * pct / 100).toString(16).padStart(2, '0'))
+                .join('');
+            setTheme(hex, mix(94), mix(78));
+        }
+
+        function handlePrint() {
+            if (!isPaidAccount) {
+                alert('Print is available on Pro accounts only. Upgrade to Pro to access this feature.');
+                return;
+            }
+            window.print();
+        }
+        function handlePDF() {
+            if (!isPaidAccount) {
+                alert('PDF Export is available on Pro accounts only. Upgrade to Pro to access this feature.');
+                return;
+            }
+            window.print();
+        }
+        document.addEventListener('keydown', function(e) {
+            if (!isPaidAccount && (e.ctrlKey || e.metaKey) && e.key === 'p') {
+                e.preventDefault();
+                alert('Print is available on Pro accounts only. Upgrade to Pro to access this feature.');
+            }
+        });
+    </script>
+</body>
+</html>

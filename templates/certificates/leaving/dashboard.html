@@ -1,0 +1,85 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% block title %}{{ kind }} Leaving Certificates{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto p-4 md:p-8">
+    <div class="flex items-center justify-between flex-wrap gap-3 mb-6">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">{{ kind }} Leaving Certificates</h1>
+            <p class="text-sm text-slate-500">Generate, preview, approve and issue exact-format certificates.</p>
+        </div>
+        <div class="flex gap-2">
+            <a href="{% url 'certificates:leaving' 'KPSEA' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase {% if kind == 'KPSEA' %}bg-indigo-600 text-white{% else %}bg-white border border-slate-200{% endif %}">KPSEA</a>
+            <a href="{% url 'certificates:leaving' 'KJSEA' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase {% if kind == 'KJSEA' %}bg-indigo-600 text-white{% else %}bg-white border border-slate-200{% endif %}">KJSEA</a>
+            <a href="{% url 'certificates:leaving_register' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase bg-white border border-slate-200">Register</a>
+            <a href="{% url 'certificates:leaving_bulk' kind %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase bg-white border border-slate-200">Bulk PDF</a>
+            <a href="{% url 'certificates:leaving_bulk' kind %}?zip=1" class="px-4 py-2 rounded-xl text-xs font-black uppercase bg-white border border-slate-200">ZIP</a>
+        </div>
+    </div>
+    {% if not master_set %}
+    <div class="mb-4 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-bold">⚠ No locked master PDF uploaded for {{ kind }} — previews render on a blank page until a system admin uploads one (Settings).</div>
+    {% endif %}
+    <form method="post" action="{% url 'certificates:leaving_generate' kind %}" class="bg-white rounded-2xl border border-slate-200 p-5">
+        {% csrf_token %}
+        <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">{{ exit_grade.name|default:"Exit-grade" }} leavers</h2>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 mb-4">
+            {% for s in leavers %}
+            <label class="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 hover:border-indigo-300">
+                <input type="checkbox" name="student_ids" value="{{ s.id }}" {% if by_student|get_item:s.id %}disabled{% endif %}>
+                <span class="text-sm font-bold text-slate-800">{{ s.first_name }} {{ s.last_name }} <span class="text-slate-400">({{ s.admission_number }})</span></span>
+                {% with by_student|get_item:s.id as c %}{% if c %}<span class="ml-auto text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">{{ c.status }}</span>{% endif %}{% endwith %}
+            </label>
+            {% empty %}
+            <p class="text-sm text-slate-400 col-span-3">No {{ exit_grade.name|default:"exit-grade" }} learners found.</p>
+            {% endfor %}
+        </div>
+        <button class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase tracking-widest">Generate selected</button>
+    </form>
+
+    {% if issues %}
+    <div class="mt-4 bg-amber-50 rounded-2xl border border-amber-200 p-5">
+        <h2 class="text-xs font-black uppercase tracking-widest text-amber-700 mb-1">Needs attention — fix &amp; retry</h2>
+        <p class="text-[11px] text-amber-600 mb-3">These learners can't get a certificate yet. Fill the missing details below and save — they become selectable immediately.</p>
+        <div class="space-y-2">
+            {% for s, errs in issues %}
+            <form method="post" action="{% url 'certificates:leaving_quickfix' kind s.id %}" class="bg-white rounded-xl border border-amber-200 px-4 py-3">
+                {% csrf_token %}
+                <div class="flex items-center flex-wrap gap-x-4 gap-y-2">
+                    <div class="min-w-40">
+                        <p class="text-sm font-black text-slate-800">{{ s.first_name }} {{ s.last_name }}</p>
+                        <p class="text-[10px] font-bold text-rose-500">{{ errs|join:' · ' }}</p>
+                    </div>
+                    {% if not s.first_name or not s.last_name %}
+                    <input name="first_name" value="{{ s.first_name }}" placeholder="First name" class="w-32 border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
+                    <input name="last_name" value="{{ s.last_name }}" placeholder="Last name" class="w-32 border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
+                    {% endif %}
+                    {% if not s.date_of_birth %}
+                    <input type="date" name="date_of_birth" title="Date of birth" class="border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
+                    {% endif %}
+                    {% if not s.assessment_number %}
+                    <input name="assessment_number" placeholder="Assessment number" class="w-40 border border-slate-200 rounded-lg px-2 py-1.5 text-xs">
+                    {% endif %}
+                    <button class="px-3 py-1.5 bg-amber-500 text-white rounded-lg text-[10px] font-black uppercase">Save</button>
+                </div>
+            </form>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if certs %}
+    <div class="mt-6 bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
+        {% for c in certs %}
+        <div class="flex items-center gap-3 px-5 py-3">
+            <div class="flex-1">
+                <p class="font-black text-slate-900 text-sm">{{ c.student.first_name }} {{ c.student.last_name }}</p>
+                <p class="text-[11px] text-slate-400 font-bold">{{ c.serial_no }} · {{ c.student.admission_number }}</p>
+            </div>
+            <span class="text-[9px] font-black uppercase px-2 py-1 rounded-full {% if c.status == 'ISSUED' %}bg-emerald-100 text-emerald-700{% elif c.status == 'REVOKED' %}bg-rose-100 text-rose-600{% else %}bg-amber-100 text-amber-700{% endif %}">{{ c.get_status_display }}</span>
+            <a href="{% url 'certificates:leaving_detail' c.pk %}" class="text-[10px] font-black text-indigo-600 uppercase">Open →</a>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

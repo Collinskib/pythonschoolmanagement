@@ -1,0 +1,43 @@
+{% extends 'portal/base.html' %}
+{% block title %}Marking Queue | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">✅ Marking Queue</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Submitted attempts per assignment — objective items are auto-marked; written answers wait for you.</p>
+        </div>
+
+        {% include 'assessments/partials/subnav.html' %}
+
+        {% if assignments %}
+        <div class="space-y-3">
+            {% for a in assignments %}
+            <a href="{% url 'assessments:assignment_results' a.pk %}" class="as-card hoverable p-5 flex flex-wrap items-center justify-between gap-3 block">
+                <div>
+                    <p class="font-black text-slate-900">{{ a.paper.title }}</p>
+                    <p class="text-xs font-bold text-slate-400 mt-0.5">
+                        {{ a.paper.paper_code }} · {{ a.paper.subject.name }} · {{ a.stream.grade.name }} {{ a.stream.name }} ·
+                        {{ a.open_at|date:"d M" }} → {{ a.close_at|date:"d M" }}
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="as-badge as-badge-sky">{{ a.n_attempts }} attempt{{ a.n_attempts|pluralize }}</span>
+                    {% if a.n_pending %}<span class="as-badge as-badge-amber">{{ a.n_pending }} to mark</span>{% endif %}
+                    <span class="as-badge {% if a.window_status == 'OPEN' %}as-badge-green{% elif a.window_status == 'UPCOMING' %}as-badge-amber{% else %}as-badge-slate{% endif %}">{{ a.window_status }}</span>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="as-card p-10 text-center">
+            <p class="text-4xl mb-3">🎉</p>
+            <p class="font-black text-slate-700">Nothing to mark</p>
+            <p class="text-sm text-slate-500 font-semibold mt-1">When learners submit exams, their attempts appear here.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

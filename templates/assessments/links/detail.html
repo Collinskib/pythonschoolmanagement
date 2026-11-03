@@ -1,0 +1,242 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+{% block title %}{{ link.title }} | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}
+<style>
+    .pin-chip { font-family: ui-monospace, monospace; font-weight: 900; letter-spacing: 0.3em; color: #0066CB; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap justify-between items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">🔗 {{ link.title }}</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">{{ link.paper.paper_code }} · {{ link.paper.subject.name }} · {{ link.paper.grade.name }}</p>
+            </div>
+            <a href="{% url 'assessments:exam_links' %}" class="as-btn-ghost">← All links</a>
+        </div>
+        {% include 'assessments/partials/subnav.html' with subnav='links' %}
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Share card -->
+                <div class="as-card p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <p class="as-label" style="margin-left:0">Exam link — share with learners</p>
+                            <p class="font-black text-lg text-blue-700 break-all">{{ link_url }}</p>
+                        </div>
+                        {% with st=link.live_status %}
+                        <span class="as-badge {% if st == 'LIVE' %}as-badge-green{% elif st == 'SCHEDULED' %}as-badge-sky{% elif st == 'PAUSED' %}as-badge-amber{% else %}as-badge-slate{% endif %}" style="font-size:0.75rem;padding:0.45rem 1rem">{{ st }}</span>
+                        {% endwith %}
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 text-center">
+                        <div class="p-3 bg-slate-50 rounded-xl"><p class="text-lg font-black">{{ link.duration_minutes }}m</p><p class="text-[9px] font-bold text-slate-400 uppercase">Duration</p></div>
+                        <div class="p-3 bg-slate-50 rounded-xl"><p class="text-lg font-black">{{ pin_rows|length }}</p><p class="text-[9px] font-bold text-slate-400 uppercase">Learners</p></div>
+                        <div class="p-3 bg-slate-50 rounded-xl"><p class="text-lg font-black">{{ n_submitted }}</p><p class="text-[9px] font-bold text-slate-400 uppercase">Submitted</p></div>
+                        <div class="p-3 bg-slate-50 rounded-xl"><p class="text-lg font-black">{{ link.closes_at|date:"d M H:i" }}</p><p class="text-[9px] font-bold text-slate-400 uppercase">Closes</p></div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 mt-4">
+                        <button type="button" onclick="navigator.clipboard.writeText('{{ link_url }}');this.textContent='Copied!'" class="as-mini as-mini-blue">Copy link</button>
+                        {% if batch %}
+                        <a href="{% url 'assessments:link_pins_print' link.pk %}" class="as-mini as-mini-green">🖨 Print PIN slips</a>
+                        {% endif %}
+                        <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-bulk-sms-modal'))" class="as-mini as-mini-slate">📱 SMS to parents</button>
+                        {% if link.live_status == 'LIVE' or link.live_status == 'SCHEDULED' %}
+                        <form method="POST" action="{% url 'assessments:exam_link_action' link.pk %}">{% csrf_token %}
+                            <input type="hidden" name="action" value="pause">
+                            <button type="submit" class="as-mini as-mini-amber">⏸ Pause now</button>
+                        </form>
+                        {% elif link.status == 'PAUSED' %}
+                        <form method="POST" action="{% url 'assessments:exam_link_action' link.pk %}">{% csrf_token %}
+                            <input type="hidden" name="action" value="resume">
+                            <button type="submit" class="as-mini as-mini-green">▶ Resume</button>
+                        </form>
+                        {% endif %}
+                        {% if link.live_status != 'CLOSED' %}
+                        <form method="POST" action="{% url 'assessments:exam_link_action' link.pk %}" onsubmit="return confirm('Close the exam now? Every open sitting is auto-submitted.')">{% csrf_token %}
+                            <input type="hidden" name="action" value="close">
+                            <button type="submit" class="as-mini as-mini-rose">⏹ Close exam</button>
+                        </form>
+                        {% else %}
+                        <form method="POST" action="{% url 'assessments:exam_link_action' link.pk %}" onsubmit="return confirm('Delete this exam link? PINs are removed; submissions stay in marking.')">{% csrf_token %}
+                            <input type="hidden" name="action" value="delete">
+                            <button type="submit" class="as-mini as-mini-rose">🗑 Delete link</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% if link.source_file %}
+                    <p class="mt-3 text-xs font-semibold text-slate-500">📎 Uploaded paper: <a class="text-blue-600 underline" href="{{ link.source_file.url }}" target="_blank">{{ link.source_file.name|slice:"8:" }}</a> · {{ link.get_answer_mode_display }}</p>
+                    {% endif %}
+                </div>
+
+                <!-- PIN table -->
+                <div class="as-card overflow-x-auto">
+                    <div class="p-4 border-b border-slate-100 flex justify-between items-center">
+                        <h2 class="font-black text-slate-800">Learner PINs</h2>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase">Stored hashed — shown once after generating/reset</span>
+                    </div>
+                    <table class="min-w-full">
+                        <thead class="bg-slate-50">
+                            <tr><th class="as-th">Learner</th><th class="as-th">Adm No</th><th class="as-th">Class</th><th class="as-th">PIN status</th><th class="as-th">Sitting</th><th class="as-th"></th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for row in pin_rows %}
+                            <tr>
+                                <td class="as-td font-bold">{{ row.student.first_name }} {{ row.student.last_name }}</td>
+                                <td class="as-td">{{ row.student.admission_number }}</td>
+                                <td class="as-td text-xs">{{ row.student.stream }}</td>
+                                <td class="as-td">
+                                    {% if row.locked %}<span class="as-badge as-badge-rose">🔒 Locked</span>
+                                    {% elif row.used_at %}<span class="as-badge as-badge-slate">Used</span>
+                                    {% else %}<span class="as-badge as-badge-green">Active</span>{% endif %}
+                                </td>
+                                <td class="as-td">
+                                    {% with astatus=attempt_status|get_item:row.student_id %}
+                                    {% if astatus == 'IN_PROGRESS' %}<span class="as-badge as-badge-sky">Sitting now</span>
+                                    {% elif astatus %}<span class="as-badge as-badge-navy">Submitted</span>
+                                    {% else %}<span class="text-slate-300 font-bold">—</span>{% endif %}
+                                    {% endwith %}
+                                </td>
+                                <td class="as-td">
+                                    {% if not row.used_at %}
+                                    <form method="POST" action="{% url 'assessments:link_pin_reset' link.pk row.pk %}" onsubmit="return confirm('Issue a new PIN for this learner? The old one stops working.')">{% csrf_token %}
+                                        <button type="submit" class="as-mini as-mini-slate">↻ Reset</button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- One-time PIN reveal -->
+            <div>
+                {% if batch %}
+                <div class="as-card card-green p-6 border-2" style="border-color:#5CB335">
+                    <h2 class="font-black text-green-800 mb-1">🔑 Fresh PINs — shown once</h2>
+                    <p class="text-[11px] font-bold text-green-700 mb-4">Copy or print now; they are never displayed again.</p>
+                    <div class="space-y-2 max-h-96 overflow-y-auto">
+                        {% for student, pin in batch %}
+                        <div class="flex justify-between items-center bg-white rounded-lg px-3 py-2">
+                            <div>
+                                <p class="text-xs font-black">{{ student.first_name }} {{ student.last_name }}</p>
+                                <p class="text-[10px] font-bold text-slate-400">{{ student.admission_number }}</p>
+                            </div>
+                            <span class="pin-chip">{{ pin }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <a href="{% url 'assessments:link_pins_print' link.pk %}" class="as-btn as-btn-green w-full justify-center mt-4">🖨 Print slips</a>
+                </div>
+                {% else %}
+                <div class="as-card p-6 text-sm font-semibold text-slate-500">
+                    <p class="font-black text-slate-700 mb-2">How it works</p>
+                    <ol class="list-decimal ml-4 space-y-1.5 text-xs">
+                        <li>Share the link + print PIN slips for learners.</li>
+                        <li>Learner opens the link on any device and types their PIN.</li>
+                        <li>The clock runs on the server; answers autosave.</li>
+                        <li>Submissions appear in <a class="text-blue-600 underline" href="{% url 'assessments:marking_queue' %}">Marking</a>.</li>
+                    </ol>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if request.GET.genpins %}
+<div id="gp-panel" class="as-card p-6 mt-6 border-2 border-green-200">
+    <h2 class="font-black text-green-800 mb-1">🔑 Generating learner PINs…</h2>
+    <p class="text-xs text-slate-500 mb-3" id="gp-status">Collecting learners…</p>
+    <div id="gp-slips" class="hidden">
+        <div id="gp-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"></div>
+        <div class="flex gap-2 mt-4">
+            <button onclick="gpPrint()" class="as-btn as-btn-green">🖨 Print slips</button>
+            <a href="{% url 'assessments:exam_link_detail' link.pk %}" class="as-mini">Done</a>
+        </div>
+    </div>
+</div>
+<style>
+@media print {
+    body * { visibility: hidden !important; }
+    #gp-panel, #gp-panel * { visibility: visible !important; }
+    #gp-panel { position: absolute; inset: 0; border: none !important; }
+    #gp-slips .no-print { display: none !important; }
+    .gp-slip { border: 1.5px dashed #94a3b8; border-radius: 10px; padding: 10px; break-inside: avoid; }
+}
+.gp-slip { background: #f8fafc; }
+</style>
+<script>
+(function () {
+    const dataUrl = "{% url 'assessments:link_pin_data' link.pk %}";
+    const saveUrl = "{% url 'assessments:link_pin_save' link.pk %}";
+    const csrf = (document.cookie.match(/csrftoken=([^;]+)/) || [])[1] || '';
+    const status = document.getElementById('gp-status');
+    const slips = document.getElementById('gp-slips');
+    const grid = document.getElementById('gp-grid');
+    let pinsById = {};
+
+    function randPin() {
+        // crypto-random 6-digit PIN
+        const b = new Uint32Array(1);
+        crypto.getRandomValues(b);
+        return String(100000 + (b[0] % 900000));
+    }
+
+    async function run() {
+        const res = await fetch(dataUrl, { headers: { 'X-Requested-With': 'fetch' } });
+        const { learners } = await res.json();
+        if (!learners.length) {
+            status.textContent = 'No learners need PINs — everyone already has one.';
+            return;
+        }
+        // Generate unique PINs locally
+        const used = new Set();
+        for (const l of learners) {
+            let p = randPin();
+            while (used.has(p)) p = randPin();
+            used.add(p);
+            l.pin = p;
+            pinsById[l.id] = p;
+        }
+        // Save in batches of 200
+        let saved = 0, skipped = [];
+        for (let i = 0; i < learners.length; i += 200) {
+            status.textContent = `Saving PINs… ${Math.min(i + 200, learners.length)}/${learners.length}`;
+            const batch = learners.slice(i, i + 200).map(l => ({ student_id: l.id, pin: l.pin }));
+            const r = await fetch(saveUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'X-Requested-With': 'fetch' },
+                body: JSON.stringify(batch),
+            });
+            const out = await r.json();
+            saved += out.saved || 0;
+            skipped = skipped.concat(out.skipped || []);
+        }
+        status.textContent = `${saved} PIN${saved === 1 ? '' : 's'} created — shown once. Print the slips now.` +
+            (skipped.length ? ` ${skipped.length} skipped (already had one or invalid).` : '');
+        // Render slips
+        for (const l of learners) {
+            if (skipped.includes(l.id)) continue;
+            const d = document.createElement('div');
+            d.className = 'gp-slip p-3 rounded-xl';
+            d.innerHTML =
+                `<p class="text-[9px] font-black uppercase text-slate-400">${l.stream__name || ''} · ${l.admission_number}</p>` +
+                `<p class="text-sm font-black text-slate-900 truncate">${l.first_name} ${l.last_name}</p>` +
+                `<span class="pin-chip text-xl">${l.pin}</span>`;
+            grid.appendChild(d);
+        }
+        slips.classList.remove('hidden');
+    }
+
+    window.gpPrint = function () { window.print(); };
+    run().catch(e => { status.textContent = 'PIN generation failed: ' + e; });
+})();
+</script>
+{% endif %}
+{% endblock %}

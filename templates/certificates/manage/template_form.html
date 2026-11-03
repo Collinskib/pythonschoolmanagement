@@ -1,0 +1,153 @@
+{% extends 'portal/base.html' %}
+{% block title %}{% if template %}Edit{% else %}New{% endif %} Template | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">{% if template %}Edit {{ template.name }}{% else %}New Template{% endif %}</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Layout zones A–F and K are locked — you control wording and styling only.</p>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <form method="post" class="cm-card p-6 space-y-4">
+            {% csrf_token %}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="cm-label">Template name</label>
+                    <input name="name" class="cm-input" value="{{ template.name|default:'' }}" required>
+                </div>
+                <div>
+                    <label class="cm-label">Category</label>
+                    <select name="category" class="cm-input">
+                        {% for k, l in categories %}<option value="{{ k }}" {% if template.category == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Certificate title — "CERTIFICATE OF …"</label>
+                    <input name="title_text" class="cm-input" value="{{ template.title_text|default:'APPRECIATION' }}" maxlength="60" required>
+                </div>
+                <div>
+                    <label class="cm-label">Number code (3 letters)</label>
+                    <input name="code" class="cm-input" value="{{ template.code|default:'CRT' }}" maxlength="3" required>
+                </div>
+                <div>
+                    <label class="cm-label">Palette preset</label>
+                    <select name="palette" class="cm-input">
+                        {% for k, l in palettes %}<option value="{{ k }}" {% if template.palette == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Orientation</label>
+                    <select name="orientation" class="cm-input">
+                        {% for k, l in orientations %}<option value="{{ k }}" {% if template.orientation == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Default achievement caption</label>
+                    <input name="achievement_label" class="cm-input" value="{{ template.achievement_label|default:'' }}" maxlength="200" placeholder="e.g. OUTSTANDING PERFORMANCE">
+                </div>
+            </div>
+
+            <hr class="cm-divider">
+            <h3 class="font-black text-slate-900 text-sm">Theme colours</h3>
+            <p class="text-xs text-slate-400 font-semibold -mt-2">Leave a swatch blank to inherit from the palette preset.</p>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <div>
+                    <label class="cm-label">Body (ribbons, school name)</label>
+                    <input type="color" name="body_color" class="cm-input" value="{{ template.body_color|default:'#0B6B3A' }}" style="height:2.75rem;padding:0.3rem"{% if not template or not template.body_color %} disabled{% endif %}>
+                    <label class="text-xs font-semibold text-slate-500 flex items-center gap-1 mt-1">
+                        <input type="checkbox" class="rounded" {% if not template or not template.body_color %}checked{% endif %}
+                               onchange="this.closest('div').querySelector('[type=color]').disabled=this.checked"> inherit
+                    </label>
+                </div>
+                <div>
+                    <label class="cm-label">Trim (accents)</label>
+                    <input type="color" name="trim_color" class="cm-input" value="{{ template.trim_color|default:'#B01E24' }}" style="height:2.75rem;padding:0.3rem"{% if not template or not template.trim_color %} disabled{% endif %}>
+                    <label class="text-xs font-semibold text-slate-500 flex items-center gap-1 mt-1">
+                        <input type="checkbox" class="rounded" {% if not template or not template.trim_color %}checked{% endif %}
+                               onchange="this.closest('div').querySelector('[type=color]').disabled=this.checked"> inherit
+                    </label>
+                </div>
+                <div>
+                    <label class="cm-label">Dark trim</label>
+                    <input type="color" name="accent_color" class="cm-input" value="{{ template.accent_color|default:'#141414' }}" style="height:2.75rem;padding:0.3rem"{% if not template or not template.accent_color %} disabled{% endif %}>
+                    <label class="text-xs font-semibold text-slate-500 flex items-center gap-1 mt-1">
+                        <input type="checkbox" class="rounded" {% if not template or not template.accent_color %}checked{% endif %}
+                               onchange="this.closest('div').querySelector('[type=color]').disabled=this.checked"> inherit
+                    </label>
+                </div>
+                <div>
+                    <label class="cm-label">Title text</label>
+                    <input type="color" name="title_color" class="cm-input" value="{{ template.title_color|default:'#1F2937' }}" style="height:2.75rem;padding:0.3rem"{% if not template or not template.title_color %} disabled{% endif %}>
+                    <label class="text-xs font-semibold text-slate-500 flex items-center gap-1 mt-1">
+                        <input type="checkbox" class="rounded" {% if not template or not template.title_color %}checked{% endif %}
+                               onchange="this.closest('div').querySelector('[type=color]').disabled=this.checked"> inherit
+                    </label>
+                </div>
+                <div>
+                    <label class="cm-label">Recipient name</label>
+                    <input type="color" name="name_color" class="cm-input" value="{{ template.name_color|default:'#B01E24' }}" style="height:2.75rem;padding:0.3rem">
+                </div>
+            </div>
+
+            <hr class="cm-divider">
+            <h3 class="font-black text-slate-900 text-sm">Fonts</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="cm-label">Title / headers</label>
+                    <select name="title_font" class="cm-input">
+                        {% for v, l in font_choices %}<option value="{{ v }}" {% if template.title_font == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Recipient name (script)</label>
+                    <select name="name_font" class="cm-input">
+                        {% for v, l in name_font_choices %}<option value="{{ v }}" {% if template.name_font == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Body / labels</label>
+                    <select name="body_font" class="cm-input">
+                        {% for v, l in font_choices %}<option value="{{ v }}" {% if template.body_font == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
+            <p class="text-xs text-slate-400 font-semibold">Fonts are embedded in the PDF. Preview any change with the <b>Preview</b> button on the Templates tab.</p>
+
+            <div>
+                <label class="cm-label">Citation wording — variables: &#123;&#123;award&#125;&#125; &#123;&#123;date&#125;&#125; &#123;&#123;name&#125;&#125;</label>
+                <textarea name="wording" rows="3" class="cm-input">{% if template %}{{ template.wording }}{% else %}has successfully completed &#123;&#123;award&#125;&#125; and is hereby awarded this certificate on &#123;&#123;date&#125;&#125;, with the best wishes of the school community.{% endif %}</textarea>
+            </div>
+            <div>
+                <label class="cm-label">Signatories shown (up to 3)</label>
+                <div class="flex flex-wrap gap-3 pt-1">
+                    {% for s in signatories %}
+                    <label class="text-xs font-bold text-slate-600 flex items-center gap-1">
+                        <input type="checkbox" name="signatories" value="{{ s.pk }}" class="rounded"
+                            {% if template and s in template.signatories.all %}checked{% endif %}> {{ s.name }} <span class="text-slate-400">({{ s.title }})</span>
+                    </label>
+                    {% empty %}
+                    <p class="text-xs text-slate-400 font-semibold">No signatories yet — add them on the Signatories tab.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            <label class="text-xs font-bold text-slate-600 flex items-center gap-2">
+                <input type="checkbox" name="is_active" class="rounded" {% if template.is_active or not template %}checked{% endif %}> Active (available in the generator)
+            </label>
+            <div class="flex gap-2 pt-2">
+                <button class="cm-btn">Save template</button>
+                <button type="submit" formaction="{% url 'certificates:template_preview_draft' %}" formtarget="tplPreview" class="cm-btn-ghost">Preview ↻</button>
+                <a href="{% url 'certificates:manage_templates' %}" class="cm-btn-ghost">Cancel</a>
+            </div>
+        </form>
+
+        <div class="mt-6">
+            <iframe name="tplPreview" class="cm-frame" title="Template preview"></iframe>
+            <p class="text-xs text-slate-400 font-semibold mt-2">Change colours, fonts or wording, then press <b>Preview</b> — a sample certificate renders without saving.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Edit Borrowing Rule | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .pol-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.5rem; max-width: 560px; }
+    .pol-label { display: block; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #64748b; margin-bottom: .25rem; }
+    .pol-input { width: 100%; border: 1px solid #cbd5e1; border-radius: .5rem; padding: .45rem .6rem; font-size: .85rem; }
+    .pol-btn { display: inline-flex; align-items: center; justify-content: center; padding: .5rem 1rem; border-radius: .6rem; font-size: .85rem; font-weight: 700; border: none; cursor: pointer; }
+    .pol-btn-primary { background: #0f172a; color: #fff; }
+    .pol-btn-ghost { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen">
+    <div class="max-w-3xl mx-auto p-4 lg:p-8">
+        {% include 'portal/library/tabs.html' with active='policies' %}
+        <div class="pol-card mt-4">
+            <h1 class="text-xl font-black text-slate-900 mb-1">Edit rule</h1>
+            <p class="text-sm text-slate-500 mb-4">{{ policy }}</p>
+            <form method="post">
+                {% csrf_token %}
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label class="pol-label">Borrower type</label>
+                        <select name="borrower_type" class="pol-input">
+                            {% for value, label in borrower_types %}
+                            <option value="{{ value }}" {% if policy.borrower_type == value %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="pol-label">Grade category</label>
+                        <select name="grade_category" class="pol-input">
+                            <option value="">All grades</option>
+                            {% for cat in grade_categories %}
+                            <option value="{{ cat.id }}" {% if policy.grade_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="pol-label">Max books</label>
+                        <input type="number" min="0" name="max_books" value="{{ policy.max_books }}" class="pol-input">
+                    </div>
+                    <div>
+                        <label class="pol-label">Loan days</label>
+                        <input type="number" min="1" name="loan_days" value="{{ policy.loan_days }}" class="pol-input">
+                    </div>
+                    <div>
+                        <label class="pol-label">Daily fine (KES)</label>
+                        <input type="number" min="0" step="0.01" name="daily_fine" value="{{ policy.daily_fine }}" class="pol-input">
+                    </div>
+                    <div>
+                        <label class="pol-label">Grace days</label>
+                        <input type="number" min="0" name="grace_days" value="{{ policy.grace_days }}" class="pol-input">
+                    </div>
+                    <div>
+                        <label class="pol-label">Renewals allowed</label>
+                        <input type="number" min="0" name="renewals_allowed" value="{{ policy.renewals_allowed }}" class="pol-input">
+                    </div>
+                    <div>
+                        <label class="pol-label">Hold expiry (days)</label>
+                        <input type="number" min="1" name="hold_expiry_days" value="{{ policy.hold_expiry_days }}" class="pol-input">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="pol-label">Max fine cap (KES)</label>
+                    <input type="number" min="0" step="0.01" name="max_fine" value="{{ policy.max_fine|default:'' }}" placeholder="Blank = book price" class="pol-input">
+                </div>
+                <div class="mb-4">
+                    <label class="pol-label">Status</label>
+                    <select name="is_active" class="pol-input">
+                        <option value="1" {% if policy.is_active %}selected{% endif %}>Active</option>
+                        <option value="0" {% if not policy.is_active %}selected{% endif %}>Inactive</option>
+                    </select>
+                </div>
+                <div class="flex gap-2">
+                    <button type="submit" class="pol-btn pol-btn-primary">Save changes</button>
+                    <a href="{% url 'portal:borrowing_policies' %}" class="pol-btn pol-btn-ghost">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "portal/base.html" %}
+{% load custom_filters %}
+
+{% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
+<style>
+    .apd-page .s-kpis { grid-template-columns: repeat(4, 1fr); }
+    .apd-cols { display:grid; grid-template-columns:1.2fr 1fr; gap:28px; margin-top:20px; }
+    @media (max-width:800px){ .apd-cols{grid-template-columns:1fr} }
+    .apd-status { font-size:12px; font-weight:600; padding:3px 10px; border-radius:10px; display:inline-block; }
+    .apd-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+    .apd-field { display:grid; grid-template-columns:140px 1fr; padding:8px 0; border-bottom:1px solid var(--rule); font-size:13px; }
+    .apd-field dt { color:var(--muted); } .apd-field dd { margin:0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sheet-page apd-page">
+  <div class="sheet">
+    <div class="s-title-row">
+      <div>
+        <h1>{{ app.full_name }}</h1>
+        <p class="s-sub">Application · <span class="apd-status">{{ app.get_status_display }}</span>{% if transferred %} · admitted to register{% endif %}</p>
+      </div>
+      <div style="display:flex;gap:8px">
+        <a href="{% url 'portal:admission_letter_pdf' app.pk %}" target="_blank" class="s-btn">Admission letter PDF</a>
+        {% if app.status == 'ACCEPTED' and not transferred %}
+        <form method="POST" action="{% url 'portal:admit_transfer' app.pk %}" onsubmit="return confirm('Admit {{ app.full_name }} into the Students register? This cannot be undone.')">{% csrf_token %}<button class="s-btn s-btn-primary">Admit &amp; transfer</button></form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="apd-cols">
+      <div>
+        <dl>
+          <div class="apd-field"><dt>Grade sought</dt><dd>{{ app.grade_sought.name|default:"—" }}{% if app.stream_sought %} — {{ app.stream_sought.name|title }}{% endif %}</dd></div>
+          <div class="apd-field"><dt>Date of birth</dt><dd>{{ app.date_of_birth|date:"d M Y"|default:"—" }}</dd></div>
+          <div class="apd-field"><dt>Gender</dt><dd>{{ app.get_gender_display|default:"—" }}</dd></div>
+          <div class="apd-field"><dt>Guardian</dt><dd>{{ app.guardian_name }} · {{ app.guardian_phone }}</dd></div>
+          <div class="apd-field"><dt>Email</dt><dd>{{ app.guardian_email|default:"—" }}</dd></div>
+          <div class="apd-field"><dt>Sibling adm no.</dt><dd>{{ app.sibling_admission_no|default:"—" }}</dd></div>
+          <div class="apd-field"><dt>Applied</dt><dd>{{ app.created_at|date:"d M Y" }}</dd></div>
+          {% if app.notes %}<div class="apd-field"><dt>Notes</dt><dd>{{ app.notes }}</dd></div>{% endif %}
+        </dl>
+
+        <h3 style="font-size:13px;font-weight:600;margin:20px 0 8px">Status</h3>
+        <div class="apd-actions">
+          {% if app.status == 'NEW' or app.status == 'APPLIED' %}
+          <form method="POST">{% csrf_token %}<input type="hidden" name="action" value="approve"><button class="s-btn">Approve</button></form>
+          <form method="POST">{% csrf_token %}<input type="hidden" name="action" value="decline"><button class="s-btn s-btn-danger">Decline</button></form>
+          {% elif app.status == 'APPROVED' %}
+          <form method="POST">{% csrf_token %}<input type="hidden" name="action" value="offer"><button class="s-btn s-btn-primary">Offer place</button></form>
+          <form method="POST">{% csrf_token %}<input type="hidden" name="action" value="waitlist"><button class="s-btn">Waiting list</button></form>
+          <form method="POST">{% csrf_token %}<input type="hidden" name="action" value="decline"><button class="s-btn s-btn-danger">Decline</button></form>
+          {% elif app.status == 'OFFERED' %}
+          <form method="POST">{% csrf_token %}<input type="hidden" name="action" value="accept"><button class="s-btn s-btn-primary">Mark accepted</button></form>
+          <form method="POST">{% csrf_token %}<input type="hidden" name="action" value="decline"><button class="s-btn s-btn-danger">Decline</button></form>
+          {% endif %}
+          {% if app.status != 'WITHDRAWN' and app.status != 'ADMITTED' %}
+          <form method="POST">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><button class="s-btn">Withdraw</button></form>
+          {% endif %}
+        </div>
+
+        <h3 style="font-size:13px;font-weight:600;margin:24px 0 8px">Decision log</h3>
+        <table class="s-table"><tbody>
+          {% for d in decisions %}
+          <tr class="s-row"><td><span class="apd-status">{{ d.get_outcome_display }}</span></td><td class="s-cell-muted">{{ d.decided_by.get_full_name|default:"—" }} · {{ d.decided_at|date:"d M Y H:i" }}</td><td class="s-cell-muted">{{ d.notes }}</td></tr>
+          {% empty %}<tr><td class="s-cell-muted" style="padding:10px 8px">No decisions yet.</td></tr>
+          {% endfor %}
+        </tbody></table>
+      </div>
+
+      <div>
+        <h3 style="font-size:13px;font-weight:600;margin:0 0 8px">Documents</h3>
+        <table class="s-table"><tbody>
+          {% for d in documents %}
+          <tr class="s-row"><td><a href="{{ d.file.url }}" target="_blank" style="color:var(--accent)">{{ d.doc_type }}</a></td>
+            <td class="s-act"><form method="POST">{% csrf_token %}<input type="hidden" name="action" value="verify_doc"><input type="hidden" name="doc_id" value="{{ d.id }}"><button class="s-btn" style="height:24px;font-size:12px">{% if d.verified %}Verified ✓{% else %}Mark verified{% endif %}</button></form></td></tr>
+          {% empty %}<tr><td class="s-cell-muted" style="padding:10px 8px">No documents uploaded.</td></tr>
+          {% endfor %}
+        </tbody></table>
+        <form method="POST" enctype="multipart/form-data" style="margin-top:10px;display:flex;gap:8px;align-items:flex-end">
+          {% csrf_token %}<input type="hidden" name="action" value="document">
+          <div class="s-field" style="flex:1;margin:0"><label>Type</label><input name="doc_type" class="s-input" placeholder="Birth certificate"></div>
+          <div class="s-field" style="flex:1;margin:0"><label>File</label><input type="file" name="file" required class="s-input" style="padding:4px"></div>
+          <button class="s-btn">Upload</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

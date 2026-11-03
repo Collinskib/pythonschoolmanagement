@@ -1,0 +1,125 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Mwalimu Ease{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{% static 'icons/icon-192.png' %}">
+    <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
+    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+    <link rel="stylesheet" href="{% static 'css/portal-base.css' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        body { background:#fff; font-family:"IBM Plex Sans",Inter,system-ui,sans-serif; color:#131416; }
+
+        /* --- embed reskin: quiet the decorative page chrome inside modals --- */
+        .animated-bg, .grid-overlay, .orb, .orb-1, .orb-2 { display:none !important; }
+        .animate-fade-up, .animate-pulse { animation:none !important; }
+        .min-h-screen { min-height:0 !important; }
+        body { padding:16px; }
+
+        /* cards -> flat white panels */
+        .light-card {
+            background:#fff !important; border:1px solid #eaeaea !important;
+            border-radius:10px !important; box-shadow:none !important;
+        }
+        /* the page's own tab strip is chrome we don't need inside a modal */
+        .light-card:has(.stab-bar) { display:none; }
+
+        /* controls -> shared control style */
+        .app-input {
+            border:1px solid #cdced1 !important; border-radius:6px !important;
+            background:#fff !important; color:#131416 !important;
+            box-shadow:none !important; font-size:14px !important;
+        }
+        .app-input:focus {
+            border-color:#4f46e5 !important;
+            box-shadow:0 0 0 3px rgba(79,70,229,.14) !important;
+        }
+
+        /* labels -> quiet sentence case */
+        label {
+            color:#5d5f60 !important; font-size:12px !important;
+            font-weight:500 !important; letter-spacing:.02em !important;
+        }
+
+        /* headings */
+        h1 { font-size:20px !important; font-weight:600 !important; letter-spacing:-0.01em !important; }
+
+        /* shouting buttons -> quiet weight/case */
+        button, a[class*="uppercase"], button[class*="uppercase"] {
+            text-transform:none !important; letter-spacing:normal !important;
+        }
+        button { font-weight:500 !important; }
+
+        /* gradient / bright fill buttons -> near-black */
+        [class*="bg-gradient"], .bg-gradient-to-r {
+            background-image:none !important; background-color:#131416 !important; color:#fff !important;
+        }
+        button[class*="bg-indigo-6"], a[class*="bg-indigo-6"],
+        button[class*="bg-purple-6"], a[class*="bg-purple-6"],
+        button[class*="bg-emerald-5"], button[class*="bg-emerald-6"],
+        button[class*="bg-violet-6"] {
+            background-color:#131416 !important; color:#fff !important;
+            border-radius:8px !important;
+        }
+
+        /* segmented toggle + info notices stay but quieter */
+        [class*="rounded-2xl"], [class*="rounded-3xl"] { border-radius:8px !important; }
+        [class*="shadow-"] { box-shadow:none !important; }
+
+        /* --- density pass: use modal space, cut dead scroll room --- */
+        body { padding:8px 16px 16px; }
+        .max-w-2xl, .max-w-3xl, .max-w-4xl, .max-w-xl { max-width:none !important; }
+        .w-full.max-w-2xl, .light-card { margin-left:auto !important; margin-right:auto !important; }
+        /* compact card padding */
+        .light-card.p-8, .light-card[class*="p-10"], .light-card[class*="md:p-"] { padding:20px 24px !important; }
+        /* tighten form rhythm */
+        .space-y-6 > * + * { margin-top:14px !important; }
+        .space-y-4 > * + * { margin-top:10px !important; }
+        .space-y-2 > * + * { margin-top:6px !important; }
+        .mb-10 { margin-bottom:16px !important; }
+        .mb-8 { margin-bottom:14px !important; }
+        .mb-6 { margin-bottom:12px !important; }
+        .mt-6 { margin-top:12px !important; }
+        .mt-4 { margin-top:10px !important; }
+        .pt-6 { padding-top:14px !important; }
+        .gap-6 { gap:14px !important; }
+        /* inputs: trim tall padding */
+        input.app-input, select.app-input { padding-top:8px !important; padding-bottom:8px !important; height:auto !important; }
+        .px-5 { padding-left:12px !important; padding-right:12px !important; }
+        .py-4 { padding-top:9px !important; padding-bottom:9px !important; }
+        /* smaller field grids can take 3 cols on wide embeds */
+        @media (min-width:820px) {
+            .md\:grid-cols-2 { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+            .lg\:grid-cols-4 { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+    <script defer src="{% static 'vendor/htmx.min.js' %}"></script>
+    <script defer src="{% static 'vendor/alpine-collapse.min.js' %}"></script>
+    <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
+    <script defer src="{% static 'vendor/preline.js' %}"></script>
+</head>
+<body>
+    {% block content %}{% endblock %}
+    {% block extra_js %}{% endblock %}
+    <script>
+        // keep same-origin navigation inside the modal: append embed=1
+        document.addEventListener('click', function (e) {
+            if (window.self === window.top) return;
+            var a = e.target.closest('a[href]');
+            if (!a || a.target === '_blank' || a.target === '_top') return;
+            try {
+                var u = new URL(a.href);
+                if (u.origin === location.origin && !u.searchParams.has('embed')) {
+                    u.searchParams.set('embed', '1');
+                    a.href = u.toString();
+                }
+            } catch (err) {}
+        });
+    </script>
+</body>
+</html>

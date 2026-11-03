@@ -26,9 +26,7 @@
 
 {% block content %}
 <div class="flex min-h-screen bg-[#f8fafc]">
-    {% include 'portal/partials/sidebar.html' with active='finance' %}
-
-    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+<div class="flex-1 flex flex-col h-screen overflow-hidden">
         <!-- Header -->
         <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
             <div class="flex items-center">
@@ -51,7 +49,7 @@
                         <select id="gradeSelect" class="finance-input">
                             <option value="">-- Select Grade --</option>
                             {% for grade in grades %}
-                            <option value="{{ grade.id }}" {% if selected_stream.grade_id == grade.id %}selected{% endif %}>{{ grade.name }}</option>
+                            <option value="{{ grade.id }}" {% if selected_stream.grade_id == grade.id or selected_grade.id == grade.id %}selected{% endif %}>{{ grade.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -60,6 +58,8 @@
                         <select name="stream" id="streamSelect" required class="finance-input">
                             <option value="">-- Select Stream --</option>
                         </select>
+                        <input type="hidden" name="grade" id="gradeInput" disabled>
+                        <p id="noStreamsHint" class="hidden text-[10px] font-black uppercase tracking-widest text-amber-600 ml-2">Grade has no streams — whole grade will be shown</p>
                     </div>
                     <button type="submit" class="py-3 px-8 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black transition-all shadow-lg shadow-indigo-200">
                         View Records
@@ -67,15 +67,17 @@
                 </form>
             </div>
 
-            {% if selected_stream %}
+            {% if selected_stream or selected_grade %}
             <div class="mb-6 flex justify-between items-center px-2">
                 <h2 class="text-xl font-black text-slate-800">
-                    Showing Students for <span class="text-indigo-600">{{ selected_stream.grade.name }} - {{ selected_stream.name }}</span>
+                    Showing Students for <span class="text-indigo-600">{% if selected_stream %}{{ selected_stream.grade.name }} - {{ selected_stream.name }}{% else %}{{ selected_grade.name }} (Whole Grade){% endif %}</span>
                 </h2>
                 <div class="flex items-center gap-4">
+                    {% if selected_stream %}
                     <a href="{% url 'portal:download_stream_finance_xlsx' selected_stream.id %}" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-[10px] uppercase tracking-widest transition-all shadow-lg shadow-emerald-200 flex items-center">
                         <span class="mr-2 text-base">📊</span> Download Excel
                     </a>
+                    {% endif %}
                     <div class="text-[10px] font-black text-slate-500 uppercase tracking-widest">
                         {{ students_data|length }} Students Found
                     </div>
@@ -113,7 +115,7 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">No students found in this stream</td>
+                            <td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">No students found in this class</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -122,7 +124,7 @@
             {% else %}
             <div class="flex flex-col items-center justify-center py-20 bg-white rounded-[2rem] border border-dashed border-slate-300">
                 <span class="text-6xl mb-4">🏫</span>
-                <p class="text-slate-500 font-black uppercase tracking-widest text-xs">Please select a stream above to view records</p>
+                <p class="text-slate-500 font-black uppercase tracking-widest text-xs">Please select a class above to view records</p>
             </div>
             {% endif %}
         </main>
@@ -142,12 +144,28 @@
 
     const gradeSelect = document.getElementById('gradeSelect');
     const streamSelect = document.getElementById('streamSelect');
+    const gradeInput = document.getElementById('gradeInput');
+    const noStreamsHint = document.getElementById('noStreamsHint');
     const currentStreamId = "{{ selected_stream.id|default:'' }}";
 
     function updateStreams() {
         const gradeId = gradeSelect.value;
         const streams = gradeStreams[gradeId] || [];
         streamSelect.innerHTML = '<option value="">-- Select Stream --</option>';
+        if (gradeId && streams.length === 0) {
+            // Grade has no streams — submit at grade level instead
+            streamSelect.disabled = true;
+            streamSelect.required = false;
+            gradeInput.disabled = false;
+            gradeInput.value = gradeId;
+            noStreamsHint.classList.remove('hidden');
+            return;
+        }
+        streamSelect.disabled = false;
+        streamSelect.required = true;
+        gradeInput.disabled = true;
+        gradeInput.value = '';
+        noStreamsHint.classList.add('hidden');
         streams.forEach(s => {
             const opt = document.createElement('option');
             opt.value = s.id;

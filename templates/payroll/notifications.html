@@ -1,0 +1,37 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+
+{% block title %}Notifications | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center px-8 bg-white border-b border-slate-200 shrink-0">
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Notifications</h1>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            {% include 'payroll/partials/subnav.html' %}
+
+            <div class="payroll-card bg-white overflow-hidden max-w-3xl">
+                {% for n in notes %}
+                <a href="{{ n.link|default:'#' }}" class="flex items-start gap-4 px-6 py-5 border-b border-slate-50 hover:bg-slate-50 transition-colors {% if not n.is_read %}bg-indigo-50/40{% endif %}">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center flex-shrink-0 font-black">✉</div>
+                    <div class="flex-1 min-w-0">
+                        <p class="font-black text-slate-900 text-sm">{{ n.title }}</p>
+                        <p class="text-sm text-slate-500">{{ n.message }}</p>
+                        <p class="text-[10px] text-slate-400 font-bold mt-1">{{ n.created_at|date:'d M Y, H:i' }}</p>
+                    </div>
+                </a>
+                {% empty %}
+                <p class="px-6 py-12 text-center text-slate-400 italic">No notifications yet.</p>
+                {% endfor %}
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

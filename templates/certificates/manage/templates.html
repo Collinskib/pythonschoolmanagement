@@ -1,0 +1,44 @@
+{% extends 'portal/base.html' %}
+{% block title %}Templates | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Templates</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">
+                    All templates share the locked official header, watermark and ribbon frame —
+                    only title, wording, palette and signatories can change.
+                </p>
+            </div>
+            {% if is_admin %}<a href="{% url 'certificates:template_new' %}" class="cm-btn">＋ New template</a>{% endif %}
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for t in templates %}
+            <div class="cm-card hoverable p-5">
+                <div class="flex items-start justify-between">
+                    <span class="cm-badge {% if t.category == 'ACADEMIC' %}cm-badge-sky{% elif t.category == 'COCURRICULAR' %}cm-badge-green{% elif t.category == 'GRADUATION' %}cm-badge-violet{% elif t.category == 'LEADERSHIP' %}cm-badge-amber{% else %}cm-badge-slate{% endif %}">{{ t.get_category_display }}</span>
+                    {% if not t.is_active %}<span class="cm-badge cm-badge-slate">Inactive</span>{% endif %}
+                </div>
+                <h3 class="font-black text-slate-900 mt-3">{{ t.name }}</h3>
+                <p class="text-xs text-slate-500 font-semibold mt-1">
+                    CERTIFICATE OF {{ t.title_text }} · {{ t.get_palette_display }} · {{ t.get_orientation_display }}
+                </p>
+                <p class="text-xs text-slate-400 font-semibold mt-1">
+                    {{ t.signatories.all|length }} signatories · {{ t.n }} certificate(s) · code {{ t.code }}
+                </p>
+                <div class="flex gap-2 mt-4">
+                    <a href="{% url 'certificates:template_preview' t.pk %}" target="_blank" class="cm-mini cm-mini-blue">Preview</a>
+                    {% if is_admin %}<a href="{% url 'certificates:template_edit' t.pk %}" class="cm-mini cm-mini-slate">Edit</a>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

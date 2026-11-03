@@ -1,0 +1,513 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static admin_list %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}
+<style>
+    .master-schools-wrap {
+        padding: 28px;
+        background: #f1f5f9;
+        min-height: calc(100vh - 60px);
+    }
+    .master-schools-card {
+        background: #ffffff !important;
+        border-radius: 18px;
+        box-shadow: 0 16px 40px -14px rgba(15, 23, 42, 0.1);
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+        max-width: 1700px;
+        margin: 0 auto;
+    }
+    .master-schools-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 24px 28px;
+        border-bottom: 1px solid #e2e8f0;
+        background: #ffffff !important;
+    }
+    .master-schools-header h1 {
+        margin: 0;
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: #0f172a !important;
+        letter-spacing: -0.02em;
+    }
+    .master-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .master-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        text-decoration: none;
+        transition: all 0.2s ease;
+        border: none;
+        cursor: pointer;
+    }
+    .master-btn-primary {
+        background: #4f46e5;
+        color: #ffffff;
+    }
+    .master-btn-primary:hover {
+        background: #4338ca;
+        transform: translateY(-1px);
+    }
+    .master-btn-secondary {
+        background: #f8fafc;
+        color: #0f172a;
+        border: 1px solid #94a3b8;
+    }
+    .master-btn-secondary:hover {
+        background: #f1f5f9;
+        border-color: #64748b;
+    }
+    .master-table-wrap {
+        overflow-x: auto;
+        background: #ffffff;
+        padding-top: 34px;
+    }
+    .master-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+        background: #ffffff;
+    }
+    .master-table thead {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+    }
+    .master-table th {
+        background: #0f172a !important;
+        color: #ffffff !important;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        padding: 12px 10px;
+        text-align: left;
+        white-space: nowrap;
+        font-size: 9px;
+        border-bottom: 2px solid #334155;
+    }
+    .master-table th:first-child {
+        padding-left: 18px;
+    }
+    .master-table th:last-child {
+        padding-right: 18px;
+    }
+    .master-table td {
+        padding: 10px;
+        border-bottom: 1px solid #e2e8f0;
+        color: #0f172a !important;
+        background: #ffffff !important;
+        vertical-align: middle;
+        white-space: nowrap;
+        font-weight: 500;
+    }
+    .master-table td:first-child {
+        padding-left: 18px;
+    }
+    .master-table td:last-child {
+        padding-right: 18px;
+    }
+    .master-table tr:nth-child(even) td {
+        background: #f8fafc !important;
+    }
+    .master-table tr:hover td {
+        background: #eef2ff !important;
+    }
+    .master-table td.num {
+        text-align: center;
+        font-weight: 800;
+        color: #0f172a !important;
+    }
+    .master-table td.wrap {
+        white-space: normal;
+        max-width: 220px;
+    }
+    .master-table .status-paid, .master-table .status-free {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .master-table .status-paid {
+        background: #d1fae5 !important;
+        color: #065f46 !important;
+    }
+    .master-table .status-free {
+        background: #e2e8f0 !important;
+        color: #0f172a !important;
+    }
+    .master-actions-col {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        text-decoration: none;
+        transition: all 0.2s ease;
+        border: 1px solid transparent;
+    }
+    .icon-btn-edit {
+        background: #f1f5f9;
+        color: #0f172a;
+        border-color: #cbd5e1;
+    }
+    .icon-btn-edit:hover {
+        background: #e0e7ff;
+        color: #4f46e5;
+        border-color: #c7d2fe;
+    }
+    .icon-btn-pdf {
+        background: #fff1f2;
+        color: #be123c;
+        border-color: #fecdd3;
+    }
+    .icon-btn-pdf:hover {
+        background: #ffe4e6;
+        color: #9f1239;
+        border-color: #fda4af;
+    }
+    .icon-btn-approve {
+        background: #ecfdf5;
+        color: #059669;
+        border-color: #a7f3d0;
+        cursor: pointer;
+    }
+    .icon-btn-approve:hover {
+        background: #d1fae5;
+        color: #047857;
+    }
+    .icon-btn-reject {
+        background: #fff7ed;
+        color: #ea580c;
+        border-color: #fed7aa;
+        cursor: pointer;
+    }
+    .icon-btn-reject:hover {
+        background: #ffedd5;
+        color: #c2410c;
+    }
+    .approval-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+    }
+    .approval-pending { background: #fef3c7; color: #92400e; }
+    .approval-approved { background: #d1fae5; color: #065f46; }
+    .approval-rejected { background: #fee2e2; color: #b91c1c; }
+    .pending-chip {
+        background: #f59e0b;
+        color: #fff !important;
+    }
+    .pending-chip:hover {
+        background: #d97706;
+    }
+    .approve-form { display: inline-flex; }
+    .icon-btn-welcome {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 8px;
+        background: #25D366;
+        color: #ffffff !important;
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: all 0.2s ease;
+    }
+    .icon-btn-welcome:hover {
+        background: #1da851;
+        transform: translateY(-1px);
+    }
+    /* Custom tooltips — native title tooltips render unreadable in some themes */
+    [data-tip] {
+        position: relative;
+    }
+    [data-tip]::after {
+        content: attr(data-tip);
+        position: absolute;
+        bottom: calc(100% + 8px);
+        left: 50%;
+        transform: translateX(-50%);
+        background: #0f172a;
+        color: #ffffff;
+        padding: 5px 10px;
+        border-radius: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.15s ease;
+        z-index: 60;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+    [data-tip]:hover::after {
+        opacity: 1;
+    }
+    .phone-cell {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .phone-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+    .phone-actions a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+    .phone-call {
+        background: #d1fae5;
+        color: #047857;
+        border: 1px solid #6ee7b7;
+    }
+    .phone-call:hover {
+        background: #a7f3d0;
+        color: #065f46;
+        border-color: #34d399;
+    }
+    .phone-whatsapp {
+        background: #dcfce7;
+        color: #15803d;
+        border: 1px solid #86efac;
+    }
+    .phone-whatsapp:hover {
+        background: #bbf7d0;
+        color: #166534;
+        border-color: #4ade80;
+    }
+    .master-empty {
+        padding: 70px 20px;
+        text-align: center;
+        color: #475569;
+        font-weight: 700;
+        font-size: 14px;
+    }
+    .master-empty em {
+        color: #64748b;
+    }
+    .sort-header {
+        color: #f8fafc !important;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .sort-header:hover {
+        color: #cbd5e1 !important;
+    }
+    .sort-arrow {
+        font-size: 10px;
+        line-height: 1;
+    }
+    @media (max-width: 1200px) {
+        .master-table td, .master-table th {
+            padding: 8px 6px;
+            font-size: 10px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="master-schools-wrap">
+    <div class="master-schools-card">
+        <div class="master-schools-header">
+            <h1>Master Schools Table</h1>
+            <div class="master-actions">
+                {% if pending_count %}
+                <a href="?approval=PENDING" class="master-btn pending-chip">
+                    Pending approvals ({{ pending_count }})
+                </a>
+                {% endif %}
+                {% if approval_filter %}
+                <a href="{% url 'admin:master_schools' %}" class="master-btn master-btn-secondary">Show all</a>
+                {% endif %}
+                <a href="{% url 'admin:all_schools_pdf' %}" class="master-btn master-btn-primary">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 10v6m0 0l-3-3m3 3l3-3M3 17l7.89 5.26a2 2 0 002.22 0L21 17M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                    Download All PDF
+                </a>
+                <a href="{% url 'admin:all_schools_excel' %}" class="master-btn master-btn-secondary">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 17v-2H4.5A2.5 2.5 0 002 17.5v.5h7v-1zM2 6v.5A2.5 2.5 0 004.5 9H9V7H2V6zM16 3h-3v18h3V3zM22 7h-7v2h7V7zm0 8h-7v2h7v-2z"/></svg>
+                    Download All Excel
+                </a>
+                <a href="{% url 'admin:school_broadcast' %}" class="master-btn master-btn-secondary">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    Broadcast to Admins
+                </a>
+                <a href="{% url 'admin:portal_school_changelist' %}" class="master-btn master-btn-secondary">Back to Schools</a>
+            </div>
+        </div>
+
+        <div class="master-table-wrap" tabindex="0">
+            <table class="master-table">
+                <thead>
+                    <tr>
+                        <th>Welcome</th>
+                        <th><a class="sort-header" href="?sort=school&dir={% if sort == 'school' and dir == 'desc' %}asc{% else %}desc{% endif %}">School {% if sort == 'school' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th>
+                        <th>Code</th>
+                        <th>Phone</th>
+                        <th>Admin Name</th>
+                        <th>Admin Email</th>
+                        <th>Registered</th>
+                        <th><a class="sort-header" href="?sort=students&dir={% if sort == 'students' and dir == 'desc' %}asc{% else %}desc{% endif %}">Students {% if sort == 'students' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th>
+                        <th><a class="sort-header" href="?sort=teachers&dir={% if sort == 'teachers' and dir == 'desc' %}asc{% else %}desc{% endif %}">Teachers {% if sort == 'teachers' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th>
+                        <th><a class="sort-header" href="?sort=parents&dir={% if sort == 'parents' and dir == 'desc' %}asc{% else %}desc{% endif %}">Parents {% if sort == 'parents' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th>
+                        <th><a class="sort-header" href="?sort=marks&dir={% if sort == 'marks' and dir == 'desc' %}asc{% else %}desc{% endif %}">Marks {% if sort == 'marks' %}<span class="sort-arrow">{% if dir == 'desc' %}↓{% else %}↑{% endif %}</span>{% endif %}</a></th>
+                        <th>Recent Activity</th>
+                        <th>Approval</th>
+                        <th>Status</th>
+                        <th>Expiry</th>
+                        <th>Ref. Code</th>
+                        <th>Referrer</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <td>
+                            {% if row.approval_status == 'APPROVED' and row.welcome_wa %}
+                            <a href="{{ row.welcome_wa }}" target="_blank" class="icon-btn-welcome" data-tip="Welcome {{ row.admin_name }} on WhatsApp">
+                                <svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.521.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.521-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.007-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.13 1.585 5.931L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                                Welcome
+                            </a>
+                            {% else %}
+                            <span style="color: #94a3b8;">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="wrap"><strong>{{ row.school.name }}</strong></td>
+                        <td>{{ row.school.code }}</td>
+                        <td>
+                            {% if row.phone_wa %}
+                            <div class="phone-cell">
+                                <span>{{ row.school_phone }}</span>
+                                <div class="phone-actions">
+                                    <a href="tel:{{ row.phone_clean }}" class="phone-call" data-tip="Call" aria-label="Call">
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.57 12.57 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.57 12.57 0 002.81.7 2 2 0 011.72 2z"/></svg>
+                                    </a>
+                                    <a href="https://wa.me/{{ row.phone_wa }}" target="_blank" class="phone-whatsapp" data-tip="WhatsApp" aria-label="WhatsApp">
+                                        <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.521.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.521-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.007-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.13 1.585 5.931L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                                    </a>
+                                </div>
+                            </div>
+                            {% else %}
+                                {{ row.school_phone }}
+                            {% endif %}
+                        </td>
+                        <td class="wrap">{{ row.admin_name }}</td>
+                        <td class="wrap">{{ row.admin_email }}</td>
+                        <td>{{ row.registration_date|date:"M d, Y" }}</td>
+                        <td class="num">{{ row.student_count }}</td>
+                        <td class="num">{{ row.teacher_count }}</td>
+                        <td class="num">{{ row.parent_count }}</td>
+                        <td class="num">{{ row.mark_count }}</td>
+                        <td class="wrap">
+                            {% if row.last_activity %}
+                                {{ row.last_activity|date:"M d, Y H:i" }}
+                            {% else %}
+                                <em>No recent activity</em>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="approval-badge approval-{{ row.approval_status|lower }}">{{ row.approval_status }}</span>
+                        </td>
+                        <td>
+                            <span class="{% if row.school.is_paid %}status-paid{% else %}status-free{% endif %}">
+                                {{ row.paid_status }}
+                            </span>
+                        </td>
+                        <td>{% if row.expiry_date %}{{ row.expiry_date|date:"M d, Y" }}{% else %}—{% endif %}</td>
+                        <td>{{ row.referral_code }}</td>
+                        <td class="wrap">{{ row.referrer }}</td>
+                        <td>
+                            <div class="master-actions-col">
+                                {% if row.approval_status != 'APPROVED' %}
+                                <form method="post" action="{% url 'admin:school_approve' row.school.id %}" class="approve-form">
+                                    {% csrf_token %}
+                                    <button type="submit" class="icon-btn icon-btn-approve" data-tip="Approve school" aria-label="Approve">
+                                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+                                    </button>
+                                </form>
+                                {% endif %}
+                                {% if row.approval_status != 'REJECTED' %}
+                                <form method="post" action="{% url 'admin:school_reject' row.school.id %}" class="approve-form">
+                                    {% csrf_token %}
+                                    <button type="submit" class="icon-btn icon-btn-reject" data-tip="Reject school" aria-label="Reject">
+                                        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>
+                                    </button>
+                                </form>
+                                {% endif %}
+                                <a href="{% url 'admin:portal_school_change' row.school.id %}" class="icon-btn icon-btn-edit" data-tip="Edit school" aria-label="Edit">
+                                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                </a>
+                                <a href="{% url 'admin:school_pdf' row.school.id %}" class="icon-btn icon-btn-pdf" data-tip="Download PDF" aria-label="Download PDF">
+                                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/><path d="M9 13h6m-3-3v6"/></svg>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="16" class="master-empty">No schools found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const wrap = document.querySelector('.master-table-wrap');
+    if (!wrap) return;
+    document.addEventListener('keydown', function(e) {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if (document.activeElement === wrap || wrap.matches(':hover')) {
+            e.preventDefault();
+            wrap.scrollLeft += (e.key === 'ArrowRight' ? 80 : -80);
+        }
+    });
+});
+</script>
+{% endblock %}

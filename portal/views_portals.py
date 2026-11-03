@@ -1,0 +1,813 @@
+"""Blueprint v1.0 portals — Assessment Schedule, Admission, Final Assessment Analysis."""
+import csv
+import io
+from collections import defaultdict
+from datetime import datetime, timedelta
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.db.models import Count, Sum, Avg, Q
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from .models import (
+    GradeDefinition, StreamDefinition, Subject, TeacherProfile, AcademicTerm,
+    Student, SchoolBranding, SubjectAssignment,
+    ExamSchedule, ExamDay, ExamSession, ExamPaper, ExamPaperTeacher,
+    AdmissionEnquiry, AdmissionApplication, ApplicantDocument, AdmissionDecision,
+    AdmissionLetter, GradeCapacity, AdmissionTransfer,
+    FinalExamSetup, ResultBatch, LearnerFinalResult, FINAL_LEVELS, LEVEL_POINTS,
+    level_from_score,
+)
+
+
+def _school(request):
+    return request.user.school
+
+
+def _admin_only(request):
+    if request.user.role not in ('ADMIN',):
+        messages.error(request, "Admin access required.")
+        return False
+    return True
+
+
+# ===========================================================================
+# ASSESSMENT SCHEDULE
+# ===========================================================================
+DEFAULT_SESSIONS = [("8.00", "08:00", "10:00"), ("11.00", "11:00", "13:00"), ("2.00", "14:00", "15:30")]
+
+
+@login_required
+def schedule_list(request):
+    school = _school(request)
+    if request.method == 'POST':
+        if not _admin_only(request):
+            return redirect('portal:schedule_list')
+        name = request.POST.get('name', '').strip()
+        grade_ids = request.POST.getlist('grades')
+        start = request.POST.get('start_date')
+        end = request.POST.get('end_date')
+        weekdays = set(int(d) for d in request.POST.getlist('weekdays'))
+        sessions_raw = request.POST.get('sessions', '8.00,11.00,2.00')
+        if name and grade_ids and start and end and weekdays:
+            sched = ExamSchedule.objects.create(
+                school=school, name=name,
+                academic_term_id=request.POST.get('term') or None,
+                week_label=request.POST.get('week_label', ''),
+                teachers_per_paper=int(request.POST.get('teachers_per_paper') or 2),
+                max_papers_per_day=int(request.POST.get('max_papers_per_day') or 3),
+                created_by=request.user,
+            )
+            sched.grades.set(GradeDefinition.objects.filter(school=school, id__in=grade_ids))
+            d0, d1 = datetime.strptime(start, '%Y-%m-%d').date(), datetime.strptime(end, '%Y-%m-%d').date()
+            d = d0
+            while d <= d1:
+                if d.weekday() in weekdays:
+                    ExamDay.objects.create(school=school, schedule=sched, date=d, week_label=sched.week_label)
+                d += timedelta(days=1)
+            for i, lbl in enumerate(s for s in sessions_raw.split(',') if s.strip()):
+                times = dict((s[0], s[1:]) for s in DEFAULT_SESSIONS).get(lbl.strip(), (None, None))
+                ExamSession.objects.create(school=school, schedule=sched, label=lbl.strip(),
+                                           start_time=times[0], end_time=times[1], order=i)
+            messages.success(request, f"Schedule “{name}” created — now generate or place papers.")
+            return redirect('portal:schedule_detail', pk=sched.pk)
+        messages.error(request, "Name, grades, dates and weekdays are required.")
+
+    return render(request, 'portal/schedule/list.html', {
+        'schedules': ExamSchedule.objects.filter(school=school).annotate(n_papers=Count('papers')),
+        'grades': GradeDefinition.objects.filter(school=school).order_by('id'),
+        'terms': AcademicTerm.objects.filter(school=school).order_by('-year'),
+    })
+
+
+def _grade_subjects(school, grade):
+    """Subjects applicable to a grade — via grade_categories, else all school subjects."""
+    cat = getattr(grade, 'category', None)
+    if cat:
+        qs = Subject.objects.filter(school=school, grade_categories=cat).order_by('name')
+        if qs.exists():
+            return list(qs)
+    return list(Subject.objects.filter(school=school).order_by('name'))
+
+
+@login_required
+def schedule_detail(request, pk):
+    school = _school(request)
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    days = list(sched.days.all())
+    sessions = list(sched.sessions.all())
+    grades = list(sched.grades.all().order_by('id'))
+    papers = {}
+    for p in sched.papers.select_related('subject', 'grade').prefetch_related('paper_teachers__teacher__user'):
+        papers.setdefault(p.day_id, {}).setdefault(p.session_id, {})[p.grade_id] = p
+
+    # clash check: same teacher twice in one session
+    teacher_slots = defaultdict(set)
+    flat_papers = [p for d in papers.values() for s in d.values() for p in s.values()]
+    for p in flat_papers:
+        for pt in p.paper_teachers.all():
+            teacher_slots[(p.day_id, p.session_id, pt.teacher_id)].add(p.id)
+    clashes = {k: v for k, v in teacher_slots.items() if len(v) > 1}
+    clash_paper_ids = set().union(*clashes.values()) if clashes else set()
+
+    return render(request, 'portal/schedule/detail.html', {
+        'sched': sched, 'days': days, 'sessions': sessions, 'grades': grades,
+        'papers': papers, 'clash_paper_ids': clash_paper_ids, 'n_clashes': len(clashes),
+        'teachers': TeacherProfile.objects.filter(school=school).select_related('user').order_by('first_name'),
+        'subjects': Subject.objects.filter(school=school).order_by('name'),
+    })
+
+
+@login_required
+@require_POST
+def schedule_generate(request, pk):
+    school = _school(request)
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    days = [d for d in sched.days.all() if not d.blocked]
+    sessions = list(sched.sessions.all())
+    grades = list(sched.grades.all())
+    if not (days and sessions and grades):
+        messages.error(request, "Need days, sessions and grades before generating.")
+        return redirect('portal:schedule_detail', pk=pk)
+
+    sched.papers.all().delete()
+    queues = {g.id: _grade_subjects(school, g) for g in grades}
+    day_count = defaultdict(int)          # (grade_id, day_id) -> n papers
+    teacher_busy = defaultdict(set)       # (day_id, session_id) -> set(teacher_id)
+    load = defaultdict(int)               # teacher_id -> n duties
+
+    all_teachers = list(TeacherProfile.objects.filter(school=school).select_related('user'))
+    subj_teacher = {}
+    for a in SubjectAssignment.objects.filter(school=school).select_related('teacher'):
+        subj_teacher[(a.grade_id, a.subject_id)] = a.teacher_id
+
+    slots = [(d, s) for d in days for s in sessions]
+    pending = {gid: len(q) for gid, q in queues.items()}
+    while any(pending.values()):
+        placed_any = False
+        for day, sess in slots:
+            for g in grades:
+                if not queues[g.id]:
+                    continue
+                if day_count[(g.id, day.id)] >= sched.max_papers_per_day:
+                    continue
+                subj = queues[g.id].pop(0)
+                paper = ExamPaper.objects.create(school=school, schedule=sched, day=day,
+                                                 session=sess, grade=g, subject=subj)
+                busy = teacher_busy[(day.id, sess.id)]
+                picks = []
+                main = subj_teacher.get((g.id, subj.id))
+                if main and main not in busy:
+                    picks.append(main)
+                for t in sorted(all_teachers, key=lambda t: load[t.id]):
+                    if len(picks) >= sched.teachers_per_paper:
+                        break
+                    if t.id in busy or t.id in picks:
+                        continue
+                    picks.append(t.id)
+                for i, tid in enumerate(picks):
+                    ExamPaperTeacher.objects.create(
+                        school=school, paper=paper, teacher_id=tid,
+                        role='SUPERVISOR' if i == 0 else 'INVIGILATOR')
+                    busy.add(tid)
+                    load[tid] += 1
+                day_count[(g.id, day.id)] += 1
+                pending[g.id] -= 1
+                placed_any = True
+        if not placed_any:
+            leftover = sum(pending.values())
+            messages.warning(request, f"Generated with {leftover} paper(s) unplaced — add more days or raise max papers/day.")
+            return redirect('portal:schedule_detail', pk=pk)
+    messages.success(request, "Schedule generated — review clashes and adjust as needed.")
+    return redirect('portal:schedule_detail', pk=pk)
+
+
+@login_required
+@require_POST
+def schedule_move(request, pk):
+    school = _school(request)
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    paper = get_object_or_404(ExamPaper, pk=request.POST.get('paper_id'), schedule=sched)
+    day = get_object_or_404(ExamDay, pk=request.POST.get('day_id'), schedule=sched)
+    sess = get_object_or_404(ExamSession, pk=request.POST.get('session_id'), schedule=sched)
+    other = ExamPaper.objects.filter(schedule=sched, day=day, session=sess,
+                                     grade=paper.grade).exclude(pk=paper.pk).first()
+    if other:
+        # Occupied slot -> swap contents (subject + teachers) so the unique
+        # (schedule, day, session, grade) constraint is never violated mid-move.
+        with transaction.atomic():
+            a_teachers = [(pt.teacher_id, pt.role) for pt in paper.paper_teachers.all()]
+            b_teachers = [(pt.teacher_id, pt.role) for pt in other.paper_teachers.all()]
+            paper.subject, other.subject = other.subject, paper.subject
+            other.save(update_fields=['subject'])
+            paper.save(update_fields=['subject'])
+            paper.paper_teachers.all().delete()
+            other.paper_teachers.all().delete()
+            for tid, role in b_teachers:
+                ExamPaperTeacher.objects.create(school=school, paper=paper, teacher_id=tid, role=role)
+            for tid, role in a_teachers:
+                ExamPaperTeacher.objects.create(school=school, paper=other, teacher_id=tid, role=role)
+        return JsonResponse({'ok': True, 'swapped': True})
+    paper.day, paper.session = day, sess
+    paper.save(update_fields=['day', 'session'])
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@require_POST
+def schedule_assign_teachers(request, pk):
+    school = _school(request)
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    paper = get_object_or_404(ExamPaper, pk=request.POST.get('paper_id'), schedule=sched)
+    ids = [i for i in request.POST.getlist('teacher_ids') if i]
+    paper.paper_teachers.all().delete()
+    for i, tid in enumerate(ids):
+        ExamPaperTeacher.objects.create(school=school, paper=paper, teacher_id=tid,
+                                        role='SUPERVISOR' if i == 0 else 'INVIGILATOR')
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@require_POST
+def schedule_publish(request, pk):
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=_school(request))
+    sched.status = 'PUBLISHED' if sched.status == 'DRAFT' else 'DRAFT'
+    sched.save(update_fields=['status'])
+    messages.success(request, f"Schedule is now {sched.get_status_display().lower()}.")
+    return redirect('portal:schedule_detail', pk=pk)
+
+
+def _pdf_header(elements, school, branding, title, styles):
+    from reportlab.platypus import Paragraph, Spacer, Image
+    from reportlab.lib.units import mm
+    row = []
+    if branding and branding.logo:
+        try:
+            img = Image(branding.logo.path, width=16*mm, height=16*mm)
+            row.append(img)
+        except Exception:
+            pass
+    cell = [Paragraph(f"<b>{school.name}</b>", styles['Title']),
+            Paragraph(f"{school.address or ''} &nbsp;|&nbsp; {school.contact_email or ''} &nbsp;|&nbsp; {school.phone or ''}", styles['Small']),
+            Paragraph(f"<b>{title}</b>", styles['Heading2'])]
+    if row:
+        from reportlab.platypus import Table, TableStyle
+        t = Table([[row[0], cell]], colWidths=[20*mm, None])
+        t.setStyle(TableStyle([('VALIGN', (0,0), (-1,-1), 'MIDDLE')]))
+        elements.append(t)
+    else:
+        elements.extend(cell)
+    elements.append(Spacer(1, 6))
+
+
+@login_required
+def schedule_pdf(request, pk):
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+
+    school = _school(request)
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    branding = SchoolBranding.objects.filter(school=school).first()
+    days = list(sched.days.all()); sessions = list(sched.sessions.all()); grades = list(sched.grades.all().order_by('id'))
+    papers = {}
+    for p in sched.papers.select_related('subject').prefetch_related('paper_teachers__teacher__user'):
+        papers.setdefault(p.day_id, {}).setdefault(p.session_id, {})[p.grade_id] = p
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8, textColor=colors.HexColor('#5d5f60')))
+    styles.add(ParagraphStyle(name='Cell', fontSize=7.5, leading=9.5, alignment=1))
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="{sched.name.replace(" ", "_")}_timetable.pdf"'
+    doc = SimpleDocTemplate(resp, pagesize=landscape(A4), topMargin=12*mm, bottomMargin=14*mm, leftMargin=12*mm, rightMargin=12*mm)
+    els = []
+    _pdf_header(els, school, branding, f"{sched.name.upper()} TIMETABLE", styles)
+
+    data = [['Day / date', 'Time'] + [g.name for g in grades]]
+    for d in days:
+        for i, s in enumerate(sessions):
+            row = [d.date.strftime('%a %d/%m/%Y') if i == 0 else '', s.label]
+            for g in grades:
+                p = papers.get(d.id, {}).get(s.id, {}).get(g.id)
+                if p:
+                    names = ', '.join((f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)
+                                      for pt in p.paper_teachers.all())
+                    code = getattr(p.subject, 'code', None) or p.subject.name[:6].upper()
+                    row.append(Paragraph(f"<b>{code}</b><br/><font size=6.5>{names}</font>", styles['Cell']))
+                else:
+                    row.append('')
+            data.append(row)
+    w = doc.width
+    table = Table(data, colWidths=[28*mm, 16*mm] + [(w - 44*mm) / max(len(grades), 1)] * len(grades), repeatRows=1)
+    table.setStyle(TableStyle([
+        ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#cdced1')),
+        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f0f1f2')),
+        ('FONT', (0,0), (-1,0), 'Helvetica-Bold', 8),
+        ('FONT', (0,1), (1,-1), 'Helvetica-Bold', 7.5),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('TOPPADDING', (0,0), (-1,-1), 4), ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+    ]))
+    els.append(table)
+    if school.motto:
+        els.append(Paragraph(f"<para alignment='center'><font size=8 color='#5d5f60'><i>{school.motto}</i></font></para>", styles['Small']))
+    doc.build(els)
+    return resp
+
+
+@login_required
+def schedule_duty_pdf(request, pk):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+
+    school = _school(request)
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    branding = SchoolBranding.objects.filter(school=school).first()
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8, textColor=colors.HexColor('#5d5f60')))
+
+    duties = defaultdict(list)
+    for p in sched.papers.select_related('subject', 'grade', 'day', 'session').prefetch_related('paper_teachers__teacher__user'):
+        for pt in p.paper_teachers.all():
+            duties[(f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)].append(
+                (p.day.date, p.session.label, p.subject.name, p.grade.name, pt.get_role_display()))
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="{sched.name.replace(" ", "_")}_duties.pdf"'
+    doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=12*mm)
+    els = []
+    _pdf_header(els, school, branding, f"{sched.name} — INVIGILATION DUTIES", styles)
+    for name in sorted(duties):
+        els.append(Paragraph(f"<b>{name}</b>", styles['Heading3']))
+        rows = [['Date', 'Session', 'Paper', 'Grade', 'Role']] + [
+            [d.strftime('%a %d/%m'), s, subj, gr, role] for d, s, subj, gr, role in sorted(duties[name])]
+        t = Table(rows, colWidths=[24*mm, 20*mm, None, 24*mm, 26*mm])
+        t.setStyle(TableStyle([('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#e8eaec')),
+                               ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f0f1f2')),
+                               ('FONT', (0,0), (-1,-1), 'Helvetica', 8),
+                               ('FONT', (0,0), (-1,0), 'Helvetica-Bold', 8)]))
+        els.append(t)
+    if school.motto:
+        els.append(Paragraph(f"<para alignment='center'><font size=8 color='#5d5f60'><i>{school.motto}</i></font></para>", styles['Small']))
+    doc.build(els)
+    return resp
+
+
+# ===========================================================================
+# ADMISSION PORTAL
+# ===========================================================================
+@login_required
+def admissions_dashboard(request):
+    school = _school(request)
+    if request.method == 'POST':
+        kind = request.POST.get('kind')
+        if kind == 'enquiry':
+            AdmissionEnquiry.objects.create(
+                school=school,
+                learner_name=request.POST.get('learner_name', '').strip(),
+                guardian_name=request.POST.get('guardian_name', '').strip(),
+                guardian_phone=request.POST.get('guardian_phone', '').strip(),
+                grade_sought_id=request.POST.get('grade_sought') or None,
+                form_fee=request.POST.get('form_fee') or 0,
+                notes=request.POST.get('notes', ''))
+            messages.success(request, "Enquiry recorded.")
+        elif kind == 'capacity':
+            for cap in GradeCapacity.objects.filter(school=school):
+                v = request.POST.get(f'cap_{cap.id}')
+                if v is not None:
+                    cap.seats = int(v or 0); cap.save(update_fields=['seats'])
+            messages.success(request, "Capacities saved.")
+        return redirect('portal:admissions_dashboard')
+
+    enquiries = AdmissionEnquiry.objects.filter(school=school).select_related('grade_sought')
+    applications = AdmissionApplication.objects.filter(school=school).select_related('grade_sought', 'stream_sought')
+    # duplicate warning flags
+    seen = {}
+    dupes = set()
+    for a in applications:
+        key = (a.first_name.lower(), a.last_name.lower(), str(a.date_of_birth), a.guardian_phone)
+        if key in seen:
+            dupes.add(a.id); dupes.add(seen[key])
+        else:
+            seen[key] = a.id
+
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    capacities = {c.stream_id or c.grade_id: c for c in GradeCapacity.objects.filter(school=school)}
+    capacity_rows = []
+    for g in grades:
+        streams = list(g.streams.all()) or [None]
+        for s in streams:
+            cap = capacities.get(s.id if s else g.id)
+            taken = Student.objects.filter(school=school, grade=g, stream=s, is_alumni=False).count() if s \
+                else Student.objects.filter(school=school, grade=g, is_alumni=False).count()
+            capacity_rows.append({'grade': g, 'stream': s, 'cap': cap, 'taken': taken,
+                                  'left': (cap.seats - taken) if cap else None})
+
+    stats = {
+        'enquiries': enquiries.count(),
+        'applications': applications.exclude(status='NEW').count(),
+        'offered': applications.filter(status='OFFERED').count(),
+        'admitted': applications.filter(status='ADMITTED').count(),
+        'form_fees': enquiries.aggregate(t=Sum('form_fee'))['t'] or 0,
+    }
+    return render(request, 'portal/admissions/dashboard.html', {
+        'enquiries': enquiries[:50], 'applications': applications[:80], 'stats': stats,
+        'grades': grades, 'capacity_rows': capacity_rows, 'dupes': dupes,
+    })
+
+
+@login_required
+def application_detail(request, pk):
+    school = _school(request)
+    app = get_object_or_404(AdmissionApplication.objects.select_related('grade_sought', 'stream_sought', 'transfer'),
+                            pk=pk, school=school)
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        if action == 'document':
+            f = request.FILES.get('file')
+            if f:
+                ApplicantDocument.objects.create(school=school, application=app,
+                                                 doc_type=request.POST.get('doc_type', 'Document'), file=f)
+        elif action == 'verify_doc':
+            doc = get_object_or_404(ApplicantDocument, pk=request.POST.get('doc_id'), application=app)
+            doc.verified = not doc.verified; doc.save(update_fields=['verified'])
+        elif action in ('apply', 'approve', 'offer', 'accept', 'decline', 'waitlist', 'withdraw'):
+            new = {'apply': 'APPLIED', 'approve': 'APPROVED', 'offer': 'OFFERED', 'accept': 'ACCEPTED',
+                   'decline': 'DECLINED', 'waitlist': 'WAITING', 'withdraw': 'WITHDRAWN'}[action]
+            app.status = new
+            app.save(update_fields=['status', 'updated_at'])
+            AdmissionDecision.objects.create(school=school, application=app, outcome=new,
+                                             decided_by=request.user, notes=request.POST.get('notes', ''))
+            if app.enquiry:
+                app.enquiry.status = 'APPLIED' if new != 'ADMITTED' else 'ADMITTED'
+                app.enquiry.save(update_fields=['status'])
+            messages.success(request, f"Status → {app.get_status_display()}.")
+        return redirect('portal:application_detail', pk=pk)
+
+    return render(request, 'portal/admissions/detail.html', {
+        'app': app,
+        'documents': app.documents.all(),
+        'decisions': app.decisions.select_related('decided_by'),
+        'transferred': hasattr(app, 'transfer'),
+    })
+
+
+@login_required
+def application_new(request):
+    school = _school(request)
+    enquiry_id = request.GET.get('enquiry')
+    enquiry = AdmissionEnquiry.objects.filter(school=school, pk=enquiry_id).first() if enquiry_id else None
+    if request.method == 'POST':
+        app = AdmissionApplication.objects.create(
+            school=school, enquiry=enquiry,
+            first_name=request.POST.get('first_name', '').strip(),
+            last_name=request.POST.get('last_name', '').strip(),
+            date_of_birth=request.POST.get('date_of_birth') or None,
+            gender=request.POST.get('gender', ''),
+            guardian_name=request.POST.get('guardian_name', '').strip(),
+            guardian_phone=request.POST.get('guardian_phone', '').strip(),
+            guardian_email=request.POST.get('guardian_email', ''),
+            grade_sought_id=request.POST.get('grade_sought') or None,
+            stream_sought_id=request.POST.get('stream_sought') or None,
+            sibling_admission_no=request.POST.get('sibling_admission_no', ''),
+            notes=request.POST.get('notes', ''),
+            status='APPLIED',
+        )
+        if 'photo' in request.FILES:
+            app.photo = request.FILES['photo']; app.save(update_fields=['photo'])
+        if enquiry:
+            enquiry.status = 'APPLIED'; enquiry.save(update_fields=['status'])
+        messages.success(request, "Application recorded.")
+        return redirect('portal:application_detail', pk=app.pk)
+    return render(request, 'portal/admissions/new.html', {
+        'enquiry': enquiry,
+        'grades': GradeDefinition.objects.filter(school=school).prefetch_related('streams'),
+    })
+
+
+@login_required
+def admission_letter_pdf(request, pk):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+
+    school = _school(request)
+    app = get_object_or_404(AdmissionApplication, pk=pk, school=school)
+    branding = SchoolBranding.objects.filter(school=school).first()
+    letter, _ = AdmissionLetter.objects.get_or_create(
+        school=school, application=app,
+        defaults={'ref_no': f"ADM/{app.created_at.year}/{app.pk:04d}"})
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8, textColor=colors.HexColor('#5d5f60')))
+    styles.add(ParagraphStyle(name='Body', fontSize=11, leading=16))
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="admission_letter_{letter.ref_no.replace("/", "_")}.pdf"'
+    doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=15*mm, bottomMargin=15*mm)
+    els = []
+    _pdf_header(els, school, branding, "ADMISSION LETTER", styles)
+    els.append(Paragraph(f"Ref: {letter.ref_no} &nbsp;&nbsp;&nbsp; Date: {datetime.now():%d/%m/%Y}", styles['Small']))
+    els.append(Spacer(1, 14))
+    els.append(Paragraph(f"The Parent / Guardian of {app.full_name}", styles['Body']))
+    els.append(Spacer(1, 10))
+    grade_txt = app.grade_sought.name if app.grade_sought else "—"
+    stream_txt = f" ({app.stream_sought.name})" if app.stream_sought else ""
+    els.append(Paragraph(
+        f"We are pleased to offer <b>{app.full_name}</b> admission to "
+        f"<b>{grade_txt}{stream_txt}</b> for {app.created_at.year}. Please report on the school's "
+        f"opening date with the items listed below.", styles['Body']))
+    els.append(Spacer(1, 12))
+    rows = [['Admission no.', 'Assigned on admission'], ['Grade / stream', f"{grade_txt}{stream_txt}"],
+            ['Fees payable', 'As per the current fees structure'], ['Items required', 'School requirements list']]
+    t = Table(rows, colWidths=[45*mm, None])
+    t.setStyle(TableStyle([('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#e8eaec')),
+                           ('FONT', (0,0), (-1,-1), 'Helvetica', 10),
+                           ('FONT', (0,0), (0,-1), 'Helvetica-Bold', 10),
+                           ('TOPPADDING', (0,0), (-1,-1), 6), ('BOTTOMPADDING', (0,0), (-1,-1), 6)]))
+    els.append(t)
+    els.append(Spacer(1, 30))
+    sig = []
+    if branding and branding.head_signature:
+        try: sig.append(Image(branding.head_signature.path, width=40*mm, height=15*mm))
+        except Exception: pass
+    if branding and branding.school_stamp:
+        try: sig.append(Image(branding.school_stamp.path, width=104*mm, height=104*mm, hAlign='RIGHT'))
+        except Exception: pass
+    if sig:
+        t2 = Table([sig], colWidths=[doc.width/len(sig)]*len(sig))
+        t2.setStyle(TableStyle([('VALIGN', (0,0), (-1,-1), 'BOTTOM')]))
+        els.append(t2)
+    els.append(Paragraph(f"Yours faithfully,<br/><b>{(branding.head_name if branding and branding.head_name else '________________')}</b><br/>"
+                         f"{branding.get_head_designation_display() if branding else 'Head of Institution'}", styles['Body']))
+    if school.motto:
+        els.append(Spacer(1, 20))
+        els.append(Paragraph(f"<para alignment='center'><i>{school.motto}</i></para>", styles['Small']))
+    doc.build(els)
+    return resp
+
+
+@login_required
+@require_POST
+def admit_transfer(request, pk):
+    """One-way gateway: Accepted applicant -> real Student record."""
+    school = _school(request)
+    app = get_object_or_404(AdmissionApplication, pk=pk, school=school)
+    if app.status != 'ACCEPTED':
+        messages.error(request, "Only an Accepted applicant can be admitted.")
+        return redirect('portal:application_detail', pk=pk)
+    if hasattr(app, 'transfer'):
+        messages.error(request, "This applicant has already been transferred.")
+        return redirect('portal:application_detail', pk=pk)
+    grade = app.grade_sought
+    stream = app.stream_sought or (grade.streams.first() if grade else None)
+    if not grade:
+        messages.error(request, "Set a grade before admitting.")
+        return redirect('portal:application_detail', pk=pk)
+    year = datetime.now().year
+    serial = Student.objects.filter(school=school).count() + 1
+    adm_no = f"ADM/{year}/{serial:04d}"
+    with transaction.atomic():
+        student = Student.objects.create(
+            school=school, first_name=app.first_name, last_name=app.last_name,
+            gender=app.gender or None, admission_number=adm_no,
+            grade=grade, stream=stream, is_alumni=False,
+        )
+        AdmissionTransfer.objects.create(school=school, application=app, student=student,
+                                         transferred_by=request.user)
+        app.status = 'ADMITTED'
+        app.save(update_fields=['status', 'updated_at'])
+        if app.enquiry:
+            app.enquiry.status = 'ADMITTED'; app.enquiry.save(update_fields=['status'])
+    messages.success(request, f"{app.full_name} admitted as {adm_no} → {grade.name} {stream.name if stream else ''}.")
+    return redirect('portal:application_detail', pk=pk)
+
+
+# ===========================================================================
+# FINAL ASSESSMENT ANALYSIS
+# ===========================================================================
+@login_required
+def analysis_dashboard(request):
+    school = _school(request)
+    if request.method == 'POST':
+        setup = FinalExamSetup.objects.create(
+            school=school,
+            exam_type=request.POST.get('exam_type', 'KJSEA'),
+            year=int(request.POST.get('year') or datetime.now().year),
+            grade_id=request.POST.get('grade'),
+            name=request.POST.get('name', '').strip())
+        setup.subjects.set(Subject.objects.filter(school=school, id__in=request.POST.getlist('subjects')))
+        ResultBatch.objects.create(school=school, setup=setup,
+                                   label=f"{setup} results", source='MANUAL')
+        messages.success(request, "Exam setup created — enter results.")
+        return redirect('portal:analysis_batch', pk=setup.batches.first().pk)
+    setups = FinalExamSetup.objects.filter(school=school).prefetch_related('subjects', 'batches')
+    return render(request, 'portal/analysis/dashboard.html', {
+        'setups': setups,
+        'grades': GradeDefinition.objects.filter(school=school).order_by('id'),
+        'subjects': Subject.objects.filter(school=school).order_by('name'),
+        'levels': FINAL_LEVELS,
+    })
+
+
+def _batch_stats(batch):
+    subjects = list(batch.setup.subjects.all().order_by('name'))
+    students = Student.objects.filter(school=batch.school, grade=batch.setup.grade,
+                                      is_alumni=False).order_by('first_name', 'last_name')
+    results = {}
+    for r in batch.results.all():
+        results.setdefault(r.student_id, {})[r.subject_id] = r
+    n_results = sum(len(v) for v in results.values())
+    ranking = []
+    for s in students:
+        own = results.get(s.id, {})
+        pts = sum(own[sub.id].points for sub in subjects if sub.id in own)
+        entered = sum(1 for sub in subjects if sub.id in own)
+        ranking.append({'student': s, 'pts': pts, 'entered': entered,
+                        'mean': round(pts / entered, 1) if entered else 0})
+    ranking.sort(key=lambda r: (-r['pts'], r['student'].last_name))
+    for i, r in enumerate(ranking, 1):
+        r['rank'] = i
+    subj_stats = []
+    for sub in subjects:
+        rows = [results[s.id][sub.id] for s in students if sub.id in results.get(s.id, {})]
+        if not rows:
+            subj_stats.append({'subject': sub, 'n': 0, 'mean': 0, 'dist': {}, 'me_plus': 0})
+            continue
+        dist = {lv: sum(1 for r in rows if r.level == lv) for lv, *_ in FINAL_LEVELS}
+        me_plus = sum(1 for r in rows if r.points >= 5)
+        subj_stats.append({'subject': sub, 'n': len(rows), 'mean': round(sum(r.points for r in rows)/len(rows), 1),
+                           'dist': dist, 'me_plus': round(100 * me_plus / len(rows))})
+    return subjects, students, results, ranking, subj_stats, n_results
+
+
+@login_required
+def analysis_batch(request, pk):
+    school = _school(request)
+    batch = get_object_or_404(ResultBatch.objects.select_related('setup', 'setup__grade'), pk=pk, school=school)
+    if request.method == 'POST':
+        saved = 0
+        for key, val in request.POST.items():
+            if not key.startswith('r_') or not val:
+                continue
+            _, sid, subid = key.split('_')
+            level = val.upper()
+            if level not in LEVEL_POINTS:
+                continue
+            student = Student.objects.filter(school=school, pk=sid).first()
+            subject = Subject.objects.filter(school=school, pk=subid).first()
+            if not (student and subject):
+                continue
+            LearnerFinalResult.objects.update_or_create(
+                school=school, batch=batch, student=student, subject=subject,
+                defaults={'level': level})
+            saved += 1
+        # score % entry rows
+        for key, val in request.POST.items():
+            if not key.startswith('p_') or not val:
+                continue
+            _, sid, subid = key.split('_')
+            try:
+                pct = float(val)
+            except ValueError:
+                continue
+            student = Student.objects.filter(school=school, pk=sid).first()
+            subject = Subject.objects.filter(school=school, pk=subid).first()
+            if not (student and subject):
+                continue
+            LearnerFinalResult.objects.update_or_create(
+                school=school, batch=batch, student=student, subject=subject,
+                defaults={'level': level_from_score(pct), 'score': pct})
+            saved += 1
+        messages.success(request, f"{saved} result(s) saved.")
+        return redirect('portal:analysis_batch', pk=pk)
+
+    subjects, students, results, ranking, subj_stats, n_results = _batch_stats(batch)
+    return render(request, 'portal/analysis/batch.html', {
+        'batch': batch, 'setup': batch.setup, 'subjects': subjects, 'students': students,
+        'results': results, 'ranking': ranking, 'subj_stats': subj_stats, 'n_results': n_results,
+        'levels': FINAL_LEVELS, 'max_pts': 8 * max(len(subjects), 1),
+    })
+
+
+@login_required
+def analysis_excel_template(request, pk):
+    school = _school(request)
+    batch = get_object_or_404(ResultBatch.objects.select_related('setup'), pk=pk, school=school)
+    subjects = list(batch.setup.subjects.all().order_by('name'))
+    students = Student.objects.filter(school=school, grade=batch.setup.grade, is_alumni=False).order_by('first_name')
+    resp = HttpResponse(content_type='text/csv')
+    resp['Content-Disposition'] = f'attachment; filename="{batch.setup.exam_type}_{batch.setup.year}_template.csv"'
+    w = csv.writer(resp)
+    w.writerow(['admission_number', 'learner_name'] + [s.name for s in subjects])
+    for st in students:
+        w.writerow([st.admission_number, f"{st.first_name} {st.last_name}"] + [''] * len(subjects))
+    return resp
+
+
+@login_required
+@require_POST
+def analysis_excel_upload(request, pk):
+    school = _school(request)
+    batch = get_object_or_404(ResultBatch.objects.select_related('setup'), pk=pk, school=school)
+    f = request.FILES.get('file')
+    if not f:
+        messages.error(request, "Choose a CSV file.")
+        return redirect('portal:analysis_batch', pk=pk)
+    subjects = {s.name.lower(): s for s in batch.setup.subjects.all()}
+    students = {s.admission_number: s for s in
+                Student.objects.filter(school=school, grade=batch.setup.grade)}
+    saved = skipped = 0
+    reader = csv.reader(io.TextIOWrapper(f, 'utf-8'))
+    header = [h.strip().lower() for h in next(reader)]
+    subj_cols = [(i, subjects[h]) for i, h in enumerate(header) if h in subjects]
+    for row in reader:
+        if not row:
+            continue
+        student = students.get(row[0].strip())
+        if not student:
+            skipped += 1
+            continue
+        for i, subj in subj_cols:
+            if i >= len(row) or not row[i].strip():
+                continue
+            cell = row[i].strip().upper()
+            try:
+                pct = float(cell)
+                level, score = level_from_score(pct), pct
+            except ValueError:
+                level, score = (cell if cell in LEVEL_POINTS else None), None
+            if not level:
+                skipped += 1
+                continue
+            LearnerFinalResult.objects.update_or_create(
+                school=school, batch=batch, student=student, subject=subj,
+                defaults={'level': level, 'score': score})
+            saved += 1
+    messages.success(request, f"Imported {saved} result(s)" + (f", skipped {skipped} cell(s)." if skipped else "."))
+    return redirect('portal:analysis_batch', pk=pk)
+
+
+@login_required
+def result_slip_pdf(request, pk, student_id):
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+
+    school = _school(request)
+    batch = get_object_or_404(ResultBatch.objects.select_related('setup', 'setup__grade'), pk=pk, school=school)
+    student = get_object_or_404(Student, pk=student_id, school=school)
+    branding = SchoolBranding.objects.filter(school=school).first()
+    subjects, students, results, ranking, subj_stats, n_results = _batch_stats(batch)
+    rank = next((r['rank'] for r in ranking if r['student'].id == student.id), None)
+    total = next((r['pts'] for r in ranking if r['student'].id == student.id), 0)
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8, textColor=colors.HexColor('#5d5f60')))
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="result_slip_{student.admission_number}.pdf"'
+    doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=15*mm)
+    els = []
+    _pdf_header(els, school, branding, f"{batch.setup.exam_type} {batch.setup.year} — RESULT SLIP", styles)
+    els.append(Paragraph(f"<b>{student.first_name} {student.last_name}</b> &nbsp;·&nbsp; "
+                         f"{student.admission_number} &nbsp;·&nbsp; {batch.setup.grade.name}", styles['Normal']))
+    els.append(Spacer(1, 10))
+    rows = [['Learning area', 'Score', 'Level', 'Points']]
+    for sub in subjects:
+        r = results.get(student.id, {}).get(sub.id)
+        rows.append([sub.name, f"{r.score:.0f}%" if r and r.score is not None else '—',
+                     r.level if r else '—', str(r.points) if r else '—'])
+    rows.append(['Total', '', '', f"{total} / {8*max(len(subjects),1)}"])
+    rows.append(['Rank', '', '', f"{rank} of {len(students)}" if rank else '—'])
+    t = Table(rows, colWidths=[None, 25*mm, 25*mm, 30*mm])
+    t.setStyle(TableStyle([('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#e8eaec')),
+                           ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f0f1f2')),
+                           ('FONT', (0,0), (-1,-1), 'Helvetica', 9),
+                           ('FONT', (0,0), (-1,0), 'Helvetica-Bold', 9),
+                           ('FONT', (0,-2), (-1,-1), 'Helvetica-Bold', 9)]))
+    els.append(t)
+    els.append(Spacer(1, 24))
+    if branding and branding.head_signature:
+        try:
+            from reportlab.platypus import Image
+            els.append(Image(branding.head_signature.path, width=40*mm, height=15*mm))
+        except Exception:
+            pass
+    els.append(Paragraph(f"<b>{(branding.head_name if branding and branding.head_name else '________________')}</b><br/>"
+                         f"{branding.get_head_designation_display() if branding else 'Head of Institution'}", styles['Normal']))
+    if school.motto:
+        els.append(Paragraph(f"<para alignment='center'><i>{school.motto}</i></para>", styles['Small']))
+    doc.build(els)
+    return resp

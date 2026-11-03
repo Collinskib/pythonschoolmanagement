@@ -1,0 +1,73 @@
+<!-- Style chooser modal for paid users -->
+<div id="pdf-download-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl border border-slate-200">
+        <h3 class="text-lg font-black text-slate-900 mb-2 text-center">Choose PDF style</h3>
+        <p class="text-sm text-slate-600 mb-6 text-center">Select how you want your timetable PDF to look.</p>
+        <div class="flex flex-col gap-3">
+            <button type="button" id="pdf-download-colour" class="px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm uppercase tracking-widest transition-colors">Coloured</button>
+            <button type="button" id="pdf-download-bw" class="px-4 py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold text-sm uppercase tracking-widest transition-colors">Black &amp; White</button>
+            <button type="button" id="pdf-download-cancel" class="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-sm uppercase tracking-widest transition-colors">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- Paywall modal for unpaid/expired users -->
+<div id="timetable-paywall-modal" class="hidden fixed inset-0 z-[60] items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl border border-slate-200 text-center">
+        <div class="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+        </div>
+        <h3 class="text-lg font-black text-slate-900 mb-2">PDF Downloads Locked</h3>
+        <p class="text-sm text-slate-600 mb-6">Only paid users can download timetable PDFs. Your free trial has expired. Upgrade now to keep exporting and printing.</p>
+        <div class="flex flex-col gap-3">
+            <a href="{% url 'portal:upgrade' %}" class="px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm uppercase tracking-widest transition-colors text-center">Upgrade to Pro</a>
+            <button type="button" id="timetable-paywall-close" class="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-sm uppercase tracking-widest transition-colors">Close</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const _isPaidTimetableAccount = {{ request.user.school.is_paid|yesno:'true,false' }};
+let _pdfDownloadUrl = '';
+
+function _openPaywallModal() {
+    const modal = document.getElementById('timetable-paywall-modal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+function _closePaywallModal() {
+    const modal = document.getElementById('timetable-paywall-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+function showDownloadModal(url) {
+    if (!_isPaidTimetableAccount) {
+        _openPaywallModal();
+        return false;
+    }
+    _pdfDownloadUrl = url;
+    const modal = document.getElementById('pdf-download-modal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    return false;
+}
+function _doPdfDownload(mode) {
+    let url = _pdfDownloadUrl;
+    if (url.indexOf('?') === -1) { url += '?'; } else { url += '&'; }
+    window.location.href = url + 'mode=' + mode;
+    const modal = document.getElementById('pdf-download-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+document.getElementById('pdf-download-colour').addEventListener('click', function() { _doPdfDownload('color'); });
+document.getElementById('pdf-download-bw').addEventListener('click', function() { _doPdfDownload('bw'); });
+document.getElementById('pdf-download-cancel').addEventListener('click', function() {
+    const modal = document.getElementById('pdf-download-modal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+});
+document.getElementById('timetable-paywall-close').addEventListener('click', _closePaywallModal);
+document.getElementById('timetable-paywall-modal').addEventListener('click', function(e) { if (e.target === this) _closePaywallModal(); });
+</script>

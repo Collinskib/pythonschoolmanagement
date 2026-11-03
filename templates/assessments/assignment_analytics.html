@@ -1,0 +1,140 @@
+{% extends 'portal/base.html' %}
+{% block title %}Analytics — {{ paper.title }}{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}
+<style>
+    .stat-card { padding: 1.1rem 1rem; text-align: center; }
+    .stat-card .v { font-size: 1.6rem; font-weight: 900; color: #0f172a; }
+    .stat-card .l { font-size: 0.6rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.12em; margin-top: 0.2rem; }
+    .cbc-bar { display: flex; height: 0.85rem; border-radius: 999px; overflow: hidden; background: #f1f5f9; }
+    .cbc-bar span { display: block; height: 100%; }
+    .dist-dot { width: 0.7rem; height: 0.7rem; border-radius: 999px; display: inline-block; margin-right: 0.3rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6 flex flex-wrap justify-between items-start gap-3">
+            <div>
+                <a href="{% url 'assessments:assignment_results' assignment.pk %}" class="text-xs font-black text-blue-700 uppercase tracking-widest">← Results &amp; marking</a>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight mt-1">📊 {{ paper.title }}</h1>
+                <p class="text-xs font-bold text-slate-500 mt-0.5">
+                    {{ paper.paper_code }} · {{ assignment.stream.grade.name }} {{ assignment.stream.name }} · {{ total|floatformat:"-1" }} marks
+                </p>
+            </div>
+            {% if ranking and report_assessments %}
+            <form method="POST" action="{% url 'assessments:export_to_marks' assignment.pk %}" class="as-card p-3 flex items-end gap-2"
+                  onsubmit="return confirm('Export fully-marked scores into the selected marks entry?')">
+                {% csrf_token %}
+                <div>
+                    <label class="as-label" style="margin-bottom:0.25rem">Export to report cards</label>
+                    <select name="report_assessment" class="as-input" style="font-size:0.8rem">
+                        {% for ra in report_assessments %}<option value="{{ ra.pk }}">{{ ra.name }} ({{ ra.academic_year }})</option>{% endfor %}
+                    </select>
+                </div>
+                <button class="as-mini as-mini-green" style="padding:0.55rem 0.9rem">Export</button>
+            </form>
+            {% endif %}
+        </div>
+
+        <!-- Headline stats -->
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 mb-6">
+            <div class="as-card stat-card"><div class="v">{{ ranking|length }}</div><div class="l">Submitted</div></div>
+            <div class="as-card stat-card"><div class="v">{{ in_progress }}</div><div class="l">In exam</div></div>
+            <div class="as-card stat-card"><div class="v">{{ stats.mean|floatformat:1|default:"—" }}%</div><div class="l">Mean</div></div>
+            <div class="as-card stat-card"><div class="v">{{ stats.median|floatformat:1|default:"—" }}%</div><div class="l">Median</div></div>
+            <div class="as-card stat-card"><div class="v" style="color:#16a34a">{{ stats.highest|floatformat:1|default:"—" }}%</div><div class="l">Highest</div></div>
+            <div class="as-card stat-card"><div class="v" style="color:#e11d48">{{ stats.lowest|floatformat:1|default:"—" }}%</div><div class="l">Lowest</div></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+            <!-- CBC levels + ranking -->
+            <div class="space-y-5">
+                <div class="as-card p-5">
+                    <p class="as-label" style="margin-left:0">CBC performance levels</p>
+                    {% if ranking %}
+                    <div class="cbc-bar mb-3">
+                        {% for d in stats.dist_list %}
+                        <span style="width:{{ d.width }}%;background:{{ d.color }}" title="{{ d.code }}: {{ d.count }}"></span>
+                        {% endfor %}
+                    </div>
+                    <div class="flex flex-wrap gap-3 text-[11px] font-bold text-slate-600">
+                        {% for d in stats.dist_list %}
+                        <span><span class="dist-dot" style="background:{{ d.color }}"></span>{{ d.code }} — {{ d.count }}</span>
+                        {% endfor %}
+                    </div>
+                    <p class="text-[10px] font-bold text-slate-400 mt-2">EE ≥80 · ME 60–79 · AE 40–59 · BE &lt;40</p>
+                    {% else %}
+                    <p class="text-sm text-slate-400 font-semibold">No submissions yet.</p>
+                    {% endif %}
+                </div>
+
+                <div class="as-card overflow-hidden">
+                    <div class="px-5 pt-4 pb-2"><p class="as-label" style="margin-left:0">Class ranking</p></div>
+                    {% if ranking %}
+                    <table class="w-full">
+                        <thead class="bg-slate-50 border-b border-slate-100">
+                            <tr><th class="as-th">#</th><th class="as-th">Learner</th><th class="as-th">Score</th><th class="as-th">%</th><th class="as-th">Level</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for r in ranking %}
+                            <tr>
+                                <td class="as-td font-black text-slate-400">{{ r.rank }}</td>
+                                <td class="as-td">{{ r.attempt.student.first_name }} {{ r.attempt.student.last_name }}
+                                    {% if r.attempt.pending %}<span class="as-badge as-badge-amber">{{ r.attempt.pending }} pending</span>{% endif %}</td>
+                                <td class="as-td font-black">{{ r.attempt.score|floatformat:"-1" }}<span class="text-slate-400 font-semibold">/{{ total|floatformat:"-1" }}</span></td>
+                                <td class="as-td">{{ r.pct|floatformat:1 }}%</td>
+                                <td class="as-td"><span class="as-badge {{ r.cbc.2 }}" title="{{ r.cbc.1 }}">{{ r.cbc.0 }}</span></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                    <p class="text-sm text-slate-400 font-semibold px-5 pb-5">Nothing to rank yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Item analysis -->
+            <div class="as-card overflow-hidden">
+                <div class="px-5 pt-4 pb-2">
+                    <p class="as-label" style="margin-left:0">Item analysis</p>
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">question-by-question performance</p>
+                </div>
+                <table class="w-full">
+                    <thead class="bg-slate-50 border-b border-slate-100">
+                        <tr><th class="as-th">Q</th><th class="as-th">Question</th><th class="as-th">Avg</th><th class="as-th">Full marks</th><th class="as-th">Level</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for it in items %}
+                        <tr>
+                            <td class="as-td font-black text-slate-400">{{ forloop.counter }}</td>
+                            <td class="as-td" style="max-width:16rem">
+                                <span class="block truncate">{{ it.question.text|striptags }}</span>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase">{{ it.question.get_qtype_display }}{% if it.flagged %} · 🚩{{ it.flagged }}{% endif %}</span>
+                                {% if it.option_dist %}
+                                <div class="mt-1.5 space-y-0.5">
+                                    {% for o in it.option_dist %}
+                                    <div class="flex items-center gap-1.5 text-[10px] font-bold">
+                                        <span class="w-3 {% if o.correct %}text-emerald-600{% else %}text-slate-400{% endif %}">{{ o.letter }}</span>
+                                        <div class="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                            <div class="h-full {% if o.correct %}bg-emerald-400{% else %}bg-slate-300{% endif %}" style="width:{{ o.pct }}%"></div>
+                                        </div>
+                                        <span class="text-slate-400">{{ o.n }}</span>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="as-td font-black">{{ it.avg_marks|floatformat:"-1"|default:"—" }}<span class="text-slate-400 font-semibold">/{{ it.item.marks|floatformat:"-1" }}</span></td>
+                            <td class="as-td">{{ it.full_pct|floatformat:0|default:"—" }}%</td>
+                            <td class="as-td"><span class="as-badge {{ it.difficulty_badge }}">{{ it.difficulty }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

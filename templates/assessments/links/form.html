@@ -1,0 +1,154 @@
+{% extends 'portal/base.html' %}
+{% block title %}New Exam Link | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}
+<style>
+    .mode-card { border: 2px solid #e2e8f0; border-radius: 1rem; padding: 1rem; cursor: pointer; transition: all .15s; }
+    .mode-card:has(input:checked) { border-color: #0066CB; background: #EAF2FD; }
+    .stream-chip { border: 1.5px solid #e2e8f0; border-radius: 0.75rem; padding: 0.45rem 0.9rem; cursor: pointer; font-weight: 700; font-size: 0.8rem; color: #334155; transition: all .12s; }
+    .stream-chip:has(input:checked) { border-color: #0066CB; background: #EAF2FD; color: #0B2E63; }
+    .stream-chip input { display: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">🔗 New Exam Link</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Attach a paper, set the window — generating creates one secret link and a unique PIN per learner.</p>
+        </div>
+        {% include 'assessments/partials/subnav.html' with subnav='links' %}
+
+        <form method="POST" enctype="multipart/form-data" class="space-y-6" x-data="{ source: 'paper' }">
+            {% csrf_token %}
+
+            <div class="as-card p-6">
+                <label class="as-label">Paper — library or upload new</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                    <label class="mode-card">
+                        <input type="radio" name="source" value="paper" x-model="source" class="mr-2" checked>
+                        <span class="font-black text-slate-800 text-sm">📚 Pick from Library &amp; Papers</span>
+                        <p class="text-[11px] text-slate-500 font-semibold mt-1">A published paper answers online; objective questions auto-mark.</p>
+                    </label>
+                    <label class="mode-card">
+                        <input type="radio" name="source" value="upload" x-model="source" class="mr-2">
+                        <span class="font-black text-slate-800 text-sm">⬆ Upload a paper file</span>
+                        <p class="text-[11px] text-slate-500 font-semibold mt-1">PDF, Word or image — learners answer numbered boxes or upload a photo of work.</p>
+                    </label>
+                </div>
+
+                <div x-show="source === 'paper'">
+                    <label class="as-label">Published paper</label>
+                    <select name="paper" class="as-input">
+                        <option value="">— choose —</option>
+                        {% for p in papers %}
+                        <option value="{{ p.pk }}">{{ p.title }} · {{ p.subject.name }} · {{ p.grade.name }} ({{ p.paper_code }})</option>
+                        {% endfor %}
+                    </select>
+                    {% if not papers %}
+                    <p class="text-[11px] font-bold text-amber-600 mt-2">No published papers yet — <a href="{% url 'assessments:paper_create' %}" class="underline">build one</a> or upload a file instead.</p>
+                    {% endif %}
+                </div>
+
+                <div x-show="source === 'upload'" x-cloak class="space-y-4 mt-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="as-label">Subject / learning area</label>
+                            <select name="subject" class="as-input">
+                                <option value="">— choose —</option>
+                                {% for s in subjects %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="as-label">Grade</label>
+                            <select name="grade" class="as-input">
+                                <option value="">— choose —</option>
+                                {% for g in grades %}<option value="{{ g.pk }}">{{ g.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="as-label">Paper file (PDF, Word or image)</label>
+                        <input type="file" name="paper_file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" class="as-input">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="as-label">Learners answer by</label>
+                            <select name="answer_mode" class="as-input">
+                                <option value="ANSWER_SHEET">Numbered answer boxes</option>
+                                <option value="PHOTO_UPLOAD">Upload photo of work</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="as-label">Answer boxes</label>
+                            <input type="number" name="answer_count" min="1" max="200" value="10" class="as-input">
+                        </div>
+                        <div>
+                            <label class="as-label">Marks per box</label>
+                            <input type="number" name="marks_each" min="1" max="100" step="0.5" value="5" class="as-input">
+                        </div>
+                    </div>
+                    <input type="hidden" name="term" value="TERM_1">
+                    <input type="hidden" name="academic_year" value="{{ now.year }}">
+                </div>
+            </div>
+
+            <div class="as-card p-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="as-label">Exam title</label>
+                        <input type="text" name="title" required class="as-input" placeholder="e.g. Grade 7 Social Studies — End Term 3">
+                    </div>
+                    <div>
+                        <label class="as-label">Opens</label>
+                        <input type="datetime-local" name="opens_at" required class="as-input" value="{{ now|date:'Y-m-d\TH:i' }}">
+                    </div>
+                    <div>
+                        <label class="as-label">Closes</label>
+                        <input type="datetime-local" name="closes_at" required class="as-input" value="{{ one_hour_later|date:'Y-m-d\TH:i' }}">
+                    </div>
+                    <div>
+                        <label class="as-label">Duration (minutes)</label>
+                        <input type="number" name="duration" min="5" max="600" value="40" class="as-input">
+                    </div>
+                    <div class="flex items-end pb-1">
+                        <label class="flex items-center gap-2 text-sm font-bold text-slate-600 cursor-pointer">
+                            <input type="checkbox" name="late_join_full_duration" class="accent-blue-600">
+                            Late joiners get the full duration
+                        </label>
+                    </div>
+                </div>
+                <p class="text-[10px] font-bold text-slate-400 mt-2">Unchecked: a learner joining late only gets the time left until the close time.</p>
+            </div>
+
+            <div class="as-card p-6">
+                <label class="as-label">Class / streams — a PIN is created for every learner in each</label>
+                <div class="flex flex-wrap gap-2">
+                    {% for s in streams %}
+                    <label class="stream-chip"><input type="checkbox" name="streams" value="{{ s.pk }}">{{ s }}</label>
+                    {% empty %}
+                    <p class="text-sm text-slate-400 font-semibold">No streams configured — <a href="{% url 'portal:structure' %}" class="underline">set up classes first</a>.</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="as-card p-6">
+                <label class="as-label">PIN mode &amp; fairness</label>
+                <div class="space-y-3 text-sm font-bold text-slate-600">
+                    <p class="as-card card-blue p-3 text-xs font-bold text-blue-800">🔑 Unique PIN per learner — 6 digits, stored hashed, printed once on slips.</p>
+                    <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="shuffle_questions" checked class="accent-blue-600"> Shuffle question order per learner</label>
+                    <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="shuffle_options" checked class="accent-blue-600"> Shuffle answer options (MCQ / matching)</label>
+                    <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="hide_results" checked class="accent-blue-600"> Hide results until the teacher releases them</label>
+                </div>
+            </div>
+
+            <button type="submit" class="as-btn as-btn-green w-full justify-center" style="padding:1rem; font-size:0.95rem">⚡ Generate link &amp; PINs</button>
+        </form>
+    </div>
+</div>
+{% include 'portal/partials/grade_subject_filter.html' %}
+<script>
+    bindGradeSubjects(document.querySelector('select[name="grade"]'),
+                      document.querySelector('select[name="subject"]'));
+</script>
+{% endblock %}

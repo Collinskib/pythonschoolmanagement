@@ -1,0 +1,94 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ cert.recipient_name }} | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight">{{ cert.recipient_name }}</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1 font-mono">{{ cert.number|default:'Number assigned on first print' }}</p>
+            </div>
+            <span class="cm-badge {% if cert.status == 'ISSUED' %}cm-badge-violet{% elif cert.status == 'APPROVED' %}cm-badge-green{% elif cert.status == 'PENDING' %}cm-badge-amber{% elif cert.status == 'REVOKED' %}cm-badge-rose{% else %}cm-badge-slate{% endif %}" style="font-size:0.8rem;padding:0.4rem 1rem">{{ cert.get_status_display }}</span>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2">
+                <iframe src="{% url 'certificates:cert_preview' cert.pk %}" class="cm-frame" title="Certificate preview"></iframe>
+            </div>
+            <div class="space-y-4">
+                <div class="cm-card p-5">
+                    <h2 class="font-black text-slate-900 mb-3">Details</h2>
+                    <dl class="text-sm space-y-2">
+                        <div class="flex justify-between"><dt class="text-slate-400 font-bold">Template</dt><dd class="font-semibold">{{ cert.template.name }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-slate-400 font-bold">Category</dt><dd class="font-semibold">{{ cert.get_category_display }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-slate-400 font-bold">Admission no.</dt><dd class="font-semibold">{{ cert.admission_no|default:'—' }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-slate-400 font-bold">Class</dt><dd class="font-semibold">{{ cert.class_label|default:'—' }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-slate-400 font-bold">Issue date</dt><dd class="font-semibold">{{ cert.issue_date|date:'d M Y' }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-slate-400 font-bold">Created by</dt><dd class="font-semibold">{{ cert.created_by|default:'—' }}</dd></div>
+                        {% if cert.batch_id %}<div class="flex justify-between"><dt class="text-slate-400 font-bold">Batch</dt><dd><a class="font-semibold text-emerald-700" href="{% url 'certificates:manage_batch' cert.batch_id %}">#{{ cert.batch_id }}</a></dd></div>{% endif %}
+                        {% if cert.collector_name %}<div class="flex justify-between"><dt class="text-slate-400 font-bold">Collector</dt><dd class="font-semibold">{{ cert.collector_name }}</dd></div>{% endif %}
+                        {% if cert.issued_at %}<div class="flex justify-between"><dt class="text-slate-400 font-bold">Issued at</dt><dd class="font-semibold">{{ cert.issued_at|date:'d M Y H:i' }}</dd></div>{% endif %}
+                        {% if cert.revoked_reason %}<div><dt class="text-rose-500 font-bold">Revoked</dt><dd class="text-rose-600 text-xs font-semibold mt-1">{{ cert.revoked_reason }} — {{ cert.revoked_at|date:'d M Y' }}</dd></div>{% endif %}
+                        {% if cert.reissued_from_id %}<div class="flex justify-between"><dt class="text-slate-400 font-bold">Replaces</dt><dd><a class="font-semibold text-emerald-700" href="{% url 'certificates:manage_detail' cert.reissued_from_id %}">{{ cert.reissued_from.number|default:'previous' }}</a></dd></div>{% endif %}
+                    </dl>
+                </div>
+
+                <div class="cm-card p-5 space-y-2">
+                    <h2 class="font-black text-slate-900 mb-1">Actions</h2>
+                    {% if cert.status == 'DRAFT' %}
+                    <form method="post" action="{% url 'certificates:cert_action' cert.pk 'submit' %}">{% csrf_token %}
+                        <button class="cm-btn w-full justify-center">Submit for approval</button>
+                    </form>
+                    {% endif %}
+                    {% if is_admin and cert.status == 'PENDING' %}
+                    <form method="post" action="{% url 'certificates:cert_action' cert.pk 'approve' %}">{% csrf_token %}
+                        <button class="cm-btn w-full justify-center">Approve</button>
+                    </form>
+                    <form method="post" action="{% url 'certificates:cert_action' cert.pk 'reject' %}">{% csrf_token %}
+                        <button class="cm-btn-ghost w-full justify-center">Return to draft</button>
+                    </form>
+                    {% endif %}
+                    {% if is_admin and cert.status == 'APPROVED' %}
+                    <form method="post" action="{% url 'certificates:cert_action' cert.pk 'issue' %}" class="space-y-2">{% csrf_token %}
+                        <input name="collector_name" class="cm-input" placeholder="Collector name (optional)">
+                        <button class="cm-btn w-full justify-center">Mark issued</button>
+                    </form>
+                    {% endif %}
+                    {% if cert.status != 'DRAFT' %}
+                    <a href="{% url 'certificates:cert_pdf' cert.pk %}" class="cm-btn-ghost w-full justify-center">Download PDF</a>
+                    {% endif %}
+                    {% if is_admin and cert.status != 'REVOKED' %}
+                    <details class="cm-fold">
+                        <summary class="cm-mini cm-mini-rose">Revoke…</summary>
+                        <form method="post" action="{% url 'certificates:cert_action' cert.pk 'revoke' %}" class="mt-2 space-y-2">{% csrf_token %}
+                            <input name="reason" class="cm-input" placeholder="Reason (required)" required>
+                            <button class="cm-mini cm-mini-rose">Confirm revoke</button>
+                        </form>
+                    </details>
+                    {% endif %}
+                    {% if is_admin %}
+                    <details class="cm-fold">
+                        <summary class="cm-mini cm-mini-slate">Re-issue (correction)…</summary>
+                        <form method="post" action="{% url 'certificates:cert_reissue' cert.pk %}" class="mt-2 space-y-2">{% csrf_token %}
+                            <input name="reason" class="cm-input" placeholder="Reason for re-issue">
+                            <button class="cm-mini cm-mini-slate">Create re-issue draft</button>
+                        </form>
+                    </details>
+                    {% endif %}
+                </div>
+
+                <div class="cm-card p-5">
+                    <h2 class="font-black text-slate-900 mb-2">Verification</h2>
+                    <p class="text-xs text-slate-500 font-semibold break-all">
+                        Public link: <a class="text-emerald-700" href="{% url 'certificates:verify' cert.qr_token %}" target="_blank">{% url 'certificates:verify' cert.qr_token %}</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

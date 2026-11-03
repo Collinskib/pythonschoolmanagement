@@ -1,0 +1,86 @@
+{% extends "portal/base.html" %}
+{% load custom_filters %}
+
+{% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
+<style>
+    .sched-page .s-kpis { grid-template-columns: repeat(3, 1fr); }
+    .sched-create .s-field { margin-bottom: 12px; }
+    .sched-dayticks { display:flex; gap:8px; flex-wrap:wrap; }
+    .sched-dayticks label { display:inline-flex; align-items:center; gap:5px; font-size:13px; padding:5px 10px; border:1px solid var(--control); border-radius:6px; cursor:pointer; }
+    .sched-dayticks input { accent-color: var(--accent); }
+    .sched-gradebox { max-height:150px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; padding:6px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sheet-page sched-page">
+  <div class="sheet">
+    <div class="s-title-row">
+      <div><h1>Assessment schedule</h1><p class="s-sub">Exam timetables — days, sessions, papers and invigilation.</p></div>
+    </div>
+
+    <div class="s-kpis">
+      <div class="s-kpi"><span class="s-kpi-label">Schedules</span><span class="s-kpi-val">{{ schedules|length }}</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Draft</span><span class="s-kpi-val">{{ schedules|length }}</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Grades</span><span class="s-kpi-val">{{ grades|length }}</span></div>
+    </div>
+
+    <details class="sched-create" style="border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin-bottom:24px" {% if request.method == 'POST' %}open{% endif %}>
+      <summary style="font-size:14px;font-weight:600;cursor:pointer">New schedule</summary>
+      <form method="POST" style="margin-top:16px">
+        {% csrf_token %}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px">
+          <div class="s-field"><label>Assessment name</label><input name="name" required class="s-input" placeholder="Midterm 2 Examination"></div>
+          <div class="s-field"><label>Term</label><select name="term" class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for t in terms %}<option value="{{ t.id }}">{{ t }}</option>{% endfor %}</select></div>
+          <div class="s-field"><label>Week label</label><input name="week_label" class="s-input" placeholder="Week 6"></div>
+          <div class="s-field"><label>From</label><input type="date" name="start_date" required class="s-input"></div>
+          <div class="s-field"><label>To</label><input type="date" name="end_date" required class="s-input"></div>
+          <div class="s-field"><label>Sessions (comma)</label><input name="sessions" class="s-input" value="8.00,11.00,2.00"></div>
+          <div class="s-field"><label>Teachers / paper</label><input type="number" name="teachers_per_paper" value="2" min="1" max="3" class="s-input"></div>
+          <div class="s-field"><label>Max papers / grade / day</label><input type="number" name="max_papers_per_day" value="3" min="1" max="4" class="s-input"></div>
+        </div>
+        <div class="s-field"><label>Days of week</label>
+          <div class="sched-dayticks">
+            <label><input type="checkbox" name="weekdays" value="0" checked> Mon</label>
+            <label><input type="checkbox" name="weekdays" value="1" checked> Tue</label>
+            <label><input type="checkbox" name="weekdays" value="2" checked> Wed</label>
+            <label><input type="checkbox" name="weekdays" value="3" checked> Thu</label>
+            <label><input type="checkbox" name="weekdays" value="4" checked> Fri</label>
+            <label><input type="checkbox" name="weekdays" value="5"> Sat</label>
+          </div>
+        </div>
+        <div class="s-field"><label>Grades sitting</label>
+          <div class="sched-gradebox">
+            {% for g in grades %}<label class="s-check" style="display:flex;align-items:center;gap:8px;padding:5px 8px;font-size:13px;cursor:pointer"><input type="checkbox" name="grades" value="{{ g.id }}" style="accent-color:var(--accent)"> {{ g.name }}</label>{% endfor %}
+          </div>
+        </div>
+        <button class="s-btn s-btn-primary" type="submit">Create schedule</button>
+      </form>
+    </details>
+
+    {% if schedules %}
+    <table class="s-table">
+      <thead><tr><th>Schedule</th><th>Week</th><th>Papers</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for s in schedules %}
+        <tr class="s-row">
+          <td><a href="{% url 'portal:schedule_detail' s.pk %}" style="font-weight:500;color:var(--text)">{{ s.name }}</a><div class="s-cell-muted" style="font-size:12px">{{ s.academic_term|default:"" }}</div></td>
+          <td class="s-cell-muted">{{ s.week_label|default:"—" }}</td>
+          <td class="num" style="font-variant-numeric:tabular-nums">{{ s.n_papers }}</td>
+          <td class="s-cell-muted">{{ s.get_status_display }}</td>
+          <td class="s-act">
+            <a href="{% url 'portal:schedule_detail' s.pk %}">Edit</a> ·
+            <a href="{% url 'portal:schedule_pdf' s.pk %}" target="_blank">PDF</a> ·
+            <a href="{% url 'portal:schedule_duty_pdf' s.pk %}" target="_blank">Duties</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="s-empty"><p>No assessment schedules yet.</p><p class="s-empty-sub">Create one above — pick days, sessions and grades, then generate the timetable.</p></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

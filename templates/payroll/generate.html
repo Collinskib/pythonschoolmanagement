@@ -1,0 +1,148 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+
+{% block title %}{% if record %}Edit Payslip{% else %}Generate Payslip{% endif %} | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center px-8 bg-white border-b border-slate-200 shrink-0">
+            <a href="{% url 'payroll:payroll_records' %}" class="mr-4 text-slate-500 hover:text-indigo-600 transition-colors">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            </a>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">{% if record %}Edit Payslip — {{ record.employee_name }}{% else %}Generate Payslip{% endif %}</h1>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            {% include 'payroll/partials/subnav.html' %}
+
+            <form method="POST" class="max-w-5xl" x-data="payrollForm()">
+                {% csrf_token %}
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Employee + month -->
+                    <div class="payroll-card bg-white p-8 space-y-5 lg:col-span-1 h-fit sticky top-0">
+                        <h2 class="text-lg font-black text-slate-900">Details</h2>
+                        <div>
+                            <label class="payroll-label">Employee</label>
+                            <select name="employee" class="payroll-input" required {% if record %}disabled{% endif %} @change="prefill($event)">
+                                <option value="">Select employee…</option>
+                                {% for emp in employees %}
+                                <option value="{{ emp.user_id }}" data-salary="{{ emp.basic_salary }}" {% if pre_employee == emp.user_id|stringformat:'s' %}selected{% endif %}>
+                                    {{ emp.name }} — {{ emp.employee_number }} ({{ emp.user.get_role_display }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                            {% if record %}<input type="hidden" name="employee" value="{{ record.employee_id }}">{% endif %}
+                        </div>
+                        <div>
+                            <label class="payroll-label">Payroll Month</label>
+                            <input type="month" name="month" value="{{ pre_month }}" required class="payroll-input" {% if record %}readonly{% endif %}>
+                        </div>
+                        <div>
+                            <label class="payroll-label">Notes (optional)</label>
+                            <input type="text" name="notes" value="{% if record %}{{ record.notes }}{% endif %}" placeholder="e.g. includes overtime" class="payroll-input">
+                        </div>
+                        <div class="pt-2 border-t border-slate-100 space-y-2 text-sm">
+                            <div class="flex justify-between"><span class="font-semibold text-slate-500">Gross Pay</span><span class="font-black text-slate-900" x-text="fmt(gross())"></span></div>
+                            <div class="flex justify-between"><span class="font-semibold text-slate-500">Deductions</span><span class="font-black text-rose-500" x-text="'- ' + fmt(deductions())"></span></div>
+                            <div class="flex justify-between pt-2 border-t border-slate-100"><span class="font-black text-slate-900">Net Pay</span><span class="font-black text-indigo-600 text-lg" x-text="fmt(net())"></span></div>
+                        </div>
+                    </div>
+
+                    <!-- Line items -->
+                    <div class="lg:col-span-2 space-y-6">
+                        <!-- Earnings -->
+                        <div class="payroll-card bg-white p-8">
+                            <div class="flex items-center justify-between mb-5">
+                                <h2 class="text-lg font-black text-slate-900">Earnings</h2>
+                                <button type="button" @click="earnings.push({name:'',amount:''})" class="text-xs font-black uppercase tracking-widest text-indigo-600 hover:underline">＋ Add line</button>
+                            </div>
+                            <div class="space-y-3">
+                                <template x-for="(item, i) in earnings" :key="i">
+                                    <div class="flex gap-3 items-center">
+                                        <input type="text" name="earning_name[]" x-model="item.name" placeholder="e.g. Basic Salary, House Allowance" class="payroll-input flex-1" required>
+                                        <input type="number" name="earning_amount[]" x-model="item.amount" min="0" step="0.01" placeholder="0.00" class="payroll-input w-40" required>
+                                        <button type="button" @click="earnings.splice(i,1)" x-show="earnings.length > 1" class="p-2 rounded-lg text-rose-400 hover:bg-rose-50 transition-colors">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Deductions -->
+                        <div class="payroll-card bg-white p-8">
+                            <div class="flex items-center justify-between mb-5">
+                                <h2 class="text-lg font-black text-slate-900">Deductions</h2>
+                                <button type="button" @click="deds.push({name:'',amount:''})" class="text-xs font-black uppercase tracking-widest text-rose-500 hover:underline">＋ Add line</button>
+                            </div>
+                            <div class="space-y-3">
+                                <template x-for="(item, i) in deds" :key="i">
+                                    <div class="flex gap-3 items-center">
+                                        <input type="text" name="deduction_name[]" x-model="item.name" placeholder="e.g. PAYE, NSSF, SHIF, Advance" class="payroll-input flex-1">
+                                        <input type="number" name="deduction_amount[]" x-model="item.amount" min="0" step="0.01" placeholder="0.00" class="payroll-input w-40">
+                                        <button type="button" @click="deds.splice(i,1)" x-show="deds.length > 1" class="p-2 rounded-lg text-rose-400 hover:bg-rose-50 transition-colors">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                        </button>
+                                    </div>
+                                </template>
+                            </div>
+                            <div class="flex flex-wrap gap-2 mt-4">
+                                <span class="text-[10px] font-black uppercase tracking-widest text-slate-400 self-center">Quick add:</span>
+                                <button type="button" @click="deds.push({name:'PAYE',amount:''})" class="att-pill !cursor-pointer badge badge-slate hover:!bg-slate-200">PAYE</button>
+                                <button type="button" @click="deds.push({name:'NSSF',amount:''})" class="badge badge-slate hover:!bg-slate-200 cursor-pointer">NSSF</button>
+                                <button type="button" @click="deds.push({name:'SHIF',amount:''})" class="badge badge-slate hover:!bg-slate-200 cursor-pointer">SHIF</button>
+                                <button type="button" @click="deds.push({name:'Housing Levy',amount:''})" class="badge badge-slate hover:!bg-slate-200 cursor-pointer">Housing Levy</button>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-3">
+                            <a href="{% url 'payroll:payroll_records' %}" class="btn-ghost">Cancel</a>
+                            <button type="submit" class="btn-primary">{% if record %}Save Payslip{% else %}Generate Payslip{% endif %}</button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function payrollForm() {
+    return {
+        earnings: [
+            {% if record %}{% for i in record.earnings %}{ name: '{{ i.name|escapejs }}', amount: '{{ i.amount }}' }{% if not forloop.last %},{% endif %}{% endfor %}
+            {% else %}{ name: 'Basic Salary', amount: '' }{% endif %}
+        ],
+        deds: [
+            {% if record %}{% for i in record.deductions %}{ name: '{{ i.name|escapejs }}', amount: '{{ i.amount }}' }{% if not forloop.last %},{% endif %}{% endfor %}
+            {% else %}{% endif %}
+        ],
+        init() {
+            {% if not record %}
+            const sel = document.querySelector('select[name=employee]');
+            if (sel && sel.value) this.prefill({ target: sel });
+            {% endif %}
+        },
+        prefill(e) {
+            const opt = e.target.options[e.target.selectedIndex];
+            const salary = opt?.dataset?.salary;
+            if (salary !== undefined && this.earnings.length && this.earnings[0].name === 'Basic Salary') {
+                this.earnings[0].amount = salary;
+            }
+        },
+        num(v) { const n = parseFloat(v); return isNaN(n) ? 0 : n; },
+        gross() { return this.earnings.reduce((s, i) => s + this.num(i.amount), 0); },
+        deductions() { return this.deds.reduce((s, i) => s + this.num(i.amount), 0); },
+        net() { return this.gross() - this.deductions(); },
+        fmt(v) { return 'KSH ' + v.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+    };
+}
+</script>
+{% endblock %}

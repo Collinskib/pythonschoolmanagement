@@ -1,0 +1,61 @@
+{% extends 'portal/base.html' %}
+{% block title %}Download Log | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">🧾 Download Log</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Every paper and scheme download — the watermark ID traces a file back to the account that fetched it.</p>
+        </div>
+
+        {% include 'assessments/partials/subnav.html' %}
+
+        <form method="GET" class="as-card p-4 mb-5 flex flex-wrap items-end gap-3">
+            <div class="min-w-[240px]">
+                <label class="as-label">Paper</label>
+                <select name="paper" class="as-input">
+                    <option value="">All papers</option>
+                    {% for p in papers %}<option value="{{ p.pk }}" {% if request.GET.paper == p.pk|stringformat:'i' %}selected{% endif %}>{{ p.paper_code }} — {{ p.title }}</option>{% endfor %}
+                </select>
+            </div>
+            <button class="as-btn-ghost">Filter</button>
+        </form>
+
+        <div class="as-card overflow-hidden">
+            {% if downloads %}
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-slate-50 border-b border-slate-100">
+                        <tr>
+                            <th class="as-th">When</th><th class="as-th">Teacher</th><th class="as-th">Paper</th>
+                            <th class="as-th">Kind</th><th class="as-th">Format</th><th class="as-th">Watermark</th><th class="as-th">IP</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for d in downloads %}
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="as-td whitespace-nowrap">{{ d.created_at|date:"d M Y, H:i" }}</td>
+                            <td class="as-td">{{ d.user.get_full_name|default:d.user.username }}</td>
+                            <td class="as-td"><span class="font-bold text-blue-800">{{ d.paper.paper_code }}</span><br><span class="text-[11px] text-slate-400">{{ d.paper.title|truncatechars:30 }}</span></td>
+                            <td class="as-td"><span class="as-badge {% if d.kind == 'SCHEME' %}as-badge-amber{% elif d.kind == 'BOTH' %}as-badge-navy{% else %}as-badge-sky{% endif %}">{{ d.get_kind_display }}</span></td>
+                            <td class="as-td">{{ d.format }}{% if d.grayscale %}<br><span class="text-[10px] text-slate-400">grayscale</span>{% endif %}</td>
+                            <td class="as-td"><code class="text-xs font-black text-slate-600">{{ d.watermark_id }}</code></td>
+                            <td class="as-td text-xs text-slate-400">{{ d.ip_address|default:'—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="p-10 text-center">
+                <p class="text-4xl mb-3">📭</p>
+                <p class="font-black text-slate-700">No downloads yet</p>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Downloads are logged here with their watermark IDs.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

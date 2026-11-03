@@ -1,0 +1,710 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Elective Groups | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900">Elective Groups</h1>
+                <p class="text-slate-600 mt-2">Create and manage elective subject groups for your school.</p>
+            </div>
+            {% include 'portal/partials/timetable_nav.html' %}
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-8">
+            <div class="p-6 border-b border-slate-100">
+                <h2 class="text-xl font-bold text-slate-900">{% if edit_group %}Edit{% else %}Add{% endif %} Elective Group</h2>
+            </div>
+            <div class="p-6">
+                <form method="post" class="space-y-6" id="electiveForm">
+                    {% csrf_token %}
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Group Name</label>
+                            <input type="text" name="name" value="{{ edit_group.name|default:'' }}" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Grade</label>
+                            <select name="grade" id="gradeSelect" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                <option value="">-- Select grade --</option>
+                                {% for grade in grades %}
+                                <option value="{{ grade.id }}" data-cat="{{ grade.category.code|default:'' }}" data-stage="{{ grade.learning_stage }}" {% if selected_grade_id == grade.id %}selected{% endif %}>{{ grade.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Sessions/week</label>
+                            <input type="number" name="sessions_per_week" value="{{ edit_group.sessions_per_week|default:1 }}" min="1" required class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1">Double sessions/week</label>
+                        <input type="number" name="double_sessions_per_week" value="{{ edit_group.double_sessions_per_week|default:0 }}" min="0" required class="w-full md:w-40 px-4 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Streams</label>
+                        <div class="flex flex-wrap gap-3" id="streamOptions">
+                            {% for stream in streams %}
+                            <label class="stream-label inline-flex items-center gap-2 px-3 py-2 bg-slate-50 rounded-lg text-sm text-slate-700 border border-slate-200" data-grade-id="{{ stream.grade.id }}">
+                                <input type="checkbox" name="streams" value="{{ stream.id }}" data-grade-cat="{{ stream.grade.category.code|default:'' }}" {% if stream.id in selected_stream_ids %}checked{% endif %} class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 stream-checkbox">
+                                {{ stream.grade.name }} - {{ stream.name }}
+                            </label>
+                            {% endfor %}
+                        </div>
+                        <p class="text-xs text-slate-500 mt-2" id="streamHelp">Select a grade to see its streams.</p>
+                    </div>
+
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900 mb-3">Subjects &amp; Student Estimates</h3>
+                        <p class="text-xs text-slate-500 mb-3">Add at least 2 subjects, enter the estimated number of students, then click <strong>Proceed</strong> to generate room/teacher options for every subject at once.</p>
+                        <div id="subjectBlocks" class="space-y-4"></div>
+                        <div class="flex flex-wrap gap-3 mt-3">
+                            <button type="button" id="addSubjectBtn" class="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors shadow-lg ring-2 ring-orange-300 ring-offset-2">+ Add Subject</button>
+                            <button type="button" id="suggestAllBtn" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Proceed</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="text-sm font-black text-slate-900 mb-3">Class Rows</h3>
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-sm text-left">
+                                <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-bold tracking-wider">
+                                    <tr>
+                                        <th class="px-4 py-3">Subject</th>
+                                        <th class="px-4 py-3">Teacher</th>
+                                        <th class="px-4 py-3">Room</th>
+                                        <th class="px-4 py-3">Double Room</th>
+                                        <th class="px-4 py-3 text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="classRowsTable" class="divide-y divide-slate-100">
+                                    {% for row in class_rows %}
+                                    <tr class="class-row" data-block-id="edit-{{ forloop.counter0 }}">
+                                        <td class="px-4 py-2">
+                                            <input type="hidden" name="class_subject_{{ forloop.counter0 }}" value="{{ row.subject_id }}">
+                                            <span class="class-subject-name text-slate-700 font-medium"></span>
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            <select name="class_teacher_{{ forloop.counter0 }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                                <option value="">-- Teacher --</option>
+                                                {% for t in teachers %}
+                                                <option value="{{ t.id }}" {% if t.id == row.teacher_id %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            <select name="class_room_{{ forloop.counter0 }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                                <option value="">-- Room --</option>
+                                                {% for r in rooms %}
+                                                <option value="{{ r.id }}" {% if r.id == row.room_id %}selected{% endif %}>{{ r.name }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            <select name="class_double_room_{{ forloop.counter0 }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white">
+                                                <option value="">-- Room --</option>
+                                                {% for r in rooms %}
+                                                <option value="{{ r.id }}" {% if r.id == row.double_room_id %}selected{% endif %}>{{ r.name }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </td>
+                                        <td class="px-4 py-2 text-right">
+                                            <button type="button" class="duplicate-class text-indigo-600 hover:text-indigo-800 font-bold text-xs uppercase mr-3">Duplicate</button>
+                                            <button type="button" class="remove-class text-rose-500 hover:text-rose-700 font-bold text-xs uppercase">Remove</button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-2" id="classRowsHelp">No classes added yet. Use a subject suggestion above to populate this table.</p>
+                    </div>
+
+                    {% if conflicts %}
+                    <div class="p-3 my-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-xs">
+                        <p class="font-bold mb-1">Subject(s) already in other groups for these streams:</p>
+                        <ul class="list-disc list-inside mb-2">
+                            {% for c in conflicts %}
+                            <li>{{ c.subject }} is in {{ c.group }}</li>
+                            {% endfor %}
+                        </ul>
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" name="confirm_replace" value="1" {% if confirm_replace %}checked{% endif %} class="mr-2 accent-amber-600">
+                            <span class="font-bold">Replace existing groups and save here</span>
+                        </label>
+                    </div>
+                    {% endif %}
+
+                    <div class="pt-2">
+                        <button type="submit" class="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">{% if edit_group %}Update Group{% else %}Create Group{% endif %}</button>
+                        {% if edit_group %}
+                        <a href="{% url 'portal:elective_group_settings' %}" class="ml-2 px-6 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs uppercase tracking-widest transition-colors">Cancel</a>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-6 border-b border-slate-100">
+                <h2 class="text-xl font-bold text-slate-900">Existing Groups</h2>
+            </div>
+            <div class="p-6 overflow-x-auto">
+                {% if groups %}
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-bold tracking-wider">
+                        <tr>
+                            <th class="px-4 py-3 rounded-l-lg">Name</th>
+                            <th class="px-4 py-3">Stage</th>
+                            <th class="px-4 py-3">Sessions</th>
+                            <th class="px-4 py-3">Streams</th>
+                            <th class="px-4 py-3">Classes</th>
+                            <th class="px-4 py-3">Subjects</th>
+                            <th class="px-4 py-3 rounded-r-lg text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for group in groups %}
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="px-4 py-3 font-semibold text-slate-800">{{ group.name }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ group.get_learning_stage_display }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ group.sessions_per_week }} / {{ group.double_sessions_per_week }} double</td>
+                            <td class="px-4 py-3 text-slate-600">
+                                {% for stream in group.streams.all %}{{ stream.grade.name }} - {{ stream.name }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}
+                            </td>
+                            <td class="px-4 py-3 text-slate-600">{{ group.subjects.count }}</td>
+                            <td class="px-4 py-3 text-slate-600">
+                                {% for eg in group.subjects.all %}{{ eg.subject.name }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}
+                            </td>
+                            <td class="px-4 py-3 text-right">
+                                <a href="?group_id={{ group.id }}" class="text-indigo-600 hover:text-indigo-800 text-xs font-bold uppercase mr-3">Edit</a>
+                                <form method="post" action="?delete={{ group.id }}" class="inline" onsubmit="return confirm('Delete {{ group.name }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="text-rose-500 hover:text-rose-700 text-xs font-bold uppercase">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="text-center py-8 text-slate-500 text-sm">No elective groups configured yet.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<template id="subjectBlockTemplate">
+    <div class="subject-block p-4 border border-slate-200 rounded-xl bg-slate-50" data-block-id="">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div class="md:col-span-4">
+                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Subject</label>
+                <select class="subject-select w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white" disabled>
+                    <option value="">-- Select a grade first --</option>
+                    {% for s in subjects %}
+                    <option value="{{ s.id }}" data-cats='[{% for cat in s.grade_categories.all %}"{{ cat.code }}"{% if not forloop.last %},{% endif %}{% endfor %}]'>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="md:col-span-3">
+                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Estimated Students</label>
+                <input type="number" min="1" class="student-count w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white" placeholder="e.g. 80">
+            </div>
+            <div class="md:col-span-3 text-right">
+                <button type="button" class="remove-subject text-rose-500 hover:text-rose-700 font-bold text-xs uppercase">Remove</button>
+            </div>
+        </div>
+        <div class="suggestions mt-3 hidden"></div>
+    </div>
+</template>
+
+<script>
+    const suggestUrl = '{% url "portal:suggest_elective_config" %}';
+    const suggestAllUrl = '{% url "portal:suggest_elective_all" %}';
+    const rooms = [{% for r in rooms %}{id: {{ r.id }}, name: '{{ r.name|escapejs }}', capacity: {{ r.capacity }}}{% if not forloop.last %},{% endif %}{% endfor %}];
+    const teachers = [{% for t in teachers %}{id: {{ t.id }}, name: '{{ t.first_name|escapejs }} {{ t.last_name|escapejs }}'}{% if not forloop.last %},{% endif %}{% endfor %}];
+    const subjectNames = { {% for s in subjects %}{{ s.id }}: '{{ s.name|escapejs }}'{% if not forloop.last %},{% endif %}{% endfor %} };
+    const gradeValidSubjects = {{ grade_valid_subjects|safe }};
+    const isEditMode = {% if edit_group %}true{% else %}false{% endif %};
+    let blockCounter = 0;
+    let isSubmitting = false;
+
+    function getCsrfToken() {
+        const csrfEl = document.querySelector('[name=csrfmiddlewaretoken]');
+        return csrfEl ? csrfEl.value : '';
+    }
+
+    function getSelectedStreamIds() {
+        return Array.from(document.querySelectorAll('.stream-checkbox:checked')).map(cb => cb.value);
+    }
+
+    function getSelectedGrade() {
+        const sel = document.getElementById('gradeSelect');
+        return sel.options[sel.selectedIndex];
+    }
+
+    function filterStreams() {
+        const gradeId = document.getElementById('gradeSelect').value;
+        const labels = document.querySelectorAll('.stream-label');
+        labels.forEach(lbl => {
+            lbl.style.display = (gradeId && lbl.dataset.gradeId === gradeId) ? 'inline-flex' : 'none';
+            const cb = lbl.querySelector('input');
+            if (gradeId && lbl.dataset.gradeId !== gradeId) cb.checked = false;
+        });
+    }
+
+    function filterSubjects(select) {
+        const gradeOption = getSelectedGrade();
+        const gradeId = gradeOption ? gradeOption.value : '';
+        const placeholder = select.querySelector('option[value=""]');
+
+        if (!gradeId) {
+            select.disabled = true;
+            if (placeholder) placeholder.textContent = '-- Select a grade first --';
+            select.value = '';
+            return;
+        }
+
+        const validIds = new Set(gradeValidSubjects[gradeId] || []);
+        select.disabled = false;
+        if (placeholder) placeholder.textContent = '-- Select subject --';
+        select.querySelectorAll('option').forEach(opt => {
+            if (!opt.value) return;
+            const hidden = !validIds.has(parseInt(opt.value));
+            opt.hidden = hidden;
+            opt.disabled = hidden;
+        });
+        const current = select.options[select.selectedIndex];
+        if (current && current.hidden) {
+            select.value = '';
+        }
+    }
+
+    function reindexClassRows() {
+        const rows = document.querySelectorAll('#classRowsTable .class-row');
+        rows.forEach((row, idx) => {
+            row.querySelectorAll('[name^="class_"]').forEach(input => {
+                const base = input.name.replace(/_\d+$/, '');
+                input.name = `${base}_${idx}`;
+            });
+        });
+        const help = document.getElementById('classRowsHelp');
+        if (help) help.style.display = rows.length ? 'none' : 'block';
+        rows.forEach(row => {
+            const sid = row.querySelector('input[name^="class_subject_"]').value;
+            const nameEl = row.querySelector('.class-subject-name');
+            if (nameEl) nameEl.textContent = subjectNames[sid] || '';
+        });
+    }
+
+    function addClassRow(blockId, subjectId, teacherId, roomId, doubleRoomId) {
+        const tbody = document.getElementById('classRowsTable');
+        const tr = document.createElement('tr');
+        tr.className = 'class-row';
+        tr.dataset.blockId = blockId;
+
+        const roomOptions = rooms.map(r => `<option value="${r.id}" ${r.id == roomId ? 'selected' : ''}>${r.name}</option>`).join('');
+        const doubleOptions = rooms.map(r => `<option value="${r.id}" ${r.id == doubleRoomId ? 'selected' : ''}>${r.name}</option>`).join('');
+        const teacherOptions = teachers.map(t => `<option value="${t.id}" ${t.id == teacherId ? 'selected' : ''}>${t.name}</option>`).join('');
+
+        tr.innerHTML = `
+            <td class="px-4 py-2">
+                <input type="hidden" name="class_subject" value="${subjectId}">
+                <span class="class-subject-name text-slate-700 font-medium"></span>
+            </td>
+            <td class="px-4 py-2">
+                <select name="class_teacher" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white class-teacher-select">
+                    <option value="">-- Teacher --</option>
+                    ${teacherOptions}
+                </select>
+            </td>
+            <td class="px-4 py-2">
+                <select name="class_room" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white class-room-select">
+                    <option value="">-- Room --</option>
+                    ${roomOptions}
+                </select>
+            </td>
+            <td class="px-4 py-2">
+                <select name="class_double_room" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm bg-white class-double-room-select">
+                    <option value="">-- Room --</option>
+                    ${doubleOptions}
+                </select>
+            </td>
+            <td class="px-4 py-2 text-right">
+                <button type="button" class="duplicate-class text-indigo-600 hover:text-indigo-800 font-bold text-xs uppercase mr-3">Duplicate</button>
+                <button type="button" class="remove-class text-rose-500 hover:text-rose-700 font-bold text-xs uppercase">Remove</button>
+            </td>
+        `;
+        tr.querySelector('.remove-class').addEventListener('click', () => {
+            tr.remove();
+            reindexClassRows();
+        });
+        tr.querySelector('.duplicate-class').addEventListener('click', () => {
+            duplicateClassRow(tr);
+        });
+        tbody.appendChild(tr);
+        reindexClassRows();
+    }
+
+    function duplicateClassRow(row) {
+        const subjectId = row.querySelector('input[name^="class_subject_"]').value;
+        const tbody = document.getElementById('classRowsTable');
+        const newRow = row.cloneNode(true);
+
+        // Reset room selects; the room must be set by the user
+        newRow.querySelector('select[name^="class_teacher_"]').value = '';
+        newRow.querySelector('select[name^="class_room_"]').value = '';
+        newRow.querySelector('select[name^="class_double_room_"]').value = '';
+
+        // Disable rooms already used by other class rows in the group
+        const usedRooms = new Set();
+        document.querySelectorAll('#classRowsTable .class-row').forEach(other => {
+            if (other === newRow) return;
+            const rv = other.querySelector('select[name^="class_room_"]')?.value;
+            if (rv) usedRooms.add(rv);
+        });
+        newRow.querySelector('select[name^="class_room_"]').querySelectorAll('option').forEach(opt => {
+            if (opt.value && usedRooms.has(opt.value)) {
+                opt.hidden = true;
+                opt.disabled = true;
+            }
+        });
+
+        newRow.querySelector('.remove-class').addEventListener('click', () => {
+            newRow.remove();
+            reindexClassRows();
+        });
+        newRow.querySelector('.duplicate-class').addEventListener('click', () => {
+            duplicateClassRow(newRow);
+        });
+
+        tbody.insertBefore(newRow, row.nextSibling);
+        reindexClassRows();
+    }
+
+    function removeExistingClasses(blockId) {
+        document.querySelectorAll(`#classRowsTable .class-row[data-block-id="${blockId}"]`).forEach(r => r.remove());
+    }
+
+    function getUsedResources() {
+        const usedTeachers = new Set();
+        const usedRooms = new Set();
+        document.querySelectorAll('#classRowsTable .class-row').forEach(row => {
+            const t = row.querySelector('select[name^="class_teacher_"]')?.value;
+            const r = row.querySelector('select[name^="class_room_"]')?.value;
+            const d = row.querySelector('select[name^="class_double_room_"]')?.value;
+            if (t) usedTeachers.add(t);
+            if (r) usedRooms.add(r);
+            if (d) usedRooms.add(d);
+        });
+        return { teachers: Array.from(usedTeachers), rooms: Array.from(usedRooms) };
+    }
+
+    function getTotalStudents() {
+        let total = 0;
+        document.querySelectorAll('.student-count').forEach(input => {
+            const v = parseInt(input.value) || 0;
+            if (v > 0) total += v;
+        });
+        return total;
+    }
+
+    function suggestConfig(block, btn) {
+        const select = block.querySelector('.subject-select');
+        const input = block.querySelector('.student-count');
+        const subjectId = select.value;
+        const students = parseInt(input.value) || 0;
+        const streamIds = getSelectedStreamIds();
+        const results = block.querySelector('.suggestions');
+
+        if (!subjectId) return alert('Select a subject first.');
+        if (students <= 0) return alert('Enter an estimated number of students.');
+        if (!streamIds.length) return alert('Select at least one stream.');
+
+        btn.textContent = 'Loading...';
+        btn.disabled = true;
+
+        const used = getUsedResources();
+        const totalStudents = getTotalStudents() || students;
+        const params = new URLSearchParams();
+        params.append('subject_id', subjectId);
+        params.append('students', students);
+        params.append('total_students', totalStudents);
+        streamIds.forEach(id => params.append('stream_ids', id));
+        used.teachers.forEach(id => params.append('exclude_teachers', id));
+        used.rooms.forEach(id => params.append('exclude_rooms', id));
+
+        fetch(`${suggestUrl}?${params.toString()}`)
+            .then(r => r.json())
+            .then(data => {
+                results.classList.remove('hidden');
+                results.innerHTML = '';
+                if (!data.success) {
+                    results.innerHTML = `<div class="text-rose-600 text-sm font-bold p-2 bg-rose-50 rounded-lg">${data.error}</div>`;
+                    return;
+                }
+                const cards = data.configs.map((cfg, i) => {
+                    const roomNames = cfg.rooms.map(r => r.name).join(', ');
+                    const teacherNames = cfg.teachers.map(t => t.name).join(', ');
+                    const unassigned = cfg.unassigned_students ? ` (${cfg.unassigned_students} in one smaller class)` : '';
+                    const over = cfg.over_capacity ? ' <span class="text-rose-600 font-bold">(over capacity)</span>' : '';
+                    const roomText = cfg.classes === 1 ? `1 room for all ${students} students` : `${cfg.classes} classes of ~${cfg.students_per_class}${unassigned}`;
+                    return `
+                        <div class="bg-white p-3 rounded-lg border border-slate-200 mb-2">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="font-bold text-slate-800">${roomText}${over}</p>
+                                    <p class="text-xs text-slate-500 mt-1">Teachers: ${teacherNames}</p>
+                                    <p class="text-xs text-slate-500">Rooms: ${roomNames}</p>
+                                </div>
+                                <button type="button" class="use-config px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold uppercase" data-index="${i}">Use</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                results.innerHTML = `<div class="text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Suggested Configs</div>${cards}`;
+
+                results.querySelectorAll('.use-config').forEach((btn, i) => {
+                    btn.addEventListener('click', () => {
+                        const cfg = data.configs[i];
+                        removeExistingClasses(block.dataset.blockId);
+                        cfg.teachers.forEach((t, idx) => {
+                            addClassRow(block.dataset.blockId, data.subject_id, t.id, cfg.rooms[idx]?.id, cfg.double_rooms[idx]?.id);
+                        });
+                    });
+                });
+            })
+            .catch(err => {
+                console.error(err);
+                alert('Failed to load suggestions.');
+            })
+            .finally(() => {
+                btn.textContent = 'Suggest Config';
+                btn.disabled = false;
+            });
+    }
+
+    function suggestAll() {
+        const streamIds = getSelectedStreamIds();
+        if (!streamIds.length) {
+            alert('Select at least one stream.');
+            return;
+        }
+
+        const subjects = [];
+        document.querySelectorAll('.subject-block').forEach(block => {
+            const subjectId = block.querySelector('.subject-select').value;
+            const students = parseInt(block.querySelector('.student-count').value) || 0;
+            if (subjectId && students > 0) {
+                subjects.push({ subject_id: subjectId, students: students });
+            }
+        });
+
+        if (subjects.length < 2) {
+            alert('Add at least 2 subjects with estimates. Click the + Add Subject button to add more.');
+            return;
+        }
+
+        const btn = document.getElementById('suggestAllBtn');
+        const originalText = btn.textContent;
+        btn.textContent = 'Loading...';
+        btn.disabled = true;
+
+        fetch(suggestAllUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken(),
+            },
+            body: JSON.stringify({ subjects: subjects, stream_ids: streamIds })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) {
+                alert(data.error);
+                return;
+            }
+            // Clear and rebuild class rows from the batch result
+            document.querySelectorAll('#classRowsTable .class-row').forEach(r => r.remove());
+            data.subjects.forEach(subject => {
+                subject.teachers.forEach((t, idx) => {
+                    addClassRow(
+                        'suggest-all',
+                        subject.subject_id,
+                        t.id,
+                        subject.rooms[idx]?.id,
+                        subject.double_rooms[idx]?.id
+                    );
+                });
+            });
+            reindexClassRows();
+        })
+        .catch(err => {
+            console.error(err);
+            alert('Failed to generate suggestions.');
+        })
+        .finally(() => {
+            btn.textContent = originalText;
+            btn.disabled = false;
+        });
+    }
+
+    function addSubjectBlock() {
+        const template = document.getElementById('subjectBlockTemplate');
+        const block = template.content.cloneNode(true).querySelector('.subject-block');
+        const id = `block-${blockCounter++}`;
+        block.dataset.blockId = id;
+
+        const select = block.querySelector('.subject-select');
+        const removeBtn = block.querySelector('.remove-subject');
+
+        filterSubjects(select);
+        select.addEventListener('change', () => {
+            removeExistingClasses(id);
+        });
+
+        removeBtn.addEventListener('click', () => {
+            removeExistingClasses(id);
+            block.remove();
+        });
+
+        document.getElementById('subjectBlocks').appendChild(block);
+    }
+
+    document.getElementById('gradeSelect').addEventListener('change', () => {
+        filterStreams();
+        document.querySelectorAll('.subject-select').forEach(filterSubjects);
+        reindexClassRows();
+    });
+
+    document.getElementById('addSubjectBtn').addEventListener('click', addSubjectBlock);
+    document.getElementById('suggestAllBtn').addEventListener('click', suggestAll);
+
+    // Always show one subject estimate block by default
+    addSubjectBlock();
+
+    document.querySelectorAll('#classRowsTable .remove-class').forEach(btn => {
+        btn.addEventListener('click', () => {
+            btn.closest('.class-row').remove();
+            reindexClassRows();
+        });
+    });
+
+    document.querySelectorAll('#classRowsTable .duplicate-class').forEach(btn => {
+        btn.addEventListener('click', () => {
+            duplicateClassRow(btn.closest('.class-row'));
+        });
+    });
+
+    function saveDraft() {
+        if (isEditMode || isSubmitting) return;
+        const draft = {
+            name: document.getElementById('name')?.value || '',
+            grade: document.getElementById('gradeSelect')?.value || '',
+            sessions: document.getElementsByName('sessions_per_week')[0]?.value || '1',
+            double: document.getElementsByName('double_sessions_per_week')[0]?.value || '0',
+            rows: Array.from(document.querySelectorAll('#classRowsTable .class-row')).map(row => ({
+                subject_id: row.querySelector('input[name^="class_subject"]')?.value || '',
+                teacher_id: row.querySelector('select[name^="class_teacher"]')?.value || '',
+                room_id: row.querySelector('select[name^="class_room"]')?.value || '',
+                double_room_id: row.querySelector('select[name^="class_double_room"]')?.value || '',
+            })).filter(r => r.subject_id),
+            blocks: Array.from(document.querySelectorAll('.student-count')).map(input => input.value || '')
+        };
+        localStorage.setItem('electiveDraft', JSON.stringify(draft));
+    }
+
+    function loadDraft() {
+        if (isEditMode) return;
+        const raw = localStorage.getItem('electiveDraft');
+        if (!raw) return;
+        try {
+            const draft = JSON.parse(raw);
+            if (draft.name) document.getElementById('name').value = draft.name;
+            if (draft.grade) document.getElementById('gradeSelect').value = draft.grade;
+            if (draft.sessions) document.getElementsByName('sessions_per_week')[0].value = draft.sessions;
+            if (draft.double) document.getElementsByName('double_sessions_per_week')[0].value = draft.double;
+            if (Array.isArray(draft.rows)) {
+                document.querySelectorAll('#classRowsTable .class-row').forEach(r => r.remove());
+                draft.rows.forEach(r => {
+                    addClassRow('draft', r.subject_id, r.teacher_id, r.room_id, r.double_room_id);
+                });
+            }
+            if (Array.isArray(draft.blocks)) {
+                document.querySelectorAll('.subject-block .student-count').forEach((input, i) => {
+                    if (draft.blocks[i] !== undefined) input.value = draft.blocks[i];
+                });
+                while (document.querySelectorAll('.subject-block').length < draft.blocks.length) {
+                    addSubjectBlock();
+                }
+            }
+        } catch (err) {
+            console.error('Failed to load draft', err);
+        }
+    }
+
+    function clearDraft() {
+        localStorage.removeItem('electiveDraft');
+    }
+
+    document.getElementById('electiveForm').addEventListener('submit', function(e) {
+        const sessions = parseInt(document.getElementsByName('sessions_per_week')[0]?.value || 0);
+        const double = parseInt(document.getElementsByName('double_sessions_per_week')[0]?.value || 0);
+        if (double > sessions) {
+            e.preventDefault();
+            alert('Double sessions per week cannot exceed sessions per week.');
+            return;
+        }
+
+        const rows = document.querySelectorAll('#classRowsTable .class-row');
+        if (!rows.length) {
+            e.preventDefault();
+            alert('Click Proceed to generate class rows before saving.');
+            return;
+        }
+        const subjectIds = new Set(Array.from(rows).map(row => row.querySelector('input[name^="class_subject_"]').value).filter(Boolean));
+        if (subjectIds.size < 2) {
+            e.preventDefault();
+            alert('An elective group must contain at least 2 different subjects. Add another subject and its room/teacher configuration.');
+            return;
+        }
+        const roomIds = new Set();
+        for (const row of rows) {
+            const teacher = row.querySelector('select[name^="class_teacher_"]').value;
+            const room = row.querySelector('select[name^="class_room_"]').value;
+            if (!teacher) {
+                e.preventDefault();
+                alert('Every class row must have a teacher.');
+                return;
+            }
+            if (!room) {
+                e.preventDefault();
+                alert('Every class row must have a room. Set a room for each duplicated subject.');
+                return;
+            }
+            if (roomIds.has(room)) {
+                e.preventDefault();
+                alert('Each main room can only be used once in the group. Choose a different room.');
+                return;
+            }
+            roomIds.add(room);
+        }
+        isSubmitting = true;
+        clearDraft();
+    });
+
+    document.getElementById('electiveForm').addEventListener('input', saveDraft);
+    document.getElementById('electiveForm').addEventListener('change', saveDraft);
+    window.addEventListener('beforeunload', saveDraft);
+
+    filterStreams();
+    reindexClassRows();
+    loadDraft();
+    reindexClassRows();
+</script>
+{% endblock %}

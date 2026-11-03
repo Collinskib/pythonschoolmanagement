@@ -41,9 +41,7 @@
 
 {% block content %}
 <div class="flex min-h-screen bg-transparent">
-    {% include 'portal/partials/sidebar.html' with active='library' %}
-
-    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+<div class="flex-1 flex flex-col h-screen overflow-hidden">
         <!-- Header -->
         <header class="h-20 flex items-center px-6 lg:px-8 bg-white border-b border-slate-200 shrink-0">
             <a href="{% url 'portal:library_dashboard' %}" class="mr-4 text-slate-500 hover:text-slate-900 transition-colors">
@@ -56,6 +54,7 @@
 
         <!-- Main Content -->
         <main class="flex-1 overflow-y-auto p-4 lg:p-8 flex justify-center items-start custom-scrollbar">
+            {% include 'portal/library/tabs.html' with active='circulation' %}
             <div class="w-full max-w-2xl app-card p-6 lg:p-10 rounded-[2rem] border border-slate-200 shadow-xl" x-data="{ borrowerType: 'student' }">
                 <form method="POST" class="space-y-6">
                     {% csrf_token %}
@@ -151,9 +150,15 @@
 
                     <div class="space-y-2">
                         <label class="text-[10px] font-black uppercase tracking-widest text-slate-500 ml-2">Due Date</label>
-                        <input type="date" name="due_date" required
+                        <input type="date" name="due_date"
                                class="w-full px-6 py-4 app-input rounded-2xl outline-none transition-all">
+                        <p class="text-[10px] text-slate-400 font-bold ml-2">Leave blank to use the borrowing policy's loan days automatically.</p>
                     </div>
+
+                    <label class="flex items-center gap-3 px-2">
+                        <input type="checkbox" name="place_hold" value="1" class="w-4 h-4 text-indigo-600 rounded border-slate-300">
+                        <span class="text-xs font-bold text-slate-600">Place a hold if the book is out of stock or the borrower is at their limit</span>
+                    </label>
 
                     <div class="pt-6">
                         <button type="submit" class="w-full py-5 bg-gradient-to-tr from-emerald-600 to-teal-600 text-white rounded-2xl font-black text-lg shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all border border-white/20">

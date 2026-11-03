@@ -1,0 +1,392 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Upload Teachers with AI | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    .app-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    }
+    .json-area {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.875rem;
+    }
+    .step-number {
+        width: 2rem;
+        height: 2rem;
+        border-radius: 9999px;
+        background: #e0f2fe;
+        color: #0284c7;
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .copy-indicator {
+        display: none;
+        align-items: center;
+        gap: 0.25rem;
+    }
+    .copy-indicator.show {
+        display: inline-flex;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-transparent">
+    <div class="max-w-5xl mx-auto px-4 md:px-8 pt-8 pb-16">
+
+        <div class="mb-8">
+            <a href="{% url 'portal:teacher_list' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-4 transition-colors group">
+                <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                <span class="text-[10px] font-black uppercase tracking-widest">Back to Staff Registry</span>
+            </a>
+            <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-2">
+                Upload <span class="text-sky-600">teachers with AI</span>
+            </h1>
+            <p class="text-slate-600 text-sm">Prepare a list of teacher names, take a photo, and let AI build the JSON. We'll create the accounts and usernames.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="app-card p-6">
+
+                {% if summary %}
+                <h2 class="text-lg font-black text-slate-900 mb-4">Accounts created</h2>
+                <div class="mb-4 p-4 rounded-xl border border-emerald-200 bg-emerald-50">
+                    <p class="font-black text-sm text-emerald-900">
+                        Created {{ summary.created }} accounts · Skipped {{ summary.skipped }} duplicates/invalid
+                    </p>
+                </div>
+
+                {% if created_accounts %}
+                <div class="mb-6 p-4 rounded-xl border-2 border-amber-300 bg-amber-50">
+                    <div class="flex items-start gap-3">
+                        <svg class="w-6 h-6 text-amber-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                        <div>
+                            <p class="font-black text-amber-900">Download these credentials now</p>
+                            <p class="text-sm text-amber-800">The passwords are shown only this one time. Save the PDF before you leave.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto mb-4 border border-slate-200 rounded-xl">
+                    <table class="w-full text-sm text-left" id="credentialsTable">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                            <tr>
+                                <th class="px-4 py-3 whitespace-nowrap">#</th>
+                                <th class="px-4 py-3 whitespace-nowrap">Full Name</th>
+                                <th class="px-4 py-3 whitespace-nowrap">Username</th>
+                                <th class="px-4 py-3 whitespace-nowrap">Password</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-slate-700">
+                            {% for account in created_accounts %}
+                            <tr class="border-b border-slate-100 last:border-0">
+                                <td class="px-4 py-3 whitespace-nowrap">{{ forloop.counter }}</td>
+                                <td class="px-4 py-3 whitespace-nowrap">{{ account.first_name }} {{ account.second_name }}</td>
+                                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ account.username }}</td>
+                                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ account.password }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="flex flex-col gap-3">
+                    <div class="text-center mb-3">
+                        <p class="text-xs font-black text-amber-800 uppercase tracking-widest animate-pulse">Download now — you won't see these passwords again</p>
+                    </div>
+                    <button type="button" onclick="downloadCredentialsPDF()" class="relative w-full px-6 py-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white rounded-xl font-black text-sm uppercase tracking-widest transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-200 animate-bounce">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.707.293H19a2 2 0 012 2v11a2 2 0 01-2 2z"/></svg>
+                        Download Credentials PDF
+                        <span class="absolute -top-1 -right-1 flex h-3 w-3">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-amber-400"></span>
+                        </span>
+                    </button>
+                    <a href="{% url 'portal:teacher_list' %}" class="w-full text-center px-6 py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-black text-sm uppercase tracking-widest transition">
+                        Back to Staff Registry
+                    </a>
+                </div>
+                {% else %}
+                <a href="{% url 'portal:teacher_list' %}" class="w-full text-center px-6 py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-black text-sm uppercase tracking-widest transition inline-block">
+                    Back to Staff Registry
+                </a>
+                {% endif %}
+
+                {% elif preview_rows %}
+                <h2 class="text-lg font-black text-slate-900 mb-4">Preview accounts before saving</h2>
+                <div class="overflow-x-auto mb-4 border border-slate-200 rounded-xl">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                            <tr>
+                                <th class="px-4 py-3 whitespace-nowrap">#</th>
+                                <th class="px-4 py-3 whitespace-nowrap min-w-[140px]">First Name</th>
+                                <th class="px-4 py-3 whitespace-nowrap min-w-[140px]">Second Name</th>
+                                <th class="px-4 py-3 whitespace-nowrap min-w-[180px]">Username</th>
+                                <th class="px-4 py-3 whitespace-nowrap min-w-[120px]">Password</th>
+                                <th class="px-4 py-3 whitespace-nowrap">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-slate-700">
+                            {% for row in preview_rows %}
+                            <tr class="border-b border-slate-100 last:border-0 {% if not row.valid %}bg-amber-50{% endif %}">
+                                <td class="px-4 py-3 whitespace-nowrap">{{ row.row }}</td>
+                                <td class="px-4 py-3 whitespace-nowrap">{{ row.first_name }}</td>
+                                <td class="px-4 py-3 whitespace-nowrap">{{ row.second_name }}</td>
+                                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ row.username }}</td>
+                                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">{{ row.password }}</td>
+                                <td class="px-4 py-3 text-[10px] font-bold whitespace-nowrap">
+                                    {% if row.valid %}
+                                    <span class="text-emerald-600">OK</span>
+                                    {% else %}
+                                    <span class="text-rose-600">{{ row.errors|join:", " }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <form method="POST" class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="json_payload" value="{{ json_payload }}">
+                    <input type="hidden" name="confirmed" value="1">
+
+                    <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-4">
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Role</label>
+                            <input type="text" value="Teacher" disabled class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold opacity-80 cursor-not-allowed">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Assign to level <span class="text-rose-500">*</span></label>
+                            <select name="assigned_level" required class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white text-slate-900 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none">
+                                <option value="">Select a level</option>
+                                {% for val, label in learning_stages %}
+                                <option value="{{ val }}" {% if assigned_level == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3">
+                        <button type="submit" class="flex-1 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-sm uppercase tracking-widest transition">
+                            Confirm &amp; Save
+                        </button>
+                        <a href="{% url 'portal:bulk_upload_teachers_ai' %}" class="px-6 py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-black text-sm uppercase tracking-widest transition">
+                            Cancel
+                        </a>
+                    </div>
+                </form>
+                {% else %}
+                <h2 class="text-lg font-black text-slate-900 mb-4">Paste the AI's JSON</h2>
+                <form method="POST" class="space-y-4">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">AI output (JSON)</label>
+                        <textarea name="json_payload" rows="14" class="json-area w-full p-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none" placeholder="Paste the JSON your AI gave you here..." required>{{ json_payload }}</textarea>
+                    </div>
+                    {% if errors %}
+                    <ul class="text-xs text-rose-600 space-y-1">
+                        {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+                    </ul>
+                    {% endif %}
+                    <button type="submit" class="w-full px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-black text-sm uppercase tracking-widest transition">
+                        Preview Accounts
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+
+            <div class="space-y-6">
+                <div class="app-card p-6">
+                    <h2 class="text-lg font-black text-slate-900 mb-4">How it works</h2>
+
+                    <div class="space-y-5 text-sm text-slate-700">
+                        <div class="flex gap-4">
+                            <div class="step-number">1</div>
+                            <div class="flex-1">
+                                <p class="font-black text-slate-900">Prepare your list</p>
+                                <p class="text-slate-600">Write or print the teacher names clearly.</p>
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-2 mb-1">Example</p>
+                                <p class="text-xs font-mono bg-white p-2 rounded border border-slate-200">John Doe</p>
+                                <p class="text-xs font-mono bg-white p-2 rounded border border-slate-200 mt-1">Mary Auma Wanjala</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <div class="step-number">2</div>
+                            <div>
+                                <p class="font-black text-slate-900">Take a photo</p>
+                                <p class="text-slate-600">Photograph the prepared list so every name is readable.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <div class="step-number">3</div>
+                            <div>
+                                <p class="font-black text-slate-900">Let AI do the typing</p>
+                                <p class="text-slate-600">Copy the prompt below, paste it into any AI (Gemini, ChatGPT, Claude, etc.), and attach the photo.</p>
+                            </div>
+                        </div>
+
+                        <div class="p-4 bg-white rounded-xl border border-slate-200">
+                            <h3 class="text-sm font-black text-slate-900 mb-2">Prompt for your AI</h3>
+                            <pre id="aiPrompt" class="bg-slate-900 text-slate-100 p-4 rounded-xl text-xs overflow-x-auto mb-2">You are a data-entry helper for a school management system. The user has attached an image of a list of teachers. Read the image and extract every teacher's full name.
+
+Return a valid JSON array of objects. Each object must have:
+- first_name (the first word of the name)
+- second_name (all remaining words, the surname or second part)
+
+If a name has more than two words, split like this:
+- "John Doe" -> first_name: "John", second_name: "Doe"
+- "Mary Auma Wanjala" -> first_name: "Mary", second_name: "Auma Wanjala"
+
+Rules:
+1. Write names exactly as they appear in the image.
+2. Return ONLY a valid JSON array. No markdown, no explanation, no comments.
+3. If any name is unreadable, say which part is unclear and ask the user to clarify.
+
+Example output:
+[
+  {"first_name": "John", "second_name": "Doe"},
+  {"first_name": "Mary", "second_name": "Auma Wanjala"}
+]</pre>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <button type="button" onclick="copyPrompt(this)" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-bold text-xs uppercase tracking-wider transition flex items-center gap-2">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                    Copy prompt
+                                </button>
+                                <span id="copyIndicator" class="copy-indicator text-xs font-black text-emerald-600 uppercase tracking-wider">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+                                    Copied
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <div class="step-number">4</div>
+                            <div>
+                                <p class="font-black text-slate-900">Paste and confirm</p>
+                                <p class="text-slate-600">Copy the AI's JSON, paste it into the box on the left, click Preview, then Confirm. We'll create the accounts for you.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ created_accounts|json_script:"created-accounts-data" }}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+<script>
+    function copyPrompt(btn) {
+        const pre = document.getElementById('aiPrompt');
+        if (!pre) return;
+        navigator.clipboard.writeText(pre.textContent).then(() => {
+            const original = btn.innerHTML;
+            btn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg> Copied!';
+            document.getElementById('copyIndicator').classList.add('show');
+            setTimeout(() => {
+                btn.innerHTML = original;
+                document.getElementById('copyIndicator').classList.remove('show');
+            }, 2000);
+        }).catch(() => {
+            alert('Could not copy the prompt. Please select and copy it manually.');
+        });
+    }
+
+    function downloadCredentialsPDF() {
+        const raw = document.getElementById('created-accounts-data');
+        if (!raw) return;
+        const accounts = JSON.parse(raw.textContent);
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const schoolName = "{{ request.user.school.name|escapejs }}";
+        const schoolCode = "{{ request.user.school.code|escapejs }}";
+        const date = new Date().toLocaleDateString();
+
+        doc.setFontSize(18);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Teacher Login Credentials', 105, 20, { align: 'center' });
+
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`School: ${schoolName}`, 105, 30, { align: 'center' });
+        doc.text(`School Code: ${schoolCode}`, 105, 36, { align: 'center' });
+        doc.text(`Generated: ${date}`, 105, 42, { align: 'center' });
+        doc.text('Keep this document secure. These passwords are shown only once.', 105, 50, { align: 'center' });
+
+        const tableData = accounts.map(a => [
+            `${a.first_name} ${a.second_name}`,
+            schoolCode,
+            a.username,
+            a.password
+        ]);
+
+        doc.autoTable({
+            head: [['Teacher Name', 'School Code', 'Username', 'Initial Password']],
+            body: tableData,
+            startY: 56,
+            theme: 'grid',
+            headStyles: {
+                fillColor: [5, 150, 105],
+                textColor: [255, 255, 255],
+                fontStyle: 'bold'
+            },
+            styles: {
+                fontSize: 10,
+                cellPadding: 4
+            },
+            columnStyles: {
+                0: { cellWidth: 65 },
+                1: { cellWidth: 40 },
+                2: { cellWidth: 55 },
+                3: { cellWidth: 45 }
+            }
+        });
+
+        const finalY = doc.lastAutoTable.finalY;
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+
+        doc.setFontSize(11);
+        doc.setFont('helvetica', 'bold');
+        doc.text('IMPORTANT:', 14, finalY + 12);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        const instructions = [
+            '1. Copy the username and password exactly as shown, including upper- and lower-case letters.',
+            '2. Passwords are case-sensitive. Do not add extra spaces.',
+            '3. Keep this document secure and share it only with the account owner.'
+        ];
+        let y = finalY + 19;
+        instructions.forEach(line => {
+            doc.text(line, 14, y);
+            y += 6;
+        });
+
+        doc.setFontSize(9);
+        doc.setTextColor(100, 100, 100);
+        doc.text('mwalimuease.com', pageWidth / 2, pageHeight - 10, { align: 'center' });
+
+        doc.save(`teacher_credentials_${new Date().toISOString().slice(0, 10)}.pdf`);
+    }
+</script>
+{% endblock %}

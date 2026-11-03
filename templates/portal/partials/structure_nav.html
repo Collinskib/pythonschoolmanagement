@@ -1,0 +1,36 @@
+{% load static %}
+{% with current=request.resolver_match.url_name %}
+<nav class="structure-nav" aria-label="School setup steps">
+    <ol class="flex flex-wrap items-stretch gap-2 sm:gap-0 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm overflow-hidden">
+        <li class="flex-1 min-w-[7rem] text-center">
+            <a href="{% url 'portal:structure' %}"
+               class="block h-full px-3 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors
+                      {% if current == 'structure' %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-500 hover:bg-slate-50 hover:text-slate-800{% endif %}">
+                Structure
+            </a>
+        </li>
+        <li class="hidden sm:flex items-center text-slate-300" aria-hidden="true">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </li>
+        <li class="flex-1 min-w-[7rem] text-center">
+            <a href="{% url 'portal:subject_setup' %}"
+               class="block h-full px-3 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors
+                      {% if current == 'subject_setup' %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-500 hover:bg-slate-50 hover:text-slate-800{% endif %}">
+                Subjects
+            </a>
+        </li>
+        {% if has_senior_grades %}
+        <li class="hidden sm:flex items-center text-slate-300" aria-hidden="true">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+        </li>
+        <li class="flex-1 min-w-[7rem] text-center">
+            <a href="{% url 'portal:senior_school_pathway_selector' %}"
+               class="block h-full px-3 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-colors
+                      {% if current == 'senior_school_pathway_selector' %}bg-indigo-600 text-white shadow-sm{% else %}text-slate-500 hover:bg-slate-50 hover:text-slate-800{% endif %}">
+                Pathways
+            </a>
+        </li>
+        {% endif %}
+    </ol>
+</nav>
+{% endwith %}

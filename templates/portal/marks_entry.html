@@ -1,165 +1,177 @@
 {% extends "portal/base.html" %}
 
 {% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/css/shepherd.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
 <style>
-    /* Force light look to match new "Beautiful Cards" style */
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
+    .marks-page {
+        --ground:#f3f4f8; --surface:#fff; --raised:#f4f6f8; --border:#eaeaea;
+        --rule:#f0f1f2; --control:#cdced1; --text:#131416; --muted:#5d5f60;
+        --faint:#6b6b6b; --accent:#4f46e5; --positive:#1e7b4f; --negative:#c4242a;
+        --notice-bg:#fffbeb; --notice-border:#fde68a; --notice-ink:#92400e;
+        background:var(--ground); min-height:100vh; padding:8px;
+        font-family:"IBM Plex Sans",Inter,system-ui,sans-serif;
+        font-size:14px; line-height:1.45; color:var(--text);
     }
-    .animated-bg, .grid-overlay, .orb {
-        display: none !important;
-    }
-
-    .app-card {
-        background: white !important;
-        border: 1px solid #e2e8f0 !important;
-        border-radius: 1.5rem !important;
-        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    }
-    .app-card:hover {
-        transform: translateY(-2px) !important;
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
-        border-color: #6366f1 !important;
-    }
-
-    .app-input {
-        background: white !important;
-        border: 1px solid #e2e8f0 !important;
-        color: #0f172a !important;
-        border-radius: 0.75rem !important;
-    }
-    .app-input:focus {
-        border-color: #6366f1 !important;
-        ring: 2px solid rgba(99, 102, 241, 0.2) !important;
-    }
-
-    /* Scrollable table container */
-    .marks-table-container {
-        max-height: 55vh;
-        overflow-y: auto;
-        overflow-x: auto;
-        scrollbar-width: thin;
-    }
-    .marks-table-container::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
-    }
-    .marks-table-container::-webkit-scrollbar-track {
-        background: #f1f5f9;
-        border-radius: 10px;
-    }
-    .marks-table-container::-webkit-scrollbar-thumb {
-        background: #cbd5e1;
-        border-radius: 10px;
-    }
-    .marks-table {
-        border-collapse: separate;
-        border-spacing: 0;
-        width: 100%;
-    }
-    .marks-table thead th {
-        position: sticky;
-        top: 0;
-        background: #f8fafc;
-        z-index: 10;
-        color: #475569;
-        font-weight: 800;
-        border-bottom: 1px solid #e2e8f0;
-    }
-
-    /* Score input */
-    .score-input {
-        background: white;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.75rem;
-        padding: 0.5rem 0.75rem;
-        width: 100px;
-        text-align: right;
-        transition: all 0.2s;
-        color: #0f172a;
-        font-weight: 700;
-    }
-    .score-input:focus {
-        border-color: #6366f1;
-        box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
-        outline: none;
-    }
-
-    /* Subject search dropdown */
-    .subject-dropdown {
-        position: absolute;
-        top: 100%;
-        left: 0;
-        right: 0;
-        z-index: 200 !important;
-        background: white;
-        border-radius: 1rem;
-        box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.15);
-        max-height: 280px;
-        overflow-y: auto;
-        border: 1px solid #e2e8f0;
-        margin-top: 4px;
-    }
-    .subject-option {
-        cursor: pointer;
-        transition: background 0.15s;
-    }
-    .subject-option:hover {
-        background: #f1f5f9;
-    }
-
-    /* Visibility overrides */
-    h1, h2, h3, label, p, span, td, th {
-        color: #0f172a !important;
-    }
-    .text-white { color: #0f172a !important; }
-    .text-white\/80 { color: #475569 !important; }
-    .text-slate-500, .text-slate-600, .text-slate-400 { color: #64748b !important; }
-    
-    /* Header needs to be white/slate now */
-    .header-text {
-        color: #0f172a !important;
-    }
-
-    @media (max-width: 768px) {
-        .marks-table-container {
-            max-height: 50vh;
-        }
-        .score-input {
-            width: 80px;
-        }
+    .marks-page *{box-sizing:border-box}
+    .marks-shell{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;min-height:calc(100vh - 16px)}
+    .app-card{background:var(--surface);border:1px solid var(--border);border-radius:8px}
+    .app-input{width:100%;height:34px;padding:0 10px;border:1px solid var(--control);border-radius:6px;font:inherit;font-size:13px;background:#fff;color:var(--text)}
+    .app-input:hover{border-color:#a9abb0 !important}
+    .app-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.14)}
+    select.app-input{cursor:pointer}
+    select.app-input.dropdown-loading{background-image:none !important;color:var(--faint)}
+    .me-stephead{display:flex;align-items:baseline;gap:10px;margin-bottom:16px}
+    .me-stepnum{font-size:13px;font-weight:600;color:var(--faint)}
+    .me-steptitle{font-size:14px;font-weight:600;color:var(--text)}
+    .me-stephint{margin-left:auto;font-size:12px;color:var(--muted)}
+    .me-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:6px;font:inherit;font-size:13px;font-weight:500;text-decoration:none;cursor:pointer;white-space:nowrap;border:1px solid var(--control);background:#fff;color:var(--text)}
+    .me-btn:hover{background:var(--raised)}
+    .me-btn svg{width:14px;height:14px;flex-shrink:0}
+    .me-btn-solid{background:var(--text);border-color:var(--text);color:#fff}
+    .me-btn-solid:hover{background:#2a2c2e}
+    .me-btn-glass{background:#fff}
+    .marks-table-container{width:100%;overflow-x:auto}
+    .marks-table{width:100%;border-collapse:collapse}
+    .marks-table thead th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:8px 12px;white-space:nowrap}
+    .marks-table tbody tr td{padding:8px 12px;border-bottom:1px solid var(--rule);vertical-align:middle}
+    .marks-table tbody tr:last-child td{border-bottom:0}
+    .marks-table tbody tr:hover td{background:var(--raised)}
+    .score-input{width:72px;height:34px;padding:0 8px;text-align:right;border:1px solid var(--control);border-radius:6px;font:inherit;font-size:13px;font-variant-numeric:tabular-nums;background:#fff;color:var(--text)}
+    .score-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.14)}
+    .score-input.score-saved{border-color:var(--positive)}
+    .score-input.score-unsaved{border-color:#b45309}
+    .paper-input{width:64px}
+    .marker-group{display:flex;border:1px solid var(--control);border-radius:6px;overflow:hidden}
+    .marker-group button{padding:5px 10px;font-size:11px;font-weight:600;color:var(--muted);background:#fff;border:0;cursor:pointer}
+    .marker-group button:hover{background:var(--raised);color:var(--text)}
+    .table-loading{display:flex;flex-direction:column;align-items:center;gap:12px;padding:40px}
+    .spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+    .spinner-text{font-size:12px;color:var(--muted)}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .animate-fade-up{animation:none}
+    .me-savebar{position:sticky;bottom:12px;z-index:30;display:flex;justify-content:flex-end}
+    .me-savepill{background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px;box-shadow:0 4px 16px rgba(0,0,0,.08)}
+    .me-save-btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 20px;border-radius:8px;border:0;background:#131416;color:#ffffff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+    .me-save-btn:hover:not(:disabled){background:#2a2c2e;color:#ffffff}
+    .me-save-btn:disabled{opacity:.65;cursor:wait}
+    .me-save-btn svg{color:#ffffff;flex-shrink:0}
+    .me-save-btn.bg-emerald-600{background:#1e7b4f;color:#ffffff}
+    .me-save-btn.bg-indigo-600{background:#131416;color:#ffffff}
+    #classAvg{font-size:30px;font-weight:400}
+    #highestScore,#lowestScore{font-size:22px;font-weight:400}
+    #highestScore{color:var(--positive)}
+    #lowestScore{color:var(--negative)}
+    .shepherd-element{background:#fff;border-radius:10px;border:1px solid var(--border);box-shadow:0 12px 32px rgba(0,0,0,.16);font-family:inherit}
+    .shepherd-button{background:var(--text);border-radius:6px;font-size:12px;font-weight:500;padding:8px 14px;color:#fff;text-transform:none;letter-spacing:0}
+    .shepherd-button.shepherd-button-secondary{background:#fff;color:var(--text);border:1px solid var(--control)}
+    @media (max-width:640px){
+        .marks-page{padding:0}
+        .marks-shell{border-radius:0;border-left:0;border-right:0;padding:16px}
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex flex-col lg:flex-row min-h-screen bg-transparent">
-    <!-- Sidebar -->
-    {% include "portal/partials/sidebar.html" with active='marks' %}
-
-    <!-- Main Content -->
-    <main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-10 custom-scrollbar">
-
-    <!-- Header -->
-    <div class="mb-8 text-center lg:text-left">
-        <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Marks Entry</h1>
-        <p class="text-slate-500 font-medium">Record and manage student academic performance with precision.</p>
+<div class="marks-page"><div class="marks-shell">
+    {% if no_subjects %}
+    <div class="mb-6 p-6 rounded-2xl border border-rose-200 bg-rose-50 shadow-sm animate-fade-up">
+        <div class="flex items-start gap-4">
+            <div class="w-12 h-12 rounded-2xl text-rose-500 flex items-center justify-center flex-shrink-0 bg-white border border-rose-200">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            </div>
+            <div>
+                <h3 class="text-lg font-black text-rose-700 mb-1">{{ teacher_name }}, you have no subjects assigned</h3>
+                <p class="text-rose-600 font-medium">You cannot enter marks until an administrator assigns you at least one subject. Please tell your admin to assign you a subject first.</p>
+            </div>
+        </div>
     </div>
+    {% endif %}
+
+        <div class="s-title-row" style="margin-bottom:20px">
+      <div>
+        <h1 id="page-header-title" style="font-size:22px;font-weight:600;margin:0">Marks entry</h1>
+        <p class="s-sub">Record and manage student marks.</p>
+        <div id="autoSaveIndicator" class="hidden" style="margin-top:6px;font-size:12px;color:var(--positive)">Saving changes&hellip;</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap" x-data="{ showDownloadModal: false }">
+        <a href="{% url 'portal:bulk_upload_marks' %}" id="bulkUploadLink" class="me-btn">Bulk upload</a>
+        <button type="button" id="downloadScoresheetBtn" @click="showDownloadModal = true" class="me-btn me-btn-solid">Download scoresheet</button>
+        <button type="button" onclick="startMarksGuide()" class="me-btn">Guide</button>
+        <div x-show="showDownloadModal" x-cloak class="s-modal-backdrop">
+          <div @click.outside="showDownloadModal = false" class="s-modal">
+            <div class="s-modal-head"><h3>Scoresheet export</h3><p>Configure the document.</p></div>
+            <div class="s-modal-body">
+              <div class="s-field"><label>Sort students by</label>
+                <select id="downloadSort" class="s-select" style="max-width:none;width:100%"><option value="name">Name (A-Z)</option><option value="admission">Admission number</option><option value="ranked">Ranked (performance)</option></select>
+              </div>
+              <div class="s-field"><label>Template</label>
+                <select id="downloadType" class="s-select" style="max-width:none;width:100%"><option value="subject_specific">Individual subject sheets</option><option value="broadsheet">Full class broadsheet (with marks)</option></select>
+              </div>
+              <div class="s-modal-foot" style="padding:0">
+                <button type="button" @click="showDownloadModal = false" class="s-btn">Cancel</button>
+                <button type="button" @click="const sort = document.getElementById('downloadSort').value; const type = document.getElementById('downloadType').value; downloadScoresheet(sort, type); showDownloadModal = false;" class="s-btn s-btn-primary">Generate PDF</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+{% if not grades or not subjects or not assessments or not students_exist %}
+    <div class="mb-8 animate-fade-up">
+        <div class="app-card p-6 border-amber-200 bg-amber-50/50">
+            <div class="flex flex-col md:flex-row items-center gap-6">
+                <div class="w-16 h-16 bg-amber-100 rounded-2xl flex items-center justify-center text-3xl shadow-sm">⚙️</div>
+                <div class="flex-1 text-center md:text-left">
+                    <h3 class="text-lg font-black text-amber-900 uppercase tracking-tight mb-1">Configuration Required</h3>
+                    <p class="text-amber-700 text-sm font-medium mb-4">It looks like some essential academic components are missing. Please ensure these are configured to enable marks entry.</p>
+                    <div class="flex flex-wrap justify-center md:justify-start gap-3">
+                        {% if not grades %}
+                        <a href="{% url 'portal:structure' %}" class="px-4 py-2 bg-white border border-amber-200 rounded-xl text-[10px] font-black uppercase tracking-widest text-amber-700 hover:bg-amber-100 transition-all flex items-center gap-2">
+                            <span>🏛️</span> Setup Grades
+                        </a>
+                        {% endif %}
+                        {% if not subjects %}
+                        <a href="{% url 'portal:subject_setup' %}" class="px-4 py-2 bg-white border border-amber-200 rounded-xl text-[10px] font-black uppercase tracking-widest text-amber-700 hover:bg-amber-100 transition-all flex items-center gap-2">
+                            <span>📚</span> Setup Subjects
+                        </a>
+                        {% endif %}
+                        {% if not assessments %}
+                        <a href="{% url 'portal:assessment_settings' %}" class="px-4 py-2 bg-white border border-amber-200 rounded-xl text-[10px] font-black uppercase tracking-widest text-amber-700 hover:bg-amber-100 transition-all flex items-center gap-2">
+                            <span>📝</span> Setup Assessments
+                        </a>
+                        {% endif %}
+                        {% if not students_exist %}
+                        <a href="{% url 'portal:student_list' %}" class="px-4 py-2 bg-white border border-amber-200 rounded-xl text-[10px] font-black uppercase tracking-widest text-amber-700 hover:bg-amber-100 transition-all flex items-center gap-2">
+                            <span>👤</span> Add Students
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 
     <form method="POST" id="marksForm">
         {% csrf_token %}
         
-        <!-- Filters Section -->
-        <div class="app-card p-5 md:p-6 mb-8 shadow-xl">
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        <div id="step-filters" class="app-card p-5 md:p-6 mb-8">
+            <div class="me-stephead">
+                <span class="me-stepnum">1</span>
+                <span class="me-steptitle">Choose scope</span>
+                <span class="me-stephint">Grade · Stream · Assessment</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                 <div class="space-y-1">
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Grade</label>
-                    <select id="gradeSelect" class="app-input w-full px-4 py-3 outline-none">
+                    <select id="gradeSelect" name="grade_id" class="app-input w-full px-4 py-3 outline-none">
                         <option value="">-- Select Grade --</option>
                         {% for grade in grades %}
-                        <option value="{{ grade.id }}">{{ grade.name }}</option>
+                        <option value="{{ grade.id }}" data-requires-pathway="{{ grade.requires_pathway|yesno:'1,0' }}" data-grade-name="{{ grade.name }}">{{ grade.name }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -169,73 +181,148 @@
                         <option value="">-- Select Stream --</option>
                     </select>
                 </div>
+                <div class="space-y-1" id="pathwayContainer" style="display:none;">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Pathway</label>
+                    <select id="pathwaySelect" name="pathway_id" class="app-input w-full px-4 py-3 outline-none">
+                        <option value="">-- Select Pathway --</option>
+                        {% for p in pathways %}
+                        <option value="{{ p.id }}" data-code="{{ p.code }}">{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="space-y-1" id="trackContainer" style="display:none;">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Track (Optional)</label>
+                    <select id="trackSelect" class="app-input w-full px-4 py-3 outline-none">
+                        <option value="">-- All Subjects --</option>
+                    </select>
+                </div>
                 <div class="space-y-1">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Year</label>
+                    <select id="yearFilter" class="app-input w-full px-4 py-3 outline-none">
+                        <option value="">-- All Years --</option>
+                        <option value="{{ current_year|stringformat:"i" }}" selected>{{ current_year|stringformat:"i" }}</option>
+                        <option value="{{ current_year|add:-1|stringformat:"i" }}">{{ current_year|add:-1|stringformat:"i" }}</option>
+                    </select>
+                </div>
+                <div class="space-y-1">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Term</label>
+                    <select id="termFilter" class="app-input w-full px-4 py-3 outline-none">
+                        <option value="" selected>-- All Terms --</option>
+                        <option value="TERM_1">Term 1</option>
+                        <option value="TERM_2">Term 2</option>
+                        <option value="TERM_3">Term 3</option>
+                    </select>
+                </div>
+                <div class="space-y-1 lg:col-span-1">
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Assessment</label>
                     <select id="assessmentSelect" name="assessment" required class="app-input w-full px-4 py-3 outline-none">
                         <option value="">-- Select Assessment --</option>
                         {% for assessment in assessments %}
-                        <option value="{{ assessment.id }}">{{ assessment.name }}</option>
+                        <option value="{{ assessment.id }}"
+                                data-year="{{ assessment.academic_year|stringformat:"i" }}"
+                                data-term="{{ assessment.term }}"
+                                data-type="{{ assessment.type }}"
+                                data-grades="{% for g in assessment.applicable_grades.all %}{{ g.id }}{% if not forloop.last %},{% endif %}{% endfor %}"
+                                data-deadline="{{ assessment.deadline|date:'Y-m-d'|default:'' }}">{{ assessment.name }}{% if assessment.deadline %} (Deadline: {{ assessment.deadline|date:'M d, Y' }}){% endif %}</option>
                         {% endfor %}
                     </select>
-                </div>
-                <div class="space-y-1">
-                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Out Of</label>
-                    <input type="number" name="max_score" value="100" class="app-input w-full px-4 py-3 outline-none font-bold">
+                    <div id="deadlineDisplay" class="hidden mt-2 ml-1">
+                        <span id="deadlineBadge" class="inline-flex items-center gap-1 px-3 py-1 bg-amber-50 border border-amber-200 rounded-lg">
+                            <span id="deadlineIcon" class="text-amber-600">📅</span>
+                            <span id="deadlineLabel" class="text-[10px] font-bold text-amber-700 uppercase tracking-wider">Deadline: <span id="deadlineText"></span></span>
+                        </span>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- Subject Selection -->
-        <div class="app-card p-5 md:p-6 mb-8 shadow-xl">
-            <div class="space-y-1">
-                <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Subject</label>
-                <select name="subject" id="subjectSelect" required class="app-input w-full px-5 py-4 font-bold outline-none">
-                    <option value="">-- Select Subject --</option>
-                    {% for subject in subjects %}
-                    <option value="{{ subject.id }}" 
-                            data-text="{{ subject.name }} ({{ subject.system }})"
-                            data-cats='[{% for cat in subject.grade_categories.all %}"{{ cat.code }}"{% if not forloop.last %},{% endif %}{% endfor %}]'>
-                        {{ subject.name }} ({{ subject.system }})
-                    </option>
-                    {% endfor %}
-                </select>
-                <p id="gradeHint" class="text-[10px] text-indigo-500 font-bold italic mt-2 ml-1">Please select a grade first to see available subjects.</p>
+        <div id="step-subject" class="app-card p-5 md:p-6 mb-8">
+            <div class="me-stephead">
+                <span class="me-stepnum">2</span>
+                <span class="me-steptitle">Subject &amp; mode</span>
+                <span class="me-stephint">Pick the paper setup</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="space-y-1 md:col-span-2">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Subject</label>
+                    <select name="subject" id="subjectSelect" required class="app-input w-full px-5 py-4 font-bold outline-none">
+                        <option value="">-- Select Subject --</option>
+                        {% for subject in subjects %}
+                        <option value="{{ subject.id }}" 
+                                data-text="{{ subject.name }} ({{ subject.get_system_display }})"
+                                data-cats='[{% for cat in subject.grade_categories.all %}"{{ cat.code }}"{% if not forloop.last %},{% endif %}{% endfor %}]'>
+                            {{ subject.name }} ({{ subject.get_system_display }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <p id="gradeHint" class="text-[10px] text-indigo-500 font-bold italic mt-2 ml-1">Please select a grade first to see available subjects.</p>
+                    <p id="subjectTeacherInfo" class="hidden mt-2 ml-1 text-[10px] font-bold text-emerald-600 uppercase tracking-wider"></p>
+                </div>
+                <input type="hidden" name="entry_mode" id="entryModeInput" value="single">
+                <input type="hidden" name="papers_config" id="papersConfigInput" value="">
+                <div class="space-y-1" id="maxScoreContainer">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Out Of <span class="text-indigo-500 normal-case">(this subject)</span></label>
+                    <input type="number" name="max_score" value="100" min="1" class="app-input w-full px-4 py-4 outline-none font-bold">
+                    <p class="text-[9px] text-slate-400 font-bold mt-1 ml-1">Saved per subject. Reports show marks out of 100.</p>
+                </div>
+                <div class="space-y-1" id="paperModeContainer">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Entry Mode</label>
+                    <select id="entryModeSelect" class="app-input w-full px-4 py-4 outline-none font-bold">
+                        <option value="single">Single Score Mode</option>
+                        <option value="multi">Full Multi-Paper Mode</option>
+                    </select>
+                </div>
+                <div class="space-y-1 hidden" id="paperConfigDisplay">
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Papers</label>
+                    <div id="paperConfigBadges" class="flex flex-wrap gap-1"></div>
+                </div>
             </div>
         </div>
 
-        <!-- Student Marks Table -->
-        <div class="app-card overflow-hidden shadow-xl mb-8" id="tableCard">
+        <div class="app-card overflow-hidden mb-8" id="tableCard">
             <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-50">
-                <h3 class="text-slate-900 font-black uppercase tracking-widest text-[10px]">Student Registry & Marks</h3>
-                <input type="text" id="studentSearch" placeholder="Filter students..." 
+                <div class="flex items-center gap-3">
+                    <span class="me-stepnum">3</span>
+                    <h3 class="text-slate-900 font-black uppercase tracking-widest text-[10px]">Enter marks</h3>
+                    <label class="flex items-center gap-2 cursor-pointer group">
+                        <input type="checkbox" id="missingOnly" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 transition-all">
+                        <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest group-hover:text-indigo-600 transition-colors">Missing Marks Only</span>
+                    </label>
+                </div>
+                <input type="text" id="studentSearch" placeholder="Search students by name or ADM..." 
                        class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-600 outline-none w-full sm:w-64 focus:ring-2 focus:ring-indigo-500/20">
             </div>
             <div class="marks-table-container">
                 <table class="marks-table">
                     <thead>
                         <tr class="bg-slate-50">
-                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">ADM</th>
-                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Student Name</th>
-                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right">Score</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('admission')">ADM</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('assessment')">Assessment #</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Gender</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('name')">Student Name</th>
+                            <th class="px-6 py-4 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right cursor-pointer hover:text-indigo-600 transition-colors" onclick="toggleSort('score')">Score / Marker</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-50" id="studentBody">
                         <tr>
-                            <td colspan="3" class="px-6 py-12 text-center text-slate-400 italic font-bold">Select stream and subject to load students.</td>
+                            <td colspan="5" class="px-6 py-12 text-center text-slate-400 italic font-bold">Select stream and subject to load students.</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
-            <div class="p-6 bg-slate-50/50 border-t border-slate-100 text-right">
-                <button type="submit" class="w-full sm:w-auto px-10 py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-100 hover:bg-indigo-700 active:scale-95 transition-all">
+        </div>
+
+        <div id="step-save" class="me-savebar flex justify-end mb-8">
+            <div class="me-savepill">
+                <button type="submit" class="me-save-btn">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     Save All Marks
                 </button>
             </div>
         </div>
     </form>
 
-    <!-- Analytics Section -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+    <div id="step-analytics" class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
         <div class="lg:col-span-2 app-card p-6">
             <div class="flex flex-col sm:flex-row items-center justify-between mb-8 gap-4">
                 <h3 class="text-lg font-black text-slate-900 uppercase tracking-tight">Performance Summary</h3>
@@ -274,21 +361,187 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/shepherd.js@10.0.1/dist/js/shepherd.min.js"></script>
 <script>
-    // Original logic maintained
+    function startMarksGuide() {
+        const isMobile = window.innerWidth < 768;
+        const tour = new Shepherd.Tour({
+            useModalOverlay: false, 
+            defaultStepOptions: {
+                classes: 'shadow-md',
+                scrollTo: { behavior: 'smooth', block: 'center' },
+                cancelIcon: { enabled: true } 
+            }
+        });
+
+        tour.addStep({
+            id: 'welcome',
+            text: 'Karibu! Hapa ndio walimu huweka alama za wanafunzi. It\'s very easy, acha nikuonyeshe.',
+            attachTo: { element: '#page-header-title', on: 'bottom' },
+            buttons: [
+                { text: 'Later', action: tour.cancel, classes: 'shepherd-button-secondary' },
+                { text: 'Nionyeshe', action: tour.next }
+            ]
+        });
+
+        tour.addStep({
+            id: 'filters',
+            text: 'Kwanza, chagua Grade, Stream, na Assessment unataka ku-record. Make sure "Out Of" iko sawa.',
+            attachTo: { element: '#step-filters', on: isMobile ? 'top' : 'bottom' },
+            buttons: [
+                { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
+                { text: 'Next', action: tour.next }
+            ]
+        });
+
+        tour.addStep({
+            id: 'subject',
+            text: 'Kisha chagua somo (Subject). Kumbuka lazima uchague Grade kwanza ndio masomo yatokee hapa.',
+            attachTo: { element: '#step-subject', on: isMobile ? 'top' : 'bottom' },
+            buttons: [
+                { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
+                { text: 'Next', action: tour.next }
+            ]
+        });
+
+        tour.addStep({
+            id: 'markers',
+            text: 'Hapa kwa table, unaweza weka alama. Tumia "Y" kama mwanafunzi alifuta mtihani (Cancelled) au "X" kama hakuonekana.',
+            attachTo: { element: '#tableCard', on: 'top' },
+            buttons: [
+                { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
+                { text: 'Next', action: tour.next }
+            ]
+        });
+
+        tour.addStep({
+            id: 'save',
+            text: 'Ukimaliza kila kitu, usisahau ku-click "Save All Marks" hapa chini. Sawa?',
+            attachTo: { element: '#step-save', on: 'top' },
+            buttons: [
+                { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
+                { text: 'Next', action: tour.next }
+            ]
+        });
+
+        tour.addStep({
+            id: 'analytics',
+            text: 'Mwishowe, unaweza kuona summary ya performance ya darasa lako hapa chini. Inasaidia sana kujua progress ya wanafunzi.',
+            attachTo: { element: '#step-analytics', on: 'top' },
+            buttons: [
+                { text: 'Back', action: tour.back, classes: 'shepherd-button-secondary' },
+                { text: 'Finish', action: tour.complete }
+            ]
+        });
+
+        tour.start();
+    }
+
+    window.addEventListener('load', () => {
+        if (!localStorage.getItem('marks_entry_onboarded')) {
+            setTimeout(startMarksGuide, 1000);
+            localStorage.setItem('marks_entry_onboarded', 'true');
+        }
+    });
+
     const gradeSelect = document.getElementById('gradeSelect');
     const streamSelect = document.getElementById('streamSelect');
     const assessmentSelect = document.getElementById('assessmentSelect');
+    const yearFilter = document.getElementById('yearFilter');
+    const termFilter = document.getElementById('termFilter');
     const subjectSelect = document.getElementById('subjectSelect');
+    const missingOnly = document.getElementById('missingOnly');
+    const pathwayContainer = document.getElementById('pathwayContainer');
+    const pathwaySelect = document.getElementById('pathwaySelect');
+
+    const allAssessmentOptions = Array.from(assessmentSelect.options)
+        .filter(opt => opt.value !== "") 
+        .map(opt => ({
+            id: opt.value,
+            name: opt.textContent,
+            year: opt.dataset.year ? String(opt.dataset.year).replace(/,/g, '').trim() : "",
+            term: opt.dataset.term ? String(opt.dataset.term) : "",
+            type: opt.dataset.type || 'ALL',
+            grades: opt.dataset.grades ? opt.dataset.grades.split(',').filter(Boolean) : []
+        }));
+
+    function filterAssessments() {
+        setSelectLoading(assessmentSelect, true, 'Loading assessments...');
+
+        const year = yearFilter.value ? String(yearFilter.value).replace(/,/g, '').trim() : "";
+        const term = termFilter.value;
+        const grade = gradeSelect.value;
+        const currentValue = assessmentSelect.value;
+
+        assessmentSelect.innerHTML = '<option value="">-- Select Assessment --</option>';
+        let found = false;
+
+        allAssessmentOptions.forEach(opt => {
+            const matchYear = !year || opt.year === year;
+            const matchTerm = !term || opt.term === term;
+            const matchGrade = !grade || opt.grades.length === 0 || opt.grades.includes(grade);
+            if (matchYear && matchTerm && matchGrade) {
+                const newOpt = document.createElement('option');
+                newOpt.value = opt.id;
+                newOpt.textContent = opt.name;
+                assessmentSelect.appendChild(newOpt);
+                if (opt.id === currentValue) found = true;
+            }
+        });
+
+        if (found) assessmentSelect.value = currentValue;
+        setSelectLoading(assessmentSelect, false);
+    }
+
+    yearFilter.addEventListener('change', filterAssessments);
+    termFilter.addEventListener('change', filterAssessments);
+
+    filterAssessments();
     const studentBody = document.getElementById('studentBody');
     const studentSearch = document.getElementById('studentSearch');
+    let currentSort = 'name';
+    let currentPaperConfig = [];
+    let currentEntryMode = 'single';
+    let currentCalcMode = 'direct_sum';
 
-    // Store all subjects once
+    function toggleSort(s) {
+        currentSort = s;
+        loadStudents();
+    }
+
+    studentSearch.addEventListener('input', () => {
+        const query = studentSearch.value.toLowerCase();
+        const rows = studentBody.querySelectorAll('tr');
+        rows.forEach(row => {
+            if (row.cells.length < 3) return; 
+            const text = row.textContent.toLowerCase();
+            row.style.display = text.includes(query) ? '' : 'none';
+        });
+    });
+
     const allSubjectOptions = Array.from(subjectSelect.options).slice(1).map(opt => ({
         id: opt.value,
         text: opt.dataset.text,
         cats: JSON.parse(opt.dataset.cats || "[]")
     }));
+
+    function setSelectLoading(select, isLoading, loadingText) {
+        if (!select) return;
+        if (isLoading) {
+            select.disabled = true;
+            select.classList.add('dropdown-loading');
+            select.innerHTML = `<option value="">${loadingText || 'Loading...'}</option>`;
+        } else {
+            select.disabled = false;
+            select.classList.remove('dropdown-loading');
+        }
+    }
+
+    function isTrackEligibleGrade() {
+        const selectedOpt = gradeSelect.options[gradeSelect.selectedIndex];
+        const gradeName = selectedOpt ? selectedOpt.dataset.gradeName : '';
+        return ['Grade 9', 'Grade 10', 'Grade 11'].includes(gradeName);
+    }
 
     const gradeStreams = {
         {% for grade in grades %}
@@ -302,6 +555,326 @@
 
     const gradeCatMap = {{ grade_cat_map|safe }};
     const PERSIST_KEY = 'marks_entry_filters_{{ request.user.id }}';
+    const maxScoreInput = document.querySelector('input[name="max_score"]');
+
+    let hasUnsavedChanges = false;
+    let changeCount = 0;
+    let autoSaveTimeout = null;
+    let dirtyInputs = new Set();
+    let maxScoreMap = {};
+
+    function maxScoreKey(assessmentId, subjectId) {
+        return `${assessmentId}_${subjectId}`;
+    }
+
+    function persistCurrentMaxScore() {
+        const assessmentId = assessmentSelect.value;
+        const subjectId = subjectSelect.value;
+        if (!assessmentId || !subjectId || !maxScoreInput) return;
+        maxScoreMap[maxScoreKey(assessmentId, subjectId)] = maxScoreInput.value || '100';
+    }
+
+    function applyMaxScore(value) {
+        if (!maxScoreInput) return;
+        maxScoreInput.value = value || 100;
+        // Only the single-score field uses the global "Out Of" maximum
+        document.querySelectorAll('input[name="score"]').forEach(input => {
+            if (!input.classList.contains('paper-input')) {
+                input.max = maxScoreInput.value;
+            }
+        });
+        updateAnalytics();
+    }
+
+    function updatePaperConfigDisplay() {
+        const container = document.getElementById('paperConfigDisplay');
+        const badges = document.getElementById('paperConfigBadges');
+        const pcInput = document.getElementById('papersConfigInput');
+        if (!container || !badges) return;
+
+        if (currentEntryMode !== 'multi' || !currentPaperConfig.length) {
+            container.classList.add('hidden');
+            if (pcInput) pcInput.value = '';
+            return;
+        }
+
+        container.classList.remove('hidden');
+        badges.innerHTML = currentPaperConfig.map(p =>
+            `<div class="flex items-center gap-1 px-2 py-1 bg-indigo-50 text-indigo-700 rounded-md text-[9px] font-bold border border-indigo-100">
+                <span class="whitespace-nowrap">${p.paper_name || p.paper_code}</span>
+                <span class="text-slate-400">/</span>
+                <input type="number" data-paper-code="${p.paper_code}" class="paper-max-marks w-12 px-1 py-0.5 bg-white border border-indigo-100 rounded text-center text-[9px] font-black" value="${p.max_marks}" min="1" step="1">
+            </div>`
+        ).join('');
+
+        if (pcInput) pcInput.value = JSON.stringify(currentPaperConfig);
+
+        badges.querySelectorAll('.paper-max-marks').forEach(input => {
+            input.addEventListener('input', updatePaperConfigFromInputs);
+        });
+    }
+
+    function updatePaperConfigFromInputs() {
+        const pcInput = document.getElementById('papersConfigInput');
+        if (!currentPaperConfig.length) return;
+
+        document.querySelectorAll('.paper-max-marks').forEach(input => {
+            const code = input.dataset.paperCode;
+            const paper = currentPaperConfig.find(p => p.paper_code === code);
+            if (!paper) return;
+            const val = parseInt(input.value, 10);
+            paper.max_marks = !isNaN(val) && val > 0 ? val : paper.max_marks;
+        });
+
+        if (pcInput) pcInput.value = JSON.stringify(currentPaperConfig);
+
+        const newTotal = currentPaperConfig.reduce((sum, p) => sum + (parseInt(p.max_marks, 10) || 0), 0);
+        if (maxScoreInput) {
+            maxScoreInput.value = newTotal;
+            maxScoreInput.max = newTotal;
+        }
+
+        document.querySelectorAll('.paper-input').forEach(input => {
+            const paper = currentPaperConfig.find(p => p.paper_code === input.dataset.paperCode);
+            if (!paper) return;
+            input.dataset.maxMarks = paper.max_marks;
+            input.max = paper.max_marks;
+            input.placeholder = `/${paper.max_marks}`;
+            validatePaperInput(input);
+            displayPaperTotalForRow(input.closest('tr'));
+        });
+
+        updateAnalytics();
+    }
+
+    function calculatePaperTotal(paperInputs) {
+        if (!currentPaperConfig.length) return { total: 0, max: 0, percentage: 0, entered: 0 };
+
+        const scores = {};
+        let total = 0;
+        let max = 0;
+        let entered = 0;
+
+        currentPaperConfig.forEach(p => {
+            const input = paperInputs.find(i => i.dataset.paperCode === p.paper_code);
+            const raw = input ? input.value.trim() : '';
+            const val = raw === '' ? null : parseFloat(raw);
+            if (val !== null && !isNaN(val)) {
+                scores[p.paper_code] = val;
+                total += val;
+                max += p.max_marks;
+                entered += 1;
+            }
+        });
+
+        // Practical-weighted sciences: ((P1 + P2)/2 + P3) / 120 * 100 (only if all 3 entered)
+        let percentage = 0;
+        if (entered > 0) {
+            if (currentCalcMode === 'practical_weighted' && entered === 3 && 'p1' in scores && 'p2' in scores && 'p3' in scores) {
+                const weighted = (scores.p1 + scores.p2) / 2 + (scores.p3 || 0);
+                percentage = max > 0 ? (weighted / 120) * 100 : 0;
+            } else {
+                percentage = max > 0 ? (total / max) * 100 : 0;
+            }
+        }
+
+        return { total, max, percentage, entered, scores };
+    }
+
+    function validatePaperInput(input) {
+        const max = parseFloat(input.dataset.maxMarks) || 100;
+        const val = parseFloat(input.value);
+        if (!isNaN(val) && (val < 0 || val > max)) {
+            input.classList.add('border-rose-500', 'text-rose-600');
+            input.classList.remove('border-slate-200');
+        } else {
+            input.classList.remove('border-rose-500', 'text-rose-600');
+            input.classList.add('border-slate-200');
+        }
+    }
+
+    function buildStudentRow(s, displayValue, maxScore, entryMode, paperConfig, calcMode) {
+        const isMulti = entryMode === 'multi' && paperConfig.length > 0;
+        const hasY = displayValue === 'Y';
+
+        if (isMulti) {
+            const paperInputs = paperConfig.map(p => {
+                const val = (s.paper_scores && s.paper_scores[p.paper_code] !== undefined) ? s.paper_scores[p.paper_code] : '';
+                return `<div class="flex flex-col items-center gap-1 w-20">
+                    <span class="text-[9px] font-bold text-slate-500 text-center leading-tight" title="${p.paper_name}">${p.paper_name}</span>
+                    <input type="number" step="0.5" data-paper-code="${p.paper_code}" data-max-marks="${p.max_marks}"
+                        value="${hasY ? '' : val}" placeholder="/${p.max_marks}" min="0" max="${p.max_marks}"
+                        ${hasY ? 'disabled' : ''}
+                        oninput="validatePaperInput(this); syncPaperScores(this)"
+                        class="score-input paper-input w-full text-center ${hasY ? 'opacity-30 pointer-events-none' : ''}">
+                </div>`;
+            }).join('');
+
+            const totalDisplay = `<span class="total-paper-display text-[10px] font-bold text-slate-500 ml-2"></span>`;
+            const incompleteBadge = `<span class="incomplete-badge hidden text-[9px] font-bold text-amber-600 ml-2">Incomplete</span>`;
+
+            return `
+                <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.adm}</td>
+                <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.assessment_no || '---'}</td>
+                <td class="px-6 py-4 text-slate-500 font-bold text-xs uppercase">${s.gender}</td>
+                <td class="px-6 py-4">
+                    <div class="text-slate-900 font-bold">${s.name}</div>
+                    <input type="hidden" name="student_id" value="${s.id}">
+                    <input type="hidden" name="paper_scores" class="paper-scores-input" value="${JSON.stringify(s.paper_scores || {})}">
+                    <input type="hidden" name="score" data-student-id="${s.id}" value="${hasY ? '-1' : ''}">
+                </td>
+                <td class="px-6 py-4">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <div class="marker-group flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+                            <button type="button" onclick="setMarker(this, 'Y')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${hasY ? 'bg-white shadow-sm text-amber-600' : 'text-slate-400'}">Y</button>
+                            <button type="button" onclick="setMarker(this, 'X')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${displayValue === '' ? 'bg-white shadow-sm text-rose-600' : 'text-slate-400'}">X</button>
+                        </div>
+                        <div class="paper-inputs flex items-start gap-2" data-calc-mode="${calcMode}">${paperInputs}</div>
+                        ${totalDisplay}
+                        ${incompleteBadge}
+                    </div>
+                </td>
+            `;
+        }
+
+        return `
+            <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.adm}</td>
+            <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.assessment_no || '---'}</td>
+            <td class="px-6 py-4 text-slate-500 font-bold text-xs uppercase">${s.gender}</td>
+            <td class="px-6 py-4">
+                <div class="text-slate-900 font-bold">${s.name}</div>
+                <input type="hidden" name="student_id" value="${s.id}">
+                <input type="hidden" name="paper_scores" class="paper-scores-input" value="{}">
+            </td>
+            <td class="px-6 py-4">
+            <div class="flex items-center justify-end gap-2">
+                <div class="marker-group flex bg-slate-100 p-1 rounded-lg border border-slate-200">
+                    <button type="button" onclick="setMarker(this, 'Y')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${displayValue === 'Y' ? 'bg-white shadow-sm text-amber-600' : 'text-slate-400'}">Y</button>
+                    <button type="button" onclick="setMarker(this, 'X')" class="px-2 py-1 text-[10px] font-black rounded hover:bg-white transition-all ${displayValue === '' ? 'bg-white shadow-sm text-rose-600' : 'text-slate-400'}">X</button>
+                </div>
+                <input type="number" step="0.5" name="score" value="${displayValue === 'Y' || displayValue === 'X' ? '' : displayValue}"
+                    data-student-id="${s.id}"
+                    placeholder="0.0"
+                    min="0"
+                    max="${maxScore}"
+                    oninput="validateScore(this)"
+                    class="score-input ${hasY ? 'opacity-30 pointer-events-none' : ''}">
+            </div>
+        </td>
+        `;
+    }
+
+    function displayPaperTotalForRow(row) {
+        const paperInputs = Array.from(row.querySelectorAll('.paper-input'));
+        const hidden = row.querySelector('.paper-scores-input');
+        const totalDisplay = row.querySelector('.total-paper-display');
+        const incompleteBadge = row.querySelector('.incomplete-badge');
+
+        const result = calculatePaperTotal(paperInputs);
+        if (hidden) hidden.value = JSON.stringify(result.scores || {});
+
+        if (totalDisplay) {
+            totalDisplay.textContent = result.entered > 0 ? `${result.percentage.toFixed(2)}%` : '';
+        }
+        if (incompleteBadge) {
+            incompleteBadge.classList.toggle('hidden', !result.incomplete);
+        }
+    }
+
+    function syncPaperScores(input) {
+        const row = input.closest('tr');
+        displayPaperTotalForRow(row);
+
+        const anyValue = input.value.trim() !== '';
+        if (anyValue) {
+            input.classList.remove('score-unsaved');
+            input.classList.add('score-saved');
+        }
+        updateAnalytics();
+
+        hasUnsavedChanges = true;
+        changeCount++;
+        clearTimeout(autoSaveTimeout);
+        autoSaveTimeout = setTimeout(autoSaveMarks, 500);
+    }
+
+    async function restoreMaxScoreForSelection() {
+        const assessmentId = assessmentSelect.value;
+        const subjectId = subjectSelect.value;
+        if (!assessmentId || !subjectId) {
+            applyMaxScore(100);
+            return;
+        }
+        
+        // First try to fetch from database
+        try {
+            const response = await fetch(`{% url 'portal:get_subject_max_score_ajax' %}?assessment_id=${assessmentId}&subject_id=${subjectId}`);
+            const data = await response.json();
+            if (data.max_score) {
+                applyMaxScore(data.max_score);
+                // Update local cache
+                maxScoreMap[maxScoreKey(assessmentId, subjectId)] = data.max_score;
+                return;
+            }
+        } catch (err) {
+            console.error('Failed to fetch max score from server:', err);
+        }
+        
+        // Fall back to local cache
+        const cached = maxScoreMap[maxScoreKey(assessmentId, subjectId)];
+        applyMaxScore(cached || 100);
+    }
+
+    function showAutoSaveStatus(show) {
+        const indicator = document.getElementById('autoSaveIndicator');
+        if (!indicator) return;
+        if (show) indicator.classList.remove('hidden');
+        else setTimeout(() => indicator.classList.add('hidden'), 1500);
+    }
+
+    async function autoSaveMarks() {
+        if (!hasUnsavedChanges) return;
+        
+        const form = document.getElementById('marksForm');
+        const formData = new FormData(form);
+        
+        if (!formData.get('assessment') || !formData.get('subject')) return;
+        if (!formData.get('stream') && !formData.get('grade_id')) return;
+
+        persistCurrentMaxScore();
+        saveFilters();
+
+        showAutoSaveStatus(true);
+        try {
+            const response = await fetch("{% url 'portal:marks_entry' %}", {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+                }
+            });
+            const data = await response.json();
+            if (data.status === 'success') {
+                hasUnsavedChanges = false;
+                changeCount = 0;
+                dirtyInputs.forEach(input => {
+                    if (input.classList.contains('border-rose-500')) {
+                        input.classList.remove('score-saved');
+                        input.classList.add('score-unsaved');
+                    } else {
+                        input.classList.remove('score-unsaved');
+                        input.classList.add('score-saved');
+                    }
+                });
+                dirtyInputs.clear();
+            }
+        } catch (err) {
+            console.error('Auto-save failed:', err);
+        } finally {
+            showAutoSaveStatus(false);
+        }
+    }
 
     function saveFilters() {
         const filters = {
@@ -309,18 +882,39 @@
             stream: streamSelect.value,
             assessment: assessmentSelect.value,
             subject: subjectSelect.value,
-            max_score: document.querySelector('input[name="max_score"]').value
+            pathway: pathwaySelect ? pathwaySelect.value : '',
+            max_score_map: maxScoreMap,
+            year: yearFilter.value,
+            term: termFilter.value,
+            missing_only: missingOnly.checked
         };
         localStorage.setItem(PERSIST_KEY, JSON.stringify(filters));
+        
+        const bulkUploadLink = document.getElementById('bulkUploadLink');
+        if (bulkUploadLink) {
+            const params = new URLSearchParams({
+                grade_id: filters.grade,
+                stream_id: filters.stream,
+                pathway_id: filters.pathway,
+                assessment_id: filters.assessment,
+                subject_id: filters.subject,
+                subject_mode: filters.subject_mode || 'single'
+            });
+            bulkUploadLink.href = `{% url 'portal:bulk_upload_marks' %}?${params.toString()}`;
+        }
     }
 
     function filterSubjects() {
+        setSelectLoading(subjectSelect, true, 'Loading subjects...');
+
         const selectedGradeId = gradeSelect.value;
         const selectedCat = gradeCatMap[selectedGradeId] || "";
-        
-        // Clear and rebuild options
+
         subjectSelect.innerHTML = '<option value="">-- Select Subject --</option>';
-        
+
+        const trackContainer = document.getElementById('trackContainer');
+        if (trackContainer) trackContainer.style.display = 'none';
+
         if (selectedGradeId) {
             document.getElementById('gradeHint').classList.add('hidden');
             allSubjectOptions.forEach(opt => {
@@ -335,110 +929,620 @@
         } else {
             document.getElementById('gradeHint').classList.remove('hidden');
         }
+        setSelectLoading(subjectSelect, false);
+    }
+
+    async function loadSubjectsForPathway(pathwayId, trackId = null) {
+        setSelectLoading(subjectSelect, true, 'Loading subjects...');
+        const trackContainer = document.getElementById('trackContainer');
+        const trackSelect = document.getElementById('trackSelect');
+        const trackEligible = isTrackEligibleGrade();
+        if (trackSelect && trackEligible) setSelectLoading(trackSelect, true, 'Loading tracks...');
+
+        try {
+            const params = new URLSearchParams({
+                pathway_id: pathwayId,
+                grade_id: gradeSelect.value
+            });
+            if (trackEligible && trackId) params.set('track_id', trackId);
+            const url = `{% url 'portal:pathway_subjects' %}?${params.toString()}`;
+            const res = await fetch(url);
+            const data = await res.json();
+
+            // Only populate track selector for Grade 9, 10, or 11
+            if (trackEligible && data.tracks && data.tracks.length) {
+                trackContainer.style.display = '';
+                trackSelect.innerHTML = '<option value="">-- All Subjects --</option>';
+                data.tracks.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.id;
+                    opt.textContent = t.name;
+                    trackSelect.appendChild(opt);
+                });
+            } else {
+                trackContainer.style.display = 'none';
+                if (trackSelect) trackSelect.value = '';
+            }
+
+            // Load subjects for pathway (optionally filtered by track)
+            if (data.subjects && data.subjects.length) {
+                data.subjects.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.id;
+                    // Mark compulsory subjects with a star indicator
+                    if (s.is_compulsory) {
+                        opt.textContent = `⭐ ${s.name} (${s.system}) - Compulsory`;
+                        opt.style.fontWeight = 'bold';
+                        opt.style.color = '#059669';
+                    } else {
+                        opt.textContent = `${s.name} (${s.system})`;
+                    }
+                    subjectSelect.appendChild(opt);
+                });
+            } else {
+                subjectSelect.innerHTML = '<option value="">-- No subjects configured for this pathway --</option>';
+            }
+        } catch (err) {
+            console.error('Failed to load pathway subjects', err);
+            filterSubjects();
+        } finally {
+            setSelectLoading(subjectSelect, false);
+            if (trackSelect && trackEligible) setSelectLoading(trackSelect, false);
+        }
+    }
+
+    async function loadSubjectsForTrack(trackId) {
+        const pathwayId = document.getElementById('pathwaySelect').value;
+        if (!isTrackEligibleGrade()) {
+            // Track selector should not be visible for non-eligible grades
+            if (pathwayId) {
+                await loadSubjectsForPathway(pathwayId);
+            } else {
+                filterSubjects();
+            }
+            return;
+        }
+
+        setSelectLoading(subjectSelect, true, 'Loading subjects...');
+
+        try {
+            const params = new URLSearchParams({
+                pathway_id: pathwayId,
+                track_id: trackId,
+                grade_id: gradeSelect.value
+            });
+            const url = `{% url 'portal:pathway_subjects' %}?${params.toString()}`;
+            const res = await fetch(url);
+            const data = await res.json();
+
+            if (data.subjects && data.subjects.length) {
+                data.subjects.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s.id;
+                    // Mark compulsory subjects with a star indicator
+                    if (s.is_compulsory) {
+                        opt.textContent = `⭐ ${s.name} (${s.system}) - Compulsory`;
+                        opt.style.fontWeight = 'bold';
+                        opt.style.color = '#059669';
+                    } else {
+                        opt.textContent = `${s.name} (${s.system})`;
+                    }
+                    subjectSelect.appendChild(opt);
+                });
+            } else {
+                subjectSelect.innerHTML = '<option value="">-- No subjects for this track --</option>';
+            }
+        } catch (err) {
+            console.error('Failed to load track subjects', err);
+            filterSubjects();
+        } finally {
+            setSelectLoading(subjectSelect, false);
+        }
     }
 
     function updateStreams() {
+        setSelectLoading(streamSelect, true, 'Loading streams...');
+
         const streams = gradeStreams[gradeSelect.value] || [];
         streamSelect.innerHTML = '<option value="">-- Select Stream --</option>';
+        if (gradeSelect.value && streams.length === 0) {
+            const opt = document.createElement('option');
+            opt.value = '';
+            opt.textContent = 'Entire Grade (No Streams)';
+            opt.selected = true;
+            streamSelect.appendChild(opt);
+            setSelectLoading(streamSelect, false);
+            return;
+        }
         streams.forEach(s => {
             const opt = document.createElement('option');
             opt.value = s.id;
             opt.textContent = s.name;
             streamSelect.appendChild(opt);
         });
+        setSelectLoading(streamSelect, false);
     }
 
-    gradeSelect.addEventListener('change', function() {
-        updateStreams();
-        filterSubjects();
+    async function handleFilterChange() {
+        if (hasUnsavedChanges) {
+            await autoSaveMarks();
+        }
         saveFilters();
+        loadStudents();
+    }
+
+    gradeSelect.addEventListener('change', async function() {
+        updateStreams();
+        filterAssessments();
+
+        // Show pathway selector if this grade requires a pathway (e.g., Grade 10-12)
+        const selectedOpt = gradeSelect.options[gradeSelect.selectedIndex];
+        const requiresPathway = selectedOpt ? selectedOpt.dataset.requiresPathway === '1' : false;
+        const trackContainer = document.getElementById('trackContainer');
+        if (requiresPathway) {
+            pathwayContainer.style.display = '';
+        } else {
+            pathwayContainer.style.display = 'none';
+            pathwaySelect.value = '';
+            if (trackContainer) trackContainer.style.display = 'none';
+        }
+
+        // If a pathway is selected, load its subjects; otherwise use category-based filter
+        if (pathwaySelect && pathwaySelect.value) {
+            await loadSubjectsForPathway(pathwaySelect.value);
+        } else {
+            filterSubjects();
+        }
+
+        await handleFilterChange();
+    });
+
+    if (pathwaySelect) {
+        pathwaySelect.addEventListener('change', async function() {
+            if (this.value) {
+                await loadSubjectsForPathway(this.value);
+            } else {
+                filterSubjects();
+            }
+            subjectSelect.value = '';
+            await handleFilterChange();
+        });
+    }
+
+    const trackSelect = document.getElementById('trackSelect');
+    if (trackSelect) {
+        trackSelect.addEventListener('change', async function() {
+            if (this.value) {
+                await loadSubjectsForTrack(this.value);
+            } else {
+                const pathwayId = document.getElementById('pathwaySelect').value;
+                if (pathwayId) {
+                    await loadSubjectsForPathway(pathwayId);
+                } else {
+                    filterSubjects();
+                }
+            }
+            subjectSelect.value = '';
+            await handleFilterChange();
+        });
+    }
+
+    streamSelect.addEventListener('change', handleFilterChange);
+    assessmentSelect.addEventListener('change', async function() {
+        await restoreMaxScoreForSelection();
+        await handleFilterChange();
+        
+        // Show deadline if assessment has one
+        const selectedOption = this.options[this.selectedIndex];
+        const deadline = selectedOption.dataset.deadline;
+        const deadlineDisplay = document.getElementById('deadlineDisplay');
+        const deadlineBadge = document.getElementById('deadlineBadge');
+        const deadlineIcon = document.getElementById('deadlineIcon');
+        const deadlineLabel = document.getElementById('deadlineLabel');
+        const deadlineText = document.getElementById('deadlineText');
+        
+        
+        if (deadline && deadline !== '' && deadline !== 'None') {
+            const deadlineDate = new Date(deadline);
+            const formattedDate = deadlineDate.toLocaleDateString('en-US', { 
+                month: 'short', 
+                day: 'numeric', 
+                year: 'numeric' 
+            });
+            deadlineText.textContent = formattedDate;
+            deadlineDisplay.classList.remove('hidden');
+            
+            // Check if deadline is approaching or passed
+            const today = new Date();
+            const daysUntilDeadline = Math.ceil((deadlineDate - today) / (1000 * 60 * 60 * 24));
+            
+            if (daysUntilDeadline < 0) {
+                deadlineBadge.className = 'inline-flex items-center gap-1 px-3 py-1 bg-red-50 border border-red-200 rounded-lg';
+                deadlineIcon.textContent = '⚠️';
+                deadlineIcon.className = 'text-red-600';
+                deadlineLabel.className = 'text-[10px] font-bold text-red-700 uppercase tracking-wider';
+                deadlineText.textContent = `${formattedDate} (Overdue by ${Math.abs(daysUntilDeadline)} days)`;
+            } else if (daysUntilDeadline <= 3) {
+                deadlineBadge.className = 'inline-flex items-center gap-1 px-3 py-1 bg-orange-50 border border-orange-200 rounded-lg';
+                deadlineIcon.textContent = '⏰';
+                deadlineIcon.className = 'text-orange-600';
+                deadlineLabel.className = 'text-[10px] font-bold text-orange-700 uppercase tracking-wider';
+                deadlineText.textContent = `${formattedDate} (${daysUntilDeadline} days left)`;
+            } else {
+                // Reset to default styling for normal deadlines
+                deadlineBadge.className = 'inline-flex items-center gap-1 px-3 py-1 bg-amber-50 border border-amber-200 rounded-lg';
+                deadlineIcon.textContent = '📅';
+                deadlineIcon.className = 'text-amber-600';
+                deadlineLabel.className = 'text-[10px] font-bold text-amber-700 uppercase tracking-wider';
+                deadlineText.textContent = formattedDate;
+            }
+        } else {
+            deadlineDisplay.classList.add('hidden');
+        }
+    });
+    subjectSelect.addEventListener('change', async function() {
+        await restoreMaxScoreForSelection();
+        await handleFilterChange();
+    });
+    missingOnly.addEventListener('change', handleFilterChange);
+    yearFilter.addEventListener('change', async () => { filterAssessments(); await handleFilterChange(); });
+    termFilter.addEventListener('change', async () => { filterAssessments(); await handleFilterChange(); });
+    document.querySelector('input[name="max_score"]').addEventListener('input', () => {
+        persistCurrentMaxScore();
+        saveFilters();
+        document.querySelectorAll('input[name="score"]').forEach(input => {
+            if (!input.classList.contains('paper-input')) {
+                input.max = maxScoreInput.value || 100;
+            }
+        });
+        updateAnalytics();
+    });
+
+    document.getElementById('entryModeSelect').addEventListener('change', (e) => {
+        currentEntryMode = e.target.value;
+        document.getElementById('entryModeInput').value = currentEntryMode;
+        updatePaperConfigDisplay();
         loadStudents();
     });
 
-    streamSelect.addEventListener('change', () => { saveFilters(); loadStudents(); });
-    assessmentSelect.addEventListener('change', () => { saveFilters(); loadStudents(); });
-    subjectSelect.addEventListener('change', () => { saveFilters(); loadStudents(); });
-    document.querySelector('input[name="max_score"]').addEventListener('input', saveFilters);
-
-    // Initial filter & Restoration
-    function init() {
+    async function init() {
         const data = localStorage.getItem(PERSIST_KEY);
-        if (data) {
-            const f = JSON.parse(data);
-            if (f.grade) {
-                gradeSelect.value = f.grade;
-                updateStreams();
+        const f = data ? JSON.parse(data) : {};
+
+        if (f.year) yearFilter.value = f.year;
+        if (f.term) termFilter.value = f.term;
+
+        if (f.grade) {
+            gradeSelect.value = f.grade;
+            updateStreams();
+            const selOpt = gradeSelect.options[gradeSelect.selectedIndex];
+            if (selOpt && selOpt.dataset.requiresPathway === '1') {
+                pathwayContainer.style.display = '';
+                if (f.pathway) {
+                    pathwaySelect.value = f.pathway;
+                    loadSubjectsForPathway(f.pathway);
+                }
+            } else {
                 filterSubjects();
-                if (f.stream) streamSelect.value = f.stream;
-                if (f.assessment) assessmentSelect.value = f.assessment;
-                if (f.subject) subjectSelect.value = f.subject;
-                if (f.max_score) document.querySelector('input[name="max_score"]').value = f.max_score;
             }
         } else {
             filterSubjects();
         }
+
+        filterAssessments();
+        if (f.stream) streamSelect.value = f.stream;
+        if (f.assessment) assessmentSelect.value = f.assessment;
+        if (f.subject) subjectSelect.value = f.subject;
+        
+        // Show deadline if assessment is already selected
+        if (f.assessment) {
+            const selectedOption = assessmentSelect.options[assessmentSelect.selectedIndex];
+            
+            if (selectedOption && selectedOption.dataset.deadline) {
+                const deadline = selectedOption.dataset.deadline;
+                const deadlineDisplay = document.getElementById('deadlineDisplay');
+                const deadlineBadge = document.getElementById('deadlineBadge');
+                const deadlineIcon = document.getElementById('deadlineIcon');
+                const deadlineLabel = document.getElementById('deadlineLabel');
+                const deadlineText = document.getElementById('deadlineText');
+                
+                
+                if (deadline && deadline !== '' && deadline !== 'None') {
+                    const deadlineDate = new Date(deadline);
+                    const formattedDate = deadlineDate.toLocaleDateString('en-US', { 
+                        month: 'short', 
+                        day: 'numeric', 
+                        year: 'numeric' 
+                    });
+                    deadlineText.textContent = formattedDate;
+                    deadlineDisplay.classList.remove('hidden');
+                    
+                    // Check if deadline is approaching or passed
+                    const today = new Date();
+                    const daysUntilDeadline = Math.ceil((deadlineDate - today) / (1000 * 60 * 60 * 24));
+                    
+                    if (daysUntilDeadline < 0) {
+                        deadlineBadge.className = 'inline-flex items-center gap-1 px-3 py-1 bg-red-50 border border-red-200 rounded-lg';
+                        deadlineIcon.textContent = '⚠️';
+                        deadlineIcon.className = 'text-red-600';
+                        deadlineLabel.className = 'text-[10px] font-bold text-red-700 uppercase tracking-wider';
+                        deadlineText.textContent = `${formattedDate} (Overdue by ${Math.abs(daysUntilDeadline)} days)`;
+                    } else if (daysUntilDeadline <= 3) {
+                        deadlineBadge.className = 'inline-flex items-center gap-1 px-3 py-1 bg-orange-50 border border-orange-200 rounded-lg';
+                        deadlineIcon.textContent = '⏰';
+                        deadlineIcon.className = 'text-orange-600';
+                        deadlineLabel.className = 'text-[10px] font-bold text-orange-700 uppercase tracking-wider';
+                        deadlineText.textContent = `${formattedDate} (${daysUntilDeadline} days left)`;
+                    } else {
+                        // Reset to default styling for normal deadlines
+                        deadlineBadge.className = 'inline-flex items-center gap-1 px-3 py-1 bg-amber-50 border border-amber-200 rounded-lg';
+                        deadlineIcon.textContent = '📅';
+                        deadlineIcon.className = 'text-amber-600';
+                        deadlineLabel.className = 'text-[10px] font-bold text-amber-700 uppercase tracking-wider';
+                        deadlineText.textContent = formattedDate;
+                    }
+                }
+            }
+        }
+        if (f.max_score_map) {
+            maxScoreMap = f.max_score_map;
+        } else if (f.max_score) {
+            // Legacy single max_score from older sessions
+            if (f.assessment && f.subject) {
+                maxScoreMap[maxScoreKey(f.assessment, f.subject)] = f.max_score;
+            }
+        }
+        await restoreMaxScoreForSelection();
+        if (f.missing_only !== undefined) missingOnly.checked = f.missing_only;
+
         loadStudents();
     }
 
     init();
 
+    function validateScore(input) {
+        const max = parseFloat(document.querySelector('input[name="max_score"]').value) || 100;
+        const val = parseFloat(input.value);
+        if (val < 0 || val > max) {
+            input.classList.add('border-rose-500', 'text-rose-600');
+            input.classList.remove('border-slate-200');
+        } else {
+            input.classList.remove('border-rose-500', 'text-rose-600');
+            input.classList.add('border-slate-200');
+        }
+        updateAnalytics();
+    }
+
+    function animateScroll(container) {
+        if (!container || container.scrollHeight <= container.clientHeight && container.scrollWidth <= container.clientWidth) return;
+        
+        setTimeout(() => {
+            const scrollWidth = container.scrollWidth - container.clientWidth;
+            const scrollHeight = Math.min(container.scrollHeight - container.clientHeight, 100);
+
+            container.scrollTo({ left: scrollWidth > 0 ? 100 : 0, top: scrollHeight > 0 ? 50 : 0, behavior: 'smooth' });
+            
+            setTimeout(() => {
+                container.scrollTo({ left: 0, top: 0, behavior: 'smooth' });
+            }, 800);
+        }, 500);
+    }
+
     function loadStudents() {
+        const gradeId = gradeSelect.value;
         const streamId = streamSelect.value;
+        const gradeHasStreams = (gradeStreams[gradeId] || []).length > 0;
+        const selectedGradeOpt = gradeSelect.options[gradeSelect.selectedIndex];
+        const gradeRequiresPathway = selectedGradeOpt ? selectedGradeOpt.dataset.requiresPathway === '1' : false;
+        const pathwayId = pathwaySelect ? pathwaySelect.value : '';
         const assessmentId = assessmentSelect.value;
         const subjectId = subjectSelect.value;
+        const term = termFilter.value;
+        const tableCard = document.getElementById('tableCard');
         
-        if (!streamId || !assessmentId || !subjectId) {
+        if (!term) {
+            tableCard.style.opacity = '0.5';
+            tableCard.style.pointerEvents = 'none';
+            studentBody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-500 italic font-bold">
+                <span class="block text-2xl mb-2">🔒</span>
+                Marks entry is disabled for "All Terms".<br>
+                <span class="text-[10px] uppercase tracking-widest text-indigo-600">Please select a specific Term to continue.</span>
+            </td></tr>`;
+            return;
+        } else {
+            tableCard.style.opacity = '1';
+            tableCard.style.pointerEvents = 'auto';
+        }
+
+        if ((!gradeId && !streamId) || (gradeHasStreams && !streamId) || (gradeRequiresPathway && !pathwayId) || !assessmentId || !subjectId) {
             let missing = [];
-            if (!streamId) missing.push("stream");
+            if (!gradeId) missing.push("grade");
+            else if (gradeHasStreams && !streamId) missing.push("stream");
+            if (gradeRequiresPathway && !pathwayId) missing.push("pathway");
             if (!assessmentId) missing.push("assessment");
             if (!subjectId) missing.push("subject");
-            studentBody.innerHTML = `<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic font-bold">Please select ${missing.join(", ")} to load students.</td></tr>`;
+            studentBody.innerHTML = `<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic font-bold">Please select ${missing.join(", ")} to load students.</td></tr>`;
             return;
         }
 
-        studentBody.innerHTML = '<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic">Loading students...</td></tr>';
-        fetch(`{% url "portal:get_students_for_marks" %}?stream_id=${streamId}&assessment_id=${assessmentId}&subject_id=${subjectId}`)
+        studentBody.innerHTML = '<tr><td colspan="5"><div class="table-loading"><div class="spinner"></div><div class="spinner-text">Loading students...</div></div></td></tr>';
+        const params = new URLSearchParams({
+            grade_id: gradeId,
+            stream_id: streamId,
+            pathway_id: pathwayId,
+            assessment_id: assessmentId,
+            subject_id: subjectId,
+            sort: currentSort,
+            missing_only: missingOnly.checked,
+            entry_mode: currentEntryMode
+        });
+        fetch(`{% url "portal:get_students_for_marks" %}?${params.toString()}`)
             .then(res => res.json())
             .then(data => {
+                if (data.max_score !== undefined && data.max_score !== null) {
+                    const key = maxScoreKey(assessmentId, subjectId);
+                    maxScoreMap[key] = String(data.max_score);
+                    applyMaxScore(data.max_score);
+                    saveFilters();
+                }
+
+                // Capture paper configuration returned by the server
+                currentPaperConfig = data.papers_config || [];
+                const emSelect = document.getElementById('entryModeSelect');
+                const userMode = emSelect ? emSelect.value : 'single';
+                // Respect the user's toggle if a multi-paper config exists
+                if (currentPaperConfig.length && userMode === 'multi') {
+                    currentEntryMode = 'multi';
+                } else {
+                    currentEntryMode = data.is_multi_paper ? 'multi' : 'single';
+                }
+                currentCalcMode = data.calculation_mode || 'direct_sum';
+
+                document.getElementById('entryModeInput').value = currentEntryMode;
+                if (emSelect) emSelect.value = currentEntryMode;
+                updatePaperConfigDisplay();
+                updatePaperConfigFromInputs();
+                
+                // Display subject teacher information if available
+                const subjectTeacherInfo = document.getElementById('subjectTeacherInfo');
+                if (data.subject_teacher) {
+                    subjectTeacherInfo.textContent = `👨‍🏫 Subject Teacher: ${data.subject_teacher}`;
+                    subjectTeacherInfo.classList.remove('hidden');
+                } else {
+                    subjectTeacherInfo.classList.add('hidden');
+                }
+                
                 studentBody.innerHTML = '';
                 if (data.students.length === 0) {
-                    studentBody.innerHTML = '<tr><td colspan="3" class="px-6 py-12 text-center text-slate-400 italic">No students found.</td></tr>';
+                    studentBody.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 italic">No students found.</td></tr>';
                     return;
                 }
                 data.students.forEach(s => {
                     const cacheKey = `marks_cache_${assessmentId}_${subjectId}_${s.id}`;
                     const cachedValue = localStorage.getItem(cacheKey);
-                    const finalScore = cachedValue !== null ? cachedValue : s.score;
+                    let finalScore = cachedValue !== null ? cachedValue : s.score;
+                    
+                    let displayValue = finalScore;
+                    if (finalScore === -1 || finalScore === "-1") displayValue = "Y";
+                    if (finalScore === null || finalScore === "" || finalScore === undefined) displayValue = "";
+
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-slate-50 transition-all';
-                    tr.innerHTML = `
-                        <td class="px-6 py-4 text-slate-500 font-mono text-sm">${s.adm}</td>
-                        <td class="px-6 py-4">
-                            <div class="text-slate-900 font-bold">${s.name}</div>
-                            <input type="hidden" name="student_id" value="${s.id}">
-                        </td>
-                        <td class="px-6 py-4 text-right">
-                            <input type="number" step="0.5" name="score" value="${finalScore}" 
-                                data-student-id="${s.id}"
-                                class="score-input">
-                        </td>
-                    `;
+                    const maxScore = document.querySelector('input[name="max_score"]').value || 100;
+                    tr.innerHTML = buildStudentRow(s, displayValue, maxScore, currentEntryMode, currentPaperConfig, currentCalcMode);
                     studentBody.appendChild(tr);
-                });
-                updateAnalytics();
+                    if (currentEntryMode === 'multi') displayPaperTotalForRow(tr);
             });
+            updateAnalytics();
+            
+            if (studentSearch.value) {
+                studentSearch.dispatchEvent(new Event('input'));
+            }
+
+            const container = document.querySelector('.marks-table-container');
+            animateScroll(container);
+        });
+    }
+
+    function setMarker(btn, type) {
+        const row = btn.closest('tr');
+        const scoreInput = row.querySelector('input[name="score"]');
+        const paperInputs = row.querySelectorAll('.paper-input');
+        const paperHidden = row.querySelector('.paper-scores-input');
+        const assessmentId = assessmentSelect.value;
+        const subjectId = subjectSelect.value;
+        const studentId = scoreInput ? scoreInput.dataset.studentId : (paperInputs[0] ? paperInputs[0].dataset.studentId : '');
+
+        row.querySelectorAll('button').forEach(b => {
+            b.classList.remove('bg-white', 'shadow-sm', 'text-amber-600', 'text-rose-600');
+            b.classList.add('text-slate-400');
+        });
+
+        if (type === 'Y') {
+            if (scoreInput) {
+                scoreInput.value = "-1";
+                scoreInput.classList.add('opacity-30', 'pointer-events-none');
+            }
+            paperInputs.forEach(p => {
+                p.value = "";
+                p.setAttribute('disabled', 'disabled');
+                p.classList.add('opacity-30', 'pointer-events-none');
+            });
+            if (paperHidden) paperHidden.value = '{}';
+            btn.classList.add('bg-white', 'shadow-sm', 'text-amber-600');
+            btn.classList.remove('text-slate-400');
+            localStorage.setItem(`marks_cache_${assessmentId}_${subjectId}_student_${studentId}`, "-1");
+            if (scoreInput) scoreInput.dataset.marker = "Y";
+        } else {
+            if (scoreInput) {
+                scoreInput.value = "";
+                scoreInput.classList.remove('opacity-30', 'pointer-events-none');
+            }
+            paperInputs.forEach(p => {
+                p.removeAttribute('disabled');
+                p.classList.remove('opacity-30', 'pointer-events-none');
+            });
+            if (paperHidden) paperHidden.value = '{}';
+            btn.classList.add('bg-white', 'shadow-sm', 'text-rose-600');
+            btn.classList.remove('text-slate-400');
+            localStorage.removeItem(`marks_cache_${assessmentId}_${subjectId}_student_${studentId}`);
+            if (scoreInput) scoreInput.dataset.marker = "X";
+        }
+
+        const dirtyTarget = scoreInput || (paperInputs[0] ? paperInputs[0] : null);
+        if (dirtyTarget) {
+            dirtyInputs.add(dirtyTarget);
+            dirtyTarget.classList.remove('score-saved');
+            dirtyTarget.classList.add('score-unsaved');
+        }
+
+        hasUnsavedChanges = true;
+        changeCount++;
+        autoSaveMarks();
+        updateAnalytics();
     }
 
     studentBody.addEventListener('input', (e) => {
-        if (e.target.classList.contains('score-input')) {
-            const assessmentId = assessmentSelect.value;
-            const subjectId = subjectSelect.value;
-            const studentId = e.target.dataset.studentId;
-            const score = e.target.value;
-            if (assessmentId && subjectId && studentId) {
-                localStorage.setItem(`marks_cache_${assessmentId}_${subjectId}_${studentId}`, score);
-            }
-            updateAnalytics();
+        if (e.target.classList.contains('paper-input')) {
+            validatePaperInput(e.target);
+            syncPaperScores(e.target);
+            return;
+        }
+        if (e.target.name !== 'score') return;
+
+        const assessmentId = assessmentSelect.value;
+        const subjectId = subjectSelect.value;
+        const studentId = e.target.dataset.studentId;
+        const score = e.target.value;
+
+        const row = e.target.closest('tr');
+        row.querySelectorAll('button').forEach(b => {
+            b.classList.remove('bg-white', 'shadow-sm', 'text-amber-600', 'text-rose-600');
+            b.classList.add('text-slate-400');
+        });
+        e.target.dataset.marker = "";
+
+        dirtyInputs.add(e.target);
+        e.target.classList.remove('score-saved');
+        e.target.classList.add('score-unsaved');
+
+        if (assessmentId && subjectId && studentId) {
+            localStorage.setItem(`marks_cache_${assessmentId}_${subjectId}_student_${studentId}`, score);
+        }
+
+        hasUnsavedChanges = true;
+        changeCount++;
+
+        clearTimeout(autoSaveTimeout);
+        autoSaveTimeout = setTimeout(autoSaveMarks, 500);
+
+        updateAnalytics();
+    });
+
+    studentBody.addEventListener('change', (e) => {
+        if (e.target.name === 'score' || e.target.classList.contains('paper-input')) {
+            clearTimeout(autoSaveTimeout);
+            autoSaveMarks();
         }
     });
 
@@ -469,18 +1573,32 @@
     }
 
     function updateAnalytics() {
-        const scores = Array.from(document.querySelectorAll('.score-input')).map(i => parseFloat(i.value)).filter(v => !isNaN(v));
-        if (scores.length === 0) return;
-        const maxScore = parseFloat(document.querySelector('input[name="max_score"]').value) || 100;
-        const avg = scores.reduce((a,b) => a+b,0) / scores.length;
-        const highest = Math.max(...scores);
-        const lowest = Math.min(...scores);
-        document.getElementById('classAvg').textContent = Math.round((avg / maxScore) * 100) + '%';
-        document.getElementById('highestScore').textContent = highest;
-        document.getElementById('lowestScore').textContent = lowest;
+        let percentages = [];
+
+        if (currentEntryMode === 'multi') {
+            document.querySelectorAll('.total-paper-display').forEach(el => {
+                const text = el.textContent.replace('%', '');
+                const v = parseFloat(text);
+                if (!isNaN(v)) percentages.push(v);
+            });
+        } else {
+            const maxScore = parseFloat(document.querySelector('input[name="max_score"]').value) || 100;
+            percentages = Array.from(document.querySelectorAll('input[name="score"]')).map(i => {
+                const v = parseFloat(i.value);
+                return !isNaN(v) ? (v / maxScore) * 100 : null;
+            }).filter(v => v !== null);
+        }
+
+        if (percentages.length === 0) return;
+
+        const avg = percentages.reduce((a,b) => a+b,0) / percentages.length;
+        const highest = Math.max(...percentages);
+        const lowest = Math.min(...percentages);
+        document.getElementById('classAvg').textContent = Math.round(avg) + '%';
+        document.getElementById('highestScore').textContent = highest.toFixed(2);
+        document.getElementById('lowestScore').textContent = lowest.toFixed(2);
         let distribution = [0,0,0,0];
-        scores.forEach(s => {
-            const pct = (s / maxScore) * 100;
+        percentages.forEach(pct => {
             if (pct >= 80) distribution[0]++;
             else if (pct >= 60) distribution[1]++;
             else if (pct >= 40) distribution[2]++;
@@ -491,10 +1609,490 @@
     }
 
     document.querySelectorAll('input[name="system_toggle"]').forEach(r => r.addEventListener('change', updateAnalytics));
-    document.querySelector('input[name="max_score"]').addEventListener('input', updateAnalytics);
 
     initChart();
+
+    // ========== MODIFIED SUBMIT HANDLER WITH VALIDATION ==========
+    document.getElementById('marksForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        // --- Validation: ensure no score exceeds "Out Of" ---
+        const maxScoreInput = document.querySelector('input[name="max_score"]');
+        const maxScore = parseFloat(maxScoreInput.value);
+        if (isNaN(maxScore) || maxScore <= 0) {
+            alert('Please enter a valid "Out Of" value.');
+            maxScoreInput.focus();
+            return;
+        }
+
+        const isMulti = currentEntryMode === 'multi';
+        const scoreInputs = document.querySelectorAll(isMulti ? '.paper-input' : 'input[name="score"]');
+        let invalidFound = false;
+        let invalidInput = null;
+
+        scoreInputs.forEach(input => {
+            const val = input.value.trim();
+            if (val === '') return; // skip empty values (may be marker Y/X)
+
+            const num = parseFloat(val);
+            const localMax = isMulti ? parseFloat(input.dataset.maxMarks || 100) : maxScore;
+            if (!isNaN(num) && num > localMax) {
+                invalidFound = true;
+                invalidInput = input;
+                input.classList.add('border-rose-500', 'text-rose-600');
+            } else {
+                // Clear any previous error styling if now valid
+                input.classList.remove('border-rose-500', 'text-rose-600');
+            }
+        });
+
+        if (invalidFound) {
+            const msg = isMulti ? 'Some paper scores exceed their paper maximums. Please correct them.' : `Some scores exceed the maximum allowed (${maxScore}). Please correct them.`;
+            alert(msg);
+            if (invalidInput) {
+                invalidInput.focus();
+                invalidInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            return;
+        }
+        // --- End validation ---
+
+        persistCurrentMaxScore();
+        saveFilters();
+
+        const form = this;
+        const formData = new FormData(form);
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const originalText = submitBtn.innerHTML;
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `
+            <svg class="animate-spin -ml-1 mr-3 h-4 w-4 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Saving Marks...
+        `;
+
+        fetch("{% url 'portal:marks_entry' %}", {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                submitBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+                submitBtn.classList.add('bg-emerald-600');
+                submitBtn.textContent = 'Saved Successfully!';
+                
+                updateAnalytics();
+
+                setTimeout(() => {
+                    submitBtn.classList.remove('bg-emerald-600');
+                    submitBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }, 2000);
+            } else {
+                alert(data.message || 'Error saving marks. Please check your inputs.');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            alert('A connection error occurred. Please try again.');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalText;
+        });
+    });
+
+    function getImageFormat(url) {
+        if (!url) return 'PNG';
+        const ext = url.split('?')[0].split('.').pop().toLowerCase();
+        if (ext === 'jpg' || ext === 'jpeg') return 'JPEG';
+        return 'PNG';
+    }
+
+    function loadImage(url) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = 'Anonymous';
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('Failed to load image: ' + url));
+            img.src = url;
+        });
+    }
+
+    async function downloadScoresheet(sortOrder = 'name', type = 'broadsheet') {
+        const gradeId = gradeSelect.value;
+        const streamId = streamSelect.value;
+        const assessmentId = assessmentSelect.value;
+
+        if (!gradeId || !assessmentId) {
+            alert("Please select Grade and Assessment to download the scoresheet.");
+            return;
+        }
+
+        const btn = document.getElementById('downloadScoresheetBtn');
+        const originalContent = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white inline-block mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Preparing...`;
+
+        try {
+            const pathwayId = pathwaySelect ? pathwaySelect.value : '';
+            const url = `{% url "portal:broadsheet" %}?grade_id=${gradeId}&stream_id=${streamId}&pathway_id=${pathwayId}&assessment_id=${assessmentId}&sort=${sortOrder}&format=json&type=scoresheet`;
+            const response = await fetch(url);
+            const data = await response.json();
+
+            if (!data.students || data.students.length === 0) {
+                alert("No student data found for the selected criteria.");
+                btn.disabled = false;
+                btn.innerHTML = originalContent;
+                return;
+            }
+
+            if (!data.subjects || data.subjects.length === 0) {
+                alert("No subjects are configured for the selected grade.");
+                btn.disabled = false;
+                btn.innerHTML = originalContent;
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+
+            // Load school logo once if available
+            let logoImg = null;
+            let logoFormat = 'PNG';
+            let logoAspect = 1;
+            if (data.logo_url) {
+                try {
+                    logoImg = await loadImage(data.logo_url);
+                    logoFormat = getImageFormat(data.logo_url);
+                    logoAspect = logoImg.width / logoImg.height;
+                } catch (err) {
+                    console.error('Logo load failed:', err);
+                }
+            }
+            
+            if (type === 'subject_specific') {
+                const doc = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const pageWidth = doc.internal.pageSize.width;
+
+                data.subjects.forEach((subject, subjectIndex) => {
+                    const subjectName = subject.name;
+                    if (subjectIndex > 0) doc.addPage();
+
+                    let yPos = 10;
+
+                    // Institutional branding header (logo left, details centered)
+                    doc.setFontSize(14);
+                    doc.setTextColor(15, 23, 42);
+                    doc.setFont('helvetica', 'bold');
+                    if (logoImg) {
+                        const logoHeight = 18;
+                        const maxLogoWidth = 40;
+                        const logoWidth = Math.min(maxLogoWidth, logoHeight * logoAspect);
+                        const logoX = 10;
+                        doc.addImage(logoImg, logoFormat, logoX, yPos, logoWidth, logoHeight);
+                        const nameY = yPos + logoHeight / 2 + 3;
+                        doc.text((data.school_name || 'SCHOOL SCORESHEET').toUpperCase(), pageWidth / 2, nameY, { align: 'center' });
+                        yPos = nameY + 6;
+                    } else {
+                        doc.text((data.school_name || 'SCHOOL SCORESHEET').toUpperCase(), pageWidth / 2, yPos, { align: 'center' });
+                        yPos += 6;
+                    }
+
+                    const brandParts = [];
+                    if (data.school_motto) brandParts.push(data.school_motto);
+                    if (data.school_address) brandParts.push(data.school_address);
+                    if (data.school_phone) brandParts.push(`Tel: ${data.school_phone}`);
+                    if (brandParts.length) {
+                        doc.setFontSize(8);
+                        doc.setTextColor(100, 116, 139);
+                        doc.setFont('helvetica', 'italic');
+                        doc.text(brandParts.join('  •  '), pageWidth / 2, yPos, { align: 'center' });
+                        yPos += 5;
+                    }
+
+                    // Subtle separator line
+                    doc.setDrawColor(226, 232, 240);
+                    doc.line(8, yPos, pageWidth - 8, yPos);
+                    yPos += 4;
+
+                    doc.setFontSize(9);
+                    doc.setTextColor(79, 70, 229);
+                    doc.setFont('helvetica', 'bold');
+                    const teacher = data.subject_teachers ? data.subject_teachers[subjectName] : null;
+                    const teacherText = teacher ? `Teacher: ${teacher}` : '';
+                    const metaLine = `${subjectName.toUpperCase()} - ${data.grade_name}${data.stream_name ? ' - ' + data.stream_name : ''} - ${data.assessment_name}${teacherText ? ' - ' + teacherText : ''}`;
+                    doc.text(metaLine, pageWidth / 2, yPos, { align: 'center' });
+                    yPos += 6;
+
+                    const papers = subject.is_multi_paper ? subject.papers : [{ name: 'Score', code: null }];
+                    // Two-column register: first half of the list on the left, second
+                    // half on the right — alphabetical order reads down each column.
+                    const twoCols = papers.length <= 3 && data.students.length > 8;
+                    const half = twoCols ? Math.ceil(data.students.length / 2) : data.students.length;
+                    const halfHeaders = ['#', 'ADM', 'Student Name', 'G', ...papers.map(p => p.name)];
+                    const headers = twoCols ? [...halfHeaders, ...halfHeaders] : [...halfHeaders.slice(0, 3), 'Gender', ...papers.map(p => p.name)];
+                    const colStyles = {};
+                    const baseCols = halfHeaders.length;
+                    const markColW = twoCols ? 14 : 18;
+                    for (let h = 0; h < (twoCols ? 2 : 1); h++) {
+                        const off = h * baseCols;
+                        colStyles[off + 0] = { halign: 'center', cellWidth: twoCols ? 6 : 7 };
+                        colStyles[off + 1] = { halign: 'left', cellWidth: twoCols ? 14 : 20 };
+                        colStyles[off + 2] = { halign: 'left', fontStyle: 'bold' };
+                        colStyles[off + 3] = { halign: 'center', cellWidth: twoCols ? 6 : 15 };
+                        papers.forEach((p, pi) => {
+                            colStyles[off + 4 + pi] = { halign: 'center', cellWidth: markColW };
+                        });
+                    }
+                    const studentCells = (s, index) => {
+                        const g = twoCols ? String(s.gender || '').charAt(0) : s.gender;
+                        const row = [index + 1, s.adm, s.name, g];
+                        if (subject.is_multi_paper) {
+                            papers.forEach(p => row.push(s.marks[subjectIndex].paper_scores[p.code] ?? ''));
+                        } else {
+                            row.push(s.marks[subjectIndex].display || '');
+                        }
+                        return row;
+                    };
+                    const emptyCells = () => new Array(halfHeaders.length).fill('');
+                    const tableHeaders = [headers];
+                    const tableRows = [];
+                    for (let i = 0; i < half; i++) {
+                        const left = studentCells(data.students[i], i);
+                        const right = data.students[i + half] ? studentCells(data.students[i + half], i + half) : emptyCells();
+                        tableRows.push(twoCols ? [...left, ...right] : left);
+                    }
+
+                    doc.autoTable({
+                        head: tableHeaders,
+                        body: tableRows,
+                        startY: yPos,
+                        theme: 'grid',
+                        headStyles: {
+                            fillColor: [79, 70, 229],
+                            textColor: 255,
+                            fontSize: 7,
+                            fontStyle: 'bold',
+                            halign: 'center'
+                        },
+                        styles: {
+                            fontSize: 7,
+                            cellPadding: 0.8,
+                            valign: 'middle'
+                        },
+                        columnStyles: colStyles,
+                        margin: { top: 10, bottom: 8, left: 8, right: 8 },
+                        showHead: 'everyPage',
+                        didDrawPage: function(drawData) {
+                            const pageHeight = doc.internal.pageSize.height;
+                            const pageWidth = doc.internal.pageSize.width;
+                            doc.setFontSize(7);
+                            doc.setTextColor(148, 163, 184);
+                            doc.text(
+                                `Page ${drawData.pageNumber} • ${subjectName}`,
+                                pageWidth / 2,
+                                pageHeight - 6,
+                                { align: 'center' }
+                            );
+                        }
+                    });
+                });
+
+                doc.save(`Subject_Scoresheets_${data.grade_name.replace(/\s+/g, '_')}.pdf`);
+
+            } else {
+                const doc = new jsPDF({
+                    orientation: 'landscape',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const pageWidth = doc.internal.pageSize.width;
+
+                let yPos = 8;
+
+                // Institutional branding header (logo left, details centered)
+                doc.setFontSize(14);
+                doc.setTextColor(15, 23, 42);
+                doc.setFont('helvetica', 'bold');
+                if (logoImg) {
+                    const logoHeight = 18;
+                    const maxLogoWidth = 40;
+                    const logoWidth = Math.min(maxLogoWidth, logoHeight * logoAspect);
+                    const logoX = 10;
+                    doc.addImage(logoImg, logoFormat, logoX, yPos, logoWidth, logoHeight);
+                    const nameY = yPos + logoHeight / 2 + 3;
+                    doc.text((data.school_name || 'SCHOOL SCORESHEET').toUpperCase(), pageWidth / 2, nameY, { align: 'center' });
+                    yPos = nameY + 6;
+                } else {
+                    doc.text((data.school_name || 'SCHOOL SCORESHEET').toUpperCase(), pageWidth / 2, yPos, { align: 'center' });
+                    yPos += 6;
+                }
+
+                const brandParts = [];
+                if (data.school_motto) brandParts.push(data.school_motto);
+                if (data.school_address) brandParts.push(data.school_address);
+                if (data.school_phone) brandParts.push(`Tel: ${data.school_phone}`);
+                if (brandParts.length) {
+                    doc.setFontSize(8);
+                    doc.setTextColor(100, 116, 139);
+                    doc.setFont('helvetica', 'italic');
+                    doc.text(brandParts.join('  •  '), pageWidth / 2, yPos, { align: 'center' });
+                    yPos += 5;
+                }
+
+                // Subtle separator line
+                doc.setDrawColor(226, 232, 240);
+                doc.line(8, yPos, pageWidth - 8, yPos);
+                yPos += 4;
+
+                doc.setFontSize(9);
+                doc.setTextColor(79, 70, 229);
+                doc.setFont('helvetica', 'bold');
+                doc.text(`${data.grade_name}${data.stream_name ? ' - ' + data.stream_name : ''} • ${data.assessment_name} • Sorted by ${sortOrder.charAt(0).toUpperCase() + sortOrder.slice(1)}`, pageWidth / 2, yPos, { align: 'center' });
+                yPos += 6;
+
+                // Expand multi-paper subjects into separate columns
+                const expandedSubjects = [];
+                data.subjects.forEach(subject => {
+                    if (subject.is_multi_paper && subject.papers.length) {
+                        subject.papers.forEach(p => {
+                            expandedSubjects.push(`${subject.name} ${p.name}`);
+                        });
+                    } else {
+                        expandedSubjects.push(subject.name);
+                    }
+                });
+                const tableHeaders = [['#', 'ADM', 'Student Name', 'Gender', ...expandedSubjects, 'Total', 'Avg', 'Grd']];
+                const tableRows = data.students.map((s, index) => {
+                    const expandedMarks = [];
+                    data.subjects.forEach((subject, subjectIndex) => {
+                        if (subject.is_multi_paper && subject.papers.length) {
+                            subject.papers.forEach(p => {
+                                expandedMarks.push(s.marks[subjectIndex].paper_scores[p.code] ?? '');
+                            });
+                        } else {
+                            expandedMarks.push(s.marks[subjectIndex].display || '');
+                        }
+                    });
+                    return [
+                        index + 1,
+                        s.adm,
+                        s.name,
+                        s.gender,
+                        ...expandedMarks,
+                        s.total,
+                        s.avg + '%',
+                        s.grade
+                    ];
+                });
+
+                // Build compact column widths: fixed columns + evenly sized subject columns
+                const fixedWidth = 6 + 16 + 34 + 10 + 12 + 12 + 10;
+                const subjectCount = expandedSubjects.length || 1;
+                let subjectWidth = Math.max(8, Math.min(15, (pageWidth - 20 - fixedWidth) / subjectCount));
+
+                const broadsheetColumnStyles = {
+                    0: { halign: 'center', cellWidth: 6 },
+                    1: { halign: 'left', cellWidth: 16 },
+                    2: { halign: 'left', fontStyle: 'bold', cellWidth: 34 },
+                    3: { halign: 'center', cellWidth: 10 },
+                };
+                const totalColIndex = tableHeaders[0].length - 3;
+                for (let i = 4; i < totalColIndex; i++) {
+                    broadsheetColumnStyles[i] = { halign: 'center', cellWidth: subjectWidth };
+                }
+                broadsheetColumnStyles[totalColIndex] = { halign: 'center', cellWidth: 12 };
+                broadsheetColumnStyles[totalColIndex + 1] = { halign: 'center', cellWidth: 12 };
+                broadsheetColumnStyles[totalColIndex + 2] = { halign: 'center', cellWidth: 10 };
+
+                doc.autoTable({
+                    head: tableHeaders,
+                    body: tableRows,
+                    startY: yPos,
+                    theme: 'grid',
+                    headStyles: {
+                        fillColor: [79, 70, 229],
+                        textColor: 255,
+                        fontSize: 6,
+                        fontStyle: 'bold',
+                        halign: 'center',
+                        cellPadding: 0.5
+                    },
+                    styles: {
+                        fontSize: 6,
+                        cellPadding: 0.5,
+                        valign: 'middle',
+                        overflow: 'linebreak'
+                    },
+                    columnStyles: broadsheetColumnStyles,
+                    didParseCell: function(cellData) {
+                        if (cellData.column.index > 3) {
+                            cellData.cell.styles.halign = 'center';
+                        }
+                        if (cellData.section === 'body' && cellData.column.index >= totalColIndex) {
+                            cellData.cell.styles.fontStyle = 'bold';
+                        }
+                    },
+                    margin: { top: 8, bottom: 8, left: 8, right: 8 },
+                    showHead: 'everyPage',
+                    didDrawPage: function(drawData) {
+                        const pageHeight = doc.internal.pageSize.height;
+                        const pageWidth = doc.internal.pageSize.width;
+                        doc.setFontSize(7);
+                        doc.setTextColor(148, 163, 184);
+                        doc.text(
+                            `Page ${drawData.pageNumber}`,
+                            pageWidth / 2,
+                            pageHeight - 6,
+                            { align: 'center' }
+                        );
+                    }
+                });
+
+                doc.save(`Scoresheet_${data.grade_name.replace(/\s+/g, '_')}_${data.assessment_name.replace(/\s+/g, '_')}.pdf`);
+            }
+
+        } catch (error) {
+            console.error('Download failed:', error);
+            alert("Failed to generate scoresheet. Please try again.");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalContent;
+        }
+    }
 </script>
-    </main>
+
+<script>
+    // Colorful, readable pastel glassmorphism backgrounds for the cards on this page
+    const cardPalette = [
+        { bg: 'rgba(224, 231, 255, 0.88)', border: 'rgba(199, 210, 254, 0.75)' },
+        { bg: 'rgba(220, 252, 231, 0.88)', border: 'rgba(187, 247, 208, 0.75)' },
+        { bg: 'rgba(254, 243, 199, 0.88)', border: 'rgba(253, 230, 138, 0.75)' },
+        { bg: 'rgba(255, 228, 230, 0.88)', border: 'rgba(254, 205, 211, 0.75)' },
+        { bg: 'rgba(224, 242, 254, 0.88)', border: 'rgba(186, 230, 253, 0.75)' },
+        { bg: 'rgba(243, 232, 255, 0.88)', border: 'rgba(233, 213, 255, 0.75)' },
+        { bg: 'rgba(204, 251, 241, 0.88)', border: 'rgba(153, 246, 228, 0.75)' },
+    ];
+    document.querySelectorAll('.app-card').forEach(card => {
+        const color = cardPalette[Math.floor(Math.random() * cardPalette.length)];
+        card.style.backgroundColor = color.bg;
+        card.style.borderColor = color.border;
+    });
+</script>
 </div>
 {% endblock %}

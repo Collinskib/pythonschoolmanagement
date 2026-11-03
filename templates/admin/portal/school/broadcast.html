@@ -1,0 +1,278 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block extrastyle %}
+<style>
+    .broadcast-wrap {
+        padding: 28px;
+        background: #f1f5f9;
+        min-height: calc(100vh - 60px);
+    }
+    .broadcast-card {
+        background: #ffffff;
+        border-radius: 18px;
+        box-shadow: 0 16px 40px -14px rgba(15, 23, 42, 0.1);
+        border: 1px solid #e2e8f0;
+        overflow: hidden;
+        max-width: 900px;
+        margin: 0 auto;
+    }
+    .broadcast-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 24px 28px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .broadcast-header h1 {
+        margin: 0;
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: #0f172a;
+        letter-spacing: -0.02em;
+    }
+    .broadcast-body {
+        padding: 28px;
+    }
+    .broadcast-label {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #64748b;
+        margin-bottom: 8px;
+    }
+    .broadcast-input, .broadcast-textarea {
+        width: 100%;
+        padding: 12px 16px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        font-size: 14px;
+        color: #0f172a;
+        background: #f8fafc;
+        box-sizing: border-box;
+    }
+    .broadcast-input:focus, .broadcast-textarea:focus {
+        outline: none;
+        border-color: #4f46e5;
+        background: #ffffff;
+    }
+    .broadcast-textarea {
+        resize: vertical;
+        min-height: 120px;
+    }
+    .broadcast-field {
+        margin-bottom: 22px;
+    }
+    .school-picker {
+        max-height: 320px;
+        overflow-y: auto;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+    }
+    .school-picker-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 16px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        position: sticky;
+        top: 0;
+        font-size: 12px;
+        font-weight: 700;
+        color: #334155;
+    }
+    .school-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        border-bottom: 1px solid #f1f5f9;
+        cursor: pointer;
+    }
+    .school-row:hover {
+        background: #f8fafc;
+    }
+    .school-row:last-child {
+        border-bottom: none;
+    }
+    .school-row input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+        accent-color: #4f46e5;
+    }
+    .school-name {
+        font-weight: 600;
+        color: #0f172a;
+        font-size: 13px;
+    }
+    .school-meta {
+        font-size: 11px;
+        color: #94a3b8;
+    }
+    .status-pill {
+        margin-left: auto;
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 2px 10px;
+        border-radius: 9999px;
+    }
+    .status-APPROVED { background: #d1fae5; color: #047857; }
+    .status-PENDING { background: #fef3c7; color: #b45309; }
+    .status-REJECTED { background: #fee2e2; color: #b91c1c; }
+    .broadcast-actions {
+        display: flex;
+        gap: 12px;
+        justify-content: flex-end;
+        padding-top: 8px;
+    }
+    .bcast-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 24px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        text-decoration: none;
+        border: none;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .bcast-btn-primary {
+        background: #4f46e5;
+        color: #ffffff;
+    }
+    .bcast-btn-primary:hover {
+        background: #4338ca;
+    }
+    .bcast-btn-secondary {
+        background: #f8fafc;
+        color: #0f172a;
+        border: 1px solid #94a3b8;
+    }
+    .bcast-btn-secondary:hover {
+        background: #f1f5f9;
+    }
+    .bcast-hint {
+        font-size: 12px;
+        color: #64748b;
+        margin-top: -12px;
+        margin-bottom: 22px;
+    }
+    .audience-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 16px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 9999px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #334155;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .audience-pill:hover { border-color: #4f46e5; }
+    .audience-pill:has(input:checked) {
+        border-color: #4f46e5;
+        background: #eef2ff;
+        color: #4f46e5;
+    }
+    .audience-pill input { width: 14px; height: 14px; accent-color: #4f46e5; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="broadcast-wrap">
+    <div class="broadcast-card">
+        <div class="broadcast-header">
+            <h1>Broadcast to Schools</h1>
+            <a href="{% url 'admin:master_schools' %}" class="bcast-btn bcast-btn-secondary">Master Schools</a>
+        </div>
+        <form method="post" class="broadcast-body">
+            {% csrf_token %}
+
+            <div class="broadcast-field">
+                <label class="broadcast-label">Audience</label>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                    <label class="audience-pill"><input type="radio" name="audience" value="admins" checked /> Admins only</label>
+                    <label class="audience-pill"><input type="radio" name="audience" value="staff" /> All staff</label>
+                    <label class="audience-pill"><input type="radio" name="audience" value="parents" /> Parents</label>
+                    <label class="audience-pill"><input type="radio" name="audience" value="all" /> All users</label>
+                </div>
+            </div>
+
+            <div class="broadcast-field">
+                <label class="broadcast-label" for="id_title">Title</label>
+                <input type="text" id="id_title" name="title" maxlength="255" required
+                       class="broadcast-input" placeholder="e.g. Scheduled maintenance this weekend" />
+            </div>
+
+            <div class="broadcast-field">
+                <label class="broadcast-label" for="id_body">Message</label>
+                <textarea id="id_body" name="body" required class="broadcast-textarea"
+                          placeholder="Type the announcement for school admins..."></textarea>
+            </div>
+
+            <div class="broadcast-field">
+                <label class="broadcast-label">Recipient Schools</label>
+                <p class="bcast-hint">The notification is delivered to the chosen audience in each selected school.</p>
+                <div class="school-picker">
+                    <div class="school-picker-head">
+                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                            <input type="checkbox" id="selectAll" /> Select all
+                        </label>
+                        <span id="selectedCount">0 selected</span>
+                    </div>
+                    {% for school in schools %}
+                    <label class="school-row">
+                        <input type="checkbox" name="school_ids" value="{{ school.pk }}" class="school-check" />
+                        <span>
+                            <span class="school-name">{{ school.name }}</span><br />
+                            <span class="school-meta">{{ school.code }}</span>
+                        </span>
+                        <span class="status-pill status-{{ school.approval_status }}">{{ school.get_approval_status_display }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="broadcast-actions">
+                <a href="{% url 'admin:portal_school_changelist' %}" class="bcast-btn bcast-btn-secondary">Cancel</a>
+                <button type="submit" class="bcast-btn bcast-btn-primary">Send Broadcast</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const selectAll = document.getElementById('selectAll');
+        const checks = Array.from(document.querySelectorAll('.school-check'));
+        const counter = document.getElementById('selectedCount');
+
+        function refresh() {
+            counter.textContent = checks.filter(c => c.checked).length + ' selected';
+            selectAll.checked = checks.length > 0 && checks.every(c => c.checked);
+        }
+
+        selectAll.addEventListener('change', function () {
+            checks.forEach(c => c.checked = selectAll.checked);
+            refresh();
+        });
+        checks.forEach(c => c.addEventListener('change', refresh));
+        refresh();
+    })();
+</script>
+{% endblock %}

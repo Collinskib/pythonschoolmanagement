@@ -1,0 +1,89 @@
+{% extends 'portal/base.html' %}
+{% block title %}Pending Approval | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Pending Approval</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Review queue — approve, return, or open a preview.</p>
+            </div>
+            <a href="{% url 'certificates:manage_generate' %}" class="cm-btn">＋ Issue Certificate</a>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        {% if batches %}
+        <div class="cm-card p-5 mb-6">
+            <h2 class="font-black text-slate-900 mb-3">Bulk Batches</h2>
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Batch</th><th class="cm-th">Template</th><th class="cm-th">Certificates</th><th class="cm-th">Created</th><th class="cm-th"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for b in batches %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td font-bold"><a href="{% url 'certificates:manage_batch' b.pk %}">#{{ b.pk }}</a></td>
+                        <td class="cm-td">{{ b.template.name }}</td>
+                        <td class="cm-td">{{ b.n }}</td>
+                        <td class="cm-td text-xs text-slate-400">{{ b.created_at|date:'d M Y H:i' }} · {{ b.created_by }}</td>
+                        <td class="cm-td">
+                            {% if is_admin %}
+                            <form method="post" action="{% url 'certificates:batch_approve' b.pk %}" class="inline">
+                                {% csrf_token %}
+                                <button class="cm-mini cm-mini-green">Approve all</button>
+                            </form>
+                            {% endif %}
+                            <a href="{% url 'certificates:manage_batch' b.pk %}" class="cm-mini cm-mini-slate">Open</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Recipient</th><th class="cm-th">Template</th><th class="cm-th">Class</th><th class="cm-th">Submitted</th><th class="cm-th"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for cert in certificates %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td">
+                            <a href="{% url 'certificates:manage_detail' cert.pk %}" class="font-bold text-slate-900 hover:text-emerald-700">{{ cert.recipient_name }}</a>
+                            <div class="text-xs text-slate-400 font-semibold">{{ cert.admission_no }}</div>
+                        </td>
+                        <td class="cm-td">{{ cert.template.name }}</td>
+                        <td class="cm-td text-xs">{{ cert.class_label }}</td>
+                        <td class="cm-td text-xs text-slate-400">{{ cert.created_at|date:'d M Y H:i' }}<br>{{ cert.created_by }}</td>
+                        <td class="cm-td">
+                            <div class="flex flex-wrap gap-1">
+                                <a href="{% url 'certificates:cert_preview' cert.pk %}" target="_blank" class="cm-mini cm-mini-blue">Preview</a>
+                                {% if is_admin %}
+                                <form method="post" action="{% url 'certificates:cert_action' cert.pk 'approve' %}" class="inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{% url 'certificates:manage_pending' %}">
+                                    <button class="cm-mini cm-mini-green">Approve</button>
+                                </form>
+                                <form method="post" action="{% url 'certificates:cert_action' cert.pk 'reject' %}" class="inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{% url 'certificates:manage_pending' %}">
+                                    <button class="cm-mini cm-mini-amber">Return</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="p-8 text-center text-sm text-slate-400 font-semibold">Nothing waiting for approval.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

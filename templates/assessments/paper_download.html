@@ -1,0 +1,68 @@
+{% extends 'portal/base.html' %}
+{% block title %}Download {{ paper.title }}{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}
+<style>
+    .dl-opt { display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1.1rem; border: 1.5px solid #e2e8f0; border-radius: 0.875rem; cursor: pointer; font-weight: 700; font-size: 0.85rem; color: #334155; transition: all .12s; }
+    .dl-opt:hover { border-color: #0066CB; }
+    .dl-opt:has(input:checked) { border-color: #0066CB; background: #EAF2FD; }
+    .dl-opt input { width: 1rem; height: 1rem; accent-color: #0066CB; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <a href="{% url 'assessments:paper_detail' paper.pk %}" class="text-xs font-black text-blue-700 uppercase tracking-widest">← Back to builder</a>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight mt-1">⬇ Download options</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">
+                {{ paper.title }} · {{ paper.paper_code }} · {{ paper.question_count }} Qs ·
+                {{ paper.total_marks|floatformat:"-1" }} marks · {{ paper.duration_minutes }} min
+            </p>
+        </div>
+
+        {% if not licensed %}
+        <div class="as-card p-8 text-center">
+            <p class="text-4xl mb-3">🔒</p>
+            <p class="font-black text-slate-800">Downloads are a Pro feature</p>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Branded papers and marking schemes with QR verification and licence watermarks are available on a Pro licence. Ask your administrator about upgrading — the online exam, library and builder all keep working.</p>
+        </div>
+        {% else %}
+        <form method="POST" action="{% url 'assessments:paper_download_go' paper.pk %}" class="as-card p-6 space-y-6">
+            {% csrf_token %}
+
+            <div>
+                <label class="as-label">What to download</label>
+                <div class="space-y-2">
+                    <label class="dl-opt"><input type="radio" name="kind" value="PAPER" checked> Question paper</label>
+                    <label class="dl-opt"><input type="radio" name="kind" value="SCHEME"> Marking scheme <span class="as-badge as-badge-amber">teachers only</span></label>
+                    <label class="dl-opt"><input type="radio" name="kind" value="BOTH"> Both — zipped together</label>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="as-label">Format</label>
+                    <div class="space-y-2">
+                        <label class="dl-opt"><input type="radio" name="format" value="PDF" checked> PDF</label>
+                        <label class="dl-opt"><input type="radio" name="format" value="DOCX"> Word (.docx)</label>
+                    </div>
+                </div>
+                <div>
+                    <label class="as-label">Print colour</label>
+                    <div class="space-y-2">
+                        <label class="dl-opt"><input type="radio" name="grayscale" value="" checked> Full colour</label>
+                        <label class="dl-opt"><input type="radio" name="grayscale" value="1"> Grayscale (photocopy)</label>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="as-btn w-full justify-center" style="padding:0.9rem">Generate &amp; download</button>
+            <p class="text-[10px] text-slate-400 font-bold text-center uppercase tracking-widest">
+                Branded header + watermark added automatically · every download is logged
+            </p>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -30,9 +30,7 @@
 
 {% block content %}
 <div class="flex min-h-screen bg-[#f8fafc]">
-    {% include 'portal/partials/sidebar.html' with active='finance' %}
-
-    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+<div class="flex-1 flex flex-col h-screen overflow-hidden">
         <!-- Header -->
         <header class="h-20 flex items-center px-8 bg-white border-b border-slate-200 shrink-0">
             <a href="{% url 'portal:finance_dashboard' %}" class="mr-4 text-slate-500 hover:text-indigo-600 transition-colors">
@@ -91,18 +89,18 @@
                                     </td>
                                     <td class="px-6 py-4 text-right">
                                         <div class="flex justify-end gap-2">
-                                            <a href="{% url 'portal:edit_fee_category' category.id %}" 
+                                            <a href="{% url 'portal:edit_fee_category' category.id %}"
                                                class="p-2 rounded-xl bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-all"
                                                title="Edit Category">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                             </a>
-                                            <a href="{% url 'portal:delete_fee_category' category.id %}" 
-                                               onclick="return confirm('⚠️ Are you sure? This will delete the category and may affect existing structures.')"
-                                               class="p-2 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 transition-all"
-                                               title="Delete Category">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                            </a>
-                                        </div>
+                                            <form action="{% url 'portal:delete_fee_category' category.id %}" method="POST" class="inline" onsubmit="return confirm('⚠️ Are you sure? This will delete the category and may affect existing structures.')">
+                                                {% csrf_token %}
+                                                <button type="submit" class="p-2 rounded-xl bg-red-50 text-red-500 hover:bg-red-100 transition-all" title="Delete Category">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                </button>
+                                            </form>
+                                            </div>
                                     </td>
                                 </tr>
                                 {% empty %}

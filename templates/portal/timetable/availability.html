@@ -1,0 +1,226 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Availability & Constraints | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .av-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.25rem; }
+    .av-label { display: block; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #64748b; margin-bottom: .25rem; }
+    .av-input { border: 1px solid #cbd5e1; border-radius: .5rem; padding: .45rem .6rem; font-size: .85rem; }
+    .av-btn { display: inline-flex; align-items: center; padding: .45rem .9rem; border-radius: .6rem; font-size: .8rem; font-weight: 700; border: none; cursor: pointer; }
+    .av-btn-primary { background: #0f172a; color: #fff; }
+    .av-btn-ghost { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+
+    .av-grid-table { border-collapse: collapse; table-layout: fixed; }
+    .av-grid-table th, .av-grid-table td { border: 1px solid #e2e8f0; }
+    .av-day-head { background: #0f172a; color: #fff; font-size: .7rem; font-weight: 800; padding: .4rem .3rem; cursor: pointer; user-select: none; }
+    .av-period-head { background: #f1f5f9; color: #334155; font-size: .7rem; font-weight: 800; padding: .4rem .5rem; cursor: pointer; user-select: none; white-space: nowrap; }
+    .av-cell { width: 3rem; height: 2.4rem; cursor: pointer; text-align: center; font-size: .8rem; font-weight: 800; user-select: none; transition: background .1s; }
+    .av-cell.a { background: #dcfce7; color: #166534; }
+    .av-cell.c { background: #fef9c3; color: #854d0e; }
+    .av-cell.n { background: #fecaca; color: #991b1b; }
+    .av-cell.placed { background-image: repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(100,116,139,.18) 4px, rgba(100,116,139,.18) 8px); }
+    .av-cell:hover { outline: 2px solid #6366f1; outline-offset: -2px; }
+    .av-legend span { display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; font-weight: 700; color: #475569; margin-right: 1rem; }
+    .av-legend i { width: .9rem; height: .9rem; border-radius: .25rem; display: inline-block; }
+    #copy-dialog { position: fixed; inset: 0; background: rgba(15,23,42,.4); display: flex; align-items: center; justify-content: center; z-index: 60; }
+    #copy-dialog .panel { background: #fff; border-radius: 1rem; padding: 1.5rem; width: 22rem; max-height: 70vh; overflow: auto; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen">
+    <div class="max-w-6xl mx-auto p-4 lg:p-8">
+        <h1 class="text-2xl font-black text-slate-900 mb-1">Availability &amp; Constraints</h1>
+        <p class="text-sm text-slate-500 mb-4">Click a cell to cycle Available → Conditional → Not available. Right-click cycles backward. Click a day or period header to set the whole row/column; drag to paint. Grey hatching = a lesson is already placed there.</p>
+
+        <div class="av-card mb-4">
+            <form method="get" class="flex flex-wrap items-end gap-3">
+                <div>
+                    <label class="av-label">Entity type</label>
+                    <select name="type" class="av-input" onchange="this.form.submit()">
+                        {% for value, label in entity_types %}
+                        <option value="{{ value }}" {% if entity_type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="av-label">Item</label>
+                    <select name="entity" class="av-input" onchange="this.form.submit()">
+                        {% for e in entities %}
+                        <option value="{{ e.id }}" {% if e.id == entity_id %}selected{% endif %}>{{ e.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="av-label">Level</label>
+                    <select name="stage" class="av-input" onchange="this.form.submit()">
+                        {% for value, label in stages %}
+                        <option value="{{ value }}" {% if stage == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% if entity_type == 'SUBJECT' %}
+                <div>
+                    <label class="av-label">Scope to class (optional)</label>
+                    <select name="stream" class="av-input" onchange="this.form.submit()">
+                        <option value="">School-wide</option>
+                        {% for s in stream_options %}
+                        <option value="{{ s.id }}" {% if selected_stream_id == s.id %}selected{% endif %}>{{ s.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+            </form>
+        </div>
+
+        {% if grid %}
+        <form method="post" action="{% url 'portal:availability_save' %}" id="grid-form">
+            {% csrf_token %}
+            <input type="hidden" name="entity_type" value="{{ entity_type }}">
+            <input type="hidden" name="entity_id" value="{{ entity_id }}">
+            <input type="hidden" name="stage" value="{{ stage }}">
+            {% if selected_stream_id %}<input type="hidden" name="stream_id" value="{{ selected_stream_id }}">{% endif %}
+
+            <div class="av-card overflow-x-auto">
+                <table class="av-grid-table mx-auto" id="av-grid">
+                    <thead>
+                        <tr>
+                            <th class="av-period-head">Day</th>
+                            {% for p in periods %}
+                            <th class="av-day-head" data-col="{{ forloop.counter }}" title="Click to set whole column">
+                                {{ p.name }}{% if p.period_no %}<br><span style="font-weight:400">P{{ p.period_no }}</span>{% endif %}
+                            </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in grid %}
+                        <tr>
+                            <th class="av-period-head" data-row="{{ forloop.counter }}" title="Click to set whole row">{{ row.label }}</th>
+                            {% for cell in row.cells %}
+                            <td class="av-cell {{ cell.state|lower }} {% if cell.placed %}placed{% endif %}"
+                                data-day="{{ row.day }}" data-period="{{ cell.period_id }}"
+                                data-state="{{ cell.state }}" data-row="{{ forloop.parentloop.counter }}" data-col="{{ forloop.counter }}"
+                                title="{% if cell.placed %}Lesson already placed — {% endif %}click to cycle">{% if cell.state == 'N' %}✕{% elif cell.state == 'C' %}?{% endif %}</td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <div id="cell-inputs"></div>
+            </div>
+
+            <div class="av-legend mt-3">
+                <span><i style="background:#dcfce7"></i> Available (neutral)</span>
+                <span><i style="background:#fef9c3"></i> Conditional (soft: solver avoids)</span>
+                <span><i style="background:#fecaca"></i> Not available (hard block)</span>
+                <span><i style="background:repeating-linear-gradient(45deg,#fff,#fff 4px,#e2e8f0 4px,#e2e8f0 8px)"></i> Lesson placed</span>
+            </div>
+
+            <div class="flex flex-wrap gap-2 mt-4">
+                <button type="submit" class="av-btn av-btn-primary">Save grid</button>
+                <button type="button" class="av-btn av-btn-ghost" onclick="document.getElementById('copy-dialog').style.display='flex'">Set for more…</button>
+            </div>
+        </form>
+        {% else %}
+        <div class="av-card text-center py-10 text-slate-500">
+            {% if not entities %}No {{ entity_type|lower }}s found for this school.{% else %}No lesson periods configured for this level — set up the lesson grid first.{% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div id="copy-dialog" style="display:none">
+    <div class="panel">
+        <h2 class="font-black text-slate-900 mb-1">Set for more</h2>
+        <p class="text-xs text-slate-500 mb-3">Copy {{ entity_label }}'s pattern to other {{ entity_type|lower }}s.</p>
+        <form method="post" action="{% url 'portal:availability_copy' %}">
+            {% csrf_token %}
+            <input type="hidden" name="entity_type" value="{{ entity_type }}">
+            <input type="hidden" name="entity_id" value="{{ entity_id }}">
+            <input type="hidden" name="stage" value="{{ stage }}">
+            {% if selected_stream_id %}<input type="hidden" name="stream_id" value="{{ selected_stream_id }}">{% endif %}
+            <div style="max-height:16rem;overflow:auto" class="mb-3">
+                {% for t in copy_targets %}
+                <label class="flex items-center gap-2 py-1 text-sm"><input type="checkbox" name="targets" value="{{ t.id }}"> {{ t.label }}</label>
+                {% empty %}<p class="text-slate-400 text-sm">No other items.</p>{% endfor %}
+            </div>
+            <div class="flex gap-2 justify-end">
+                <button type="button" class="av-btn av-btn-ghost" onclick="document.getElementById('copy-dialog').style.display='none'">Cancel</button>
+                <button type="submit" class="av-btn av-btn-primary">Copy pattern</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+(function () {
+    var CYCLE = { '': 'A', 'A': 'C', 'C': 'N', 'N': '' };
+    var RCYCLE = { '': 'N', 'N': 'C', 'C': 'A', 'A': '' };
+    var grid = document.getElementById('av-grid');
+    if (!grid) return;
+    var painting = false;
+    var paintState = '';
+
+    function setCell(cell, state) {
+        cell.dataset.state = state;
+        cell.className = 'av-cell' + (state ? ' ' + state.toLowerCase() : '') + (cell.className.indexOf('placed') >= 0 ? ' placed' : '');
+        cell.textContent = state === 'N' ? '✕' : state === 'C' ? '?' : '';
+    }
+
+    grid.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    grid.addEventListener('mousedown', function (e) {
+        var cell = e.target.closest('.av-cell');
+        var rowHead = e.target.closest('.av-period-head[data-row]');
+        var colHead = e.target.closest('.av-day-head[data-col]');
+        if (cell) {
+            var next = (e.button === 2) ? RCYCLE[cell.dataset.state] : CYCLE[cell.dataset.state];
+            if (next === 'N' && cell.className.indexOf('placed') >= 0 &&
+                !confirm('A lesson is already placed here. Mark Not available anyway?')) {
+                return;
+            }
+            painting = true;
+            paintState = next;
+            setCell(cell, next);
+            e.preventDefault();
+        } else if (rowHead) {
+            var row = rowHead.dataset.row;
+            var first = grid.querySelector('.av-cell[data-row="' + row + '"]');
+            var target = CYCLE[first.dataset.state];
+            grid.querySelectorAll('.av-cell[data-row="' + row + '"]').forEach(function (c) { setCell(c, target); });
+        } else if (colHead) {
+            var col = colHead.dataset.col;
+            var firstC = grid.querySelector('.av-cell[data-col="' + col + '"]');
+            var targetC = CYCLE[firstC.dataset.state];
+            grid.querySelectorAll('.av-cell[data-col="' + col + '"]').forEach(function (c) { setCell(c, targetC); });
+        }
+    });
+    grid.addEventListener('mouseover', function (e) {
+        if (!painting) return;
+        var cell = e.target.closest('.av-cell');
+        if (cell) setCell(cell, paintState);
+    });
+    document.addEventListener('mouseup', function () { painting = false; });
+    // touch: tap cycles, long-press is a plain tap cycle too (state picker via headers)
+    grid.addEventListener('touchstart', function (e) {
+        var cell = e.target.closest('.av-cell');
+        if (cell) { setCell(cell, CYCLE[cell.dataset.state]); e.preventDefault(); }
+    }, { passive: false });
+
+    document.getElementById('grid-form').addEventListener('submit', function () {
+        var box = document.getElementById('cell-inputs');
+        box.innerHTML = '';
+        grid.querySelectorAll('.av-cell').forEach(function (c) {
+            var input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'cell_' + c.dataset.day + '_' + c.dataset.period;
+            input.value = c.dataset.state;
+            box.appendChild(input);
+        });
+    });
+})();
+</script>
+{% endblock %}

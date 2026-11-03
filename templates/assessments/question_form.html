@@ -1,0 +1,276 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+{% block title %}{% if question %}Edit{% else %}New{% endif %} Question | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'assessments/partials/styles.html' %}
+<style>
+    .opt-row, .pair-row, .ans-row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+    .rm-row { cursor: pointer; border: none; background: #ffe4e6; color: #be123c; border-radius: 0.5rem; width: 2rem; height: 2rem; font-weight: 900; flex-shrink: 0; }
+    .rm-row:hover { background: #f43f5e; color: white; }
+    .add-row { cursor: pointer; border: 1.5px dashed #cbd5e1; background: transparent; color: #64748b; border-radius: 0.75rem; padding: 0.5rem 1rem; font-weight: 800; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; width: 100%; }
+    .add-row:hover { border-color: #0066CB; color: #0066CB; }
+
+    /* scoped reskin: flat sheet look, tighter rhythm */
+    .qf-page { background:#f3f4f8; font-family:"IBM Plex Sans",Inter,system-ui,sans-serif; }
+    .qf-page .qf-card { background:#fff; border:1px solid #eaeaea; border-radius:10px; box-shadow:none !important; }
+    .qf-page .as-card { background:#fff; border:1px solid #eaeaea; border-radius:10px; box-shadow:none !important; }
+    .qf-page .as-label { font-size:12px; font-weight:600; color:#5d5f60; text-transform:none; letter-spacing:0; margin-bottom:5px; }
+    .qf-page .as-input { border:1px solid #cdced1; border-radius:6px; font-size:14px; }
+    .qf-page .as-input:focus { border-color:#4f46e5; box-shadow:0 0 0 3px rgba(79,70,229,.13); }
+    .qf-page h1 { font-size:22px !important; font-weight:600 !important; letter-spacing:-0.01em; }
+    .qf-page .type-block { border-top:1px solid #f0f1f2; padding-top:14px; }
+    .qf-page .tox-tinymce { border-radius:6px !important; border-color:#cdced1 !important; }
+    .qf-page .tox .tox-toolbar__primary { background:#fff !important; border-bottom:1px solid #f0f1f2 !important; }
+    .qf-page .tox-tinymce--disabled, .qf-page .tox .tox-statusbar { background:#fff !important; }
+
+    /* polish: motion, focus, depth */
+    @keyframes qfUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+    @keyframes qfIn { from { opacity:0; transform:translateY(6px) scale(.995); } to { opacity:1; transform:none; } }
+    .qf-page .qf-card { animation:qfUp .35s ease-out; }
+    .qf-page .type-block { animation:qfIn .28s ease-out; }
+    .qf-page .opt-row, .qf-page .ans-row, .qf-page .pair-row { animation:qfIn .22s ease-out; }
+    .qf-page .as-input, .qf-page .add-row, .qf-page .rm-row { transition:border-color .15s ease, box-shadow .15s ease, background .15s ease, transform .12s ease; }
+    .qf-page .as-input:hover { border-color:#a9abb0; }
+    .qf-page .add-row:hover { transform:translateY(-1px); box-shadow:0 4px 10px rgba(0,0,0,.06); }
+    .qf-page .rm-row { transition:background .15s ease, transform .12s ease; }
+    .qf-page .rm-row:hover { transform:scale(1.08); }
+    .qf-page button[type="submit"], .qf-page .as-btn { transition:transform .12s ease, box-shadow .15s ease, background .15s ease; }
+    .qf-page button[type="submit"]:hover, .qf-page .as-btn:hover { transform:translateY(-1px); box-shadow:0 6px 16px rgba(19,20,22,.14); }
+    .qf-page button[type="submit"]:active, .qf-page .as-btn:active { transform:translateY(0) scale(.98); }
+    .qf-page .tox-tinymce { transition:border-color .15s ease, box-shadow .15s ease; }
+    .qf-page .tox.tox-tinymce:focus-within { border-color:#4f46e5 !important; box-shadow:0 0 0 3px rgba(79,70,229,.13); }
+    .qf-page h1 { position:relative; padding-left:14px; }
+    .qf-page h1::before { content:''; position:absolute; left:0; top:4px; bottom:4px; width:4px; border-radius:2px; background:#4f46e5; }
+    .qf-page .as-mini { transition:transform .12s ease, box-shadow .15s ease; }
+    .qf-page .as-mini:hover { transform:translateY(-1px); }
+    @media (prefers-reduced-motion: reduce) { .qf-page * { animation:none !important; transition:none !important; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="qf-page min-h-screen py-5">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">
+                {% if paper %}✎ New question for {{ paper.title }}{% elif question %}✎ Edit Question{% else %}✎ New Question{% endif %}
+            </h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">
+                {% if paper %}Saved to the bank and placed on this paper.{% else %}Banked questions can be reused on any paper.{% endif %}
+            </p>
+        </div>
+
+        {% include 'assessments/partials/subnav.html' %}
+
+        <form method="POST" class="as-card qf-card p-5 space-y-5">
+            {% csrf_token %}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="as-label">Question type</label>
+                    <select name="qtype" id="qtype" class="as-input" onchange="showType(this.value)">
+                        <option value="MCQ" {% if fd.qtype == 'MCQ' %}selected{% endif %}>Multiple Choice</option>
+                        <option value="TRUE_FALSE" {% if fd.qtype == 'TRUE_FALSE' %}selected{% endif %}>True / False</option>
+                        <option value="MATCHING" {% if fd.qtype == 'MATCHING' %}selected{% endif %}>Matching</option>
+                        <option value="SHORT_ANSWER" {% if fd.qtype == 'SHORT_ANSWER' %}selected{% endif %}>Short Answer</option>
+                        <option value="STRUCTURED" {% if fd.qtype == 'STRUCTURED' %}selected{% endif %}>Structured</option>
+                        <option value="ESSAY" {% if fd.qtype == 'ESSAY' %}selected{% endif %}>Essay</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="as-label">Marks</label>
+                    <input type="number" name="marks" value="{{ fd.marks }}" min="0.5" step="0.5" class="as-input" required>
+                </div>
+            </div>
+
+            <div>
+                <label class="as-label">Question text
+                    <span class="normal-case font-semibold text-slate-400">— rich editor: symbols, images, tables, drawings &amp; charts via the Insert menu / toolbar</span>
+                </label>
+                <textarea name="text" id="qtext" rows="8" class="as-input" placeholder="e.g. Which of these is a renewable source of energy?">{{ fd.text }}</textarea>
+            </div>
+
+            <!-- MCQ -->
+            <div id="block-MCQ" class="type-block">
+                <label class="as-label">Options — tick the correct one</label>
+                <div id="options-list">
+                    {% for opt in fd.options %}
+                    <div class="opt-row">
+                        <input type="radio" name="correct_option" value="{{ forloop.counter0 }}" {% if fd.correct_option == forloop.counter0|stringformat:'i' %}checked{% endif %} class="w-4 h-4 accent-emerald-600 flex-shrink-0">
+                        <input type="text" name="option" value="{{ opt }}" class="as-input" placeholder="Option {{ forloop.counter }}">
+                        <button type="button" class="rm-row" onclick="this.parentElement.remove()">×</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="button" class="add-row" onclick="addOption()">＋ Add option</button>
+            </div>
+
+            <!-- True/False -->
+            <div id="block-TRUE_FALSE" class="type-block hidden">
+                <label class="as-label">Correct answer</label>
+                <div class="flex gap-3">
+                    <label class="flex items-center gap-2 as-input cursor-pointer" style="width:auto">
+                        <input type="radio" name="correct_bool" value="true" {% if fd.correct_bool == 'true' %}checked{% endif %} class="w-4 h-4 accent-emerald-600"> True
+                    </label>
+                    <label class="flex items-center gap-2 as-input cursor-pointer" style="width:auto">
+                        <input type="radio" name="correct_bool" value="false" {% if fd.correct_bool == 'false' %}checked{% endif %} class="w-4 h-4 accent-emerald-600"> False
+                    </label>
+                </div>
+            </div>
+
+            <!-- Matching -->
+            <div id="block-MATCHING" class="type-block hidden">
+                <label class="as-label">Matching pairs (left → right)</label>
+                <div id="pairs-list">
+                    {% for pair in fd.pairs %}
+                    <div class="pair-row">
+                        <input type="text" name="pair_left" value="{{ pair.0 }}" class="as-input" placeholder="Left item">
+                        <span class="text-slate-400 font-black">→</span>
+                        <input type="text" name="pair_right" value="{{ pair.1 }}" class="as-input" placeholder="Match">
+                        <button type="button" class="rm-row" onclick="this.parentElement.remove()">×</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="button" class="add-row" onclick="addPair()">＋ Add pair</button>
+            </div>
+
+            <!-- Short answer -->
+            <div id="block-SHORT_ANSWER" class="type-block hidden">
+                <label class="as-label">Accepted answers (exact match — auto-marked)</label>
+                <div id="answers-list">
+                    {% for a in fd.accepted %}
+                    <div class="ans-row">
+                        <input type="text" name="accepted" value="{{ a }}" class="as-input" placeholder="Accepted answer">
+                        <button type="button" class="rm-row" onclick="this.parentElement.remove()">×</button>
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="button" class="add-row" onclick="addAnswer()">＋ Add alternative</button>
+            </div>
+
+            <!-- Marking scheme notes -->
+            <div>
+                <label class="as-label">Marking scheme — expected answer / rubric <span class="normal-case font-semibold text-slate-400">(required for structured &amp; essay)</span></label>
+                <textarea name="expected_answer" id="atext" rows="3" class="as-input" placeholder="Model answer, working or rubric shown on the marking scheme…">{{ fd.expected_answer }}</textarea>
+            </div>
+
+            <hr class="as-divider">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="as-label">Subject / Learning area</label>
+                    <select name="subject" class="as-input" required>
+                        <option value="">— choose —</option>
+                        {% for s in subjects %}<option value="{{ s.id }}" {% if fd.subject == s.id|stringformat:'i' %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="as-label">Grade</label>
+                    <select name="grade" class="as-input" required>
+                        <option value="">— choose —</option>
+                        {% for g in grades %}<option value="{{ g.id }}" {% if fd.grade == g.id|stringformat:'i' %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="as-label">Strand (CBC)</label>
+                    <input type="text" name="strand" value="{{ fd.strand }}" class="as-input" placeholder="e.g. Numbers">
+                </div>
+                <div>
+                    <label class="as-label">Topic</label>
+                    <input type="text" name="topic" value="{{ fd.topic }}" class="as-input" placeholder="e.g. Fractions">
+                </div>
+                <div>
+                    <label class="as-label">Difficulty</label>
+                    <select name="difficulty" class="as-input">
+                        {% for v, l in difficulties %}<option value="{{ v }}" {% if fd.difficulty == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="as-label">Best-fit term (optional)</label>
+                    <select name="term" class="as-input">
+                        <option value="">Any</option>
+                        {% for v, l in terms %}<option value="{{ v }}" {% if fd.term == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            {% if paper and sections %}
+            <div>
+                <label class="as-label">Place in section</label>
+                <select name="section" class="as-input">
+                    <option value="">— No section —</option>
+                    {% for s in sections %}<option value="{{ s.pk }}">{{ s.title }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+
+            <div class="flex flex-wrap gap-3 pt-2">
+                <button type="submit" class="as-btn">{% if paper %}Save &amp; add to paper{% elif question %}Save changes{% else %}Save question{% endif %}</button>
+                {% if not question and not paper %}
+                <button type="submit" name="next" value="another" class="as-btn-ghost">Save &amp; add another</button>
+                {% endif %}
+                {% if paper %}
+                <a href="{% url 'assessments:paper_detail' paper.pk %}" class="as-btn-ghost">Cancel</a>
+                {% else %}
+                <a href="{% url 'assessments:library_tab' 'questions' %}" class="as-btn-ghost">Cancel</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    const BLOCKS = ['MCQ', 'TRUE_FALSE', 'MATCHING', 'SHORT_ANSWER'];
+    function showType(v) {
+        BLOCKS.forEach(b => document.getElementById('block-' + b).classList.toggle('hidden', b !== v));
+    }
+    function addOption() {
+        const list = document.getElementById('options-list');
+        const i = list.children.length;
+        const row = document.createElement('div');
+        row.className = 'opt-row';
+        row.innerHTML = `<input type="radio" name="correct_option" value="${i}" class="w-4 h-4 accent-emerald-600 flex-shrink-0">
+            <input type="text" name="option" class="as-input" placeholder="Option ${i + 1}">
+            <button type="button" class="rm-row" onclick="this.parentElement.remove()">×</button>`;
+        list.appendChild(row);
+        renumberOptions();
+    }
+    function renumberOptions() {
+        document.querySelectorAll('#options-list .opt-row input[type=radio]').forEach((r, i) => r.value = i);
+    }
+    document.getElementById('options-list').addEventListener('click', e => {
+        if (e.target.classList.contains('rm-row')) setTimeout(renumberOptions, 0);
+    });
+    function addPair() {
+        const row = document.createElement('div');
+        row.className = 'pair-row';
+        row.innerHTML = `<input type="text" name="pair_left" class="as-input" placeholder="Left item">
+            <span class="text-slate-400 font-black">→</span>
+            <input type="text" name="pair_right" class="as-input" placeholder="Match">
+            <button type="button" class="rm-row" onclick="this.parentElement.remove()">×</button>`;
+        document.getElementById('pairs-list').appendChild(row);
+    }
+    function addAnswer() {
+        const row = document.createElement('div');
+        row.className = 'ans-row';
+        row.innerHTML = `<input type="text" name="accepted" class="as-input" placeholder="Accepted answer">
+            <button type="button" class="rm-row" onclick="this.parentElement.remove()">×</button>`;
+        document.getElementById('answers-list').appendChild(row);
+    }
+    showType(document.getElementById('qtype').value);
+</script>
+
+<style>
+    .tox-tinymce { border-radius: 0.75rem !important; border-color: #e2e8f0 !important; }
+</style>
+<script src="{% static 'vendor/tinymce/tinymce.min.js' %}"></script>
+<script src="{% static 'js/rich_editor.js' %}"></script>
+<script>
+initRichEditor('#qtext', {baseUrl: '{% static "vendor/tinymce" %}', height: 200});
+initRichEditor('#atext', {baseUrl: '{% static "vendor/tinymce" %}', height: 140, draw: false, chart: false});
+</script>
+{% include 'portal/partials/grade_subject_filter.html' %}
+<script>
+    bindGradeSubjects(document.querySelector('select[name="grade"]'),
+                      document.querySelector('select[name="subject"]'));
+</script>
+{% endblock %}

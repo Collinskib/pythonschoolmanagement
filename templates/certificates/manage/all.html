@@ -1,0 +1,68 @@
+{% extends 'portal/base.html' %}
+{% block title %}All Certificates | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">All Certificates</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Every certificate — draft, issued and revoked — stays on record.</p>
+            </div>
+            <a href="{% url 'certificates:manage_generate' %}" class="cm-btn">＋ Issue Certificate</a>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <form method="get" class="cm-card p-4 mb-5 flex flex-wrap gap-3 items-end">
+            <div class="flex-1 min-w-48">
+                <label class="cm-label">Search</label>
+                <input name="q" value="{{ f_q }}" class="cm-input" placeholder="Name, number or admission no.">
+            </div>
+            <div>
+                <label class="cm-label">Status</label>
+                <select name="status" class="cm-input">
+                    <option value="">All</option>
+                    {% for k, l in statuses %}<option value="{{ k }}" {% if f_status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="cm-label">Category</label>
+                <select name="category" class="cm-input">
+                    <option value="">All</option>
+                    {% for k, l in categories %}<option value="{{ k }}" {% if f_category == k %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select>
+            </div>
+            <button class="cm-btn-ghost">Filter</button>
+        </form>
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Number</th><th class="cm-th">Recipient</th><th class="cm-th">Category</th><th class="cm-th">Status</th><th class="cm-th">Issue date</th><th class="cm-th"></th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for cert in certificates %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td text-xs font-mono">{{ cert.number|default:'—' }}</td>
+                        <td class="cm-td">
+                            <a href="{% url 'certificates:manage_detail' cert.pk %}" class="font-bold text-slate-900 hover:text-emerald-700">{{ cert.recipient_name }}</a>
+                            <div class="text-xs text-slate-400 font-semibold">{{ cert.admission_no }}{% if cert.class_label %} · {{ cert.class_label }}{% endif %}</div>
+                        </td>
+                        <td class="cm-td text-xs">{{ cert.get_category_display }}</td>
+                        <td class="cm-td">
+                            <span class="cm-badge {% if cert.status == 'ISSUED' %}cm-badge-violet{% elif cert.status == 'APPROVED' %}cm-badge-green{% elif cert.status == 'PENDING' %}cm-badge-amber{% elif cert.status == 'REVOKED' %}cm-badge-rose{% else %}cm-badge-slate{% endif %}">{{ cert.get_status_display }}</span>
+                        </td>
+                        <td class="cm-td text-xs">{{ cert.issue_date|date:'d M Y' }}</td>
+                        <td class="cm-td"><a href="{% url 'certificates:manage_detail' cert.pk %}" class="cm-mini cm-mini-slate">Open</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="p-8 text-center text-sm text-slate-400 font-semibold">No certificates match.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

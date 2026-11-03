@@ -1,0 +1,200 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Bulk Upload Complete | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+    }
+    
+    .copy-btn {
+        transition: all 0.2s ease;
+    }
+    
+    .copy-btn:hover {
+        transform: scale(1.05);
+    }
+    
+    .copy-btn.copied {
+        background-color: #10b981 !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <!-- Header -->
+        <div class="mb-8 text-center">
+            <div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-10 h-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+            </div>
+            <h1 class="text-3xl font-bold text-gray-900">Bulk Upload Complete!</h1>
+            <p class="mt-2 text-gray-600">{{ created_staff|length }} support staff member{{ created_staff|length|pluralize }} have been added successfully.</p>
+        </div>
+
+        <!-- Download All Credentials Button -->
+        <div class="app-card mb-6 p-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-900">Download All Credentials</h2>
+                    <p class="text-sm text-gray-500 mt-1">Download all login credentials as a CSV file for secure storage and distribution.</p>
+                </div>
+                <button onclick="downloadAllCredentials()" class="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition font-medium flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                    Download CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- Credentials Cards Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            {% for item in created_staff %}
+            <div class="app-card">
+                <div class="px-6 py-4 border-b border-gray-200">
+                    <h3 class="font-semibold text-gray-900">{{ item.staff.full_name }}</h3>
+                    <p class="text-sm text-gray-500">{{ item.staff.role }}</p>
+                </div>
+                
+                <div class="p-6 space-y-4">
+                    <!-- Username -->
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Username</label>
+                        <div class="flex gap-2">
+                            <div class="flex-1 px-3 py-2 bg-indigo-50 border border-indigo-200 rounded-lg text-sm">
+                                <code class="text-indigo-900 font-mono">{{ item.username }}</code>
+                            </div>
+                            <button onclick="copyToClipboard('{{ item.username }}', this)" class="copy-btn px-3 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-medium">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Password -->
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Password</label>
+                        <div class="flex gap-2">
+                            <div class="flex-1 px-3 py-2 bg-rose-50 border border-rose-200 rounded-lg text-sm">
+                                <code class="text-rose-900 font-mono">{{ item.password }}</code>
+                            </div>
+                            <button onclick="copyToClipboard('{{ item.password }}', this)" class="copy-btn px-3 py-2 bg-rose-600 text-white rounded-lg hover:bg-rose-700 text-sm font-medium">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Phone -->
+                    <div>
+                        <label class="block text-xs font-medium text-gray-500 uppercase tracking-wider mb-1">Phone</label>
+                        <p class="text-sm text-gray-900">{{ item.staff.phone_number }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-col sm:flex-row gap-4">
+            <a href="{% url 'portal:bulk_upload_support_staff' %}" class="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-green-600 text-white rounded-xl hover:bg-green-700 transition font-medium">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                </svg>
+                Upload More Staff
+            </a>
+            <a href="{% url 'portal:support_staff_list' %}" class="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-gray-600 text-white rounded-xl hover:bg-gray-700 transition font-medium">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                </svg>
+                View Staff List
+            </a>
+        </div>
+
+        <!-- Security Notice -->
+        <div class="mt-8 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+            <div class="flex">
+                <svg class="w-5 h-5 text-amber-600 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                </svg>
+                <div class="text-sm text-amber-800">
+                    <p class="font-medium">Security Notice</p>
+                    <p class="mt-1">Please share these credentials securely with each staff member. They will be required to change their password upon first login for security purposes. We recommend downloading the CSV and storing it securely.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyToClipboard(text, button) {
+    navigator.clipboard.writeText(text).then(function() {
+        const originalHTML = button.innerHTML;
+        button.innerHTML = `
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+            </svg>
+        `;
+        button.classList.add('copied');
+        
+        setTimeout(function() {
+            button.innerHTML = originalHTML;
+            button.classList.remove('copied');
+        }, 2000);
+    }).catch(function(err) {
+        console.error('Failed to copy: ', err);
+        alert('Failed to copy to clipboard');
+    });
+}
+
+function downloadAllCredentials() {
+    const credentials = [
+        {% for item in created_staff %}
+        {
+            full_name: "{{ item.staff.full_name }}",
+            role: "{{ item.staff.role }}",
+            phone_number: "{{ item.staff.phone_number }}",
+            username: "{{ item.username }}",
+            password: "{{ item.password }}"
+        },
+        {% endfor %}
+    ];
+    
+    // Create CSV content
+    let csvContent = "Full Name,Role,Phone Number,Username,Password\n";
+    credentials.forEach(function(cred) {
+        csvContent += `"${cred.full_name}","${cred.role}","${cred.phone_number}","${cred.username}","${cred.password}"\n`;
+    });
+    
+    // Create download link
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    
+    link.setAttribute("href", url);
+    link.setAttribute("download", "support_staff_credentials.csv");
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+</script>
+{% endblock %}

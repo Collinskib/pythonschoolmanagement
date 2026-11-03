@@ -1,0 +1,115 @@
+{% extends 'portal/docs/base_docs.html' %}
+{% load static %}
+
+{% block title %}{{ article.title }} | Mwalimu Ease Docs{% endblock %}
+{% block meta_description %}{{ article.description }}{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+<div class="docs-shell">
+    <div class="docs-crumbs"><a href="{% url 'portal:landing' %}">Home</a> / <a href="{% url 'portal:docs_index' %}">Docs</a> / {{ article.title }}</div>
+
+    <div class="docs-layout">
+        <aside class="docs-side">
+            <h3>Tutorials</h3>
+            {% for a in articles %}
+            <a href="{% url 'portal:docs_article' a.slug %}" {% if a.slug == article.slug %}class="active"{% endif %}>{{ a.title }}</a>
+            {% endfor %}
+        </aside>
+
+        <article class="docs-article">
+            <h1>{{ article.title }}</h1>
+            <div class="docs-meta">
+                <span class="pill">{{ article.category }}</span>
+                <span>{{ article.minutes }} min read</span>
+                <span>Last updated Oct 2026</span>
+            </div>
+
+            <p>This tutorial takes you from a brand-new Mwalimu Ease account to a working school portal: your classes are set up, learners are enrolled, and teachers can sign in. Budget about 15 minutes.</p>
+
+            <h2>1. Register your school</h2>
+            <p>Head to the homepage and click <strong>Register School</strong>. You'll create the first admin account — this becomes the head-of-institution or principal login that controls everything else.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/register.webp' %}" alt="The Mwalimu Ease sign-in page with the school registration form">
+                <figcaption>The sign-in page — use <em>Register School</em> to create a new school account.</figcaption>
+            </figure>
+            <ul>
+                <li>Use an email address the office checks — receipts and alerts go there.</li>
+                <li>Pick a short school code (e.g. <code>KSW001</code>). Parents and the learner exam portal use it to find your school.</li>
+            </ul>
+
+            <h2>2. Sign in and run the setup wizard</h2>
+            <p>After registering you're signed in automatically. On first login the <strong>setup wizard</strong> walks you through the essentials: school profile, academic terms, and your grade structure.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/setup.webp' %}" alt="The Mwalimu Ease school setup wizard">
+                <figcaption>The setup wizard defines your academic terms and grade structure.</figcaption>
+            </figure>
+            <div class="docs-callout">
+                <strong>Tip</strong>
+                Keep grade names canonical — <code>Grade 7</code>, <code>PP1</code>, <code>Form 3</code>. The system detects the learning stage (Primary / Junior School / Senior School) from the name, and that drives timetables, assessments and report cards.
+            </div>
+
+            <h2>3. Meet your dashboard</h2>
+            <p>The dashboard is your daily landing page. Stat cards show enrolment, collections and today's alerts; the module grid opens each portal.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/dashboard.webp' %}" alt="The Mwalimu Ease admin dashboard">
+                <figcaption>The admin dashboard — every module is one click away.</figcaption>
+            </figure>
+            <p>The bell icon at the top is your notification centre — assessment deadlines, clearance requests and system alerts land there.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/notifications.webp' %}" alt="The Mwalimu Ease notification centre">
+                <figcaption>Notifications keep staff, parents and admins in the loop.</figcaption>
+            </figure>
+
+            <h2>4. Add your students</h2>
+            <p>Open <strong>Students</strong> from the dashboard. You can add learners one at a time with <em>Add Student</em>, or import a whole register in one go:</p>
+            <ol>
+                <li>Click <strong>Bulk Upload</strong> on the students page.</li>
+                <li>Download the Excel template, fill in names and admission numbers, and upload it back.</li>
+                <li>Review the flagged rows and confirm — learners appear in their classes immediately.</li>
+            </ol>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/students.webp' %}" alt="The students register showing learners per class">
+                <figcaption>The student register — filter by grade and stream, or bulk-upload a class list.</figcaption>
+            </figure>
+
+            <h2>5. Add teachers and assign subjects</h2>
+            <p>Under <strong>Teachers</strong>, add each teacher with their subjects. A teacher can be marked as a <em>class teacher</em> for a stream — that unlocks their class finance view and attendance tools. Subject assignments feed directly into the timetable generator and marks entry.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/teachers.webp' %}" alt="The teachers management page">
+                <figcaption>Teachers get their own logins and class allocations here.</figcaption>
+            </figure>
+
+            <h2>6. Set up fees</h2>
+            <p>In <strong>Finance → Fee Structures</strong>, create a structure per grade per term — tuition, transport, lunch and so on — then use <em>Assign in bulk</em> to bill a whole class in one action. Parents can pay by M-Pesa, cash or bank; every verified payment lands in the student's ledger and on the dashboard.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/finance.webp' %}" alt="The finance dashboard showing billed, collected and outstanding totals">
+                <figcaption>The finance dashboard tracks billed vs collected with a monthly trend.</figcaption>
+            </figure>
+
+            <h2>7. Your timetable and library</h2>
+            <p><strong>Timetable:</strong> define the day structure (periods, breaks, double slots) in <em>Timetable → Setup</em>, set lessons-per-week in <em>Allocations</em>, paint availability on the selection grid, then hit <em>Generate</em>. Publish to share with teachers and print the five PDF outputs.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/timetable.webp' %}" alt="The timetable generation screen">
+                <figcaption>The generator builds a clash-free timetable from your constraints.</figcaption>
+            </figure>
+            <p><strong>Library:</strong> add categories and books in the catalogue, then issue and return from <em>Circulation</em>. Borrowing limits are enforced automatically — overdue returns post a fine to the student's fee ledger.</p>
+            <figure class="docs-figure">
+                <img loading="lazy" decoding="async" src="{% static 'docs/library.webp' %}" alt="The library dashboard">
+                <figcaption>The library tracks books, loans, holds and fines in one place.</figcaption>
+            </figure>
+
+            <h2>What's next?</h2>
+            <ul>
+                <li><a href="{% url 'portal:docs_article' 'assessments-and-report-cards' %}"><strong>Assessments:</strong> enter marks and generate CBC-aligned report cards.</a></li>
+                <li><strong>Parents:</strong> share access codes so guardians can see fees, results and notices.</li>
+                <li><strong>Certificates:</strong> issue branded leaving and merit certificates with public verification.</li>
+            </ul>
+            <div class="docs-callout">
+                <strong>Stuck?</strong>
+                Visit <a href="{% url 'portal:support' %}">Support</a> — we answer within one school day.
+            </div>
+        </article>
+    </div>
+</div>
+{% endblock %}

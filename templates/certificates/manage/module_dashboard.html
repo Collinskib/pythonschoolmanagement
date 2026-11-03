@@ -1,0 +1,94 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ level }} | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">{{ level }}</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">
+                {{ level_label }} — national assessment document tracking.
+                Documents are produced by the national examining body; this register records receipt,
+                verification, issuance and what's still outstanding.
+            </p>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+            <div class="cm-card card-blue p-4"><div class="cm-stat-num">{{ total_records }}</div><div class="cm-stat-lbl">Registered</div></div>
+            <div class="cm-card card-slate p-4"><div class="cm-stat-num">{{ received }}</div><div class="cm-stat-lbl">Received</div></div>
+            <div class="cm-card card-green p-4"><div class="cm-stat-num">{{ issued }}</div><div class="cm-stat-lbl">Issued</div></div>
+            <div class="cm-card card-amber p-4"><div class="cm-stat-num">{{ uncollected }}</div><div class="cm-stat-lbl">Uncollected</div></div>
+            <div class="cm-card card-rose p-4"><div class="cm-stat-num">{{ n_discrepancies }}</div><div class="cm-stat-lbl">Discrepancies</div></div>
+        </div>
+
+        {% if uncollected_old or old_discrepancies %}
+        <div class="cm-card p-5 mb-6 border-l-4 border-amber-400">
+            <h2 class="font-black text-amber-800 mb-3">Alerts</h2>
+            <ul class="text-sm font-semibold text-amber-800 space-y-1">
+                {% if uncollected_old %}
+                <li>{{ uncollected_old|length }} document(s) uncollected for over 30 days:
+                    {% for r in uncollected_old %}{{ r.learner_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                </li>
+                {% endif %}
+                {% if old_discrepancies %}
+                <li>{{ old_discrepancies|length }} discrepancy(ies) unresolved for over 7 days.</li>
+                {% endif %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 cm-card overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-black text-slate-900">Cohorts</h2></div>
+                <table class="w-full">
+                    <thead class="bg-slate-50 border-b border-slate-100">
+                        <tr><th class="cm-th">Year</th><th class="cm-th">Grade</th><th class="cm-th">Records</th><th class="cm-th">Issued</th><th class="cm-th"></th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for c in cohorts %}
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="cm-td font-bold">{{ c.year }}</td>
+                            <td class="cm-td">{{ c.grade.name|default:'—' }}</td>
+                            <td class="cm-td">{{ c.n }}</td>
+                            <td class="cm-td">{{ c.n_issued }}</td>
+                            <td class="cm-td">
+                                <a href="{% url 'certificates:cohort_detail' level c.pk %}" class="cm-mini cm-mini-slate">Open register</a>
+                                {% if is_admin %}<a href="{% url 'certificates:cohort_export' level c.pk %}" class="cm-mini cm-mini-blue">Excel</a>{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="p-8 text-center text-sm text-slate-400 font-semibold">No cohorts yet — open one for the current year.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if is_admin %}
+            <form method="post" enctype="multipart/form-data" action="{% url 'certificates:cohort_create' level %}" class="cm-card p-5 space-y-3 self-start">
+                {% csrf_token %}
+                <h2 class="font-black text-slate-900">Open a cohort</h2>
+                <div>
+                    <label class="cm-label">Cohort year</label>
+                    <input name="year" class="cm-input" placeholder="e.g. 2026" required>
+                </div>
+                <div>
+                    <label class="cm-label">Grade ({{ grade_hint }})</label>
+                    <select name="grade" class="cm-input">
+                        <option value="">— pick grade —</option>
+                        {% for g in grades %}<option value="{{ g.pk }}">{{ g.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Delivery note scan (optional)</label>
+                    <input type="file" name="delivery_note" class="cm-input">
+                </div>
+                <button class="cm-btn w-full justify-center">Open cohort</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

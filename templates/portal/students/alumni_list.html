@@ -1,0 +1,138 @@
+{% extends "portal/base.html" %}
+{% load static %}
+{% load custom_filters %}
+
+{% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
+<style>
+    .alumni-page .s-kpis { grid-template-columns: repeat(3, 1fr); }
+
+    @media (max-width: 640px) {
+        .alumni-page .s-table thead { display: none; }
+        .alumni-page .s-table, .alumni-page .s-table tbody,
+        .alumni-page .s-table tr, .alumni-page .s-table td { display: block; width: 100%; }
+        .alumni-page .s-group td { padding: 18px 4px 6px; }
+        .alumni-page .s-row { display: flex; align-items: center; gap: 12px; padding: 10px 4px; }
+        .alumni-page .s-row td { border: 0; padding: 0; width: auto; }
+        .alumni-page .s-who { flex: 1; min-width: 0; }
+        .alumni-page .s-mono, .alumni-page .s-cell-muted { display: none; }
+        .alumni-page .s-sub2 { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .alumni-page .s-act { flex: none; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sheet-page alumni-page">
+  <div class="sheet">
+
+    <div class="s-title-row">
+      <div>
+        <h1>Alumni register</h1>
+        <p class="s-sub">
+          {{ alumni|length }} graduate{{ alumni|length|pluralize }}
+          across {{ graduation_years|length }} class year{{ graduation_years|length|pluralize }}
+        </p>
+      </div>
+    </div>
+
+    {% include "portal/students/_tabs.html" %}
+
+    <div class="s-kpis">
+      <div class="s-kpi">
+        <span class="s-kpi-label">{% if selected_year or query %}In this view{% else %}Graduates{% endif %}</span>
+        <span class="s-kpi-val">{{ alumni|length }}</span>
+      </div>
+      <div class="s-kpi">
+        <span class="s-kpi-label">Class years on register</span>
+        <span class="s-kpi-val">{{ graduation_years|length }}</span>
+      </div>
+      <div class="s-kpi">
+        <span class="s-kpi-label">Newest class</span>
+        <span class="s-kpi-val">{{ graduation_years.first|default:"—" }}</span>
+      </div>
+    </div>
+
+    <div class="s-toolbar">
+      <form method="GET" action="{% url 'portal:alumni_list' %}">
+        <div class="s-search">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M21 21l-4.3-4.3"/></svg>
+          <input type="search" name="q" value="{{ query }}" placeholder="Search name or admission no" aria-label="Search alumni">
+        </div>
+        <div class="s-toolbar-right">
+          <span class="s-count">{{ alumni|length }} graduate{{ alumni|length|pluralize }}</span>
+          <select name="year" class="s-select" onchange="this.form.submit()" aria-label="Filter by class year">
+            <option value="">All years</option>
+            {% for year in graduation_years %}
+            <option value="{{ year }}" {% if selected_year == year|stringformat:"s" %}selected{% endif %}>Class of {{ year }}</option>
+            {% endfor %}
+          </select>
+          {% if query or selected_year %}
+          <a href="{% url 'portal:alumni_list' %}" class="s-clear">Clear</a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+
+    {% if alumni %}
+    <table class="s-table">
+      <thead>
+        <tr>
+          <th>Graduate</th>
+          <th>Admission no</th>
+          <th>Last class</th>
+          <th><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% regroup alumni by graduation_year as year_groups %}
+        {% for group in year_groups %}
+        <tr class="s-group">
+          <td colspan="4">
+            <div class="s-group-in">
+              <span class="s-group-name">Class of {{ group.grouper }}</span>
+              <span class="s-group-n">{{ group.list|length }} graduate{{ group.list|length|pluralize }}</span>
+            </div>
+          </td>
+        </tr>
+        {% for person in group.list %}
+        <tr class="s-row">
+          <td>
+            <div class="s-who">
+              <span class="s-av" style="--h:{{ person.first_name|add:person.last_name|avatar_hue }}">
+                {% if person.photo %}
+                <img src="{{ person.photo.url }}" alt="" loading="lazy" decoding="async">
+                {% else %}
+                {{ person.first_name|slice:":1" }}{{ person.last_name|slice:":1" }}
+                {% endif %}
+              </span>
+              <div style="min-width:0">
+                <div class="s-name">{{ person.first_name }} {{ person.last_name }}</div>
+                <div class="s-sub2">{{ person.admission_number }}{% if person.previous_grade %} · {{ person.previous_grade.name }}{% endif %}</div>
+              </div>
+            </div>
+          </td>
+          <td class="s-mono">{{ person.admission_number }}</td>
+          <td class="s-cell-muted">
+            {% if person.previous_grade %}
+              {{ person.previous_grade.name }}{% if person.previous_stream %} · {{ person.previous_stream.name|title }}{% endif %}
+            {% else %}
+              <span class="s-dash">—</span>
+            {% endif %}
+          </td>
+          <td class="s-act"><a href="{% url 'portal:student_finance_detail' person.id %}">Finance log</a></td>
+        </tr>
+        {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="s-empty">
+      <p>No graduates{% if query or selected_year %} match this view{% else %} on the register yet{% endif %}.</p>
+      <p class="s-empty-sub">Students appear here when they finish the final grade or are marked as alumni.</p>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}

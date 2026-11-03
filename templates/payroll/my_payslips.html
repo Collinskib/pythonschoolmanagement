@@ -1,0 +1,51 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+
+{% block title %}My Payslips | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center px-8 bg-white border-b border-slate-200 shrink-0">
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">My Payslips</h1>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            {% include 'payroll/partials/subnav.html' %}
+
+            <div class="payroll-card bg-white overflow-hidden max-w-4xl">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-100">
+                            <th class="payroll-th">Month</th>
+                            <th class="payroll-th">Gross</th>
+                            <th class="payroll-th">Deductions</th>
+                            <th class="payroll-th">Net Pay</th>
+                            <th class="payroll-th">Status</th>
+                            <th class="payroll-th text-right"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                        {% for r in records %}
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="px-6 py-4 font-black text-slate-900">{{ r.month_label }}</td>
+                            <td class="px-6 py-4 text-sm font-semibold text-slate-700">KSH {{ r.gross_pay|kes }}</td>
+                            <td class="px-6 py-4 text-sm font-semibold text-rose-500">KSH {{ r.total_deductions|kes }}</td>
+                            <td class="px-6 py-4 font-black text-slate-900">KSH {{ r.net_pay|kes }}</td>
+                            <td class="px-6 py-4"><span class="badge badge-{{ r.status|status_color }}">{{ r.get_status_display }}</span></td>
+                            <td class="px-6 py-4 text-right"><a href="{% url 'payroll:payslip' r.pk %}" class="text-xs font-black text-indigo-600 uppercase tracking-widest hover:underline">View Payslip →</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="px-6 py-12 text-center text-slate-400 italic">No payslips have been released to you yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}

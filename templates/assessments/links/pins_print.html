@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>{{ link.title }} — Learner PINs — {{ school.name }}</title>
+    {% load static %}
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; color: #1F2937; margin: 2rem; }
+        .header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+        .header img { width: 3rem; height: 3rem; border-radius: 0.75rem; }
+        h1 { font-size: 1.3rem; margin: 0; }
+        .sub { font-size: 0.8rem; color: #475569; }
+        .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-top: 1rem; }
+        .slip { border: 1.5px dashed #94a3b8; border-radius: 0.75rem; padding: 0.9rem 1.1rem; page-break-inside: avoid; }
+        .slip .name { font-weight: 800; font-size: 0.95rem; }
+        .slip .cls { font-size: 0.7rem; color: #64748b; font-weight: 700; }
+        .slip .pin { font-weight: 900; letter-spacing: 0.35em; color: #0066CB; font-size: 1.4rem; margin-top: 0.35rem; }
+        .slip .how { font-size: 0.65rem; color: #64748b; margin-top: 0.4rem; }
+        .foot { margin-top: 1.5rem; font-size: 0.7rem; color: #64748b; }
+        @media print { .no-print { display: none; } body { margin: 0.5rem; } }
+    </style>
+</head>
+<body>
+    <button class="no-print" onclick="window.print()" style="padding:0.5rem 1rem; margin-bottom:1rem; cursor:pointer">🖨 Print</button>
+    <div class="header">
+        <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease">
+        <div>
+            <h1><span style="color:#0066CB">Mwalimu</span> <span style="color:#5CB335">Ease</span> <span style="color:#0B2E63">Assessment</span></h1>
+            <div class="sub"><em><strong>Build for Kenyan Excellence</strong></em> · {{ school.name }} — {{ link.title }}</div>
+            <div class="sub">Exam link: <strong>{{ link_url }}</strong> · {{ link.opens_at|date:"d M Y H:i" }} → {{ link.closes_at|date:"d M Y H:i" }}</div>
+        </div>
+    </div>
+    <div class="grid">
+        {% for student, pin in rows %}
+        <div class="slip">
+            <p class="name">{{ student.first_name }} {{ student.last_name }}</p>
+            <p class="cls">{{ student.admission_number }} · {% if student.stream %}{{ student.stream }}{% elif student.grade %}{{ student.grade.name }}{% endif %}</p>
+            <p class="pin">{{ pin }}</p>
+            <p class="how">Open <strong>{{ link_url }}</strong> and type this PIN to start the exam.</p>
+        </div>
+        {% endfor %}
+    </div>
+    <p class="foot">Confidential — give each learner only their own slip. PINs are shown once; use the link page to reset a lost PIN.</p>
+</body>
+</html>

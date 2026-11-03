@@ -1,0 +1,103 @@
+{% if breadcrumbs %}
+{{ breadcrumbs|json_script:"breadcrumbs-data" }}
+
+<script>
+    (function() {
+        const cardPalette = [
+            { bg: 'rgba(224, 231, 255, 0.9)', border: 'rgba(199, 210, 254, 0.8)' },
+            { bg: 'rgba(220, 252, 231, 0.9)', border: 'rgba(187, 247, 208, 0.8)' },
+            { bg: 'rgba(254, 243, 199, 0.9)', border: 'rgba(253, 230, 138, 0.8)' },
+            { bg: 'rgba(255, 228, 230, 0.9)', border: 'rgba(254, 205, 211, 0.8)' },
+            { bg: 'rgba(224, 242, 254, 0.9)', border: 'rgba(186, 230, 253, 0.8)' },
+            { bg: 'rgba(243, 232, 255, 0.9)', border: 'rgba(233, 213, 255, 0.8)' },
+            { bg: 'rgba(204, 251, 241, 0.9)', border: 'rgba(153, 246, 228, 0.8)' },
+        ];
+
+        function renderBreadcrumbs() {
+            const dataEl = document.getElementById('breadcrumbs-data');
+            if (!dataEl) return;
+            
+            const crumbs = JSON.parse(dataEl.textContent);
+            if (!crumbs || crumbs.length === 0) return;
+            
+            // Target the dedicated portal first, then fallback to main content prepending
+            const portal = document.getElementById('breadcrumbs-portal');
+            let targetContainer = portal;
+            
+            if (!portal || window.getComputedStyle(portal).display === 'none') {
+                // On mobile or if portal is missing, find the main workspace content
+                const sidebar = document.querySelector('aside');
+                if (sidebar && sidebar.nextElementSibling) {
+                    targetContainer = sidebar.nextElementSibling;
+                } else {
+                    targetContainer = document.querySelector('main.flex-1') || 
+                                     document.querySelector('main') || 
+                                     document.querySelector('div.flex-1:not(.min-h-screen)');
+                }
+            }
+            
+            if (!targetContainer) return;
+            
+            // Prevent duplication
+            const existing = document.querySelector('[data-breadcrumbs-trail]');
+            if (existing) existing.remove();
+            
+            // Create breadcrumbs container
+            const nav = document.createElement('nav');
+            nav.setAttribute('data-breadcrumbs-trail', 'true');
+            nav.className = "no-print flex flex-wrap items-center gap-2 px-6 py-3 mb-6 bg-white/70 backdrop-blur-md border border-slate-200/60 rounded-2xl shadow-sm animate-slide-in text-[10px] uppercase tracking-[0.15em] font-black font-sans";
+
+            const color = cardPalette[Math.floor(Math.random() * cardPalette.length)];
+            nav.style.backgroundColor = color.bg;
+            nav.style.borderColor = color.border;
+
+            let html = '';
+            // ... (rest of html generation logic same)
+            crumbs.forEach((crumb, idx) => {
+                const isLast = idx === crumbs.length - 1;
+                let icon = '';
+                if (idx === 0) icon = '<span class="text-xs">🏫</span> ';
+                
+                if (crumb.url && !isLast) {
+                    html += `
+                        <a href="${crumb.url}" class="text-slate-500 hover:text-indigo-600 hover:scale-105 active:scale-95 transition-all duration-300 flex items-center gap-1.5">
+                            ${icon}${crumb.name}
+                        </a>
+                    `;
+                } else {
+                    html += `
+                        <span class="flex items-center gap-1.5 ${isLast ? 'text-indigo-600 font-extrabold tracking-widest' : 'text-slate-600'}">
+                            ${icon}${crumb.name}
+                        </span>
+                    `;
+                }
+                
+                if (!isLast) {
+                    html += `
+                        <span class="text-slate-400 font-bold mx-1 flex items-center">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M9 5l7 7-7 7"></path>
+                            </svg>
+                        </span>
+                    `;
+                }
+            });
+            
+            nav.innerHTML = html;
+            
+            // Prepend as the first child of the main content container
+            targetContainer.insertBefore(nav, targetContainer.firstChild);
+        }
+
+        // Run on load and setup htmx swap handlers
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', renderBreadcrumbs);
+        } else {
+            renderBreadcrumbs();
+        }
+        
+        document.body.removeEventListener('htmx:afterSwap', renderBreadcrumbs);
+        document.body.addEventListener('htmx:afterSwap', renderBreadcrumbs);
+    })();
+</script>
+{% endif %}

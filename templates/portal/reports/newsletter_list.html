@@ -1,0 +1,103 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Newsletters | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+    }
+    .app-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+        padding: 0.75rem 1.5rem;
+        border-radius: 1rem;
+        font-weight: 800; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;
+        transition: all 0.2s;
+    }
+    .app-btn-primary { background: #4f46e5; color: white; }
+    .app-btn-primary:hover { background: #4338ca; }
+    .app-btn-outline { background: white; color: #4f46e5; border: 1px solid #4f46e5; }
+    .app-btn-outline:hover { background: #eef2ff; }
+    .app-btn-danger { background: #f43f5e; color: white; }
+    .app-btn-danger:hover { background: #e11d48; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .status-published { background: #10b981; }
+    .status-draft { background: #94a3b8; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen p-4 md:p-8">
+    <div class="max-w-[72rem] mx-auto">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tighter mb-2">Newsletters</h1>
+                <p class="text-slate-600 text-sm font-medium">
+                    {% if is_editor %}Create, publish, and manage newsletters for your school community.{% else %}Read the latest school newsletters.{% endif %}
+                </p>
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="{% url 'portal:reports_home' %}" class="app-btn app-btn-outline">&larr; Reports</a>
+                {% if is_editor %}
+                <a href="{% url 'portal:newsletter_create' %}" class="app-btn app-btn-primary">+ New Newsletter</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 text-sm font-medium mb-6">
+            Only published newsletters can be viewed and printed by parents, students, and teachers.
+            {% if is_editor %}Drafts are only visible to administrators and teachers.{% endif %}
+        </div>
+
+        <div class="app-card p-6">
+            {% if newsletters %}
+                <div class="divide-y divide-slate-100">
+                    {% for n in newsletters %}
+                    <div class="py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="status-dot {% if n.is_published %}status-published{% else %}status-draft{% endif %}"></span>
+                                <a href="{% url 'portal:newsletter_detail' n.pk %}" class="text-lg font-black text-slate-900 hover:text-indigo-600 transition-colors">{{ n.title }}</a>
+                            </div>
+                            <div class="text-xs text-slate-500 font-medium uppercase tracking-wider mb-1">
+                                For: {{ n.get_target_audience_display }} &bull; {{ n.created_at|date:"M d, Y" }}
+                            </div>
+                            {% if is_editor %}
+                            <div class="text-xs text-slate-400 font-medium">{{ n.is_published|yesno:"Published,Draft" }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <a href="{% url 'portal:newsletter_detail' n.pk %}" class="app-btn app-btn-outline">Read</a>
+                            <a href="{% url 'portal:newsletter_preview' n.pk %}?print=1" target="_blank" class="app-btn app-btn-outline">Print / Save</a>
+                            {% if is_editor %}
+                            <a href="{% url 'portal:newsletter_edit' n.pk %}" class="app-btn app-btn-outline">Edit</a>
+                            <form method="post" action="{% url 'portal:newsletter_publish' n.pk %}" class="inline" onsubmit="return confirm('Toggle publication status?')">
+                                {% csrf_token %}
+                                <button type="submit" class="app-btn app-btn-primary">{% if n.is_published %}Unpublish{% else %}Publish{% endif %}</button>
+                            </form>
+                            <form method="post" action="{% url 'portal:newsletter_delete' n.pk %}" class="inline" onsubmit="return confirm('Delete this newsletter?')">
+                                {% csrf_token %}
+                                <button type="submit" class="app-btn app-btn-danger">Delete</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-16">
+                    <div class="text-5xl mb-4">&#x1F4E3;</div>
+                    <h3 class="text-xl font-black text-slate-900 mb-2">No newsletters yet</h3>
+                    <p class="text-slate-600 text-sm mb-6">{% if is_editor %}Create your first newsletter to keep your school community informed.{% else %}There are no published newsletters for you at the moment.{% endif %}</p>
+                    {% if is_editor %}
+                    <a href="{% url 'portal:newsletter_create' %}" class="app-btn app-btn-primary">+ New Newsletter</a>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

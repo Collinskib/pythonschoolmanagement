@@ -1,0 +1,570 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Upload Subject Teachers | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    .app-card {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 1.5rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    }
+    .json-area {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.875rem;
+    }
+    .step-number {
+        width: 2rem;
+        height: 2rem;
+        border-radius: 9999px;
+        background: #e0f2fe;
+        color: #0284c7;
+        font-weight: 900;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .hidden {
+        display: none !important;
+    }
+    .spinner {
+        width: 1rem;
+        height: 1rem;
+        border: 2px solid #e2e8f0;
+        border-top-color: #0ea5e9;
+        border-radius: 9999px;
+        animation: spin 0.7s linear infinite;
+        display: inline-block;
+        margin-right: 0.5rem;
+    }
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    #confirm-form {
+        position: sticky;
+        bottom: 1rem;
+        z-index: 20;
+        background: white;
+        padding: 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 1rem;
+        box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-transparent">
+    <div class="max-w-6xl mx-auto px-4 md:px-8 pt-8 pb-16">
+
+        <div class="mb-8">
+            <a href="{% url 'portal:subject_teachers_setup' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-4 transition-colors group">
+                <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                <span class="text-[10px] font-black uppercase tracking-widest">Back to Subject Teachers</span>
+            </a>
+            <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-2">
+                Upload <span class="text-sky-600">subject teachers</span>
+            </h1>
+            <p class="text-slate-600 text-sm">Paste the AI's JSON and match everything in your browser before saving.</p>
+        </div>
+
+        {% if summary %}
+        <div class="app-card p-6 mb-6 border border-emerald-200 bg-emerald-50">
+            <p class="font-black text-sm text-emerald-900">
+                Saved {{ summary.total }} assignments ({{ summary.created }} new, {{ summary.updated }} updated){% if summary.errors_count %} — {{ summary.errors_count }} invalid row(s) skipped{% endif %}
+            </p>
+            <a href="{% url 'portal:bulk_upload_subject_teachers' %}" class="inline-block mt-3 text-xs font-black text-sky-600 hover:text-sky-800 uppercase tracking-wider">Upload more</a>
+        </div>
+        {% endif %}
+
+        {% if errors %}
+        <div class="app-card p-4 mb-6 border border-rose-200 bg-rose-50">
+            <ul class="text-xs text-rose-600 space-y-1">
+                {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="space-y-6">
+                <div class="app-card p-6">
+                    <h2 class="text-lg font-black text-slate-900 mb-4">1. Paste the AI's JSON</h2>
+                    <div class="space-y-4">
+                        <textarea id="json-input" rows="12" class="json-area w-full p-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none" placeholder="Paste the JSON your AI gave you here...">{{ json_payload }}</textarea>
+                        {% if errors and not summary %}
+                        <ul class="text-xs text-rose-600 space-y-1">
+                            {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+                        </ul>
+                        {% endif %}
+                        <button type="button" id="preview-btn" onclick="previewMatches()" class="w-full px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-black text-sm uppercase tracking-widest transition flex items-center justify-center">
+                            <span class="btn-text">Preview Matches</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="app-card p-6 hidden" id="preview-card">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-lg font-black text-slate-900">2. Check the matches</h2>
+                        <p id="match-count" class="text-sm font-bold text-slate-500"></p>
+                    </div>
+                    <div class="overflow-x-auto mb-4">
+                        <table class="w-full text-sm text-left">
+                            <thead class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                                <tr>
+                                    <th class="pb-2">#</th>
+                                    <th class="pb-2">Teacher</th>
+                                    <th class="pb-2">Subject</th>
+                                    <th class="pb-2">Grade</th>
+                                    <th class="pb-2">Stream</th>
+                                    <th class="pb-2" title="Number of lessons per week">Lessons/wk</th>
+                                    <th class="pb-2" title="Number of double lessons per week (two consecutive periods)">Doubles/wk</th>
+                                    <th class="pb-2">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="preview-body" class="text-slate-700"></tbody>
+                        </table>
+                    </div>
+
+                    <form method="POST" id="confirm-form" class="hidden">
+                        {% csrf_token %}
+                        <input type="hidden" name="confirmed" value="1">
+                        <input type="hidden" name="matched_assignments" id="matched-assignments" value="">
+                        <div class="flex gap-3">
+                            <button type="submit" class="flex-1 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-sm uppercase tracking-widest transition">
+                                3. Confirm &amp; Save
+                            </button>
+                            <a href="{% url 'portal:bulk_upload_subject_teachers' %}" class="px-6 py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-black text-sm uppercase tracking-widest transition">
+                                Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="space-y-6">
+                <div class="app-card p-6">
+                    <h2 class="text-lg font-black text-slate-900 mb-4">How it works</h2>
+
+                    <div class="space-y-5 text-sm text-slate-700">
+                        <div class="flex gap-4">
+                            <div class="step-number">1</div>
+                            <div class="flex-1">
+                                <p class="font-black text-slate-900">Prepare your data</p>
+                                <p class="text-slate-600">Write or print the subject-teacher list clearly. Include teacher names, subjects, grades/streams and lesson counts.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <div class="step-number">2</div>
+                            <div>
+                                <p class="font-black text-slate-900">Snap a photo</p>
+                                <p class="text-slate-600">Take a clear picture of your prepared list or timetable.</p>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <div class="step-number">3</div>
+                            <div>
+                                <p class="font-black text-slate-900">Let AI do the typing</p>
+                                <p class="text-slate-600">Copy the prompt below, paste it into any AI (Gemini, ChatGPT, Claude, etc.), and attach the photo. The AI will give you a JSON block.</p>
+                            </div>
+                        </div>
+
+                        <div class="p-4 bg-white rounded-xl border border-slate-200">
+                            <h3 class="text-sm font-black text-slate-900 mb-2">Prompt for your AI</h3>
+                            <pre class="bg-slate-900 text-slate-100 p-4 rounded-xl text-xs overflow-x-auto mb-2">You are a data-entry helper for a school management system. The user has attached an image of a school timetable or subject-teacher list. Read the image and extract the data.
+
+Build two lists from the image:
+1. Teacher assignments — each teacher and the subjects they teach, plus the grade/stream combinations they teach them in.
+2. Subject lesson counts — each subject and its weekly lesson counts, including double lessons per week.
+
+Then build one JSON array. Each object must have these fields:
+- teacher_name (string, e.g. "Kasaku John")
+- subject_name (string, e.g. "Mathematics")
+- grade_name (string, e.g. "Grade 9" or "Form 3" — normalize bare numbers to "Grade X" or "Form X")
+- stream_name (string, e.g. "East")
+- lessons_per_week (integer)
+- double_lessons_per_week (integer, default 0)
+
+Rules:
+1. Expand short forms: "Math" to "Mathematics", "Eng" to "English", "Kisw" to "Kiswahili", etc.
+2. Write teacher names exactly as they appear in the image.
+3. Normalize grade names to "Grade X" for CBC/primary grades or "Form X" for 8-4-4 senior grades.
+4. If the same teacher teaches the same subject in multiple grade/streams, create one row per grade/stream pair.
+5. double_lessons_per_week must not exceed lessons_per_week / 2.
+6. Return ONLY a valid JSON array. No markdown, no explanation, no comments.
+7. If any text in the image is unreadable, say which part is unclear and ask the user to clarify.
+
+Example output:
+[
+  {"teacher_name": "Kasaku John", "subject_name": "Mathematics", "grade_name": "Grade 9", "stream_name": "East", "lessons_per_week": 5, "double_lessons_per_week": 1},
+  {"teacher_name": "Kasaku John", "subject_name": "Mathematics", "grade_name": "Grade 7", "stream_name": "West", "lessons_per_week": 5, "double_lessons_per_week": 1},
+  {"teacher_name": "Mary Auma", "subject_name": "English", "grade_name": "Grade 7", "stream_name": "West", "lessons_per_week": 6, "double_lessons_per_week": 0}
+]</pre>
+                            <div class="flex items-center gap-3">
+                                <button type="button" onclick="copyPrompt(this)" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-bold text-xs uppercase tracking-wider transition">Copy prompt</button>
+                                <span class="text-xs text-slate-500">Paste into your AI, then upload the image.</span>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <div class="step-number">4</div>
+                            <div>
+                                <p class="font-black text-slate-900">Paste and confirm</p>
+                                <p class="text-slate-600">All matching now happens in your browser. The server only receives the final confirmed matches, so the page stays fast even on shared hosting.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+                        <p class="text-xs text-amber-800 font-bold">Tip: Rows that can't be matched are highlighted and won't be saved. Fix them in the source JSON and preview again.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const TEACHERS = {{ teachers_data|safe }};
+    const SUBJECTS = {{ subjects_data|safe }};
+    const GRADES = {{ grades_data|safe }};
+    const STREAMS = {{ streams_data|safe }};
+    const GRADE_VALID = {{ grade_valid_data|safe }};
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = String(str);
+        return div.innerHTML;
+    }
+
+    function normalize(s) {
+        return String(s).toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function tokenScore(input, candidate) {
+        const inTokens = new Set(input.split(' ').filter(Boolean));
+        const candTokens = candidate.split(' ').filter(Boolean);
+        let matches = 0;
+        for (const t of candTokens) {
+            if (inTokens.has(t)) matches += 1;
+        }
+        if (candidate.includes(input)) matches += 5;
+        if (input.includes(candidate)) matches += 3;
+        return matches;
+    }
+
+    function bestMatch(name, candidates, field) {
+        field = field || 'name';
+        const input = normalize(name);
+        if (!input) return null;
+        let best = null;
+        let bestScore = 0;
+        for (const c of candidates) {
+            const cName = normalize(c[field]);
+            const score = tokenScore(input, cName);
+            if (score > bestScore) {
+                bestScore = score;
+                best = c;
+            }
+        }
+        if (!best || bestScore === 0) return null;
+        return { ...best };
+    }
+
+    function splitGradeStream(value) {
+        value = normalize(value);
+        const sorted = [...GRADES].sort((a, b) => b.name.length - a.name.length);
+        for (const g of sorted) {
+            const gn = normalize(g.name);
+            if (value.startsWith(gn)) {
+                const remainder = value.slice(gn.length).trim();
+                return { grade: g, streamName: remainder };
+            }
+        }
+        return { grade: null, streamName: value };
+    }
+
+    function matchTeacher(item) {
+        if (item.teacher_id) {
+            const id = Number(item.teacher_id);
+            return TEACHERS.find(t => t.id === id) || null;
+        }
+        return item.teacher_name ? bestMatch(item.teacher_name, TEACHERS) : null;
+    }
+
+    function matchGrade(item) {
+        if (item.grade_id) {
+            const id = Number(item.grade_id);
+            return GRADES.find(g => g.id === id) || null;
+        }
+        return item.grade_name ? bestMatch(item.grade_name, GRADES) : null;
+    }
+
+    function matchStream(item, grade) {
+        if (item.stream_id) {
+            const id = Number(item.stream_id);
+            const s = STREAMS.find(st => st.id === id);
+            if (s && (!grade || s.grade_id === grade.id)) return s;
+        }
+        if (!grade || !item.stream_name) return null;
+        const candidates = STREAMS.filter(s => s.grade_id === grade.id);
+        return bestMatch(item.stream_name, candidates);
+    }
+
+    function matchSubject(item, grade) {
+        if (item.subject_id) {
+            const id = Number(item.subject_id);
+            const s = SUBJECTS.find(su => su.id === id);
+            if (s && grade && (GRADE_VALID[grade.id] || []).includes(s.id)) return s;
+        }
+        const name = item.subject_name;
+        if (!name) return null;
+        let candidates = SUBJECTS;
+        if (grade && GRADE_VALID[grade.id]) {
+            const validIds = new Set(GRADE_VALID[grade.id]);
+            candidates = SUBJECTS.filter(s => validIds.has(s.id));
+        }
+        return bestMatch(name, candidates);
+    }
+
+    function extractJSON(text) {
+        text = String(text).trim();
+        try {
+            return JSON.parse(text);
+        } catch (e) {}
+        const start = text.search(/[\[\{]/);
+        if (start === -1) throw new Error('No JSON object or array found in the pasted text.');
+        const open = text[start];
+        const close = open === '[' ? ']' : '}';
+        let depth = 0, inString = false, escape = false;
+        for (let i = start; i < text.length; i++) {
+            const ch = text[i];
+            if (escape) { escape = false; continue; }
+            if (ch === '\\' && inString) { escape = true; continue; }
+            if (ch === '"') { inString = !inString; continue; }
+            if (inString) continue;
+            if (ch === open) depth++;
+            else if (ch === close) { depth--; if (depth === 0) return JSON.parse(text.slice(start, i + 1)); }
+        }
+        throw new Error('Unterminated JSON structure in the pasted text.');
+    }
+
+    function normalizePayload(data) {
+        const assignments = Array.isArray(data) ? data : (data.assignments || []);
+        const normalized = [];
+        for (const item of assignments) {
+            const teacherName = String(item.teacher_name || `${item.first_name || ''} ${item.second_name || ''}`.trim()).trim();
+            let rawGrade = item.grade_name || item.grade || '';
+            let rawStream = item.stream_name || item.stream || '';
+            const classValue = item.class || item.class_name || '';
+
+            if (classValue) {
+                const split = splitGradeStream(classValue);
+                rawGrade = split.grade ? split.grade.name : rawGrade;
+                rawStream = split.streamName || rawStream;
+            }
+            if (rawStream) {
+                const split = splitGradeStream(rawStream);
+                if (split.grade && !rawGrade) rawGrade = split.grade.name;
+                if (split.streamName) rawStream = split.streamName;
+            }
+            if (rawGrade) {
+                const split = splitGradeStream(rawGrade);
+                rawGrade = split.grade ? split.grade.name : rawGrade;
+                if (split.streamName && !rawStream) rawStream = split.streamName;
+            }
+
+            const grade = rawGrade;
+            const stream = rawStream;
+            const lessons = item.lessons_per_week !== undefined ? item.lessons_per_week : (item.lessons !== undefined ? item.lessons : 1);
+            const double = item.double_lessons_per_week !== undefined ? item.double_lessons_per_week : (item.double !== undefined ? item.double : 0);
+            const subjects = item.subjects;
+
+            if (Array.isArray(subjects)) {
+                for (const sub of subjects) {
+                    if (typeof sub === 'object' && sub !== null) {
+                        normalized.push({
+                            teacher_name: teacherName,
+                            teacher_id: item.teacher_id,
+                            subject_name: sub.subject_name || sub.name,
+                            subject_id: sub.subject_id || sub.id,
+                            grade_name: grade,
+                            grade_id: item.grade_id,
+                            stream_name: stream,
+                            stream_id: item.stream_id,
+                            lessons_per_week: sub.lessons_per_week !== undefined ? sub.lessons_per_week : lessons,
+                            double_lessons_per_week: sub.double_lessons_per_week !== undefined ? sub.double_lessons_per_week : double,
+                        });
+                    } else {
+                        normalized.push({
+                            teacher_name: teacherName,
+                            teacher_id: item.teacher_id,
+                            subject_name: sub,
+                            grade_name: grade,
+                            grade_id: item.grade_id,
+                            stream_name: stream,
+                            stream_id: item.stream_id,
+                            lessons_per_week: lessons,
+                            double_lessons_per_week: double,
+                        });
+                    }
+                }
+            } else {
+                normalized.push({
+                    teacher_name: teacherName,
+                    teacher_id: item.teacher_id,
+                    subject_name: item.subject_name || item.subject,
+                    subject_id: item.subject_id,
+                    grade_name: grade,
+                    grade_id: item.grade_id,
+                    stream_name: stream,
+                    stream_id: item.stream_id,
+                    lessons_per_week: lessons,
+                    double_lessons_per_week: double,
+                });
+            }
+        }
+        return normalized;
+    }
+
+    function matchRow(item, idx) {
+        const row = {
+            raw: item,
+            row: idx + 1,
+            teacher_in: item.teacher_name || item.teacher_id || '',
+            subject_in: item.subject_name || item.subject_id || '',
+            grade_in: item.grade_name || item.grade_id || '',
+            stream_in: item.stream_name || item.stream_id || '',
+        };
+
+        row.teacher = matchTeacher(item);
+        row.grade = matchGrade(item);
+        row.stream = matchStream(item, row.grade);
+        row.subject = matchSubject(item, row.grade);
+
+        let lessons = Number(item.lessons_per_week) || 1;
+        let double = Number(item.double_lessons_per_week) || 0;
+        if (double > Math.floor(lessons / 2)) double = Math.floor(lessons / 2);
+        row.lessons_per_week = lessons;
+        row.double_lessons_per_week = double;
+
+        row.errors = [];
+        if (!row.teacher) row.errors.push('teacher not found');
+        if (!row.grade) row.errors.push('grade not found');
+        if (!row.stream) row.errors.push('stream not found');
+        if (!row.subject) row.errors.push('subject not found / not valid for grade');
+        row.valid = row.errors.length === 0;
+
+        return row;
+    }
+
+    function renderPreview(rows) {
+        const tbody = document.getElementById('preview-body');
+        const previewCard = document.getElementById('preview-card');
+        const confirmForm = document.getElementById('confirm-form');
+        const count = document.getElementById('match-count');
+        const matchedInput = document.getElementById('matched-assignments');
+
+        tbody.innerHTML = '';
+        let validCount = 0;
+
+        const fragment = document.createDocumentFragment();
+        for (const r of rows) {
+            if (r.valid) validCount++;
+            const tr = document.createElement('tr');
+            tr.className = 'border-b border-slate-100 ' + (r.valid ? '' : 'bg-amber-50');
+            tr.innerHTML = `
+                <td class="py-2">${r.row}</td>
+                <td class="py-2">
+                    <span class="${r.teacher ? 'text-emerald-700' : 'text-rose-600'}">${r.teacher ? escapeHtml(r.teacher.name) : '—'}</span>
+                    <span class="block text-[10px] text-slate-400">in: ${escapeHtml(r.teacher_in)}</span>
+                </td>
+                <td class="py-2">
+                    <span class="${r.subject ? 'text-emerald-700' : 'text-rose-600'}">${r.subject ? escapeHtml(r.subject.name) : '—'}</span>
+                    <span class="block text-[10px] text-slate-400">in: ${escapeHtml(r.subject_in)}</span>
+                </td>
+                <td class="py-2">
+                    <span class="${r.grade ? 'text-emerald-700' : 'text-rose-600'}">${r.grade ? escapeHtml(r.grade.name) : '—'}</span>
+                    <span class="block text-[10px] text-slate-400">in: ${escapeHtml(r.grade_in)}</span>
+                </td>
+                <td class="py-2">
+                    <span class="${r.stream ? 'text-emerald-700' : 'text-rose-600'}">${r.stream ? escapeHtml(r.stream.name) : '—'}</span>
+                    <span class="block text-[10px] text-slate-400">in: ${escapeHtml(r.stream_in)}</span>
+                </td>
+                <td class="py-2">${r.lessons_per_week}</td>
+                <td class="py-2">${r.double_lessons_per_week}</td>
+                <td class="py-2 text-[10px] font-bold">
+                    ${r.valid ? '<span class="text-emerald-600">OK</span>' : `<ul class="text-rose-600 list-disc pl-3"><li>${r.errors.map(escapeHtml).join('</li><li>')}</li></ul>`}
+                </td>
+            `;
+            fragment.appendChild(tr);
+        }
+        tbody.appendChild(fragment);
+
+        previewCard.classList.remove('hidden');
+        count.textContent = `${validCount} / ${rows.length} matched correctly`;
+
+        const payload = rows.filter(r => r.valid).map(r => ({
+            teacher_id: r.teacher.id,
+            subject_id: r.subject.id,
+            grade_id: r.grade.id,
+            stream_id: r.stream.id,
+            lessons_per_week: r.lessons_per_week,
+            double_lessons_per_week: r.double_lessons_per_week,
+        }));
+        matchedInput.value = JSON.stringify(payload);
+        confirmForm.classList.toggle('hidden', payload.length === 0);
+    }
+
+    function previewMatches() {
+        const btn = document.getElementById('preview-btn');
+        const original = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Matching...';
+
+        setTimeout(() => {
+            try {
+                const text = document.getElementById('json-input').value;
+                const data = extractJSON(text);
+                const normalized = normalizePayload(data);
+                const rows = normalized.map((item, i) => matchRow(item, i));
+                renderPreview(rows);
+            } catch (e) {
+                alert('Could not parse JSON: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = original;
+            }
+        }, 10);
+    }
+
+    function copyPrompt(btn) {
+        const card = btn.closest('.p-4.bg-white');
+        const pre = card ? card.querySelector('pre') : null;
+        if (!pre) return;
+        navigator.clipboard.writeText(pre.textContent).then(() => {
+            const original = btn.innerText;
+            btn.innerText = 'Copied!';
+            btn.classList.add('bg-emerald-600');
+            btn.classList.remove('bg-slate-800', 'hover:bg-slate-700');
+            setTimeout(() => {
+                btn.innerText = original;
+                btn.classList.remove('bg-emerald-600');
+                btn.classList.add('bg-slate-800', 'hover:bg-slate-700');
+            }, 1500);
+        }).catch(() => {
+            alert('Could not copy the prompt. Please select and copy it manually.');
+        });
+    }
+</script>
+{% endblock %}

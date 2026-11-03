@@ -204,7 +204,7 @@ def main():
     
     # Change to project directory
     if os.path.exists('manage.py'):
-        os.chdir(Path.cwd())
+        os.chdir(Path(__file__).parent)
     
     results = {
         'File Structure': check_files(),

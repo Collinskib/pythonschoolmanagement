@@ -1,0 +1,176 @@
+{% extends 'portal/base.html' %}
+{% load payroll_extras %}
+
+{% block title %}Payroll Records | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include 'payroll/partials/styles.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="flex min-h-screen bg-[#f8fafc]">
+    <div class="flex-1 flex flex-col h-screen overflow-hidden">
+        <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Payroll Records</h1>
+            <div class="flex items-center gap-3">
+                <a href="{% url 'payroll:payroll_export' %}{% if month_filter %}?month={{ month_filter }}{% endif %}" class="btn-ghost">⬇ Export Excel</a>
+                <a href="{% url 'payroll:payroll_generate' %}" class="btn-primary">＋ Generate Payslip</a>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
+            {% include 'payroll/partials/subnav.html' %}
+
+            <!-- Bulk run + filters -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                <form method="POST" action="{% url 'payroll:payroll_bulk_generate' %}" class="payroll-card bg-white p-5 flex items-end gap-3" onsubmit="return confirm('Create draft payslips for ALL active staff for this month?')">
+                    {% csrf_token %}
+                    <div class="flex-1">
+                        <label class="payroll-label">Bulk Draft Run — Month</label>
+                        <input type="month" name="month" value="{{ current_month }}" required class="payroll-input">
+                    </div>
+                    <button type="submit" class="btn-ghost !bg-slate-900 !text-white hover:!bg-slate-700">Run for All Staff</button>
+                </form>
+
+                <form method="GET" class="payroll-card bg-white p-5 lg:col-span-2 flex flex-wrap items-end gap-4">
+                    <div>
+                        <label class="payroll-label">Month</label>
+                        <input type="month" name="month" value="{{ month_filter }}" class="payroll-input">
+                    </div>
+                    <div>
+                        <label class="payroll-label">Status</label>
+                        <select name="status" class="payroll-input">
+                            <option value="">All statuses</option>
+                            {% for val, label in statuses %}<option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-ghost">Filter</button>
+                    {% if month_filter or status_filter %}<a href="{% url 'payroll:payroll_records' %}" class="text-xs font-black text-slate-400 uppercase tracking-widest hover:text-slate-700 pb-3">Clear</a>{% endif %}
+                </form>
+            </div>
+
+            <!-- Totals -->
+            <div class="grid grid-cols-3 gap-6 mb-6">
+                <div class="payroll-card p-5 bg-white">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Gross Total</p>
+                    <p class="text-xl font-black text-slate-900">KSH {{ totals.gross|default:0|kes }}</p>
+                </div>
+                <div class="payroll-card p-5 bg-white">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Deductions</p>
+                    <p class="text-xl font-black text-rose-500">KSH {{ totals.ded|default:0|kes }}</p>
+                </div>
+                <div class="payroll-card card-indigo p-5">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-indigo-500 mb-1">Net Payroll</p>
+                    <p class="text-xl font-black text-slate-900">KSH {{ totals.net|default:0|kes }}</p>
+                </div>
+            </div>
+
+            <div class="payroll-card bg-white overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-100">
+                            <th class="payroll-th">Employee</th>
+                            <th class="payroll-th">Month</th>
+                            <th class="payroll-th">Gross</th>
+                            <th class="payroll-th">Deductions</th>
+                            <th class="payroll-th">Net Pay</th>
+                            <th class="payroll-th">Status</th>
+                            <th class="payroll-th text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                        {% for r in records %}
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="px-6 py-4">
+                                <p class="font-black text-slate-900">{{ r.employee_name }}</p>
+                                <p class="text-[10px] text-slate-400 font-bold">{{ r.employee.get_role_display }}</p>
+                            </td>
+                            <td class="px-6 py-4 text-sm font-semibold text-slate-600 whitespace-nowrap">{{ r.month_label }}</td>
+                            <td class="px-6 py-4 text-sm font-semibold text-slate-700">KSH {{ r.gross_pay|kes }}</td>
+                            <td class="px-6 py-4 text-sm font-semibold text-rose-500">KSH {{ r.total_deductions|kes }}</td>
+                            <td class="px-6 py-4 font-black text-slate-900">KSH {{ r.net_pay|kes }}</td>
+                            <td class="px-6 py-4"><span class="badge badge-{{ r.status|status_color }}">{{ r.get_status_display }}</span></td>
+                            <td class="px-6 py-4">
+                                <div class="flex justify-end flex-wrap gap-1.5">
+                                    <a href="{% url 'payroll:payslip' r.pk %}" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-600 text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-all">Payslip</a>
+                                    {% if r.status == 'DRAFT' %}
+                                    <a href="{% url 'payroll:payroll_edit' r.pk %}" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Edit</a>
+                                    <form method="POST" action="{% url 'payroll:payroll_transition' r.pk 'submit' %}" class="inline">{% csrf_token %}
+                                        <button class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-700 text-[10px] font-black uppercase tracking-widest hover:bg-amber-200 transition-all">Submit</button>
+                                    </form>
+                                    <form method="POST" action="{% url 'payroll:payroll_delete' r.pk %}" class="inline" onsubmit="return confirm('Delete this draft payslip?')">{% csrf_token %}
+                                        <button class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-500 text-[10px] font-black uppercase tracking-widest hover:bg-rose-100 transition-all">Delete</button>
+                                    </form>
+                                    {% elif r.status == 'PENDING' %}
+                                    <a href="{% url 'payroll:payroll_edit' r.pk %}" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Edit</a>
+                                    <form method="POST" action="{% url 'payroll:payroll_transition' r.pk 'approve' %}" class="inline">{% csrf_token %}
+                                        <button class="px-3 py-1.5 rounded-lg bg-sky-100 text-sky-700 text-[10px] font-black uppercase tracking-widest hover:bg-sky-200 transition-all">Approve</button>
+                                    </form>
+                                    <form method="POST" action="{% url 'payroll:payroll_transition' r.pk 'revert' %}" class="inline" onsubmit="return confirm('Send back to draft?')">{% csrf_token %}
+                                        <button class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Revert</button>
+                                    </form>
+                                    {% elif r.status == 'APPROVED' %}
+                                    <form method="POST" action="{% url 'payroll:payroll_transition' r.pk 'release' %}" class="inline">{% csrf_token %}
+                                        <button class="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase tracking-widest hover:bg-emerald-200 transition-all">Release</button>
+                                    </form>
+                                    <form method="POST" action="{% url 'payroll:payroll_transition' r.pk 'revert' %}" class="inline" onsubmit="return confirm('Send back to draft?')">{% csrf_token %}
+                                        <button class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Revert</button>
+                                    </form>
+                                    {% elif r.status == 'RELEASED' %}
+                                    <button type="button" onclick="openPayModal({{ r.pk }}, '{{ r.employee_name|escapejs }}')" class="px-3 py-1.5 rounded-lg bg-green-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-green-700 transition-all">Mark Paid</button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="px-6 py-12 text-center text-slate-400 italic">No payroll records match this filter.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+</div>
+
+<!-- Mark-as-paid modal -->
+<div id="pay-modal" class="fixed inset-0 z-[200] hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl w-full max-w-md p-8 shadow-2xl">
+        <h3 class="text-xl font-black text-slate-900 mb-1">Record Payment</h3>
+        <p class="text-sm text-slate-500 mb-6">Mark <span id="pay-emp" class="font-bold text-slate-800"></span>'s payslip as paid.</p>
+        <form id="pay-form" method="POST" class="space-y-5">
+            {% csrf_token %}
+            <div>
+                <label class="payroll-label">Payment Method</label>
+                <select name="payment_method" class="payroll-input">
+                    <option value="MPESA">M-Pesa</option>
+                    <option value="BANK">Bank Transfer</option>
+                    <option value="CASH">Cash</option>
+                    <option value="CHEQUE">Cheque</option>
+                </select>
+            </div>
+            <div>
+                <label class="payroll-label">Reference (e.g. M-Pesa code)</label>
+                <input type="text" name="payment_reference" placeholder="Optional" class="payroll-input">
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="document.getElementById('pay-modal').classList.replace('flex','hidden')" class="btn-ghost">Cancel</button>
+                <button type="submit" class="btn-primary !bg-emerald-600 hover:!bg-emerald-700">Confirm Paid</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openPayModal(pk, name) {
+    const modal = document.getElementById('pay-modal');
+    document.getElementById('pay-emp').textContent = name;
+    document.getElementById('pay-form').action = `/payroll/records/${pk}/pay/`;
+    modal.classList.replace('hidden', 'flex');
+}
+document.getElementById('pay-modal').addEventListener('click', function(e) {
+    if (e.target === this) this.classList.replace('flex', 'hidden');
+});
+</script>
+{% endblock %}

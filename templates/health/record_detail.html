@@ -1,0 +1,112 @@
+{% extends 'portal/base.html' %}
+{% block title %}Health Record #{{ record.pk }} | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <a href="{% url 'health:records' %}" class="text-xs font-bold text-slate-400">← Back to records</a>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">{{ record.student.first_name }} {{ record.student.last_name }}</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">{{ record.student.admission_number }} · {{ record.student.grade }}{% if record.student.stream %} {{ record.student.stream.name }}{% endif %}</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="cm-badge {% if record.severity == 'CRITICAL' or record.severity == 'SEVERE' %}cm-badge-rose{% elif record.severity == 'MODERATE' %}cm-badge-amber{% else %}cm-badge-green{% endif %}" style="font-size:0.8rem;padding:0.4rem 1rem">{{ record.get_severity_display }}</span>
+                <a href="{% url 'health:record_edit' record.pk %}" class="cm-btn-ghost">Edit</a>
+            </div>
+        </div>
+
+        {% include 'health/partials/subnav.html' %}
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 space-y-6">
+                <div class="cm-card p-6">
+                    <h2 class="font-black text-slate-900 mb-4">Incident details</h2>
+                    <dl class="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                        <div><dt class="cm-label">Record type</dt><dd class="font-bold">{{ record.get_record_type_display }}</dd></div>
+                        <div><dt class="cm-label">Date &amp; time</dt><dd class="font-bold">{{ record.incident_at|date:'d M Y, H:i' }}</dd></div>
+                        <div><dt class="cm-label">Attended by</dt><dd class="font-bold">{{ record.attended_by|default:'—' }}</dd></div>
+                        <div><dt class="cm-label">Outcome</dt><dd class="font-bold">{{ record.get_outcome_display }}</dd></div>
+                        <div class="col-span-2"><dt class="cm-label">Chief complaint</dt><dd class="font-semibold">{{ record.complaint|default:'—' }}</dd></div>
+                        <div class="col-span-2"><dt class="cm-label">Symptoms</dt><dd class="font-semibold">{{ record.symptoms|default:'—'|linebreaksbr }}</dd></div>
+                    </dl>
+                </div>
+
+                <div class="cm-card p-6">
+                    <h2 class="font-black text-slate-900 mb-4">Treatment &amp; diagnosis</h2>
+                    <dl class="grid grid-cols-1 gap-3 text-sm">
+                        <div><dt class="cm-label">Diagnosis</dt><dd class="font-semibold">{{ record.diagnosis|default:'—'|linebreaksbr }}</dd></div>
+                        <div><dt class="cm-label">Treatment provided</dt><dd class="font-semibold">{{ record.treatment_provided|default:'—'|linebreaksbr }}</dd></div>
+                        <div><dt class="cm-label">Medication given</dt><dd class="font-semibold">{{ record.medication_given|default:'—' }}</dd></div>
+                        <div><dt class="cm-label">Hospital referral</dt><dd class="font-semibold">{{ record.hospital_name|default:'None' }}</dd></div>
+                    </dl>
+                </div>
+
+                {% if vitals %}
+                <div class="cm-card p-6">
+                    <h2 class="font-black text-slate-900 mb-3">Linked vitals</h2>
+                    <table class="w-full text-sm">
+                        <thead><tr class="text-left text-xs text-slate-400"><th class="pb-2">Time</th><th class="pb-2">Temp</th><th class="pb-2">Pulse</th><th class="pb-2">BP</th><th class="pb-2">SpO2</th><th class="pb-2">Wt</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for v in vitals %}
+                            <tr><td class="py-2 font-semibold">{{ v.recorded_at|date:'d M H:i' }}</td><td>{{ v.temperature_c|default:'—' }}°C</td><td>{{ v.pulse_bpm|default:'—' }}</td><td>{{ v.bp_systolic|default:'—' }}/{{ v.bp_diastolic|default:'—' }}</td><td>{{ v.spo2|default:'—' }}%</td><td>{{ v.weight_kg|default:'—' }}kg</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="space-y-6">
+                <div class="cm-card p-5">
+                    <h2 class="font-black text-slate-900 mb-3">Follow-up</h2>
+                    {% if record.follow_up_required %}
+                    <p class="text-sm font-semibold">Due: <b>{{ record.follow_up_date|date:'d M Y'|default:'not set' }}</b></p>
+                    <p class="text-xs text-slate-500 font-semibold mt-1">{{ record.follow_up_notes }}</p>
+                    {% else %}
+                    <p class="text-xs text-slate-400 font-semibold">No follow-up required.</p>
+                    {% endif %}
+                </div>
+
+                <div class="cm-card p-5">
+                    <h2 class="font-black text-slate-900 mb-3">Parent communication</h2>
+                    {% if record.parent_notified %}
+                    <p class="text-sm font-semibold">Notified {{ record.notified_at|date:'d M Y H:i' }}{% if record.contacted_by %} · by {{ record.contacted_by }}{% endif %}</p>
+                    {% if record.parent_response %}<p class="text-xs text-slate-500 font-semibold mt-1">Response: {{ record.parent_response }}</p>{% endif %}
+                    {% else %}
+                    <p class="text-xs text-slate-400 font-semibold">Not yet notified.</p>
+                    {% endif %}
+                </div>
+
+                {% if profile %}
+                <div class="cm-card p-5 border-l-4 border-amber-400">
+                    <h2 class="font-black text-slate-900 mb-3">Medical profile</h2>
+                    <dl class="text-xs font-semibold space-y-2">
+                        <div class="flex justify-between"><dt class="text-slate-400">Blood group</dt><dd>{{ profile.get_blood_group_display }}</dd></div>
+                        {% if profile.genotype %}<div class="flex justify-between"><dt class="text-slate-400">Genotype</dt><dd>{{ profile.genotype }}</dd></div>{% endif %}
+                        {% if profile.allergies %}<div><dt class="text-rose-600">Allergies</dt><dd>{{ profile.allergies }}</dd></div>{% endif %}
+                        {% if profile.chronic_conditions %}<div><dt class="text-amber-600">Chronic conditions</dt><dd>{{ profile.chronic_conditions }}</dd></div>{% endif %}
+                        {% if profile.emergency_notes %}<div><dt class="text-slate-400">Emergency notes</dt><dd>{{ profile.emergency_notes }}</dd></div>{% endif %}
+                    </dl>
+                </div>
+                {% endif %}
+
+                {% if meds %}
+                <div class="cm-card p-5">
+                    <h2 class="font-black text-slate-900 mb-3">Medication</h2>
+                    <ul class="text-xs font-semibold space-y-1">
+                        {% for m in meds %}<li>{{ m.medication_name }} {{ m.dosage }} · {{ m.given_at|date:'d M H:i' }}</li>{% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                <form method="post" action="{% url 'health:record_delete' record.pk %}" onsubmit="return confirm('Delete this health record?')">
+                    {% csrf_token %}
+                    <button class="cm-mini cm-mini-rose">Delete record</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

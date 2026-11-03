@@ -1,0 +1,274 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Promote Students | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+
+    .pm-card {
+        background: #ffffff;
+        border-radius: 1.5rem;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+
+    .pm-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.625rem 1.25rem;
+        font-size: 0.875rem;
+        font-weight: 700;
+        border-radius: 0.75rem;
+        border: 1px solid transparent;
+        transition: all 0.2s ease-in-out;
+        white-space: nowrap;
+        text-decoration: none;
+        cursor: pointer;
+    }
+    .pm-btn-primary { background-color: #4f46e5; color: #ffffff; }
+    .pm-btn-primary:hover { background-color: #4338ca; }
+    .pm-btn-emerald { background-color: #10b981; color: #ffffff; }
+    .pm-btn-emerald:hover { background-color: #059669; }
+    .pm-btn-secondary { background-color: #ffffff; color: #334155; border-color: #e2e8f0; }
+    .pm-btn-secondary:hover { background-color: #f8fafc; border-color: #cbd5e1; }
+
+    .pm-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .pm-table th {
+        text-align: left;
+        font-size: 0.65rem;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #94a3b8;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    .pm-table td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+    .pm-table tr:last-child td { border-bottom: none; }
+
+    .pm-select {
+        width: 100%;
+        min-width: 14rem;
+        padding: 0.6rem 0.9rem;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #0f172a;
+        cursor: pointer;
+    }
+    .pm-select:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15); }
+
+    .pm-radio {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 0.85rem 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.9rem;
+        cursor: pointer;
+        transition: all 0.15s ease-in-out;
+        background: #ffffff;
+    }
+    .pm-radio:hover { border-color: #c7d2fe; background: #f8faff; }
+    .pm-radio input { margin-top: 0.2rem; accent-color: #4f46e5; }
+    .pm-radio:has(input:checked) { border-color: #4f46e5; background: #eef2ff; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row min-h-screen">
+<main class="flex-1 overflow-y-auto p-4 md:p-8 lg:p-12 custom-scrollbar">
+
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
+        <div>
+            <a href="{% url 'portal:student_list' %}" class="inline-flex items-center text-slate-400 hover:text-indigo-600 mb-4 transition-colors group">
+                <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                <span class="text-[10px] font-black uppercase tracking-widest">Back to Registry</span>
+            </a>
+            <h1 class="text-4xl md:text-5xl font-black text-slate-900 tracking-tight mb-2">Promote <span class="text-indigo-600">Students</span></h1>
+            <p class="text-slate-500 font-medium">Choose where each class moves. Nothing changes until you confirm. Sawa?</p>
+        </div>
+        <form action="{% url 'portal:revert_promotions' %}" method="POST" onsubmit="return confirm('⚠️ REVERT ALERT: Undo the last promotion for all students? Sawa?')">
+            {% csrf_token %}
+            <button type="submit" class="pm-btn pm-btn-secondary">⏪ Revert Last Promotion</button>
+        </form>
+    </div>
+
+    {% if conflicts %}
+    <!-- ================= STEP 2: Resolve conflicts ================= -->
+    <form method="POST" action="{% url 'portal:promote_students' %}">
+        {% csrf_token %}
+        <input type="hidden" name="step" value="confirm">
+        {% for name, value in mapping_fields %}
+        <input type="hidden" name="{{ name }}" value="{{ value }}">
+        {% endfor %}
+
+        <div class="pm-card p-6 md:p-8 mb-8 border-l-4 !border-l-amber-400">
+            <h2 class="text-xl font-black text-slate-900 mb-1">⚠️ Some target classes already have students</h2>
+            <p class="text-sm text-slate-500 font-medium">For each occupied class below, choose whether to merge the groups, promote the current students first, or cancel that move.</p>
+        </div>
+
+        <!-- Planned moves summary -->
+        <div class="pm-card mb-8 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100">
+                <h3 class="text-xs font-black uppercase tracking-widest text-slate-400">Your plan</h3>
+            </div>
+            <table class="pm-table">
+                <thead>
+                    <tr><th>From</th><th>Students</th><th>Destination</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in plan_rows %}
+                    <tr>
+                        <td class="font-bold text-slate-800">{{ row.label }}</td>
+                        <td class="text-slate-500 font-semibold">{{ row.count }}</td>
+                        <td class="font-bold text-indigo-600">{{ row.destination }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Conflict resolution -->
+        <div class="space-y-6 mb-10">
+            {% for c in conflicts %}
+            <div class="pm-card p-6 md:p-8">
+                <div class="flex items-start gap-4 mb-5">
+                    <div class="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center border border-amber-100 shrink-0">
+                        <span class="text-2xl">📍</span>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-black text-slate-900">
+                            {{ c.stream.grade.name }} — {{ c.stream.name }} already has {{ c.occupant_count }} student{{ c.occupant_count|pluralize }}
+                        </h3>
+                        <p class="text-sm text-slate-500 font-medium mt-1">
+                            Incoming: {% for s in c.sources %}{{ s.count }} from {{ s.label }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <label class="pm-radio">
+                        <input type="radio" name="res_{{ c.stream.id }}" value="merge">
+                        <span>
+                            <span class="block font-black text-slate-800 text-sm">Merge groups</span>
+                            <span class="block text-xs text-slate-500 font-medium mt-0.5">Incoming students join the {{ c.occupant_count }} already in {{ c.stream.name }}.</span>
+                        </span>
+                    </label>
+                    <label class="pm-radio">
+                        <input type="radio" name="res_{{ c.stream.id }}" value="evict">
+                        <span>
+                            <span class="block font-black text-slate-800 text-sm">Promote existing first</span>
+                            <span class="block text-xs text-slate-500 font-medium mt-0.5">Move the {{ c.occupant_count }} current students to their next grade first, then place the incoming group.</span>
+                        </span>
+                    </label>
+                    <label class="pm-radio">
+                        <input type="radio" name="res_{{ c.stream.id }}" value="skip" checked>
+                        <span>
+                            <span class="block font-black text-slate-800 text-sm">Cancel this move</span>
+                            <span class="block text-xs text-slate-500 font-medium mt-0.5">Leave the incoming students where they are. Other moves still happen.</span>
+                        </span>
+                    </label>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <button type="submit" class="pm-btn pm-btn-emerald">✅ Confirm Promotion</button>
+            <a href="{% url 'portal:promote_students' %}" class="pm-btn pm-btn-secondary">← Change Choices</a>
+            <a href="{% url 'portal:student_list' %}" class="pm-btn pm-btn-secondary">✖ Cancel Promotion</a>
+        </div>
+    </form>
+
+    {% else %}
+    <!-- ================= STEP 1: Choose destinations ================= -->
+    {% if group_rows %}
+    <form method="POST" action="{% url 'portal:promote_students' %}">
+        {% csrf_token %}
+
+        <div class="pm-card overflow-hidden mb-6">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-xs font-black uppercase tracking-widest text-slate-400">Move each class to…</h3>
+                <span class="text-[10px] font-black uppercase tracking-widest text-slate-300">Defaults follow grade order</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="pm-table">
+                    <thead>
+                        <tr>
+                            <th>Current class</th>
+                            <th>Students</th>
+                            <th>Move to</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in group_rows %}
+                        <tr>
+                            <td class="font-bold text-slate-800">{{ row.label }}</td>
+                            <td>
+                                <span class="inline-flex items-center justify-center min-w-[2rem] px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-full text-xs font-black">{{ row.count }}</span>
+                            </td>
+                            <td>
+                                <select name="dest_{{ row.key }}" class="pm-select">
+                                    <option value="stay" {% if row.default_kind == 'stay' %}selected{% endif %}>— Keep here (do not move) —</option>
+                                    <option value="alumni" {% if row.default_kind == 'alumni' %}selected{% endif %}>🎓 Graduate → Alumni</option>
+                                    {% for opt in grade_options %}
+                                    {% if opt.streams %}
+                                    <optgroup label="{{ opt.grade.name }}">
+                                        {% for s in opt.streams %}
+                                        <option value="stream_{{ s.id }}" {% if row.default_kind == 'stream' and row.default_stream_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                                        {% endfor %}
+                                    </optgroup>
+                                    {% endif %}
+                                    {% endfor %}
+                                </select>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% if unassigned_count %}
+        <div class="pm-card p-5 mb-6 border-l-4 !border-l-slate-300">
+            <p class="text-sm text-slate-500 font-medium">
+                <strong class="text-slate-700">{{ unassigned_count }} student{{ unassigned_count|pluralize }}</strong>
+                ha{{ unassigned_count|pluralize:"s,ve" }} no grade assigned and will not be moved. Assign them a grade from the registry first.
+            </p>
+        </div>
+        {% endif %}
+
+        <div class="flex flex-wrap items-center gap-3">
+            <button type="submit" class="pm-btn pm-btn-emerald">Review Promotion →</button>
+            <a href="{% url 'portal:student_list' %}" class="pm-btn pm-btn-secondary">✖ Cancel</a>
+        </div>
+    </form>
+    {% else %}
+    <div class="pm-card py-24 text-center border-dashed border-2">
+        <span class="text-6xl mb-6 block opacity-20">📈</span>
+        <h3 class="text-2xl font-black text-slate-400 uppercase tracking-widest">No Students to Promote</h3>
+        <p class="text-slate-500 mt-2 font-medium">There are no active students with an assigned grade. Add students first. Sawa?</p>
+    </div>
+    {% endif %}
+    {% endif %}
+
+</main>
+</div>
+{% endblock %}

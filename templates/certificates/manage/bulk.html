@@ -1,0 +1,116 @@
+{% extends 'portal/base.html' %}
+{% block title %}Bulk Certificates | Certificates{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Bulk Certificates</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">One click for a class, stream or uploaded list — submitted as a single approval batch.</p>
+            </div>
+            <a href="{% url 'certificates:manage_generate' %}" class="cm-btn-ghost">← Single certificate</a>
+        </div>
+
+        {% include 'certificates/manage/partials/tabs.html' %}
+
+        <form method="post" enctype="multipart/form-data" class="space-y-6">
+            {% csrf_token %}
+            <input type="hidden" name="stage" value="review">
+
+            <div class="cm-card p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="cm-label">Template</label>
+                    <select name="template" class="cm-input" required>
+                        {% for t in templates %}<option value="{{ t.pk }}">{{ t.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="cm-label">Achievement (caption, optional)</label>
+                    <input name="achievement" class="cm-input" maxlength="200" placeholder="Applies to all rows unless file overrides">
+                </div>
+                <div>
+                    <label class="cm-label">Award / course / grade</label>
+                    <input name="award_line" class="cm-input" maxlength="300" placeholder="Common wording for the batch">
+                </div>
+                <div>
+                    <label class="cm-label">Date of issue</label>
+                    <input type="date" name="issue_date" value="{{ today }}" class="cm-input" required>
+                </div>
+                {% if signatories %}
+                <div class="md:col-span-2">
+                    <label class="cm-label">Signatories (defaults to template's)</label>
+                    <div class="flex flex-wrap gap-3 pt-2">
+                        {% for s in signatories %}
+                        <label class="text-xs font-bold text-slate-600 flex items-center gap-1">
+                            <input type="checkbox" name="signatories" value="{{ s.pk }}" class="rounded"> {{ s.name }} <span class="text-slate-400">({{ s.title }})</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="cm-card p-6">
+                <h2 class="font-black text-slate-900 mb-4">Choose the group</h2>
+                <div class="flex flex-wrap gap-4 mb-5 text-sm font-bold text-slate-700">
+                    <label><input type="radio" name="mode" value="stream" checked onclick="cmMode('stream')"> A stream</label>
+                    <label><input type="radio" name="mode" value="grade" onclick="cmMode('grade')"> A whole grade</label>
+                    <label><input type="radio" name="mode" value="manual" onclick="cmMode('manual')"> Tick learners</label>
+                    <label><input type="radio" name="mode" value="text" onclick="cmMode('text')"> Type names</label>
+                    <label><input type="radio" name="mode" value="upload" onclick="cmMode('upload')"> Upload CSV / Excel</label>
+                </div>
+
+                <div id="m-stream" class="cm-mode">
+                    <label class="cm-label">Stream</label>
+                    <select name="stream" class="cm-input">
+                        {% for st in streams %}<option value="{{ st.pk }}">{{ st }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div id="m-grade" class="cm-mode hidden">
+                    <label class="cm-label">Grade</label>
+                    <select name="grade" class="cm-input">
+                        {% for g in grades %}<option value="{{ g.pk }}">{{ g.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div id="m-manual" class="cm-mode hidden">
+                    <label class="cm-label">Learners{% if is_teacher_scoped %} (your class){% endif %}</label>
+                    <input id="manFilter" class="cm-input mb-2" placeholder="Type to filter…" autocomplete="off">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1 max-h-72 overflow-y-auto border border-slate-200 rounded-xl p-3" id="manList">
+                        {% for s in students %}
+                        <label class="text-xs font-semibold text-slate-700 flex items-center gap-1.5 man-row" data-search="{{ s.first_name }} {{ s.last_name }} {{ s.admission_number }}">
+                            <input type="checkbox" name="students" value="{{ s.pk }}" class="rounded">
+                            {{ s.first_name }} {{ s.last_name }} <span class="text-slate-400">{{ s.admission_number }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div id="m-text" class="cm-mode hidden">
+                    <label class="cm-label">One name per line</label>
+                    <textarea name="names" rows="7" class="cm-input" placeholder="Jane Wanjiku&#10;Brian Otieno"></textarea>
+                </div>
+                <div id="m-upload" class="cm-mode hidden">
+                    <label class="cm-label">CSV / XLSX — columns: admission_no (or name), award (opt), achievement (opt)</label>
+                    <input type="file" name="roster" accept=".csv,.xlsx" class="cm-input">
+                    <p class="text-xs text-slate-400 font-semibold mt-2">Admission numbers are matched to the school register; anything unmatched is flagged in red on the review screen.</p>
+                </div>
+            </div>
+
+            <button class="cm-btn">Review the list →</button>
+        </form>
+    </div>
+</div>
+<script>
+function cmMode(m) {
+    document.querySelectorAll('.cm-mode').forEach(function (d) { d.classList.add('hidden'); });
+    document.getElementById('m-' + m).classList.remove('hidden');
+}
+document.getElementById('manFilter').addEventListener('input', function () {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll('.man-row').forEach(function (r) {
+        r.style.display = r.dataset.search.toLowerCase().includes(q) ? '' : 'none';
+    });
+});
+</script>
+{% endblock %}

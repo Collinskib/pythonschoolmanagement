@@ -1,0 +1,334 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Clearance Detail | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .cl-page { padding:2rem 2.5rem; max-width:1250px; margin:0 auto; }
+    .cl-title { font-size:1.7rem; font-weight:900; color:#0f172a; letter-spacing:-.02em; }
+    .cl-sub { color:#64748b; font-size:14px; margin-top:4px; }
+    .cl-btn { display:inline-flex; align-items:center; gap:.4rem; padding:.55rem 1rem; font-size:.8rem; font-weight:700; border-radius:.55rem; border:1px solid #e2e8f0; background:#fff; color:#334155; cursor:pointer; text-decoration:none; transition:all .15s; }
+    .cl-btn:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .cl-btn-primary { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+    .cl-btn-primary:hover { background:#4338ca; }
+    .cl-btn-green { background:#10b981; border-color:#10b981; color:#fff; }
+    .cl-btn-green:hover { background:#059669; }
+    .cl-btn-red { background:#f43f5e; border-color:#f43f5e; color:#fff; }
+    .cl-btn-red:hover { background:#e11d48; }
+    .cl-btn-xs { padding:.35rem .7rem; font-size:11.5px; }
+
+    .cl-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; }
+    .cl-card .hd { padding:14px 20px; border-bottom:1px solid #f1f5f9; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:#475569; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .cl-card .bd { padding:18px 20px; }
+
+    .cl-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:800; letter-spacing:.03em; }
+    .chip-green { background:#d1fae5; color:#047857; }
+    .chip-amber { background:#fef3c7; color:#b45309; }
+    .chip-red { background:#fee2e2; color:#b91c1c; }
+    .chip-slate { background:#f1f5f9; color:#475569; }
+    .chip-blue { background:#dbeafe; color:#1d4ed8; }
+
+    .cl-progress { height:9px; border-radius:99px; background:#f1f5f9; overflow:hidden; }
+    .cl-progress > div { height:100%; border-radius:99px; background:linear-gradient(90deg,#4f46e5,#7c3aed); transition:width .4s ease; }
+    .cl-progress.full > div { background:linear-gradient(90deg,#10b981,#059669); }
+
+    .cl-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .cl-table th { text-align:left; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:#94a3b8; padding:10px 16px; border-bottom:1px solid #f1f5f9; background:#fafbfc; }
+    .cl-table td { padding:11px 16px; border-bottom:1px solid #f8fafc; vertical-align:middle; }
+    .cl-table tbody tr:hover { background:#f8fafc; }
+
+    .cl-label { display:block; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:#94a3b8; margin-bottom:6px; }
+    .cl-input, .cl-select, .cl-textarea { width:100%; padding:.55rem .85rem; border:1px solid #e2e8f0; border-radius:.55rem; background:#fff; font-size:13.5px; font-weight:600; color:#334155; }
+    .cl-input:focus, .cl-select:focus, .cl-textarea:focus { border-color:#6366f1; outline:none; box-shadow:0 0 0 3px #eef2ff; }
+
+    .audit-dot { width:9px; height:9px; border-radius:99px; background:#c7d2fe; margin-top:5px; flex-shrink:0; }
+    .audit-row { display:flex; gap:12px; padding:10px 0; border-bottom:1px solid #f8fafc; }
+    .audit-row:last-child { border-bottom:none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cl-page" x-data="{ modal:false, mKind:'', mId:'', mLabel:'', mAction:'flag', mOverride:false }">
+
+    <!-- Header -->
+    <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+        <div>
+            <a href="{% url 'portal:clearance_dashboard' %}" class="text-xs font-bold text-indigo-500 hover:text-indigo-700">← Clearance Dashboard</a>
+            <h1 class="cl-title mt-1">{{ session.student.first_name }} {{ session.student.last_name }}</h1>
+            <p class="cl-sub">
+                {{ session.student.admission_number }} ·
+                {{ session.student.grade.name|default:'—' }}{% if session.student.stream %} {{ session.student.stream.name }}{% endif %} ·
+                {{ session.get_reason_display }} · {{ session.academic_year }}{% if session.term %} {{ session.term }}{% endif %}
+            </p>
+            <div class="mt-3 flex items-center gap-3">
+                {% if session.status == 'APPROVED' %}<span class="cl-chip chip-green">Approved</span>
+                {% elif session.status == 'IN_PROGRESS' %}<span class="cl-chip chip-blue">In Progress</span>
+                {% elif session.status == 'REJECTED' %}<span class="cl-chip chip-red">Rejected</span>
+                {% else %}<span class="cl-chip chip-amber">Pending</span>{% endif %}
+                <span class="text-xs text-slate-400">Initiated {{ session.initiated_at|date:'d M Y, H:i' }} by {{ session.initiated_by.get_full_name|default:session.initiated_by.username|default:'—' }}</span>
+            </div>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+            <a href="{% url 'portal:clearance_print' session.pk %}" target="_blank" class="cl-btn">🖨 Print Form</a>
+            {% if session.status == 'REJECTED' %}
+            <form method="post" action="{% url 'portal:clearance_session_reopen' session.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="cl-btn cl-btn-primary">Re-open Session</button>
+            </form>
+            {% else %}
+            <button type="button" class="cl-btn" style="color:#b91c1c;border-color:#fecaca"
+                    onclick="document.getElementById('reject-modal').classList.remove('hidden')">Reject</button>
+            {% if can_delete %}
+            <form method="post" action="{% url 'portal:clearance_session_delete' session.pk %}"
+                  onsubmit="return confirm('Remove this clearance session? The record is kept in the audit log.');">
+                {% csrf_token %}
+                <button type="submit" class="cl-btn" style="color:#b91c1c;border-color:#fecaca">Delete</button>
+            </form>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="cl-card mb-6">
+        <div class="bd">
+            <div class="flex items-center justify-between mb-3">
+                <p class="font-black text-slate-800 text-sm">{{ cleared }} of {{ total }} checkpoints cleared</p>
+                <p class="text-xs font-bold text-slate-400">{{ pct }}%</p>
+            </div>
+            <div class="cl-progress {% if pct == 100 %}full{% endif %}"><div style="width:{{ pct }}%"></div></div>
+            {% if flagged %}
+            <p class="mt-3 text-xs font-bold text-rose-600">{{ flagged }} checkpoint{{ flagged|pluralize }} flagged — resolution required before approval.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-6 items-start">
+        <div class="lg:col-span-2 space-y-6">
+
+            <!-- Departmental checkpoints -->
+            <div class="cl-card">
+                <div class="hd">Departmental Sign-offs</div>
+                <div class="overflow-x-auto">
+                    <table class="cl-table">
+                        <thead>
+                            <tr><th>Department</th><th>Status</th><th>Signed By</th><th>Remarks</th><th style="width:170px"></th></tr>
+                        </thead>
+                        <tbody>
+                            {% for item in dept_items %}
+                            <tr>
+                                <td>
+                                    <div class="font-bold text-slate-800">{{ item.department.name }}</div>
+                                    <div class="text-[11px] text-slate-400">
+                                        HOD: {{ item.department.head_of_department.first_name|default:'' }} {{ item.department.head_of_department.last_name|default:'Unassigned' }}
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if item.status == 'CLEARED' %}<span class="cl-chip chip-green">Cleared</span>
+                                    {% elif item.status == 'FLAGGED' %}<span class="cl-chip chip-red">Flagged</span>
+                                    {% else %}<span class="cl-chip chip-amber">Pending</span>{% endif %}
+                                </td>
+                                <td class="text-xs text-slate-600">
+                                    {{ item.cleared_by_name|default:'—' }}
+                                    {% if item.cleared_at %}<div class="text-slate-400">{{ item.cleared_at|date:'d M, H:i' }}</div>{% endif %}
+                                </td>
+                                <td class="text-xs text-slate-600" style="max-width:220px">{{ item.remarks|default:'—'|truncatewords:18 }}</td>
+                                <td class="whitespace-nowrap text-right">
+                                    {% if session.status != 'REJECTED' %}
+                                    {% if item.cleared_by_id and item.cleared_by_id != request.user.pk %}
+                                    <button type="button" class="cl-btn cl-btn-green cl-btn-xs"
+                                            @click="modal=true; mKind='dept'; mId={{ item.pk }}; mLabel='{{ item.department.name|escapejs }}'; mAction='clear'; mOverride=true">Clear</button>
+                                    {% else %}
+                                    <form method="post" action="{% url 'portal:clearance_update_item' 'dept' item.pk %}" class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="clear">
+                                        <input type="hidden" name="next" value="{{ request.path }}">
+                                        <button type="submit" class="cl-btn cl-btn-green cl-btn-xs">Clear</button>
+                                    </form>
+                                    {% endif %}
+                                    <button type="button" class="cl-btn cl-btn-xs"
+                                            @click="modal=true; mKind='dept'; mId={{ item.pk }}; mLabel='{{ item.department.name|escapejs }}'; mAction='flag'; mOverride={% if item.cleared_by_id and item.cleared_by_id != request.user.pk %}true{% else %}false{% endif %}">Flag</button>
+                                    {% if item.status != 'PENDING' %}
+                                    <button type="button" class="cl-btn cl-btn-xs"
+                                            @click="modal=true; mKind='dept'; mId={{ item.pk }}; mLabel='{{ item.department.name|escapejs }}'; mAction='reset'; mOverride={% if item.cleared_by_id and item.cleared_by_id != request.user.pk %}true{% else %}false{% endif %}">Reset</button>
+                                    {% endif %}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="5" class="text-center py-8 text-slate-400 text-sm">No departmental checkpoints — the student's subjects didn't map to any department.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Role checkpoints -->
+            <div class="cl-card">
+                <div class="hd">Office / Role Sign-offs</div>
+                <div class="overflow-x-auto">
+                    <table class="cl-table">
+                        <thead>
+                            <tr><th>Office</th><th>Status</th><th>Signed By</th><th>Remarks</th><th style="width:170px"></th></tr>
+                        </thead>
+                        <tbody>
+                            {% for item in role_items %}
+                            <tr>
+                                <td class="font-bold text-slate-800">{{ item.get_role_display }}</td>
+                                <td>
+                                    {% if item.status == 'CLEARED' %}<span class="cl-chip chip-green">Cleared</span>
+                                    {% elif item.status == 'FLAGGED' %}<span class="cl-chip chip-red">Flagged</span>
+                                    {% else %}<span class="cl-chip chip-amber">Pending</span>{% endif %}
+                                </td>
+                                <td class="text-xs text-slate-600">
+                                    {{ item.cleared_by_name|default:'—' }}
+                                    {% if item.cleared_at %}<div class="text-slate-400">{{ item.cleared_at|date:'d M, H:i' }}</div>{% endif %}
+                                </td>
+                                <td class="text-xs text-slate-600" style="max-width:220px">{{ item.remarks|default:'—'|truncatewords:18 }}</td>
+                                <td class="whitespace-nowrap text-right">
+                                    {% if session.status != 'REJECTED' %}
+                                    {% if item.cleared_by_id and item.cleared_by_id != request.user.pk %}
+                                    <button type="button" class="cl-btn cl-btn-green cl-btn-xs"
+                                            @click="modal=true; mKind='role'; mId={{ item.pk }}; mLabel='{{ item.get_role_display|escapejs }}'; mAction='clear'; mOverride=true">Clear</button>
+                                    {% else %}
+                                    <form method="post" action="{% url 'portal:clearance_update_item' 'role' item.pk %}" class="inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="clear">
+                                        <input type="hidden" name="next" value="{{ request.path }}">
+                                        <button type="submit" class="cl-btn cl-btn-green cl-btn-xs">Clear</button>
+                                    </form>
+                                    {% endif %}
+                                    <button type="button" class="cl-btn cl-btn-xs"
+                                            @click="modal=true; mKind='role'; mId={{ item.pk }}; mLabel='{{ item.get_role_display|escapejs }}'; mAction='flag'; mOverride={% if item.cleared_by_id and item.cleared_by_id != request.user.pk %}true{% else %}false{% endif %}">Flag</button>
+                                    {% if item.status != 'PENDING' %}
+                                    <button type="button" class="cl-btn cl-btn-xs"
+                                            @click="modal=true; mKind='role'; mId={{ item.pk }}; mLabel='{{ item.get_role_display|escapejs }}'; mAction='reset'; mOverride={% if item.cleared_by_id and item.cleared_by_id != request.user.pk %}true{% else %}false{% endif %}">Reset</button>
+                                    {% endif %}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="5" class="text-center py-8 text-slate-400 text-sm">No role checkpoints configured.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Audit log -->
+            <div class="cl-card">
+                <div class="hd">Audit Trail</div>
+                <div class="bd">
+                    {% for log in audit_logs %}
+                    <div class="audit-row">
+                        <div class="audit-dot"></div>
+                        <div class="flex-1">
+                            <p class="text-[13px] font-bold text-slate-800">{{ log.action }}{% if log.item_label %} <span class="text-slate-400 font-semibold">— {{ log.item_label }}</span>{% endif %}</p>
+                            {% if log.remarks %}<p class="text-xs text-slate-500 mt-0.5">{{ log.remarks }}</p>{% endif %}
+                            <p class="text-[11px] text-slate-400 mt-1">{{ log.actor_name|default:'System' }} · {{ log.created_at|date:'d M Y, H:i' }}{% if log.ip_address %} · {{ log.ip_address }}{% endif %}</p>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-sm text-slate-400 py-4 text-center">No activity recorded yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar: add checkpoint -->
+        <div class="space-y-6">
+            {% if session.status != 'REJECTED' %}
+            <div class="cl-card">
+                <div class="hd">Add Checkpoint</div>
+                <div class="bd space-y-4">
+                    {% if addable_departments %}
+                    <form method="post" action="{% url 'portal:clearance_add_item' session.pk %}">
+                        {% csrf_token %}
+                        <label class="cl-label">Department</label>
+                        <select name="department_id" class="cl-select mb-3">
+                            {% for d in addable_departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+                        </select>
+                        <button type="submit" class="cl-btn w-full justify-center">Attach Department</button>
+                    </form>
+                    {% endif %}
+                    {% if addable_roles %}
+                    <form method="post" action="{% url 'portal:clearance_add_item' session.pk %}">
+                        {% csrf_token %}
+                        <label class="cl-label">Office / Role</label>
+                        <select name="role" class="cl-select mb-3">
+                            {% for r, rlabel in addable_roles %}<option value="{{ r }}">{{ rlabel }}</option>{% endfor %}
+                        </select>
+                        <button type="submit" class="cl-btn w-full justify-center">Attach Role</button>
+                    </form>
+                    {% endif %}
+                    {% if not addable_departments and not addable_roles %}
+                    <p class="text-xs text-slate-400">All configured checkpoints are already attached.</p>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="cl-card">
+                <div class="hd">Summary</div>
+                <div class="bd text-sm space-y-2">
+                    <div class="flex justify-between"><span class="text-slate-500">Cleared</span><b class="text-emerald-600">{{ cleared }}</b></div>
+                    <div class="flex justify-between"><span class="text-slate-500">Flagged</span><b class="text-rose-600">{{ flagged }}</b></div>
+                    <div class="flex justify-between"><span class="text-slate-500">Pending</span><b class="text-amber-600">{{ pending }}</b></div>
+                    <div class="flex justify-between border-t border-slate-100 pt-2 mt-1"><span class="text-slate-500">Total</span><b>{{ total }}</b></div>
+                    {% if session.completed_at %}
+                    <p class="text-[11px] text-slate-400 pt-2">Completed {{ session.completed_at|date:'d M Y, H:i' }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flag / Reset modal -->
+    <div x-show="modal" x-cloak class="fixed inset-0 z-[160] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" @click.self="modal=false">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
+            <h3 class="font-black text-slate-900 text-lg mb-1" x-text="mLabel"></h3>
+            <p class="text-xs text-slate-400 mb-4" x-text="mAction === 'flag' ? 'Record a liability blocking clearance.' : (mAction === 'clear' ? 'Sign off this checkpoint as cleared.' : 'Return this checkpoint to pending.')"></p>
+            <form method="post" :action="'/clearance/item/' + mKind + '/' + mId + '/update/'">
+                {% csrf_token %}
+                <input type="hidden" name="action" :value="mAction">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <div class="mb-3">
+                    <label class="cl-label">Remarks <span x-show="mAction==='flag'" class="text-rose-500">*</span></label>
+                    <textarea name="remarks" rows="3" class="cl-textarea" :required="mAction==='flag'"
+                              placeholder="e.g. Owes KES 500 for damaged lab equipment"></textarea>
+                </div>
+                <div class="mb-4" x-show="mOverride">
+                    <label class="cl-label">Override Reason <span class="text-rose-500">*</span></label>
+                    <input type="text" name="override_reason" class="cl-input" :required="mOverride"
+                           placeholder="Why are you changing another officer's decision?">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" class="cl-btn" @click="modal=false">Cancel</button>
+                    <button type="submit" class="cl-btn" :class="mAction==='flag' ? 'cl-btn-red' : (mAction==='clear' ? 'cl-btn-green' : 'cl-btn-primary')" x-text="mAction==='flag' ? 'Flag Liability' : (mAction==='clear' ? 'Mark Cleared' : 'Reset to Pending')"></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Reject modal -->
+    <div id="reject-modal" class="hidden fixed inset-0 z-[160] items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl" style="margin:auto">
+            <h3 class="font-black text-slate-900 text-lg mb-1">Reject Clearance</h3>
+            <p class="text-xs text-slate-400 mb-4">The session is terminated and flagged in the audit log.</p>
+            <form method="post" action="{% url 'portal:clearance_session_reject' session.pk %}">
+                {% csrf_token %}
+                <label class="cl-label">Reason <span class="text-rose-500">*</span></label>
+                <textarea name="reason" rows="3" class="cl-textarea mb-4" required placeholder="e.g. Student expelled — clearance withheld"></textarea>
+                <div class="flex justify-end gap-2">
+                    <button type="button" class="cl-btn" onclick="document.getElementById('reject-modal').classList.add('hidden')">Cancel</button>
+                    <button type="submit" class="cl-btn cl-btn-red">Reject Clearance</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

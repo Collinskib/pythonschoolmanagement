@@ -1,0 +1,97 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Transport Routes | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .rt-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.25rem; }
+    .rt-label { display: block; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #64748b; margin-bottom: .25rem; }
+    .rt-input { width: 100%; border: 1px solid #cbd5e1; border-radius: .5rem; padding: .45rem .6rem; font-size: .85rem; }
+    .rt-btn { display: inline-flex; align-items: center; padding: .45rem .9rem; border-radius: .6rem; font-size: .8rem; font-weight: 700; border: none; cursor: pointer; }
+    .rt-btn-primary { background: #0f172a; color: #fff; }
+    .rt-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .rt-table th { text-align: left; padding: .5rem .6rem; font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; border-bottom: 2px solid #e2e8f0; }
+    .rt-table td { padding: .5rem .6rem; border-bottom: 1px solid #f1f5f9; }
+    .rt-badge { display: inline-block; padding: .1rem .5rem; border-radius: 9999px; font-size: .65rem; font-weight: 800; }
+    .b-test { background: #fef9c3; color: #854d0e; }
+    .b-arch { background: #f1f5f9; color: #64748b; }
+    .rt-grid { display: grid; grid-template-columns: 320px 1fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 900px) { .rt-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen">
+    <div class="max-w-7xl mx-auto p-4 lg:p-8">
+        <h1 class="text-2xl font-black text-slate-900 mb-1">Transport Routes &amp; Rates</h1>
+        <p class="text-sm text-slate-500 mb-5">Route-priced transport fees. Test routes are excluded from sync and invoicing; archived routes are hidden from pickers.</p>
+
+        <div class="rt-grid">
+            <div class="rt-card">
+                <h2 class="font-black text-slate-900 mb-3">Add route</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add">
+                    <div class="mb-3"><label class="rt-label">Route name</label><input name="name" class="rt-input" required placeholder="e.g. Route A — Town"></div>
+                    <div class="grid grid-cols-2 gap-3 mb-3">
+                        <div><label class="rt-label">One-way (KES)</label><input type="number" min="0" step="0.01" name="one_way" class="rt-input" value="0"></div>
+                        <div><label class="rt-label">Two-way (KES)</label><input type="number" min="0" step="0.01" name="two_way" class="rt-input" value="0"></div>
+                    </div>
+                    <div class="mb-3"><label class="rt-label">Term</label>
+                        <select name="term" class="rt-input"><option value="">All terms</option>{% for t in terms %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select>
+                    </div>
+                    <label class="flex items-center gap-2 mb-4 text-sm"><input type="checkbox" name="is_test" value="1"> Test route (excluded from live fees)</label>
+                    <button type="submit" class="rt-btn rt-btn-primary w-full">Save route</button>
+                </form>
+            </div>
+
+            <div class="rt-card">
+                <h2 class="font-black text-slate-900 mb-3">Routes <span class="text-slate-400">({{ routes|length }})</span></h2>
+                {% if routes %}
+                <div class="overflow-x-auto"><table class="rt-table">
+                    <thead><tr><th>Route</th><th>One-way</th><th>Two-way</th><th>Term</th><th>Riders</th><th>Flags</th><th></th></tr></thead>
+                    <tbody>
+                        {% for r in routes %}
+                            {% for rate in r.rates.all %}
+                            <tr>
+                                <td class="font-bold">{{ r.name }}</td>
+                                <td>KES {{ rate.one_way }}</td>
+                                <td>KES {{ rate.two_way }}</td>
+                                <td>{{ rate.term|default:"All" }}</td>
+                                <td>{{ r.rider_count }}</td>
+                                <td>
+                                    {% if r.is_test %}<span class="rt-badge b-test">TEST</span>{% endif %}
+                                    {% if r.is_archived %}<span class="rt-badge b-arch">ARCHIVED</span>{% endif %}
+                                </td>
+                                <td>
+                                    <form method="post" action="{% url 'portal:archive_route' r.pk %}">{% csrf_token %}
+                                        <button type="submit" style="background:none;border:none;color:#334155;font-weight:700;cursor:pointer;font-size:.75rem">
+                                            {% if r.is_archived %}Restore{% else %}Archive{% endif %}
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td class="font-bold">{{ r.name }}</td><td colspan="2" class="text-slate-400">No rates set</td><td>—</td><td>{{ r.rider_count }}</td>
+                                <td>{% if r.is_test %}<span class="rt-badge b-test">TEST</span>{% endif %}{% if r.is_archived %}<span class="rt-badge b-arch">ARCHIVED</span>{% endif %}</td>
+                                <td>
+                                    <form method="post" action="{% url 'portal:archive_route' r.pk %}">{% csrf_token %}
+                                        <button type="submit" style="background:none;border:none;color:#334155;font-weight:700;cursor:pointer;font-size:.75rem">{% if r.is_archived %}Restore{% else %}Archive{% endif %}</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table></div>
+                {% else %}
+                <p class="text-slate-500 text-center py-8">No routes yet — add the first one on the left.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

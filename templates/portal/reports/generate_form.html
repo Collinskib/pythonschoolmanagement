@@ -6,50 +6,20 @@
 
 {% block extra_css %}
 <style>
-    /* Light Theme Overrides */
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
-    }
-    .animated-bg, .grid-overlay, .orb {
-        display: none !important;
-    }
-
-    .hero-gradient {
-        background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.05), transparent),
-                    radial-gradient(circle at bottom left, rgba(14, 165, 233, 0.05), transparent);
-    }
-
     .report-card {
         background: white;
-        border: 1px solid #e2e8f0;
+        border: 1px solid rgba(15, 23, 42, 0.05);
         border-radius: 2rem;
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
-        transition: all 0.3s ease;
-    }
-
-    .report-card:hover {
-        box-shadow: 0 20px 35px -8px rgba(0, 0, 0, 0.08);
+        box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.03);
     }
 
     .form-input {
-        background: #f1f5f9 !important;
-        border: 2px solid #e2e8f0 !important;
-        color: #0f172a !important;
-        font-weight: 600 !important;
+        background: #f8fafc;
+        border: 2px solid #f1f5f9;
+        color: #0f172a;
+        font-weight: 700;
     }
     .form-input:focus {
-        border-color: #6366f1 !important;
-        background: white !important;
-    }
-
-    .assessment-item {
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        border-radius: 1.5rem;
-        transition: all 0.2s ease;
-    }
-    .assessment-item:hover {
         border-color: #6366f1;
         background: white;
     }
@@ -59,24 +29,112 @@
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
     }
+
+    .assessment-item {
+        background: #f8fafc;
+        border: 2px solid #f1f5f9;
+        border-radius: 1.5rem;
+        transition: all 0.3s ease;
+    }
+    .assessment-item:hover {
+        border-color: rgba(99, 102, 241, 0.2);
+        background: white;
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.03);
+    }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex min-h-screen hero-gradient" x-data="{ mode: '844' }">
-    {% include 'portal/partials/sidebar.html' with active='reports' %}
-
-    <main class="flex-1 p-6 md:p-10 lg:p-16 overflow-y-auto custom-scrollbar">
+<div class="min-h-screen bg-transparent" 
+     x-data="{ 
+         mode: '{{ system|default:'CBC' }}', 
+         selectedStudent: '',
+        includeRanking: '{{ selected_include_ranking|default:'on' }}',
+        rankingMode: '{{ ranking_mode|default:'rank' }}',
+         showFeeBalanceOptions: {% if request_get|dict_get:'include_fee_balances' %}true{% else %}false{% endif %},
+         showWarningModal: false,
+         isChecking: false,
+         warnings: { missing_subjects: [], missing_class_teachers: [], missing_branding: {} },
+         targetAction: '',
+         submitAnyway() {
+             this.showWarningModal = false;
+             const form = document.getElementById('report-generation-form');
+             form.action = this.targetAction;
+             form.submit();
+         },
+         validateWeights() {
+             const selectedCheckboxes = Array.from(document.querySelectorAll('input[name=assessment_id]:checked'));
+             let total = 0;
+             for (const checkbox of selectedCheckboxes) {
+                 const weightInput = document.querySelector(`input[name='weight_${checkbox.value}']`);
+                 if (!weightInput) {
+                     continue;
+                 }
+                 const parsed = parseFloat(weightInput.value);
+                 if (Number.isNaN(parsed) || parsed < 0) {
+                     alert('Each selected assessment weight must be a valid non-negative number.');
+                     return false;
+                 }
+                 total += parsed;
+             }
+             if (Math.abs(total - 100) > 0.01) {
+                 alert('Total selected assessment weights must equal exactly 100%. Please adjust the values.');
+                 return false;
+             }
+             return true;
+         },
+         checkRequirements(e, actionUrl) {
+             e.preventDefault();
+             if (!this.validateWeights()) {
+                 return;
+             }
+	             const gradeSelect = document.getElementById('grade_select');
+	             const streamSelect = document.getElementById('stream_select');
+	             const pathwaySelect = document.getElementById('pathway_select');
+	             const gradeId = gradeSelect ? gradeSelect.value : '';
+	             const streamId = streamSelect ? streamSelect.value : '';
+	             const pathwayId = pathwaySelect && !pathwaySelect.disabled ? pathwaySelect.value : '';
+             
+             if (!gradeId && !streamId) {
+                 const form = document.getElementById('report-generation-form');
+                 form.action = actionUrl;
+                 form.submit();
+                 return;
+             }
+             
+             this.isChecking = true;
+             this.targetAction = actionUrl;
+             
+	             fetch(`{% url 'portal:check_report_requirements' %}?grade_id=${gradeId}&stream_id=${streamId}&pathway_id=${pathwayId}`)
+                 .then(res => res.json())
+                 .then(data => {
+                     this.isChecking = false;
+                     if (data.has_missing) {
+                         this.warnings = data;
+                         this.showWarningModal = true;
+                     } else {
+                         const form = document.getElementById('report-generation-form');
+                         form.action = actionUrl;
+                         form.submit();
+                     }
+                 })
+                 .catch(err => {
+                     this.isChecking = false;
+                     console.error('Error checking report requirements:', err);
+                     const form = document.getElementById('report-generation-form');
+                     form.action = actionUrl;
+                     form.submit();
+                 });
+         }
+     }"
+     x-effect="if (includeRanking === 'off') rankingMode = 'deviation'">
+    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
         <div class="max-w-5xl mx-auto">
             
             <!-- Header Section -->
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-8 mb-12 animate-slide-in">
                 <div>
-                    <nav class="flex items-center space-x-2 text-slate-400 mb-4">
-                        <a href="{% url 'portal:reports_home' %}" class="hover:text-indigo-600 transition-colors">Reports Hub</a>
-                        <span>/</span>
-                        <span class="text-slate-600 font-bold">Generate PDF</span>
-                    </nav>
                     <h1 class="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">
                         Compile <span class="text-gradient">Student Reports</span>
                     </h1>
@@ -84,8 +142,8 @@
                 </div>
                 
                 <div class="flex items-center gap-3">
-                    <a href="{% url 'portal:preview_report_pdf' %}" target="_blank"
-                       class="px-6 py-3 bg-white text-slate-700 border border-slate-200 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all shadow-sm">
+                    <a href="{% url 'portal:preview_report_pdf' %}?is_sample=true" target="_blank"
+                       class="px-6 py-3.5 bg-white text-slate-700 border border-slate-200 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:border-indigo-500 transition-all shadow-sm active:scale-95">
                         View Sample
                     </a>
                 </div>
@@ -93,36 +151,103 @@
 
             <!-- Main Form Card -->
             <div class="report-card p-8 md:p-12 mb-10">
-                <form method="GET" action="{% url 'portal:download_report_pdf' %}" class="space-y-12">
+                <form id="report-generation-form" method="GET" action="{% url 'portal:generate_reports_html' %}" class="space-y-12">
                     
-                    <!-- Top Row: Framework & Grade -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+                    <!-- Framework, Grade, Stream, Pathway & Term -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-10">
                         <!-- Grading Framework -->
                         <div class="space-y-4">
-                            <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest ml-1">Grading Framework</label>
+                            <div class="flex items-center gap-2">
+                                <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Grading Framework</label>
+                                <div class="group relative">
+                                    <svg class="w-4 h-4 text-slate-300 cursor-help hover:text-indigo-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                    <div class="absolute left-0 bottom-full mb-2 w-64 p-3 bg-slate-900 text-white text-[10px] rounded-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20 shadow-xl leading-relaxed">
+                                        Choose <span class="text-indigo-400 font-bold">CBE Framework</span> for Junior Secondary and Primary (G1-G9) or <span class="text-indigo-400 font-bold">8-4-4 System</span> for Class 8 and Form 3-4.
+                                        <div class="absolute top-full left-2 border-8 border-transparent border-t-slate-900"></div>
+                                    </div>
+                                </div>
+                            </div>
                             <div class="flex bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
                                 <label class="flex-1 cursor-pointer">
-                                    <input type="radio" name="system" value="844" @click="mode = '844'" {% if system != 'CBC' %}checked{% endif %} class="hidden peer">
-                                    <span class="block px-6 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">8-4-4 System</span>
+                                    <input type="radio" name="system" value="CBC" @click="mode = 'CBC'" {% if system == 'CBC' or not system %}checked{% endif %} class="hidden peer">
+                                    <span class="block px-4 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">CBE</span>
                                 </label>
                                 <label class="flex-1 cursor-pointer">
-                                    <input type="radio" name="system" value="CBC" @click="mode = 'CBC'" {% if system == 'CBC' %}checked{% endif %} class="hidden peer">
-                                    <span class="block px-6 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">CBE Framework</span>
+                                    <input type="radio" name="system" value="844" @click="mode = '844'" {% if system == '844' %}checked{% endif %} class="hidden peer">
+                                    <span class="block px-4 py-3.5 rounded-xl text-center text-xs font-black uppercase tracking-widest text-slate-500 peer-checked:bg-white peer-checked:text-indigo-600 peer-checked:shadow-sm transition-all">8-4-4</span>
                                 </label>
                             </div>
                         </div>
 
                         <!-- Grade Selection -->
                         <div class="space-y-4">
-                            <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest ml-1">Select Target Grade</label>
+                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Grade Level</label>
                             <div class="relative">
-                                <select name="grade_id" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all">
-                                    <option value="">All Institutional Grades</option>
+	                                <select name="grade_id" id="grade_select" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
+	                                        hx-get="{% url 'portal:get_filtered_students' %}"
+	                                        hx-target="#student_dropdown"
+	                                        hx-vals='js:{"grade_id": event.target.value, "pathway_id": document.getElementById("pathway_select") ? document.getElementById("pathway_select").value : ""}'>
+                                    <option value="">-- Select Grade --</option>
                                     {% for grade in grades %}
                                     <option value="{{ grade.id }}" {% if selected_grade == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>
                                     {% endfor %}
                                 </select>
-                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Stream Selection -->
+                        <div class="space-y-4">
+                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Stream (Optional)</label>
+                            <div class="relative">
+	                                <select name="stream_id" id="stream_select" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
+	                                        hx-get="{% url 'portal:get_filtered_students' %}"
+	                                        hx-target="#student_dropdown"
+	                                        hx-vals='js:{"grade_id": document.getElementById("grade_select").value, "stream_id": event.target.value, "pathway_id": document.getElementById("pathway_select") ? document.getElementById("pathway_select").value : ""}'>
+	                                    <option value="">-- All Streams --</option>
+	                                </select>
+                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </div>
+                            </div>
+	                        </div>
+
+	                        <!-- Pathway Selection -->
+	                        <div class="space-y-4" id="pathway_filter_container" style="display: none;">
+	                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Pathway</label>
+	                            <div class="relative">
+	                                <select name="pathway_id" id="pathway_select" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all"
+	                                        hx-get="{% url 'portal:get_filtered_students' %}"
+	                                        hx-target="#student_dropdown"
+	                                        hx-vals='js:{"grade_id": document.getElementById("grade_select").value, "stream_id": document.getElementById("stream_select").value, "pathway_id": event.target.value}'>
+	                                    <option value="all" {% if selected_pathway == 'all' or not selected_pathway %}selected{% endif %}>All Pathways</option>
+	                                    {% for pathway in enabled_pathways %}
+	                                    <option value="{{ pathway.id }}" {% if selected_pathway == pathway.id|stringformat:"s" %}selected{% endif %}>{{ pathway.name }}</option>
+	                                    {% endfor %}
+	                                </select>
+	                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
+	                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+	                                </div>
+	                            </div>
+	                        </div>
+
+	                        <!-- Term Filter -->
+	                        <div class="space-y-4">
+                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Academic Term</label>
+                            <div class="relative">
+                                <select name="term_id" onchange="this.form.submit()" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all border-indigo-100 bg-indigo-50/30">
+                                    <option value="">All Terms</option>
+                                    {% for term in academic_terms %}
+                                    <option value="{{ term.id }}" {% if selected_term_id == term.id|stringformat:"s" %}selected{% elif not selected_term_id and term.is_active %}selected{% endif %}>
+                                        {{ term.name }} {{ term.year }} {% if term.is_active %}(Active){% endif %}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-indigo-400">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                                 </div>
                             </div>
@@ -132,22 +257,25 @@
                     <!-- Assessment Weights -->
                     <div class="space-y-6">
                         <div class="flex items-center justify-between px-1">
-                            <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest">Assessment Weights (%)</label>
+                            <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest">Assessment Weights (%)</label>
                             <span class="text-[10px] text-indigo-600 font-black uppercase tracking-widest">Normalization Active</span>
                         </div>
                         
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             {% for assessment in assessments %}
-                            <div class="assessment-item p-5 flex items-center justify-between group">
+                            <div class="assessment-card assessment-item p-5 flex items-center justify-between group"
+                                 data-type="{{ assessment.type }}"
+                                 data-grades="{% for g in assessment.applicable_grades.all %}{{ g.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
                                 <div class="flex items-center gap-4">
                                     <div class="relative flex items-center">
                                         <input type="checkbox" name="assessment_id" value="{{ assessment.id }}" 
                                             {% if assessment.id in selected_assessments %}checked{% endif %}
+                                            onchange="distributeAssessmentWeights()"
                                             class="w-6 h-6 rounded-lg border-slate-300 text-indigo-600 focus:ring-indigo-500/50 transition-all cursor-pointer">
                                     </div>
                                     <div>
                                         <span class="text-slate-900 text-sm font-bold block">{{ assessment.name }}</span>
-                                        <span class="text-[9px] text-slate-400 font-black uppercase tracking-widest">Active Assessment</span>
+                                        <span class="text-[9px] text-slate-600 font-black uppercase tracking-widest">Active Assessment</span>
                                     </div>
                                 </div>
                                 
@@ -157,7 +285,7 @@
                                         <input type="number" name="weight_{{ assessment.id }}" 
                                                value="{{ request_get|dict_get:w_key|default:100 }}" 
                                                class="w-full bg-white border-2 border-slate-200 px-4 py-3 rounded-xl text-center text-xs font-black text-slate-900 focus:border-indigo-600 outline-none transition-all">
-                                        <span class="absolute -top-3 left-1/2 -translate-x-1/2 px-2 bg-slate-100 rounded text-[8px] font-black text-slate-400 uppercase">Weight</span>
+                                        <span class="absolute -top-3 left-1/2 -translate-x-1/2 px-2 bg-slate-100 rounded text-[8px] font-black text-slate-600 uppercase">Weight</span>
                                     </div>
                                     {% endwith %}
                                 </div>
@@ -166,26 +294,273 @@
                         </div>
                     </div>
 
-                    <!-- Single Student Filter -->
+                    <!-- Simplified Student Selection -->
                     <div class="space-y-4">
-                        <label class="text-[10px] text-slate-400 font-black uppercase tracking-widest ml-1">Individual Extraction (Optional)</label>
-                        <input type="text" name="student_id" placeholder="Enter Admission No or Student Name..." 
-                               class="form-input w-full px-5 py-4 rounded-2xl outline-none transition-all">
+                        <label class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Individual or Bulk Generation</label>
+                        <div class="relative">
+                            <select name="student_id" id="student_dropdown" x-model="selectedStudent" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all">
+                                <option value="">-- Select Grade First --</option>
+                            </select>
+                            <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-slate-600 italic ml-1">Leave as "Generate for All Students" to produce reports for the entire grade level.</p>
+                    </div>
+
+                    <!-- Ranking Options -->
+                    <div class="space-y-4 border-t border-slate-200 pt-8">
+                        <div class="text-slate-900 font-black uppercase tracking-widest text-sm">Ranking Options</div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <label class="flex items-center gap-4 cursor-pointer rounded-2xl border-2 border-slate-100 bg-slate-50 px-5 py-4 hover:border-indigo-200 transition-all">
+                                <input type="radio" name="include_ranking" value="on" x-model="includeRanking" {% if selected_include_ranking == 'on' or not selected_include_ranking %}checked{% endif %} class="w-6 h-6 rounded-full border-slate-300 text-indigo-600 focus:ring-indigo-500/50 transition-all cursor-pointer">
+                                <span>
+                                    <span class="block text-slate-900 font-black text-sm">Include rankings</span>
+                                    <span class="block text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1">Show stream and overall grade rank</span>
+                                </span>
+                            </label>
+                            <label class="flex items-center gap-4 cursor-pointer rounded-2xl border-2 border-slate-100 bg-slate-50 px-5 py-4 hover:border-indigo-200 transition-all">
+                                <input type="radio" name="include_ranking" value="off" x-model="includeRanking" {% if selected_include_ranking == 'off' %}checked{% endif %} class="w-6 h-6 rounded-full border-slate-300 text-indigo-600 focus:ring-indigo-500/50 transition-all cursor-pointer">
+                                <span>
+                                    <span class="block text-slate-900 font-black text-sm">No rankings</span>
+                                    <span class="block text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1">Hide stream and overall grade rank</span>
+                                </span>
+                            </label>
+                        </div>
+
+                        <!-- Subject rank / deviation choice -->
+                        <div x-show="includeRanking === 'on'" class="mt-4 space-y-3" x-cloak>
+                            <div class="text-slate-900 font-black uppercase tracking-widest text-[10px]">Subject ranking column</div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <label class="flex items-center gap-4 cursor-pointer rounded-2xl border-2 border-slate-100 bg-slate-50 px-5 py-4 hover:border-indigo-200 transition-all">
+                                    <input type="radio" name="ranking_mode" value="rank" x-model="rankingMode" {% if ranking_mode == 'rank' or not ranking_mode %}checked{% endif %} class="w-6 h-6 rounded-full border-slate-300 text-indigo-600 focus:ring-indigo-500/50 transition-all cursor-pointer">
+                                    <span>
+                                        <span class="block text-slate-900 font-black text-sm">Subject Rank</span>
+                                        <span class="block text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1">Show e.g. 1/25 per subject</span>
+                                    </span>
+                                </label>
+                                <label class="flex items-center gap-4 cursor-pointer rounded-2xl border-2 border-slate-100 bg-slate-50 px-5 py-4 hover:border-indigo-200 transition-all">
+                                    <input type="radio" name="ranking_mode" value="deviation" x-model="rankingMode" {% if ranking_mode == 'deviation' %}checked{% endif %} class="w-6 h-6 rounded-full border-slate-300 text-indigo-600 focus:ring-indigo-500/50 transition-all cursor-pointer">
+                                    <span>
+                                        <span class="block text-slate-900 font-black text-sm">Subject Deviation</span>
+                                        <span class="block text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1">Change from a previous assessment</span>
+                                    </span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Fee Balance Option -->
+                    <div class="space-y-4 border-t border-slate-200 pt-8">
+                        <div class="flex flex-col lg:flex-row lg:items-end gap-5">
+                            <label class="flex items-center gap-4 cursor-pointer rounded-2xl border-2 border-slate-100 bg-slate-50 px-5 py-4">
+                                <input type="checkbox" name="include_fee_balances" @change="showFeeBalanceOptions = $event.target.checked"
+                                       {% if request_get|dict_get:'include_fee_balances' %}checked{% endif %}
+                                       class="w-6 h-6 rounded-lg border-slate-300 text-indigo-600 focus:ring-indigo-500/50 transition-all cursor-pointer">
+                                <span>
+                                    <span class="block text-slate-900 font-black text-sm">Print outstanding fee balances</span>
+                                    <span class="block text-[10px] text-slate-500 font-black uppercase tracking-widest mt-1">Adds a balance summary to each report</span>
+                                </span>
+                            </label>
+
+                            <div x-show="showFeeBalanceOptions" x-cloak class="flex-1">
+                                {% if fee_structures %}
+                                <label class="block">
+                                    <span class="text-[10px] text-slate-600 font-black uppercase tracking-widest ml-1">Fee to Print</span>
+                                    <div class="relative mt-3">
+                                        <select name="outstanding_fee_id" class="form-input w-full px-5 py-4 rounded-2xl outline-none appearance-none pr-12 transition-all">
+                                            <option value="all" {% if selected_fee == 'all' or not selected_fee %}selected{% endif %}>All enabled fees</option>
+                                            {% for fee in fee_structures %}
+                                            <option value="{{ fee.id }}" {% if selected_fee == fee.id|stringformat:"s" %}selected{% endif %}>{{ fee.category.name }} - {{ fee.grade.name }} ({{ fee.term }})</option>
+                                            {% endfor %}
+                                        </select>
+                                        <div class="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-600">
+                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                        </div>
+                                    </div>
+                                </label>
+                                {% else %}
+                                <div class="rounded-2xl border-2 border-amber-100 bg-amber-50 px-5 py-4">
+                                    <p class="text-sm font-black text-amber-900">No fee enabled for this school.</p>
+                                    <a href="{% url 'portal:fee_structure' %}" class="inline-flex mt-2 text-[10px] font-black uppercase tracking-widest text-amber-700 hover:text-amber-900 underline">Enable fees</a>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Term Date Inputs -->
+                    <div class="space-y-4 border-t border-slate-200 pt-8">
+                        <div class="text-slate-900 font-black uppercase tracking-widest text-sm">Report Term Dates</div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <label class="block">
+                                <span class="text-slate-900 font-black text-sm">Closing Date</span>
+                                <input type="date" name="closing_date" value="{{ request_get|dict_get:'closing_date'|default:'' }}" 
+                                       class="form-input w-full mt-3 px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-900 font-black outline-none focus:border-indigo-500 focus:bg-white transition-all" />
+                            </label>
+                            <label class="block">
+                                <span class="text-slate-900 font-black text-sm">Next Term Opening Date</span>
+                                <input type="date" name="opening_date" value="{{ request_get|dict_get:'opening_date'|default:'' }}" 
+                                       class="form-input w-full mt-3 px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-100 text-slate-900 font-black outline-none focus:border-indigo-500 focus:bg-white transition-all" />
+                            </label>
+                        </div>
                     </div>
 
                     <!-- Actions -->
                     <div class="pt-8 flex flex-col sm:flex-row gap-4">
-                        <button type="submit" 
-                                class="flex-1 px-10 py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl transition-all uppercase text-xs tracking-[0.2em] shadow-lg shadow-indigo-100 active:scale-95 flex items-center justify-center gap-3">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/></svg>
-                            Generate Institutional PDF
+                        <button type="submit" @click="checkRequirements($event, '{% url 'portal:generate_reports_html' %}')" 
+                                class="flex-1 px-10 py-5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl transition-all uppercase text-xs tracking-[0.2em] shadow-lg shadow-indigo-100 active:scale-95 flex items-center justify-center gap-3"
+                                :disabled="isChecking">
+                            <template x-if="isChecking && targetAction === '{% url 'portal:generate_reports_html' %}'">
+                                <svg class="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                            </template>
+                            <template x-if="!(isChecking && targetAction === '{% url 'portal:generate_reports_html' %}')">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                            </template>
+                            <span x-text="isChecking && targetAction === '{% url 'portal:generate_reports_html' %}' ? 'Checking...' : (selectedStudent ? 'Generate Report' : 'Generate Reports')"></span>
                         </button>
-                        <button type="submit" onclick="this.form.action='{% url 'portal:download_reports_xlsx' %}'" 
-                                class="px-10 py-5 bg-white text-slate-700 border-2 border-slate-100 hover:border-emerald-500 hover:text-emerald-600 rounded-2xl transition-all uppercase text-xs font-black tracking-widest flex items-center justify-center gap-3">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                            Export Excel
+                        <button type="submit" @click="checkRequirements($event, '{% url 'portal:download_reports_xlsx' %}')" 
+                                class="px-10 py-5 bg-emerald-50 text-emerald-700 border-2 border-emerald-100 hover:bg-emerald-100 rounded-2xl transition-all uppercase text-xs font-black tracking-widest flex items-center justify-center gap-3"
+                                :disabled="isChecking">
+                            <template x-if="isChecking && targetAction === '{% url 'portal:download_reports_xlsx' %}'">
+                                <svg class="animate-spin h-5 w-5 text-emerald-700" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                            </template>
+                            <template x-if="!(isChecking && targetAction === '{% url 'portal:download_reports_xlsx' %}')">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            </template>
+                            <span x-text="isChecking && targetAction === '{% url 'portal:download_reports_xlsx' %}' ? 'Checking...' : 'Excel Export'"></span>
                         </button>
                     </div>
+
+                    <!-- Glassmorphic Warning Modal -->
+                    <div x-show="showWarningModal" 
+                         class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+                         x-transition:enter="transition ease-out duration-300"
+                         x-transition:enter-start="opacity-0"
+                         x-transition:enter-end="opacity-100"
+                         x-transition:leave="transition ease-in duration-200"
+                         x-transition:leave-start="opacity-100"
+                         x-transition:leave-end="opacity-0"
+                         x-cloak>
+                        <div class="bg-white rounded-[2.5rem] w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100"
+                             @click.away="showWarningModal = false">
+                            
+                            <!-- Modal Header -->
+                            <div class="p-8 border-b border-slate-50 flex justify-between items-center bg-amber-50/50">
+                                <div class="flex items-center gap-4">
+                                    <div class="w-12 h-12 bg-amber-500 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-amber-200">
+                                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                                        </svg>
+                                    </div>
+                                    <div class="text-left">
+                                        <h3 class="text-xl font-black text-slate-900 tracking-tight">Configuration Warnings</h3>
+                                        <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">Review incomplete setup before generating reports</p>
+                                    </div>
+                                </div>
+                                <button type="button" @click="showWarningModal = false" class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-rose-500 transition-all shadow-sm">✕</button>
+                            </div>
+                            
+                            <!-- Modal Body -->
+                            <div class="p-8 max-h-[60vh] overflow-y-auto space-y-6 text-left">
+                                <p class="text-sm font-medium text-slate-600 leading-relaxed">
+                                    We detected some missing assignments or details for the selected grade/stream. Reports will still generate, but the corresponding fields will be blank.
+                                </p>
+                                
+                                <!-- 1. Missing Subject Teachers -->
+                                <template x-if="warnings.missing_subjects && warnings.missing_subjects.length > 0">
+                                    <div class="p-6 bg-amber-50/40 border border-amber-100 rounded-3xl space-y-4">
+                                        <div class="flex items-center justify-between">
+                                            <h4 class="text-xs font-black text-amber-800 uppercase tracking-widest">Missing Subject Teachers (<span x-text="warnings.missing_subjects.length"></span>)</h4>
+                                            <a href="{% url 'portal:subject_teachers_setup' %}" target="_blank" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-[9px] font-black uppercase tracking-widest shadow-md shadow-amber-100 transition-all active:scale-95 flex items-center gap-1.5">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                                                Map Teachers
+                                            </a>
+                                        </div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold text-slate-700 animate-slide-in">
+                                            <template x-for="item in warnings.missing_subjects" :key="item.stream_name + '-' + item.subject_name">
+                                                <div class="flex items-center gap-2 p-2.5 bg-white rounded-xl border border-slate-100 shadow-sm">
+                                                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                                                    <span x-text="item.subject_name" class="font-extrabold text-slate-900"></span>
+                                                    <span class="text-slate-400 font-normal">in</span>
+                                                    <span x-text="item.stream_name" class="text-slate-500"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+                                
+                                <!-- 2. Missing Class Teachers -->
+                                <template x-if="warnings.missing_class_teachers && warnings.missing_class_teachers.length > 0">
+                                    <div class="p-6 bg-rose-50/40 border border-rose-100 rounded-3xl space-y-4">
+                                        <div class="flex items-center justify-between">
+                                            <h4 class="text-xs font-black text-rose-800 uppercase tracking-widest">Missing Class Teachers (<span x-text="warnings.missing_class_teachers.length"></span>)</h4>
+                                            <a href="{% url 'portal:class_teachers_setup' %}" target="_blank" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[9px] font-black uppercase tracking-widest shadow-md shadow-rose-100 transition-all active:scale-95 flex items-center gap-1.5">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
+                                                Assign Class Teachers
+                                            </a>
+                                        </div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold text-slate-700 animate-slide-in">
+                                            <template x-for="item in warnings.missing_class_teachers" :key="item.stream_name">
+                                                <div class="flex items-center gap-2 p-2.5 bg-white rounded-xl border border-slate-100 shadow-sm">
+                                                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                                                    <span x-text="item.stream_name" class="font-extrabold text-slate-900"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <!-- 3. Missing Branding Info -->
+                                <template x-if="warnings.missing_branding && (warnings.missing_branding.missing_name || warnings.missing_branding.missing_signature)">
+                                    <div class="p-6 bg-indigo-50/40 border border-indigo-100 rounded-3xl space-y-4">
+                                        <div class="flex items-center justify-between">
+                                            <h4 class="text-xs font-black text-indigo-800 uppercase tracking-widest">Branding Incomplete</h4>
+                                            <a href="{% url 'portal:branding_setup' %}" target="_blank" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[9px] font-black uppercase tracking-widest shadow-md shadow-indigo-100 transition-all active:scale-95 flex items-center gap-1.5">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                                                Setup Branding
+                                            </a>
+                                        </div>
+                                        <div class="space-y-2 text-xs font-bold text-slate-700 animate-slide-in">
+                                            <template x-if="warnings.missing_branding.missing_name">
+                                                <div class="flex items-center gap-2 p-2.5 bg-white rounded-xl border border-slate-100 shadow-sm">
+                                                    <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                                                    <span class="text-slate-500 font-normal">Official</span>
+                                                    <span x-text="warnings.missing_branding.head_designation" class="font-extrabold text-slate-900"></span>
+                                                    <span class="text-slate-500 font-normal">name has not been set.</span>
+                                                </div>
+                                            </template>
+                                            <template x-if="warnings.missing_branding.missing_signature">
+                                                <div class="flex items-center gap-2 p-2.5 bg-white rounded-xl border border-slate-100 shadow-sm">
+                                                    <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                                                    <span class="text-slate-500 font-normal">Digital signature for</span>
+                                                    <span x-text="warnings.missing_branding.head_designation" class="font-extrabold text-slate-900"></span>
+                                                    <span class="text-slate-500 font-normal">is missing.</span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                            
+                            <!-- Modal Footer -->
+                            <div class="p-8 border-t border-slate-50 flex flex-col sm:flex-row gap-4 bg-slate-50/50">
+                                <button type="button" @click="showWarningModal = false" class="flex-1 py-4 bg-white border border-slate-200 text-slate-700 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-50 transition-all">
+                                    Cancel
+                                </button>
+                                <button type="button" @click="submitAnyway()" class="flex-1 py-4 bg-indigo-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all">
+                                    Ignore and Generate
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                 </form>
             </div>
 
@@ -204,11 +579,208 @@
             </div>
 
             <div class="mt-12 text-center">
-                <a href="{% url 'portal:reports_home' %}" class="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] hover:text-indigo-600 transition-colors">
+                <a href="{% url 'portal:reports_home' %}" class="text-[10px] font-black text-slate-600 uppercase tracking-[0.3em] hover:text-indigo-600 transition-colors">
                     ← Return to Reports Home
                 </a>
             </div>
         </div>
-    </main>
+    </div>
 </div>
+
+<script>
+	    const gradeStreamsReport = {
+	        {% for grade in grades %}
+	        "{{ grade.id }}": [
+            {% for stream in grade.streams.all %}
+            {id: "{{ stream.id }}", name: "{{ stream.name }}"},
+            {% endfor %}
+        ],
+	        {% endfor %}
+	    };
+
+	    const gradeRequiresPathwayReport = {
+	        {% for grade in grades %}
+	        "{{ grade.id }}": {% if grade.requires_pathway %}true{% else %}false{% endif %}{% if not forloop.last %},{% endif %}
+	        {% endfor %}
+	    };
+	    const selectedStreamReport = "{{ selected_stream|default:'' }}";
+	    const selectedPathwayReport = "{{ selected_pathway|default:'' }}";
+	
+	    function updateStreamsReport() {
+	        const gradeId = document.getElementById('grade_select').value;
+	        const streamSelect = document.getElementById('stream_select');
+	        const streams = gradeStreamsReport[gradeId] || [];
+	        streamSelect.innerHTML = '<option value="">-- All Streams --</option>';
+	        streams.forEach(s => {
+	            const opt = document.createElement('option');
+	            opt.value = s.id;
+	            opt.textContent = s.name;
+	            if (s.id === selectedStreamReport) {
+	                opt.selected = true;
+	            }
+	            streamSelect.appendChild(opt);
+	        });
+	    }
+
+	    function updatePathwayReport(resetValue = false) {
+	        const gradeId = document.getElementById('grade_select').value;
+	        const pathwayContainer = document.getElementById('pathway_filter_container');
+	        const pathwaySelect = document.getElementById('pathway_select');
+	        const requiresPathway = Boolean(gradeRequiresPathwayReport[gradeId]);
+	        if (!pathwayContainer || !pathwaySelect) return;
+
+	        pathwayContainer.style.display = requiresPathway ? '' : 'none';
+	        pathwaySelect.disabled = !requiresPathway;
+	        if (!requiresPathway) {
+	            pathwaySelect.value = '';
+	        } else if (resetValue || !pathwaySelect.value) {
+	            pathwaySelect.value = 'all';
+	        }
+	    }
+
+	    function refreshStudentDropdownReport() {
+	        const gradeId = document.getElementById('grade_select').value;
+	        const streamId = document.getElementById('stream_select').value;
+	        const pathwaySelect = document.getElementById('pathway_select');
+	        const pathwayId = pathwaySelect && !pathwaySelect.disabled ? pathwaySelect.value : '';
+	        const studentDropdown = document.getElementById('student_dropdown');
+	        if (!studentDropdown) return;
+
+	        if (!gradeId) {
+	            studentDropdown.innerHTML = '<option value="">-- Select Grade First --</option>';
+	            return;
+	        }
+
+	        const params = new URLSearchParams({ grade_id: gradeId });
+	        if (streamId) params.set('stream_id', streamId);
+	        if (pathwayId) params.set('pathway_id', pathwayId);
+
+	        fetch(`{% url 'portal:get_filtered_students' %}?${params.toString()}`)
+	            .then(res => res.text())
+	            .then(html => {
+	                studentDropdown.innerHTML = html;
+	            })
+	            .catch(() => {
+	                studentDropdown.innerHTML = '<option value="">-- Generate for All Students (Default) --</option>';
+	            });
+	    }
+	
+    function filterAssessmentsByGrade() {
+        const gradeSelect = document.getElementById('grade_select');
+        const gid = gradeSelect ? gradeSelect.value : '';
+        let anyUnchecked = false;
+        document.querySelectorAll('.assessment-item[data-type]').forEach(card => {
+            const targeted = (card.dataset.grades || '').split(',').filter(Boolean);
+            const visible = !gid || targeted.length === 0 || targeted.includes(gid);
+            card.style.display = visible ? '' : 'none';
+            if (!visible) {
+                const cb = card.querySelector('input[name="assessment_id"]');
+                if (cb && cb.checked) {
+                    cb.checked = false;
+                    anyUnchecked = true;
+                }
+            }
+        });
+        if (anyUnchecked) distributeAssessmentWeights();
+    }
+
+	    document.getElementById('grade_select').addEventListener('change', () => {
+	        updateStreamsReport();
+	        updatePathwayReport(true);
+	        refreshStudentDropdownReport();
+            filterAssessmentsByGrade();
+	    });
+	    document.getElementById('stream_select').addEventListener('change', refreshStudentDropdownReport);
+	    document.getElementById('pathway_select').addEventListener('change', refreshStudentDropdownReport);
+	
+	    function distributeAssessmentWeights() {
+        const checkboxes = Array.from(document.querySelectorAll('input[name="assessment_id"]:checked'));
+        const count = checkboxes.length;
+        if (count === 0) return;
+        if (count === 1) {
+            const weightInput = document.querySelector(`input[name='weight_${checkboxes[0].value}']`);
+            if (weightInput) weightInput.value = 100;
+            return;
+        }
+        const base = parseFloat((100 / count).toFixed(2));
+        checkboxes.forEach((cb, index) => {
+            const weightInput = document.querySelector(`input[name='weight_${cb.value}']`);
+            if (!weightInput) return;
+            if (index === count - 1) {
+                const remainder = parseFloat((100 - (base * (count - 1))).toFixed(2));
+                weightInput.value = remainder;
+            } else {
+                weightInput.value = base;
+            }
+        });
+    }
+
+    function shouldDistributeAssessmentWeights() {
+        const checkboxes = Array.from(document.querySelectorAll('input[name="assessment_id"]:checked'));
+        if (checkboxes.length <= 1) return false;
+        let total = 0;
+        for (const cb of checkboxes) {
+            const weightInput = document.querySelector(`input[name='weight_${cb.value}']`);
+            if (weightInput) {
+                total += parseFloat(weightInput.value) || 0;
+            }
+        }
+        return Math.abs(total - 100) > 0.01;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+	        updateStreamsReport();
+	        updatePathwayReport(false);
+	        if (selectedPathwayReport) {
+	            const pathwaySelect = document.getElementById('pathway_select');
+	            if (pathwaySelect && !pathwaySelect.disabled) {
+	                pathwaySelect.value = selectedPathwayReport;
+	            }
+	        }
+	        refreshStudentDropdownReport();
+            filterAssessmentsByGrade();
+
+	        if (shouldDistributeAssessmentWeights()) {
+            distributeAssessmentWeights();
+        }
+
+        const closingDateInput = document.querySelector('input[name="closing_date"]');
+        const openingDateInput = document.querySelector('input[name="opening_date"]');
+        const savedClosingDate = localStorage.getItem('report_closing_date');
+        const savedOpeningDate = localStorage.getItem('report_opening_date');
+
+        if (closingDateInput && !closingDateInput.value && savedClosingDate) {
+            closingDateInput.value = savedClosingDate;
+        }
+        if (openingDateInput && !openingDateInput.value && savedOpeningDate) {
+            openingDateInput.value = savedOpeningDate;
+        }
+
+        const persistDateValue = (event) => {
+            if (!event.target) return;
+            if (event.target.name === 'closing_date') {
+                localStorage.setItem('report_closing_date', event.target.value || '');
+            } else if (event.target.name === 'opening_date') {
+                localStorage.setItem('report_opening_date', event.target.value || '');
+            }
+        };
+
+        if (closingDateInput) {
+            closingDateInput.addEventListener('change', persistDateValue);
+        }
+        if (openingDateInput) {
+            openingDateInput.addEventListener('change', persistDateValue);
+        }
+    });
+
+    document.querySelectorAll('.assessment-card').forEach(card => {
+        const checkbox = card.querySelector('input[type="checkbox"]');
+        if (!checkbox) return;
+        card.addEventListener('click', (e) => {
+            if (e.target.closest('input[type="number"]') || e.target === checkbox) return;
+            checkbox.checked = !checkbox.checked;
+            checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
+</script>
 {% endblock %}

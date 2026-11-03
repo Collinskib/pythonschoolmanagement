@@ -1,0 +1,53 @@
+{% extends 'portal/base.html' %}
+{% block title %}Medication Log | Health{% endblock %}
+{% block extra_css %}{% include 'certificates/manage/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-6">
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">Medication Log</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Track every dose administered at the clinic.</p>
+        </div>
+
+        {% include 'health/partials/subnav.html' %}
+
+        <form method="post" action="{% url 'health:medication_new' %}" class="cm-card p-5 mb-6 grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            {% csrf_token %}
+            <div>
+                <label class="cm-label">Learner *</label>
+                <select name="student" class="cm-input" required>
+                    {% for s in students %}<option value="{{ s.pk }}">{{ s.first_name }} {{ s.last_name }} · {{ s.admission_number }}</option>{% endfor %}
+                </select>
+            </div>
+            <div><label class="cm-label">Medication *</label><input name="medication_name" class="cm-input" required placeholder="Paracetamol"></div>
+            <div><label class="cm-label">Dosage</label><input name="dosage" class="cm-input" placeholder="500mg ×1"></div>
+            <div><label class="cm-label">Given at</label><input type="datetime-local" name="given_at" class="cm-input"></div>
+            <div><label class="cm-label">Notes</label><input name="notes" class="cm-input"></div>
+            <div><button class="cm-btn w-full justify-center">Log dose</button></div>
+        </form>
+
+        <div class="cm-card overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-slate-50 border-b border-slate-100">
+                    <tr><th class="cm-th">Learner</th><th class="cm-th">Medication</th><th class="cm-th">Dosage</th><th class="cm-th">Given at</th><th class="cm-th">By</th><th class="cm-th">Notes</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for m in logs %}
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="cm-td font-bold">{{ m.student.first_name }} {{ m.student.last_name }}</td>
+                        <td class="cm-td">{{ m.medication_name }}</td>
+                        <td class="cm-td text-xs">{{ m.dosage|default:'—' }}</td>
+                        <td class="cm-td text-xs">{{ m.given_at|date:'d M Y H:i' }}</td>
+                        <td class="cm-td text-xs text-slate-400">{{ m.given_by|default:'—' }}</td>
+                        <td class="cm-td text-xs">{{ m.notes|default:'—' }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="p-8 text-center text-sm text-slate-400 font-semibold">No medication logged yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,156 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Borrowing Limits & Policies | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .pol-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.25rem; }
+    .pol-label { display: block; font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #64748b; margin-bottom: .25rem; }
+    .pol-input { width: 100%; border: 1px solid #cbd5e1; border-radius: .5rem; padding: .45rem .6rem; font-size: .85rem; }
+    .pol-btn { display: inline-flex; align-items: center; justify-content: center; padding: .45rem .9rem; border-radius: .6rem; font-size: .8rem; font-weight: 700; border: none; cursor: pointer; }
+    .pol-btn-primary { background: #0f172a; color: #fff; }
+    .pol-btn-ghost { background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; }
+    .pol-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .pol-table th { text-align: left; padding: .55rem .6rem; font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; border-bottom: 2px solid #e2e8f0; white-space: nowrap; }
+    .pol-table td { padding: .55rem .6rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .pol-badge { display: inline-block; padding: .15rem .55rem; border-radius: 9999px; font-size: .68rem; font-weight: 800; }
+    .pol-badge-on { background: #dcfce7; color: #166534; }
+    .pol-badge-off { background: #f1f5f9; color: #64748b; }
+    .pol-actions form { display: inline; }
+    .pol-icon-btn { background: none; border: none; cursor: pointer; font-size: .75rem; font-weight: 700; color: #334155; padding: .2rem .4rem; border-radius: .4rem; }
+    .pol-icon-btn:hover { background: #f1f5f9; }
+    .pol-icon-btn.danger { color: #b91c1c; }
+    .pol-grid { display: grid; grid-template-columns: 340px 1fr; gap: 1.25rem; align-items: start; }
+    @media (max-width: 900px) { .pol-grid { grid-template-columns: 1fr; } }
+    .pol-scroll { overflow-x: auto; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen">
+    <div class="max-w-7xl mx-auto p-4 lg:p-8">
+        <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <div>
+                <h1 class="text-2xl font-black text-slate-900">Borrowing Limits &amp; Policies</h1>
+                <p class="text-sm text-slate-500">Rules are resolved most-specific-first: borrower type + grade, then type only, then the system default ({{ system_defaults.max_books }} books / {{ system_defaults.loan_days }} days / KES {{ system_defaults.daily_fine }}/day).</p>
+            </div>
+            <div class="flex gap-2">
+                <a href="{% url 'portal:export_borrow_policies' %}?fmt=pdf" class="pol-btn pol-btn-ghost">Export PDF</a>
+                <a href="{% url 'portal:export_borrow_policies' %}?fmt=xlsx" class="pol-btn pol-btn-ghost">Export Excel</a>
+            </div>
+        </header>
+
+        {% include 'portal/library/tabs.html' with active='policies' %}
+
+        <div class="pol-grid mt-4">
+            <!-- Policy editor -->
+            <div class="pol-card" id="policy-form">
+                <h2 class="font-black text-slate-900 mb-3">New rule</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="pol-label" for="borrower_type">Borrower type</label>
+                        <select name="borrower_type" id="borrower_type" class="pol-input">
+                            {% for value, label in borrower_types %}
+                            <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="pol-label" for="grade_category">Grade category</label>
+                        <select name="grade_category" id="grade_category" class="pol-input">
+                            <option value="">All grades</option>
+                            {% for cat in grade_categories %}
+                            <option value="{{ cat.id }}">{{ cat.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <p class="text-xs text-slate-400 mt-1">More specific rules (with a grade) beat type-only rules.</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 mb-3">
+                        <div>
+                            <label class="pol-label" for="max_books">Max books</label>
+                            <input type="number" min="0" name="max_books" id="max_books" value="3" class="pol-input">
+                        </div>
+                        <div>
+                            <label class="pol-label" for="loan_days">Loan days</label>
+                            <input type="number" min="1" name="loan_days" id="loan_days" value="14" class="pol-input">
+                        </div>
+                        <div>
+                            <label class="pol-label" for="daily_fine">Daily fine (KES)</label>
+                            <input type="number" min="0" step="0.01" name="daily_fine" id="daily_fine" value="10" class="pol-input">
+                        </div>
+                        <div>
+                            <label class="pol-label" for="grace_days">Grace days</label>
+                            <input type="number" min="0" name="grace_days" id="grace_days" value="0" class="pol-input">
+                        </div>
+                        <div>
+                            <label class="pol-label" for="renewals_allowed">Renewals allowed</label>
+                            <input type="number" min="0" name="renewals_allowed" id="renewals_allowed" value="1" class="pol-input">
+                        </div>
+                        <div>
+                            <label class="pol-label" for="hold_expiry_days">Hold expiry (days)</label>
+                            <input type="number" min="1" name="hold_expiry_days" id="hold_expiry_days" value="3" class="pol-input">
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="pol-label" for="max_fine">Max fine cap (KES)</label>
+                        <input type="number" min="0" step="0.01" name="max_fine" id="max_fine" placeholder="Blank = book price" class="pol-input">
+                    </div>
+                    <button type="submit" class="pol-btn pol-btn-primary w-full">Save rule</button>
+                </form>
+            </div>
+
+            <!-- Configured rules -->
+            <div class="pol-card">
+                <h2 class="font-black text-slate-900 mb-3">Configured rules <span class="text-slate-400 font-bold">({{ policies|length }})</span></h2>
+                {% if policies %}
+                <div class="pol-scroll">
+                    <table class="pol-table">
+                        <thead>
+                            <tr>
+                                <th>Borrower</th><th>Grade scope</th><th>Books</th><th>Days</th>
+                                <th>Fine/day</th><th>Grace</th><th>Renewals</th><th>Cap</th><th>Status</th><th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in policies %}
+                            <tr>
+                                <td class="font-bold">{{ p.get_borrower_type_display }}</td>
+                                <td>{{ p.grade_category.name|default:"All grades" }}</td>
+                                <td>{{ p.max_books }}</td>
+                                <td>{{ p.loan_days }}</td>
+                                <td>{{ p.daily_fine }}</td>
+                                <td>{{ p.grace_days }}</td>
+                                <td>{{ p.renewals_allowed }}</td>
+                                <td>{{ p.max_fine|default:"Book price" }}</td>
+                                <td><span class="pol-badge {% if p.is_active %}pol-badge-on{% else %}pol-badge-off{% endif %}">{% if p.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+                                <td class="pol-actions whitespace-nowrap">
+                                    <a class="pol-icon-btn" href="{% url 'portal:edit_borrow_policy' p.pk %}">Edit</a>
+                                    <form method="post" action="{% url 'portal:toggle_borrow_policy' p.pk %}">{% csrf_token %}
+                                        <button class="pol-icon-btn" type="submit">{% if p.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                                    </form>
+                                    <form method="post" action="{% url 'portal:duplicate_borrow_policy' p.pk %}">{% csrf_token %}
+                                        <button class="pol-icon-btn" type="submit">Duplicate</button>
+                                    </form>
+                                    <form method="post" action="{% url 'portal:delete_borrow_policy' p.pk %}" onsubmit="return confirm('Delete this rule?');">{% csrf_token %}
+                                        <button class="pol-icon-btn danger" type="submit">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-10">
+                    <p class="text-slate-500 mb-4">No policy rules yet — create your first rule using the form.</p>
+                    <a href="#policy-form" class="pol-btn pol-btn-primary">Create a rule</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

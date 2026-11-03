@@ -1,0 +1,22 @@
+{# Section sub-navigation for the payroll module #}
+{% url 'payroll:payroll_home' as home_url %}
+<div class="flex flex-wrap items-center gap-2 mb-8">
+    <a href="{{ home_url }}" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all {% if request.resolver_match.url_name == 'payroll_home' %}bg-slate-900 text-white shadow{% else %}bg-white text-slate-500 border border-slate-200 hover:text-slate-900{% endif %}">Overview</a>
+    <a href="{% url 'payroll:time_clock' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all {% if request.resolver_match.url_name == 'time_clock' %}bg-slate-900 text-white shadow{% else %}bg-white text-slate-500 border border-slate-200 hover:text-slate-900{% endif %}">Time Clock</a>
+    {% if request.user.role == 'ADMIN' %}
+    <a href="{% url 'payroll:staff_directory' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all {% if request.resolver_match.url_name in 'staff_directory,employment_edit' %}bg-slate-900 text-white shadow{% else %}bg-white text-slate-500 border border-slate-200 hover:text-slate-900{% endif %}">Staff</a>
+    <a href="{% url 'payroll:departments' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all {% if request.resolver_match.url_name == 'departments' %}bg-slate-900 text-white shadow{% else %}bg-white text-slate-500 border border-slate-200 hover:text-slate-900{% endif %}">Departments</a>
+    <a href="{% url 'payroll:attendance_mark' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all {% if request.resolver_match.url_name == 'attendance_mark' %}bg-slate-900 text-white shadow{% else %}bg-white text-slate-500 border border-slate-200 hover:text-slate-900{% endif %}">Mark Attendance</a>
+    {% endif %}
+    <a href="{% url 'payroll:attendance_history' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all {% if request.resolver_match.url_name == 'attendance_history' %}bg-slate-900 text-white shadow{% else %}bg-white text-slate-500 border border-slate-200 hover:text-slate-900{% endif %}">Attendance</a>
+    <a href="{% url 'payroll:leave_list' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all {% if request.resolver_match.url_name == 'leave_list' %}bg-slate-900 text-white shadow{% else %}bg-white text-slate-500 border border-slate-200 hover:text-slate-900{% endif %}">Leave</a>
+    {% if request.user.role == 'ADMIN' %}
+    <a href="{% url 'payroll:payroll_records' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all {% if request.resolver_match.url_name in 'payroll_records,payroll_generate,payroll_edit' %}bg-slate-900 text-white shadow{% else %}bg-white text-slate-500 border border-slate-200 hover:text-slate-900{% endif %}">Payroll</a>
+    {% else %}
+    <a href="{% url 'payroll:my_payslips' %}" class="px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all {% if request.resolver_match.url_name in 'my_payslips,payslip' %}bg-slate-900 text-white shadow{% else %}bg-white text-slate-500 border border-slate-200 hover:text-slate-900{% endif %}">My Payslips</a>
+    {% endif %}
+    <a href="{% url 'payroll:notifications' %}" class="relative px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all {% if request.resolver_match.url_name == 'notifications' %}bg-slate-900 text-white shadow{% else %}bg-white text-slate-500 border border-slate-200 hover:text-slate-900{% endif %}">
+        Alerts
+        {% if unread_notifications %}<span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">{{ unread_notifications }}</span>{% endif %}
+    </a>
+</div>

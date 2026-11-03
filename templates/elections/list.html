@@ -1,0 +1,84 @@
+{% extends 'portal/base.html' %}
+{% block title %}Elections | Mwalimu Ease{% endblock %}
+{% block extra_css %}{% include 'elections/partials/styles.html' %}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+
+        <div class="mb-8 flex flex-wrap justify-between items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">🗳️ Election Management</h1>
+                <p class="text-sm text-slate-500 font-semibold mt-1">Run student elections end to end — candidates, voting, ballot box, results.</p>
+            </div>
+        </div>
+
+        <!-- Create election -->
+        <div class="el-card p-6 mb-8">
+            <h2 class="text-xs font-black uppercase tracking-widest text-slate-400 mb-4">New Election</h2>
+            <form method="POST" class="flex flex-wrap items-end gap-4">
+                {% csrf_token %}
+                <div class="flex-1 min-w-[220px]">
+                    <label class="el-label">Election Title</label>
+                    <input type="text" name="title" required placeholder="e.g. Student Council Elections 2026" class="el-input">
+                </div>
+                <div class="min-w-[180px]">
+                    <label class="el-label">Academic Term (optional)</label>
+                    <select name="academic_term" class="el-input">
+                        <option value="">— None —</option>
+                        {% for term in terms %}
+                        <option value="{{ term.id }}">{{ term.name }} {{ term.year }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn-primary">＋ Create Election</button>
+            </form>
+            <p class="text-[10px] text-slate-400 font-semibold mt-3 ml-1">
+                Default posts are added automatically: School Captain, Deputy Captain, Speaker and Class Representative (per polling station).
+            </p>
+        </div>
+
+        <!-- Elections grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {% for election in elections %}
+            <a href="{% url 'elections:detail' election.pk %}" class="el-card hoverable p-6 block">
+                <div class="flex items-start justify-between mb-4">
+                    <div>
+                        <h3 class="text-lg font-black text-slate-900">{{ election.title }}</h3>
+                        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">
+                            {{ election.created_at|date:"d M Y" }}{% if election.academic_term %} · {{ election.academic_term.name }} {{ election.academic_term.year }}{% endif %}
+                        </p>
+                    </div>
+                    <span class="badge {% if election.status == 'OPEN' %}badge-emerald{% elif election.status == 'CLOSED' %}badge-amber{% elif election.status == 'DECLARED' %}badge-violet{% else %}badge-slate{% endif %}">
+                        {{ election.get_status_display }}
+                    </span>
+                </div>
+                <div class="grid grid-cols-3 gap-3 text-center">
+                    <div class="p-3 bg-slate-50 rounded-xl">
+                        <p class="text-xl font-black text-slate-900">{{ election.candidate_count }}</p>
+                        <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Candidates</p>
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl">
+                        <p class="text-xl font-black text-slate-900">{{ election.voter_count }}</p>
+                        <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Voter Codes</p>
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl">
+                        <p class="text-xl font-black text-slate-900">{{ election.vote_count }}</p>
+                        <p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Votes</p>
+                    </div>
+                </div>
+                <p class="text-[10px] text-slate-400 font-semibold mt-4">
+                    {{ election.positions.count }} position(s): {% for p in election.positions.all %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                </p>
+            </a>
+            {% empty %}
+            <div class="el-card p-12 text-center md:col-span-2">
+                <span class="text-5xl mb-4 block opacity-20">🗳️</span>
+                <p class="text-slate-500 font-black text-lg">No elections yet</p>
+                <p class="text-slate-400 text-sm mt-1">Create your first election above to get started.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

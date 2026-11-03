@@ -1,0 +1,67 @@
+{% extends "portal/base.html" %}
+{% load custom_filters %}
+
+{% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
+<style>
+    .anl-page .s-kpis { grid-template-columns: repeat(3, 1fr); }
+    .anl-levels { display:flex; gap:4px; flex-wrap:wrap; }
+    .anl-lv { font-size:11px; border:1px solid var(--border); border-radius:4px; padding:2px 7px; color:var(--muted); }
+    .anl-subjbox { max-height:140px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; padding:6px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sheet-page anl-page">
+  <div class="sheet">
+    <div class="s-title-row">
+      <div><h1>Final assessment analysis</h1><p class="s-sub">KPSEA / KJSEA / KSSEA results — levels EE1 to BE2, ranking and subject performance.</p></div>
+    </div>
+
+    <div class="s-kpis">
+      <div class="s-kpi"><span class="s-kpi-label">Exam setups</span><span class="s-kpi-val">{{ setups|length }}</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Levels</span><span class="s-kpi-val">8</span></div>
+      <div class="s-kpi"><span class="s-kpi-label">Scale</span><span class="anl-levels" style="margin-top:6px">{% for lv in levels %}<span class="anl-lv" title="{{ lv.4 }} · {{ lv.2 }}–{{ lv.3 }}%">{{ lv.0 }}</span>{% endfor %}</span></div>
+    </div>
+
+    <details style="border:1px solid var(--border);border-radius:8px;padding:16px 20px;margin-bottom:24px">
+      <summary style="font-size:14px;font-weight:600;cursor:pointer">New exam setup</summary>
+      <form method="POST" style="margin-top:16px">
+        {% csrf_token %}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px">
+          <div class="s-field"><label>Exam</label><select name="exam_type" class="s-select" style="max-width:none;width:100%"><option value="KPSEA">KPSEA — Grade 6</option><option value="KJSEA" selected>KJSEA — Grade 9</option><option value="KSSEA">KSSEA — Grade 12</option></select></div>
+          <div class="s-field"><label>Year</label><input type="number" name="year" value="2026" min="2020" max="2035" class="s-input"></div>
+          <div class="s-field"><label>Grade</label><select name="grade" required class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for g in grades %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></div>
+          <div class="s-field"><label>Label</label><input name="name" class="s-input" placeholder="KJSEA 2026"></div>
+        </div>
+        <div class="s-field"><label>Learning areas</label>
+          <div class="anl-subjbox">
+            {% for s in subjects %}<label style="display:flex;align-items:center;gap:8px;padding:5px 8px;font-size:13px;cursor:pointer"><input type="checkbox" name="subjects" value="{{ s.id }}" style="accent-color:var(--accent)"> {{ s.name }}</label>{% endfor %}
+          </div>
+        </div>
+        <button class="s-btn s-btn-primary" type="submit">Create setup &amp; results batch</button>
+      </form>
+    </details>
+
+    {% if setups %}
+    <table class="s-table">
+      <thead><tr><th>Exam</th><th>Grade</th><th>Areas</th><th>Max pts</th><th>Batches</th><th></th></tr></thead>
+      <tbody>
+        {% for s in setups %}
+        <tr class="s-row">
+          <td><div class="s-name" style="font-size:13px">{{ s }}</div><div class="s-cell-muted" style="font-size:12px">{{ s.get_exam_type_display }}</div></td>
+          <td class="s-cell-muted">{{ s.grade.name }}</td>
+          <td class="num">{{ s.subjects.count }}</td>
+          <td class="num">{{ s.subjects.count|mul:8 }}</td>
+          <td class="s-cell-muted">{{ s.batches.count }}</td>
+          <td class="s-act">{% if s.batches.first %}<a href="{% url 'portal:analysis_batch' s.batches.first.pk %}">Enter results</a>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="s-empty"><p>No exam setups yet.</p><p class="s-empty-sub">Create one above — pick the exam type, grade and learning areas.</p></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
