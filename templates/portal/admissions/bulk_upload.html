@@ -1,0 +1,243 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Bulk Admission Upload | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
+<style>
+    @keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+    .ab-page .rise { animation: rise .35s ease both; }
+    @media (prefers-reduced-motion: reduce) { .ab-page .rise { animation: none; } }
+
+    .ab-hero { position:relative; overflow:hidden; border-radius:14px; padding:26px 28px; margin-bottom:20px;
+        background:linear-gradient(120deg,#3b0764 0%,#7c3aed 60%,#a855f7 100%); color:#fff;
+        display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .ab-hero::after { content:""; position:absolute; right:-70px; top:-80px; width:230px; height:230px;
+        border-radius:50%; background:rgba(255,255,255,.08); pointer-events:none; }
+    .ab-hero::before { content:""; position:absolute; right:80px; bottom:-110px; width:170px; height:170px;
+        border-radius:50%; background:rgba(255,255,255,.06); pointer-events:none; }
+    .ab-hero h1 { font-size:24px; font-weight:800; letter-spacing:-.02em; margin:0; }
+    .ab-hero p { opacity:.72; font-size:13px; margin:6px 0 0; max-width:520px; }
+
+    .ab-steps { display:flex; gap:6px; margin-bottom:20px; }
+    .ab-step { display:inline-flex; align-items:center; gap:7px; font-size:11.5px; font-weight:700;
+        color:var(--muted); padding:6px 13px; border-radius:999px; border:1px solid var(--border); background:#fff; }
+    .ab-step .n { width:17px; height:17px; border-radius:50%; background:#eef1f4; color:var(--muted);
+        display:inline-grid; place-items:center; font-size:9.5px; font-weight:800; }
+    .ab-step.on { border-color:var(--accent); color:var(--accent); background:#eef2ff; }
+    .ab-step.on .n { background:var(--accent); color:#fff; }
+    .ab-step.done { border-color:#a7f3d0; color:#047857; background:#ecfdf5; }
+    .ab-step.done .n { background:#059669; color:#fff; }
+
+    .ab-card { border:1px solid var(--border); border-radius:14px; background:#fff; padding:20px 22px; margin-bottom:16px; }
+    .ab-card h2 { font-size:14px; font-weight:800; margin:0 0 10px; }
+    .ab-card ol { margin:0; padding-left:20px; font-size:13px; color:var(--muted); display:grid; gap:6px; }
+    .ab-card ol b { color:var(--text); }
+    .ab-fields { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+    .ab-f { font-family:"IBM Plex Mono",monospace; font-size:11px; padding:3px 9px; border-radius:6px;
+        background:#f4f6f8; border:1px solid var(--border); color:var(--muted); }
+    .ab-f.req { background:#eef2ff; border-color:#c7d2fe; color:#4338ca; font-weight:700; }
+
+    .json-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+    .json-head h2 { margin:0; }
+    .copy-btn { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 12px; border-radius:8px;
+        border:1px solid var(--control); background:#fff; font:inherit; font-size:11.5px; font-weight:700;
+        color:var(--muted); cursor:pointer; transition:all .15s; }
+    .copy-btn:hover { border-color:var(--accent); color:var(--accent); }
+    .copy-btn.copied { border-color:#a7f3d0; color:#047857; background:#ecfdf5; }
+    pre.json { background:#0f172a; color:#e2e8f0; border-radius:10px; padding:16px 18px; font-family:"IBM Plex Mono",monospace;
+        font-size:12px; line-height:1.6; overflow-x:auto; margin:0; }
+    pre.json .c { color:#64748b; }
+
+    .ab-textarea { width:100%; min-height:260px; border:1px solid var(--control); border-radius:10px;
+        padding:14px 16px; font-family:"IBM Plex Mono",monospace; font-size:12.5px; line-height:1.6; color:var(--text);
+        resize:vertical; outline:none; transition:border-color .15s, box-shadow .15s; background:#fcfcfd; }
+    .ab-textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(79,70,229,.12); background:#fff; }
+    .ab-actions { display:flex; align-items:center; gap:10px; margin-top:14px; flex-wrap:wrap; }
+    .ab-hint { font-size:11.5px; color:var(--muted); margin-left:auto; }
+
+    .ab-fatal { display:flex; align-items:flex-start; gap:10px; background:#fef2f2; border:1px solid #fecaca;
+        color:#991b1b; border-radius:10px; padding:12px 16px; font-size:13px; font-weight:600; margin-bottom:16px; }
+
+    .vt-wrap { border:1px solid var(--border); border-radius:12px; overflow:auto; background:#fff; }
+    .vt { width:100%; border-collapse:collapse; }
+    .vt th { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:var(--muted);
+        text-align:left; padding:10px 14px; border-bottom:1px solid var(--border); background:#fcfcfd; white-space:nowrap; }
+    .vt td { padding:10px 14px; border-bottom:1px solid var(--rule); font-size:13px; vertical-align:top; }
+    .vt tbody tr:last-child td { border-bottom:0; }
+    .vt tbody tr.bad { background:#fef7f7; }
+    .vt tbody tr.dup { background:#fffcf2; }
+    .vt .name { font-weight:700; }
+    .vt .sub { font-size:11px; color:var(--muted); margin-top:2px; }
+    .vt .errs { font-size:11px; color:#b91c1c; font-weight:600; }
+    .vt .errs div { margin-top:2px; }
+    .st-pill { display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:800; padding:3px 10px;
+        border-radius:999px; white-space:nowrap; }
+    .st-pill::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; }
+    .st-ok { background:#ecfdf5; color:#047857; }
+    .st-dup { background:#fffbeb; color:#b45309; }
+    .st-err { background:#fef2f2; color:#b91c1c; }
+
+    .ab-summary { display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; }
+    .ab-sum { flex:1; min-width:130px; border:1px solid var(--border); border-radius:12px; background:#fff;
+        padding:14px 16px; display:flex; align-items:center; gap:12px; }
+    .ab-sum .ic { width:36px; height:36px; border-radius:9px; display:grid; place-items:center; font-size:16px; }
+    .ab-sum .v { font-size:20px; font-weight:800; line-height:1; }
+    .ab-sum .l { font-size:10px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-top:3px; }
+    .done-card { text-align:center; padding:40px 24px; }
+    .done-card .big { font-size:44px; margin-bottom:10px; }
+    .done-card h2 { font-size:18px; font-weight:800; margin:0 0 8px; }
+    .done-card p { font-size:13px; color:var(--muted); margin:0 0 20px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="sheet-page ab-page">
+  <div class="sheet" style="max-width:1060px;margin:0 auto">
+
+    <div class="ab-hero rise">
+      <div>
+        <h1>Bulk admission upload</h1>
+        <p>Import many applications at once from JSON — paste, verify the rows, then commit.</p>
+      </div>
+    </div>
+
+    <div class="ab-steps rise">
+      <span class="ab-step {% if step != 'paste' %}done{% else %}on{% endif %}"><span class="n">{% if step != 'paste' %}✓{% else %}1{% endif %}</span>Paste JSON</span>
+      <span class="ab-step {% if step == 'preview' %}on{% elif step == 'done' %}done{% endif %}"><span class="n">{% if step == 'done' %}✓{% else %}2{% endif %}</span>Verify rows</span>
+      <span class="ab-step {% if step == 'done' %}on{% endif %}"><span class="n">3</span>Imported</span>
+    </div>
+
+    {% if step == 'done' %}
+    <div class="ab-card done-card rise">
+      <div class="big">✓</div>
+      <h2>Import complete</h2>
+      <p>{{ summary.created }} application{{ summary.created|pluralize }} created · {{ summary.skipped }} row{{ summary.skipped|pluralize }} skipped.</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <a href="{% url 'portal:admissions_dashboard' %}" class="s-btn s-btn-primary">Back to admissions</a>
+        <a href="{% url 'portal:bulk_upload_admissions' %}" class="s-btn">Import another batch</a>
+      </div>
+    </div>
+
+    {% elif step == 'preview' %}
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="payload" value="{{ payload }}">
+      <input type="hidden" name="action" value="commit">
+
+      <div class="ab-summary rise">
+        <div class="ab-sum"><span class="ic" style="background:#ecfdf5;color:#059669">✓</span><div><div class="v">{{ ok_count|default:rows|length }}</div><div class="l">Valid rows</div></div></div>
+        <div class="ab-sum"><span class="ic" style="background:#fffbeb;color:#d97706">≈</span><div><div class="v">{{ dup_count|default:0 }}</div><div class="l">Already exist</div></div></div>
+        <div class="ab-sum"><span class="ic" style="background:#fef2f2;color:#dc2626">✕</span><div><div class="v">{{ err_count|default:0 }}</div><div class="l">Errors — skipped</div></div></div>
+      </div>
+
+      <div class="vt-wrap rise">
+        <table class="vt">
+          <thead><tr><th>#</th><th>Learner</th><th>Guardian</th><th>Grade · Stream</th><th>DOB · Gender</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for r in rows %}
+            <tr class="{% if r.errors %}bad{% elif r.exists %}dup{% endif %}">
+              <td style="color:var(--muted)">{{ r.n }}</td>
+              <td>
+                <div class="name">{{ r.data.first_name }} {{ r.data.last_name }}</div>
+                {% if r.data.notes %}<div class="sub">{{ r.data.notes|truncatechars:40 }}</div>{% endif %}
+                {% if r.errors %}<div class="errs">{% for e in r.errors %}<div>· {{ e }}</div>{% endfor %}</div>{% endif %}
+              </td>
+              <td>
+                <div>{{ r.data.guardian_name }}</div>
+                <div class="sub">{{ r.data.guardian_phone }}{% if r.data.guardian_email %} · {{ r.data.guardian_email }}{% endif %}</div>
+              </td>
+              <td>
+                <div>{{ r.grade.name|default:r.data.grade_sought }}</div>
+                {% if r.stream %}<div class="sub">{{ r.stream.name }}</div>{% elif r.data.stream_sought %}<div class="sub">{{ r.data.stream_sought }}</div>{% endif %}
+              </td>
+              <td>
+                {% if r.dob %}<div>{{ r.dob|date:"j M Y" }}</div>{% elif r.data.date_of_birth %}<div>{{ r.data.date_of_birth }}</div>{% else %}<div class="sub">—</div>{% endif %}
+                {% if r.gender %}<div class="sub">{{ r.gender }}</div>{% endif %}
+              </td>
+              <td>
+                {% if r.errors %}<span class="st-pill st-err">Error</span>
+                {% elif r.exists %}<span class="st-pill st-dup">Exists — skip</span>
+                {% else %}<span class="st-pill st-ok">Will import · {{ r.status }}</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="ab-actions" style="margin-top:18px">
+        <button type="submit" class="s-btn s-btn-primary">Confirm import</button>
+        <a href="{% url 'portal:bulk_upload_admissions' %}" class="s-btn">Start over</a>
+        <span class="ab-hint">Rows with errors or existing applications are skipped automatically.</span>
+      </div>
+    </form>
+
+    {% else %}
+    {% if fatal %}
+    <div class="ab-fatal rise">⚠ <span>{{ fatal }}</span></div>
+    {% endif %}
+
+    <div class="ab-card rise">
+      <h2>How it works</h2>
+      <ol>
+        <li><b>Copy the template</b> below (or ask your AI/notes app to produce JSON in the same shape).</li>
+        <li><b>Paste it</b> into the box — one object per applicant. Required fields are marked.</li>
+        <li><b>Verify</b> — you'll see every row checked against your grades, streams and existing applications before anything is saved.</li>
+      </ol>
+      <div class="ab-fields">
+        <span class="ab-f req">first_name*</span><span class="ab-f req">last_name*</span>
+        <span class="ab-f req">guardian_name*</span><span class="ab-f req">guardian_phone*</span>
+        <span class="ab-f req">grade_sought*</span><span class="ab-f">stream_sought</span>
+        <span class="ab-f">date_of_birth</span><span class="ab-f">gender M/F</span>
+        <span class="ab-f">guardian_email</span><span class="ab-f">sibling_admission_no</span>
+        <span class="ab-f">notes</span><span class="ab-f">status</span>
+      </div>
+    </div>
+
+    <div class="ab-card rise">
+      <div class="json-head">
+        <h2>JSON template</h2>
+        <button type="button" class="copy-btn" id="copy-btn" onclick="copyExample()">⧉ Copy</button>
+      </div>
+      <pre class="json" id="example-json">{{ example_json }}</pre>
+      <p style="font-size:11.5px;color:var(--muted);margin:10px 0 0">
+        Grade names must match class setup exactly —
+        {% for g in grades %}{% if forloop.first %}e.g. {% endif %}<b>{{ g.name }}</b>{% if not forloop.last %}, {% endif %}{% empty %}<b>create grades first</b>{% endfor %}.
+      </p>
+    </div>
+
+    <form method="post" class="rise">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="preview">
+      <div class="ab-card" style="margin-bottom:0">
+        <h2>Paste your JSON</h2>
+        <textarea name="payload" class="ab-textarea" spellcheck="false" placeholder='{"applications":[{"first_name":"Jane", …}]}'>{{ payload }}</textarea>
+        <div class="ab-actions">
+          <button type="submit" class="s-btn s-btn-primary">Verify rows →</button>
+          <a href="{% url 'portal:admissions_dashboard' %}" class="s-btn">Cancel</a>
+          <span class="ab-hint">Nothing is saved until you confirm on the next screen.</span>
+        </div>
+      </div>
+    </form>
+    {% endif %}
+
+    <script>
+    function copyExample() {
+        var txt = document.getElementById('example-json').textContent;
+        var btn = document.getElementById('copy-btn');
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () {
+            btn.textContent = '✓ Copied';
+            btn.classList.add('copied');
+            setTimeout(function () { btn.innerHTML = '⧉ Copy'; btn.classList.remove('copied'); }, 1600);
+        }).catch(function () {
+            var ta = document.createElement('textarea');
+            ta.value = txt; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); document.body.removeChild(ta);
+            btn.textContent = '✓ Copied';
+        });
+    }
+    </script>
+  </div>
+</div>
+{% endblock %}

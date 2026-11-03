@@ -1,6 +1,7 @@
 """Blueprint v1.0 portals — Assessment Schedule, Admission, Final Assessment Analysis."""
 import csv
 import io
+import json
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -876,3 +877,194 @@ def result_slip_pdf(request, pk, student_id):
         els.append(Paragraph(f"<para alignment='center'><i>{school.motto}</i></para>", styles['Small']))
     doc.build(els)
     return resp
+
+
+# ===========================================================================
+# ADMISSIONS — BULK JSON UPLOAD
+# ===========================================================================
+
+_ADMISSION_DOB_FORMATS = ('%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y')
+
+
+def _parse_admission_rows(school, payload):
+    """Parse pasted JSON into validated row dicts.
+
+    Returns (rows, fatal_error). Each row: {'n', 'data', 'grade', 'stream',
+    'dob', 'gender', 'status', 'exists', 'errors'}.
+    """
+    try:
+        data = json.loads(payload)
+    except json.JSONDecodeError as e:
+        return [], f"That doesn't look like JSON — {e.msg} (line {e.lineno}, column {e.colno})."
+
+    if isinstance(data, dict):
+        data = data.get('applications', data.get('students', data.get('applicants', [])))
+    if not isinstance(data, list):
+        return [], 'The JSON must be a list of applicants, or an object with an "applications" list.'
+    if not data:
+        return [], 'The payload contained no applicants.'
+
+    grade_objs = list(GradeDefinition.objects.filter(school=school).prefetch_related('streams'))
+    grades = {g.name.strip().lower(): g for g in grade_objs}
+    grades.update({str(g.id): g for g in grade_objs})
+    streams = {(s.grade_id, s.name.strip().lower()): s
+               for s in StreamDefinition.objects.filter(school=school)}
+    streams_by_id = {s.id: s for s in StreamDefinition.objects.filter(school=school)}
+
+    existing = {
+        (a.first_name.strip().lower(), a.last_name.strip().lower(),
+         a.date_of_birth.isoformat() if a.date_of_birth else '',
+         (a.guardian_phone or '').strip())
+        for a in AdmissionApplication.objects.filter(school=school)
+    }
+
+    valid_statuses = dict(AdmissionApplication.Status.choices)
+    gmap = {'M': 'M', 'MALE': 'M', 'BOY': 'M', 'F': 'F', 'FEMALE': 'F', 'GIRL': 'F'}
+
+    rows, seen_in_file = [], {}
+    for i, item in enumerate(data, 1):
+        row = {'n': i, 'data': item, 'grade': None, 'stream': None, 'dob': None,
+               'gender': '', 'status': 'NEW', 'exists': False, 'errors': []}
+        if not isinstance(item, dict):
+            row['errors'].append('Each applicant must be an object, e.g. {"first_name": …}.')
+            rows.append(row)
+            continue
+
+        for f in ('first_name', 'last_name', 'guardian_name', 'guardian_phone'):
+            if not str(item.get(f) or '').strip():
+                row['errors'].append(f'"{f}" is required.')
+
+        gkey = str(item.get('grade_sought') or '').strip()
+        if not gkey:
+            row['errors'].append('"grade_sought" is required.')
+        else:
+            grade = grades.get(gkey.lower()) or grades.get(gkey)
+            if not grade:
+                row['errors'].append(f'Grade "{gkey}" not found — use the exact name from class setup.')
+            else:
+                row['grade'] = grade
+
+        skey = str(item.get('stream_sought') or '').strip()
+        if skey:
+            stream = streams_by_id.get(int(skey)) if skey.isdigit() else None
+            if stream and row['grade'] and stream.grade_id != row['grade'].id:
+                stream = None
+            if not stream and row['grade']:
+                stream = streams.get((row['grade'].id, skey.lower()))
+            if not stream:
+                row['errors'].append(f'Stream "{skey}" not found in {row["grade"].name if row["grade"] else "any grade"}.')
+            else:
+                row['stream'] = stream
+
+        dob_raw = str(item.get('date_of_birth') or '').strip()
+        if dob_raw:
+            for fmt in _ADMISSION_DOB_FORMATS:
+                try:
+                    row['dob'] = datetime.strptime(dob_raw, fmt).date()
+                    break
+                except ValueError:
+                    continue
+            if not row['dob']:
+                row['errors'].append(f'date_of_birth "{dob_raw}" — use YYYY-MM-DD.')
+
+        g = str(item.get('gender') or '').strip().upper()
+        if g:
+            row['gender'] = gmap.get(g, '')
+            if not row['gender']:
+                row['errors'].append(f'gender "{item.get("gender")}" — use M or F.')
+
+        st = str(item.get('status') or 'NEW').strip().upper()
+        if st not in valid_statuses:
+            row['errors'].append(f'status "{st}" is not a valid application status.')
+        else:
+            row['status'] = st
+
+        key = (str(item.get('first_name', '')).strip().lower(),
+               str(item.get('last_name', '')).strip().lower(),
+               row['dob'].isoformat() if row['dob'] else '',
+               str(item.get('guardian_phone', '')).strip())
+        if key in seen_in_file:
+            row['errors'].append(f'Duplicate of row #{seen_in_file[key]} in this file.')
+        else:
+            seen_in_file[key] = i
+        if not row['errors'] and key in existing:
+            row['exists'] = True
+
+        rows.append(row)
+    return rows, None
+
+
+@login_required
+def bulk_upload_admissions(request):
+    """Bulk-import admission applications from pasted JSON: paste → verify → commit."""
+    if request.user.role != 'ADMIN':
+        messages.error(request, "Admin access required.")
+        return redirect('portal:admissions_dashboard')
+    school = _school(request)
+
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    ex_grade = grades.first()
+    ex_stream = ex_grade.streams.first() if ex_grade else None
+    example = {
+        "applications": [
+            {
+                "first_name": "Jane", "last_name": "Wanjiru",
+                "date_of_birth": "2016-03-14", "gender": "F",
+                "guardian_name": "Mary Wanjiru", "guardian_phone": "0712345678",
+                "guardian_email": "mary@example.com",
+                "grade_sought": ex_grade.name if ex_grade else "Grade 1",
+                "stream_sought": ex_stream.name if ex_stream else "East",
+                "notes": "Transfer from XYZ Academy"
+            },
+            {
+                "first_name": "John", "last_name": "Mwangi",
+                "guardian_name": "Peter Mwangi", "guardian_phone": "0722000111",
+                "grade_sought": ex_grade.name if ex_grade else "Grade 1"
+            }
+        ]
+    }
+
+    ctx = {'step': 'paste', 'rows': [], 'fatal': '', 'payload': '', 'summary': None,
+           'example_json': json.dumps(example, indent=2), 'grades': grades}
+
+    if request.method == 'POST':
+        ctx['payload'] = request.POST.get('payload', '').strip()
+        if not ctx['payload']:
+            ctx['fatal'] = 'Paste the JSON payload first.'
+        else:
+            rows, fatal = _parse_admission_rows(school, ctx['payload'])
+            if fatal:
+                ctx['fatal'] = fatal
+            else:
+                ctx['rows'] = rows
+                if request.POST.get('action') == 'commit':
+                    valid = [r for r in rows if not r['errors'] and not r['exists']]
+                    with transaction.atomic():
+                        for r in valid:
+                            d = r['data']
+                            AdmissionApplication.objects.create(
+                                school=school,
+                                first_name=str(d.get('first_name', '')).strip(),
+                                last_name=str(d.get('last_name', '')).strip(),
+                                date_of_birth=r['dob'],
+                                gender=r['gender'],
+                                guardian_name=str(d.get('guardian_name', '')).strip(),
+                                guardian_phone=str(d.get('guardian_phone', '')).strip(),
+                                guardian_email=str(d.get('guardian_email') or '').strip(),
+                                grade_sought=r['grade'],
+                                stream_sought=r['stream'],
+                                sibling_admission_no=str(d.get('sibling_admission_no') or '').strip(),
+                                notes=str(d.get('notes') or ''),
+                                status=r['status'] or 'NEW',
+                            )
+                    ctx['step'] = 'done'
+                    ctx['summary'] = {'created': len(valid), 'skipped': len(rows) - len(valid)}
+                    if valid:
+                        messages.success(request, f"Imported {len(valid)} application{'s' if len(valid) != 1 else ''}.")
+                else:
+                    ctx['step'] = 'preview'
+                    ctx['ok_count'] = sum(1 for r in rows if not r['errors'] and not r['exists'])
+                    ctx['dup_count'] = sum(1 for r in rows if r['exists'] and not r['errors'])
+                    ctx['err_count'] = sum(1 for r in rows if r['errors'])
+
+    return render(request, 'portal/admissions/bulk_upload.html', ctx)

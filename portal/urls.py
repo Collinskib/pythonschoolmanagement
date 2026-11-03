@@ -376,6 +376,7 @@ urlpatterns = [
     # Blueprint v1.0 — Admission Portal
     path('admissions/', views_portals.admissions_dashboard, name='admissions_dashboard'),
     path('admissions/new/', views_portals.application_new, name='application_new'),
+    path('admissions/bulk-upload/', views_portals.bulk_upload_admissions, name='bulk_upload_admissions'),
     path('admissions/<int:pk>/', views_portals.application_detail, name='application_detail'),
     path('admissions/<int:pk>/letter/', views_portals.admission_letter_pdf, name='admission_letter_pdf'),
     path('admissions/<int:pk>/admit/', views_portals.admit_transfer, name='admit_transfer'),
