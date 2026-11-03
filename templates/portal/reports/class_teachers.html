@@ -1,188 +1,198 @@
 {% extends 'portal/base.html' %}
+{% load custom_filters %}
 
 {% block title %}Class Teachers Setup | Mwalimu Ease{% endblock %}
 
 {% block extra_css %}
+{% include "portal/partials/sheet_ui.html" %}
 <style>
-    .report-card {
-        background: white;
-        border-radius: 2rem;
-        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        position: relative;
-        overflow: hidden;
-        box-shadow: 0 15px 30px -10px rgba(0, 0, 0, 0.3);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    
-    .card-emerald { background: #f0fdf4; border-top: 5px solid #10b981; }
+    .hidden { display: none !important; }
+    @keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+    .ct-page .rise { animation: rise .35s ease both; }
+    @media (prefers-reduced-motion: reduce) { .ct-page .rise { animation: none; } }
 
-    .text-report-dark { color: #0f172a; }
-    .text-report-muted { color: #475569; }
-    
-    .report-input {
-        background: #f1f5f9 !important;
-        border: 2px solid #e2e8f0 !important;
-        color: #0f172a !important;
-        font-weight: 700 !important;
-        appearance: auto !important; /* Ensure dropdown arrow is visible */
-        width: 100%;
-        padding: 0.75rem 1rem;
-        border-radius: 0.75rem;
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        outline: none;
-        transition: all 0.2s ease;
-    }
-    .report-input:focus {
-        border-color: #10b981 !important;
-        background: white !important;
-        box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.1);
-    }
-    
-    .hidden {
-        display: none !important;
-    }
+    .ct-hero { position:relative; overflow:hidden; border-radius:14px; padding:26px 28px; margin-bottom:22px;
+        background:linear-gradient(120deg,#022c22 0%,#047857 60%,#10b981 100%); color:#fff; }
+    .ct-hero::after { content:""; position:absolute; right:-70px; top:-80px; width:230px; height:230px;
+        border-radius:50%; background:rgba(255,255,255,.08); pointer-events:none; }
+    .ct-hero::before { content:""; position:absolute; right:80px; bottom:-110px; width:170px; height:170px;
+        border-radius:50%; background:rgba(255,255,255,.06); pointer-events:none; }
+    .ct-hero h1 { font-size:24px; font-weight:800; letter-spacing:-.02em; margin:0; }
+    .ct-hero p { opacity:.72; font-size:13px; margin:6px 0 0; max-width:520px; }
+
+    .ct-card { display:flex; gap:22px; align-items:flex-start; background:#fff; border:1px solid var(--border);
+        border-radius:14px; padding:20px 22px; margin-bottom:14px; flex-wrap:wrap; }
+    .ct-ident { display:flex; align-items:center; gap:14px; min-width:210px; flex:1; }
+    .ct-avatar { width:46px; height:46px; border-radius:12px; background:#ecfdf5; color:#047857;
+        display:grid; place-items:center; font-size:16px; font-weight:800; flex-shrink:0; }
+    .ct-ident h3 { font-size:16px; font-weight:800; margin:0; letter-spacing:-.01em; }
+    .ct-ident .u { font-size:11px; color:var(--muted); font-weight:600; margin-top:2px; }
+    .ct-badges { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+    .pill { display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700; padding:3px 10px;
+        border-radius:999px; letter-spacing:.02em; }
+    .pill::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; }
+    .p-green { background:#ecfdf5; color:#047857; } .p-ind { background:#eef2ff; color:#4f46e5; }
+    .p-mut { background:#f1f5f9; color:#64748b; }
+
+    .ct-sig { display:flex; flex-direction:column; align-items:center; gap:6px; flex-shrink:0; }
+    .ct-sig .lbl { font-size:9.5px; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+    .sig-box { width:120px; height:56px; border:1px dashed var(--control); border-radius:10px; background:var(--raised);
+        display:flex; align-items:center; justify-content:center; overflow:hidden; }
+    .sig-box img { max-width:100%; max-height:100%; object-fit:contain; }
+    .sig-box .none { font-size:9px; font-weight:800; color:var(--control); text-transform:uppercase; letter-spacing:.08em; }
+
+    .ct-form { flex:2; min-width:280px; }
+    .ct-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; flex-wrap:wrap; }
+    .ct-switch { display:flex; align-items:center; gap:10px; cursor:pointer; }
+    .ct-switch input { accent-color:#059669; width:16px; height:16px; cursor:pointer; }
+    .ct-switch span { font-size:12px; font-weight:700; color:var(--text); }
+    .ct-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+    .ct-form .s-input, .ct-form .s-select { width:100%; max-width:none; }
+    .ct-help { font-size:10.5px; font-weight:700; color:#b45309; margin:-4px 0 10px; }
+    .draw-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:38px; padding:0 18px;
+        border-radius:9px; border:0; background:var(--text); color:#fff; font:inherit; font-size:12.5px; font-weight:700;
+        cursor:pointer; transition:background .15s; }
+    .draw-btn:hover { background:#047857; }
+    .save-status { margin-top:10px; padding:9px 12px; border-radius:8px; font-size:11px; font-weight:700;
+        text-align:center; transition:opacity .2s; }
+    .save-status.saving { background:#eff6ff; color:#1d4ed8; }
+    .save-status.saved { background:#ecfdf5; color:#047857; }
+    .save-status.error { background:#fef2f2; color:#b91c1c; }
+
+    .ct-empty { border:1px dashed var(--control); border-radius:12px; background:#fff; padding:52px 24px; text-align:center; }
+    .ct-back { display:inline-flex; align-items:center; gap:6px; margin-top:22px; font-size:12px; font-weight:700;
+        color:var(--muted); text-transform:uppercase; letter-spacing:.08em; text-decoration:none; }
+    .ct-back:hover { color:var(--accent); }
+
+    /* signature modal */
+    #sig-modal { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center;
+        background:rgba(15,23,42,.55); backdrop-filter:blur(3px); padding:16px; }
+    #sig-modal.hidden { display:none; }
+    .sig-dialog { background:#fff; border-radius:16px; width:100%; max-width:520px; overflow:hidden;
+        box-shadow:0 24px 60px rgba(0,0,0,.3); animation:rise .3s ease; }
+    .sig-dialog .hd { display:flex; align-items:center; justify-content:space-between; padding:18px 22px;
+        border-bottom:1px solid var(--border); }
+    .sig-dialog .hd h3 { font-size:16px; font-weight:800; margin:0; }
+    .sig-dialog .hd p { font-size:11px; color:var(--muted); margin:3px 0 0; }
+    .sig-dialog .x { width:32px; height:32px; border-radius:8px; border:1px solid var(--border); background:#fff;
+        color:var(--muted); cursor:pointer; font-size:14px; }
+    .sig-dialog .x:hover { color:#b91c1c; border-color:#fca5a5; }
+    .sig-dialog .bd { padding:20px 22px; }
+    .sig-pad-wrap { border:1px solid var(--border); border-radius:12px; background:#fcfcfd; overflow:hidden; margin-bottom:16px; }
+    #signature-pad { width:100%; height:220px; cursor:crosshair; display:block; }
+    .sig-actions { display:flex; gap:10px; }
+    .sig-actions .clr { flex:1; height:40px; border-radius:9px; border:1px solid var(--control); background:#fff;
+        font:inherit; font-size:12.5px; font-weight:700; color:var(--muted); cursor:pointer; }
+    .sig-actions .ok { flex:2; height:40px; border-radius:9px; border:0; background:#059669; color:#fff;
+        font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
+    .sig-actions .ok:hover { background:#047857; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="min-h-screen bg-transparent">
-    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
-        <div class="max-w-6xl mx-auto">
-            <a href="{% url 'portal:reports_home' %}" class="inline-flex items-center text-indigo-600 hover:text-indigo-800 mb-8 transition-colors group">
-                <svg class="w-5 h-5 mr-2 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                <span class="text-[10px] font-black uppercase tracking-widest">Back to Reports</span>
-            </a>
+<div class="sheet-page ct-page">
+  <div class="sheet" style="max-width:1100px;margin:0 auto">
 
-            <h1 class="text-4xl font-black text-slate-900 mb-2">Class <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600">Teachers</span></h1>
-            <p class="text-slate-600 mb-12 font-medium">Assign teachers to streams and manage their official signatures.</p>
+    <div class="ct-hero rise">
+      <h1>Class teachers</h1>
+      <p>Assign class teachers to streams and capture the signature printed on their report cards.</p>
+    </div>
 
-            <div class="grid grid-cols-1 gap-8">
-                {% for teacher in teachers %}
-                <div class="report-card card-emerald p-8 flex flex-col lg:flex-row items-start lg:items-center gap-8 shadow-xl">
-                    <div class="flex-1">
-                        <h3 class="text-2xl font-black text-report-dark mb-1">{{ teacher.first_name }} {{ teacher.last_name }}</h3>
-                        <p class="text-report-muted text-sm mb-6 font-bold uppercase tracking-wider">{{ teacher.user.username }}</p>
-                        
-                        <div class="flex flex-wrap gap-3">
-                            {% if teacher.is_class_teacher %}
-                            <span class="px-4 py-1.5 bg-emerald-100 text-emerald-700 text-[10px] font-black rounded-full border border-emerald-200 uppercase tracking-widest">Class Teacher</span>
-                            {% if teacher.assigned_stream %}
-                            <span class="px-4 py-1.5 bg-indigo-100 text-indigo-700 text-[10px] font-black rounded-full border border-indigo-200 uppercase tracking-widest">{{ teacher.assigned_grade.name }} - {{ teacher.assigned_stream.name }}</span>
-                            {% elif teacher.assigned_grade %}
-                            <span class="px-4 py-1.5 bg-indigo-100 text-indigo-700 text-[10px] font-black rounded-full border border-indigo-200 uppercase tracking-widest">{{ teacher.assigned_grade.name }} (Grade Level)</span>
-                            {% endif %}
-                            {% else %}
-                            <span class="px-4 py-1.5 bg-slate-100 text-slate-500 text-[10px] font-black rounded-full border border-slate-200 uppercase tracking-widest">Subject Teacher</span>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col items-center bg-white p-4 rounded-3xl border border-emerald-100 shadow-inner">
-                        <p class="text-[10px] text-report-muted uppercase tracking-widest mb-3 font-black">Digital Signature</p>
-                        {% if teacher.signature %}
-                        <img src="{{ teacher.signature.url }}" data-sig-preview="{{ teacher.id }}" class="h-16 w-32 object-contain contrast-125">
-                        <div data-sig-placeholder="{{ teacher.id }}" class="hidden h-16 w-32 border-2 border-dashed border-slate-100 rounded-lg flex items-center justify-center text-slate-300 text-[10px] font-black uppercase tracking-widest">
-                            No Sig
-                        </div>
-                        {% else %}
-                        <img src="" data-sig-preview="{{ teacher.id }}" class="hidden h-16 w-32 object-contain contrast-125">
-                        <div data-sig-placeholder="{{ teacher.id }}" class="h-16 w-32 border-2 border-dashed border-slate-100 rounded-lg flex items-center justify-center text-slate-300 text-[10px] font-black uppercase tracking-widest">
-                            No Sig
-                        </div>
-                        {% endif %}
-                    </div>
-
-                    <div class="lg:w-96">
-                        <form method="POST" enctype="multipart/form-data" class="space-y-6" id="class-teacher-form-{{ teacher.id }}" data-teacher-id="{{ teacher.id }}" onsubmit="return submitClassTeacherForm(this);">
-                            {% csrf_token %}
-                            <input type="hidden" name="teacher_id" value="{{ teacher.id }}">
-                            <input type="hidden" name="signature_base64" id="sig-base64-{{ teacher.id }}">
-                            
-                            <div class="flex items-center gap-4">
-                                <label class="flex items-center cursor-pointer group">
-                                    <div class="relative">
-                                        <input type="checkbox" name="is_class_teacher" class="sr-only peer" {% if teacher.is_class_teacher %}checked{% endif %} onchange="autoSaveClassTeacher('{{ teacher.id }}')">
-                                        <div class="w-12 h-7 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:start-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 shadow-inner transition-colors"></div>
-                                    </div>
-                                    <span class="ms-4 text-sm font-black text-report-dark uppercase tracking-widest">Enable Class Teacher</span>
-                                </label>
-                            </div>
-
-                            <div class="grid grid-cols-2 gap-3">
-                                <select name="grade_id" id="grade-select-{{ teacher.id }}" class="report-input" onchange="handleGradeChange({{ teacher.id }}); autoSaveClassTeacher('{{ teacher.id }}')">
-                                    <option value="">Select Grade</option>
-                                    {% for grade in grades %}
-                                    <option value="{{ grade.id }}" {% if teacher.assigned_grade_id == grade.id %}selected{% endif %}>{{ grade.name }}</option>
-                                    {% endfor %}
-                                </select>
-                                <select name="stream_id" id="stream-select-{{ teacher.id }}" class="report-input" onchange="autoSaveClassTeacher('{{ teacher.id }}')">
-                                    <option value="">Select Stream</option>
-                                    {% for stream in streams %}
-                                    <option value="{{ stream.id }}" data-grade-id="{{ stream.grade.id }}" {% if teacher.assigned_stream_id == stream.id %}selected{% endif %}>{{ stream.grade.name }} - {{ stream.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div id="stream-help-{{ teacher.id }}" class="text-[10px] text-slate-500 font-black uppercase tracking-widest hidden">
-                                <span class="text-amber-600">Note: Grade has no streams - assigning at grade level</span>
-                            </div>
-
-                            <div class="flex flex-col gap-3">
-                                <div class="flex items-center gap-2">
-                                    <button type="button" onclick="openSignatureModal('{{ teacher.id }}')" class="flex-1 px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-black text-center cursor-pointer transition-all shadow-lg shadow-indigo-100 uppercase tracking-widest flex items-center justify-center gap-2">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
-                                        Draw Signature
-                                    </button>
-                                    <input type="file" name="signature" class="hidden" id="sig-file-{{ teacher.id }}" onchange="previewFile(this, '{{ teacher.id }}'); autoSaveClassTeacher('{{ teacher.id }}', true)">
-                                    <label for="sig-file-{{ teacher.id }}" class="flex-1 px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[10px] font-black text-center cursor-pointer transition-all border border-slate-200 uppercase tracking-widest">
-                                        Upload
-                                    </label>
-                                </div>
-                                <div id="save-status-{{ teacher.id }}" class="hidden w-full py-4 rounded-xl text-[10px] font-black text-center uppercase tracking-widest transition-all"></div>
-                            </div>
-                        </form>
-                    </div>
+    {% for teacher in teachers %}
+    <div class="ct-card rise">
+        <div class="ct-ident">
+            <div class="ct-avatar">{{ teacher.first_name|first }}{{ teacher.last_name|first }}</div>
+            <div>
+                <h3>{{ teacher.first_name }} {{ teacher.last_name }}</h3>
+                <div class="u">{{ teacher.user.username }}</div>
+                <div class="ct-badges">
+                    {% if teacher.is_class_teacher %}
+                    <span class="pill p-green">Class teacher</span>
+                    {% if teacher.assigned_stream %}
+                    <span class="pill p-ind">{{ teacher.assigned_grade.name }} · {{ teacher.assigned_stream.name }}</span>
+                    {% elif teacher.assigned_grade %}
+                    <span class="pill p-ind">{{ teacher.assigned_grade.name }} (grade level)</span>
+                    {% endif %}
+                    {% else %}
+                    <span class="pill p-mut">Subject teacher</span>
+                    {% endif %}
                 </div>
-                {% empty %}
-                <div class="report-card p-16 text-center shadow-xl">
-                    <p class="text-report-muted font-black uppercase tracking-[0.2em]">No teachers found</p>
-                    <p class="text-slate-400 text-sm mt-2 font-medium">Please register teachers in the staff management module.</p>
-                </div>
-                {% endfor %}
             </div>
         </div>
-        <!-- Navigation -->
-        <div class="mt-20 flex justify-center pb-12">
-            <a href="{% url 'portal:reports_home' %}" class="px-10 py-5 bg-indigo-600 hover:bg-indigo-700 rounded-2xl text-[10px] font-black text-white uppercase tracking-[0.3em] transition-all flex items-center gap-4 shadow-2xl active:scale-95">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                Reports Hub
-            </a>
+
+        <div class="ct-sig">
+            <span class="lbl">Signature</span>
+            <div class="sig-box">
+                {% if teacher.signature %}
+                <img src="{{ teacher.signature.url }}" data-sig-preview="{{ teacher.id }}">
+                <span data-sig-placeholder="{{ teacher.id }}" class="none hidden">No sig</span>
+                {% else %}
+                <img src="" data-sig-preview="{{ teacher.id }}" class="hidden">
+                <span data-sig-placeholder="{{ teacher.id }}" class="none">No sig</span>
+                {% endif %}
+            </div>
         </div>
+
+        <form method="POST" enctype="multipart/form-data" class="ct-form" id="class-teacher-form-{{ teacher.id }}" data-teacher-id="{{ teacher.id }}" onsubmit="return submitClassTeacherForm(this);">
+            {% csrf_token %}
+            <input type="hidden" name="teacher_id" value="{{ teacher.id }}">
+            <input type="hidden" name="signature_base64" id="sig-base64-{{ teacher.id }}">
+
+            <div class="ct-row">
+                <label class="ct-switch">
+                    <input type="checkbox" name="is_class_teacher" {% if teacher.is_class_teacher %}checked{% endif %} onchange="autoSaveClassTeacher('{{ teacher.id }}')">
+                    <span>Enable class teacher</span>
+                </label>
+                <button type="button" onclick="openSignatureModal('{{ teacher.id }}')" class="draw-btn">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                    Draw signature
+                </button>
+            </div>
+
+            <div class="ct-grid">
+                <select name="grade_id" id="grade-select-{{ teacher.id }}" class="s-input" onchange="handleGradeChange({{ teacher.id }}); autoSaveClassTeacher('{{ teacher.id }}')">
+                    <option value="">Select grade</option>
+                    {% for grade in grades %}
+                    <option value="{{ grade.id }}" {% if teacher.assigned_grade_id == grade.id %}selected{% endif %}>{{ grade.name }}</option>
+                    {% endfor %}
+                </select>
+                <select name="stream_id" id="stream-select-{{ teacher.id }}" class="s-input" onchange="autoSaveClassTeacher('{{ teacher.id }}')">
+                    <option value="">Select stream</option>
+                    {% for stream in streams %}
+                    <option value="{{ stream.id }}" data-grade-id="{{ stream.grade.id }}" {% if teacher.assigned_stream_id == stream.id %}selected{% endif %}>{{ stream.grade.name }} - {{ stream.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div id="stream-help-{{ teacher.id }}" class="ct-help hidden">Grade has no streams — assigning at grade level.</div>
+            <div id="save-status-{{ teacher.id }}" class="save-status hidden"></div>
+        </form>
     </div>
+    {% empty %}
+    <div class="ct-empty rise">
+        <h3 style="font-size:16px;font-weight:800;margin:0 0 6px">No teachers found</h3>
+        <p style="font-size:13px;color:var(--muted);margin:0">Register teachers in staff management first.</p>
+    </div>
+    {% endfor %}
+
+    <a href="{% url 'portal:reports_home' %}" class="ct-back">← Back to reports hub</a>
+  </div>
 </div>
 
 <!-- Signature Modal -->
-<div id="sig-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-[2.5rem] w-full max-w-lg overflow-hidden shadow-2xl animate-fade-up">
-        <div class="p-8 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+<div id="sig-modal" class="hidden">
+    <div class="sig-dialog">
+        <div class="hd">
             <div>
-                <h3 class="text-xl font-black text-slate-900 tracking-tight">Draw Signature</h3>
-                <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest mt-1">Sign on the canvas below</p>
+                <h3>Draw signature</h3>
+                <p>Sign inside the box — it's saved to the report card instantly.</p>
             </div>
-            <button type="button" onclick="closeSignatureModal()" class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-400 hover:text-rose-500 transition-all shadow-sm">✕</button>
+            <button type="button" onclick="closeSignatureModal()" class="x">✕</button>
         </div>
-        
-        <div class="p-8">
-            <div class="relative bg-slate-50 border-2 border-slate-100 rounded-3xl overflow-hidden mb-6">
-                <canvas id="signature-pad" class="w-full h-64 cursor-crosshair"></canvas>
-            </div>
-            
-            <div class="flex gap-4">
-                <button type="button" onclick="clearSignature()" class="flex-1 py-4 bg-slate-100 text-slate-600 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-200 transition-all">Clear</button>
-                <button type="button" onclick="saveSignature()" class="flex-[2] py-4 bg-indigo-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl shadow-indigo-100 hover:bg-indigo-700 transition-all">Apply Signature</button>
+        <div class="bd">
+            <div class="sig-pad-wrap"><canvas id="signature-pad"></canvas></div>
+            <div class="sig-actions">
+                <button type="button" onclick="clearSignature()" class="clr">Clear</button>
+                <button type="button" onclick="saveSignature()" class="ok">Apply signature</button>
             </div>
         </div>
     </div>
@@ -192,29 +202,23 @@
 <script>
     let signaturePad;
     let activeTeacherId = null;
-    
-    // Store all streams data globally
+
     const allStreamsData = [
         {% for stream in streams %}
         { id: {{ stream.id }}, gradeId: {{ stream.grade.id }}, name: '{{ stream.grade.name }} - {{ stream.name }}' },
         {% endfor %}
     ];
-    
+
     function handleGradeChange(teacherId) {
         const gradeSelect = document.getElementById(`grade-select-${teacherId}`);
         const streamSelect = document.getElementById(`stream-select-${teacherId}`);
         const streamHelp = document.getElementById(`stream-help-${teacherId}`);
-        
-        // Store the currently selected stream value
         const currentStreamValue = streamSelect.value;
         const selectedGradeId = gradeSelect.value;
-        
-        // Filter streams for the selected grade
         const gradeStreams = allStreamsData.filter(stream => stream.gradeId == selectedGradeId);
-        
+
         if (gradeStreams.length > 0) {
-            // Grade has streams, show stream dropdown with filtered options
-            streamSelect.innerHTML = '<option value="">Select Stream</option>';
+            streamSelect.innerHTML = '<option value="">Select stream</option>';
             gradeStreams.forEach(stream => {
                 const selected = stream.id == currentStreamValue ? 'selected' : '';
                 streamSelect.innerHTML += `<option value="${stream.id}" ${selected}>${stream.name}</option>`;
@@ -222,13 +226,11 @@
             streamSelect.classList.remove('hidden');
             streamHelp.classList.add('hidden');
         } else if (selectedGradeId) {
-            // Grade has no streams, hide stream dropdown and show help text
             streamSelect.innerHTML = '<option value="">No streams available</option>';
             streamSelect.classList.add('hidden');
             streamHelp.classList.remove('hidden');
         } else {
-            // No grade selected, show all streams
-            streamSelect.innerHTML = '<option value="">Select Stream</option>';
+            streamSelect.innerHTML = '<option value="">Select stream</option>';
             allStreamsData.forEach(stream => {
                 const selected = stream.id == currentStreamValue ? 'selected' : '';
                 streamSelect.innerHTML += `<option value="${stream.id}" ${selected}>${stream.name}</option>`;
@@ -237,41 +239,29 @@
             streamHelp.classList.add('hidden');
         }
     }
-    
-    // Initialize on page load
+
     document.addEventListener('DOMContentLoaded', function() {
         {% for teacher in teachers %}
-        // Set initial grade and stream values for this teacher
         const gradeSelect{{ teacher.id }} = document.getElementById(`grade-select-{{ teacher.id }}`);
         const streamSelect{{ teacher.id }} = document.getElementById(`stream-select-{{ teacher.id }}`);
-        
         if (gradeSelect{{ teacher.id }}) {
-            // Pre-select the teacher's current grade if they have one
-            {% if teacher.assigned_grade_id %}
-            gradeSelect{{ teacher.id }}.value = '{{ teacher.assigned_grade_id }}';
-            {% endif %}
+            {% if teacher.assigned_grade_id %}gradeSelect{{ teacher.id }}.value = '{{ teacher.assigned_grade_id }}';{% endif %}
         }
-        
         if (streamSelect{{ teacher.id }}) {
-            // Pre-select the teacher's current stream if they have one
-            {% if teacher.assigned_stream_id %}
-            streamSelect{{ teacher.id }}.value = '{{ teacher.assigned_stream_id }}';
-            {% endif %}
+            {% if teacher.assigned_stream_id %}streamSelect{{ teacher.id }}.value = '{{ teacher.assigned_stream_id }}';{% endif %}
         }
-        
         handleGradeChange({{ teacher.id }});
         {% endfor %}
     });
-    
+
     function openSignatureModal(teacherId) {
         activeTeacherId = teacherId;
         const modal = document.getElementById('sig-modal');
         modal.classList.remove('hidden');
-        
         const canvas = document.getElementById('signature-pad');
         if (!signaturePad) {
             function resizeCanvas() {
-                const ratio =  Math.max(window.devicePixelRatio || 1, 1);
+                const ratio = Math.max(window.devicePixelRatio || 1, 1);
                 canvas.width = canvas.offsetWidth * ratio;
                 canvas.height = canvas.offsetHeight * ratio;
                 canvas.getContext("2d").scale(ratio, ratio);
@@ -279,7 +269,6 @@
             }
             window.onresize = resizeCanvas;
             resizeCanvas();
-            
             signaturePad = new SignaturePad(canvas, {
                 backgroundColor: 'rgba(255, 255, 255, 0)',
                 penColor: 'rgb(0, 0, 0)'
@@ -296,12 +285,8 @@
     function getCsrfToken() {
         const csrfEl = document.querySelector('[name=csrfmiddlewaretoken]');
         if (csrfEl) return csrfEl.value;
-
-        const cookie = document.cookie
-            .split(';')
-            .map((part) => part.trim())
+        const cookie = document.cookie.split(';').map((part) => part.trim())
             .find((part) => part.startsWith('csrftoken='));
-
         return cookie ? decodeURIComponent(cookie.split('=')[1]) : '';
     }
 
@@ -309,19 +294,12 @@
         const statusEl = document.getElementById(`save-status-${teacherId}`);
         if (!statusEl) return;
         statusEl.textContent = text;
-        statusEl.classList.remove('hidden');
-        if (type === 'saving') {
-            statusEl.className = 'w-full py-4 rounded-xl text-[10px] font-black text-center uppercase tracking-widest transition-all bg-sky-100 text-sky-700';
-        } else if (type === 'saved') {
-            statusEl.className = 'w-full py-4 rounded-xl text-[10px] font-black text-center uppercase tracking-widest transition-all bg-emerald-100 text-emerald-700';
-        } else if (type === 'error') {
-            statusEl.className = 'w-full py-4 rounded-xl text-[10px] font-black text-center uppercase tracking-widest transition-all bg-rose-100 text-rose-700';
-        }
+        statusEl.className = `save-status ${type}`;
     }
 
     function submitClassTeacherForm(form) {
         const teacherId = form.dataset.teacherId;
-        showSaveStatus(teacherId, 'Saving...', 'saving');
+        showSaveStatus(teacherId, 'Saving…', 'saving');
 
         fetch("{% url 'portal:save_class_teacher_async' %}", {
             method: 'POST',
@@ -336,12 +314,8 @@
                     const el = document.getElementById(`save-status-${teacherId}`);
                     if (el) el.classList.add('hidden');
                 }, 2000);
-
-                // Clear signature inputs so subsequent saves don't re-upload the same file
                 const base64Input = form.querySelector('input[name="signature_base64"]');
-                const fileInput = form.querySelector('input[name="signature"]');
                 if (base64Input) base64Input.value = '';
-                if (fileInput) fileInput.value = '';
             } else {
                 showSaveStatus(teacherId, data.error || 'Error', 'error');
             }
@@ -378,15 +352,10 @@
             alert("Please provide a signature first.");
             return;
         }
-        
         const trimmedCanvas = trimCanvas(document.getElementById('signature-pad'));
         const dataUrl = trimmedCanvas.toDataURL();
-        
-        // Update hidden input
         const input = document.getElementById(`sig-base64-${activeTeacherId}`);
         if (input) input.value = dataUrl;
-        
-        // Update preview image
         const previewImg = document.querySelector(`[data-sig-preview="${activeTeacherId}"]`);
         if (previewImg) {
             previewImg.src = dataUrl;
@@ -394,38 +363,17 @@
             const placeholder = document.querySelector(`[data-sig-placeholder="${activeTeacherId}"]`);
             if (placeholder) placeholder.classList.add('hidden');
         }
-        
-        // Auto-save the signature immediately
         autoSaveClassTeacher(activeTeacherId, true);
-        
         closeSignatureModal();
-    }
-
-    function previewFile(input, teacherId) {
-        if (input.files && input.files[0]) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const previewImg = document.querySelector(`[data-sig-preview="${teacherId}"]`);
-                if (previewImg) {
-                    previewImg.src = e.target.result;
-                    previewImg.classList.remove('hidden');
-                    const placeholder = document.querySelector(`[data-sig-placeholder="${teacherId}"]`);
-                    if (placeholder) placeholder.classList.add('hidden');
-                }
-            }
-            reader.readAsDataURL(input.files[0]);
-        }
     }
 
     function trimCanvas(canvas) {
         const ctx = canvas.getContext('2d');
-        const copy = document.createElement('canvas').getContext('2d');
         const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const l = pixels.data.length;
         let i;
         let bound = { top: null, left: null, right: null, bottom: null };
         let x, y;
-
         for (i = 0; i < l; i += 4) {
             if (pixels.data[i + 3] !== 0) {
                 x = (i / 4) % canvas.width;
