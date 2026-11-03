@@ -317,6 +317,7 @@ def schedule_pdf(request, pk):
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name='Small', fontSize=8, textColor=colors.HexColor('#5d5f60')))
     styles.add(ParagraphStyle(name='Cell', fontSize=7.5, leading=9.5, alignment=1))
+    styles.add(ParagraphStyle(name='DayCell', fontSize=9, leading=11, alignment=1, fontName='Helvetica-Bold'))
 
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{sched.name.replace(" ", "_")}_timetable.pdf"'
@@ -325,9 +326,16 @@ def schedule_pdf(request, pk):
     _pdf_header(els, school, branding, f"{sched.name.upper()} TIMETABLE", styles)
 
     data = [['Day / date', 'Time'] + [g.name for g in grades]]
+    span_cmds = []
+    sep_rows = []
+    r = 1
     for d in days:
+        data.append([''] * (2 + len(grades)))
+        sep_rows.append(r)
+        r += 1
+        start = r
         for i, s in enumerate(sessions):
-            row = [d.date.strftime('%a %d/%m/%Y') if i == 0 else '', s.label]
+            row = [Paragraph(f"<b>{d.date.strftime('%a %d/%m/%Y')}</b>", styles['DayCell']) if i == 0 else '', s.label]
             for g in grades:
                 p = papers.get(d.id, {}).get(s.id, {}).get(g.id)
                 if p:
@@ -338,16 +346,26 @@ def schedule_pdf(request, pk):
                 else:
                     row.append('')
             data.append(row)
+            r += 1
+        if len(sessions) > 1:
+            span_cmds.append(('SPAN', (0, start), (0, r - 1)))
     w = doc.width
-    table = Table(data, colWidths=[28*mm, 16*mm] + [(w - 44*mm) / max(len(grades), 1)] * len(grades), repeatRows=1)
-    table.setStyle(TableStyle([
+    style_cmds = [
         ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#cdced1')),
         ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f0f1f2')),
         ('FONT', (0,0), (-1,0), 'Helvetica-Bold', 8),
         ('FONT', (0,1), (1,-1), 'Helvetica-Bold', 7.5),
         ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
         ('TOPPADDING', (0,0), (-1,-1), 4), ('BOTTOMPADDING', (0,0), (-1,-1), 4),
-    ]))
+    ] + span_cmds
+    for sr in sep_rows:
+        style_cmds += [
+            ('BACKGROUND', (0,sr), (-1,sr), colors.HexColor('#f4f5f7')),
+            ('TOPPADDING', (0,sr), (-1,sr), 2),
+            ('BOTTOMPADDING', (0,sr), (-1,sr), 2),
+        ]
+    table = Table(data, colWidths=[28*mm, 16*mm] + [(w - 44*mm) / max(len(grades), 1)] * len(grades), repeatRows=1)
+    table.setStyle(TableStyle(style_cmds))
     els.append(table)
     if school.motto:
         from reportlab.platypus import Spacer
