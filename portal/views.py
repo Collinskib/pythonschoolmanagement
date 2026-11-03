@@ -5384,6 +5384,10 @@ def _draw_pdf_signature_footer(canvas, doc, branding=None, user=None,
         except Exception:
             pass
 
+    canvas.setFont('Helvetica-Oblique', 8)
+    canvas.setFillColor(colors.HexColor('#94a3b8'))
+    canvas.drawCentredString(width / 2, 0.45 * inch, 'Official Institutional Document')
+
 
 def _timetable_page(canvas, doc, school=None, branding=None, timetabler=None):
     """Branding header + pinned signature footer on every timetable page."""
