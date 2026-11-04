@@ -21995,46 +21995,68 @@ def download_matrix_pdf(request):
 # Public documentation / tutorials
 # ----------------------------------------------------------------------
 
-DOCS_ARTICLES = [
-    {
-        'slug': 'getting-started',
-        'title': 'Getting started with Mwalimu Ease',
-        'description': 'Register your school, complete the setup wizard, and add your first classes, students and teachers — the 15-minute path.',
-        'category': 'Getting started',
-        'minutes': 8,
-        'template': 'portal/docs/getting_started.html',
-    },
-    {
-        'slug': 'assessments-and-report-cards',
-        'title': 'Assessments & report cards',
-        'description': 'Set up term assessments, enter marks (or bulk-upload them), track completion and generate CBC-aligned report cards.',
-        'category': 'Academics',
-        'minutes': 7,
-        'template': 'portal/docs/assessments.html',
-    },
-    {
-        'slug': 'reports-and-analytics',
-        'title': 'Reports & analytics',
-        'description': 'The full Reports hub — branded report cards, broadsheets, rankings, progress reports, transcripts and newsletters.',
-        'category': 'Academics',
-        'minutes': 10,
-        'template': 'portal/docs/reports.html',
-    },
-]
+from django.contrib.staticfiles.storage import staticfiles_storage
+from .docs_content import DOCS_ARTICLES
 
 _DOCS_BY_SLUG = {a['slug']: a for a in DOCS_ARTICLES}
 
 
-def docs_index(request):
-    """Public documentation home — tutorials grouped by category."""
-    categories = []
-    seen = {}
+def _docs_blocks(article):
+    """Normalize an article's body blocks for the generic article template."""
+    out = []
+    h_n = 0
+    for b in article.get('body', []):
+        if 'h2' in b:
+            h_n += 1
+            out.append({'type': 'h2', 'text': b['h2'], 'anchor': 'sec-%d' % h_n})
+        elif 'h3' in b:
+            h_n += 1
+            out.append({'type': 'h3', 'text': b['h3'], 'anchor': 'sec-%d' % h_n})
+        elif 'p' in b:
+            out.append({'type': 'p', 'html': b['p']})
+        elif 'ul' in b:
+            out.append({'type': 'ul', 'items': b['ul']})
+        elif 'ol' in b:
+            out.append({'type': 'ol', 'items': b['ol']})
+        elif 'img' in b:
+            out.append({
+                'type': 'img',
+                'src': staticfiles_storage.url('docs/%s.webp' % b['img']),
+                'alt': b.get('alt', ''),
+                'caption': b.get('caption', ''),
+            })
+        elif 'video' in b:
+            out.append({
+                'type': 'video',
+                'src': staticfiles_storage.url('docs/%s' % b['video']),
+                'caption': b.get('caption', ''),
+            })
+        elif 'callout' in b:
+            v = b['callout']
+            if isinstance(v, (list, tuple)):
+                out.append({'type': 'callout', 'title': v[0], 'text': v[1]})
+            else:
+                out.append({'type': 'callout', 'title': '', 'text': v})
+    return out
+
+
+def _docs_categories():
+    """DOCS_ARTICLES grouped by category, preserving declaration order."""
+    categories, seen = [], {}
     for article in DOCS_ARTICLES:
         group = seen.setdefault(article['category'], [])
         if not group:
             categories.append({'name': article['category'], 'articles': group})
         group.append(article)
-    return render(request, 'portal/docs/index.html', {'categories': categories})
+    return categories
+
+
+def docs_index(request):
+    """Public documentation home — tutorials grouped by category."""
+    return render(request, 'portal/docs/index.html', {
+        'categories': _docs_categories(),
+        'article_count': len(DOCS_ARTICLES),
+    })
 
 
 def docs_article(request, slug):
@@ -22042,10 +22064,18 @@ def docs_article(request, slug):
     if not article:
         raise Http404
     siblings = [a for a in DOCS_ARTICLES if a['slug'] != slug]
-    return render(request, article['template'], {
+    idx = DOCS_ARTICLES.index(article)
+    blocks = _docs_blocks(article)
+    template = article.get('template') or 'portal/docs/article.html'
+    return render(request, template, {
         'article': article,
         'articles': DOCS_ARTICLES,
+        'docs_categories': _docs_categories(),
         'more_articles': siblings,
+        'prev_article': DOCS_ARTICLES[idx - 1] if idx > 0 else None,
+        'next_article': DOCS_ARTICLES[idx + 1] if idx < len(DOCS_ARTICLES) - 1 else None,
+        'blocks': blocks,
+        'toc': [b for b in blocks if b['type'] == 'h2'],
     })
 
 
