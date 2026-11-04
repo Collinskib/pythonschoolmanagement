@@ -7,24 +7,54 @@
 {% include 'portal/partials/navbar_public.html' %}
 <div class="docs-shell">
     <div class="docs-crumbs"><a href="{% url 'portal:landing' %}">Home</a> / Docs</div>
-    <div style="max-width:40rem;margin-bottom:2.5rem">
+    <div style="max-width:40rem;margin-bottom:1.5rem">
         <h1 style="font-size:2.25rem;font-weight:900;color:#0f172a;line-height:1.15;margin-bottom:.75rem">Mwalimu Ease Docs</h1>
         <p style="color:#64748b;font-size:1rem">Step-by-step tutorials for every part of the portal — from your first login to report cards, fees, timetables and the library.</p>
     </div>
 
-    {% for cat in categories %}
-    <section style="margin-bottom:2.5rem">
-        <h2 style="font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:#94a3b8;margin-bottom:1rem">{{ cat.name }}</h2>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:1rem">
-            {% for a in cat.articles %}
-            <a class="docs-card" href="{% url 'portal:docs_article' a.slug %}">
-                <h3>{{ a.title }}</h3>
-                <p>{{ a.description }}</p>
-                <span class="meta">{{ a.minutes }} min read</span>
-            </a>
-            {% endfor %}
-        </div>
-    </section>
-    {% endfor %}
+    <div style="margin-bottom:2.5rem">
+        <input type="search" id="docs-filter" class="docs-search" placeholder="Filter {{ article_count }} tutorials…" aria-label="Filter tutorials">
+    </div>
+
+    <div id="docs-list">
+        {% for cat in categories %}
+        <section class="docs-cat" style="margin-bottom:2.5rem">
+            <h2 style="font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:#94a3b8;margin-bottom:1rem">{{ cat.name }}</h2>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:1rem">
+                {% for a in cat.articles %}
+                <a class="docs-card" href="{% url 'portal:docs_article' a.slug %}" data-search="{{ a.title }} {{ a.description }} {{ a.category }}">
+                    <h3>{{ a.title }}</h3>
+                    <p>{{ a.description }}</p>
+                    <span class="meta">{{ a.minutes }} min read</span>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+        <div class="docs-empty" id="docs-empty">No tutorials match that — try a different word.</div>
+    </div>
 </div>
+
+<script>
+(function () {
+    var input = document.getElementById('docs-filter');
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.docs-card'));
+    var cats = Array.prototype.slice.call(document.querySelectorAll('.docs-cat'));
+    var empty = document.getElementById('docs-empty');
+    input.addEventListener('input', function () {
+        var q = input.value.trim().toLowerCase();
+        var any = false;
+        cards.forEach(function (c) {
+            var hit = !q || c.dataset.search.toLowerCase().indexOf(q) !== -1;
+            c.style.display = hit ? '' : 'none';
+            if (hit) any = true;
+        });
+        cats.forEach(function (s) {
+            var vis = s.querySelector('.docs-card:not([style*="none"])');
+            s.style.display = vis ? '' : 'none';
+        });
+        empty.classList.toggle('show', !any);
+    });
+})();
+</script>
 {% endblock %}

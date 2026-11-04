@@ -328,19 +328,33 @@ Five modules — tests in `portal/tests_upgrade_v2.py` and `assessments/tests_li
 
 ## Public Docs (`/docs/`)
 
-Public tutorial pages live under `/docs/` (index) and `/docs/<slug>/`. Articles
-are registered in `DOCS_ARTICLES` in `portal/views.py` (slug, title, category,
-minutes, template path) and rendered by `docs_index`/`docs_article`; each is a
-standalone template in `templates/portal/docs/` extending
-`portal/docs/base_docs.html` (sidebar + prose styles already included).
-`DocsSitemap` auto-adds every registered article to `/sitemap.xml` — new
-articles need nothing beyond a registry entry + template.
+Public tutorial pages live under `/docs/` (index) and `/docs/<slug>/`.
+Articles are DATA, not templates — they live in `portal/docs_content.py`
+(`DOCS_ARTICLES`; views import it). Each entry: slug, title, description,
+category, minutes, optional `updated`, and either `body` (rendered by the
+generic `templates/portal/docs/article.html`) or `template` for a fully
+custom page (the three original articles still use that). `DocsSitemap`
+covers every entry automatically.
 
-Screenshots go in `static/docs/*.webp` and are captured against the live site
-with Playwright via `scripts/capture_docs_screenshots.py` (logs in as
-`admin@demo` on Demo Primary School, captures PNG then stores WebP). The script
-temporarily flips `has_completed_setup` to screenshot the setup wizard and
-hides the mobile topbar/close controls that leak into desktop view.
+Body blocks — one key per dict: `h2`, `h3`, `p` (HTML ok), `ul`, `ol`,
+`img` (`'finance/record'` -> `static/docs/finance/record.webp`; optional
+`caption`/`alt`), `video`, `callout` (`'text'` or `('Title','text')`).
+
+Screenshots are manifest-driven: `scripts/docs_manifest.py` lists every
+shot (name = `img` path, url, optional `role`/`actions`/`full`/`optional`).
+One run captures all to `static/docs/**.webp`:
+
+    venv/bin/python manage.py runserver 127.0.0.1:8010 --noreload &
+    python scripts/capture_docs_screenshots.py [--only finance] [--list] [--crawl]
+
+`--crawl` also walks every internal link from the seed pages into
+`static/docs/_crawl/` for instant page coverage (denylist skips
+mutating/binary URLs). Playwright + Pillow are required in whichever
+env runs it (`pip install playwright pillow && playwright install
+chromium` — browser binaries already in `~/.cache/ms-playwright`).
+Logs in as `admin@demo`/demo1234/DEMO01; the `setup` shot flips
+`has_completed_setup` temporarily. New doc for a feature = manifest
+lines + a body block — no new template.
 
 ## Update Blueprint v2 (update2.pdf)
 
