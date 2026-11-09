@@ -92,6 +92,9 @@ SHOTS = [
     {'name': 'students/promote', 'url': '/students/promote/'},
     {'name': 'students/admissions', 'url': '/admissions/'},
     {'name': 'students/clearance', 'url': '/clearance/'},
+    # admissions (shots to capture; not yet referenced by img blocks)
+    {'name': 'admissions/new', 'url': '/admissions/new/', 'optional': True},
+    {'name': 'admissions/bulk', 'url': '/admissions/bulk-upload/', 'optional': True},
 
     # ------------------------------------------------------------------
     # teachers-and-staff
