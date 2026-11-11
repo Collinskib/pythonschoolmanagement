@@ -27,6 +27,11 @@ https://mwalimuease.com/news/ following the editorial strategy in
 3. Choose `$POST_COUNT` topics, working down the §4 "Initial 15-article
    publishing plan" first, then the pillar topic lists (§3).
 
+   This run may be a RETRY: if `.devin/blog-tracker.json` already has
+   entries dated today, count them toward `$POST_COUNT` and only
+   produce the remainder — an earlier attempt was interrupted. Pick up
+   where it stopped; never republish a topic already in the tracker.
+
    Dedupe on SEARCH INTENT, not just exact titles — a proposed topic
    counts as already covered if an existing post answers essentially
    the same query (e.g. "fees statement" vs "fees balance letter").
