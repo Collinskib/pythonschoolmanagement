@@ -118,11 +118,16 @@ def schedule_detail(request, pk):
     clashes = {k: v for k, v in teacher_slots.items() if len(v) > 1}
     clash_paper_ids = set().union(*clashes.values()) if clashes else set()
 
+    subj_teacher_map = defaultdict(set)   # subject_id -> {teacher_id} for "teaches this" flags
+    for a in SubjectAssignment.objects.filter(school=school):
+        subj_teacher_map[a.subject_id].add(a.teacher_id)
+
     return render(request, 'portal/schedule/detail.html', {
         'sched': sched, 'days': days, 'sessions': sessions, 'grades': grades,
         'papers': papers, 'clash_paper_ids': clash_paper_ids, 'n_clashes': len(clashes),
         'teachers': TeacherProfile.objects.filter(school=school).select_related('user').order_by('first_name'),
         'subjects': Subject.objects.filter(school=school).order_by('name'),
+        'subj_teacher_map': dict(subj_teacher_map),
     })
 
 
@@ -145,9 +150,32 @@ def schedule_generate(request, pk):
     load = defaultdict(int)               # teacher_id -> n duties
 
     all_teachers = list(TeacherProfile.objects.filter(school=school).select_related('user'))
-    subj_teacher = {}
-    for a in SubjectAssignment.objects.filter(school=school).select_related('teacher'):
-        subj_teacher[(a.grade_id, a.subject_id)] = a.teacher_id
+    grade_subj_teachers = defaultdict(list)   # (grade_id, subject_id) -> [teacher_id]
+    subj_teachers = defaultdict(list)         # subject_id -> [teacher_id]
+    for a in SubjectAssignment.objects.filter(school=school):
+        subj_teachers[a.subject_id].append(a.teacher_id)
+        if a.grade_id:
+            grade_subj_teachers[(a.grade_id, a.subject_id)].append(a.teacher_id)
+
+    def pick_teachers(gid, sid, busy, needed):
+        """Subject teachers first — those teaching the subject to this grade,
+        then teachers of the subject in other grades — least-loaded first.
+        Falls back to the general pool so papers are never left unstaffed."""
+        tiers = (
+            grade_subj_teachers.get((gid, sid), ()),
+            subj_teachers.get(sid, ()),
+            (t.id for t in all_teachers),
+        )
+        picks, seen = [], set()
+        for pool in tiers:
+            for tid in sorted(dict.fromkeys(pool), key=lambda t: (load[t], t)):
+                if len(picks) >= needed:
+                    return picks
+                if tid in busy or tid in seen:
+                    continue
+                seen.add(tid)
+                picks.append(tid)
+        return picks
 
     slots = [(d, s) for d in days for s in sessions]
     pending = {gid: len(q) for gid, q in queues.items()}
@@ -163,16 +191,7 @@ def schedule_generate(request, pk):
                 paper = ExamPaper.objects.create(school=school, schedule=sched, day=day,
                                                  session=sess, grade=g, subject=subj)
                 busy = teacher_busy[(day.id, sess.id)]
-                picks = []
-                main = subj_teacher.get((g.id, subj.id))
-                if main and main not in busy:
-                    picks.append(main)
-                for t in sorted(all_teachers, key=lambda t: load[t.id]):
-                    if len(picks) >= sched.teachers_per_paper:
-                        break
-                    if t.id in busy or t.id in picks:
-                        continue
-                    picks.append(t.id)
+                picks = pick_teachers(g.id, subj.id, busy, sched.teachers_per_paper)
                 for i, tid in enumerate(picks):
                     ExamPaperTeacher.objects.create(
                         school=school, paper=paper, teacher_id=tid,

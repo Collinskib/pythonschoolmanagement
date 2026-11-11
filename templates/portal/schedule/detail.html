@@ -112,7 +112,7 @@
                       <button type="button" class="mv-go s-btn" style="height:24px;padding:0 8px;font-size:11px">Move</button>
                     </div>
                     <select class="t-sel" multiple size="2">
-                      {% for t in teachers %}<option value="{{ t.id }}" {% if t.id in paper|teacher_id_list %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}</option>{% endfor %}
+                      {% for t in teachers %}<option value="{{ t.id }}" {% if t.id in paper|teacher_id_list %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}{% if t.id in subj_teacher_map|dict_get:paper.subject_id %} · subject teacher{% endif %}</option>{% endfor %}
                     </select>
                     <button type="button" class="t-save s-btn" style="height:24px;font-size:11px;margin-top:2px">Set teachers</button>
                   </div>
