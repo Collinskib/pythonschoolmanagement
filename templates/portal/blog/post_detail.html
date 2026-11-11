@@ -6,307 +6,100 @@
 {% block meta_description %}{{ post.summary }}{% endblock %}
 {% block og_title %}{{ post.title }} | Mwalimu Ease{% endblock %}
 {% block og_description %}{{ post.summary }}{% endblock %}
-{% block og_image %}{% if post.featured_image %}{{ request.scheme }}://{{ request.get_host }}{{ post.featured_image.url }}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block og_image %}{% if post.featured_image %}{{ request.scheme }}://{{ request.get_host }}{{ post.featured_image.url }}{% elif post.content|first_image_src %}{% with post.content|first_image_src as og_img %}{% if og_img|slice:':4' == 'http' %}{{ og_img }}{% else %}{{ request.scheme }}://{{ request.get_host }}{{ og_img }}{% endif %}{% endwith %}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block twitter_title %}{{ post.title }} | Mwalimu Ease{% endblock %}
 {% block twitter_description %}{{ post.summary }}{% endblock %}
-{% block twitter_image %}{% if post.featured_image %}{{ request.scheme }}://{{ request.get_host }}{{ post.featured_image.url }}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block twitter_image %}{% if post.featured_image %}{{ request.scheme }}://{{ request.get_host }}{{ post.featured_image.url }}{% elif post.content|first_image_src %}{% with post.content|first_image_src as tw_img %}{% if tw_img|slice:':4' == 'http' %}{{ tw_img }}{% else %}{{ request.scheme }}://{{ request.get_host }}{{ tw_img }}{% endif %}{% endwith %}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block extra_css %}
-<style>
-    .news-bg {
-        background: radial-gradient(circle at top right, #f0f9ff 0%, #e8f4fd 40%, #f5f3ff 100%);
-        min-height: 100vh;
-    }
-    .vibrant-card {
-        background: white;
-        border-radius: 2rem;
-        border: 1px solid rgba(255, 255, 255, 0.5);
-        box-shadow: 0 20px 40px -15px rgba(79, 70, 229, 0.12);
-    }
-    .vibrant-gradient-text {
-        background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-    @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(20px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-    .animate-fade-up {
-        animation: fadeInUp 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-    .blog-content {
-        color: #334155;
-        line-height: 1.8;
-        font-size: 17px;
-    }
-    .blog-content h2, .blog-content h3, .blog-content h4 {
-        color: #0f172a;
-        font-weight: 900;
-        line-height: 1.25;
-        margin-top: 2.5rem;
-        margin-bottom: 1rem;
-    }
-    .blog-content h2 {
-        font-size: 1.875rem;
-    }
-    .blog-content h3 {
-        font-size: 1.5rem;
-    }
-    .blog-content h4 {
-        font-size: 1.25rem;
-    }
-    .blog-content p {
-        margin-bottom: 1.5rem;
-    }
-    .blog-content p:empty {
-        display: none;
-    }
-    .blog-content ul, .blog-content ol {
-        margin-bottom: 1.5rem;
-        padding-left: 1.5rem;
-    }
-    .blog-content ul {
-        list-style-type: disc;
-    }
-    .blog-content ol {
-        list-style-type: decimal;
-    }
-    .blog-content li {
-        margin-bottom: 0.5rem;
-    }
-    .blog-content blockquote {
-        border-left: 4px solid #6366f1;
-        background: #f5f3ff;
-        padding: 1.5rem 1.75rem;
-        border-radius: 0 1.5rem 1.5rem 0;
-        color: #4338ca;
-        font-style: italic;
-        font-weight: 700;
-        margin: 2.5rem 0;
-    }
-    .blog-content img {
-        width: 100%;
-        height: auto;
-        border-radius: 1.5rem;
-        margin: 2rem auto;
-        box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.12);
-    }
-    .blog-content figure {
-        margin: 2rem 0;
-    }
-    .blog-content figcaption {
-        text-align: center;
-        font-size: 0.875rem;
-        color: #64748b;
-        margin-top: 0.5rem;
-    }
-    .blog-content a {
-        color: #4f46e5;
-        font-weight: 700;
-        text-decoration: underline;
-        text-decoration-color: #a5b4fc;
-        text-underline-offset: 4px;
-        text-decoration-thickness: 2px;
-        transition: all 0.2s;
-    }
-    .blog-content a:hover {
-        color: #4338ca;
-        text-decoration-color: #4f46e5;
-    }
-    .blog-content table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 2rem 0;
-        border-radius: 1rem;
-        overflow: hidden;
-        box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.06);
-    }
-    .blog-content th, .blog-content td {
-        padding: 0.875rem 1.25rem;
-        text-align: left;
-        border-bottom: 1px solid #e2e8f0;
-    }
-    .blog-content th {
-        background: #f8fafc;
-        font-weight: 800;
-        color: #0f172a;
-        font-size: 0.9rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-    }
-    .blog-content tr:last-child td {
-        border-bottom: none;
-    }
-    .blog-content tr:nth-child(even) td {
-        background: #f8fafc;
-    }
-    .blog-content pre {
-        background: #0f172a;
-        color: #e2e8f0;
-        padding: 1.25rem;
-        border-radius: 1.25rem;
-        overflow-x: auto;
-        margin: 1.5rem 0;
-        font-size: 0.9rem;
-    }
-    .blog-content code {
-        background: #eef2ff;
-        color: #4338ca;
-        padding: 0.15rem 0.4rem;
-        border-radius: 0.375rem;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 0.9em;
-    }
-    .blog-content pre code {
-        background: transparent;
-        color: inherit;
-        padding: 0;
-    }
-    .blog-content hr {
-        border: none;
-        border-top: 1px solid #e2e8f0;
-        margin: 2.5rem 0;
-    }
-    .blog-content strong {
-        color: #0f172a;
-        font-weight: 800;
-    }
-    .category-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.375rem;
-        background: #eef2ff;
-        color: #4f46e5;
-        padding: 0.375rem 0.875rem;
-        border-radius: 9999px;
-        font-size: 0.65rem;
-        font-weight: 900;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-    }
-</style>
+{% include "portal/blog/partials/news_styles.html" %}
 {% endblock %}
 
 {% block content %}
-<div class="news-bg">
-    <div class="custom-scrollbar">
-        {% if not request.user.is_authenticated %}
-            <div class="max-w-7xl mx-auto px-4 md:px-8 pt-6">
-                {% include "portal/partials/navbar_public.html" %}
-            </div>
-        {% endif %}
-
-        <!-- Progress Bar -->
-        <div class="fixed top-0 left-0 w-full h-1.5 z-[110] bg-slate-100">
-            <div id="scroll-progress" class="h-full bg-gradient-to-r from-indigo-600 to-cyan-500 transition-all duration-150 shadow-lg" style="width: 0%"></div>
+<div class="nw-page">
+    {% if not request.user.is_authenticated %}
+        <div class="nw-wrap" style="padding-top:1.25rem">
+            {% include "portal/partials/navbar_public.html" %}
         </div>
+    {% endif %}
 
-        <!-- Article Header -->
-        <header class="{% if request.user.is_authenticated %}pt-16 pb-10{% else %}pt-28 pb-14{% endif %} px-6 animate-fade-up">
-            <div class="max-w-6xl mx-auto">
-                <nav class="flex items-center gap-2 mb-6 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                    <a href="{% url 'portal:blog_home' %}" class="hover:text-indigo-600 transition-colors">Insights Hub</a>
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
-                    <span class="text-indigo-600">{{ post.category.name }}</span>
-                </nav>
+    <div class="nw-progress" aria-hidden="true"><div id="scroll-progress"></div></div>
 
-                <span class="category-pill mb-5">{{ post.category.name }}</span>
+    <div class="nw-wrap" style="padding-top:2.5rem; padding-bottom:4rem">
+        <div class="nw-article-layout">
+            <article>
+                <header class="nw-article-head nw-enter">
+                    <nav class="nw-crumb" style="margin-bottom:1.5rem" aria-label="Breadcrumb">
+                        <a href="{% url 'portal:blog_home' %}">Mwalimu Insights</a>
+                        <span class="nw-sep" aria-hidden="true">›</span>
+                        <a href="{% url 'portal:blog_category' post.category.slug %}">{{ post.category.name }}</a>
+                    </nav>
 
-                <h1 class="text-3xl md:text-5xl font-black text-slate-900 tracking-tight leading-[1.1] mb-8">
-                    {{ post.title }}
-                </h1>
+                    <h1 class="nw-headline">{{ post.title }}</h1>
 
-                <div class="flex flex-wrap items-center gap-6 text-slate-500">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-black text-white shadow-md">ME</div>
-                        <div>
-                            <p class="text-xs font-black text-slate-900 uppercase tracking-widest">Mwalimu Ease</p>
-                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Editorial Team</p>
-                        </div>
+                    <div class="nw-byline">
+                        <a href="{% url 'portal:blog_category' post.category.slug %}">{{ post.category.name }}</a>
+                        <span class="nw-dot" aria-hidden="true">·</span>
+                        <time datetime="{{ post.created_at|date:'Y-m-d' }}">{{ post.created_at|date:"F j, Y" }}</time>
+                        <span class="nw-dot" aria-hidden="true">·</span>
+                        <span>Mwalimu Ease Editorial</span>
                     </div>
-                    <div class="h-5 w-px bg-slate-200 hidden sm:block"></div>
-                    <div class="flex items-center gap-2 text-xs font-black text-slate-400 uppercase tracking-widest">
-                        <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        {{ post.created_at|date:"F d, Y" }}
-                    </div>
-                </div>
-            </div>
-        </header>
+                </header>
 
-        <!-- Featured Image -->
-        {% if post.featured_image %}
-        <div class="max-w-6xl mx-auto px-6 mb-10 animate-fade-up" style="animation-delay: 100ms">
-            <div class="vibrant-card overflow-hidden">
-                <img src="{{ post.featured_image.url }}" alt="{{ post.title }}" class="w-full h-auto object-cover max-h-[500px]">
-            </div>
-        </div>
-        {% endif %}
+                {% if post.featured_image %}
+                <figure class="nw-hero-fig nw-enter-d1">
+                    <img src="{{ post.featured_image.url }}" alt="{{ post.title }}">
+                </figure>
+                {% endif %}
 
-        <!-- Main Content -->
-        <div class="max-w-6xl mx-auto px-6 pb-24">
-            <div class="flex flex-col gap-10">
-                <main class="w-full animate-fade-up" style="animation-delay: 200ms">
+                <div class="nw-article nw-enter-d1">
                     {% if post.slug != 'mwalimu-ease-vs-zeraki-vs-cbe-analyzer-which-is-right-for-your-kenyan-school' %}
-                    <!-- Summary Card -->
-                    <div class="mb-10 p-6 md:p-10 bg-gradient-to-br from-indigo-600 to-violet-700 rounded-[2rem] shadow-xl shadow-indigo-100">
-                        <p class="text-lg md:text-xl text-white font-bold leading-relaxed italic">
-                            "{{ post.summary }}"
-                        </p>
-                    </div>
+                    <p class="nw-lede">{{ post.summary }}</p>
                     {% endif %}
 
-                    <article class="blog-content bg-white p-6 md:p-10 lg:p-12 rounded-[2.5rem] shadow-xl border border-slate-100/60">
+                    <div class="nw-prose">
                         {{ post.content|resolve_static_images|safe }}
-                    </article>
+                    </div>
 
-                    <!-- Post Footer -->
-                    <footer class="mt-16 pt-10 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-6">
-                        <a href="{% url 'portal:blog_home' %}" class="flex items-center gap-3 px-6 py-3 bg-slate-100 text-slate-900 rounded-2xl text-xs font-black uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition-all group">
-                            <svg class="w-5 h-5 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M7 16l-4-4m0 0l4-4m-4 4h18"/></svg>
-                            Back to Insights
-                        </a>
-
-                        <div class="flex items-center gap-3">
-                            <button onclick="window.print()" class="w-12 h-12 flex items-center justify-center bg-white border-2 border-slate-100 text-slate-500 rounded-2xl hover:text-indigo-600 hover:border-indigo-600 transition-all shadow-sm" aria-label="Print">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-3a2 2 0 01-2-2H7a2 2 0 01-2 2v3a2 2 0 002 2h2m2-4h.01M9 16h6"/></svg>
+                    <footer class="nw-article-foot">
+                        <a href="{% url 'portal:blog_home' %}" class="nw-backlink">← Back to the Gazette</a>
+                        <div class="nw-tools">
+                            <button type="button" onclick="window.print()" aria-label="Print article" title="Print">
+                                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                             </button>
-                            <button onclick="navigator.share({title: '{{ post.title }}', url: window.location.href})" class="w-12 h-12 flex items-center justify-center bg-indigo-600 text-white rounded-2xl hover:scale-105 transition-all shadow-lg" aria-label="Share">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                            <button type="button" onclick="sharePost()" aria-label="Share article" title="Share">
+                                <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367-2.684m0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
                             </button>
                         </div>
                     </footer>
-                </main>
+                </div>
+            </article>
 
-                <!-- Sidebar -->
-                <aside class="w-full grid grid-cols-1 md:grid-cols-2 gap-8 animate-fade-up" style="animation-delay: 400ms">
-                    <div class="vibrant-card p-8">
-                        <h3 class="text-lg font-black text-slate-900 mb-6 uppercase tracking-tight flex items-center gap-2">
-                            <span class="w-1.5 h-6 bg-indigo-600 rounded-full"></span>
-                            Up <span class="vibrant-gradient-text">Next</span>
-                        </h3>
-                        <div class="space-y-6">
-                            {% for r_post in recent_posts %}
-                            <div class="group border-b border-slate-100 pb-6 last:border-0 last:pb-0">
-                                <a href="{{ r_post.get_absolute_url }}" class="block">
-                                    <span class="text-[9px] font-black text-indigo-600 uppercase tracking-[0.15em] block mb-1">{{ r_post.category.name }}</span>
-                                    <h4 class="text-sm font-black text-slate-900 leading-snug group-hover:text-indigo-600 transition-colors">{{ r_post.title }}</h4>
-                                    <time class="text-[9px] text-slate-400 font-black uppercase tracking-widest mt-1 block">{{ r_post.created_at|date:"M d, Y" }}</time>
-                                </a>
-                            </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-
-                    <div class="vibrant-card p-10 bg-gradient-to-br from-indigo-600 to-violet-700 text-center shadow-2xl">
-                        <h3 class="text-white font-black text-2xl mb-3 tracking-tight">Stay Sharp!</h3>
-                        <p class="text-indigo-100 text-xs font-bold mb-6 leading-relaxed">Join the smarter way to manage your school in Kenya.</p>
-                        <a href="{% url 'portal:login' %}" class="block py-3.5 bg-white text-indigo-700 rounded-2xl text-xs font-black uppercase tracking-widest shadow-xl hover:scale-105 transition-all">Join Now</a>
-                    </div>
-                </aside>
-            </div>
+            {% if recent_posts %}
+            <aside class="nw-article-rail nw-enter-d2">
+                <div class="nw-rail-block">
+                    <h2 class="nw-rail-title">More from the Gazette</h2>
+                    <ul class="nw-recent">
+                        {% for r_post in recent_posts %}
+                        <li>
+                            <a href="{{ r_post.get_absolute_url }}">
+                                <span class="nw-recent-title">{{ r_post.title }}</span>
+                                <time datetime="{{ r_post.created_at|date:'Y-m-d' }}">{{ r_post.category.name }} · {{ r_post.created_at|date:"M j, Y" }}</time>
+                            </a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </aside>
+            {% endif %}
         </div>
+
+        <section class="nw-cta nw-enter-d2" style="margin-top:3rem">
+            <h3>Run your school on one desk</h3>
+            <p>Students, fees, timetables, CBE report cards and more — Mwalimu Ease puts the whole school office in one system.</p>
+            <a href="{% url 'portal:login' %}" class="nw-btn">Start free</a>
+        </section>
     </div>
 </div>
 
@@ -314,12 +107,24 @@
     window.addEventListener('scroll', () => {
         const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
         const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-        const scrolled = (winScroll / height) * 100;
-        document.getElementById("scroll-progress").style.width = scrolled + "%";
-    });
+        const bar = document.getElementById("scroll-progress");
+        if (bar && height > 0) bar.style.width = (winScroll / height) * 100 + "%";
+    }, { passive: true });
 
-    // Hide broken inline images so missing screenshot files don't leave ugly icons
-    document.querySelectorAll('.blog-content img').forEach(img => {
+    function sharePost() {
+        const data = { title: "{{ post.title|escapejs }}", url: window.location.href };
+        if (navigator.share) {
+            navigator.share(data).catch(() => {});
+        } else if (navigator.clipboard) {
+            navigator.clipboard.writeText(window.location.href).then(() => {
+                const btn = document.querySelector('.nw-tools button[title="Share"]');
+                if (btn) { btn.title = "Link copied"; }
+            });
+        }
+    }
+
+    // Hide broken inline images so missing files don't leave ugly icons
+    document.querySelectorAll('.nw-prose img').forEach(img => {
         img.addEventListener('error', () => {
             img.style.display = 'none';
         });
