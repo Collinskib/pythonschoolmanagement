@@ -16607,6 +16607,9 @@ class BlogCategoryListView(ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['category'] = self.category
+        context['categories'] = BlogCategory.objects.annotate(
+            published_count=Count('posts', filter=Q(posts__status=BlogPost.Status.PUBLISHED))
+        ).filter(published_count__gt=0)
         context['recent_posts'] = BlogPost.objects.filter(
             status=BlogPost.Status.PUBLISHED
         ).select_related('category').order_by('-created_at')[:5]

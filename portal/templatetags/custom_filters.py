@@ -142,6 +142,27 @@ def resolve_static_images(content):
 
 
 @register.filter
+def first_image_src(content):
+    """Return the URL of the first <img> inside stored HTML content, resolving
+    /static/... paths through staticfiles storage. None when no image exists."""
+    if not content:
+        return None
+    match = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', content)
+    if not match:
+        return None
+    raw = match.group(1)
+    if raw.startswith(("http://", "https://")):
+        return raw
+    name = raw.lstrip("/")
+    if not name.startswith("static/"):
+        return raw
+    try:
+        return staticfiles_storage.url(name[7:])
+    except (ValueError, FileNotFoundError):
+        return raw
+
+
+@register.filter
 def is_class_teacher_of(teacher, student):
     """True if the teacher is the class teacher responsible for this student.
 
