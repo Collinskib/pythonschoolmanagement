@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 
 from .models import (
     GradeDefinition, StreamDefinition, Subject, TeacherProfile, AcademicTerm,
-    Student, SchoolBranding, SubjectAssignment,
+    Student, SchoolBranding, SubjectAssignment, ElectiveGroupSubject,
     ExamSchedule, ExamDay, ExamSession, ExamPaper, ExamPaperTeacher,
     AdmissionEnquiry, AdmissionApplication, ApplicantDocument, AdmissionDecision,
     AdmissionLetter, GradeCapacity, AdmissionTransfer,
@@ -144,27 +144,36 @@ def schedule_generate(request, pk):
         return redirect('portal:schedule_detail', pk=pk)
 
     sched.papers.all().delete()
-    queues = {g.id: _grade_subjects(school, g) for g in grades}
+    queues = {}
+    for idx, g in enumerate(grades):
+        q = _grade_subjects(school, g)
+        if q:  # rotate each grade's subject order so the same subject isn't
+            off = idx % len(q)  # clustered in one session across all grades —
+            q = q[off:] + q[:off]  # that would split a small teacher pool thin
+        queues[g.id] = q
     day_count = defaultdict(int)          # (grade_id, day_id) -> n papers
     teacher_busy = defaultdict(set)       # (day_id, session_id) -> set(teacher_id)
     load = defaultdict(int)               # teacher_id -> n duties
 
-    all_teachers = list(TeacherProfile.objects.filter(school=school).select_related('user'))
     grade_subj_teachers = defaultdict(list)   # (grade_id, subject_id) -> [teacher_id]
     subj_teachers = defaultdict(list)         # subject_id -> [teacher_id]
     for a in SubjectAssignment.objects.filter(school=school):
         subj_teachers[a.subject_id].append(a.teacher_id)
         if a.grade_id:
             grade_subj_teachers[(a.grade_id, a.subject_id)].append(a.teacher_id)
+    for egs in (ElectiveGroupSubject.objects.filter(school=school)
+                .prefetch_related('group__streams')):
+        subj_teachers[egs.subject_id].append(egs.teacher_id)
+        for st in egs.group.streams.all():
+            grade_subj_teachers[(st.grade_id, egs.subject_id)].append(egs.teacher_id)
 
     def pick_teachers(gid, sid, busy, needed):
-        """Subject teachers first — those teaching the subject to this grade,
-        then teachers of the subject in other grades — least-loaded first.
-        Falls back to the general pool so papers are never left unstaffed."""
+        """Only teachers assigned to the subject — this grade first, then
+        other grades — least-loaded first. Papers may be left short-staffed
+        rather than staffed by teachers of other subjects."""
         tiers = (
             grade_subj_teachers.get((gid, sid), ()),
             subj_teachers.get(sid, ()),
-            (t.id for t in all_teachers),
         )
         picks, seen = [], set()
         for pool in tiers:
@@ -177,6 +186,7 @@ def schedule_generate(request, pk):
                 picks.append(tid)
         return picks
 
+    shortstaffed = 0
     slots = [(d, s) for d in days for s in sessions]
     pending = {gid: len(q) for gid, q in queues.items()}
     while any(pending.values()):
@@ -192,6 +202,8 @@ def schedule_generate(request, pk):
                                                  session=sess, grade=g, subject=subj)
                 busy = teacher_busy[(day.id, sess.id)]
                 picks = pick_teachers(g.id, subj.id, busy, sched.teachers_per_paper)
+                if len(picks) < sched.teachers_per_paper:
+                    shortstaffed += 1
                 for i, tid in enumerate(picks):
                     ExamPaperTeacher.objects.create(
                         school=school, paper=paper, teacher_id=tid,
@@ -205,6 +217,8 @@ def schedule_generate(request, pk):
             leftover = sum(pending.values())
             messages.warning(request, f"Generated with {leftover} paper(s) unplaced — add more days or raise max papers/day.")
             return redirect('portal:schedule_detail', pk=pk)
+    if shortstaffed:
+        messages.warning(request, f"{shortstaffed} paper(s) are short-staffed — assign more subject teachers or set teachers manually.")
     messages.success(request, "Schedule generated — review clashes and adjust as needed.")
     return redirect('portal:schedule_detail', pk=pk)
 
