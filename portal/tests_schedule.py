@@ -1,3 +1,7 @@
+import base64
+import re
+import zlib
+
 from django.test import TestCase
 from django.urls import reverse
 
@@ -78,3 +82,22 @@ class CustomPaperTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "English Paper 1")
         self.assertContains(resp, "custom")
+
+    def test_timetable_pdf_includes_custom_paper(self):
+        """FB-2026-00016: a custom paper's name must appear in the
+        timetable PDF, and the PDF must not be served from cache."""
+        self._add()
+        resp = self.client.get(
+            reverse("portal:schedule_pdf", args=[self.sched.pk]),
+            HTTP_HOST="127.0.0.1")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Cache-Control"], "no-store")
+        # ReportLab compresses page streams (ASCII85 + Flate) — decode to
+        # inspect the rendered text.
+        text = b""
+        for m in re.finditer(rb"stream\r?\n(.*?)endstream", resp.content, re.S):
+            try:
+                text += zlib.decompress(base64.a85decode(m.group(1).strip(), adobe=True))
+            except Exception:
+                pass
+        self.assertIn(b"English Paper 1", text)
