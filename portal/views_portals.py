@@ -143,7 +143,10 @@ def schedule_generate(request, pk):
         messages.error(request, "Need days, sessions and grades before generating.")
         return redirect('portal:schedule_detail', pk=pk)
 
-    sched.papers.all().delete()
+    # Keep manually-added custom papers; regenerate only the subject papers.
+    sched.papers.filter(custom_name='').delete()
+    occupied = {(p.day_id, p.session_id, p.grade_id)
+                for p in sched.papers.all()}
     queues = {}
     for idx, g in enumerate(grades):
         q = _grade_subjects(school, g)
@@ -197,6 +200,8 @@ def schedule_generate(request, pk):
                     continue
                 if day_count[(g.id, day.id)] >= sched.max_papers_per_day:
                     continue
+                if (day.id, sess.id, g.id) in occupied:
+                    continue  # a custom paper already holds this slot
                 subj = queues[g.id].pop(0)
                 paper = ExamPaper.objects.create(school=school, schedule=sched, day=day,
                                                  session=sess, grade=g, subject=subj)
@@ -240,8 +245,9 @@ def schedule_move(request, pk):
             a_teachers = [(pt.teacher_id, pt.role) for pt in paper.paper_teachers.all()]
             b_teachers = [(pt.teacher_id, pt.role) for pt in other.paper_teachers.all()]
             paper.subject, other.subject = other.subject, paper.subject
-            other.save(update_fields=['subject'])
-            paper.save(update_fields=['subject'])
+            paper.custom_name, other.custom_name = other.custom_name, paper.custom_name
+            other.save(update_fields=['subject', 'custom_name'])
+            paper.save(update_fields=['subject', 'custom_name'])
             paper.paper_teachers.all().delete()
             other.paper_teachers.all().delete()
             for tid, role in b_teachers:
@@ -251,6 +257,39 @@ def schedule_move(request, pk):
         return JsonResponse({'ok': True, 'swapped': True})
     paper.day, paper.session = day, sess
     paper.save(update_fields=['day', 'session'])
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@require_POST
+def schedule_add_paper(request, pk):
+    """Place a custom-named paper (e.g. 'English Paper 1') into an empty
+    slot — for papers that don't map to a Subject in setup."""
+    school = _school(request)
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    day = get_object_or_404(ExamDay, pk=request.POST.get('day_id'), schedule=sched)
+    sess = get_object_or_404(ExamSession, pk=request.POST.get('session_id'), schedule=sched)
+    grade = get_object_or_404(GradeDefinition, pk=request.POST.get('grade_id'),
+                              school=school, exam_schedules=sched)
+    name = request.POST.get('custom_name', '').strip()[:120]
+    if not name:
+        return JsonResponse({'ok': False, 'error': 'Paper name is required.'}, status=400)
+    if sched.papers.filter(day=day, session=sess, grade=grade).exists():
+        return JsonResponse({'ok': False, 'error': 'That slot already has a paper.'}, status=400)
+    paper = ExamPaper.objects.create(
+        school=school, schedule=sched, day=day, session=sess,
+        grade=grade, subject=None, custom_name=name)
+    return JsonResponse({'ok': True, 'paper_id': paper.pk, 'name': name})
+
+
+@login_required
+@require_POST
+def schedule_delete_paper(request, pk):
+    """Remove a paper from its slot (custom or generated)."""
+    school = _school(request)
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    paper = get_object_or_404(ExamPaper, pk=request.POST.get('paper_id'), schedule=sched)
+    paper.delete()
     return JsonResponse({'ok': True})
 
 
@@ -293,7 +332,7 @@ def _notify_schedule_duties(request, sched):
         for pt in p.paper_teachers.all():
             entry = duties.setdefault(pt.teacher_id, {'teacher': pt.teacher, 'items': []})
             entry['items'].append(
-                f"{p.day.date:%a %d/%m} · {p.session.label} · {p.subject.name} "
+                f"{p.day.date:%a %d/%m} · {p.session.label} · {p.display_name} "
                 f"({p.grade.name}) — {pt.get_role_display()}"
             )
 
@@ -384,7 +423,7 @@ def schedule_pdf(request, pk):
                 if p:
                     names = ', '.join((f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)
                                       for pt in p.paper_teachers.all())
-                    label = getattr(p.subject, 'code', None) or p.subject.name
+                    label = p.display_name
                     row.append(Paragraph(f"<b>{label}</b><br/><font size=6.5>{names}</font>", styles['Cell']))
                 else:
                     row.append('')
@@ -437,7 +476,7 @@ def schedule_duty_pdf(request, pk):
     for p in sched.papers.select_related('subject', 'grade', 'day', 'session').prefetch_related('paper_teachers__teacher__user'):
         for pt in p.paper_teachers.all():
             duties[(f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)].append(
-                (p.day.date, p.session.label, p.subject.name, p.grade.name, pt.get_role_display()))
+                (p.day.date, p.session.label, p.display_name, p.grade.name, pt.get_role_display()))
 
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{sched.name.replace(" ", "_")}_duties.pdf"'

@@ -8,6 +8,12 @@
     .anl-levels { display:flex; gap:4px; flex-wrap:wrap; }
     .anl-lv { font-size:11px; border:1px solid var(--border); border-radius:4px; padding:2px 7px; color:var(--muted); }
     .anl-subjbox { max-height:140px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; padding:6px; }
+    .anl-twrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .anl-twrap .s-table { min-width: 560px; }
+    @media (max-width: 640px) {
+        .anl-go { display: inline-block; padding: 8px 14px; border-radius: 8px;
+                  background: var(--text); color: #fff; font-weight: 600; text-decoration: none; }
+    }
 </style>
 {% endblock %}
 
@@ -44,6 +50,7 @@
     </details>
 
     {% if setups %}
+    <div class="anl-twrap">
     <table class="s-table">
       <thead><tr><th>Exam</th><th>Grade</th><th>Areas</th><th>Max pts</th><th>Batches</th><th></th></tr></thead>
       <tbody>
@@ -54,11 +61,12 @@
           <td class="num">{{ s.subjects.count }}</td>
           <td class="num">{{ s.subjects.count|mul:8 }}</td>
           <td class="s-cell-muted">{{ s.batches.count }}</td>
-          <td class="s-act">{% if s.batches.first %}<a href="{% url 'portal:analysis_batch' s.batches.first.pk %}">Enter results</a>{% endif %}</td>
+          <td class="s-act">{% if s.batches.first %}<a class="anl-go" href="{% url 'portal:analysis_batch' s.batches.first.pk %}">Enter results →</a>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+    </div>
     {% else %}
     <div class="s-empty"><p>No exam setups yet.</p><p class="s-empty-sub">Create one above — pick the exam type, grade and learning areas.</p></div>
     {% endif %}
