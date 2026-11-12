@@ -226,6 +226,8 @@ def detail(request, reference_id):
 
 
 def _notify_reporter(feedback, title, actor):
+    if not feedback.school_id:
+        return  # platform-level tester — no school tenancy to notify under
     notify(feedback.school, [feedback.submitted_by], title=title,
            link=f'/feedback/my/{feedback.reference_id}/', actor=actor)
 

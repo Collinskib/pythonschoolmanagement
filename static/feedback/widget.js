@@ -388,13 +388,17 @@
                 headers: { 'X-CSRFToken': cfg.csrf, 'X-Requested-With': 'XMLHttpRequest' },
                 body: fd,
                 credentials: 'same-origin',
-            }).then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+            }).then(function (r) {
+                return r.json().then(function (j) { return { s: r.status, j: j }; })
+                    .catch(function () { return { s: r.status, j: null }; });
+            })
               .then(function (res) {
-                if (res.s === 200 && res.j.ok) { showDone(dialog, res.j); }
+                if (res.s === 200 && res.j && res.j.ok) { showDone(dialog, res.j); }
                 else {
                     sendBtn.disabled = false;
                     sendBtn.textContent = 'Submit feedback';
-                    errBox.textContent = (res.j && res.j.error) || 'Submission failed.';
+                    errBox.textContent = (res.j && res.j.error) ||
+                        'Server error (HTTP ' + res.s + ') — please try again.';
                     errBox.classList.remove('mef-hidden');
                 }
             }).catch(function () {

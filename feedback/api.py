@@ -49,8 +49,8 @@ def _submission_summary(fb):
     meta = getattr(fb, 'dev_metadata', None)
     return {
         'reference_id': fb.reference_id,
-        'school': fb.school.name,
-        'school_code': fb.school.code,
+        'school': fb.school.name if fb.school else None,
+        'school_code': fb.school.code if fb.school else None,
         'teacher': fb.submitted_by.username,
         'title': fb.title,
         'category': fb.category,

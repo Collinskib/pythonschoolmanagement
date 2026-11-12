@@ -89,7 +89,7 @@
                 </div>
                 <h1 class="dd-title">{{ feedback.title }}</h1>
                 <div class="dd-meta">
-                    <span>{{ feedback.school.name }} ({{ feedback.school.code }})</span>
+                    <span>{{ feedback.school.name|default:"Platform" }}{% if feedback.school %} ({{ feedback.school.code }}){% endif %}</span>
                     <span>by {{ feedback.submitted_by.get_full_name|default:feedback.submitted_by.username }}</span>
                     <span>{{ feedback.created_at|date:"M j, Y H:i" }}</span>
                     <span>suggested: {{ feedback.get_suggested_priority_display }}</span>
@@ -100,7 +100,7 @@
             <div class="dd-card">
                 <div class="dd-label">Captured context</div>
                 <div class="dd-kv">
-                    <div><span class="k">Page</span><code>{{ feedback.page_url|default:"—" }}</code></div>
+                    <div><span class="k">Page</span>{% if feedback.page_url %}<a href="{{ feedback.page_url }}" target="_blank" rel="noopener"><code>{{ feedback.page_url }}</code></a>{% else %}<code>—</code>{% endif %}</div>
                     <div><span class="k">Page title</span>{{ feedback.page_title|default:"—" }}</div>
                     <div><span class="k">Element</span><code>{{ feedback.element_type|default:"—" }}{% if feedback.element_identifier %} · {{ feedback.element_identifier }}{% endif %}</code></div>
                     {% if feedback.element_text %}<div><span class="k">Element text</span>“{{ feedback.element_text }}”</div>{% endif %}

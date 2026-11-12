@@ -130,6 +130,31 @@ class TesterViewTests(FeedbackBase):
             FeedbackAuditLog.objects.filter(
                 feedback=fb, action='SUBMITTED').exists())
 
+    def test_submit_by_schoolless_tester(self):
+        """Platform-level testers (e.g. a superuser with no school) must be
+        able to submit — regression: school used to be NOT NULL and the
+        IntegrityError surfaced to the widget as a generic network error."""
+        no_school = User.objects.create_user(
+            username='platform-tester', password='pw',
+            role=User.Role.ADMIN, school=None)
+        FeedbackAccess.objects.create(user=no_school, enabled=True)
+        self.client.force_login(no_school)
+        resp = self.client.post('/feedback/submit/', {
+            'category': 'OTHER', 'title': 'Platform-wide suggestion',
+            'description': 'No school attached', 'page_url': '/'})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        data = resp.json()
+        fb = FeedbackSubmission.objects.get(reference_id=data['reference_id'])
+        self.assertIsNone(fb.school)
+        # API summary must not crash on a null school
+        _, token = DeveloperApiToken.issue(
+            name='t', user=self.site_admin, can_write=False)
+        detail = self.client.get(
+            f'/api/developer/feedback/{fb.reference_id}/',
+            HTTP_AUTHORIZATION=f'Bearer {token}')
+        self.assertEqual(detail.status_code, 200)
+        self.assertIsNone(detail.json()['school'])
+
     def test_submit_with_attachments(self):
         self.enable_tester(self.teacher)
         self.client.force_login(self.teacher)

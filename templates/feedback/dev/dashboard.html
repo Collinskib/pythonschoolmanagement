@@ -140,7 +140,7 @@
         {% for s in submissions %}
         <tr onclick="location.href='{% url 'feedback:dev_detail' s.reference_id %}'">
             <td><span class="dv-ref">{{ s.reference_id }}</span></td>
-            <td>{{ s.school.name }}<div class="dv-sub">{{ s.school.code }}</div></td>
+            <td>{{ s.school.name|default:"Platform" }}{% if s.school %}<div class="dv-sub">{{ s.school.code }}</div>{% endif %}</td>
             <td>{{ s.submitted_by.get_full_name|default:s.submitted_by.username }}
                 <div class="dv-sub">{{ s.submitted_by.username }}</div></td>
             <td><span class="dv-tt">{{ s.title|truncatechars:60 }}</span>
