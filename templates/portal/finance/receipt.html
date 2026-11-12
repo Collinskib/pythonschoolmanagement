@@ -10,7 +10,15 @@
     .r-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
     .r-table th { text-align: left; font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; padding: .5rem .25rem; border-bottom: 2px solid #e2e8f0; }
     .r-table td { padding: .5rem .25rem; border-bottom: 1px solid #f1f5f9; }
-    @media print { .no-print { display: none !important; } }
+    @media print {
+        @page { size: A4; margin: 12mm; }
+        * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+        html, body { width: auto !important; height: auto !important; overflow: visible !important; background: #ffffff !important; }
+        body > *:not(#page-content) { display: none !important; }
+        .min-h-screen { min-height: 0 !important; padding: 0 !important; }
+        .receipt { max-width: none !important; margin: 0 !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; }
+        .no-print { display: none !important; }
+    }
 </style>
 {% endblock %}
 
