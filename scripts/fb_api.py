@@ -35,41 +35,81 @@ def load_token():
     sys.exit("FEEDBACK_DEV_API_TOKEN not found in env or .env")
 
 
-def fetch_in_browser(token, method, path, body=None):
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(
-            user_agent=(
-                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-            )
+UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+# Imunify360's challenge checks navigator.webdriver, 'headless' in the UA /
+# appVersion, zero outerWidth/Height, and empty navigator.languages — all of
+# which stock headless Chromium fails. Spoof them so the challenge passes.
+STEALTH_JS = """
+Object.defineProperty(navigator, 'webdriver', {get: () => undefined});
+Object.defineProperty(window, 'outerWidth', {get: () => 1366});
+Object.defineProperty(window, 'outerHeight', {get: () => 768});
+Object.defineProperty(navigator, 'languages', {get: () => ['en-US', 'en']});
+"""
+
+
+def _launch_browser(p):
+    try:
+        return p.chromium.launch(
+            executable_path=os.path.expanduser("~/.local/bin/google-chrome"),
+            headless=True,
+            args=["--disable-blink-features=AutomationControlled"],
         )
+    except Exception:
+        return p.chromium.launch(
+            headless=True,
+            args=["--disable-blink-features=AutomationControlled"],
+        )
+
+
+def fetch_in_browser(token, calls):
+    """Run [(method, path, body), ...] inside one browser session — avoids
+    re-launching (and re-challenging Imunify360) per request."""
+    with sync_playwright() as p:
+        browser = _launch_browser(p)
+        ctx = browser.new_context(user_agent=UA, viewport={"width": 1366, "height": 768})
+        ctx.add_init_script(STEALTH_JS)
         page = ctx.new_page()
         page.goto(BASE + "/", wait_until="commit", timeout=60000)
         page.wait_for_timeout(3000)
         # Imunify360 challenge reloads the page after ~5s; wait until the
         # real site loads (challenge page has #outer-container).
-        for _ in range(10):
-            page.wait_for_timeout(1500)
+        for _ in range(15):
+            page.wait_for_timeout(2000)
             if page.locator("#outer-container").count() == 0:
                 break
-        result = page.evaluate(
-            """async ([method, path, token, body]) => {
-                const resp = await fetch(path, {
-                    method,
-                    headers: {
-                        'Authorization': 'Bearer ' + token,
-                        'Accept': 'application/json',
-                        'Content-Type': 'application/json',
-                    },
-                    body: body ? JSON.stringify(body) : undefined,
-                });
-                return {status: resp.status, text: await resp.text()};
+        results = page.evaluate(
+            """async ([calls, base, token]) => {
+                const sleep = ms => new Promise(r => setTimeout(r, ms));
+                const out = [];
+                for (const [method, path, body] of calls) {
+                    let resp = null;
+                    // Imunify rate-limits API calls; back off and retry on 403.
+                    for (let attempt = 0; attempt < 4; attempt++) {
+                        resp = await fetch(base + path, {
+                            method,
+                            headers: {
+                                'Authorization': 'Bearer ' + token,
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                            },
+                            body: body ? JSON.stringify(body) : undefined,
+                        });
+                        if (resp.status !== 403) break;
+                        await sleep(15000 * (attempt + 1));
+                    }
+                    out.push({status: resp.status, text: await resp.text()});
+                    await sleep(4000);
+                }
+                return out;
             }""",
-            [method, BASE + path, token, body],
+            [calls, BASE, token],
         )
         browser.close()
-        return result
+        return results
 
 
 def main():
@@ -92,7 +132,7 @@ def main():
     else:
         sys.exit(f"unknown command: {cmd}")
 
-    r = fetch_in_browser(token, method, path, body)
+    r = fetch_in_browser(token, [(method, path, body)])[0]
     print(f"HTTP {r['status']}")
     try:
         print(json.dumps(json.loads(r["text"]), indent=2)[:20000])
