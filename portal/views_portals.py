@@ -397,6 +397,10 @@ def schedule_pdf(request, pk):
 
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{sched.name.replace(" ", "_")}_timetable.pdf"'
+    # Timetable contents change as papers are added/moved — never let the
+    # browser serve a stale cached copy.
+    resp['Cache-Control'] = 'no-store'
+
     def _footer(c, d):
         from .views import _draw_pdf_signature_footer
         _draw_pdf_signature_footer(c, d, branding=branding, user=request.user, officer_role='Timetabler')
@@ -480,6 +484,7 @@ def schedule_duty_pdf(request, pk):
 
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{sched.name.replace(" ", "_")}_duties.pdf"'
+    resp['Cache-Control'] = 'no-store'
     doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=12*mm)
     els = []
     _pdf_header(els, school, branding, f"{sched.name} — INVIGILATION DUTIES", styles)
