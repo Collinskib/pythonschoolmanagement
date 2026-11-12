@@ -303,6 +303,15 @@ triage surface and a scoped API for Devin handoff.
 - Tests: `feedback/tests.py` (34 tests). Shared test command:
   `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
   manage.py test feedback`.
+- **Production access**: mwalimuease.com sits behind Imunify360
+  bot-protection — plain `curl`/HTTP clients get a JS challenge (403 "IPs
+  used for automation should be whitelisted"). Use `scripts/fb_api.py`
+  instead: it drives a headless Chromium through the challenge, then calls
+  the API from inside the page with a bearer token. Token lives in `.env`
+  as `FEEDBACK_DEV_API_TOKEN` (gitignored). Commands: `list [query]`,
+  `get <REF>`, `patch <REF> '{...}'`, `comment <REF> '{...}'`,
+  `task <REF>`, `export`. E.g.
+  `venv/bin/python scripts/fb_api.py list "status=SUBMITTED"`.
 
 ## Conventions
 
