@@ -1,0 +1,161 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ feedback.reference_id }} | My Feedback{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .fbd-page { padding:2rem 1.5rem; max-width:880px; margin:0 auto; }
+    .fbd-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:1.5rem 1.75rem; margin-bottom:1.25rem; }
+    .fbd-ref { font:700 .8rem/1 ui-monospace,monospace; color:#4f46e5; }
+    .fbd-status { display:inline-block; padding:3px 11px; border-radius:999px; font-size:.7rem;
+        font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
+    .st-SUBMITTED { background:#e0e7ff; color:#4338ca; }
+    .st-UNDER_REVIEW { background:#fef3c7; color:#b45309; }
+    .st-ACCEPTED { background:#dbeafe; color:#1d4ed8; }
+    .st-IN_PROGRESS { background:#ede9fe; color:#6d28d9; }
+    .st-AWAITING_CLARIFICATION { background:#ffedd5; color:#c2410c; }
+    .st-IMPLEMENTED { background:#dcfce7; color:#15803d; }
+    .st-REJECTED { background:#fee2e2; color:#b91c1c; }
+    .st-CLOSED { background:#f1f5f9; color:#475569; }
+    .fbd-title { font-size:1.3rem; font-weight:800; color:#0f172a; margin:.5rem 0 .25rem; }
+    .fbd-meta { font-size:.75rem; color:#64748b; display:flex; flex-wrap:wrap; gap:1rem; }
+    .fbd-desc { font-size:.92rem; color:#334155; line-height:1.65; white-space:pre-wrap; margin-top:1rem; }
+    .fbd-label { font-size:.68rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase;
+        color:#94a3b8; margin-bottom:.4rem; }
+    .fbd-kv { font-size:.8rem; color:#475569; }
+    .fbd-kv code { background:#f1f5f9; padding:.1rem .4rem; border-radius:.3rem;
+        font-size:.72rem; word-break:break-all; }
+    .fbd-shot { max-width:100%; border:1px solid #e2e8f0; border-radius:.6rem; margin-top:.5rem; }
+    .fbd-file { display:inline-flex; align-items:center; gap:.45rem; padding:.45rem .8rem;
+        border:1px solid #e2e8f0; border-radius:.5rem; font-size:.78rem; font-weight:600;
+        color:#334155; text-decoration:none; background:#fff; }
+    .fbd-file:hover { background:#f8fafc; border-color:#c7d2fe; color:#4f46e5; }
+    .fbd-comment { padding:1rem 0; border-bottom:1px solid #f1f5f9; }
+    .fbd-comment:last-child { border-bottom:0; }
+    .fbd-comment-head { display:flex; gap:.6rem; align-items:baseline; font-size:.78rem; }
+    .fbd-comment-head .who { font-weight:700; color:#0f172a; }
+    .fbd-comment-head .dev-tag { font-size:.62rem; font-weight:800; text-transform:uppercase;
+        letter-spacing:.05em; background:#eef2ff; color:#4f46e5; padding:.1rem .45rem; border-radius:99px; }
+    .fbd-comment-head .when { color:#94a3b8; }
+    .fbd-comment-body { font-size:.88rem; color:#334155; line-height:1.6; margin-top:.35rem; white-space:pre-wrap; }
+    .fbd-input { width:100%; border:1px solid #cbd5e1; border-radius:.55rem; padding:.6rem .75rem;
+        font:.88rem/1.5 ui-sans-serif,system-ui; color:#0f172a; }
+    .fbd-input:focus { outline:2px solid #a5b4fc; border-color:#6366f1; }
+    .fbd-btn { border:0; border-radius:.55rem; padding:.6rem 1.2rem; cursor:pointer;
+        font:700 .82rem/1 ui-sans-serif,system-ui; background:#4f46e5; color:#fff; }
+    .fbd-btn:hover { background:#4338ca; }
+    .fbd-btn-ghost { background:#f1f5f9; color:#334155; }
+    .fbd-btn-ghost:hover { background:#e2e8f0; }
+    .fbd-back { font-size:.8rem; font-weight:600; color:#4f46e5; text-decoration:none; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fbd-page">
+    <a class="fbd-back" href="{% url 'feedback:my_list' %}">&larr; My submissions</a>
+
+    <div class="fbd-card mt-3">
+        <div class="flex items-center gap-3 flex-wrap">
+            <span class="fbd-ref">{{ feedback.reference_id }}</span>
+            <span class="fbd-status st-{{ feedback.status }}">{{ feedback.get_status_display }}</span>
+        </div>
+        <h1 class="fbd-title">{{ feedback.title }}</h1>
+        <div class="fbd-meta">
+            <span>{{ feedback.get_category_display }}</span>
+            <span>Suggested priority: {{ feedback.get_suggested_priority_display }}</span>
+            <span>Submitted {{ feedback.created_at|date:"M j, Y H:i" }}</span>
+            <span>Updated {{ feedback.updated_at|date:"M j, Y H:i" }}</span>
+        </div>
+        <div class="fbd-desc">{{ feedback.description }}</div>
+    </div>
+
+    {% if feedback.page_url or feedback.element_type %}
+    <div class="fbd-card">
+        <div class="fbd-label">Reported context</div>
+        <div class="fbd-kv space-y-1.5">
+            {% if feedback.page_url %}<div>Page: <code>{{ feedback.page_url }}</code></div>{% endif %}
+            {% if feedback.element_type %}<div>Element: <code>{{ feedback.element_type }}{% if feedback.element_identifier %} · {{ feedback.element_identifier }}{% endif %}</code></div>{% endif %}
+            {% if feedback.element_text %}<div>Text: “{{ feedback.element_text|truncatechars:120 }}”</div>{% endif %}
+        </div>
+        {% if feedback.screenshot %}
+        <img class="fbd-shot" src="{% url 'feedback:screenshot_file' feedback.reference_id %}"
+             alt="Captured screenshot" loading="lazy">
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if feedback.attachments.exists %}
+    <div class="fbd-card">
+        <div class="fbd-label">Attachments</div>
+        <div class="flex flex-wrap gap-2">
+            {% for a in feedback.attachments.all %}
+            <a class="fbd-file" href="{% url 'feedback:attachment_file' a.pk %}">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.17 11.05l-5.66 5.66a2 2 0 11-2.83-2.83l6.37-6.36a3.5 3.5 0 114.95 4.95l-6.37 6.36a5 5 0 11-7.07-7.07l5.65-5.66"/></svg>
+                {{ a.original_filename }}
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="fbd-card">
+        <div class="fbd-label">Discussion</div>
+        {% for c in comments %}
+        <div class="fbd-comment">
+            <div class="fbd-comment-head">
+                <span class="who">{% if c.author == request.user %}You{% else %}{{ c.author.get_full_name|default:c.author.username|default:"Team" }}{% endif %}</span>
+                {% if c.author != request.user %}<span class="dev-tag">Developer</span>{% endif %}
+                <span class="when">{{ c.created_at|date:"M j, Y H:i" }}</span>
+            </div>
+            <div class="fbd-comment-body">{{ c.body }}</div>
+        </div>
+        {% empty %}
+        <p class="text-sm text-slate-500 py-2">No replies yet. The team responds here —
+            you'll also get a notification.</p>
+        {% endfor %}
+
+        <form method="post" class="mt-4 space-y-3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="comment">
+            <textarea class="fbd-input" name="body" rows="3" required
+                placeholder="Add a clarification or extra detail…"></textarea>
+            <div class="flex justify-between items-center flex-wrap gap-3">
+                <label class="fbd-file" style="cursor:pointer">
+                    + Add supporting files
+                    <input type="file" name="attachments" multiple class="hidden" id="fbd-files">
+                </label>
+                <div class="flex gap-2">
+                    <button type="submit" class="fbd-btn">Post comment</button>
+                </div>
+            </div>
+        </form>
+        <form method="post" enctype="multipart/form-data" id="fbd-attach-form" class="hidden">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="attach">
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // File picker routes into the separate attach form (can't nest forms).
+    (function () {
+        var picker = document.getElementById('fbd-files');
+        var attachForm = document.getElementById('fbd-attach-form');
+        if (!picker || !attachForm) return;
+        picker.addEventListener('change', function () {
+            if (!picker.files.length) return;
+            var dt = new DataTransfer();
+            for (var i = 0; i < picker.files.length; i++) dt.items.add(picker.files[i]);
+            var input = document.createElement('input');
+            input.type = 'file'; input.name = 'attachments'; input.multiple = true;
+            input.files = dt.files; input.style.display = 'none';
+            attachForm.appendChild(input);
+            attachForm.submit();
+        });
+    })();
+</script>
+{% endblock %}

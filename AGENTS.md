@@ -268,6 +268,42 @@ portal/views.py). Admins pass every ops gate.
   `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
   manage.py test staffops`.
 
+## Visual Feedback & Testing (`feedback` app)
+
+In-app bug/suggestion capture for selected tester accounts, plus a developer
+triage surface and a scoped API for Devin handoff.
+
+- `FeedbackAccess` — per-account enable flag. Managed at
+  `/admin/feedback/feedbackaccess/manage/` (school → user → enable/disable;
+  site superusers only — all feedback admin classes are superuser-gated).
+- `FeedbackSubmission` — immutable reporter fields (category, title,
+  description, captured page/element context, optional screenshot);
+  `reference_id` = `FB-YYYY-NNNNN` via `FeedbackNumberSequence`.
+  `FeedbackDeveloperMetadata` (1:1) holds all developer-owned fields so the
+  original is never overwritten. `FeedbackAttachment`, `FeedbackComment`
+  (`is_internal` hides developer notes from teachers), `FeedbackAuditLog`.
+- Tester UI: `templates/feedback/widget.html` + `static/feedback/widget.js/css`
+  mounted from `portal/base.html` via the `feedback_flags` context processor.
+  Element picker highlights on hover, click selects; lazy-loads html2canvas
+  for optional element screenshots (redacts `[data-feedback-sensitive]` and
+  password inputs). Reporter pages at `/feedback/my/`.
+- Developer dashboard at `/developer/feedback/` — superusers plus users with
+  an active `DeveloperAccess` grant (`can_read`/`can_write`; manage at
+  `/developer/feedback/tokens/`, superuser only).
+- Devin handoff: `feedback/devin.py` builds a Markdown/JSON implementation
+  brief; copy/download buttons on the dev detail page. Generating a brief
+  never changes status — IMPLEMENTED is a deliberate developer action.
+- API: `/api/developer/feedback/` list|detail|PATCH|comments|export|task.
+  Auth = `Authorization: Bearer fbk_…` (`DeveloperApiToken`, SHA-256 stored,
+  `can_write` scope required for mutations, optional `expires_at`, revocable).
+  A session-authenticated developer may GET (reads only — writes go through
+  the CSRF-protected HTML views).
+- Attachments served through `feedback:attachment_file` (owner or developer);
+  15 MB cap, extension whitelist (no executables).
+- Tests: `feedback/tests.py` (34 tests). Shared test command:
+  `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
+  manage.py test feedback`.
+
 ## Conventions
 
 - Multi-tenancy: models inherit `SchoolOwnedModel` (`school` FK); always scope

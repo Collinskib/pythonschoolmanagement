@@ -1,0 +1,91 @@
+{% extends 'portal/base.html' %}
+{% block title %}My Feedback | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .fb-page { padding:2rem 1.5rem; max-width:960px; margin:0 auto; }
+    .fb-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; }
+    .fb-row { display:flex; gap:16px; padding:18px 22px; border-bottom:1px solid #f1f5f9;
+        align-items:flex-start; text-decoration:none; color:inherit; transition:background .15s; }
+    .fb-row:last-child { border-bottom:none; }
+    .fb-row:hover { background:#f8fafc; }
+    .fb-ref { font:700 .78rem/1.4 ui-monospace,monospace; color:#4f46e5; white-space:nowrap; }
+    .fb-title { font-weight:700; color:#0f172a; font-size:.95rem; }
+    .fb-meta { font-size:.75rem; color:#64748b; margin-top:.3rem; display:flex; flex-wrap:wrap; gap:.9rem; }
+    .fb-status { display:inline-block; padding:3px 10px; border-radius:999px; font-size:.68rem;
+        font-weight:800; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+    .st-SUBMITTED { background:#e0e7ff; color:#4338ca; }
+    .st-UNDER_REVIEW { background:#fef3c7; color:#b45309; }
+    .st-ACCEPTED { background:#dbeafe; color:#1d4ed8; }
+    .st-IN_PROGRESS { background:#ede9fe; color:#6d28d9; }
+    .st-AWAITING_CLARIFICATION { background:#ffedd5; color:#c2410c; }
+    .st-IMPLEMENTED { background:#dcfce7; color:#15803d; }
+    .st-REJECTED { background:#fee2e2; color:#b91c1c; }
+    .st-CLOSED { background:#f1f5f9; color:#475569; }
+    .fb-cat { display:inline-block; padding:2px 8px; border-radius:999px; font-size:.66rem;
+        font-weight:800; text-transform:uppercase; letter-spacing:.04em; background:#f1f5f9; color:#475569; }
+    .fb-cat-BUG { background:#fee2e2; color:#b91c1c; }
+    .fb-cat-FEATURE { background:#dbeafe; color:#1d4ed8; }
+    .fb-cat-DESIGN { background:#fce7f3; color:#be185d; }
+    .fb-filters { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1.25rem; }
+    .fb-chip { padding:.4rem .85rem; border-radius:999px; font-size:.75rem; font-weight:700;
+        background:#fff; border:1px solid #e2e8f0; color:#475569; text-decoration:none; }
+    .fb-chip:hover { background:#f1f5f9; }
+    .fb-chip.active { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+    .fb-empty { text-align:center; padding:3.5rem 1rem; color:#64748b; font-size:.9rem; }
+    .fb-reply-dot { width:8px; height:8px; border-radius:99px; background:#16a34a; margin-top:7px; flex-shrink:0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="fb-page">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">My Feedback</h1>
+            <p class="text-sm text-slate-500 mt-1">
+                Bugs and suggestions you've reported — the team replies right here.
+            </p>
+        </div>
+        <span class="fb-ref" title="Use the floating button on any page">Tester mode on</span>
+    </div>
+
+    <div class="fb-filters">
+        <a class="fb-chip {% if not active_status %}active{% endif %}" href="{% url 'feedback:my_list' %}">All</a>
+        {% for value, label in statuses %}
+        <a class="fb-chip {% if active_status == value %}active{% endif %}"
+           href="?status={{ value }}">{{ label }}</a>
+        {% endfor %}
+    </div>
+
+    <div class="fb-card">
+        {% for s in submissions %}
+        <a class="fb-row" href="{% url 'feedback:my_detail' s.reference_id %}">
+            {% if s.comments.exists %}{% endif %}
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-3 flex-wrap">
+                    <span class="fb-ref">{{ s.reference_id }}</span>
+                    <span class="fb-cat fb-cat-{{ s.category }}">{{ s.get_category_display }}</span>
+                    <span class="fb-status st-{{ s.status }}">{{ s.get_status_display }}</span>
+                </div>
+                <div class="fb-title mt-1.5">{{ s.title }}</div>
+                <div class="fb-meta">
+                    <span>Submitted {{ s.created_at|date:"M j, Y H:i" }}</span>
+                    <span>Updated {{ s.updated_at|date:"M j, Y H:i" }}</span>
+                    {% if s.attachments.all|length %}<span>{{ s.attachments.all|length }} file{{ s.attachments.all|length|pluralize }}</span>{% endif %}
+                </div>
+            </div>
+            <svg class="w-4 h-4 text-slate-300 flex-shrink-0 mt-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </a>
+        {% empty %}
+        <div class="fb-empty">
+            <p class="font-semibold text-slate-700 mb-1">No feedback yet.</p>
+            <p>Use the floating <strong>Give Feedback</strong> button on any page to report a problem
+               or suggest an improvement.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

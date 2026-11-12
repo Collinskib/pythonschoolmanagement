@@ -100,6 +100,7 @@ INSTALLED_APPS = [
     'meals',
     'staffops',
     'passkeys',
+    'feedback',
 ]
 
 SITE_ID = 1
@@ -175,6 +176,7 @@ TEMPLATES = [
                 'portal.context_processors.notification_info',
                 'portal.context_processors.show_elective_groups',
                 'staffops.context_processors.ops_context',
+                'feedback.context_processors.feedback_flags',
             ],
         },
     },

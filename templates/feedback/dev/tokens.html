@@ -1,0 +1,122 @@
+{% extends 'portal/base.html' %}
+{% block title %}Developer Access & API Tokens | Feedback{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+    .tk-page { padding:2rem 1.5rem; max-width:960px; margin:0 auto; }
+    .tk-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:1.35rem 1.5rem; margin-bottom:1.25rem; }
+    .tk-label { font-size:.66rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#94a3b8; margin-bottom:.6rem; }
+    .tk-table { width:100%; border-collapse:collapse; }
+    .tk-table th { font-size:.64rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
+        color:#94a3b8; text-align:left; padding:.5rem .6rem; border-bottom:2px solid #e2e8f0; }
+    .tk-table td { padding:.6rem; border-bottom:1px solid #f1f5f9; font-size:.8rem; color:#334155; }
+    .tk-input { border:1px solid #cbd5e1; border-radius:.5rem; padding:.5rem .7rem;
+        font:500 .82rem/1.4 ui-sans-serif,system-ui; color:#0f172a; }
+    .tk-btn { border:0; border-radius:.5rem; padding:.55rem 1.1rem; cursor:pointer;
+        font:700 .8rem/1 ui-sans-serif,system-ui; background:#4f46e5; color:#fff; }
+    .tk-btn:hover { background:#4338ca; }
+    .tk-btn-danger { background:#fee2e2; color:#b91c1c; }
+    .tk-btn-danger:hover { background:#fecaca; }
+    .tk-badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:.64rem;
+        font-weight:800; text-transform:uppercase; }
+    .tk-on { background:#dcfce7; color:#15803d; }
+    .tk-off { background:#f1f5f9; color:#64748b; }
+    .tk-dead { background:#fee2e2; color:#b91c1c; }
+    .tk-back { font-size:.8rem; font-weight:600; color:#4f46e5; text-decoration:none; }
+    .tk-code { font:12px/1.6 ui-monospace,monospace; background:#f1f5f9; padding:.8rem 1rem;
+        border-radius:.6rem; overflow-x:auto; white-space:pre; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="tk-page">
+    <a class="tk-back" href="{% url 'feedback:dev_dashboard' %}">&larr; Triage</a>
+    <h1 class="text-2xl font-black text-slate-900 mt-3 mb-5">Developer access &amp; API tokens</h1>
+
+    <div class="tk-card">
+        <div class="tk-label">API tokens — for Devin / automation (Bearer auth)</div>
+        <table class="tk-table">
+            <thead><tr><th>Name</th><th>Prefix</th><th>Identity</th><th>Scopes</th>
+                <th>Expires</th><th>Last used</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for t in tokens %}
+            <tr>
+                <td><strong>{{ t.name }}</strong></td>
+                <td><code>{{ t.prefix }}…</code></td>
+                <td>{{ t.user.username }}</td>
+                <td>{% if t.can_read %}read{% endif %}{% if t.can_write %} write{% endif %}</td>
+                <td>{{ t.expires_at|date:"Y-m-d H:i"|default:"never" }}</td>
+                <td>{{ t.last_used_at|date:"Y-m-d H:i"|default:"never" }}</td>
+                <td>{% if t.is_active %}<span class="tk-badge tk-on">Active</span>
+                    {% else %}<span class="tk-badge tk-dead">Dead</span>{% endif %}</td>
+                <td>{% if t.is_active %}
+                    <form method="post"><input type="hidden" name="action" value="revoke">
+                        {% csrf_token %}<input type="hidden" name="token_id" value="{{ t.pk }}">
+                        <button class="tk-btn tk-btn-danger" type="submit">Revoke</button></form>
+                    {% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="8" class="text-slate-400 py-4">No tokens yet.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+
+        <form method="post" class="mt-4 flex flex-wrap items-end gap-3">
+            {% csrf_token %}<input type="hidden" name="action" value="create">
+            <div><label class="tk-label" style="margin-bottom:.2rem">Token name</label>
+                <input class="tk-input" name="name" required placeholder="e.g. devin-agent"></div>
+            <div><label class="tk-label" style="margin-bottom:.2rem">Expires (days, blank = never)</label>
+                <input class="tk-input" name="expires_days" type="number" min="1" placeholder="90"></div>
+            <label class="text-xs text-slate-600 flex items-center gap-2 pb-2">
+                <input type="checkbox" name="can_write"> can write (PATCH / comments)</label>
+            <button class="tk-btn" type="submit">Create token</button>
+        </form>
+    </div>
+
+    <div class="tk-card">
+        <div class="tk-label">Developer accounts — dashboard access grants</div>
+        <table class="tk-table">
+            <thead><tr><th>User</th><th>Read</th><th>Write</th><th>Granted by</th>
+                <th>Granted</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for d in developers %}
+            <tr>
+                <td><strong>{{ d.user.username }}</strong></td>
+                <td>{{ d.can_read|yesno:"yes,no" }}</td>
+                <td>{{ d.can_write|yesno:"yes,no" }}</td>
+                <td>{{ d.granted_by.username|default:"—" }}</td>
+                <td>{{ d.granted_at|date:"Y-m-d" }}</td>
+                <td>{% if d.is_active %}<span class="tk-badge tk-on">Active</span>
+                    {% else %}<span class="tk-badge tk-off">Revoked</span>{% endif %}</td>
+                <td>{% if d.is_active %}
+                    <form method="post" action="{% url 'feedback:dev_revoke' d.pk %}">{% csrf_token %}
+                        <button class="tk-btn tk-btn-danger" type="submit">Revoke</button></form>
+                    {% endif %}</td>
+            </tr>
+            {% empty %}<tr><td colspan="7" class="text-slate-400 py-4">No extra developers — superusers always have access.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+
+        <form method="post" action="{% url 'feedback:dev_grant' %}" class="mt-4 flex flex-wrap items-end gap-3">
+            {% csrf_token %}
+            <div><label class="tk-label" style="margin-bottom:.2rem">Username</label>
+                <input class="tk-input" name="username" required placeholder="existing user"></div>
+            <label class="text-xs text-slate-600 flex items-center gap-2 pb-2">
+                <input type="checkbox" name="can_write" checked> write access</label>
+            <button class="tk-btn" type="submit">Grant access</button>
+        </form>
+    </div>
+
+    <div class="tk-card">
+        <div class="tk-label">API usage</div>
+        <div class="tk-code">GET   /api/developer/feedback/                  list (filters: school, teacher, category, status, priority, from, to, q, page)
+GET   /api/developer/feedback/&lt;REF&gt;/             full detail
+PATCH /api/developer/feedback/&lt;REF&gt;/             update status, priority, internal_*, tags, assigned_to… (write scope)
+POST  /api/developer/feedback/&lt;REF&gt;/comments/    {"body": "…", "is_internal": true}  (write scope)
+GET   /api/developer/feedback/&lt;REF&gt;/task/        Devin brief (markdown / ?format=json)
+GET   /api/developer/feedback/export/               JSON bundle (?format=markdown for briefs)
+
+Auth: Authorization: Bearer fbk_…</div>
+    </div>
+</div>
+{% endblock %}

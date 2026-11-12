@@ -1,0 +1,234 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ feedback.reference_id }} | Feedback Triage{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .dd-page { padding:2rem 1.5rem; max-width:1200px; margin:0 auto; }
+    .dd-grid { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:1.25rem; align-items:start; }
+    @media (max-width:900px){ .dd-grid{ grid-template-columns:1fr; } }
+    .dd-card { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:1.35rem 1.5rem; margin-bottom:1.25rem; }
+    .dd-label { font-size:.66rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#94a3b8; margin-bottom:.5rem; }
+    .dd-title { font-size:1.35rem; font-weight:800; color:#0f172a; margin:.45rem 0 .2rem; }
+    .dd-ref { font:700 .8rem/1 ui-monospace,monospace; color:#4f46e5; }
+    .dd-meta { font-size:.75rem; color:#64748b; display:flex; flex-wrap:wrap; gap:1rem; }
+    .dd-desc { font-size:.9rem; color:#334155; line-height:1.65; white-space:pre-wrap; margin-top:1rem; }
+    .dd-kv { font-size:.8rem; color:#475569; line-height:1.9; }
+    .dd-kv code { background:#f1f5f9; padding:.1rem .45rem; border-radius:.3rem; font-size:.72rem; word-break:break-all; }
+    .dd-kv .k { color:#94a3b8; font-weight:700; font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; margin-right:.4rem; }
+    .dd-shot { max-width:100%; border:1px solid #e2e8f0; border-radius:.6rem; margin-top:.6rem; cursor:zoom-in; }
+    .dd-file { display:inline-flex; align-items:center; gap:.45rem; padding:.45rem .8rem; border:1px solid #e2e8f0;
+        border-radius:.5rem; font-size:.78rem; font-weight:600; color:#334155; text-decoration:none; background:#fff; }
+    .dd-file:hover { border-color:#c7d2fe; color:#4f46e5; }
+    .dd-badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:.66rem;
+        font-weight:800; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+    .st-SUBMITTED { background:#e0e7ff; color:#4338ca; }
+    .st-UNDER_REVIEW { background:#fef3c7; color:#b45309; }
+    .st-ACCEPTED { background:#dbeafe; color:#1d4ed8; }
+    .st-IN_PROGRESS { background:#ede9fe; color:#6d28d9; }
+    .st-AWAITING_CLARIFICATION { background:#ffedd5; color:#c2410c; }
+    .st-IMPLEMENTED { background:#dcfce7; color:#15803d; }
+    .st-REJECTED { background:#fee2e2; color:#b91c1c; }
+    .st-CLOSED { background:#f1f5f9; color:#475569; }
+
+    .dd-field { margin-bottom:.8rem; }
+    .dd-field label { display:block; font-size:.68rem; font-weight:800; letter-spacing:.06em;
+        text-transform:uppercase; color:#64748b; margin-bottom:.25rem; }
+    .dd-field input[type=text], .dd-field select, .dd-field textarea {
+        width:100%; border:1px solid #cbd5e1; border-radius:.5rem; padding:.5rem .7rem;
+        font:500 .82rem/1.45 ui-sans-serif,system-ui; color:#0f172a; background:#fff; }
+    .dd-field textarea { min-height:4.5rem; resize:vertical; }
+    .dd-field input:focus,.dd-field select:focus,.dd-field textarea:focus {
+        outline:2px solid #a5b4fc; border-color:#6366f1; }
+    .dd-row2 { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; }
+    .dd-btn { border:0; border-radius:.55rem; padding:.6rem 1.2rem; cursor:pointer;
+        font:700 .82rem/1 ui-sans-serif,system-ui; background:#4f46e5; color:#fff; }
+    .dd-btn:hover { background:#4338ca; }
+    .dd-btn-ghost { background:#f1f5f9; color:#334155; }
+    .dd-btn-ghost:hover { background:#e2e8f0; }
+    .dd-btn-danger { background:#fee2e2; color:#b91c1c; }
+
+    .dd-comment { padding:.9rem 0; border-bottom:1px solid #f1f5f9; }
+    .dd-comment:last-child { border-bottom:0; }
+    .dd-comment.internal { background:#fffbeb; margin:0 -0.6rem; padding:.9rem .6rem; border-radius:.5rem; }
+    .dd-chead { display:flex; gap:.6rem; align-items:baseline; font-size:.76rem; }
+    .dd-chead .who { font-weight:700; color:#0f172a; }
+    .dd-tag { font-size:.6rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em;
+        padding:.1rem .45rem; border-radius:99px; }
+    .dd-tag-int { background:#fef3c7; color:#b45309; }
+    .dd-tag-pub { background:#dcfce7; color:#15803d; }
+    .dd-chead .when { color:#94a3b8; }
+    .dd-cbody { font-size:.85rem; color:#334155; line-height:1.6; margin-top:.3rem; white-space:pre-wrap; }
+
+    .dd-audit { font-size:.74rem; color:#64748b; line-height:1.9; max-height:16rem; overflow-y:auto; }
+    .dd-audit code { background:#f1f5f9; padding:0 .35rem; border-radius:.25rem; }
+    .dd-pre { background:#0f172a; color:#e2e8f0; border-radius:.8rem; padding:1rem 1.2rem;
+        font:12px/1.6 ui-monospace,monospace; max-height:26rem; overflow:auto; white-space:pre-wrap; word-break:break-word; }
+    .dd-back { font-size:.8rem; font-weight:600; color:#4f46e5; text-decoration:none; }
+    .dd-immutable { font-size:.68rem; color:#94a3b8; font-style:italic; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dd-page">
+    <div class="flex items-center justify-between flex-wrap gap-3">
+        <a class="dd-back" href="{% url 'feedback:dev_dashboard' %}">&larr; Triage</a>
+        <span class="dd-immutable">Teacher submission is read-only — your edits go in the developer panel.</span>
+    </div>
+
+    <div class="dd-grid mt-4">
+        <!-- ── LEFT: original report ─────────────────────────── -->
+        <div>
+            <div class="dd-card">
+                <div class="flex items-center gap-3 flex-wrap">
+                    <span class="dd-ref">{{ feedback.reference_id }}</span>
+                    <span class="dd-badge st-{{ feedback.status }}">{{ feedback.get_status_display }}</span>
+                    <span class="dd-badge" style="background:#f1f5f9;color:#475569">{{ feedback.get_category_display }}</span>
+                </div>
+                <h1 class="dd-title">{{ feedback.title }}</h1>
+                <div class="dd-meta">
+                    <span>{{ feedback.school.name }} ({{ feedback.school.code }})</span>
+                    <span>by {{ feedback.submitted_by.get_full_name|default:feedback.submitted_by.username }}</span>
+                    <span>{{ feedback.created_at|date:"M j, Y H:i" }}</span>
+                    <span>suggested: {{ feedback.get_suggested_priority_display }}</span>
+                </div>
+                <div class="dd-desc">{{ feedback.description }}</div>
+            </div>
+
+            <div class="dd-card">
+                <div class="dd-label">Captured context</div>
+                <div class="dd-kv">
+                    <div><span class="k">Page</span><code>{{ feedback.page_url|default:"—" }}</code></div>
+                    <div><span class="k">Page title</span>{{ feedback.page_title|default:"—" }}</div>
+                    <div><span class="k">Element</span><code>{{ feedback.element_type|default:"—" }}{% if feedback.element_identifier %} · {{ feedback.element_identifier }}{% endif %}</code></div>
+                    {% if feedback.element_text %}<div><span class="k">Element text</span>“{{ feedback.element_text }}”</div>{% endif %}
+                    {% if feedback.element_selector %}<div><span class="k">Selector</span><code>{{ feedback.element_selector }}</code></div>{% endif %}
+                    {% if feedback.client_metadata.userAgent %}
+                    <div><span class="k">Browser</span>{{ feedback.client_metadata.userAgent|truncatechars:120 }}</div>{% endif %}
+                    {% if feedback.client_metadata.viewport %}
+                    <div><span class="k">Viewport</span>{{ feedback.client_metadata.viewport.w }}×{{ feedback.client_metadata.viewport.h }}
+                        · screen {{ feedback.client_metadata.screen.w }}×{{ feedback.client_metadata.screen.h }}</div>{% endif %}
+                    {% if feedback.element_metadata %}
+                    <div><span class="k">Element meta</span><code>{{ feedback.element_metadata|pprint }}</code></div>{% endif %}
+                </div>
+                {% if feedback.screenshot %}
+                <a href="{% url 'feedback:screenshot_file' feedback.reference_id %}" target="_blank">
+                    <img class="dd-shot" src="{% url 'feedback:screenshot_file' feedback.reference_id %}" alt="Captured screenshot"></a>
+                {% endif %}
+                {% if feedback.attachments.exists %}
+                <div class="mt-3 flex flex-wrap gap-2">
+                    {% for a in feedback.attachments.all %}
+                    <a class="dd-file" href="{% url 'feedback:attachment_file' a.pk %}">📎 {{ a.original_filename }}
+                        <span style="color:#94a3b8;font-weight:500">({{ a.size|filesizeformat }})</span></a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="dd-card">
+                <div class="dd-label">Discussion — internal notes are never shown to the teacher</div>
+                {% for c in comments %}
+                <div class="dd-comment {% if c.is_internal %}internal{% endif %}">
+                    <div class="dd-chead">
+                        <span class="who">{{ c.author.get_full_name|default:c.author.username|default:"System" }}</span>
+                        {% if c.is_internal %}<span class="dd-tag dd-tag-int">Internal</span>
+                        {% else %}<span class="dd-tag dd-tag-pub">Public</span>{% endif %}
+                        <span class="when">{{ c.created_at|date:"M j, Y H:i" }}</span>
+                    </div>
+                    <div class="dd-cbody">{{ c.body }}</div>
+                </div>
+                {% empty %}<p class="text-sm text-slate-500 py-2">No comments yet.</p>{% endfor %}
+
+                {% if can_write %}
+                <form method="post" class="mt-4 space-y-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="comment">
+                    <textarea name="body" rows="3" required class="dd-field"
+                        style="width:100%;border:1px solid #cbd5e1;border-radius:.5rem;padding:.55rem .7rem;font:500 .82rem/1.5 ui-sans-serif,system-ui"
+                        placeholder="Comment…"></textarea>
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <label class="text-xs text-slate-600 flex items-center gap-2">
+                            <input type="checkbox" name="is_internal" checked> Internal note (hidden from teacher)
+                        </label>
+                        <button class="dd-btn" type="submit">Post</button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+
+            <div class="dd-card">
+                <div class="dd-label">Audit trail</div>
+                <div class="dd-audit">
+                    {% for a in audits %}
+                    <div>{{ a.created_at|date:"M j H:i" }} · <strong>{{ a.actor.username|default:"system" }}</strong>
+                        {{ a.action }}{% if a.field %} <code>{{ a.field }}</code>{% endif %}
+                        {% if a.previous_value or a.new_value %}— {{ a.previous_value|truncatechars:40 }} → {{ a.new_value|truncatechars:60 }}{% endif %}</div>
+                    {% empty %}<div>No recorded changes.</div>{% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- ── RIGHT: developer panel ────────────────────────── -->
+        <div>
+            {% if can_write %}
+            <div class="dd-card">
+                <div class="dd-label">Developer management</div>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update">
+                    <div class="dd-row2">
+                        <div class="dd-field"><label>Status</label>{{ meta_form.status }}</div>
+                        <div class="dd-field"><label>Priority</label>{{ meta_form.priority }}</div>
+                    </div>
+                    <div class="dd-row2">
+                        <div class="dd-field"><label>Assigned to</label>
+                            <select name="assigned_to">
+                                <option value="">Unassigned</option>
+                                {% for d in developers %}
+                                <option value="{{ d.pk }}" {% if meta.assigned_to_id == d.pk %}selected{% endif %}>{{ d.username }}</option>
+                                {% endfor %}
+                            </select></div>
+                        <div class="dd-field"><label>Complexity</label>{{ meta_form.estimated_complexity }}</div>
+                    </div>
+                    <div class="dd-field"><label>Internal title</label>{{ meta_form.internal_title }}</div>
+                    <div class="dd-field"><label>Internal description</label>{{ meta_form.internal_description }}</div>
+                    <div class="dd-field"><label>Developer notes</label>{{ meta_form.developer_notes }}</div>
+                    <div class="dd-field"><label>Tags (comma-separated)</label>{{ meta_form.tags }}</div>
+                    <div class="dd-field"><label>Resolution notes</label>{{ meta_form.resolution_notes }}</div>
+                    <button class="dd-btn w-full" type="submit">Save developer fields</button>
+                </form>
+            </div>
+            {% endif %}
+
+            <div class="dd-card">
+                <div class="dd-label">Devin task</div>
+                <p class="text-xs text-slate-500 mb-3">Structured implementation brief —
+                    copy it into Devin or download it. Generating it does not change status.</p>
+                <div class="flex gap-2 flex-wrap mb-3">
+                    <button type="button" class="dd-btn" id="dd-copy">Copy task</button>
+                    <a class="dd-btn dd-btn-ghost" style="text-decoration:none"
+                       href="{% url 'feedback:devin_task' feedback.reference_id %}?format=md">Markdown</a>
+                    <a class="dd-btn dd-btn-ghost" style="text-decoration:none"
+                       href="{% url 'feedback:devin_task' feedback.reference_id %}?format=json">JSON</a>
+                </div>
+                <pre class="dd-pre" id="dd-task-md">{{ devin_markdown }}</pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.getElementById('dd-copy').addEventListener('click', function () {
+        var md = document.getElementById('dd-task-md').textContent;
+        var btn = this;
+        navigator.clipboard.writeText(md).then(function () {
+            btn.textContent = 'Copied ✓';
+            setTimeout(function () { btn.textContent = 'Copy task'; }, 1600);
+        });
+    });
+</script>
+{% endblock %}

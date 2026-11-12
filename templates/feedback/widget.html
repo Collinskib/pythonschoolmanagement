@@ -1,0 +1,21 @@
+{% comment %}Floating visual-feedback launcher — included from portal/base.html,
+rendered only for accounts with FeedbackAccess.enabled (FEEDBACK_ENABLED).{% endcomment %}
+{% if FEEDBACK_ENABLED %}
+{% load static %}
+<link rel="stylesheet" href="{% static 'feedback/widget.css' %}">
+<div id="mef-root"
+     data-submit-url="{% url 'feedback:submit' %}"
+     data-my-url="{% url 'feedback:my_list' %}"
+     data-h2c-url="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js">
+    {% csrf_token %}
+    <button type="button" id="mef-launch" class="mef-launch" aria-haspopup="true"
+            aria-label="Give feedback">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M7 8h10M7 12h6m-9 8l3.5-3.5H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+        </svg>
+        Give Feedback
+    </button>
+</div>
+<script src="{% static 'feedback/widget.js' %}" defer></script>
+{% endif %}
