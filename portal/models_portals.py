@@ -68,12 +68,23 @@ class ExamPaper(SchoolOwnedModel):
     day = models.ForeignKey(ExamDay, on_delete=models.CASCADE, related_name='papers')
     session = models.ForeignKey(ExamSession, on_delete=models.CASCADE, related_name='papers')
     grade = models.ForeignKey(GradeDefinition, on_delete=models.CASCADE)
-    subject = models.ForeignKey(Subject, on_delete=models.CASCADE)
+    # Nullable for custom papers that don't map to a Subject (e.g.
+    # "English Paper 1") — name then lives in custom_name.
+    subject = models.ForeignKey(Subject, on_delete=models.CASCADE, null=True, blank=True)
+    custom_name = models.CharField(max_length=120, blank=True)
     teachers = models.ManyToManyField(TeacherProfile, blank=True, through='ExamPaperTeacher', related_name='exam_papers')
 
     class Meta:
         ordering = ['day__date', 'session__order']
         unique_together = (('schedule', 'day', 'session', 'grade'),)
+
+    @property
+    def display_name(self):
+        if self.custom_name:
+            return self.custom_name
+        if self.subject_id:
+            return getattr(self.subject, 'code', None) or self.subject.name
+        return 'Paper'
 
 
 class ExamPaperTeacher(SchoolOwnedModel):
