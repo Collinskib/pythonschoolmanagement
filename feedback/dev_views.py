@@ -4,7 +4,7 @@ import json as jsonlib
 from datetime import timedelta
 
 from django.contrib import messages
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -26,6 +26,11 @@ def _filtered_submissions(request):
     qs = (FeedbackSubmission.objects
           .select_related('school', 'submitted_by', 'dev_metadata',
                           'dev_metadata__assigned_to')
+          .prefetch_related(Prefetch(
+              'comments',
+              queryset=FeedbackComment.objects.select_related('author')
+                                              .order_by('-created_at'),
+              to_attr='recent_comments'))
           .annotate(comment_count=Count('comments')))
 
     school = request.GET.get('school')

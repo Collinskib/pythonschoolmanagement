@@ -134,7 +134,7 @@
     <table class="dv-table">
         <thead><tr>
             <th>Ref</th><th>School</th><th>Teacher</th><th>Title</th><th>Category</th>
-            <th>Priority</th><th>Status</th><th>Submitted</th><th>Updated</th><th>Assigned</th>
+            <th>Priority</th><th>Status</th><th>Submitted</th><th>Updated</th><th>Assigned</th><th>Latest comment</th>
         </tr></thead>
         <tbody>
         {% for s in submissions %}
@@ -151,9 +151,17 @@
             <td class="dv-sub">{{ s.created_at|date:"M j, Y H:i" }}</td>
             <td class="dv-sub">{{ s.updated_at|date:"M j, Y H:i" }}</td>
             <td class="dv-sub">{% if s.dev_metadata.assigned_to %}{{ s.dev_metadata.assigned_to.username }}{% else %}—{% endif %}</td>
+            <td class="dv-sub" style="max-width:260px">
+                {% with c=s.recent_comments.0 %}
+                {% if c %}
+                    <div class="dv-tt">{{ c.body|truncatechars:80 }}{% if c.is_internal %} <span class="dv-badge" style="background:#fef3c7;color:#92400e">internal</span>{% endif %}</div>
+                    <div class="dv-sub">{{ c.author.username }} · {{ c.created_at|date:"M j, H:i" }}</div>
+                {% else %}—{% endif %}
+                {% endwith %}
+            </td>
         </tr>
         {% empty %}
-        <tr><td colspan="10" class="text-center text-slate-400 py-10">No submissions match.</td></tr>
+        <tr><td colspan="11" class="text-center text-slate-400 py-10">No submissions match.</td></tr>
         {% endfor %}
         </tbody>
     </table>
