@@ -195,6 +195,12 @@ class FeedbackSubmission(SchoolOwnedModel):
     enrichment lives on FeedbackDeveloperMetadata so the original report is
     never overwritten."""
 
+    # School is nullable: platform-level testers (e.g. a superuser without
+    # a school) must still be able to submit — reporter tenancy is enforced
+    # via submitted_by everywhere it matters.
+    school = models.ForeignKey(
+        School, on_delete=models.CASCADE, null=True, blank=True)
+
     class Category(models.TextChoices):
         BUG = 'BUG', 'Bug / something is not working'
         DESIGN = 'DESIGN', 'Design improvement'

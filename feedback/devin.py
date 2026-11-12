@@ -35,7 +35,8 @@ def build_task_payload(feedback) -> dict:
     return {
         'reference_id': feedback.reference_id,
         'generated_at': timezone.now().isoformat(),
-        'school': {'name': feedback.school.name, 'code': feedback.school.code},
+        'school': {'name': feedback.school.name, 'code': feedback.school.code}
+                  if feedback.school else None,
         'reporter': {
             'username': feedback.submitted_by.username,
             'name': feedback.submitted_by.get_full_name(),
