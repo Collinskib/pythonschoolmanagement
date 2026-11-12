@@ -13,14 +13,13 @@ from django.contrib.sitemaps.views import sitemap
 from assessments import link_views
 from elections import link_views as elink_views
 from elections import views as views_elections
-from portal.views import BlogSitemap, PortalSitemap, CategorySitemap, SwapSitemap, DocsSitemap
+from portal.views import BlogSitemap, PortalSitemap, CategorySitemap, SwapSitemap
 
 sitemaps = {
     'blog': BlogSitemap,
     'categories': CategorySitemap,
     'pages': PortalSitemap,
     'swaps': SwapSitemap,
-    'docs': DocsSitemap,
 }
 
 def google_verify(request):
@@ -56,7 +55,8 @@ def robots_txt(request):
         "Disallow: /analytics/\n"
         "Disallow: /admin/\n"
         "Disallow: /manage/\n"
-        "Disallow: /api/\n\n"
+        "Disallow: /api/\n"
+        "Disallow: /docs/\n\n"
         "# Block access to user-specific setup, workflows, and search query noise\n"
         "Disallow: /setup-school/\n"
         "Disallow: /password-reset/\n"

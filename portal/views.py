@@ -22223,14 +22223,18 @@ def _docs_categories():
     return categories
 
 
+@login_required
 def docs_index(request):
-    """Public documentation home — tutorials grouped by category."""
-    return render(request, 'portal/docs/index.html', {
+    """Staff documentation home — tutorials grouped by category (login only)."""
+    response = render(request, 'portal/docs/index.html', {
         'categories': _docs_categories(),
         'article_count': len(DOCS_ARTICLES),
     })
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
 
 
+@login_required
 def docs_article(request, slug):
     article = _DOCS_BY_SLUG.get(slug)
     if not article:
@@ -22239,7 +22243,7 @@ def docs_article(request, slug):
     idx = DOCS_ARTICLES.index(article)
     blocks = _docs_blocks(article)
     template = article.get('template') or 'portal/docs/article.html'
-    return render(request, template, {
+    response = render(request, template, {
         'article': article,
         'articles': DOCS_ARTICLES,
         'docs_categories': _docs_categories(),
@@ -22249,6 +22253,8 @@ def docs_article(request, slug):
         'blocks': blocks,
         'toc': [b for b in blocks if b['type'] == 'h2'],
     })
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
 
 
 class DocsSitemap(Sitemap):
