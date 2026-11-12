@@ -308,10 +308,14 @@ triage surface and a scoped API for Devin handoff.
   used for automation should be whitelisted"). Use `scripts/fb_api.py`
   instead: it drives a headless Chromium through the challenge, then calls
   the API from inside the page with a bearer token. Token lives in `.env`
-  as `FEEDBACK_DEV_API_TOKEN` (gitignored). Commands: `list [query]`,
-  `get <REF>`, `patch <REF> '{...}'`, `comment <REF> '{...}'`,
-  `task <REF>`, `export`. E.g.
-  `venv/bin/python scripts/fb_api.py list "status=SUBMITTED"`.
+  as `FEEDBACK_DEV_API_TOKEN` (gitignored).
+- **Read workflow**: run `venv/bin/python scripts/fb_api.py sync` ONCE —
+  it pulls the full export (every submission with details/comments) into
+  `.feedback_cache.json` (gitignored, 10-min TTL). `list` and `get`
+  then answer instantly from the cache; pass `--fresh` to force a fetch.
+  Writes (`patch`, `comment`) always hit the API live.
+- Commands: `sync`, `list [query]`, `get <REF>`, `patch <REF> '{...}'`,
+  `comment <REF> '{...}'`, `task <REF>`, `export`.
 
 ## Conventions
 

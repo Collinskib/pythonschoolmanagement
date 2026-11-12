@@ -6,8 +6,11 @@ browser solves its JS challenge, after which the cleared session cookie
 lets us fetch() the API from inside the page.
 
 Usage:
-    venv/bin/python scripts/fb_api.py list "status=SUBMITTED&page=1"
-    venv/bin/python scripts/fb_api.py get FB-2026-00001
+    venv/bin/python scripts/fb_api.py sync        # ONE request: fetch everything,
+                                                  # cache to .feedback_cache.json
+    venv/bin/python scripts/fb_api.py list        # reads cache when < 10 min old
+    venv/bin/python scripts/fb_api.py get FB-2026-00001        # cached too
+    venv/bin/python scripts/fb_api.py get FB-2026-00001 --fresh  # bypass cache
     venv/bin/python scripts/fb_api.py patch FB-2026-00001 '{"status": "UNDER_REVIEW"}'
     venv/bin/python scripts/fb_api.py comment FB-2026-00001 '{"body": "...", "is_internal": true}'
     venv/bin/python scripts/fb_api.py task FB-2026-00001
@@ -23,6 +26,38 @@ from playwright.sync_api import sync_playwright
 
 BASE = "https://mwalimuease.com"
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+CACHE_PATH = Path(__file__).resolve().parent.parent / ".feedback_cache.json"
+CACHE_TTL = 600  # seconds; pass --fresh to bypass
+
+
+def load_cache():
+    if not CACHE_PATH.exists():
+        return None
+    import time
+    if time.time() - CACHE_PATH.stat().st_mtime > CACHE_TTL:
+        return None
+    try:
+        return json.loads(CACHE_PATH.read_text())
+    except (json.JSONDecodeError, OSError):
+        return None
+
+
+def save_cache(payload):
+    CACHE_PATH.write_text(json.dumps(payload, indent=2))
+    try:
+        CACHE_PATH.chmod(0o600)
+    except OSError:
+        pass
+
+
+def cache_get(ref):
+    data = load_cache()
+    if not data:
+        return None
+    for fb in data.get("results", []):
+        if fb.get("reference_id") == ref:
+            return fb
+    return None
 
 
 def load_token():
@@ -112,32 +147,70 @@ def fetch_in_browser(token, calls):
         return results
 
 
-def main():
-    token = load_token()
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "list"
-
-    if cmd == "list":
-        qs = sys.argv[2] if len(sys.argv) > 2 else ""
-        method, path, body = "GET", f"/api/developer/feedback/?{qs}", None
-    elif cmd == "get":
-        method, path, body = "GET", f"/api/developer/feedback/{sys.argv[2]}/", None
-    elif cmd == "patch":
-        method, path, body = "PATCH", f"/api/developer/feedback/{sys.argv[2]}/", json.loads(sys.argv[3])
-    elif cmd == "comment":
-        method, path, body = "POST", f"/api/developer/feedback/{sys.argv[2]}/comments/", json.loads(sys.argv[3])
-    elif cmd == "task":
-        method, path, body = "GET", f"/api/developer/feedback/{sys.argv[2]}/task/", None
-    elif cmd == "export":
-        method, path, body = "GET", "/api/developer/feedback/export/", None
-    else:
-        sys.exit(f"unknown command: {cmd}")
-
-    r = fetch_in_browser(token, [(method, path, body)])[0]
+def _print_response(r):
     print(f"HTTP {r['status']}")
     try:
         print(json.dumps(json.loads(r["text"]), indent=2)[:20000])
     except json.JSONDecodeError:
         print(r["text"][:3000])
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--fresh"]
+    fresh = "--fresh" in sys.argv
+    cmd = args[0] if args else "list"
+
+    # Cached reads: a fresh .feedback_cache.json answers without a browser.
+    if not fresh:
+        if cmd == "list":
+            data = load_cache()
+            if data is not None:
+                print(f"(cached — {CACHE_PATH})")
+                print(json.dumps(data, indent=2)[:20000])
+                return
+        elif cmd == "get":
+            fb = cache_get(args[1])
+            if fb is not None:
+                print(f"(cached — {CACHE_PATH})")
+                print(json.dumps(fb, indent=2)[:20000])
+                return
+
+    token = load_token()
+
+    if cmd == "sync":
+        # One request → full export of every submission with details,
+        # saved locally. Subsequent list/get/task reads use the cache.
+        r = fetch_in_browser(token, [("GET", "/api/developer/feedback/export/", None)])[0]
+        if r["status"] != 200:
+            _print_response(r)
+            sys.exit(1)
+        payload = json.loads(r["text"])
+        save_cache(payload)
+        print(f"Synced {payload['count']} submissions -> {CACHE_PATH}")
+        for fb in payload.get("results", []):
+            print(
+                f"  {fb['reference_id']}  {fb['status']:<22} "
+                f"{fb['category']:<8} {fb['title'][:60]}"
+            )
+        return
+
+    if cmd == "list":
+        qs = args[1] if len(args) > 1 else ""
+        method, path, body = "GET", f"/api/developer/feedback/?{qs}", None
+    elif cmd == "get":
+        method, path, body = "GET", f"/api/developer/feedback/{args[1]}/", None
+    elif cmd == "patch":
+        method, path, body = "PATCH", f"/api/developer/feedback/{args[1]}/", json.loads(args[2])
+    elif cmd == "comment":
+        method, path, body = "POST", f"/api/developer/feedback/{args[1]}/comments/", json.loads(args[2])
+    elif cmd == "task":
+        method, path, body = "GET", f"/api/developer/feedback/{args[1]}/task/", None
+    elif cmd == "export":
+        method, path, body = "GET", "/api/developer/feedback/export/", None
+    else:
+        sys.exit(f"unknown command: {cmd}")
+
+    _print_response(fetch_in_browser(token, [(method, path, body)])[0])
 
 
 if __name__ == "__main__":
