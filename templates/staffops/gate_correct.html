@@ -1,0 +1,60 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Correct Movement #{{ movement.pk }} | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Correct Movement #{{ movement.pk }}</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">
+            {{ movement.student.first_name }} {{ movement.student.last_name }} ·
+            {{ movement.get_direction_display }} at {{ movement.timestamp|date:"M d, H:i" }} ·
+            every correction is audit-logged
+        </p>
+    </div>
+    <a href="{% url 'staffops:movement_history' %}" class="cm-btn-ghost">← History</a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="cm-card p-6">
+        <form method="post" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="cm-label">Field to correct</label>
+                <select name="field" class="cm-input">
+                    <option value="timestamp">Timestamp</option>
+                    <option value="direction">Direction</option>
+                    <option value="remarks">Remarks</option>
+                </select>
+            </div>
+            <div>
+                <label class="cm-label">New value</label>
+                <input type="text" name="new_value" class="cm-input" required
+                       placeholder="timestamp: 2025-01-31 08:30 · direction: IN/OUT · remarks: text">
+                <p class="text-xs text-slate-400 font-semibold mt-1">For timestamp use YYYY-MM-DD HH:MM. Current: {{ movement.timestamp|date:"Y-m-d H:i" }} / {{ movement.direction }} / {{ movement.remarks|default:"—" }}</p>
+            </div>
+            <div>
+                <label class="cm-label">Reason for correction *</label>
+                <input type="text" name="reason" class="cm-input" required>
+            </div>
+            <button type="submit" class="cm-btn">Apply correction</button>
+        </form>
+    </div>
+
+    <div class="cm-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-black text-slate-900">Correction history</h2></div>
+        <table class="w-full">
+            <tbody class="divide-y divide-slate-100">
+                {% for c in corrections %}
+                <tr>
+                    <td class="cm-td text-xs font-bold">{{ c.field }}</td>
+                    <td class="cm-td text-xs">{{ c.old_value }} → {{ c.new_value }}</td>
+                    <td class="cm-td text-xs">{{ c.reason }}</td>
+                    <td class="cm-td text-xs">{{ c.corrected_by.get_full_name|default:"—" }} · {{ c.created_at|date:"M d, H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No corrections on this record.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

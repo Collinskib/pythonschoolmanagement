@@ -1,0 +1,45 @@
+{% extends 'staffops/base_ops.html' %}
+{% load custom_filters %}
+{% block title %}Operations Overview | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Support-Staff Operations</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Who holds which operational role — assign roles under <a class="text-emerald-700 font-bold" href="{% url 'portal:support_staff_list' %}">Support Staff</a></p>
+    </div>
+    <a href="{% url 'portal:support_staff_list' %}" class="cm-btn">Manage Staff Roles →</a>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-8">
+    {% for code, label in ops_roles %}
+    <div class="cm-card p-4">
+        <div class="cm-stat-num">{{ role_map|get_item:code|length }}</div>
+        <div class="cm-stat-lbl">{{ label }}</div>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="cm-card overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-black text-slate-900">All support staff</h2></div>
+    <div class="overflow-x-auto">
+    <table class="w-full">
+        <thead><tr class="bg-slate-50/60">
+            <th class="cm-th">Staff member</th><th class="cm-th">Job title</th><th class="cm-th">Ops role</th><th class="cm-th">Status</th><th class="cm-th"></th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for s in staff %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td font-bold">{{ s.full_name }}<div class="text-xs text-slate-400 font-semibold">{{ s.user.username }}</div></td>
+                <td class="cm-td text-xs">{{ s.role|default:"—" }}</td>
+                <td class="cm-td">{% if s.ops_role %}<span class="cm-badge cm-badge-sky">{{ s.get_ops_role_display }}</span>{% else %}<span class="cm-badge cm-badge-slate">Unassigned</span>{% endif %}</td>
+                <td class="cm-td">{% if s.is_revoked %}<span class="cm-badge cm-badge-rose">Revoked</span>{% else %}<span class="cm-badge cm-badge-green">Active</span>{% endif %}</td>
+                <td class="cm-td text-right"><a href="{% url 'portal:edit_support_staff' s.pk %}" class="cm-mini cm-mini-blue">Edit / assign</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="p-8 text-center text-sm text-slate-400 font-semibold">No support staff registered.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

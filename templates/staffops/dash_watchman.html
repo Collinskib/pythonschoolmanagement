@@ -1,0 +1,79 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Gate & Security | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Gate & Security</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Visitors and student entry/exit register</p>
+    </div>
+    <div class="flex gap-2">
+        <a href="{% url 'staffops:gate_movement' %}" class="cm-btn">⇄ Student In/Out</a>
+        <a href="{% url 'staffops:visitor_checkin' %}" class="cm-btn-ghost">＋ Visitor</a>
+    </div>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+    <a href="{% url 'staffops:gate_visitors' %}" class="cm-card card-blue hoverable p-4 block">
+        <div class="cm-stat-num">{{ visitors_inside_count }}</div><div class="cm-stat-lbl">Visitors inside</div>
+    </a>
+    <a href="{% url 'staffops:movement_history' %}?direction=IN" class="cm-card card-green hoverable p-4 block">
+        <div class="cm-stat-num">{{ in_today }}</div><div class="cm-stat-lbl">Students in today</div>
+    </a>
+    <a href="{% url 'staffops:movement_history' %}?direction=OUT" class="cm-card card-amber hoverable p-4 block">
+        <div class="cm-stat-num">{{ out_today }}</div><div class="cm-stat-lbl">Students out today</div>
+    </a>
+    <a href="{% url 'staffops:movement_present' %}" class="cm-card card-violet hoverable p-4 block">
+        <div class="cm-stat-num">👁</div><div class="cm-stat-lbl">Who's inside now</div>
+    </a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="cm-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+            <h2 class="font-black text-slate-900">Visitors inside now</h2>
+            <a href="{% url 'staffops:gate_visitors' %}" class="text-xs font-bold text-emerald-700">Register →</a>
+        </div>
+        <table class="w-full">
+            <tbody class="divide-y divide-slate-100">
+                {% for v in visitors_inside %}
+                <tr class="hover:bg-slate-50/60">
+                    <td class="cm-td font-bold">{{ v.full_name }}<div class="text-xs text-slate-400 font-semibold">{{ v.purpose }}</div></td>
+                    <td class="cm-td text-xs">to see {{ v.person_visiting }}</td>
+                    <td class="cm-td text-xs">in {{ v.time_in|date:"H:i" }}</td>
+                    <td class="cm-td text-right">
+                        <form method="post" action="{% url 'staffops:visitor_checkout' v.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="cm-mini cm-mini-rose">Check out</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No visitors inside at the moment.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="cm-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+            <h2 class="font-black text-slate-900">Latest student movements</h2>
+            <a href="{% url 'staffops:movement_history' %}" class="text-xs font-bold text-emerald-700">History →</a>
+        </div>
+        <table class="w-full">
+            <tbody class="divide-y divide-slate-100">
+                {% for m in recent_movements %}
+                <tr class="hover:bg-slate-50/60">
+                    <td class="cm-td font-bold">{{ m.student.first_name }} {{ m.student.last_name }}
+                        <div class="text-xs text-slate-400 font-semibold">{{ m.student.admission_number }}{% if m.student.grade %} · {{ m.student.grade.name }}{% if m.student.stream %} {{ m.student.stream.name }}{% endif %}{% endif %}</div>
+                    </td>
+                    <td class="cm-td"><span class="cm-badge {% if m.direction == 'IN' %}cm-badge-green{% else %}cm-badge-amber{% endif %}">{{ m.get_direction_display }}</span></td>
+                    <td class="cm-td text-xs">{{ m.timestamp|date:"M d, H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No movements recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

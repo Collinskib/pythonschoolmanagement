@@ -44,9 +44,11 @@
         </div>
 
         <div class="app-card p-8 md:p-12">
-            {% if is_editor and not newsletter.is_published %}
+            {% if is_editor and newsletter.status_label != 'PUBLISHED' %}
             <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 text-sm font-medium mb-6">
-                This is a draft newsletter. Only published newsletters can be viewed and printed by parents, students, and teachers.
+                {% if newsletter.status_label == 'DRAFT' %}This is a draft newsletter. Only published newsletters can be viewed and printed by parents, students, and teachers.
+                {% elif newsletter.status_label == 'SCHEDULED' %}This newsletter is scheduled to publish on {{ newsletter.scheduled_for|date:"F d, Y H:i" }} — hidden from readers until then.
+                {% else %}This newsletter is archived and hidden from readers.{% endif %}
             </div>
             {% endif %}
 
@@ -66,13 +68,25 @@
                 <div class="text-center mb-8">
                     <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tighter mb-3">{{ newsletter.title }}</h1>
                     <div class="text-xs text-slate-500 font-black uppercase tracking-widest">
-                        Newsletter &bull; {{ newsletter.created_at|date:"F d, Y" }} &bull; For {{ newsletter.get_target_audience_display }}
+                        Newsletter &bull; {{ newsletter.published_at|default:newsletter.created_at|date:"F d, Y" }} &bull; For {{ newsletter.get_target_audience_display }}{% if newsletter.target_grades.all %}: {{ newsletter.target_grades.all|join:", " }}{% endif %}
+                        {% if newsletter.author %}&bull; By {{ newsletter.author.get_full_name|default:newsletter.author.username }}{% endif %}
                     </div>
                 </div>
+
+                {% if newsletter.image %}
+                <img src="{{ newsletter.image.url }}" alt="{{ newsletter.title }}" class="w-full rounded-2xl mb-8 object-cover max-h-96">
+                {% endif %}
 
                 <div class="newsletter-content text-slate-700">
                     {{ newsletter.content|qhtml }}
                 </div>
+
+                {% if newsletter.attachment %}
+                <div class="mt-8 rounded-2xl border border-indigo-100 bg-indigo-50 p-4 flex items-center justify-between">
+                    <span class="text-sm font-bold text-indigo-900">Attachment: {{ newsletter.attachment.name|slice:"-40:" }}</span>
+                    <a href="{{ newsletter.attachment.url }}" class="app-btn app-btn-outline" download>Download</a>
+                </div>
+                {% endif %}
             </div>
 
             {% if branding %}

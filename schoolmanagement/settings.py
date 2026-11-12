@@ -98,6 +98,7 @@ INSTALLED_APPS = [
     'assessments',
     'health',
     'meals',
+    'staffops',
     'passkeys',
 ]
 
@@ -173,6 +174,7 @@ TEMPLATES = [
                 'portal.context_processors.page_index',
                 'portal.context_processors.notification_info',
                 'portal.context_processors.show_elective_groups',
+                'staffops.context_processors.ops_context',
             ],
         },
     },

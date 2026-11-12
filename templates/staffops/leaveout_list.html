@@ -1,0 +1,57 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Leave-Out Sheets | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Leave-Out Sheets</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Authorised student departures — the gate releases students against these</p>
+    </div>
+    <a href="{% url 'staffops:leaveout_new' %}" class="cm-btn">＋ New Sheet</a>
+</div>
+
+<div class="cm-card p-4 mb-4">
+    <form method="get" class="flex flex-wrap items-center gap-3">
+        <input type="text" name="q" value="{{ q }}" placeholder="Student, admission no, reference or collector…" class="cm-input flex-1 min-w-[14rem]">
+        <select name="status" class="cm-input w-auto">
+            <option value="">All statuses</option>
+            {% for code, label in statuses %}
+            <option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="cm-btn-ghost">Filter</button>
+    </form>
+</div>
+
+<div class="cm-card overflow-hidden">
+    <div class="overflow-x-auto">
+    <table class="w-full">
+        <thead><tr class="bg-slate-50/60">
+            <th class="cm-th">Reference</th><th class="cm-th">Student</th><th class="cm-th">Class</th>
+            <th class="cm-th">Departure</th><th class="cm-th">Return due</th><th class="cm-th">Collector</th>
+            <th class="cm-th">Status</th><th class="cm-th"></th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for s in sheets %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td font-bold"><a href="{% url 'staffops:leaveout_detail' s.pk %}">{{ s.reference }}</a></td>
+                <td class="cm-td">{{ s.student.first_name }} {{ s.student.last_name }}<div class="text-xs text-slate-400">{{ s.student.admission_number }}</div></td>
+                <td class="cm-td text-xs">{% if s.student.grade %}{{ s.student.grade.name }}{% if s.student.stream %} {{ s.student.stream.name }}{% endif %}{% endif %}</td>
+                <td class="cm-td text-xs">{{ s.departure_at|date:"M d, H:i" }}</td>
+                <td class="cm-td text-xs">{{ s.expected_return_at|date:"M d, H:i"|default:"—" }}</td>
+                <td class="cm-td text-xs">{{ s.collected_by }}</td>
+                <td class="cm-td"><span class="cm-badge {% if s.status == 'PENDING' %}cm-badge-amber{% elif s.status == 'APPROVED' %}cm-badge-sky{% elif s.status == 'RELEASED' %}cm-badge-violet{% elif s.status == 'RETURNED' %}cm-badge-green{% else %}cm-badge-slate{% endif %}">{{ s.get_status_display }}</span></td>
+                <td class="cm-td text-right">
+                    <a href="{% url 'staffops:leaveout_detail' s.pk %}" class="cm-mini cm-mini-blue">View</a>
+                    {% if s.status == 'PENDING' or s.status == 'APPROVED' %}
+                    <a href="{% url 'staffops:leaveout_edit' s.pk %}" class="cm-mini cm-mini-slate">Edit</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="p-10 text-center text-sm text-slate-400 font-semibold">No leave-out sheets found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

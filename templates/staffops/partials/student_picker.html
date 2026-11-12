@@ -1,0 +1,52 @@
+{# Searchable student picker — writes the chosen pk into a hidden `student_id`
+   input. Usage: {% include 'staffops/partials/student_picker.html' with selected=selected_student %} #}
+<div class="relative" id="stuPick">
+    <input type="hidden" name="student_id" id="stuPickId" value="{{ selected.id|default:'' }}" required>
+    <label class="cm-label">Student</label>
+    <input type="text" id="stuPickQ" class="cm-input" autocomplete="off"
+           placeholder="Search by name or admission number…"
+           value="{% if selected %}{{ selected.name }} ({{ selected.admission_number }}){% endif %}">
+    <div id="stuPickDrop" class="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg hidden max-h-64 overflow-auto"></div>
+</div>
+<script>
+(function () {
+    var q = document.getElementById('stuPickQ');
+    var hid = document.getElementById('stuPickId');
+    var drop = document.getElementById('stuPickDrop');
+    var timer;
+    q.addEventListener('input', function () {
+        hid.value = '';
+        clearTimeout(timer);
+        var v = q.value.trim();
+        if (!v) { drop.classList.add('hidden'); return; }
+        timer = setTimeout(function () {
+            fetch("{% url 'staffops:student_search' %}?q=" + encodeURIComponent(v))
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    drop.innerHTML = '';
+                    (d.students || []).forEach(function (s) {
+                        var b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'w-full text-left px-4 py-2 hover:bg-slate-50 text-sm font-semibold text-slate-800';
+                        b.textContent = s.name + '  ';
+                        var meta = document.createElement('span');
+                        meta.className = 'text-slate-400 font-medium';
+                        meta.textContent = s.admission_number + (s.klass ? ' · ' + s.klass : '');
+                        b.appendChild(meta);
+                        b.addEventListener('click', function () {
+                            hid.value = s.id;
+                            q.value = s.name + ' (' + s.admission_number + ')';
+                            drop.classList.add('hidden');
+                            q.form && q.form.dispatchEvent(new CustomEvent('student-picked', {detail: s}));
+                        });
+                        drop.appendChild(b);
+                    });
+                    drop.classList.toggle('hidden', !(d.students || []).length);
+                });
+        }, 200);
+    });
+    document.addEventListener('click', function (e) {
+        if (!document.getElementById('stuPick').contains(e.target)) drop.classList.add('hidden');
+    });
+})();
+</script>

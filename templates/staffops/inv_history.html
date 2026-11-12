@@ -1,0 +1,54 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Stock Ledger | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Stock Ledger</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Every receipt, issue and adjustment with running balances</p>
+    </div>
+    <a href="{% url 'staffops:inv_reports' %}" class="cm-btn-ghost">Reports →</a>
+</div>
+
+<div class="cm-card p-4 mb-4">
+    <form method="get" class="flex flex-wrap items-center gap-3">
+        <select name="kind" class="cm-input w-auto">
+            <option value="">All types</option>
+            {% for code, label in kinds %}<option value="{{ code }}" {% if kind == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="item" class="cm-input w-auto">
+            <option value="">All items</option>
+            {% for i in items %}<option value="{{ i.pk }}" {% if item_id == i.pk|stringformat:"i" %}selected{% endif %}>{{ i.name }}</option>{% endfor %}
+        </select>
+        <input type="date" name="from" value="{{ day_from|date:'Y-m-d' }}" class="cm-input w-auto">
+        <input type="date" name="to" value="{{ day_to|date:'Y-m-d' }}" class="cm-input w-auto">
+        <button type="submit" class="cm-btn-ghost">Filter</button>
+    </form>
+</div>
+
+<div class="cm-card overflow-hidden">
+    <div class="overflow-x-auto">
+    <table class="w-full">
+        <thead><tr class="bg-slate-50/60">
+            <th class="cm-th">When</th><th class="cm-th">Type</th><th class="cm-th">Item</th><th class="cm-th">Qty</th>
+            <th class="cm-th">Before → After</th><th class="cm-th">Dept / requester</th><th class="cm-th">Reason / remarks</th><th class="cm-th">By</th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for t in txns %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td text-xs">{{ t.created_at|date:"M d, H:i" }}</td>
+                <td class="cm-td"><span class="cm-badge {% if t.kind == 'RECEIVE' %}cm-badge-green{% elif t.kind == 'ISSUE' %}cm-badge-sky{% else %}cm-badge-violet{% endif %}">{{ t.get_kind_display }}</span></td>
+                <td class="cm-td font-bold">{{ t.item.name }}</td>
+                <td class="cm-td text-xs font-bold">{{ t.quantity }}</td>
+                <td class="cm-td text-xs">{{ t.balance_before }} → {{ t.balance_after }}</td>
+                <td class="cm-td text-xs">{% if t.department %}{{ t.department.name }} · {% endif %}{{ t.requested_by|default:"—" }}</td>
+                <td class="cm-td text-xs">{{ t.reason }}{% if t.remarks %} {{ t.remarks }}{% endif %}{% if t.shortage_request %} <a class="text-emerald-700 font-bold" href="{% url 'staffops:shortage_review' t.shortage_request.pk %}">#{{ t.shortage_request.pk }}</a>{% endif %}</td>
+                <td class="cm-td text-xs">{{ t.recorded_by.get_full_name|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="p-10 text-center text-sm text-slate-400 font-semibold">No ledger entries match this filter.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

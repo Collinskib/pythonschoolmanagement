@@ -197,12 +197,20 @@
 
         <div class="meta">
             <h1>{{ newsletter.title }}</h1>
-            <div class="badge">Newsletter &bull; {{ newsletter.created_at|date:"F d, Y" }} &bull; For {{ newsletter.get_target_audience_display }}</div>
+            <div class="badge">Newsletter &bull; {{ newsletter.published_at|default:newsletter.created_at|date:"F d, Y" }} &bull; For {{ newsletter.get_target_audience_display }}{% if newsletter.target_grades.all %}: {{ newsletter.target_grades.all|join:", " }}{% endif %}{% if newsletter.author %} &bull; By {{ newsletter.author.get_full_name|default:newsletter.author.username }}{% endif %}</div>
         </div>
+
+        {% if newsletter.image %}
+        <img src="{{ newsletter.image.url }}" alt="{{ newsletter.title }}" style="width:100%;max-height:90mm;object-fit:cover;border-radius:8px;margin-bottom:16px;">
+        {% endif %}
 
         <div class="content">
             {{ newsletter.content|qhtml }}
         </div>
+
+        {% if newsletter.attachment %}
+        <p style="font-size:9pt;color:#475569;margin-top:12px;">Attachment included online: {{ newsletter.attachment.name|slice:"-40:" }}</p>
+        {% endif %}
 
         {% if branding %}
         <div class="footer-block" style="position: relative;">
