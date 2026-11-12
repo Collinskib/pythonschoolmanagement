@@ -380,7 +380,9 @@ Five modules — tests in `portal/tests_upgrade_v2.py` and `assessments/tests_li
 
 ## Public Docs (`/docs/`)
 
-Public tutorial pages live under `/docs/` (index) and `/docs/<slug>/`.
+Tutorial pages live under `/docs/` (index) and `/docs/<slug>/` —
+login-required, `X-Robots-Tag: noindex`, excluded from the sitemap and
+`Disallow`ed in robots.txt.
 Articles are DATA, not templates — they live in `portal/docs_content.py`
 (`DOCS_ARTICLES`; views import it). Each entry: slug, title, description,
 category, minutes, optional `updated`, and either `body` (rendered by the
