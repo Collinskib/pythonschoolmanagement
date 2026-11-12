@@ -1,0 +1,78 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Visitor Register | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Visitor Register</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Everyone entering and leaving the school compound</p>
+    </div>
+    <a href="{% url 'staffops:visitor_checkin' %}" class="cm-btn">＋ Check in visitor</a>
+</div>
+
+<div class="cm-card overflow-hidden mb-6">
+    <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+        <h2 class="font-black text-slate-900">Inside now <span class="cm-badge cm-badge-green">{{ inside|length }}</span></h2>
+    </div>
+    <div class="overflow-x-auto">
+    <table class="w-full">
+        <thead><tr class="bg-slate-50/60">
+            <th class="cm-th">Visitor</th><th class="cm-th">Phone / ID</th><th class="cm-th">Visiting</th>
+            <th class="cm-th">Purpose</th><th class="cm-th">In at</th><th class="cm-th"></th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for v in inside %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td font-bold">{{ v.full_name }}{% if v.vehicle_reg %}<div class="text-xs text-slate-400 font-semibold">🚗 {{ v.vehicle_reg }}</div>{% endif %}</td>
+                <td class="cm-td text-xs">{{ v.phone|default:"—" }}<div class="text-slate-400">{{ v.id_number }}</div></td>
+                <td class="cm-td text-xs">{{ v.person_visiting }}</td>
+                <td class="cm-td text-xs">{{ v.purpose }}</td>
+                <td class="cm-td text-xs">{{ v.time_in|date:"H:i" }}</td>
+                <td class="cm-td text-right">
+                    <form method="post" action="{% url 'staffops:visitor_checkout' v.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="cm-mini cm-mini-rose">Check out</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="p-8 text-center text-sm text-slate-400 font-semibold">No visitors inside at the moment.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+
+<div class="cm-card p-4 mb-4">
+    <form method="get" class="flex flex-wrap items-center gap-3">
+        <input type="date" name="date" value="{{ date|date:'Y-m-d' }}" class="cm-input w-auto">
+        <input type="text" name="q" value="{{ q }}" placeholder="Name, phone, host or vehicle…" class="cm-input flex-1 min-w-[12rem]">
+        <button type="submit" class="cm-btn-ghost">Filter</button>
+    </form>
+</div>
+
+<div class="cm-card overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-black text-slate-900">Sign-out history {% if date %}— {{ date|date:"M d, Y" }}{% else %}— today{% endif %}</h2></div>
+    <div class="overflow-x-auto">
+    <table class="w-full">
+        <thead><tr class="bg-slate-50/60">
+            <th class="cm-th">Visitor</th><th class="cm-th">Visiting</th><th class="cm-th">Purpose</th>
+            <th class="cm-th">In</th><th class="cm-th">Out</th><th class="cm-th">Recorded by</th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for v in history %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td font-bold">{{ v.full_name }}</td>
+                <td class="cm-td text-xs">{{ v.person_visiting }}</td>
+                <td class="cm-td text-xs">{{ v.purpose }}</td>
+                <td class="cm-td text-xs">{{ v.time_in|date:"H:i" }}</td>
+                <td class="cm-td text-xs">{{ v.time_out|date:"H:i" }}</td>
+                <td class="cm-td text-xs">{{ v.recorded_by.get_full_name|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="p-8 text-center text-sm text-slate-400 font-semibold">No departures recorded for this day.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

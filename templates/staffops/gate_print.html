@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Student Movement Report — {{ date|date:"M d, Y" }}</title>
+    <style>
+        body { font-family: Arial, sans-serif; color: #111; margin: 2rem; }
+        h1 { font-size: 1.25rem; margin-bottom: 0.25rem; }
+        .meta { font-size: 0.8rem; color: #555; margin-bottom: 1.5rem; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        th, td { border: 1px solid #999; padding: 0.4rem 0.6rem; text-align: left; }
+        th { background: #f0f0f0; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.08em; }
+        .in { color: #0B6B3A; font-weight: bold; }
+        .out { color: #b45309; font-weight: bold; }
+        .sig { margin-top: 3rem; display: flex; gap: 4rem; }
+        .sig div { flex: 1; border-top: 1px solid #555; padding-top: 0.4rem; font-size: 0.75rem; }
+        @media print { body { margin: 0.5rem; } }
+    </style>
+</head>
+<body onload="window.print()">
+    <h1>Student Movement Report</h1>
+    <p class="meta">{{ school.name }} · {{ date|date:"l, F d, Y" }} · Generated {{ now|date:"M d, Y H:i" }}</p>
+    <table>
+        <thead><tr>
+            <th>Time</th><th>Student</th><th>Adm No</th><th>Class</th><th>Direction</th><th>Authorization</th><th>Recorded by</th><th>Remarks</th>
+        </tr></thead>
+        <tbody>
+            {% for m in moves %}
+            <tr>
+                <td>{{ m.timestamp|date:"H:i" }}</td>
+                <td>{{ m.student.first_name }} {{ m.student.last_name }}</td>
+                <td>{{ m.student.admission_number }}</td>
+                <td>{% if m.student.grade %}{{ m.student.grade.name }}{% if m.student.stream %} {{ m.student.stream.name }}{% endif %}{% endif %}</td>
+                <td class="{{ m.direction|lower }}">{{ m.get_direction_display }}</td>
+                <td>{% if m.direction == 'OUT' %}{% if m.leave_out %}{{ m.leave_out.reference }}{% elif m.no_authorization_override %}OVERRIDE{% else %}—{% endif %}{% else %}—{% endif %}</td>
+                <td>{{ m.recorded_by.get_full_name|default:"—" }}</td>
+                <td>{{ m.remarks|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" style="text-align:center;color:#888;">No movements recorded on this day.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <div class="sig">
+        <div>Gate officer signature</div>
+        <div>Checked by (administrator)</div>
+    </div>
+</body>
+</html>

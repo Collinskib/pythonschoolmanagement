@@ -1,0 +1,57 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Issue Stock | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Issue Stock</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Dispense stock to a department — balance updates immediately</p>
+    </div>
+    <a href="{% url 'staffops:inv_items' %}" class="cm-btn-ghost">← Inventory</a>
+</div>
+
+<div class="cm-card p-6 max-w-2xl">
+    <form method="post" class="space-y-5">
+        {% csrf_token %}
+        <div>
+            <label class="cm-label">Item *</label>
+            <select name="item_id" class="cm-input" required>
+                <option value="">— choose —</option>
+                {% for i in items %}<option value="{{ i.pk }}">{{ i.name }} ({{ i.quantity }} {{ i.get_unit_display }} in stock)</option>{% endfor %}
+            </select>
+        </div>
+        <div class="grid md:grid-cols-2 gap-4">
+            <div>
+                <label class="cm-label">Quantity *</label>
+                <input type="number" name="quantity" step="0.01" min="0.01" class="cm-input" required>
+            </div>
+            <div>
+                <label class="cm-label">Receiving department *</label>
+                <select name="department_id" class="cm-input" required>
+                    {% for d in departments %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}
+                </select>
+            </div>
+        </div>
+        <div>
+            <label class="cm-label">Person requesting *</label>
+            <input type="text" name="requested_by" class="cm-input" required placeholder="e.g. Head Cook, Deputy Principal">
+        </div>
+        <div>
+            <label class="cm-label">Remarks</label>
+            <input type="text" name="remarks" class="cm-input">
+        </div>
+        <div class="flex items-center gap-3 pt-4 border-t border-slate-100 flex-wrap">
+            <button type="submit" class="cm-btn">Issue stock</button>
+            <a href="{% url 'staffops:inv_items' %}" class="cm-btn-ghost">Cancel</a>
+        </div>
+    </form>
+
+    <details class="mt-6 pt-4 border-t border-slate-100">
+        <summary class="text-xs font-black uppercase tracking-widest text-slate-500 cursor-pointer">＋ Add a department</summary>
+        <form method="post" action="{% url 'staffops:inv_department_add' %}" class="flex items-center gap-2 mt-3">
+            {% csrf_token %}
+            <input type="text" name="name" class="cm-input flex-1" placeholder="e.g. Sports Department" required>
+            <button type="submit" class="cm-btn-ghost">Add</button>
+        </form>
+    </details>
+</div>
+{% endblock %}

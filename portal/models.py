@@ -136,6 +136,21 @@ ADMIN_ROLE_RIBBON_DEFAULTS = {
 ADMIN_ROLE_ORDER = list(ADMIN_ROLE_RIBBON_DEFAULTS.keys())
 
 
+class OpsRole(models.TextChoices):
+    """Operational roles a SUPPORT_STAFF member can be assigned. Each maps to a
+    dedicated dashboard + capability set (see staffops.permissions)."""
+    SECRETARY = 'SECRETARY', 'Secretary'
+    BURSAR = 'BURSAR', 'Bursar'
+    WATCHMAN = 'WATCHMAN', 'Watchman / Security Officer'
+    STOREKEEPER = 'STOREKEEPER', 'Storekeeper'
+    LIBRARIAN = 'LIBRARIAN', 'Librarian'
+    COOK = 'COOK', 'Cook / Kitchen Staff'
+
+
+# Roles that may have multiple holders vs. single-designated.
+OPS_SINGLE_ROLES = (OpsRole.SECRETARY,)
+
+
 class RoleRibbonStyle(SchoolOwnedModel):
     """Per-school override of an admin role's ribbon label/colour
     (School Settings > Branding)."""
@@ -1789,9 +1804,19 @@ class SupportStaffProfile(SchoolOwnedModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='support_staff_profile')
     full_name = models.CharField(max_length=255)
     role = models.CharField(max_length=100, help_text="e.g., Security, Nurse, Accountant, Secretary")
+    ops_role = models.CharField(
+        max_length=20, choices=OpsRole.choices, blank=True, default='',
+        help_text="Assigned operations role — unlocks the matching staffops dashboard.")
+    revoked_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Set when access is revoked (staff member left employment).")
     phone_number = models.CharField(max_length=20, validators=[RegexValidator(r"^\+?[0-9 \-]{7,20}$", message="Enter a valid phone number.")])
     must_change_password = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def is_revoked(self):
+        return self.revoked_at is not None
 
     def __str__(self):
         return f"{self.full_name} - {self.role}"
@@ -1912,12 +1937,55 @@ class Newsletter(SchoolOwnedModel):
     title = models.CharField(max_length=255)
     content = models.TextField()
     target_audience = models.CharField(max_length=20, choices=Audience.choices, default=Audience.ALL)
+    target_grades = models.ManyToManyField(
+        'GradeDefinition', blank=True, related_name='newsletters',
+        help_text="Optional class targeting — shown as the named classes on the newsletter.")
+    author = models.ForeignKey(
+        'User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='authored_newsletters')
+    image = models.ImageField(upload_to='newsletters/', null=True, blank=True)
+    attachment = models.FileField(upload_to='newsletter_files/', null=True, blank=True)
     is_published = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
+    scheduled_for = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Future publication time — the newsletter stays hidden until this passes.")
+    published_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-created_at']
+
+    @property
+    def is_scheduled(self):
+        from django.utils import timezone
+        return bool(self.is_published and self.scheduled_for
+                    and self.scheduled_for > timezone.now())
+
+    @property
+    def is_live(self):
+        """Visible to readers: published, not archived, schedule elapsed."""
+        from django.utils import timezone
+        return (self.is_published and not self.is_archived
+                and (not self.scheduled_for or self.scheduled_for <= timezone.now()))
+
+    @property
+    def status_label(self):
+        if self.is_archived:
+            return 'ARCHIVED'
+        if not self.is_published:
+            return 'DRAFT'
+        return 'SCHEDULED' if self.is_scheduled else 'PUBLISHED'
+
+    @classmethod
+    def live_qs(cls, school):
+        from django.utils import timezone
+        return cls.objects.filter(
+            school=school, is_published=True, is_archived=False,
+        ).filter(
+            models.Q(scheduled_for__isnull=True) | models.Q(scheduled_for__lte=timezone.now())
+        )
 
     def __str__(self):
         return self.title

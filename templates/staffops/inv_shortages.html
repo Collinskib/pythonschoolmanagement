@@ -1,0 +1,44 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Shortage Requests | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Shortage Requests</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Kitchen supply requests — sorted by urgency</p>
+    </div>
+</div>
+
+<div class="flex flex-wrap gap-2 mb-4">
+    <a href="?status=OPEN" class="cm-tab {% if status == 'OPEN' %}on{% endif %}">Open</a>
+    <a href="?status=FULFILLED" class="cm-tab {% if status == 'FULFILLED' %}on{% endif %}">Fulfilled</a>
+    <a href="?status=REJECTED" class="cm-tab {% if status == 'REJECTED' %}on{% endif %}">Rejected</a>
+    <a href="?status=" class="cm-tab {% if status == '' %}on{% endif %}">All</a>
+</div>
+
+<div class="cm-card overflow-hidden">
+    <div class="overflow-x-auto">
+    <table class="w-full">
+        <thead><tr class="bg-slate-50/60">
+            <th class="cm-th">#</th><th class="cm-th">Item</th><th class="cm-th">Requested</th><th class="cm-th">Kitchen has</th>
+            <th class="cm-th">Urgency</th><th class="cm-th">Status</th><th class="cm-th">Reported</th><th class="cm-th"></th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for r in reqs %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td text-xs">#{{ r.pk }}</td>
+                <td class="cm-td font-bold">{{ r.item.name }}<div class="text-xs text-slate-400 font-semibold">{{ r.reason }}</div></td>
+                <td class="cm-td text-xs font-bold">{{ r.quantity_requested }} {{ r.item.get_unit_display }}</td>
+                <td class="cm-td text-xs">{{ r.kitchen_quantity|default:"?" }}</td>
+                <td class="cm-td"><span class="cm-badge {% if r.urgency == 'CRITICAL' %}cm-badge-rose{% elif r.urgency == 'HIGH' %}cm-badge-amber{% else %}cm-badge-slate{% endif %}">{{ r.get_urgency_display }}</span></td>
+                <td class="cm-td"><span class="cm-badge {% if r.status == 'PENDING' %}cm-badge-amber{% elif r.status == 'FULFILLED' %}cm-badge-green{% elif r.status == 'REJECTED' %}cm-badge-rose{% else %}cm-badge-sky{% endif %}">{{ r.get_status_display }}</span></td>
+                <td class="cm-td text-xs">{{ r.reported_by.get_full_name|default:"—" }}<div class="text-slate-400">{{ r.created_at|date:"M d, H:i" }}</div></td>
+                <td class="cm-td text-right"><a href="{% url 'staffops:shortage_review' r.pk %}" class="cm-mini cm-mini-blue">Review</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="p-10 text-center text-sm text-slate-400 font-semibold">No requests in this state.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

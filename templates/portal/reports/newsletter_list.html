@@ -42,6 +42,7 @@
             <div class="flex items-center gap-3">
                 <a href="{% url 'portal:reports_home' %}" class="app-btn app-btn-outline">&larr; Reports</a>
                 {% if is_editor %}
+                <a href="{% url 'portal:newsletter_list' %}{% if show_archived %}{% else %}?archived=1{% endif %}" class="app-btn app-btn-outline">{% if show_archived %}&larr; Active{% else %}Archived{% endif %}</a>
                 <a href="{% url 'portal:newsletter_create' %}" class="app-btn app-btn-primary">+ New Newsletter</a>
                 {% endif %}
             </div>
@@ -49,7 +50,7 @@
 
         <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900 text-sm font-medium mb-6">
             Only published newsletters can be viewed and printed by parents, students, and teachers.
-            {% if is_editor %}Drafts are only visible to administrators and teachers.{% endif %}
+            {% if is_editor %}Drafts and scheduled issues are only visible to editors.{% endif %}
         </div>
 
         <div class="app-card p-6">
@@ -59,24 +60,33 @@
                     <div class="py-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div class="flex-1">
                             <div class="flex items-center gap-2 mb-1">
-                                <span class="status-dot {% if n.is_published %}status-published{% else %}status-draft{% endif %}"></span>
+                                <span class="status-dot {% if n.is_live %}status-published{% else %}status-draft{% endif %}"></span>
                                 <a href="{% url 'portal:newsletter_detail' n.pk %}" class="text-lg font-black text-slate-900 hover:text-indigo-600 transition-colors">{{ n.title }}</a>
+                                {% if is_editor %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest {% if n.status_label == 'PUBLISHED' %}bg-emerald-100 text-emerald-700{% elif n.status_label == 'SCHEDULED' %}bg-sky-100 text-sky-700{% elif n.status_label == 'ARCHIVED' %}bg-slate-200 text-slate-500{% else %}bg-amber-100 text-amber-700{% endif %}">{{ n.status_label }}</span>
+                                {% endif %}
                             </div>
                             <div class="text-xs text-slate-500 font-medium uppercase tracking-wider mb-1">
-                                For: {{ n.get_target_audience_display }} &bull; {{ n.created_at|date:"M d, Y" }}
+                                For: {{ n.get_target_audience_display }}{% if n.target_grades.all %} · {{ n.target_grades.all|join:", " }}{% endif %}
+                                &bull; {{ n.created_at|date:"M d, Y" }}
+                                {% if n.author %} &bull; by {{ n.author.get_full_name|default:n.author.username }}{% endif %}
+                                {% if n.is_scheduled %} &bull; publishes {{ n.scheduled_for|date:"M d, Y H:i" }}{% endif %}
                             </div>
-                            {% if is_editor %}
-                            <div class="text-xs text-slate-400 font-medium">{{ n.is_published|yesno:"Published,Draft" }}</div>
-                            {% endif %}
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
                             <a href="{% url 'portal:newsletter_detail' n.pk %}" class="app-btn app-btn-outline">Read</a>
                             <a href="{% url 'portal:newsletter_preview' n.pk %}?print=1" target="_blank" class="app-btn app-btn-outline">Print / Save</a>
                             {% if is_editor %}
                             <a href="{% url 'portal:newsletter_edit' n.pk %}" class="app-btn app-btn-outline">Edit</a>
+                            {% if not n.is_archived %}
                             <form method="post" action="{% url 'portal:newsletter_publish' n.pk %}" class="inline" onsubmit="return confirm('Toggle publication status?')">
                                 {% csrf_token %}
                                 <button type="submit" class="app-btn app-btn-primary">{% if n.is_published %}Unpublish{% else %}Publish{% endif %}</button>
+                            </form>
+                            {% endif %}
+                            <form method="post" action="{% url 'portal:newsletter_archive' n.pk %}" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" class="app-btn app-btn-outline">{% if n.is_archived %}Restore{% else %}Archive{% endif %}</button>
                             </form>
                             <form method="post" action="{% url 'portal:newsletter_delete' n.pk %}" class="inline" onsubmit="return confirm('Delete this newsletter?')">
                                 {% csrf_token %}

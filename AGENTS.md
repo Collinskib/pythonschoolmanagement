@@ -216,6 +216,58 @@ Server-side copy of the cbcsms `/dashboard/meals` feature set:
 - `/meals/kitchen/` — expected-vs-served per meal + allergy watch list.
   `/meals/export/` — CSV/XLSX of assignments (filterable).
 
+## Support Staff Operations (`staffops` app) — at `/ops/`
+
+Six operational roles for support staff. `OpsRole` lives on
+`SupportStaffProfile.ops_role` (SECRETARY / BURSAR / WATCHMAN / STOREKEEPER /
+LIBRARIAN / COOK) plus `revoked_at` — `is_revoked` or an inactive user removes
+every ops capability immediately. `OPS_SINGLE_ROLES = (SECRETARY,)`; admins
+assign/edit roles under the existing `/support-staff/` pages and the
+single-secretary rule is enforced there (`_ops_role_conflict` in
+portal/views.py). Admins pass every ops gate.
+
+- `staffops/permissions.py` — `ops_role(user)`, `has_ops_role`, capability
+  helpers (`can_finance`, `can_library`, `can_newsletters`, `can_leaveout`,
+  `can_gate`, `can_inventory`, `can_kitchen`, `can_kitchen_review`) and the
+  `ops_required(*roles)` decorator. portal/views.py wraps the same checks in
+  `_finance_admin`, `_library_admin`, `_newsletter_editor` so the existing
+  finance/library/newsletter guards admit the mapped roles without
+  duplicating those modules.
+- `staffops/context_processors.py` — exposes `user_ops_role`; the
+  SUPPORT_STAFF branch of `navbar_mobile.html` renders per-role menu
+  sections off it. `support_staff_home` redirects assigned staff to
+  `staffops:dashboard`; unassigned staff keep the legacy dashboard.
+- Models: `LeaveOutSheet` (`LOS-YYYY-NNNNN` ref; PENDING→APPROVED→RELEASED→
+  RETURNED/CANCELLED), `Visitor` (check-in/out), `StudentMovement` (IN/OUT,
+  5-min duplicate suppression, `is_adjusted`), `MovementCorrection` (admin-
+  only audit of edited movement fields), `InventoryDepartment`,
+  `InventoryItem` (`is_low`), `InventoryTransaction` (RECEIVE/ISSUE/ADJUST
+  with balance_before/after; ADJUST requires a reason; issue is capped at
+  available stock under `select_for_update`), `ShortageRequest`
+  (PENDING→REVIEWED→APPROVED/PARTIAL→FULFILLED/REJECTED).
+- Gate: `OUT` movements require a covering approved `LeaveOutSheet` unless an
+  admin overrides. Watchmen cannot edit student biodata or delete movements.
+- Kitchen: cooks create `ShortageRequest`s (notifies storekeepers,
+  dedupe-keyed), storekeepers review/issue from the shortage queue and the
+  ledger updates in the same transaction; cooks get status notifications.
+- Newsletter (portal `Newsletter`, still `/reports/newsletters/`): gained
+  `author`, `image`, `attachment`, `is_archived`, `scheduled_for`,
+  `published_at`, `target_grades` M2M and `live_qs(school)`/`is_live`/
+  `status_label` (DRAFT/SCHEDULED/PUBLISHED/ARCHIVED). Scheduled issues go
+  live lazily via `live_qs` — no cron job needed. Editors = admins +
+  secretaries.
+- `datetime-local` form inputs are parsed as `TIME_ZONE`
+  (Africa/Nairobi) wall-clock — tests must post `timezone.localtime()`
+  values.
+- Templates: `templates/staffops/` — `base_ops.html` + `partials/subnav.html`
+  + per-role `dash_*.html`; shared `cm-*` styles come from
+  `templates/certificates/manage/partials/styles.html`.
+- Tests: `staffops/tests.py` (30 tests — permission matrix, tenant
+  isolation, secretary uniqueness, revocation, ledger, shortage cycle,
+  gate/leave-out flow). Run with the shared test command:
+  `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
+  manage.py test staffops`.
+
 ## Conventions
 
 - Multi-tenancy: models inherit `SchoolOwnedModel` (`school` FK); always scope

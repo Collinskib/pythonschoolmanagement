@@ -1,0 +1,67 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Movement History | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Movement History</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">
+            {{ date|date:"l, M d, Y" }} · {{ in_today }} in · {{ out_today }} out ·
+            <a class="text-emerald-700 font-bold" href="{% url 'staffops:movement_present' %}">{{ inside_count }} inside now</a>
+        </p>
+    </div>
+    <a href="{% url 'staffops:movement_print' %}?date={{ date|date:'Y-m-d' }}" target="_blank" class="cm-btn-ghost">🖨 Print report</a>
+</div>
+
+<div class="cm-card p-4 mb-4">
+    <form method="get" class="flex flex-wrap items-center gap-3">
+        <input type="date" name="date" value="{{ date|date:'Y-m-d' }}" class="cm-input w-auto">
+        <select name="direction" class="cm-input w-auto">
+            <option value="">In &amp; Out</option>
+            <option value="IN" {% if direction == 'IN' %}selected{% endif %}>Entering</option>
+            <option value="OUT" {% if direction == 'OUT' %}selected{% endif %}>Leaving</option>
+        </select>
+        <select name="grade" class="cm-input w-auto">
+            <option value="">All classes</option>
+            {% for g in grades %}<option value="{{ g.pk }}" {% if grade_id == g.pk|stringformat:"i" %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+        </select>
+        <input type="text" name="q" value="{{ q }}" placeholder="Student or admission no…" class="cm-input flex-1 min-w-[12rem]">
+        <button type="submit" class="cm-btn-ghost">Filter</button>
+    </form>
+</div>
+
+<div class="cm-card overflow-hidden">
+    <div class="overflow-x-auto">
+    <table class="w-full">
+        <thead><tr class="bg-slate-50/60">
+            <th class="cm-th">Time</th><th class="cm-th">Student</th><th class="cm-th">Class</th>
+            <th class="cm-th">Direction</th><th class="cm-th">Authorization</th><th class="cm-th">Recorded by</th><th class="cm-th">Remarks</th>
+            {% if request.user.role == 'ADMIN' %}<th class="cm-th"></th>{% endif %}
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for m in moves %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td text-xs font-bold">{{ m.timestamp|date:"H:i" }}{% if m.timestamp_adjusted %} <span class="cm-badge cm-badge-violet" title="Corrected — original {{ m.original_timestamp|date:'M d H:i' }}">edited</span>{% endif %}</td>
+                <td class="cm-td font-bold">{{ m.student.first_name }} {{ m.student.last_name }}<div class="text-xs text-slate-400 font-semibold">{{ m.student.admission_number }}</div></td>
+                <td class="cm-td text-xs">{% if m.student.grade %}{{ m.student.grade.name }}{% if m.student.stream %} {{ m.student.stream.name }}{% endif %}{% endif %}</td>
+                <td class="cm-td"><span class="cm-badge {% if m.direction == 'IN' %}cm-badge-green{% else %}cm-badge-amber{% endif %}">{{ m.get_direction_display }}</span></td>
+                <td class="cm-td text-xs">
+                    {% if m.direction == 'OUT' %}
+                        {% if m.leave_out %}<a class="font-bold text-emerald-700" href="{% url 'staffops:leaveout_detail' m.leave_out.pk %}">{{ m.leave_out.reference }}</a>
+                        {% elif m.no_authorization_override %}<span class="cm-badge cm-badge-rose">override</span>
+                        {% else %}<span class="text-slate-400">—</span>{% endif %}
+                    {% else %}—{% endif %}
+                </td>
+                <td class="cm-td text-xs">{{ m.recorded_by.get_full_name|default:"—" }}</td>
+                <td class="cm-td text-xs">{{ m.remarks|default:"—" }}</td>
+                {% if request.user.role == 'ADMIN' %}
+                <td class="cm-td text-right"><a href="{% url 'staffops:movement_correct' m.pk %}" class="cm-mini cm-mini-violet">Correct</a></td>
+                {% endif %}
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="p-10 text-center text-sm text-slate-400 font-semibold">No movements match this filter.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

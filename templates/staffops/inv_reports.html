@@ -1,0 +1,79 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Inventory Reports | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Inventory Reports</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Current stock, low stock, valuation and department consumption</p>
+    </div>
+    <button onclick="window.print()" class="cm-btn-ghost">🖨 Print</button>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+    <div class="cm-card card-blue p-4"><div class="cm-stat-num">{{ items|length }}</div><div class="cm-stat-lbl">Active items</div></div>
+    <div class="cm-card card-amber p-4"><div class="cm-stat-num">{{ low|length }}</div><div class="cm-stat-lbl">Low stock</div></div>
+    <div class="cm-card card-green p-4"><div class="cm-stat-num">{{ total_value|floatformat:0 }}</div><div class="cm-stat-lbl">Stock value (KES)</div></div>
+    <div class="cm-card card-violet p-4"><div class="cm-stat-num">{{ per_dept|length }}</div><div class="cm-stat-lbl">Departments served</div></div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="cm-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-black text-slate-900">Low-stock report</h2></div>
+        <table class="w-full">
+            <tbody class="divide-y divide-slate-100">
+                {% for i in low %}
+                <tr class="hover:bg-slate-50/60">
+                    <td class="cm-td font-bold">{{ i.name }}</td>
+                    <td class="cm-td text-xs">{{ i.category|default:"—" }}</td>
+                    <td class="cm-td text-xs font-bold text-amber-600">{{ i.quantity }} {{ i.get_unit_display }}</td>
+                    <td class="cm-td text-xs">min {{ i.min_level }}</td>
+                </tr>
+                {% empty %}
+                <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No items below minimum levels.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="cm-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-black text-slate-900">Department consumption</h2></div>
+        <table class="w-full">
+            <thead><tr class="bg-slate-50/60"><th class="cm-th">Department</th><th class="cm-th">Issues</th><th class="cm-th">Units issued</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for d in per_dept %}
+                <tr class="hover:bg-slate-50/60">
+                    <td class="cm-td font-bold">{{ d.department__name|default:"Unassigned" }}</td>
+                    <td class="cm-td text-xs">{{ d.count }}</td>
+                    <td class="cm-td text-xs font-bold">{{ d.total }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" class="p-8 text-center text-sm text-slate-400 font-semibold">No stock issued yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="cm-card overflow-hidden mt-6">
+    <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-black text-slate-900">Current stock report</h2></div>
+    <div class="overflow-x-auto">
+    <table class="w-full">
+        <thead><tr class="bg-slate-50/60">
+            <th class="cm-th">Item</th><th class="cm-th">Category</th><th class="cm-th">Balance</th><th class="cm-th">Min</th><th class="cm-th">Location</th><th class="cm-th">Value</th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for i in items %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td font-bold">{{ i.name }}</td>
+                <td class="cm-td text-xs">{{ i.category|default:"—" }}</td>
+                <td class="cm-td text-xs font-bold {% if i.is_low %}text-amber-600{% endif %}">{{ i.quantity }} {{ i.get_unit_display }}</td>
+                <td class="cm-td text-xs">{{ i.min_level }}</td>
+                <td class="cm-td text-xs">{{ i.location|default:"—" }}</td>
+                <td class="cm-td text-xs">{% if i.stock_value is not None %}{{ i.stock_value|floatformat:2 }}{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}
