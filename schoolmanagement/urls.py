@@ -99,6 +99,7 @@ urlpatterns = [
     path('health/', include('health.urls')),
     path('meals/', include('meals.urls')),
     path('ops/', include('staffops.urls')),
+    path('', include('feedback.urls')),
     # Public exam-link gate: /exam/<token>/ (upgrade blueprint §1)
     path('exam/<str:token>/', link_views.link_entry, name='exam_link_entry'),
     # Public voting-station gate: /vote/<token>/ (teacher PIN → kiosk)

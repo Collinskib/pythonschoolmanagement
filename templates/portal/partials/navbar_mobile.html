@@ -684,6 +684,12 @@
         {% if request.user.role == 'ADMIN' %}
         <a href="{% url 'portal:refer_and_earn' %}" class="mn-link" {% if request.resolver_match.url_name == 'refer_and_earn' %}aria-current="page"{% endif %}><span class="mg">✧</span><span class="lbl">Refer &amp; Earn</span></a>
         {% endif %}
+        {% if FEEDBACK_ENABLED %}
+        <a href="{% url 'feedback:my_list' %}" class="mn-link" {% if request.resolver_match.namespace == 'feedback' %}aria-current="page"{% endif %}><span class="mg">✎</span><span class="lbl">My Feedback</span></a>
+        {% endif %}
+        {% if FEEDBACK_IS_DEVELOPER %}
+        <a href="{% url 'feedback:dev_dashboard' %}" class="mn-link"><span class="mg">⚑</span><span class="lbl">Feedback Triage</span></a>
+        {% endif %}
         <a href="{% url 'portal:support' %}" class="mn-link"><span class="mg">☏</span><span class="lbl">Help &amp; Support</span></a>
         <a href="{% url 'portal:contact' %}" class="mn-link" {% if request.resolver_match.url_name == 'contact' %}aria-current="page"{% endif %}><span class="mg">✉</span><span class="lbl">Contact Us</span></a>
         <a href="#" onclick="event.preventDefault(); if(window.deferredPrompt){window.deferredPrompt.prompt();}else{alert('To install Mwalimu Ease on this device, open your browser menu and choose "Add to Home Screen" (iPhone) or "Install app" (Android/Chrome).');}" class="mn-link"><span class="mg">⬇</span><span class="lbl">Install App</span></a>

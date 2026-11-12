@@ -1,0 +1,162 @@
+{% extends 'portal/base.html' %}
+{% block title %}Feedback Triage | Developer{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background:#f8fafc !important; color:#0f172a !important; }
+    .animated-bg, .grid-overlay, .orb, .bg-canvas { display:none !important; }
+
+    .dv-page { padding:2rem 1.5rem; max-width:1240px; margin:0 auto; }
+    .dv-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:.8rem; margin-bottom:1.5rem; }
+    .dv-stat { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:.9rem 1.1rem; }
+    .dv-stat .n { font-size:1.5rem; font-weight:800; color:#0f172a; }
+    .dv-stat .l { font-size:.66rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:#94a3b8; margin-top:.15rem; }
+    .dv-stat.hot .n { color:#dc2626; }
+    .dv-stat.good .n { color:#15803d; }
+
+    .dv-filters { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:1rem 1.25rem; margin-bottom:1.25rem; }
+    .dv-filters .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.7rem; }
+    .dv-filters select, .dv-filters input { width:100%; border:1px solid #cbd5e1; border-radius:.5rem;
+        padding:.45rem .65rem; font:500 .8rem/1.4 ui-sans-serif,system-ui; color:#0f172a; background:#fff; }
+    .dv-filters label { display:block; font-size:.66rem; font-weight:800; letter-spacing:.06em;
+        text-transform:uppercase; color:#94a3b8; margin-bottom:.25rem; }
+    .dv-btn { border:0; border-radius:.5rem; padding:.5rem 1.1rem; font:700 .8rem/1 ui-sans-serif,system-ui;
+        background:#4f46e5; color:#fff; cursor:pointer; }
+    .dv-btn:hover { background:#4338ca; }
+    .dv-btn-ghost { background:#f1f5f9; color:#334155; }
+    .dv-btn-ghost:hover { background:#e2e8f0; }
+
+    .dv-table { width:100%; background:#fff; border:1px solid #e2e8f0; border-radius:12px;
+        border-collapse:separate; border-spacing:0; overflow:hidden; }
+    .dv-table th { font-size:.66rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase;
+        color:#94a3b8; text-align:left; padding:.7rem .9rem; background:#f8fafc;
+        border-bottom:1px solid #e2e8f0; white-space:nowrap; }
+    .dv-table td { padding:.75rem .9rem; border-bottom:1px solid #f1f5f9; font-size:.82rem;
+        color:#334155; vertical-align:top; }
+    .dv-table tr:last-child td { border-bottom:0; }
+    .dv-table tbody tr { cursor:pointer; transition:background .12s; }
+    .dv-table tbody tr:hover { background:#eef2ff; }
+    .dv-ref { font:700 .74rem/1.4 ui-monospace,monospace; color:#4f46e5; white-space:nowrap; }
+    .dv-tt { font-weight:700; color:#0f172a; }
+    .dv-sub { font-size:.7rem; color:#94a3b8; }
+
+    .dv-badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:.66rem;
+        font-weight:800; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+    .st-SUBMITTED { background:#e0e7ff; color:#4338ca; }
+    .st-UNDER_REVIEW { background:#fef3c7; color:#b45309; }
+    .st-ACCEPTED { background:#dbeafe; color:#1d4ed8; }
+    .st-IN_PROGRESS { background:#ede9fe; color:#6d28d9; }
+    .st-AWAITING_CLARIFICATION { background:#ffedd5; color:#c2410c; }
+    .st-IMPLEMENTED { background:#dcfce7; color:#15803d; }
+    .st-REJECTED { background:#fee2e2; color:#b91c1c; }
+    .st-CLOSED { background:#f1f5f9; color:#475569; }
+    .pr-LOW { background:#f1f5f9; color:#475569; }
+    .pr-NORMAL { background:#e0f2fe; color:#0369a1; }
+    .pr-HIGH { background:#ffedd5; color:#c2410c; }
+    .pr-CRITICAL { background:#fee2e2; color:#b91c1c; }
+    .cat-BUG { background:#fee2e2; color:#b91c1c; }
+    .cat-FEATURE { background:#dbeafe; color:#1d4ed8; }
+    .cat-DESIGN { background:#fce7f3; color:#be185d; }
+    .cat-USABILITY { background:#d1fae5; color:#047857; }
+    .cat-PERFORMANCE { background:#fef3c7; color:#b45309; }
+    .cat-OTHER { background:#f1f5f9; color:#475569; }
+    .dv-wrap { overflow-x:auto; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dv-page">
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">Feedback Triage</h1>
+            <p class="text-sm text-slate-500 mt-1">Tester reports across all schools.</p>
+        </div>
+        {% if request.user.is_superuser %}
+        <a href="{% url 'feedback:dev_tokens' %}" class="dv-btn dv-btn-ghost"
+           style="text-decoration:none;display:inline-block">API tokens &amp; developer access</a>
+        {% endif %}
+    </div>
+
+    <div class="dv-stats">
+        <a class="dv-stat" href="{% url 'feedback:dev_dashboard' %}" style="text-decoration:none">
+            <div class="n">{{ stats.total }}</div><div class="l">Total</div></a>
+        <a class="dv-stat hot" href="?status=SUBMITTED" style="text-decoration:none">
+            <div class="n">{{ stats.new }}</div><div class="l">New</div></a>
+        <a class="dv-stat" href="?category=BUG" style="text-decoration:none">
+            <div class="n">{{ stats.bugs }}</div><div class="l">Bugs</div></a>
+        <a class="dv-stat" href="?category=FEATURE" style="text-decoration:none">
+            <div class="n">{{ stats.features }}</div><div class="l">Feature requests</div></a>
+        <a class="dv-stat" href="?status=UNDER_REVIEW" style="text-decoration:none">
+            <div class="n">{{ stats.under_review }}</div><div class="l">Under review</div></a>
+        <a class="dv-stat" href="?status=IN_PROGRESS" style="text-decoration:none">
+            <div class="n">{{ stats.in_progress }}</div><div class="l">In progress</div></a>
+        <a class="dv-stat good" href="?status=IMPLEMENTED" style="text-decoration:none">
+            <div class="n">{{ stats.implemented }}</div><div class="l">Implemented</div></a>
+        <a class="dv-stat hot" href="?priority=CRITICAL" style="text-decoration:none">
+            <div class="n">{{ stats.critical }}</div><div class="l">Critical open</div></a>
+    </div>
+
+    <form class="dv-filters" method="get">
+        <div class="grid">
+            <div><label>Search</label>
+                <input type="text" name="q" value="{{ filters.q }}" placeholder="Title, ref, school, teacher…"></div>
+            <div><label>School</label>
+                <select name="school"><option value="">All</option>
+                    {% for s in schools %}<option value="{{ s.pk }}" {% if filters.school == s.pk|stringformat:"i" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+                </select></div>
+            <div><label>Teacher</label>
+                <select name="teacher"><option value="">All</option>
+                    {% for t in teachers %}<option value="{{ t.pk }}" {% if filters.teacher == t.pk|stringformat:"i" %}selected{% endif %}>{{ t.username }}</option>{% endfor %}
+                </select></div>
+            <div><label>Category</label>
+                <select name="category"><option value="">All</option>
+                    {% for v,l in categories %}<option value="{{ v }}" {% if filters.category == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select></div>
+            <div><label>Status</label>
+                <select name="status"><option value="">All</option>
+                    {% for v,l in statuses %}<option value="{{ v }}" {% if filters.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select></div>
+            <div><label>Priority</label>
+                <select name="priority"><option value="">All</option>
+                    {% for v,l in priorities %}<option value="{{ v }}" {% if filters.priority == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select></div>
+            <div><label>From</label><input type="date" name="from" value="{{ filters.from }}"></div>
+            <div><label>To</label><input type="date" name="to" value="{{ filters.to }}"></div>
+            <div class="flex items-end gap-2">
+                <button class="dv-btn" type="submit">Filter</button>
+                <a class="dv-btn dv-btn-ghost" href="{% url 'feedback:dev_dashboard' %}"
+                   style="text-decoration:none">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <div class="dv-wrap">
+    <table class="dv-table">
+        <thead><tr>
+            <th>Ref</th><th>School</th><th>Teacher</th><th>Title</th><th>Category</th>
+            <th>Priority</th><th>Status</th><th>Submitted</th><th>Updated</th><th>Assigned</th>
+        </tr></thead>
+        <tbody>
+        {% for s in submissions %}
+        <tr onclick="location.href='{% url 'feedback:dev_detail' s.reference_id %}'">
+            <td><span class="dv-ref">{{ s.reference_id }}</span></td>
+            <td>{{ s.school.name }}<div class="dv-sub">{{ s.school.code }}</div></td>
+            <td>{{ s.submitted_by.get_full_name|default:s.submitted_by.username }}
+                <div class="dv-sub">{{ s.submitted_by.username }}</div></td>
+            <td><span class="dv-tt">{{ s.title|truncatechars:60 }}</span>
+                {% if s.comment_count %}<div class="dv-sub">{{ s.comment_count }} comment{{ s.comment_count|pluralize }}</div>{% endif %}</td>
+            <td><span class="dv-badge cat-{{ s.category }}">{{ s.get_category_display|truncatechars:18 }}</span></td>
+            <td>{% if s.dev_metadata %}<span class="dv-badge pr-{{ s.dev_metadata.priority }}">{{ s.dev_metadata.get_priority_display }}</span>{% else %}<span class="dv-sub">—</span>{% endif %}</td>
+            <td><span class="dv-badge st-{{ s.status }}">{{ s.get_status_display }}</span></td>
+            <td class="dv-sub">{{ s.created_at|date:"M j, Y H:i" }}</td>
+            <td class="dv-sub">{{ s.updated_at|date:"M j, Y H:i" }}</td>
+            <td class="dv-sub">{% if s.dev_metadata.assigned_to %}{{ s.dev_metadata.assigned_to.username }}{% else %}—{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="text-center text-slate-400 py-10">No submissions match.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}
