@@ -277,16 +277,16 @@ triage surface and a scoped API for Devin handoff.
   `/admin/feedback/feedbackaccess/manage/` (school → user → enable/disable;
   site superusers only — all feedback admin classes are superuser-gated).
 - `FeedbackSubmission` — immutable reporter fields (category, title,
-  description, captured page/element context, optional screenshot);
+  description, captured page/element context; the `screenshot` column
+  remains for old submissions but the widget no longer captures one);
   `reference_id` = `FB-YYYY-NNNNN` via `FeedbackNumberSequence`.
   `FeedbackDeveloperMetadata` (1:1) holds all developer-owned fields so the
   original is never overwritten. `FeedbackAttachment`, `FeedbackComment`
   (`is_internal` hides developer notes from teachers), `FeedbackAuditLog`.
 - Tester UI: `templates/feedback/widget.html` + `static/feedback/widget.js/css`
   mounted from `portal/base.html` via the `feedback_flags` context processor.
-  Element picker highlights on hover, click selects; lazy-loads html2canvas
-  for optional element screenshots (redacts `[data-feedback-sensitive]` and
-  password inputs). Reporter pages at `/feedback/my/`.
+  Element picker highlights on hover, click selects. Reporter pages at
+  `/feedback/my/`.
 - Developer dashboard at `/developer/feedback/` — superusers plus users with
   an active `DeveloperAccess` grant (`can_read`/`can_write`; manage at
   `/developer/feedback/tokens/`, superuser only).
