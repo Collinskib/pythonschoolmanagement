@@ -17,6 +17,7 @@ import io
 import zipfile
 from collections import defaultdict
 from datetime import date
+from html import escape
 
 from django.utils import timezone
 from reportlab.lib import colors
@@ -29,8 +30,8 @@ from reportlab.platypus import (
 from reportlab.lib.utils import ImageReader
 
 from .models import (
-    AssessmentSubjectMaxScore, GradeDefinition, Mark, SchoolBranding,
-    StreamDefinition, Student, Subject,
+    AssessmentSubjectMaxScore, GradeDefinition, LearningStage, Mark,
+    SchoolBranding, StreamDefinition, Student, Subject, TeacherProfile,
 )
 
 INK = colors.HexColor('#0f172a')
@@ -81,8 +82,8 @@ def _admin_line(school):
         bits.append(locale)
     if school.phone:
         bits.append(f'Tel: {school.phone}')
-    if school.recovery_email:
-        bits.append(school.recovery_email)
+    if school.contact_email:
+        bits.append(school.contact_email)
     if school.website:
         bits.append(school.website.replace('https://', '').replace('http://', '').rstrip('/'))
     reg = school.registration_code or school.code
@@ -155,9 +156,70 @@ _REMARK = {
 }
 
 
-def _frame_fn(school, branding, title, meta_line):
+def _draw_fitted(c, field, cx, y, max_w, max_h):
+    """Draw an image field centred on cx, bottom edge at y, scaled to fit
+    max_w x max_h. Silently skips missing/unreadable images."""
+    img = _img(field)
+    if not img:
+        return
+    try:
+        iw, ih = img.getSize()
+        if not iw or not ih:
+            return
+        s = min(max_w / iw, max_h / ih)
+        w, h = iw * s, ih * s
+        c.drawImage(img, cx - w / 2, y, w, h, mask='auto')
+    except Exception:
+        pass
+
+
+def _class_teacher(school, student=None, grade=None):
+    """The TeacherProfile of the class teacher for a student (stream-level
+    assignment first, then grade-level) or for a bare grade."""
+    qs = TeacherProfile.objects.filter(school=school, is_class_teacher=True)
+    tp = None
+    if student is not None and student.stream_id:
+        stream = student.stream
+        if getattr(stream, 'is_grade_level', False):
+            tp = qs.filter(assigned_grade_id=stream.grade_id,
+                           assigned_stream__isnull=True).first()
+        else:
+            tp = qs.filter(assigned_stream_id=student.stream_id).first()
+    if tp is None:
+        grade_id = getattr(student, 'grade_id', None) or getattr(grade, 'id', None)
+        if grade_id:
+            tp = qs.filter(assigned_grade_id=grade_id,
+                           assigned_stream__isnull=True).first()
+    return tp
+
+
+def _sig_columns(school, branding, student=None, grade=None,
+                 teacher_label="CLASS TEACHER'S SIGNATURE"):
+    """Footer slots: (label, name, signature image, stamp image)."""
+    tp = _class_teacher(school, student, grade)
+    ct_name = f"{tp.first_name or ''} {tp.last_name or ''}".strip() if tp else ''
+    head_title = (branding.get_head_designation_display()
+                  if branding else 'Head of Institution')
+    head_name = (branding.head_name or '') if branding else ''
+    head_sig = branding.head_signature if branding else None
+    stamp = branding.school_stamp if branding else None
+    return [
+        (teacher_label, ct_name, tp.signature if tp else None, None),
+        (f"{head_title.upper()}'S SIGNATURE", head_name, head_sig, None),
+        ('OFFICIAL STAMP', '', None, stamp),
+    ]
+
+
+_BLANK_COLS = [("CLASS TEACHER'S SIGNATURE", '', None, None),
+               ("HEAD OF INSTITUTION'S SIGNATURE", '', None, None),
+               ('OFFICIAL STAMP', '', None, None)]
+
+
+def _frame_fn(school, branding, title, meta_line, columns=None):
     """onPage callback: branded header + signature footer on every page."""
     w, h = A4
+    cols = (columns or _BLANK_COLS)[:3]
+    geo = [(15 * mm, 38 * mm), (80 * mm, 38 * mm), (150 * mm, 45 * mm)]
 
     def draw(c, doc):
         c.saveState()
@@ -193,13 +255,20 @@ def _frame_fn(school, branding, title, meta_line):
         fy = 22 * mm
         c.setStrokeColor(LINE)
         c.setLineWidth(0.6)
-        for label, x0 in (("CLASS TEACHER'S SIGNATURE", 15 * mm),
-                          ("HEAD OF INSTITUTION'S SIGNATURE", 80 * mm),
-                          ("OFFICIAL STAMP", 150 * mm)):
-            c.line(x0, fy, x0 + 38 * mm if label != 'OFFICIAL STAMP' else x0 + 45 * mm, fy)
+        for (label, name, sig, stamp), (x0, w_slot) in zip(cols, geo):
+            cx = x0 + w_slot / 2
+            if sig:
+                _draw_fitted(c, sig, cx, fy + 0.8 * mm, w_slot - 4 * mm, 7 * mm)
+            if stamp:
+                _draw_fitted(c, stamp, cx, fy + 0.8 * mm, w_slot - 4 * mm, 10 * mm)
+            c.line(x0, fy, x0 + w_slot, fy)
+            if name:
+                c.setFillColor(INK)
+                c.setFont('Helvetica-Bold', 7)
+                c.drawCentredString(cx, fy - 3 * mm, name[:44])
             c.setFillColor(FAINT)
             c.setFont('Helvetica-Bold', 5.5)
-            c.drawString(x0, fy - 3 * mm, label)
+            c.drawString(x0, fy - (6.2 if name else 3) * mm, label)
         c.setFillColor(FAINT)
         c.setFont('Helvetica', 7)
         c.drawString(15 * mm, 10 * mm, f'Generated {timezone.localdate():%d %b %Y}')
@@ -209,12 +278,12 @@ def _frame_fn(school, branding, title, meta_line):
     return draw
 
 
-def _doc(buf, school, branding, title, meta_line):
+def _doc(buf, school, branding, title, meta_line, columns=None):
     doc = SimpleDocTemplate(buf, pagesize=A4,
                             leftMargin=15 * mm, rightMargin=15 * mm,
                             topMargin=42 * mm, bottomMargin=30 * mm,
                             title=title)
-    return doc, _frame_fn(school, branding, title, meta_line)
+    return doc, _frame_fn(school, branding, title, meta_line, columns)
 
 
 def _meta(year=None):
@@ -454,6 +523,62 @@ def student_story(school, branding, student, year=None):
         story.append(Spacer(1, 1.5 * mm))
         story.append(TrendChart(per_a_means))
 
+    # Grade 10 pathway recommendation — mirrors the web report card
+    # (JSS learners only; needs marks to score against).
+    rec = None
+    if (student.grade_id and
+            student.grade.learning_stage == LearningStage.JUNIOR_SCHOOL):
+        from .pathway_recommender import recommend_pathway
+        rec = recommend_pathway(school, marks)
+    if rec:
+        story.append(Spacer(1, 4 * mm))
+        story.append(Paragraph('Grade 10 Pathway Recommendation', st['h2']))
+        headline = [f'<b><font color="#6d28d9">{escape(rec["pathway_name"])}</font></b>']
+        if rec.get('track'):
+            headline.append(f'Track: <b>{escape(str(rec["track"]))}</b>')
+        headline.append(f'<i>{escape(str(rec["confidence"]))} confidence</i>')
+        story.append(Paragraph('  ·  '.join(headline), st['body']))
+
+        combo = rec.get('combination') or {}
+        subs = combo.get('subjects') or []
+        if subs:
+            lbl = 'Suggested subject combination'
+            if combo.get('code'):
+                lbl += f' · {escape(str(combo["code"]))}'
+            story.append(Spacer(1, 1.5 * mm))
+            story.append(Paragraph(
+                f'<font color="#64748b" size="7">{lbl.upper()}</font><br/>'
+                + ' &nbsp;·&nbsp; '.join(
+                    f'<b>{escape(str(s))}</b>' for s in subs), st['body']))
+
+        scores = rec.get('pathway_scores') or []
+        if scores:
+            story.append(Spacer(1, 1.5 * mm))
+            story.append(Paragraph(
+                '<font color="#64748b" size="7">PATHWAY FIT</font><br/>'
+                + ' &nbsp;·&nbsp; '.join(
+                    (f'<b>{escape(str(p["name"]))} {p["score"]:.0f}%</b>'
+                     if p['code'] == rec['pathway_code'] else
+                     f'{escape(str(p["name"]))} {p["score"]:.0f}%')
+                    for p in scores), st['body']))
+
+        strengths = rec.get('strengths') or []
+        if strengths:
+            story.append(Spacer(1, 1.5 * mm))
+            story.append(Paragraph(
+                '<font color="#64748b" size="7">DRIVING SUBJECTS</font><br/>'
+                + ' &nbsp;·&nbsp; '.join(
+                    f'<b>{escape(str(s["subject"]))}</b> {s["avg"]:.0f}%'
+                    for s in strengths), st['body']))
+
+        reasons = rec.get('reasons') or []
+        if reasons:
+            story.append(Spacer(1, 1.5 * mm))
+            story.append(Paragraph(
+                '<font color="#64748b" size="7">WHY THIS PATHWAY</font>', st['body']))
+            for reason in reasons:
+                story.append(Paragraph(f'• {escape(str(reason))}', st['small']))
+
     story.append(Spacer(1, 4 * mm))
     story.append(Paragraph(
         "<b>Class teacher's remarks:</b> ________________________________________________________________",
@@ -465,7 +590,8 @@ def build_student_progress_pdf(school, branding, student, year=None):
     buf = io.BytesIO()
     klass = f'{student.grade.name if student.grade else ""}{" " + student.stream.name if student.stream else ""}'.strip() or '—'
     doc, frame = _doc(buf, school, branding, 'Student Progress Report',
-                      f'{student.first_name} {student.last_name} · {klass} · {_meta(year)}')
+                      f'{student.first_name} {student.last_name} · {klass} · {_meta(year)}',
+                      _sig_columns(school, branding, student=student))
     doc.build(student_story(school, branding, student, year), onFirstPage=frame, onLaterPages=frame)
     return buf.getvalue()
 
@@ -477,7 +603,8 @@ def build_class_summary_pdf(school, branding, students, klass_name, year=None):
     """One-page class summary: mean trend, subject means, top + support lists."""
     buf = io.BytesIO()
     doc, frame = _doc(buf, school, branding, 'Class Progress Report',
-                      f'{klass_name} · {_meta(year)}')
+                      f'{klass_name} · {_meta(year)}',
+                      _sig_columns(school, branding, student=students[0] if students else None))
     st = _styles()
     story = []
 
@@ -574,7 +701,8 @@ def build_bulk_students_pdf(school, branding, students, year=None):
     from reportlab.platypus import PageBreak
     buf = io.BytesIO()
     doc, frame = _doc(buf, school, branding, 'Class Progress Reports',
-                      _meta(year))
+                      _meta(year),
+                      _sig_columns(school, branding, student=students[0] if students else None))
     story = []
     for i, s in enumerate(students):
         if i:
@@ -601,7 +729,9 @@ def build_subject_progress_pdf(school, branding, subject, grade=None, year=None)
     buf = io.BytesIO()
     scope = f'{subject.name} · {grade.name if grade else "All grades"}'
     doc, frame = _doc(buf, school, branding, 'Subject Progress Report',
-                      f'{scope} · {_meta(year)}')
+                      f'{scope} · {_meta(year)}',
+                      _sig_columns(school, branding, grade=grade,
+                                   teacher_label="SUBJECT TEACHER'S SIGNATURE"))
     st = _styles()
     story = []
 

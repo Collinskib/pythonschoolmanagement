@@ -8,7 +8,7 @@
         {% if item.question.qtype == 'MCQ' %}
         <div class="opts">
             {% for opt in item.question.options %}
-            <div>{{ 'ABCDEFGH'|slice:forloop.counter|last }})&nbsp; {{ opt }}</div>
+            <div>{{ 'ABCDEFGH'|slice:forloop.counter|last }})&nbsp; <span class="rich-text">{{ opt|qhtml }}</span></div>
             {% endfor %}
         </div>
         {% elif item.question.qtype == 'TRUE_FALSE' %}
@@ -17,7 +17,7 @@
         <div class="opts" style="grid-template-columns:1fr 1fr; column-gap:2rem">
             <div>
                 {% for p in item.question.pairs %}
-                <div style="padding:0.15rem 0">{{ forloop.counter }}.&nbsp; {{ p.left }}</div>
+                <div style="padding:0.15rem 0">{{ forloop.counter }}.&nbsp; <span class="rich-text">{{ p.left|qhtml }}</span></div>
                 {% endfor %}
             </div>
             <div>

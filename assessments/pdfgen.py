@@ -22,7 +22,7 @@ from reportlab.platypus import (
 )
 
 from .models import Question
-from portal.richtext import html_to_docx, html_to_rl
+from portal.richtext import html_to_docx, html_to_rl, html_to_text
 
 LOGO_PATH = settings.BASE_DIR / 'static' / 'icons' / 'icon-512.png'
 
@@ -176,12 +176,13 @@ def _question_block(num, item, pal, marks_right=''):
     parts += [img for buf in images if (img := _q_image(buf))]
     if q.qtype == Question.Type.MCQ:
         for i, opt in enumerate(q.options):
-            parts.append(Paragraph(f'<b>{_letter(i)})</b>  {opt}', ostyle))
+            opt_markup, _ = html_to_rl(opt)
+            parts.append(Paragraph(f'<b>{_letter(i)})</b>  {opt_markup}', ostyle))
     elif q.qtype == Question.Type.TRUE_FALSE:
         parts.append(Paragraph('True  &#9744;      False  &#9744;', ostyle))
     elif q.qtype == Question.Type.MATCHING:
         parts.append(Spacer(0, 1 * mm))
-        parts.append(Table([[Paragraph(f'{i + 1}.&nbsp; {p["left"]}',
+        parts.append(Table([[Paragraph(f'{i + 1}.&nbsp; {html_to_rl(p["left"])[0]}',
                                       _s('ml', fontName='Helvetica', fontSize=9.5, leading=13)),
                              Paragraph(f'{_letter(i)}.&nbsp; __________',
                                        _s('mr', fontName='Helvetica', fontSize=9.5, leading=13,
@@ -413,9 +414,9 @@ def build_scheme_pdf(paper, school, verify_url, teacher_name, watermark_id,
             q = item.question
             expected = []
             if q.is_objective and q.correct_answer_text:
-                expected.append(Paragraph(q.correct_answer_text, astyle))
+                expected.append(Paragraph(html_to_rl(q.correct_answer_text)[0], astyle))
             if q.expected_answer:
-                expected.append(Paragraph(q.expected_answer.replace('\n', '<br/>'),
+                expected.append(Paragraph(html_to_rl(q.expected_answer)[0],
                                           _s('sax', fontName='Helvetica', fontSize=8, leading=11,
                                              textColor=colors.HexColor('#475569'))))
             if not expected:
@@ -602,14 +603,19 @@ def build_paper_docx(paper, school, verify_url, grayscale=False):
             mr.font.size = Pt(8)
             if q.qtype == Question.Type.MCQ:
                 for i, opt in enumerate(q.options):
-                    op = doc.add_paragraph(f'{_letter(i)})  {opt}')
+                    op = doc.add_paragraph()
+                    op.add_run(f'{_letter(i)})  ')
+                    html_to_docx(op, opt)
                     op.paragraph_format.left_indent = Mm(8)
             elif q.qtype == Question.Type.TRUE_FALSE:
                 op = doc.add_paragraph('True  ☐      False  ☐')
                 op.paragraph_format.left_indent = Mm(8)
             elif q.qtype == Question.Type.MATCHING:
                 for i, pr in enumerate(q.pairs):
-                    mp = doc.add_paragraph(f'{i + 1}. {pr["left"]}    →    {_letter(i)}. __________')
+                    mp = doc.add_paragraph()
+                    mp.add_run(f'{i + 1}. ')
+                    html_to_docx(mp, pr["left"])
+                    mp.add_run(f'    →    {_letter(i)}. __________')
                     mp.paragraph_format.left_indent = Mm(8)
             else:
                 n = 1 if q.qtype == Question.Type.SHORT_ANSWER else min(int(item.marks), 6) + 1
@@ -653,9 +659,9 @@ def build_scheme_docx(paper, school, verify_url, teacher_name, watermark_id,
             cells[0].paragraphs[0].add_run(str(num)).bold = True
             ans = []
             if q.is_objective and q.correct_answer_text:
-                ans.append(q.correct_answer_text)
+                ans.append(html_to_text(q.correct_answer_text))
             if q.expected_answer:
-                ans.append(q.expected_answer)
+                ans.append(html_to_text(q.expected_answer))
             cells[1].paragraphs[0].add_run('\n'.join(ans) or '—').font.size = Pt(8.5)
             cells[2].paragraphs[0].add_run(f'{item.marks:g}').font.size = Pt(8.5)
 

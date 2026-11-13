@@ -376,6 +376,105 @@ class MenuAndPortfolioTests(UpgradeBase):
         self.assertIn('upg.ac.ke', line)
         self.assertIn('Reg: MOE-12345', line)
 
+    def test_admin_line_uses_public_contact_email(self):
+        """FB-2026-00017: the letterhead shows the public school email, not
+        the private recovery email used for password resets."""
+        from portal.progress_pdf import _admin_line
+        self.school.contact_email = 'info@upg.ac.ke'
+        self.school.recovery_email = 'head.personal@gmail.com'
+        line = _admin_line(self.school)
+        self.assertIn('info@upg.ac.ke', line)
+        self.assertNotIn('head.personal@gmail.com', line)
+
+    def test_sig_columns_autofill_names(self):
+        """FB-2026-00017: signature footer fills the class teacher's and the
+        head of institution's names automatically."""
+        from portal.models import SchoolBranding
+        from portal.progress_pdf import _sig_columns
+        t_user = User.objects.create_user(
+            username='ct@upg', password='x', role=User.Role.TEACHER,
+            school=self.school)
+        TeacherProfile.objects.create(
+            school=self.school, user=t_user, first_name='Jane',
+            last_name='Mwalimu', is_class_teacher=True,
+            assigned_stream=self.stream)
+        branding = SchoolBranding.objects.create(
+            school=self.school, head_name='Dr. Kamau')
+        cols = _sig_columns(self.school, branding, student=self.students[0])
+        self.assertEqual(cols[0][1], 'Jane Mwalimu')
+        self.assertEqual(cols[0][3], None)
+        self.assertEqual(cols[1][1], 'Dr. Kamau')
+        self.assertIn('HEAD OF INSTITUTION', cols[1][0])
+        self.assertEqual(cols[2][0], 'OFFICIAL STAMP')
+
+        # No class teacher assigned -> blank name, still renders labels
+        other = Student.objects.create(
+            school=self.school, first_name='Z', last_name='Z',
+            admission_number='UPG099', gender='F', grade=self.grade)
+        cols = _sig_columns(self.school, branding, student=other)
+        self.assertEqual(cols[0][1], '')
+        self.assertEqual(cols[1][1], 'Dr. Kamau')
+
+    def _pdf_text(self, content):
+        import base64, re, zlib
+        text = b''
+        for m in re.finditer(rb'stream\r?\n(.*?)endstream', content, re.S):
+            try:
+                text += zlib.decompress(
+                    base64.a85decode(m.group(1).strip(), adobe=True))
+            except Exception:
+                pass
+        return text
+
+    def test_progress_pdf_jss_pathway_block(self):
+        """FB-2026-00017: JSS learners get the Grade 10 pathway
+        recommendation section inside the PDF, like the web report."""
+        from portal.models import Assessment, Mark, SchoolBranding, Subject
+        from portal.progress_pdf import build_student_progress_pdf
+        jss = GradeDefinition.objects.create(
+            school=self.school, name='Grade 9 JS', sequence=9,
+            category=self.cat, learning_stage='JUNIOR_SCHOOL')
+        student = Student.objects.create(
+            school=self.school, first_name='JS', last_name='Learner',
+            admission_number='UPG050', gender='F', grade=jss)
+        sci = Subject.objects.create(
+            school=self.school, name='Integrated Science', code='ISC')
+        mat = Subject.objects.create(
+            school=self.school, name='Mathematics', code='MAT')
+        a = Assessment.objects.create(
+            school=self.school, name='Opener', academic_year=2026, term='TERM_1')
+        Mark.objects.create(school=self.school, student=student, assessment=a,
+                            subject=sci, score=88, max_score=100)
+        Mark.objects.create(school=self.school, student=student, assessment=a,
+                            subject=mat, score=80, max_score=100)
+        pdf = build_student_progress_pdf(self.school, None, student)
+        self.assertTrue(pdf.startswith(b'%PDF'))
+        self.assertIn(b'Pathway Recommendation', self._pdf_text(pdf))
+
+    def test_progress_pdf_class_teacher_name_on_footer(self):
+        """The student's class teacher name is drawn under the signature
+        line in the rendered PDF."""
+        from portal.models import Assessment, Mark, SchoolBranding, Subject
+        t_user = User.objects.create_user(
+            username='ct2@upg', password='x', role=User.Role.TEACHER,
+            school=self.school)
+        TeacherProfile.objects.create(
+            school=self.school, user=t_user, first_name='Jane',
+            last_name='Mwalimu', is_class_teacher=True,
+            assigned_stream=self.stream)
+        SchoolBranding.objects.create(school=self.school, head_name='Dr. Kamau')
+        sub = Subject.objects.create(school=self.school, name='Hist', code='H')
+        a = Assessment.objects.create(
+            school=self.school, name='Opener', academic_year=2026, term='TERM_1')
+        Mark.objects.create(school=self.school, student=self.students[0],
+                            assessment=a, subject=sub, score=70, max_score=100)
+        resp = self.client.get(reverse('portal:progress_report_pdf'), {
+            'type': 'student', 'student': self.students[0].pk})
+        self.assertEqual(resp.status_code, 200)
+        text = self._pdf_text(resp.content)
+        self.assertIn(b'Jane Mwalimu', text)
+        self.assertIn(b'Dr. Kamau', text)
+
     def test_school_address_saves_admin_details(self):
         resp = self.client.post(reverse('portal:school_address'), {
             'address': 'P.O. Box 9', 'website': 'https://x.ac.ke',
