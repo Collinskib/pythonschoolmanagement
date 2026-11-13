@@ -155,6 +155,23 @@ class TesterViewTests(FeedbackBase):
         self.assertEqual(detail.status_code, 200)
         self.assertIsNone(detail.json()['school'])
 
+    def test_submit_sanitizes_json_metadata(self):
+        """Regression: captured JSON containing a lone surrogate (JS .slice()
+        splitting an astral char) or NaN passed the form but failed MySQL's
+        json_valid() CHECK constraint → generic 500. Values must be
+        normalized server-side instead."""
+        self.enable_tester(self.teacher)
+        self.client.force_login(self.teacher)
+        resp = self.client.post('/feedback/submit/', {
+            'category': 'BUG', 'title': 'x', 'description': 'y',
+            'element_metadata': '{"tag":"div","text":"half emoji \\ud83d","v":NaN}',
+            'client_metadata': '{"zoom":Infinity}'})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        fb = FeedbackSubmission.objects.get()
+        self.assertNotIn('\ud83d', fb.element_metadata['text'])
+        self.assertIsNone(fb.element_metadata['v'])
+        self.assertIsNone(fb.client_metadata['zoom'])
+
     def test_submit_with_attachments(self):
         self.enable_tester(self.teacher)
         self.client.force_login(self.teacher)
