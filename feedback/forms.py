@@ -1,4 +1,5 @@
 """Validation for teacher submissions and developer edits."""
+import json
 import os
 
 from django import forms
@@ -35,6 +36,26 @@ def validate_screenshot(upload):
     return upload
 
 
+def _coerced_json(value):
+    """Normalize parsed JSON to what the column's json_valid() CHECK accepts.
+
+    Python's json.loads is more permissive than MySQL/SQLite: NaN/Infinity
+    tokens and lone-surrogate escapes (left behind when JS .slice() splits
+    an astral character in captured element text) pass the form but fail
+    the CHECK constraint at INSERT → IntegrityError → 500. Re-serialize
+    strictly and degrade to {} rather than letting the insert explode.
+    """
+    if not value:
+        return {}
+    try:
+        dumped = json.dumps(value, ensure_ascii=False)
+        dumped = dumped.encode('utf-8', 'replace').decode('utf-8')
+        value = json.loads(dumped, parse_constant=lambda _c: None)
+    except (TypeError, ValueError):
+        return {}
+    return value if value is not None else {}
+
+
 class FeedbackSubmissionForm(forms.Form):
     """Server-side validation for the widget POST (multipart)."""
 
@@ -67,10 +88,10 @@ class FeedbackSubmissionForm(forms.Form):
         return (self.cleaned_data['element_selector'] or '')[:4000]
 
     def clean_element_metadata(self):
-        return self.cleaned_data['element_metadata'] or {}
+        return _coerced_json(self.cleaned_data['element_metadata'])
 
     def clean_client_metadata(self):
-        return self.cleaned_data['client_metadata'] or {}
+        return _coerced_json(self.cleaned_data['client_metadata'])
 
 
 class FeedbackCommentForm(forms.Form):

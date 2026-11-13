@@ -20,6 +20,15 @@
     var SENSITIVE = 'input[type=password], input[type=hidden], [data-feedback-sensitive], [data-mef-private]';
     var MAX_TEXT = 280;
 
+    // .slice() can split an emoji/astral char, leaving a lone surrogate that
+    // JSON.stringify escapes — the server can't store it in a JSON column.
+    function safeSlice(s, n) {
+        s = (s || '').slice(0, n);
+        var last = s.charCodeAt(s.length - 1);
+        if (last >= 0xD800 && last <= 0xDBFF) s = s.slice(0, -1);
+        return s;
+    }
+
     var state = {
         picking: false,
         element: null,      // captured element payload
@@ -86,8 +95,9 @@
             if (tag === 'input' || tag === 'textarea' || tag === 'select') {
                 text = '[form field — value not captured]';
             } else {
-                text = (node.innerText || node.textContent || '')
-                    .replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
+                text = safeSlice(
+                    (node.innerText || node.textContent || '')
+                        .replace(/\s+/g, ' ').trim(), MAX_TEXT);
             }
         }
         return {
@@ -95,7 +105,7 @@
             text: text,
             type: node.getAttribute && node.getAttribute('type') || '',
             id: node.id || '',
-            classes: (node.getAttribute('class') || '').slice(0, 200),
+            classes: safeSlice(node.getAttribute('class') || '', 200),
             role: node.getAttribute && node.getAttribute('role') || '',
             ariaLabel: node.getAttribute && node.getAttribute('aria-label') || '',
             rect: { x: Math.round(rect.x), y: Math.round(rect.y),
