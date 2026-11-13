@@ -25,7 +25,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
-    Flowable, Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
+    Flowable, Image, KeepInFrame, Paragraph, SimpleDocTemplate, Spacer, Table,
+    TableStyle,
 )
 from reportlab.lib.utils import ImageReader
 
@@ -288,6 +289,13 @@ def _doc(buf, school, branding, title, meta_line, columns=None):
 
 def _meta(year=None):
     return f'{year or "All years"} · Printed {timezone.localdate():%d %b %Y}'
+
+
+def _one_page(story):
+    """Wrap a report body in a shrink-to-fit frame so it always lands on a
+    single page — content that fits renders 1:1, oversized content is scaled
+    down instead of spilling onto page 2."""
+    return [KeepInFrame(180 * mm, 223 * mm, story, mode='shrink', vAlign='TOP')]
 
 
 def _subject_rows(student, marks):
@@ -592,7 +600,8 @@ def build_student_progress_pdf(school, branding, student, year=None):
     doc, frame = _doc(buf, school, branding, 'Student Progress Report',
                       f'{student.first_name} {student.last_name} · {klass} · {_meta(year)}',
                       _sig_columns(school, branding, student=student))
-    doc.build(student_story(school, branding, student, year), onFirstPage=frame, onLaterPages=frame)
+    doc.build(_one_page(student_story(school, branding, student, year)),
+              onFirstPage=frame, onLaterPages=frame)
     return buf.getvalue()
 
 
@@ -617,7 +626,7 @@ def build_class_summary_pdf(school, branding, students, klass_name, year=None):
 
     if not all_marks:
         story.append(Paragraph('No assessment marks recorded for this class.', st['body']))
-        doc.build(story, onFirstPage=frame, onLaterPages=frame)
+        doc.build(_one_page(story), onFirstPage=frame, onLaterPages=frame)
         return buf.getvalue()
 
     # per-assessment class mean trend
@@ -692,7 +701,7 @@ def build_class_summary_pdf(school, branding, students, klass_name, year=None):
         for p in _names(low):
             story.append(p)
 
-    doc.build(story, onFirstPage=frame, onLaterPages=frame)
+    doc.build(_one_page(story), onFirstPage=frame, onLaterPages=frame)
     return buf.getvalue()
 
 
@@ -707,7 +716,7 @@ def build_bulk_students_pdf(school, branding, students, year=None):
     for i, s in enumerate(students):
         if i:
             story.append(PageBreak())
-        story.extend(student_story(school, branding, s, year))
+        story.extend(_one_page(student_story(school, branding, s, year)))
     doc.build(story, onFirstPage=frame, onLaterPages=frame)
     return buf.getvalue()
 
@@ -744,7 +753,7 @@ def build_subject_progress_pdf(school, branding, subject, grade=None, year=None)
     marks = list(marks)
     if not marks:
         story.append(Paragraph('No marks recorded for this subject.', st['body']))
-        doc.build(story, onFirstPage=frame, onLaterPages=frame)
+        doc.build(_one_page(story), onFirstPage=frame, onLaterPages=frame)
         return buf.getvalue()
 
     # mean per assessment (trend)
@@ -825,5 +834,5 @@ def build_subject_progress_pdf(school, branding, subject, grade=None, year=None)
     story.append(Paragraph(
         "<b>Subject teacher's remarks:</b> ________________________________________________________________",
         st['body']))
-    doc.build(story, onFirstPage=frame, onLaterPages=frame)
+    doc.build(_one_page(story), onFirstPage=frame, onLaterPages=frame)
     return buf.getvalue()
