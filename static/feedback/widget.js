@@ -14,7 +14,6 @@
         submitUrl: root.getAttribute('data-submit-url'),
         myUrl: root.getAttribute('data-my-url'),
         csrf: (root.querySelector('input[name=csrfmiddlewaretoken]') || {}).value || '',
-        h2cUrl: root.getAttribute('data-h2c-url') || '',
     };
 
     var SENSITIVE = 'input[type=password], input[type=hidden], [data-feedback-sensitive], [data-mef-private]';
@@ -33,7 +32,6 @@
         picking: false,
         element: null,      // captured element payload
         presetCategory: null,
-        h2cLoading: null,   // promise cache
     };
 
     /* ── helpers ─────────────────────────────────────────────────── */
@@ -123,52 +121,6 @@
             language: navigator.language,
             capturedAt: new Date().toISOString(),
         };
-    }
-
-    /* ── screenshot (optional, lazy html2canvas) ───────────────────── */
-    function loadHtml2Canvas() {
-        if (window.html2canvas) return Promise.resolve(window.html2canvas);
-        if (!cfg.h2cUrl) return Promise.reject(new Error('no html2canvas url'));
-        if (!state.h2cLoading) {
-            state.h2cLoading = new Promise(function (resolve, reject) {
-                var s = document.createElement('script');
-                s.src = cfg.h2cUrl;
-                s.onload = function () { resolve(window.html2canvas); };
-                s.onerror = reject;
-                document.head.appendChild(s);
-            });
-        }
-        return state.h2cLoading;
-    }
-
-    function redactClone(doc) {
-        Array.prototype.forEach.call(
-            doc.querySelectorAll('input, textarea, select'),
-            function (n) {
-                if (n.type === 'password') n.value = '••••••••';
-                if (n.tagName === 'TEXTAREA' &&
-                    n.closest('[data-feedback-sensitive]')) n.value = '[redacted]';
-            });
-        Array.prototype.forEach.call(
-            doc.querySelectorAll('[data-feedback-sensitive], [data-mef-private]'),
-            function (n) {
-                n.textContent = '[redacted]';
-                n.style.background = '#0f172a'; n.style.color = '#0f172a';
-            });
-    }
-
-    function captureScreenshot(node) {
-        return loadHtml2Canvas().then(function (h2c) {
-            return h2c(node || document.body, {
-                logging: false, useCORS: true, scale: 1,
-                ignoreElements: function (n) { return ownWidget(n); },
-                onclone: function (doc) { redactClone(doc); },
-            });
-        }).then(function (canvas) {
-            return new Promise(function (resolve) {
-                canvas.toBlob(resolve, 'image/png');
-            });
-        }).catch(function () { return null; });
     }
 
     /* ── launcher + menu ─────────────────────────────────────────── */
@@ -391,39 +343,30 @@
             fd.set('element_metadata', JSON.stringify(el));
         }
 
-        var done = function (blob) {
-            if (blob) fd.set('screenshot', blob, 'element.png');
-            fetch(cfg.submitUrl, {
-                method: 'POST',
-                headers: { 'X-CSRFToken': cfg.csrf, 'X-Requested-With': 'XMLHttpRequest' },
-                body: fd,
-                credentials: 'same-origin',
-            }).then(function (r) {
-                return r.json().then(function (j) { return { s: r.status, j: j }; })
-                    .catch(function () { return { s: r.status, j: null }; });
-            })
-              .then(function (res) {
-                if (res.s === 200 && res.j && res.j.ok) { showDone(dialog, res.j); }
-                else {
-                    sendBtn.disabled = false;
-                    sendBtn.textContent = 'Submit feedback';
-                    errBox.textContent = (res.j && res.j.error) ||
-                        'Server error (HTTP ' + res.s + ') — please try again.';
-                    errBox.classList.remove('mef-hidden');
-                }
-            }).catch(function () {
+        fetch(cfg.submitUrl, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': cfg.csrf, 'X-Requested-With': 'XMLHttpRequest' },
+            body: fd,
+            credentials: 'same-origin',
+        }).then(function (r) {
+            return r.json().then(function (j) { return { s: r.status, j: j }; })
+                .catch(function () { return { s: r.status, j: null }; });
+        })
+          .then(function (res) {
+            if (res.s === 200 && res.j && res.j.ok) { showDone(dialog, res.j); }
+            else {
                 sendBtn.disabled = false;
                 sendBtn.textContent = 'Submit feedback';
-                errBox.textContent = 'Network error — please try again.';
+                errBox.textContent = (res.j && res.j.error) ||
+                    'Server error (HTTP ' + res.s + ') — please try again.';
                 errBox.classList.remove('mef-hidden');
-            });
-        };
-
-        if (el && liveNode) {
-            captureScreenshot(liveNode).then(done);
-        } else {
-            done(null);
-        }
+            }
+        }).catch(function () {
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Submit feedback';
+            errBox.textContent = 'Network error — please try again.';
+            errBox.classList.remove('mef-hidden');
+        });
     }
 
     function showDone(dialog, payload) {
