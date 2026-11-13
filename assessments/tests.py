@@ -76,6 +76,36 @@ class QuestionBankTests(AssessmentTestBase):
         self.assertTrue(q.is_objective)
         self.assertEqual(q.correct_answer_text, '4')
 
+    def test_create_mcq_rich_options(self):
+        """FB-2026-00010: options accept word-style formatting (bold,
+        sub/superscript); markup is sanitized and empty formatted cells
+        are dropped."""
+        self.client.force_login(self.t_user)
+        resp = self.client.post(reverse('assessments:question_create'), {
+            'qtype': 'MCQ', 'text': 'Formula for water?', 'subject': self.math.pk,
+            'grade': self.grade.pk, 'marks': 1, 'difficulty': 'EASY',
+            'option': ['H<sub>2</sub>O', '<b>CO</b><sub>2</sub>', '<p>&nbsp;</p>'],
+            'correct_option': '0',
+        })
+        self.assertEqual(resp.status_code, 302)
+        q = Question.objects.get(school=self.school)
+        self.assertEqual(q.options, ['H<sub>2</sub>O', '<b>CO</b><sub>2</sub>'])
+        self.assertEqual(q.correct_option, 0)
+        self.assertEqual(q.correct_answer_text, 'H<sub>2</sub>O')
+
+    def test_create_mcq_option_markup_sanitized(self):
+        self.client.force_login(self.t_user)
+        resp = self.client.post(reverse('assessments:question_create'), {
+            'qtype': 'MCQ', 'text': 'Pick one', 'subject': self.math.pk,
+            'grade': self.grade.pk, 'marks': 1, 'difficulty': 'EASY',
+            'option': ['Safe', 'O<sub>2</sub><script>alert(1)</script>'],
+            'correct_option': '1',
+        })
+        self.assertEqual(resp.status_code, 302)
+        q = Question.objects.get(school=self.school)
+        self.assertNotIn('script', q.options[1])
+        self.assertIn('<sub>2</sub>', q.options[1])
+
     def test_create_matching_question(self):
         self.client.force_login(self.t_user)
         resp = self.client.post(reverse('assessments:question_create'), {

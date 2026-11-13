@@ -21,7 +21,7 @@ from portal.models import (
 from portal.notifications import notify
 from portal.views import admin_required, staff_required, _grade_subject_map
 
-from portal.richtext import looks_like_html, sanitize_html
+from portal.richtext import html_to_text, looks_like_html, sanitize_html
 from .models import (
     AssessmentModerator, AssessmentPaper, PaperAssignment, PaperItem,
     PaperSection, Question, TERM_CHOICES, generate_exam_pin, user_can_moderate,
@@ -111,6 +111,19 @@ def library(request, tab=None):
 # ----------------------------------------------------------------------
 # Question bank CRUD
 # ----------------------------------------------------------------------
+def _rich_cell(value):
+    """One option / matching-pair cell: plain text stays untouched, HTML is
+    allowlist-sanitized. Empty markup ('<p>&nbsp;</p>') counts as empty."""
+    v = (value or '').strip()
+    if not v:
+        return ''
+    if looks_like_html(v):
+        if not (html_to_text(v).strip() or '<img' in v):
+            return ''
+        return sanitize_html(v)
+    return v
+
+
 def _parse_question_post(request, question=None):
     """Validate POST data into a field dict for a Question. Returns (fields, errors)."""
     p = request.POST
@@ -151,7 +164,11 @@ def _parse_question_post(request, question=None):
         errors.append('Marks must be a positive number.')
 
     if qtype == Question.Type.MCQ:
-        options = [o.strip() for o in p.getlist('option') if o.strip()]
+        options = []
+        for o in p.getlist('option'):
+            o = _rich_cell(o)
+            if o:
+                options.append(o)
         if len(options) < 2:
             errors.append('Multiple choice needs at least two options.')
         correct = p.get('correct_option')
@@ -172,8 +189,11 @@ def _parse_question_post(request, question=None):
             fields['correct_bool'] = val == 'true'
     elif qtype == Question.Type.MATCHING:
         lefts, rights = p.getlist('pair_left'), p.getlist('pair_right')
-        pairs = [{'left': l.strip(), 'right': r.strip()}
-                 for l, r in zip(lefts, rights) if l.strip() or r.strip()]
+        pairs = []
+        for l, r in zip(lefts, rights):
+            l, r = _rich_cell(l), _rich_cell(r)
+            if l or r:
+                pairs.append({'left': l, 'right': r})
         if len(pairs) < 2:
             errors.append('Matching needs at least two pairs.')
         fields['pairs'] = pairs

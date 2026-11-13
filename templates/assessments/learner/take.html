@@ -126,7 +126,7 @@ initRichEditor('.text-ans', {
             {% if c.qtype == 'MCQ' %}
                 {% for opt in c.options %}
                 <button type="button" class="opt-btn" data-kind="mcq" data-val="{{ forloop.counter0 }}" onclick="pickMcq(this)">
-                    <span class="bullet">{{ 'ABCDEFGH'|slice:forloop.counter|last }}</span><span>{{ opt }}</span>
+                    <span class="bullet">{{ 'ABCDEFGH'|slice:forloop.counter|last }}</span><span class="rich-text">{{ opt|qhtml }}</span>
                 </button>
                 {% endfor %}
             {% elif c.qtype == 'TRUE_FALSE' %}
@@ -136,10 +136,10 @@ initRichEditor('.text-ans', {
                 <div class="space-y-2.5">
                     {% for left in c.pairs_left %}
                     <div class="flex items-center gap-3">
-                        <span class="flex-1 font-bold text-sm text-slate-700">{{ forloop.counter }}. {{ left }}</span>
+                        <span class="flex-1 font-bold text-sm text-slate-700">{{ forloop.counter }}. <span class="rich-text">{{ left|qhtml }}</span></span>
                         <select class="as-input match-sel" data-left="{{ forloop.counter0 }}" style="max-width:14rem" onchange="markDirty(this)">
                             <option value="">— match —</option>
-                            {% for right in c.options %}<option value="{{ forloop.counter0 }}">{{ 'ABCDEFGH'|slice:forloop.counter|last }}. {{ right }}</option>{% endfor %}
+                            {% for right in c.options %}<option value="{{ forloop.counter0 }}">{{ 'ABCDEFGH'|slice:forloop.counter|last }}. {{ right|striptags }}</option>{% endfor %}
                         </select>
                     </div>
                     {% endfor %}
