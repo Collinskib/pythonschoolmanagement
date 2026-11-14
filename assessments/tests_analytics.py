@@ -21,6 +21,7 @@ class AnalyticsTestBase(TestCase):
     def setUp(self):
         self.school = School.objects.create(
             name='AN School', code='AN001', approval_status='APPROVED',
+            is_paid=True,
         )
         self.t_user = User.objects.create_user(
             username='teacher@an', password='password',

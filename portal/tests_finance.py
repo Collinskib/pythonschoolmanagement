@@ -86,3 +86,92 @@ class ReceiptPrintTests(TestCase):
         # Transactions are scoped by request.user.school — cross-school
         # access redirects with "Receipt not found."
         self.assertEqual(resp.status_code, 302)
+
+
+class PaymentPickerTests(TestCase):
+    """The record-payment picker browses by grade/stream and keeps
+    search, permissions and tenant isolation intact."""
+
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Picker School", code="PICK01",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        self.admin = User.objects.create_user(
+            username="admin@pick", password="password",
+            role=User.Role.ADMIN, school=self.school,
+        )
+        self.client.force_login(self.admin)
+        cat = GradeCategory.objects.create(name="Junior", code="J-PICK")
+        self.g7 = GradeDefinition.objects.create(
+            school=self.school, name="Grade 7", sequence=7, category=cat)
+        self.g8 = GradeDefinition.objects.create(
+            school=self.school, name="Grade 8", sequence=8, category=cat)
+        self.s_east = StreamDefinition.objects.create(
+            school=self.school, grade=self.g7, name="East")
+        self.s_west = StreamDefinition.objects.create(
+            school=self.school, grade=self.g7, name="West")
+        self.s8 = StreamDefinition.objects.create(
+            school=self.school, grade=self.g8, name="East")
+        self.s7e = Student.objects.create(
+            school=self.school, first_name="Ann", last_name="Seven",
+            admission_number="PK001", grade=self.g7, stream=self.s_east)
+        self.s7w = Student.objects.create(
+            school=self.school, first_name="Ben", last_name="Seven",
+            admission_number="PK002", grade=self.g7, stream=self.s_west)
+        self.s8e = Student.objects.create(
+            school=self.school, first_name="Cleo", last_name="Eight",
+            admission_number="PK003", grade=self.g8, stream=self.s8)
+
+    def _ids(self, qs):
+        resp = self.client.get(
+            reverse("portal:finance_student_search") + qs)
+        self.assertEqual(resp.status_code, 200)
+        return {r["admission_number"] for r in resp.json()["results"]}
+
+    def test_browse_all_lists_students(self):
+        self.assertEqual(
+            self._ids("?all=1"), {"PK001", "PK002", "PK003"})
+
+    def test_grade_filter(self):
+        self.assertEqual(self._ids(f"?grade={self.g7.pk}"), {"PK001", "PK002"})
+        self.assertEqual(self._ids(f"?grade={self.g8.pk}"), {"PK003"})
+
+    def test_stream_filter(self):
+        self.assertEqual(self._ids(f"?stream={self.s_east.pk}"), {"PK001"})
+
+    def test_grade_and_stream_combined(self):
+        qs = f"?grade={self.g7.pk}&stream={self.s_west.pk}"
+        self.assertEqual(self._ids(qs), {"PK002"})
+
+    def test_search_still_works_and_combines_with_grade(self):
+        self.assertEqual(self._ids("?q=PK00"), {"PK001", "PK002", "PK003"})
+        self.assertEqual(
+            self._ids(f"?q=PK00&grade={self.g8.pk}"), {"PK003"})
+
+    def test_other_school_excluded(self):
+        other = School.objects.create(
+            name="Other", code="OTH02",
+            approval_status=School.ApprovalStatus.APPROVED)
+        Student.objects.create(
+            school=other, first_name="Zed", last_name="Out",
+            admission_number="PK999")
+        self.assertEqual(
+            self._ids("?all=1"), {"PK001", "PK002", "PK003"})
+        self.assertEqual(self._ids("?q=PK999"), set())
+
+    def test_parent_denied(self):
+        parent = User.objects.create_user(
+            username="parent@pick", password="password",
+            role=User.Role.PARENT, school=self.school)
+        self.client.force_login(parent)
+        resp = self.client.get(
+            reverse("portal:finance_student_search") + "?all=1")
+        self.assertEqual(resp.status_code, 403)
+
+    def test_record_payment_page_has_filters(self):
+        resp = self.client.get(reverse("portal:record_payment"))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode()
+        self.assertIn("grade-filter", html)
+        self.assertIn("stream-filter", html)

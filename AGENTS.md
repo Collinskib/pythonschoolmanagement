@@ -201,9 +201,19 @@ Pro flag. School pays for N picked learners; WhatsApp remains the
   `build_whatsapp_url`, `student_has_feature` (Pro school → always
   True; feature absent/not enforced → True = legacy behaviour),
   `coverage_summary`.
-- Access gate: `student_has_feature(student, 'exam_portal')` is wired
-  into `assessments/exam_views.learner_login`; other features call the
-  same helper. `enforce_paywall=False` default = opt-in, non-disruptive.
+- Default feature: migration `0111` seeds `PaidFeature(code='pro',
+  name='Pro Features (per learner)', unit_price=110, billing_days=None,
+  enforce_paywall=True)` — a one-off KES 110 purchase that never expires.
+  The Student Payments dashboard is never empty by default.
+- Access gates: `student_has_feature(student, 'pro')` gates
+  `assessments/exam_views.learner_login` (paid learners only at free
+  schools). `student_is_pro(student)` = school `is_paid` OR live 'pro'
+  entitlement — drives per-learner benefits:
+  `add_pdf_watermark_and_footer(c, school, student)` skips the
+  "TEST ONLY" watermark for a paid learner's report card even when the
+  school isn't Pro (school-wide outputs like the student registry stay
+  school-gated). `enforce_paywall=False` remains the opt-in default for
+  other `PaidFeature` rows.
 - Views (`portal/payment_views.py`, admin role only): `/payments/`
   dashboard, `/payments/<feature>/select/` picker (search/grade/stream
   filters, per-row covered/pending/eligible badges, sticky summary),
@@ -389,8 +399,11 @@ Implements the Timetable/Finance/Library update blueprint. Highlights:
 - **Finance** — `LedgerEntry` is the single per-student ledger
   (CHARGE/PAYMENT/WAIVER/CREDIT/REFUND/FINE + running balance); fees post a
   CHARGE on assignment, verified `Transaction`s post PAYMENT. `record_payment`
-  is now a search-first flow (admission no./name/guardian phone via
-  `/finance/student-search/`), splits across invoices (`pay_<fee_id>` fields),
+  is now a browse-first flow: `/finance/student-search/` lists students
+  (`all=1`, `grade`, `stream` params; capped at 60, balances via grouped
+  aggregates) and still accepts `q` for admission no./name/guardian
+  phone; the page shows grade + stream toggles with the list loaded on
+  open, splits across invoices (`pay_<fee_id>` fields),
   caps applied amount at the invoice total — excess becomes a CREDIT ledger
   entry (`Transaction.credited_amount`), groups transactions via
   `payment_group`, and lands on a printable receipt
