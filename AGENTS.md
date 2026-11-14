@@ -179,6 +179,45 @@ redirected to the portal.
   `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
   manage.py test certificates.tests_portal`.
 
+## Selective Student Payments (`portal` app)
+
+Per-learner premium purchases on top of the school-wide `School.is_paid`
+Pro flag. School pays for N picked learners; WhatsApp remains the
+(only) payment channel — opening it is never proof of payment.
+
+- Models (`portal/models.py`): `PaidFeature` (platform config — `code`,
+  `unit_price`, `billing_days`, `enforce_paywall`; NOT school-owned),
+  `PaymentReferenceSequence` (global `SPR-YYYY-NNNNN`),
+  `StudentPaymentRequest` (PENDING → AWAITING_VERIFICATION → PAID /
+  REJECTED / CANCELLED / EXPIRED; prices snapshotted server-side),
+  `StudentPaymentRequestItem` (name/adm snapshot per learner),
+  `StudentEntitlement` (unique per student+feature; re-verification
+  updates in place — duplicates impossible).
+- Services (`portal/payments.py`): `create_payment_request` (validates
+  tenant + eligibility, rejects covered/on-open-request learners;
+  `select_all_eligible=True` picks server-side), `verify_payment`
+  (`select_for_update`, atomic + idempotent activation, skips
+  transferred/alumni learners), `reject_payment`, `cancel_request`,
+  `build_whatsapp_url`, `student_has_feature` (Pro school → always
+  True; feature absent/not enforced → True = legacy behaviour),
+  `coverage_summary`.
+- Access gate: `student_has_feature(student, 'exam_portal')` is wired
+  into `assessments/exam_views.learner_login`; other features call the
+  same helper. `enforce_paywall=False` default = opt-in, non-disruptive.
+- Views (`portal/payment_views.py`, admin role only): `/payments/`
+  dashboard, `/payments/<feature>/select/` picker (search/grade/stream
+  filters, per-row covered/pending/eligible badges, sticky summary),
+  `students.json` (500-row display cap — use select_all for full
+  coverage), `/payments/r/<ref>/` detail + WhatsApp CTA + cancel.
+- Verification desk: Django admin `StudentPaymentRequestAdmin`
+  (`mark_paid`/`mark_rejected` actions) — superuser-only like the
+  feedback admins. `PaidFeature` rows are also created there (pricing
+  is platform config, never hardcoded in templates).
+- Nav: "Student Payments" under School Settings (admins).
+- Tests: `portal/tests_payments.py` (36 tests) — run with
+  `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
+  manage.py test portal.tests_payments`.
+
 ## Health (`health` app) — school clinic / nurse station
 
 Server-side copy of the cbcsms `/dashboard/nurse` feature set, at `/health/`:

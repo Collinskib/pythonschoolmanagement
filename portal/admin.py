@@ -27,6 +27,7 @@ from .models import (
     ParentAccessCode, ParentStudentLink, Referral, ActivityLog, SchoolEvent,
     Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
     Notification,
+    PaidFeature, StudentPaymentRequest, StudentPaymentRequestItem, StudentEntitlement,
 )
 
 @admin.register(ActivityLog)
@@ -851,3 +852,104 @@ class NotificationAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+# ----------------------------------------------------------------------
+# Selective student payments — platform-level billing (superuser only)
+# ----------------------------------------------------------------------
+def _pay_superuser(request):
+    return request.user.is_active and request.user.is_superuser
+
+
+class _PayAdminMixin:
+    def has_module_permission(self, request):
+        return _pay_superuser(request)
+
+    def has_view_permission(self, request, obj=None):
+        return _pay_superuser(request)
+
+    def has_add_permission(self, request):
+        return _pay_superuser(request)
+
+    def has_change_permission(self, request, obj=None):
+        return _pay_superuser(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return _pay_superuser(request)
+
+
+@admin.register(PaidFeature)
+class PaidFeatureAdmin(_PayAdminMixin, admin.ModelAdmin):
+    """Platform pricing configuration — not tenant data."""
+    list_display = ('name', 'code', 'scope', 'unit_price', 'billing_days',
+                    'is_active', 'enforce_paywall')
+    list_filter = ('scope', 'is_active', 'enforce_paywall')
+    search_fields = ('name', 'code')
+
+
+class _RequestItemInline(admin.TabularInline):
+    model = StudentPaymentRequestItem
+    extra = 0
+    can_delete = False
+    readonly_fields = ('student', 'student_name', 'admission_number')
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(StudentPaymentRequest)
+class StudentPaymentRequestAdmin(_PayAdminMixin, admin.ModelAdmin):
+    """Verification desk for selective student payments. `mark_paid` runs
+    the atomic entitlement activation in portal.payments.verify_payment."""
+    list_display = ('reference', 'school', 'feature', 'student_count',
+                    'total_amount', 'status', 'created_at', 'verified_by')
+    list_filter = ('status', 'feature', 'school', 'created_at')
+    search_fields = ('reference', 'school__name', 'school__code',
+                     'items__student_name', 'items__admission_number')
+    readonly_fields = ('reference', 'school', 'feature', 'requested_by',
+                       'student_count', 'unit_price', 'total_amount',
+                       'whatsapp_opened_at', 'verified_by', 'verified_at',
+                       'created_at')
+    inlines = [_RequestItemInline]
+    actions = ('mark_paid', 'mark_rejected')
+
+    @admin.action(description='Mark selected requests as PAID (activates access)')
+    def mark_paid(self, request, queryset):
+        from portal import payments as svc
+        ok = 0
+        for req in queryset:
+            try:
+                svc.verify_payment(req, request.user,
+                                   payment_note=req.payment_note,
+                                   admin_notes=req.admin_notes)
+                ok += 1
+            except Exception as exc:
+                self.message_user(request, f'{req.reference}: {exc}',
+                                  level=messages.ERROR)
+        if ok:
+            self.message_user(request, f'{ok} request(s) marked paid and access activated.')
+
+    @admin.action(description='Reject selected requests')
+    def mark_rejected(self, request, queryset):
+        from portal import payments as svc
+        ok = 0
+        for req in queryset:
+            try:
+                svc.reject_payment(req, request.user)
+                ok += 1
+            except Exception as exc:
+                self.message_user(request, f'{req.reference}: {exc}',
+                                  level=messages.ERROR)
+        if ok:
+            self.message_user(request, f'{ok} request(s) rejected.')
+
+
+@admin.register(StudentEntitlement)
+class StudentEntitlementAdmin(_PayAdminMixin, admin.ModelAdmin):
+    list_display = ('student', 'feature', 'school', 'status', 'starts_on',
+                    'expires_on', 'source_request')
+    list_filter = ('status', 'feature', 'school', 'expires_on')
+    search_fields = ('student__first_name', 'student__last_name',
+                     'student__admission_number', 'school__name')
+    readonly_fields = ('student', 'feature', 'school', 'source_request',
+                       'granted_by', 'created_at')

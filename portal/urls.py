@@ -5,7 +5,7 @@ from django.conf import settings
 from django.views.static import serve
 from django.views.generic.base import RedirectView
 from django.contrib.auth import views as auth_views
-from . import api, mobile_api, pathway_selector, views
+from . import api, mobile_api, pathway_selector, payment_views, views
 from django.contrib.sitemaps.views import sitemap
 from .views import BlogSitemap, PortalSitemap, CategorySitemap, SwapSitemap
 
@@ -192,6 +192,12 @@ urlpatterns = [
     path('reports/completion/', views.marks_completion_view, name='marks_completion'),
     path('reports/progress/', views.progress_report_view, name='progress_report'),
     path('reports/progress/students/', views.progress_student_options, name='progress_student_options'),
+    path('payments/', payment_views.payments_dashboard, name='payments_dashboard'),
+    path('payments/<slug:feature_code>/select/', payment_views.payment_select_students, name='payment_select'),
+    path('payments/<slug:feature_code>/students.json', payment_views.payment_students_json, name='payment_students_json'),
+    path('payments/r/<str:reference>/', payment_views.payment_request_detail, name='payment_request_detail'),
+    path('payments/r/<str:reference>/wa-open/', payment_views.payment_whatsapp_open, name='payment_whatsapp_open'),
+    path('payments/r/<str:reference>/cancel/', payment_views.payment_request_cancel, name='payment_request_cancel'),
     path('reports/progress/pdf/', views.progress_report_pdf, name='progress_report_pdf'),
     path('reports/transcripts/', views.transcripts_view, name='transcripts'),
     path('reports/transcripts/html/', views.transcripts_html_view, name='transcripts_html'),

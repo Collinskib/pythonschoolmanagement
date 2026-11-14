@@ -1,0 +1,264 @@
+{% extends "portal/base.html" %}
+{% load static %}
+{% load custom_filters %}
+
+{% block extra_css %}
+{% include "portal/payments/partials/pay_styles.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-transparent">
+    <div class="max-w-[96rem] mx-auto px-4 md:px-8 pt-8 pb-32 custom-scrollbar">
+        <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900">{{ feature.name }}</h1>
+                <p class="text-slate-500">Choose the learners to cover — you only pay for who you select.</p>
+            </div>
+            <a href="{% url 'portal:payments_dashboard' %}" class="pay-btn-ghost">← Payments</a>
+        </div>
+
+        <!-- Coverage stats -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="app-card p-5"><p class="pay-label">Total learners</p><p class="text-3xl font-black text-slate-800">{{ summary.total }}</p></div>
+            <div class="app-card p-5"><p class="pay-label">Already covered</p><p class="text-3xl font-black text-emerald-600">{{ summary.covered }}</p></div>
+            <div class="app-card p-5"><p class="pay-label">Awaiting payment</p><p class="text-3xl font-black text-amber-600">{{ summary.pending }}</p></div>
+            <div class="app-card p-5"><p class="pay-label">Eligible</p><p class="text-3xl font-black text-indigo-600">{{ summary.eligible }}</p></div>
+        </div>
+
+        {% if feature.unit_price is None %}
+        <div class="app-card p-8 text-center">
+            <p class="font-black text-slate-800 mb-2">Pricing for this feature isn't published yet.</p>
+            <p class="text-sm text-slate-500 mb-5">Message us on WhatsApp and we'll quote for {{ school.name }}.</p>
+            <a href="https://wa.me/254746677888?text=Hi%20Mwalimu%20Ease%2C%20what%20does%20{{ feature.name|urlencode }}%20cost%20per%20learner%3F" target="_blank" rel="noopener" class="pay-btn-wa">Ask for a quote</a>
+        </div>
+        {% else %}
+        <form method="post" id="payForm">
+            {% csrf_token %}
+            <!-- Filters -->
+            <div class="app-card p-6 mb-6">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="md:col-span-2">
+                        <label for="q" class="pay-label">Search</label>
+                        <input type="text" id="q" placeholder="Name or admission no…" class="app-input w-full px-4 py-3 text-sm" autocomplete="off">
+                    </div>
+                    <div>
+                        <label for="gradeSel" class="pay-label">Grade</label>
+                        <select id="gradeSel" class="app-input w-full px-3 py-3 text-sm">
+                            <option value="">All grades</option>
+                            {% for g in grades %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="streamSel" class="pay-label">Stream</label>
+                        <select id="streamSel" class="app-input w-full px-3 py-3 text-sm">
+                            <option value="">All streams</option>
+                            {% for s in streams %}<option value="{{ s.id }}" data-grade="{{ s.grade_id }}">{{ s.grade.name }} {{ s.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 mt-4">
+                    <button type="button" id="selAll" class="pay-btn-ghost">Select all eligible ({{ summary.eligible }})</button>
+                    <button type="button" id="selVisible" class="pay-btn-ghost">Select visible eligible</button>
+                    <button type="button" id="selClear" class="pay-btn-ghost">Clear selection</button>
+                </div>
+            </div>
+
+            {% if messages %}
+            {% for m in messages %}<div class="p-4 mb-4 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 font-bold text-sm">{{ m }}</div>{% endfor %}
+            {% endif %}
+
+            <!-- Student list -->
+            <div class="app-card overflow-hidden mb-6 pay-list" id="listCard">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead>
+                            <tr class="border-b border-slate-100 bg-slate-50/50">
+                                <th class="px-6 py-3 w-10"><input type="checkbox" id="checkAll" class="pay-check" aria-label="Select all visible eligible"></th>
+                                <th class="px-2 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Learner</th>
+                                <th class="px-2 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Adm No</th>
+                                <th class="px-2 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Class</th>
+                                <th class="px-6 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="studentRows" class="divide-y divide-slate-50">
+                            <tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 font-bold">Loading learners…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Sticky summary -->
+            <div class="pay-summary px-6 py-4 flex flex-wrap items-center gap-4">
+                <div class="flex-1 min-w-[160px]">
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Selected</p>
+                    <p class="text-lg font-black"><span id="selCount">0</span> learner(s)</p>
+                </div>
+                <div>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Unit price</p>
+                    <p class="text-lg font-black">KES {{ feature.unit_price|kes }}</p>
+                </div>
+                <div>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total</p>
+                    <p class="text-lg font-black text-emerald-300" id="selTotal">KES 0.00</p>
+                </div>
+                <button type="submit" id="submitBtn" class="pay-btn-wa" disabled>Request payment →</button>
+            </div>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if feature.unit_price is not None %}
+<script>
+(function () {
+    const unit = {{ feature.unit_price }};
+    const rows = document.getElementById('studentRows');
+    const card = document.getElementById('listCard');
+    const q = document.getElementById('q');
+    const gradeSel = document.getElementById('gradeSel');
+    const streamSel = document.getElementById('streamSel');
+    const selCount = document.getElementById('selCount');
+    const selTotal = document.getElementById('selTotal');
+    const submitBtn = document.getElementById('submitBtn');
+    const checkAll = document.getElementById('checkAll');
+    const selected = new Set();
+    let selectAllMode = false;   // server picks every eligible learner
+    const eligibleTotal = {{ summary.eligible }};
+    let visible = [];
+    let debounce;
+
+    const streamOptions = Array.from(streamSel.options).slice(1);
+    function filterStreams() {
+        const gid = gradeSel.value;
+        streamOptions.forEach(o => { o.hidden = !!(gid && o.dataset.grade !== gid); });
+        if (streamSel.selectedOptions.length && streamSel.selectedOptions[0].hidden) streamSel.value = '';
+    }
+
+    function fmt(n) { return 'KES ' + n.toLocaleString('en-KE', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+    function pickCount() { return selectAllMode ? eligibleTotal : selected.size; }
+    function refreshSummary() {
+        selCount.textContent = pickCount();
+        selTotal.textContent = fmt(pickCount() * unit);
+        submitBtn.disabled = !pickCount();
+    }
+    function refreshCheckAll() {
+        const eligibleVisible = visible.filter(s => s.state === 'eligible');
+        checkAll.checked = eligibleVisible.length > 0 && eligibleVisible.every(s => selected.has(s.id));
+        checkAll.disabled = !eligibleVisible.length;
+    }
+
+    function render() {
+        rows.innerHTML = '';
+        if (!visible.length) {
+            rows.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-slate-400 font-bold">No learners match these filters.</td></tr>';
+            return;
+        }
+        const frag = document.createDocumentFragment();
+        visible.forEach(s => {
+            const tr = document.createElement('tr');
+            tr.className = 'pay-row' + (s.state !== 'eligible' ? ' disabled' : '');
+            const badge = {covered: 'covered', pending: 'pending', eligible: 'eligible'}[s.state];
+            const label = {covered: 'Covered', pending: 'Awaiting payment', eligible: 'Available'}[s.state];
+            tr.innerHTML = `
+                <td class="px-6 py-3"><input type="checkbox" name="students" value="${s.id}" class="pay-check pick"
+                    ${s.state !== 'eligible' ? 'disabled' : ''} ${(selectAllMode || selected.has(s.id)) ? 'checked' : ''}
+                    aria-label="Select ${s.name}"></td>
+                <td class="px-2 py-3 font-bold text-slate-700"></td>
+                <td class="px-2 py-3 font-mono text-slate-500"></td>
+                <td class="px-2 py-3 text-slate-500"></td>
+                <td class="px-6 py-3"><span class="pay-badge ${badge}">${label}</span></td>`;
+            tr.children[1].textContent = s.name;
+            tr.children[2].textContent = s.adm;
+            tr.children[3].textContent = s.cls;
+            frag.appendChild(tr);
+        });
+        rows.appendChild(frag);
+        refreshCheckAll();
+    }
+
+    async function load() {
+        card.classList.add('loading');
+        const params = new URLSearchParams();
+        if (q.value.trim()) params.set('q', q.value.trim());
+        if (gradeSel.value) params.set('grade_id', gradeSel.value);
+        if (streamSel.value) params.set('stream_id', streamSel.value);
+        try {
+            const resp = await fetch(`{% url 'portal:payment_students_json' feature_code=feature.code %}?${params}`,
+                {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+            const data = await resp.json();
+            visible = data.students || [];
+            // Prune selections that left the eligible pool (e.g. just covered).
+            const eligibleIds = new Set(visible.filter(s => s.state === 'eligible').map(s => s.id));
+            for (const id of selected) if (!eligibleIds.has(id) && visible.some(v => v.id === id && v.state !== 'eligible')) selected.delete(id);
+            render();
+        } catch (e) {
+            rows.innerHTML = '<tr><td colspan="5" class="px-6 py-12 text-center text-rose-500 font-bold">Could not load learners — try again.</td></tr>';
+        } finally {
+            card.classList.remove('loading');
+        }
+    }
+
+    function scheduleLoad() { clearTimeout(debounce); debounce = setTimeout(load, 250); }
+
+    rows.addEventListener('change', e => {
+        if (!e.target.classList.contains('pick')) return;
+        if (selectAllMode) {
+            // Switch to explicit selection: everything visible-eligible minus this one.
+            selectAllMode = false;
+            visible.forEach(s => { if (s.state === 'eligible') selected.add(s.id); });
+        }
+        e.target.checked ? selected.add(+e.target.value) : selected.delete(+e.target.value);
+        refreshSummary(); refreshCheckAll();
+    });
+    checkAll.addEventListener('change', () => {
+        selectAllMode = false;
+        visible.filter(s => s.state === 'eligible').forEach(s =>
+            checkAll.checked ? selected.add(s.id) : selected.delete(s.id));
+        render(); refreshSummary();
+    });
+    document.getElementById('selAll').addEventListener('click', () => {
+        // Server-side select-all — immune to the picker row cap.
+        selectAllMode = true;
+        selected.clear();
+        render(); refreshSummary();
+    });
+    document.getElementById('selVisible').addEventListener('click', () => {
+        selectAllMode = false;
+        visible.filter(s => s.state === 'eligible').forEach(s => selected.add(s.id));
+        render(); refreshSummary();
+    });
+    document.getElementById('selClear').addEventListener('click', () => {
+        selectAllMode = false;
+        selected.clear(); render(); refreshSummary();
+    });
+    q.addEventListener('input', scheduleLoad);
+    gradeSel.addEventListener('change', () => { filterStreams(); load(); });
+    streamSel.addEventListener('change', load);
+    document.getElementById('payForm').addEventListener('submit', e => {
+        // Only selected ids are posted — server re-validates + re-prices.
+        if (!pickCount()) { e.preventDefault(); return; }
+        if (selectAllMode) {
+            const h = document.createElement('input');
+            h.type = 'hidden'; h.name = 'select_all_eligible'; h.value = '1';
+            e.target.appendChild(h);
+        } else {
+            // Selections outside the current filter have no rendered checkbox —
+            // inject hidden inputs so every picked id reaches the server.
+            selected.forEach(id => {
+                const h = document.createElement('input');
+                h.type = 'hidden'; h.name = 'students'; h.value = id;
+                e.target.appendChild(h);
+            });
+        }
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Creating request…';
+    });
+
+    refreshSummary();
+    load();
+})();
+</script>
+{% endif %}
+{% endblock %}
