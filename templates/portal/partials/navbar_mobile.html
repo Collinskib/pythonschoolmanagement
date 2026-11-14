@@ -398,6 +398,9 @@
         <a href="{% url 'portal:dashboard' %}" class="mn-link" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}><span class="mg">⌂</span><span class="lbl">Dashboard</span></a>
         <a href="{% url 'portal:notifications' %}" class="mn-link" {% if request.resolver_match.url_name == 'notifications' %}aria-current="page"{% endif %}><span class="mg">⍾</span><span class="lbl">Notifications{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</span></a>
         <a href="{% url 'portal:docs_index' %}" class="mn-link" {% if request.resolver_match.url_name == 'docs_index' or request.resolver_match.url_name == 'docs_article' %}aria-current="page"{% endif %}><span class="mg">?</span><span class="lbl">Docs</span></a>
+        {% if request.user.role == 'ADMIN' and request.user.school and not request.user.school.is_paid %}
+        <a href="{% url 'portal:upgrade' %}" class="mn-link" {% if request.resolver_match.url_name == 'upgrade' %}aria-current="page"{% endif %}><span class="mg">♢</span><span class="lbl">Upgrade to Pro</span></a>
+        {% endif %}
 
         {% if request.user.role == 'ADMIN' %}
         <p class="mn-sec">School</p>
