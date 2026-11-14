@@ -74,6 +74,23 @@ def _band_colour(code):
     return BAD
 
 
+_FREEMAIL_DOMAINS = {
+    'gmail.com', 'googlemail.com', 'yahoo.com', 'ymail.com', 'outlook.com',
+    'hotmail.com', 'live.com', 'msn.com', 'icloud.com', 'me.com', 'aol.com',
+    'proton.me', 'protonmail.com', 'gmx.com', 'mail.com', 'zoho.com',
+}
+
+
+def _public_email(email):
+    """Only print an address that reads as an institutional one — a staff
+    member's personal freemail must never head a school document."""
+    if not email or '@' not in email:
+        return ''
+    if email.rsplit('@', 1)[1].strip().lower() in _FREEMAIL_DOMAINS:
+        return ''
+    return email
+
+
 def _admin_line(school):
     bits = []
     if school.address:
@@ -83,8 +100,9 @@ def _admin_line(school):
         bits.append(locale)
     if school.phone:
         bits.append(f'Tel: {school.phone}')
-    if school.contact_email:
-        bits.append(school.contact_email)
+    email = _public_email(school.contact_email)
+    if email:
+        bits.append(email)
     if school.website:
         bits.append(school.website.replace('https://', '').replace('http://', '').rstrip('/'))
     reg = school.registration_code or school.code
@@ -332,6 +350,8 @@ def _styles():
                                 textColor=INK),
         'head': ParagraphStyle('head', fontName='Helvetica-Bold', fontSize=8,
                                textColor=colors.white, alignment=1),
+        'photo': ParagraphStyle('photo', fontName='Helvetica-Bold', fontSize=7,
+                                textColor=FAINT, alignment=1),
     }
 
 
@@ -450,7 +470,8 @@ def student_story(school, branding, student, year=None):
     if photo:
         idcells.append(Image(_img(student.photo), width=22 * mm, height=22 * mm))
     else:
-        idcells.append(Spacer(22 * mm, 22 * mm))
+        idcells.append(Paragraph(
+            '<font size="7" color="#94a3b8">PHOTO</font>', st['photo']))
     info = Paragraph(
         f'<b><font size="13">{student.first_name} {student.last_name}</font></b><br/>'
         f'<font size="9" color="#64748b">Adm No: {student.admission_number} · '
@@ -467,7 +488,9 @@ def student_story(school, branding, student, year=None):
                 colWidths=[26 * mm, None, 42 * mm])
     row.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ALIGN', (0, 0), (0, 0), 'CENTER'),
         ('BOX', (0, 0), (-1, -1), 0.5, LINE),
+        ('LINEAFTER', (0, 0), (0, 0), 0.5, LINE),
         ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f8fafc')),
         ('TOPPADDING', (0, 0), (-1, -1), 6), ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
         ('LEFTPADDING', (0, 0), (-1, -1), 6), ('RIGHTPADDING', (0, 0), (-1, -1), 6),

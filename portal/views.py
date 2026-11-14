@@ -13012,8 +13012,9 @@ def _trend_point(label, avg_pct, grading_system):
 def progress_report_view(request):
     school = request.user.school
     report_type = request.GET.get('type', 'student')
-    
+
     grades = GradeDefinition.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
     all_subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
     years = Assessment.objects.filter(school=school).values_list('academic_year', flat=True).distinct().order_by('-academic_year')
     
@@ -13128,6 +13129,7 @@ def progress_report_view(request):
     context = {
         'report_type': report_type,
         'grades': grades,
+        'streams': streams,
         'all_subjects': all_subjects,
         'grade_subject_map': _grade_subject_map(school),
         'years': years,
@@ -13144,6 +13146,29 @@ def progress_report_view(request):
         'progress_student': student if report_type == 'student' else None,
     }
     return render(request, 'portal/reports/progress_report.html', context)
+
+
+@login_required
+def progress_student_options(request):
+    """JSON learner list feeding the progress-report class picker —
+    ?grade_id= or ?stream_id= scopes the returned students."""
+    school = request.user.school
+    qs = (Student.objects.filter(school=school, is_alumni=False)
+          .select_related('grade', 'stream'))
+    stream_id, grade_id = request.GET.get('stream_id'), request.GET.get('grade_id')
+    if stream_id:
+        qs = qs.filter(stream_id=stream_id)
+    elif grade_id:
+        qs = qs.filter(grade_id=grade_id)
+    else:
+        return JsonResponse({'students': []})
+    students = [{
+        'id': s.pk,
+        'name': f'{s.first_name} {s.last_name}'.strip(),
+        'adm': s.admission_number,
+        'cls': f'{s.grade.name if s.grade else ""} {s.stream.name if s.stream else ""}'.strip(),
+    } for s in qs.order_by('first_name', 'last_name')[:400]]
+    return JsonResponse({'students': students})
 
 
 @staff_required
@@ -16592,11 +16617,12 @@ class BlogHomeView(ListView):
     model = BlogPost
     template_name = 'portal/blog/home.html'
     context_object_name = 'posts'
+    paginate_by = 10
 
     def get_queryset(self):
         return BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED)\
             .select_related('category')\
-            .order_by('-created_at')[:10]
+            .order_by('-created_at')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -16615,6 +16641,12 @@ class BlogHomeView(ListView):
         context['recent_posts'] = BlogPost.objects.filter(
             status=BlogPost.Status.PUBLISHED
         ).select_related('category').order_by('-created_at')[:5]
+
+        # Lead story + index split — lead treatment only on the first page.
+        posts = context['posts']
+        first_page = not context['is_paginated'] or context['page_obj'].number == 1
+        context['lead_post'] = posts[0] if first_page and posts else None
+        context['index_posts'] = posts[1:] if first_page else posts
 
         return context
 
