@@ -391,3 +391,32 @@ class CompatibilityTests(PayBase):
         self.school.pro_expiry_date = timezone.now().date() + timedelta(days=30)
         self.school.save()
         self.assertTrue(self.school.is_paid)
+
+    def _nav_html(self, user):
+        self.client.force_login(user)
+        resp = self.client.get(reverse('portal:dashboard'))
+        return resp.content.decode()
+
+    def test_upgrade_link_in_nav_for_free_admin(self):
+        # pro_expiry_date set → no auto-trial; is_paid False → free school
+        self.school.pro_expiry_date = timezone.now().date() + timedelta(days=30)
+        self.school.save()
+        html = self._nav_html(self.admin)
+        self.assertIn('Upgrade to Pro', html)
+
+    def test_upgrade_link_hidden_for_paid_admin(self):
+        self.school.is_paid = True
+        self.school.save()
+        html = self._nav_html(self.admin)
+        self.assertNotIn('Upgrade to Pro', html)
+
+    def test_upgrade_link_hidden_for_teacher(self):
+        teacher = User.objects.create_user(
+            username='t2@pay', password='x', role=User.Role.TEACHER,
+            school=self.school)
+        html = self._nav_html(teacher)
+        self.assertNotIn('Upgrade to Pro', html)
+
+    def test_student_payments_link_in_nav(self):
+        html = self._nav_html(self.admin)
+        self.assertIn('Student Payments', html)
