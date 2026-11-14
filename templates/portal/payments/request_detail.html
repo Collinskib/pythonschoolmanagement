@@ -1,0 +1,121 @@
+{% extends "portal/base.html" %}
+{% load static %}
+{% load custom_filters %}
+
+{% block extra_css %}
+{% include "portal/payments/partials/pay_styles.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-transparent">
+    <div class="max-w-[80rem] mx-auto px-4 md:px-8 pt-8 pb-16 custom-scrollbar">
+        <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 font-mono">{{ req.reference }}</h1>
+                <p class="text-slate-500">{{ req.feature.name }} — requested {{ req.created_at|date:"d M Y, H:i" }}</p>
+            </div>
+            <a href="{% url 'portal:payments_dashboard' %}" class="pay-btn-ghost">← All payments</a>
+        </div>
+
+        {% if messages %}
+        {% for m in messages %}<div class="p-4 mb-6 bg-indigo-50 border border-indigo-100 rounded-2xl text-indigo-700 font-bold text-sm">{{ m }}</div>{% endfor %}
+        {% endif %}
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Summary card -->
+            <div class="app-card p-6 h-fit">
+                <div class="flex items-center justify-between mb-5">
+                    <h2 class="text-sm font-black text-slate-800">Payment summary</h2>
+                    <span class="pay-badge {{ req.status }}">{{ req.get_status_display }}</span>
+                </div>
+                <dl class="space-y-3 text-sm mb-6">
+                    <div class="flex justify-between"><dt class="text-slate-400 font-bold">School</dt><dd class="font-black text-slate-800">{{ req.school.name }}</dd></div>
+                    <div class="flex justify-between"><dt class="text-slate-400 font-bold">Feature</dt><dd class="font-black text-slate-800">{{ req.feature.name }}</dd></div>
+                    <div class="flex justify-between"><dt class="text-slate-400 font-bold">Learners</dt><dd class="font-black text-slate-800">{{ req.student_count }}</dd></div>
+                    <div class="flex justify-between"><dt class="text-slate-400 font-bold">Unit price</dt><dd class="font-black text-slate-800">KES {{ req.unit_price|kes }}</dd></div>
+                    <div class="flex justify-between border-t border-slate-100 pt-3"><dt class="text-slate-400 font-bold">Total</dt><dd class="text-xl font-black text-indigo-600">KES {{ req.total_amount|kes }}</dd></div>
+                    {% if req.verified_at %}
+                    <div class="flex justify-between border-t border-slate-100 pt-3"><dt class="text-slate-400 font-bold">Verified</dt><dd class="font-black text-slate-800">{{ req.verified_at|date:"d M Y, H:i" }}</dd></div>
+                    {% endif %}
+                </dl>
+
+                {% if is_open %}
+                <p class="text-[11px] text-slate-500 font-semibold mb-3">
+                    Click below to message our team on WhatsApp with your payment reference.
+                    Access is activated once payment is confirmed.
+                </p>
+                <button type="button" id="waBtn" class="pay-btn-wa w-full mb-3"
+                        data-url="{% url 'portal:payment_whatsapp_open' reference=req.reference %}">
+                    Pay via WhatsApp →
+                </button>
+                <p class="text-center text-[11px] text-slate-400 font-semibold mb-4">Or send <span class="font-black text-slate-700 select-all">{{ req.reference }}</span> to +254 746 677 888</p>
+                <form method="post" action="{% url 'portal:payment_request_cancel' reference=req.reference %}"
+                      onsubmit="return confirm('Cancel payment request {{ req.reference }}?')">
+                    {% csrf_token %}
+                    <button type="submit" class="pay-btn-ghost w-full">Cancel request</button>
+                </form>
+                {% elif req.status == 'PAID' %}
+                <div class="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl text-emerald-700 text-sm font-bold text-center">
+                    Payment confirmed — the {{ req.student_count }} selected learner{{ req.student_count|pluralize }} now ha{{ req.student_count|pluralize:"ve,s" }} access.
+                </div>
+                {% else %}
+                <div class="p-4 bg-slate-50 border border-slate-100 rounded-2xl text-slate-500 text-sm font-bold text-center">
+                    This request is {{ req.get_status_display|lower }}.
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Student list -->
+            <div class="app-card overflow-hidden lg:col-span-2">
+                <div class="p-6 pb-0"><h2 class="text-sm font-black text-slate-800 mb-4">Selected learners ({{ req.student_count }})</h2></div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead>
+                            <tr class="border-y border-slate-100 bg-slate-50/50">
+                                <th class="px-6 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">#</th>
+                                <th class="px-2 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Learner</th>
+                                <th class="px-6 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Adm No</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-50">
+                            {% for i in items %}
+                            <tr class="pay-row">
+                                <td class="px-6 py-3 text-slate-400">{{ forloop.counter }}</td>
+                                <td class="px-2 py-3 font-bold text-slate-700">{{ i.student_name }}</td>
+                                <td class="px-6 py-3 font-mono text-slate-500">{{ i.admission_number }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const btn = document.getElementById('waBtn');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        btn.textContent = 'Opening WhatsApp…';
+        try {
+            const resp = await fetch(btn.dataset.url, {
+                method: 'POST',
+                headers: {'X-CSRFToken': '{{ csrf_token }}', 'X-Requested-With': 'XMLHttpRequest'},
+            });
+            const data = await resp.json();
+            window.open(data.url, '_blank');
+        } catch (e) {
+            window.open('{{ whatsapp_url|escapejs }}', '_blank');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Pay via WhatsApp →';
+        }
+    });
+})();
+</script>
+{% endblock %}

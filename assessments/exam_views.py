@@ -89,6 +89,14 @@ def learner_login(request):
             ).select_related('school', 'grade', 'stream').first()
 
         if student and student.check_exam_pin(pin):
+            from portal.payments import student_has_feature
+            if not student_has_feature(student, 'exam_portal'):
+                messages.error(
+                    request,
+                    'Online exams are a paid feature for this learner — ask your '
+                    'school administrator to activate access.')
+                return render(request, 'assessments/learner/login.html', {
+                    'tries_left': max(0, MAX_LOGIN_TRIES - tries)})
             request.session.cycle_key()
             request.session[SESSION_STUDENT] = student.pk
             request.session[SESSION_SCHOOL] = student.school_id
