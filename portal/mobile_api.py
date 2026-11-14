@@ -1157,6 +1157,29 @@ def _paid_denied(request):
         return _error("Report downloads need an active Mwalimu Ease plan.", 403, "pro_required")
     return None
 
+
+def _learner_report_denied(request):
+    """Per-learner variant for report endpoints: free schools may pull a
+    report only when every learner in scope has a live 'pro' entitlement
+    (mirrors the web's pdf_gate_students)."""
+    school = request.user.school
+    if school.is_paid:
+        return None
+    from .models import Student
+    from .payments import uncovered_students
+    students = Student.objects.filter(school=school, is_alumni=False)
+    sid = request.GET.get("student_id") or ""
+    if sid.isdigit():
+        students = students.filter(pk=int(sid))
+    elif request.GET.get("stream_id"):
+        students = students.filter(stream_id=request.GET["stream_id"])
+    elif request.GET.get("grade_id"):
+        students = students.filter(grade_id=request.GET["grade_id"])
+    if uncovered_students(school, students[:500]):
+        return _error("This report needs Pro — pay for the uncovered learners first.",
+                      403, "pro_required")
+    return None
+
 def _chromium_bin():
     """Locate a headless Chromium binary (CHROMIUM_BIN overrides)."""
     import os
@@ -1226,13 +1249,13 @@ def _html_to_pdf(html):
 @mobile_auth()
 def mobile_report_card(request):
     """Branded report-card PDF — the site's HTML report page rendered to PDF."""
-    denied = _paid_denied(request)
-    if denied:
-        return denied
     params = _html_report_params(request)
     if not isinstance(params, QueryDict):
         return params
     request.GET = params
+    denied = _learner_report_denied(request)
+    if denied:
+        return denied
 
     html, response = _site_report_html(request)
     if html is None:
@@ -1776,13 +1799,13 @@ def _html_report_params(request):
 @mobile_auth()
 def mobile_report_html(request):
     """The site's HTML report card (``generate_reports_html``) for the app."""
-    denied = _paid_denied(request)
-    if denied:
-        return denied
     params = _html_report_params(request)
     if not isinstance(params, QueryDict):
         return params
     request.GET = params
+    denied = _learner_report_denied(request)
+    if denied:
+        return denied
     html, response = _site_report_html(request)
     if html is None:
         message = response.content.decode(errors="ignore")[:200] if hasattr(response, "content") else ""

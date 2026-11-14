@@ -214,6 +214,20 @@ Pro flag. School pays for N picked learners; WhatsApp remains the
   school isn't Pro (school-wide outputs like the student registry stay
   school-gated). `enforce_paywall=False` remains the opt-in default for
   other `PaidFeature` rows.
+- **PDF paywall**: every PDF endpoint is gated for free accounts.
+  `pdf_gate_school(request)` (school-level docs: registry, staff ID
+  cards, calendar, clearance, admission letters, result schedules,
+  election results/winner certs, cert template samples, generic certs,
+  `export_borrow_policies?fmt=pdf`) and
+  `pdf_gate_students(request, students)` (learner docs: report cards,
+  `generate_reports_html`, transcripts, progress reports, student ID
+  cards, result slips, official/leaving certificates incl. batch+bulk)
+  both render `portal/pro_required.html` (403) with a "Pay for
+  students" CTA → `/payments/pro/select/`. Learner docs open when every
+  learner in scope has a live 'pro' entitlement; school docs need
+  `is_paid`. Timetable PDFs keep their own `_timetable_pdf_paywall`
+  (template updated with the same CTA). Mobile report endpoints use
+  `_learner_report_denied` (JSON 403 `pro_required`).
 - Views (`portal/payment_views.py`, admin role only): `/payments/`
   dashboard, `/payments/<feature>/select/` picker (search/grade/stream
   filters, per-row covered/pending/eligible badges, sticky summary),

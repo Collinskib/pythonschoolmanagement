@@ -18,7 +18,7 @@ from .official import ensure_number, render_certificate_pdf, render_merged_pdf
 class CertBase(TestCase):
     def setUp(self):
         self.school = School.objects.create(
-            name='Cert School', code='CRT01', approval_status='APPROVED')
+            name='Cert School', code='CRT01', approval_status='APPROVED', is_paid=True)
         self.admin = User.objects.create_user(
             username='admin@crt', password='password',
             role=User.Role.ADMIN, school=self.school)
@@ -293,7 +293,7 @@ class PermissionTests(CertBase):
 
 class LeavingCertTests(TestCase):
     def setUp(self):
-        self.school = School.objects.create(name='LC', code='LC1', approval_status='APPROVED')
+        self.school = School.objects.create(name='LC', code='LC1', approval_status='APPROVED', is_paid=True)
         self.admin = User.objects.create_user(username='a@lc', password='x', role='ADMIN', school=self.school)
         g = GradeDefinition.objects.create(school=self.school, name='Grade 6', sequence=6)
         self.stu = Student.objects.create(school=self.school, first_name='Wan', last_name='Mwangi',

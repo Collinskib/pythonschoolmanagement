@@ -231,6 +231,10 @@ def leaving_preview(request, pk):
     cert = _cert(request, pk)
     if not _gen_role(request):
         return _deny(request)
+    from portal.payments import pdf_gate_students
+    denied = pdf_gate_students(request, [cert.student])
+    if denied:
+        return denied
     pdf, warns = _build_pdf(cert)
     if warns and cert.is_editable:
         messages.warning(request, 'Text too long in: ' + ', '.join(warns))
@@ -283,6 +287,10 @@ def leaving_download(request, pk):
     cert = _cert(request, pk)
     if not _gen_role(request):
         return _deny(request)
+    from portal.payments import pdf_gate_students
+    denied = pdf_gate_students(request, [cert.student])
+    if denied:
+        return denied
     if cert.pdf:
         LeavingCertPrintLog.objects.create(
             school=cert.school, certificate=cert, user=request.user)
@@ -341,6 +349,10 @@ def leaving_bulk(request, kind):
     if not certs:
         messages.warning(request, 'No approved/issued certificates to print.')
         return redirect('certificates:leaving', kind=kind)
+    from portal.payments import pdf_gate_students
+    denied = pdf_gate_students(request, [c.student for c in certs])
+    if denied:
+        return denied
     if request.GET.get('zip'):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, 'w') as z:

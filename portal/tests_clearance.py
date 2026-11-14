@@ -23,7 +23,7 @@ class ClearanceTestBase(TestCase):
         self.school = School.objects.create(
             name="Clearance School", code="CLR001",
             approval_status=School.ApprovalStatus.APPROVED,
-        )
+            is_paid=True,)
         self.admin = User.objects.create_user(
             username="admin@clr001", password="password",
             role=User.Role.ADMIN, school=self.school,
@@ -704,7 +704,7 @@ class ClearanceWorklistBulkTest(TestCase):
         self.school = School.objects.create(
             name="Bulk Clear School", code="BCL001",
             approval_status=School.ApprovalStatus.APPROVED,
-        )
+            is_paid=True,)
         self.admin = User.objects.create_user(
             username="admin@bcl001", password="password",
             role=User.Role.ADMIN, school=self.school,

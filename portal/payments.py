@@ -96,6 +96,57 @@ def student_is_pro(student):
     ).filter(Q(expires_on__isnull=True) | Q(expires_on__gte=today)).exists()
 
 
+def uncovered_students(school, students):
+    """Learners lacking Pro coverage — a school-wide `is_paid` covers all;
+    otherwise each learner needs a live 'pro' entitlement. Two queries
+    regardless of list size."""
+    students = list(students)
+    if school.is_paid or not students:
+        return []
+    feature = paid_feature(PRO_FEATURE_CODE)
+    if feature is None:
+        return students
+    today = timezone.now().date()
+    covered = set(
+        StudentEntitlement.objects.filter(
+            student_id__in=[s.pk for s in students], feature=feature,
+            status=StudentEntitlement.Status.ACTIVE,
+        ).filter(Q(expires_on__isnull=True) | Q(expires_on__gte=today))
+        .values_list('student_id', flat=True))
+    return [s for s in students if s.pk not in covered]
+
+
+def pro_pdf_denied(request, uncovered=None):
+    """403 paywall page for PDF downloads — sends the school to the
+    per-learner payment picker."""
+    from django.shortcuts import render
+    from django.urls import reverse
+    uncovered = uncovered or []
+    return render(request, 'portal/pro_required.html', {
+        'uncovered': uncovered,
+        'uncovered_count': len(uncovered),
+        'select_url': reverse(
+            'portal:payment_select', kwargs={'feature_code': PRO_FEATURE_CODE}),
+        'payments_url': reverse('portal:payments_dashboard'),
+        'upgrade_url': reverse('portal:upgrade'),
+    }, status=403)
+
+
+def pdf_gate_school(request):
+    """None when the school may emit school-wide PDFs, else the prompt."""
+    if request.user.school.is_paid:
+        return None
+    return pro_pdf_denied(request)
+
+
+def pdf_gate_students(request, students):
+    """None when every learner in scope is covered, else the prompt."""
+    uncovered = uncovered_students(request.user.school, students)
+    if uncovered:
+        return pro_pdf_denied(request, uncovered)
+    return None
+
+
 def coverage_summary(school, feature):
     """Counts driving the picker + dashboard cards."""
     total = Student.objects.filter(school=school, is_alumni=False).count()

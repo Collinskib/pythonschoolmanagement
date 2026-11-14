@@ -91,6 +91,15 @@ def _ensure_default_templates(school):
         )
 
 
+def _cert_pdf_gate(request, cert):
+    """PDF paywall: a cert bound to a learner needs that learner's 'pro'
+    coverage; a generic (no-student) cert is a school-level document."""
+    from portal.payments import pdf_gate_school, pdf_gate_students
+    if cert.student_id:
+        return pdf_gate_students(request, [cert.student])
+    return pdf_gate_school(request)
+
+
 def _cert_queryset(request):
     return (Certificate.objects.filter(school=request.user.school)
             .select_related('template', 'student', 'batch')
@@ -280,6 +289,9 @@ def certificate_reissue(request, pk):
 @staff_required
 def certificate_pdf(request, pk):
     cert = get_object_or_404(_cert_queryset(request), pk=pk)
+    denied = _cert_pdf_gate(request, cert)
+    if denied:
+        return denied
     if cert.status == 'DRAFT':
         messages.error(request, 'Submit the certificate for approval before printing.')
         return redirect('certificates:manage_detail', pk=pk)
@@ -292,6 +304,9 @@ def certificate_pdf(request, pk):
 @staff_required
 def certificate_preview(request, pk):
     cert = get_object_or_404(_cert_queryset(request), pk=pk)
+    denied = _cert_pdf_gate(request, cert)
+    if denied:
+        return denied
     data = render_certificate_pdf(cert, _base_url(request))
     return HttpResponse(data, content_type='application/pdf')
 
@@ -318,6 +333,9 @@ def preview_draft(request):
     )
     if request.FILES.get('photo'):
         cert.photo = request.FILES['photo']
+    denied = _cert_pdf_gate(request, cert)
+    if denied:
+        return denied
     data = render_certificate_pdf(cert, _base_url(request))
     return HttpResponse(data, content_type='application/pdf')
 
@@ -619,6 +637,12 @@ def batch_download(request, pk, kind):
     if not certs:
         messages.error(request, 'No approved certificates in this batch yet.')
         return redirect('certificates:manage_batch', pk=pk)
+    from portal.payments import pdf_gate_school, pdf_gate_students
+    batch_students = [c.student for c in certs]
+    denied = (pdf_gate_students(request, batch_students)
+              if all(batch_students) else pdf_gate_school(request))
+    if denied:
+        return denied
     base = _base_url(request)
     for cert in certs:
         ensure_number(cert)

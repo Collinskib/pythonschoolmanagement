@@ -383,6 +383,7 @@ try:
 except ImportError:
     SocialAccount = None
 
+from .payments import pdf_gate_school, pdf_gate_students
 from .models import (
     School, GradeDefinition, StreamDefinition, Student,
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
@@ -9826,6 +9827,10 @@ def student_id_cards_pdf(request):
         messages.error(request, "No students selected for printing.")
         return redirect('portal:student_id_cards')
 
+    denied = pdf_gate_students(request, students)
+    if denied:
+        return denied
+
     if request.GET.get('preview') == '1':
         missing = [s for s in students if not s.photo]
         return render(request, 'portal/students/id_cards_pdf_confirm.html', {
@@ -9895,6 +9900,10 @@ def staff_id_cards_pdf(request):
         return redirect('portal:dashboard')
 
     school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     qs = TeacherProfile.objects.filter(school=school).select_related('user')
     if request.GET.get('teacher'):
         qs = qs.filter(pk=request.GET['teacher'])
@@ -10077,6 +10086,10 @@ def bulk_delete_students(request):
 @login_required
 def print_student_registry(request):
     school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     students = Student.objects.filter(school=school).select_related('grade', 'stream')
     
     # Get school branding
@@ -13239,6 +13252,13 @@ def progress_report_pdf(request):
         messages.error(request, "Choose what to print first (student, class or subject).")
         return redirect('portal:progress_report')
 
+    # Pro gate: student/class PDFs are per-learner (every learner in scope
+    # must be covered); the subject aggregate is a school-level document.
+    denied = (pdf_gate_students(request, students) if students
+              else pdf_gate_school(request))
+    if denied:
+        return denied
+
     # Preview / confirmation step with missing-branding warning
     if request.GET.get('preview') == '1':
         return render(request, 'portal/reports/progress_pdf_confirm.html', {
@@ -14898,6 +14918,10 @@ def download_report_pdf(request):
     elif grade_id:
         students = students.filter(grade_id=grade_id)
 
+    denied = pdf_gate_students(request, students)
+    if denied:
+        return denied
+
     # Get weights as direct percentage contributions.
     weights, valid_assessment_ids = parse_assessment_weights(request, selected_assessment_ids)
     if not weights:
@@ -15526,6 +15550,10 @@ def generate_reports_html(request):
         # If target_students is already a list-like or cannot be iterated,
         # leave it as-is; subsequent code handles mock lists.
         pass
+
+    denied = pdf_gate_students(request, target_students)
+    if denied:
+        return denied
 
     # Assessments targeted at specific grades must never be considered for
     # students outside those grades — for selected columns, weights, history
@@ -17926,6 +17954,10 @@ def transcripts_html_view(request):
     if not students.exists():
         return HttpResponse("No students found for the selected filters.", status=404)
 
+    denied = pdf_gate_students(request, students)
+    if denied:
+        return denied
+
     terms = ['TERM_1', 'TERM_2', 'TERM_3']
 
     # Pick the 3 most recent assessments per term for this school year,
@@ -19149,6 +19181,10 @@ def calendar_export_pdf(request):
     import calendar as pycal
 
     school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     today = timezone.now().date()
     tab = request.GET.get('tab', 'calendar')
     if tab not in ('calendar', 'sessions', 'events', 'holidays'):
@@ -20654,6 +20690,7 @@ def clearance_certificates_all(request):
     """One printable page per CLEARED (approved) clearance session —
     honors the dashboard's grade/reason filters."""
     school = request.user.school
+
     sessions = (
         ClearanceSession.objects
         .filter(school=school, is_deleted=False,
@@ -20750,6 +20787,7 @@ def clearance_print_list(request):
     grade / status / reason filters as the dashboard so admins can print the
     approved (cleared), in-progress, pending or rejected lists."""
     school = request.user.school
+
     sessions = (
         ClearanceSession.objects
         .filter(school=school, is_deleted=False)
@@ -20820,6 +20858,10 @@ def clearance_pdf(request):
     """Branded PDF register of clearance sessions — same grade / status /
     reason filters as the dashboard (cleared = APPROVED, in progress, etc.)."""
     school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     sessions = (
         ClearanceSession.objects
         .filter(school=school, is_deleted=False)
@@ -21332,6 +21374,10 @@ def export_borrow_policies(request):
     denied = _library_admin_only(request)
     if denied:
         return denied
+    if (request.GET.get('fmt') or '').lower() == 'pdf':
+        denied = pdf_gate_school(request)
+        if denied:
+            return denied
     school = request.user.school
     policies = BorrowPolicy.objects.filter(school=school).select_related('grade_category')
     fmt = request.GET.get('fmt', 'xlsx').lower()

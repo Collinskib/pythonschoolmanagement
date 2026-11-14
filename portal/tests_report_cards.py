@@ -18,7 +18,7 @@ class ReportCardPointsTest(TestCase):
         self.school = School.objects.create(
             name="Points School", code="PTS001",
             approval_status=School.ApprovalStatus.APPROVED,
-        )
+            is_paid=True,)
         self.admin = User.objects.create_user(
             username="admin@pts001", password="password",
             role=User.Role.ADMIN, school=self.school,
