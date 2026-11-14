@@ -16,7 +16,7 @@ class TranscriptAssessmentFilterTest(TestCase):
         self.school = School.objects.create(
             name="Transcript School", code="TRS001",
             approval_status=School.ApprovalStatus.APPROVED,
-        )
+            is_paid=True,)
         self.admin = User.objects.create_user(
             username="admin@trs001", password="password",
             role=User.Role.ADMIN, school=self.school,

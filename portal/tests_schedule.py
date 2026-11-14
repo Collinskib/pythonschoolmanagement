@@ -18,7 +18,7 @@ class CustomPaperTests(TestCase):
     def setUp(self):
         self.school = School.objects.create(
             name="Sched School", code="SCH001",
-            approval_status=School.ApprovalStatus.APPROVED)
+            approval_status=School.ApprovalStatus.APPROVED, is_paid=True)
         self.admin = User.objects.create_user(
             username="admin@sch001", password="pw",
             role=User.Role.ADMIN, school=self.school)

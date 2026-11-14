@@ -31,7 +31,7 @@ class CalendarExportTests(TestCase):
     def setUp(self):
         self.school = School.objects.create(
             name="Calendar School", code="CALT1", approval_status='APPROVED',
-        )
+            is_paid=True,)
         self.admin = User.objects.create_user(
             username="admin@calt", password="password",
             role=User.Role.ADMIN, school=self.school,
@@ -90,7 +90,7 @@ class CalendarEventNotificationTests(TestCase):
     def setUp(self):
         self.school = School.objects.create(
             name="Notify School", code="CALN1", approval_status='APPROVED',
-        )
+            is_paid=True,)
         self.admin = User.objects.create_user(
             username="admin@caln", password="password",
             role=User.Role.ADMIN, school=self.school,

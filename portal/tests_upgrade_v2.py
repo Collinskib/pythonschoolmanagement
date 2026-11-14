@@ -18,7 +18,7 @@ class UpgradeBase(TestCase):
         self.school = School.objects.create(
             name='Upgrade School', code='UPG01',
             approval_status=School.ApprovalStatus.APPROVED,
-        )
+            is_paid=True,)
         self.admin = User.objects.create_user(
             username='admin@upg', password='password',
             role=User.Role.ADMIN, school=self.school,

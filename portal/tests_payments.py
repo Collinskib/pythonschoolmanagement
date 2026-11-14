@@ -499,3 +499,69 @@ class PerStudentProTests(PayBase):
         c = _FakeCanvas()
         add_pdf_watermark_and_footer(c, self.school)
         self.assertTrue(any('TEST ONLY' in t for t in c.texts))
+
+
+class PdfGateTests(PayBase):
+    """PDF endpoints: free accounts get the pay-for-students prompt;
+    learner-scoped docs open when every covered learner is paid."""
+
+    def _buy_pro(self, students):
+        pro = PaidFeature.objects.get(code='pro')
+        req = svc.create_payment_request(
+            self.school, pro, self.admin, [s.pk for s in students])
+        svc.verify_payment(req, self.site_admin)
+
+    def test_school_wide_pdf_blocked_free(self):
+        resp = self.client.get(reverse('portal:calendar_export_pdf'))
+        self.assertEqual(resp.status_code, 403)
+        self.assertContains(resp, 'Pay for students', status_code=403)
+        self.assertContains(resp, '/payments/pro/select/', status_code=403)
+
+    def test_school_wide_pdf_allowed_pro(self):
+        self.school.is_paid = True
+        self.school.save()
+        resp = self.client.get(reverse('portal:calendar_export_pdf'))
+        self.assertNotEqual(resp.status_code, 403)
+
+    def test_learner_pdf_blocked_uncovered(self):
+        resp = self.client.get(
+            reverse('portal:student_id_cards_pdf'),
+            {'student': self.students[0].pk})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_learner_pdf_allowed_covered(self):
+        self._buy_pro([self.students[0]])
+        resp = self.client.get(
+            reverse('portal:student_id_cards_pdf'),
+            {'student': self.students[0].pk})
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+
+    def test_bulk_blocked_when_any_uncovered(self):
+        self._buy_pro(self.students[:119])
+        resp = self.client.get(
+            reverse('portal:student_id_cards_pdf'), {'grade': self.grade.pk})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_bulk_allowed_when_all_covered(self):
+        self._buy_pro(self.students)
+        resp = self.client.get(
+            reverse('portal:student_id_cards_pdf'), {'grade': self.grade.pk})
+        self.assertEqual(resp.status_code, 200)
+
+    def test_pro_school_all_pdfs_open(self):
+        self.school.is_paid = True
+        self.school.save()
+        resp = self.client.get(
+            reverse('portal:student_id_cards_pdf'), {'grade': self.grade.pk})
+        self.assertEqual(resp.status_code, 200)
+
+    def test_uncovered_students_helper(self):
+        self.assertEqual(
+            len(svc.uncovered_students(self.school, self.students[:3])), 3)
+        self._buy_pro(self.students[:2])
+        self.assertEqual(
+            [s.pk for s in svc.uncovered_students(self.school, self.students[:3])],
+            [self.students[2].pk])
+        self.school.is_paid = True
+        self.assertEqual(svc.uncovered_students(self.school, self.students[:3]), [])

@@ -120,6 +120,10 @@ def template_preview_draft(request):
 
 
 def _render_template_sample(request, template):
+    from portal.payments import pdf_gate_school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
     sample = Certificate(
         school=request.user.school, template=template, category=template.category,
         recipient_name='Name Surname', admission_no='ADM-000',

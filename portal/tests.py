@@ -27,7 +27,7 @@ class AuthenticationAndRoleTests(TestCase):
         )
         cls.school = School.objects.create(
             name="Test School", code="TST001"
-        )
+        , approval_status='APPROVED')
         cls.admin_user.school = cls.school
         cls.admin_user.save()
 
@@ -66,7 +66,7 @@ class SupportPageTests(TestCase):
 
     def setUp(self):
         from .models import School, User
-        self.school = School.objects.create(name="Support School", code="SUP001")
+        self.school = School.objects.create(name="Support School", code="SUP001", approval_status='APPROVED')
         self.user = User.objects.create_user(
             username="supportuser",
             password="supportpass",
@@ -118,7 +118,7 @@ class ParentActivationTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.school = School.objects.create(name="Test School", code="TST001")
+        cls.school = School.objects.create(name="Test School", code="TST001", approval_status='APPROVED')
         cls.grade = GradeDefinition.objects.create(
             school=cls.school,
             name="Grade 7",
@@ -320,7 +320,7 @@ class ParentPortalAccessTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.school = School.objects.create(name="Test School", code="TST001")
+        cls.school = School.objects.create(name="Test School", code="TST001", approval_status='APPROVED')
         cls.grade = GradeDefinition.objects.create(
             school=cls.school,
             name="Grade 7",
@@ -430,7 +430,7 @@ class ReportCardParentStatusTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.school = School.objects.create(name="Test School", code="TST001")
+        cls.school = School.objects.create(name="Test School", code="TST001", approval_status='APPROVED')
         cls.grade = GradeDefinition.objects.create(
             school=cls.school,
             name="Grade 7",
@@ -548,7 +548,7 @@ class PasswordResetTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.school = School.objects.create(name="Test School", code="TST001")
+        cls.school = School.objects.create(name="Test School", code="TST001", approval_status='APPROVED')
         cls.user = User.objects.create_user(
             username="kibet", 
             email="collins@mwalimuease.com", 
@@ -598,7 +598,7 @@ class ReportCardTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.school = School.objects.create(name="Report School", code="REP001")
+        cls.school = School.objects.create(name="Report School", code="REP001", is_paid=True, approval_status='APPROVED')
         cls.admin_user = User.objects.create_user(
             username="rep_admin", password="adminpass", role=User.Role.ADMIN, school=cls.school
         )
@@ -686,7 +686,7 @@ from .models import Subject, SubjectAssignment, SchoolBranding, GradeCategory
 class ReportSetupCheckTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.school = School.objects.create(name="Report Check School", code="CHK001")
+        cls.school = School.objects.create(name="Report Check School", code="CHK001", is_paid=True, approval_status='APPROVED')
         cls.admin_user = User.objects.create_user(
             username="chk_admin", password="adminpass", role=User.Role.ADMIN, school=cls.school
         )
@@ -781,7 +781,7 @@ class ReportSetupCheckTests(TestCase):
 class StudentBulkUploadTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.school = School.objects.create(name="Upload School", code="UPL001")
+        cls.school = School.objects.create(name="Upload School", code="UPL001", approval_status='APPROVED')
         cls.admin_user = User.objects.create_user(
             username="upload_admin", password="adminpass", role=User.Role.ADMIN, school=cls.school
         )

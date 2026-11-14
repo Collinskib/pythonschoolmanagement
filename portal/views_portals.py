@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from .payments import pdf_gate_school, pdf_gate_students
 from .models import (
     GradeDefinition, StreamDefinition, Subject, TeacherProfile, AcademicTerm,
     Student, SchoolBranding, SubjectAssignment, ElectiveGroupSubject,
@@ -383,6 +384,10 @@ def schedule_pdf(request, pk):
     from reportlab.lib.units import mm
 
     school = _school(request)
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
     branding = SchoolBranding.objects.filter(school=school).first()
     days = list(sched.days.all()); sessions = list(sched.sessions.all()); grades = list(sched.grades.all().order_by('id'))
@@ -471,6 +476,10 @@ def schedule_duty_pdf(request, pk):
     from reportlab.lib.units import mm
 
     school = _school(request)
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
     branding = SchoolBranding.objects.filter(school=school).first()
     styles = getSampleStyleSheet()
@@ -652,6 +661,10 @@ def admission_letter_pdf(request, pk):
     from reportlab.lib.units import mm
 
     school = _school(request)
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     app = get_object_or_404(AdmissionApplication, pk=pk, school=school)
     branding = SchoolBranding.objects.filter(school=school).first()
     letter, _ = AdmissionLetter.objects.get_or_create(
@@ -922,6 +935,9 @@ def result_slip_pdf(request, pk, student_id):
     school = _school(request)
     batch = get_object_or_404(ResultBatch.objects.select_related('setup', 'setup__grade'), pk=pk, school=school)
     student = get_object_or_404(Student, pk=student_id, school=school)
+    denied = pdf_gate_students(request, [student])
+    if denied:
+        return denied
     branding = SchoolBranding.objects.filter(school=school).first()
     subjects, students, results, ranking, subj_stats, n_results = _batch_stats(batch)
     rank = next((r['rank'] for r in ranking if r['student'].id == student.id), None)

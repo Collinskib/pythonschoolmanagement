@@ -507,6 +507,10 @@ def generate_bulk(request):
 @login_required
 def download_certificate(request, cert_id):
     cert = get_object_or_404(GeneratedCertificate, id=cert_id, created_by__school=request.user.school)
+    from portal.payments import pdf_gate_school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
     if not cert.pdf_file:
         render_certificate(cert)
     if cert.pdf_file:
@@ -519,6 +523,10 @@ def download_certificate(request, cert_id):
 @login_required
 def preview_certificate(request, cert_id):
     cert = get_object_or_404(GeneratedCertificate, id=cert_id, created_by__school=request.user.school)
+    from portal.payments import pdf_gate_school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
     if not cert.pdf_file:
         render_certificate(cert)
     if cert.pdf_file:
