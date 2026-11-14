@@ -316,6 +316,11 @@ triage surface and a scoped API for Devin handoff.
   Writes (`patch`, `comment`) always hit the API live.
 - Commands: `sync`, `list [query]`, `get <REF>`, `patch <REF> '{...}'`,
   `comment <REF> '{...}'`, `task <REF>`, `export`.
+- **"sync" command workflow (standing rule)**: when the user says "sync" (or
+  "sync feedback"), always run the full cycle automatically — sync the cache,
+  implement/fix every SUBMITTED item, run relevant tests, commit and push,
+  then PATCH each resolved item (`status=IMPLEMENTED` + internal comment
+  noting the commit). Do this every time without asking.
 
 ## Conventions
 

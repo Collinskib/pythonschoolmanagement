@@ -191,6 +191,7 @@ urlpatterns = [
     path('reports/view-rankings/', views.view_rankings, name='view_rankings'),
     path('reports/completion/', views.marks_completion_view, name='marks_completion'),
     path('reports/progress/', views.progress_report_view, name='progress_report'),
+    path('reports/progress/students/', views.progress_student_options, name='progress_student_options'),
     path('reports/progress/pdf/', views.progress_report_pdf, name='progress_report_pdf'),
     path('reports/transcripts/', views.transcripts_view, name='transcripts'),
     path('reports/transcripts/html/', views.transcripts_html_view, name='transcripts_html'),

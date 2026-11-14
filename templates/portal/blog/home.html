@@ -51,7 +51,8 @@
         <div class="nw-front">
             <div>
                 {% if posts %}
-                    {% with lead=posts.0 %}
+                    {% if lead_post %}
+                    {% with lead=lead_post %}
                     <!-- Lead story -->
                     <article class="nw-lead {% if lead.featured_image or lead.content|first_image_src %}has-fig{% endif %} nw-enter-d1">
                         <div>
@@ -76,10 +77,11 @@
                         {% endif %}
                     </article>
                     {% endwith %}
+                    {% endif %}
 
                     <!-- Story index -->
                     <div class="nw-index">
-                        {% for post in posts|slice:"1:" %}
+                        {% for post in index_posts %}
                         <article class="nw-item nw-enter">
                             {% if post.featured_image %}
                             <a class="nw-item-fig" href="{{ post.get_absolute_url }}">
@@ -102,6 +104,18 @@
                         </article>
                         {% endfor %}
                     </div>
+
+                    {% if is_paginated %}
+                    <nav class="nw-pager" aria-label="Pagination">
+                        {% if page_obj.has_previous %}
+                        <a href="?page={{ page_obj.previous_page_number }}">← Newer</a>
+                        {% endif %}
+                        <span class="nw-pager-num">{{ page_obj.number }} / {{ paginator.num_pages }}</span>
+                        {% if page_obj.has_next %}
+                        <a href="?page={{ page_obj.next_page_number }}">Older →</a>
+                        {% endif %}
+                    </nav>
+                    {% endif %}
                 {% else %}
                     <div class="nw-empty">
                         <h2>Nothing in print yet</h2>
@@ -113,7 +127,7 @@
             <!-- Rail -->
             <aside class="nw-front-rail nw-enter-d2">
                 <div class="nw-rail-block">
-                    <h3 class="nw-rail-title">Also in the Gazette</h3>
+                    <h3 class="nw-rail-title">Also on the Blog</h3>
                     <ul class="nw-recent">
                         {% for r_post in recent_posts %}
                         <li>

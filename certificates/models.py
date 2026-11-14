@@ -239,6 +239,8 @@ class Certificate(SchoolOwnedModel):
     student = models.ForeignKey('portal.Student', on_delete=models.SET_NULL, null=True, blank=True,
                                 related_name='official_certificates')
     recipient_name = models.CharField(max_length=200)
+    photo = models.ImageField(upload_to='certificates/photos/', blank=True,
+                              help_text='Recipient passport photo — falls back to the linked learner’s photo')
     admission_no = models.CharField(max_length=50, blank=True)
     class_label = models.CharField(max_length=80, blank=True)
     template = models.ForeignKey(OfficialTemplate, on_delete=models.PROTECT, related_name='certificates')

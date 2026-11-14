@@ -11,7 +11,7 @@ from datetime import date
 import qrcode
 from django.core.files.base import ContentFile
 from django.db import transaction
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 from reportlab.lib import colors
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4, landscape, portrait
@@ -190,19 +190,93 @@ def _draw_kenya_emblem(c, x, y, r):
     c.restoreState()
 
 
+def _contain_circle(image_path, box):
+    """Whole logo inside a circle — contained (letterboxed), never cropped."""
+    img = Image.open(image_path).convert('RGBA')
+    pad = int(box * 0.06)
+    img.thumbnail((box - 2 * pad, box - 2 * pad), Image.Resampling.LANCZOS)
+    canvas_img = Image.new('RGBA', (box, box), (0, 0, 0, 0))
+    canvas_img.paste(img, ((box - img.width) // 2, (box - img.height) // 2), img)
+    mask = Image.new('L', (box, box), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, box, box), fill=255)
+    canvas_img.putalpha(ImageChops.multiply(canvas_img.getchannel('A'), mask))
+    return canvas_img
+
+
 def _circle_image_reader(image_path, box):
-    """Return (ImageReader, w, h) of the image masked to a circle, or None."""
     try:
-        img = Image.open(image_path).convert('RGBA')
-        side = min(img.size)
-        img = img.crop(((img.width - side) // 2, (img.height - side) // 2,
-                        (img.width + side) // 2, (img.height + side) // 2))
-        img = img.resize((box, box), Image.Resampling.LANCZOS)
-        mask = Image.new('L', (box, box), 0)
-        ImageDraw.Draw(mask).ellipse((0, 0, box, box), fill=255)
-        img.putalpha(mask)
         buf = io.BytesIO()
-        img.save(buf, format='PNG')
+        _contain_circle(image_path, box).save(buf, format='PNG')
+        buf.seek(0)
+        return ImageReader(buf)
+    except Exception:
+        return None
+
+
+_EMBLEM_PATH = os.path.join(
+    os.path.dirname(__file__), 'static', 'certificates', 'emblem_kenya.png')
+
+
+_EMBLEM_CACHE = {}
+
+
+def _emblem_reader():
+    """Bundled Kenya coat of arms, near-white keyed to transparent.
+    PNG bytes are built once and cached; each call gets a fresh reader."""
+    if 'png' not in _EMBLEM_CACHE:
+        try:
+            img = Image.open(_EMBLEM_PATH).convert('RGBA')
+            white = img.convert('L').point(lambda v: 255 if v > 240 else 0)
+            alpha = ImageChops.multiply(img.getchannel('A'),
+                                        ImageChops.invert(white))
+            img.putalpha(alpha)
+            buf = io.BytesIO()
+            img.save(buf, format='PNG')
+            _EMBLEM_CACHE['png'] = buf.getvalue()
+            _EMBLEM_CACHE['size'] = img.size
+        except Exception:
+            _EMBLEM_CACHE['png'] = None
+            _EMBLEM_CACHE['size'] = (0, 0)
+    if not _EMBLEM_CACHE['png']:
+        return None, (0, 0)
+    return ImageReader(io.BytesIO(_EMBLEM_CACHE['png'])), _EMBLEM_CACHE['size']
+
+
+def _cert_photo_source(cert):
+    """Recipient photo — an explicit upload beats the linked learner's photo."""
+    for fld in (getattr(cert, 'photo', None),
+                getattr(getattr(cert, 'student', None), 'photo', None)):
+        try:
+            if fld and getattr(fld, 'path', None) and os.path.exists(fld.path):
+                return fld.path
+        except (ValueError, OSError):
+            pass
+        try:
+            if fld and getattr(fld, 'file', None):
+                fld.file.seek(0)
+                return fld.file
+        except Exception:
+            pass
+    return None
+
+
+def _cover_reader(source, tw_px, th_px):
+    """Center-crop `source` (path or file) to a tw:th box — passport fill."""
+    try:
+        img = Image.open(source).convert('RGB')
+        w, h = img.size
+        target = tw_px / th_px
+        if w / h > target:
+            nw = int(h * target)
+            x = (w - nw) // 2
+            img = img.crop((x, 0, x + nw, h))
+        else:
+            nh = int(w / target)
+            y = (h - nh) // 2
+            img = img.crop((0, y, w, y + nh))
+        img = img.resize((tw_px, th_px), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, format='JPEG', quality=88)
         buf.seek(0)
         return ImageReader(buf)
     except Exception:
@@ -341,7 +415,14 @@ def draw_certificate(c, cert, base_url=''):
     hy = H - 1.42 * inch
     badge_r = 0.36 * inch
     div_x = W / 2
-    _draw_kenya_emblem(c, div_x - 1.05 * inch, hy, badge_r)
+    emblem, (ew, eh) = _emblem_reader()
+    if emblem:
+        e_h = badge_r * 2.7
+        e_w = e_h * ew / eh
+        c.drawImage(emblem, div_x - 1.05 * inch - e_w / 2, hy - e_h / 2,
+                    width=e_w, height=e_h, mask='auto')
+    else:
+        _draw_kenya_emblem(c, div_x - 1.05 * inch, hy, badge_r)
 
     seg_h, seg_w = 0.62 * inch / 3, 4.5
     c.setFillColor(INK)
@@ -371,6 +452,34 @@ def draw_certificate(c, cert, base_url=''):
         c.setStrokeColor(body)
         c.setLineWidth(1.6)
         c.circle(lx, hy, badge_r, stroke=1, fill=0)
+
+    # --- Zone A2: recipient photo, top-right corner
+    pw, ph = 0.78 * inch, 1.04 * inch
+    px = W - 0.55 * inch - pw
+    py = hy + badge_r + 0.32 * inch - ph
+    photo_src = _cert_photo_source(cert)
+    photo_reader = _cover_reader(photo_src, 234, 312) if photo_src else None
+    if photo_reader:
+        c.saveState()
+        p = c.beginPath()
+        p.rect(px, py, pw, ph)
+        c.clipPath(p, stroke=0, fill=0)
+        c.drawImage(photo_reader, px, py, width=pw, height=ph)
+        c.restoreState()
+        c.setStrokeColor(body)
+        c.setLineWidth(1.4)
+        c.rect(px, py, pw, ph, stroke=1, fill=0)
+    else:
+        c.saveState()
+        c.setStrokeColor(GREY)
+        c.setLineWidth(0.8)
+        c.setDash(3, 3)
+        c.rect(px, py, pw, ph, stroke=1, fill=0)
+        c.restoreState()
+        c.setFillColor(GREY)
+        c.setFont(body_font, 6.5)
+        c.drawCentredString(px + pw / 2, py + ph / 2 + 2, 'PASSPORT')
+        c.drawCentredString(px + pw / 2, py + ph / 2 - 7, 'PHOTO')
 
     # --- Zones B–D: official header lines
     _spaced(c, 'REPUBLIC OF KENYA', W / 2, hy - 0.72 * inch,

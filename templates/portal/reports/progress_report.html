@@ -17,6 +17,26 @@
         color: #0f172a !important;
         border-radius: 0.75rem !important;
     }
+    .pr-tab {
+        padding: 0.65rem 1.4rem;
+        border-radius: 0.85rem;
+        font-weight: 800;
+        font-size: 10px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #64748b;
+        transition: color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+        white-space: nowrap;
+    }
+    .pr-tab:hover { color: #334155; }
+    .pr-tab.on { background: #fff; color: #4f46e5; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+    .pr-tab:focus-visible, .app-input:focus-visible, .pr-btn:focus-visible {
+        outline: 2px solid #4f46e5; outline-offset: 2px;
+    }
+    .pr-row { transition: background 120ms ease; }
+    .pr-row:hover { background: #f8fafc; }
+    .pr-browse { transition: opacity 200ms ease; }
+    .pr-browse.loading { opacity: 0.45; pointer-events: none; }
 </style>
 {% endblock %}
 
@@ -29,27 +49,29 @@
         </div>
 
         <!-- Navigation Tabs -->
-        <div class="flex flex-wrap gap-4 mb-8">
-            <a href="?type=student" class="px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all {% if report_type == 'student' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-white border-2 border-slate-100 text-slate-500 hover:border-indigo-500{% endif %}">
-                Student Progress
-            </a>
-            <a href="?type=class" class="px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all {% if report_type == 'class' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-white border-2 border-slate-100 text-slate-500 hover:border-indigo-500{% endif %}">
-                Class Progress
-            </a>
-            <a href="?type=subject" class="px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all {% if report_type == 'subject' %}bg-indigo-600 text-white shadow-lg shadow-indigo-200{% else %}bg-white border-2 border-slate-100 text-slate-500 hover:border-indigo-500{% endif %}">
-                Subject Progress
-            </a>
+        <div class="inline-flex flex-wrap gap-1 bg-slate-100 p-1 rounded-2xl mb-8">
+            <a href="?type=student" class="pr-tab{% if report_type == 'student' %} on{% endif %}">Student Progress</a>
+            <a href="?type=class" class="pr-tab{% if report_type == 'class' %} on{% endif %}">Class Progress</a>
+            <a href="?type=subject" class="pr-tab{% if report_type == 'subject' %} on{% endif %}">Subject Progress</a>
         </div>
 
         <!-- Filters -->
         <div class="app-card p-6 mb-8">
-            <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+                <h2 class="text-sm font-black text-slate-800">Build a report</h2>
+                <p class="text-[11px] text-slate-400 font-semibold">
+                    {% if report_type == 'student' %}Search by name/admission no, or browse a class and pick a learner.
+                    {% elif report_type == 'class' %}Pick a grade to chart the whole class.
+                    {% else %}Pick a subject (and optionally a grade) to chart one learning area.{% endif %}
+                </p>
+            </div>
+            <form method="GET" id="reportForm" class="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <input type="hidden" name="type" value="{{ report_type }}">
-                
+
                 {% if report_type == 'student' %}
                 <div class="md:col-span-2">
-                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Search Student</label>
-                    <input type="text" name="student_query" value="{{ student_query }}" placeholder="Name or Admission No..." class="app-input w-full">
+                    <label for="studentQuery" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Search Student</label>
+                    <input type="text" id="studentQuery" name="student_query" value="{{ student_query }}" placeholder="Name or Admission No..." class="app-input w-full" autocomplete="off">
                 </div>
                 {% endif %}
 
@@ -88,12 +110,62 @@
                 </div>
 
                 <div class="flex items-end">
-                    <button type="submit" class="w-full bg-slate-900 text-white px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-all">
+                    <button type="submit" class="pr-btn w-full bg-slate-900 text-white px-6 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-all">
                         Generate Report
                     </button>
                 </div>
             </form>
+
+            {% if report_type == 'student' %}
+            <div class="pr-browse mt-5 pt-5 border-t border-slate-100">
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Or pick from a class</p>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div>
+                        <label for="pickGrade" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Grade</label>
+                        <select id="pickGrade" class="app-input w-full">
+                            <option value="">-- Grade --</option>
+                            {% for grade in grades %}
+                            <option value="{{ grade.id }}">{{ grade.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label for="pickStream" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Stream</label>
+                        <select id="pickStream" class="app-input w-full">
+                            <option value="">-- All streams --</option>
+                            {% for s in streams %}
+                            <option value="{{ s.id }}" data-grade="{{ s.grade_id }}">{{ s.grade.name }} {{ s.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="pickStudent" class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Learner</label>
+                        <select id="pickStudent" class="app-input w-full" disabled>
+                            <option value="">Pick a grade or stream first</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
         </div>
+
+        {% if progress_student %}
+        <div class="app-card px-6 py-4 mb-8 flex items-center gap-4">
+            {% if progress_student.photo %}
+            <img src="{{ progress_student.photo.url }}" alt="{{ progress_student.first_name }}" class="w-14 h-14 rounded-2xl object-cover border border-slate-200">
+            {% else %}
+            <div class="w-14 h-14 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-black text-lg">
+                {{ progress_student.first_name|first }}{{ progress_student.last_name|first }}
+            </div>
+            {% endif %}
+            <div class="flex-1 min-w-0">
+                <p class="text-lg font-black text-slate-900 leading-tight">{{ progress_student.first_name }} {{ progress_student.last_name }}</p>
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                    Adm {{ progress_student.admission_number }} · {{ progress_student.grade.name|default:"—" }}{% if progress_student.stream %} {{ progress_student.stream.name }}{% endif %}
+                </p>
+            </div>
+        </div>
+        {% endif %}
 
         {% if error %}
         <div class="p-6 bg-rose-50 border border-rose-100 rounded-2xl text-rose-600 font-bold mb-8">
@@ -112,10 +184,10 @@
 
         {# Grade 10 Pathway Recommendation (JSS students only) #}
         {% if pathway_recommendation %}
-        <div class="app-card p-8 mb-8 border-2 border-violet-100">
+        <div class="app-card p-8 mb-8 border-2 border-indigo-100">
             <div class="flex flex-wrap items-center gap-3 mb-6">
                 <h3 class="text-xl font-black text-slate-900 uppercase tracking-tight">Grade 10 Pathway Recommendation</h3>
-                <span class="px-3 py-1 rounded-full bg-violet-100 text-violet-700 font-black text-[10px] uppercase tracking-widest">JSS Analysis</span>
+                <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-700 font-black text-[10px] uppercase tracking-widest">JSS Analysis</span>
                 <span class="px-3 py-1 rounded-full font-black text-[10px] uppercase tracking-widest {% if pathway_recommendation.confidence == 'High' %}bg-emerald-100 text-emerald-700{% elif pathway_recommendation.confidence == 'Moderate' %}bg-amber-100 text-amber-700{% else %}bg-slate-100 text-slate-500{% endif %}">
                     {{ pathway_recommendation.confidence }} confidence
                 </span>
@@ -124,7 +196,7 @@
             <div class="grid md:grid-cols-2 gap-8">
                 <div>
                     <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Recommended Pathway</p>
-                    <p class="text-2xl font-black text-violet-700 mb-1">{{ pathway_recommendation.pathway_name }}</p>
+                    <p class="text-2xl font-black text-indigo-700 mb-1">{{ pathway_recommendation.pathway_name }}</p>
                     {% if pathway_recommendation.track %}
                     <p class="text-sm font-bold text-slate-500 mb-4">Track: <span class="text-slate-800">{{ pathway_recommendation.track }}</span></p>
                     {% endif %}
@@ -143,11 +215,11 @@
                         {% for p in pathway_recommendation.pathway_scores %}
                         <div>
                             <div class="flex justify-between text-[10px] font-black uppercase tracking-widest mb-1">
-                                <span class="{% if p.code == pathway_recommendation.pathway_code %}text-violet-700{% else %}text-slate-400{% endif %}">{{ p.name }}</span>
+                                <span class="{% if p.code == pathway_recommendation.pathway_code %}text-indigo-700{% else %}text-slate-400{% endif %}">{{ p.name }}</span>
                                 <span class="text-slate-400">{{ p.score }}%</span>
                             </div>
                             <div class="h-2 rounded-full bg-slate-100 overflow-hidden">
-                                <div class="h-full rounded-full {% if p.code == pathway_recommendation.pathway_code %}bg-violet-500{% else %}bg-slate-300{% endif %}" style="width: {{ p.score }}%"></div>
+                                <div class="h-full rounded-full {% if p.code == pathway_recommendation.pathway_code %}bg-indigo-500{% else %}bg-slate-300{% endif %}" style="width: {{ p.score }}%"></div>
                             </div>
                         </div>
                         {% endfor %}
@@ -168,7 +240,7 @@
                     <ul class="space-y-2">
                         {% for reason in pathway_recommendation.reasons %}
                         <li class="flex items-start gap-2 text-sm text-slate-600 font-medium">
-                            <span class="mt-1 w-1.5 h-1.5 rounded-full bg-violet-400 flex-shrink-0"></span>
+                            <span class="mt-1 w-1.5 h-1.5 rounded-full bg-indigo-400 flex-shrink-0"></span>
                             {{ reason }}
                         </li>
                         {% endfor %}
@@ -214,7 +286,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-50">
                     {% for item in table_data %}
-                    <tr>
+                    <tr class="pr-row">
                         <td class="px-6 py-4 font-bold text-slate-700">{{ item.label }}</td>
                         <td class="px-6 py-4 text-center">
                             <span class="px-4 py-1 rounded-full bg-indigo-50 text-indigo-600 font-black text-sm">
@@ -230,7 +302,7 @@
             </table>
         </div>
         {% elif report_type %}
-        <div class="py-24 text-center app-card">
+        <div class="py-24 px-6 text-center app-card">
             <div class="text-4xl mb-4">🔍</div>
             <p class="text-slate-400 font-black uppercase tracking-widest">No data found for the selected filters.</p>
         </div>
@@ -240,6 +312,64 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+    {% if report_type == 'student' %}
+    (function () {
+        const grade = document.getElementById('pickGrade');
+        const stream = document.getElementById('pickStream');
+        const student = document.getElementById('pickStudent');
+        const query = document.getElementById('studentQuery');
+        const form = document.getElementById('reportForm');
+        const browse = document.querySelector('.pr-browse');
+        if (!grade || !stream || !student) return;
+
+        const streamOptions = Array.from(stream.options).slice(1);
+        function filterStreams() {
+            const gid = grade.value;
+            streamOptions.forEach(o => { o.hidden = !!(gid && o.dataset.grade !== gid); });
+            if (stream.selectedOptions.length && stream.selectedOptions[0].hidden) stream.value = '';
+        }
+        async function loadStudents() {
+            const params = stream.value ? `stream_id=${stream.value}` : (grade.value ? `grade_id=${grade.value}` : '');
+            student.innerHTML = '';
+            if (!params) {
+                student.disabled = true;
+                student.innerHTML = '<option value="">Pick a grade or stream first</option>';
+                return;
+            }
+            browse.classList.add('loading');
+            student.innerHTML = '<option value="">Loading learners…</option>';
+            try {
+                const resp = await fetch(`{% url 'portal:progress_student_options' %}?${params}`,
+                    { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                const data = await resp.json();
+                const rows = data.students || [];
+                student.innerHTML = rows.length
+                    ? '<option value="">— choose a learner —</option>'
+                    : '<option value="">No learners found</option>';
+                rows.forEach(s => {
+                    const o = document.createElement('option');
+                    o.value = s.adm;
+                    o.textContent = `${s.name} · ${s.adm}${s.cls ? ' · ' + s.cls : ''}`;
+                    student.appendChild(o);
+                });
+                student.disabled = !rows.length;
+            } catch (e) {
+                student.innerHTML = '<option value="">Could not load learners</option>';
+            } finally {
+                browse.classList.remove('loading');
+            }
+        }
+        grade.addEventListener('change', () => { filterStreams(); loadStudents(); });
+        stream.addEventListener('change', loadStudents);
+        student.addEventListener('change', () => {
+            if (!student.value) return;
+            query.value = student.value;
+            form.submit();
+        });
+        filterStreams();
+    })();
+    {% endif %}
+
     {% if data %}
     const pointAnnotations = [{% for item in data %}"{{ item.points }} {{ item.grade }}"{% if not forloop.last %}, {% endif %}{% endfor %}];
     const gradeLabelPlugin = {
