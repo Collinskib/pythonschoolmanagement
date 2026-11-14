@@ -24,6 +24,9 @@ from .models import (
 
 WHATSAPP_NUMBER = '254746677888'
 
+# Default per-student Pro tier — seeded by data migration.
+PRO_FEATURE_CODE = 'pro'
+
 OPEN_STATUSES = (
     StudentPaymentRequest.Status.PENDING,
     StudentPaymentRequest.Status.AWAITING_VERIFICATION,
@@ -69,6 +72,23 @@ def student_has_feature(student, feature_code):
     feature = paid_feature(feature_code)
     if feature is None or not feature.enforce_paywall:
         return True
+    today = timezone.now().date()
+    return StudentEntitlement.objects.filter(
+        student=student, feature=feature,
+        status=StudentEntitlement.Status.ACTIVE,
+    ).filter(Q(expires_on__isnull=True) | Q(expires_on__gte=today)).exists()
+
+
+def student_is_pro(student):
+    """Per-student Pro tier — the school's Pro flag OR a live 'pro'
+    entitlement. Unlike student_has_feature this is False when the 'pro'
+    feature is unconfigured, so benefit grants (e.g. clean report cards)
+    stay locked until learners are actually paid for."""
+    if student.school and student.school.is_paid:
+        return True
+    feature = paid_feature(PRO_FEATURE_CODE)
+    if feature is None:
+        return False
     today = timezone.now().date()
     return StudentEntitlement.objects.filter(
         student=student, feature=feature,
@@ -222,7 +242,8 @@ def verify_payment(request, admin_user, payment_note='', admin_notes=''):
             f'Request {req.reference} is {req.get_status_display()} and cannot be paid.')
 
     today = timezone.now().date()
-    expires = today + timezone.timedelta(days=req.feature.billing_days)
+    expires = (today + timezone.timedelta(days=req.feature.billing_days)
+               if req.feature.billing_days else None)
     activated = 0
     for item in req.items.select_related('student'):
         student = item.student

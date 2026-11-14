@@ -413,13 +413,19 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.units import inch
 from reportlab.lib import colors
 
-def add_pdf_watermark_and_footer(c, school):
+def add_pdf_watermark_and_footer(c, school, student=None):
     """
     Adds a 'TEST ONLY' watermark for free accounts and a marketing footer.
     For pro accounts, adds a subtle 'Powered by' footer.
+    Pass `student` for learner-scoped documents: an individually paid
+    learner's paperwork prints clean even when the school is not Pro.
     """
     width, height = c._pagesize
-    if not school.is_paid:
+    paid = school.is_paid
+    if not paid and student is not None:
+        from .payments import student_is_pro
+        paid = student_is_pro(student)
+    if not paid:
         # Watermark
         c.saveState()
         c.setFont("Helvetica-Bold", 50)
@@ -1703,33 +1709,51 @@ def assign_fee_individual(request, student_id):
 
 @login_required
 def finance_student_search(request):
-    """Search-first picker for payments: admission no., name or guardian phone."""
+    """Student picker for payments: browse by grade/stream or search by
+    admission no., name or guardian phone."""
     if request.user.role == User.Role.PARENT or (
             request.user.role == User.Role.SUPPORT_STAFF
             and not _finance_admin(request.user)):
         return JsonResponse({'error': 'forbidden'}, status=403)
     school = request.user.school
     q = (request.GET.get('q') or '').strip()
+    grade_id = request.GET.get('grade') or ''
+    stream_id = request.GET.get('stream') or ''
+    browsing = bool(request.GET.get('all')) or grade_id.isdigit() or stream_id.isdigit()
     results = []
-    if len(q) >= 2:
-        students = Student.objects.filter(school=school, is_alumni=False).filter(
-            Q(admission_number__icontains=q)
-            | Q(first_name__icontains=q)
-            | Q(last_name__icontains=q)
-            | Q(parent_links__parent__payout_phone__icontains=q)
-            | Q(parent_links__parent__username__icontains=q)
-        ).select_related('grade', 'stream').distinct()[:15]
+    if len(q) >= 2 or browsing:
+        students = Student.objects.filter(school=school, is_alumni=False)
+        if grade_id.isdigit():
+            students = students.filter(grade_id=int(grade_id))
+        if stream_id.isdigit():
+            students = students.filter(stream_id=int(stream_id))
+        if len(q) >= 2:
+            students = students.filter(
+                Q(admission_number__icontains=q)
+                | Q(first_name__icontains=q)
+                | Q(last_name__icontains=q)
+                | Q(parent_links__parent__payout_phone__icontains=q)
+                | Q(parent_links__parent__username__icontains=q)
+            ).distinct()
+        students = list(students.select_related('grade', 'stream').order_by(
+            'grade__sequence', 'grade__name', 'stream__name',
+            'first_name', 'last_name')[:60])
+        ids = [st.id for st in students]
+        billed = {row['student']: row['s'] or Decimal('0') for row in
+                  StudentFee.objects.filter(student_id__in=ids)
+                  .values('student').annotate(s=Sum('amount_due'))}
+        paid = {row['student']: row['s'] or Decimal('0') for row in
+                StudentFee.objects.filter(student_id__in=ids)
+                .values('student').annotate(s=Sum('amount_paid'))}
         for st in students:
-            fees = StudentFee.objects.filter(student=st)
-            billed = fees.aggregate(s=Sum('amount_due'))['s'] or Decimal('0')
-            paid = fees.aggregate(s=Sum('amount_paid'))['s'] or Decimal('0')
+            net = billed.get(st.id, Decimal('0')) - paid.get(st.id, Decimal('0'))
             results.append({
                 'id': st.id,
                 'name': f"{st.first_name} {st.last_name}",
                 'admission_number': st.admission_number,
                 'class': f"{st.grade.name} {st.stream.name}" if st.stream else (st.grade.name if st.grade else ''),
-                'balance': float(max(billed - paid, Decimal('0'))),
-                'credit': float(max(paid - billed, Decimal('0'))),
+                'balance': float(max(net, Decimal('0'))),
+                'credit': float(max(-net, Decimal('0'))),
             })
     return JsonResponse({'results': results})
 
@@ -1782,6 +1806,8 @@ def record_payment(request):
             return redirect('portal:dashboard')
         return render(request, 'portal/finance/record_payment.html', {
             'payment_methods': Transaction.Method.choices,
+            'grades': GradeDefinition.objects.filter(school=school).order_by('sequence', 'name'),
+            'streams': StreamDefinition.objects.filter(school=school).select_related('grade').order_by('grade__sequence', 'name'),
         })
 
     # POST — either a split (student_id + pay_<fee_id> amounts) or a single
@@ -15176,7 +15202,7 @@ def download_report_pdf(request):
             row_idx += 1
 
             if y < 2.5 * inch: # Page break logic
-                add_pdf_watermark_and_footer(c, school)
+                add_pdf_watermark_and_footer(c, school, student)
                 c.showPage()
                 y = height - 1 * inch
                 c.setFont("Helvetica", 9)
@@ -15256,7 +15282,7 @@ def download_report_pdf(request):
             )
             if pw_rec:
                 if y < 4.3 * inch:
-                    add_pdf_watermark_and_footer(c, school)
+                    add_pdf_watermark_and_footer(c, school, student)
                     c.showPage()
                     y = height - 1.5 * inch
                 c.setFillColor(INDIGO)
@@ -15317,7 +15343,7 @@ def download_report_pdf(request):
 
         # --- ENSURE ENOUGH SPACE FOR REMARKS ---
         if y < 3.5 * inch:
-            add_pdf_watermark_and_footer(c, school)
+            add_pdf_watermark_and_footer(c, school, student)
             c.showPage()
             y = height - 1.5 * inch
             c.setFont("Helvetica", 9)
@@ -15380,7 +15406,7 @@ def download_report_pdf(request):
             
             # Safety check after each block
             if y < 1.5 * inch:
-                add_pdf_watermark_and_footer(c, school)
+                add_pdf_watermark_and_footer(c, school, student)
                 c.showPage()
                 y = height - 1.5 * inch
                 c.setFont("Helvetica", 9)
@@ -15396,7 +15422,7 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_500)
         c.drawCentredString(width/2, 0.7 * inch, "This report has been issued without erasure, alteration and is only valid with official school stamp.")
 
-        add_pdf_watermark_and_footer(c, school)
+        add_pdf_watermark_and_footer(c, school, student)
         c.showPage()
     c.save()
     return response

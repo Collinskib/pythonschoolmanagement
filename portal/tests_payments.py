@@ -365,7 +365,9 @@ class ExamPortalGateTests(PayBase):
         self.assertContains(resp, 'paid feature', status_code=200)
 
     def test_covered_learner_signs_in(self):
-        req = self._request(1)
+        pro = PaidFeature.objects.get(code='pro')
+        req = svc.create_payment_request(
+            self.school, pro, self.admin, [self.students[0].pk])
         svc.verify_payment(req, self.site_admin)
         self._login(self.students[0])
         self.assertEqual(
@@ -420,3 +422,80 @@ class CompatibilityTests(PayBase):
     def test_student_payments_link_in_nav(self):
         html = self._nav_html(self.admin)
         self.assertIn('Student Payments', html)
+
+
+class _FakeCanvas:
+    """Minimal reportlab canvas stand-in for watermark assertions."""
+    _pagesize = (612, 792)
+
+    def __init__(self):
+        self.texts = []
+
+    def saveState(self): pass
+    def restoreState(self): pass
+    def setFont(self, *a): pass
+    def setStrokeColor(self, *a): pass
+    def setFillAlpha(self, *a): pass
+    def translate(self, *a): pass
+    def rotate(self, *a): pass
+
+    def drawCentredString(self, x, y, text):
+        self.texts.append(text)
+
+
+class PerStudentProTests(PayBase):
+    """The seeded 'pro' feature sells Pro unlocks per learner."""
+
+    def _buy_pro(self, students):
+        pro = PaidFeature.objects.get(code='pro')
+        req = svc.create_payment_request(
+            self.school, pro, self.admin, [s.pk for s in students])
+        svc.verify_payment(req, self.site_admin)
+        return req
+
+    def test_pro_feature_seeded(self):
+        pro = PaidFeature.objects.get(code='pro')
+        self.assertTrue(pro.is_active)
+        self.assertTrue(pro.enforce_paywall)
+        self.assertEqual(pro.unit_price, Decimal('110.00'))
+        self.assertIsNone(pro.billing_days)
+
+    def test_student_is_pro(self):
+        self.assertFalse(svc.student_is_pro(self.students[0]))
+        self._buy_pro([self.students[0]])
+        self.assertTrue(svc.student_is_pro(self.students[0]))
+        self.assertFalse(svc.student_is_pro(self.students[1]))
+
+    def test_school_pro_covers_everyone(self):
+        self.school.is_paid = True
+        self.school.save()
+        self.assertTrue(svc.student_is_pro(self.students[0]))
+
+    def test_pro_entitlement_never_expires(self):
+        req = self._buy_pro([self.students[0]])
+        ent = StudentEntitlement.objects.get(
+            student=self.students[0], feature=req.feature)
+        self.assertIsNone(ent.expires_on)
+        self.assertTrue(svc.student_is_pro(self.students[0]))
+
+    def test_watermark_per_student(self):
+        from portal.views import add_pdf_watermark_and_footer
+        c = _FakeCanvas()
+        add_pdf_watermark_and_footer(c, self.school, self.students[0])
+        self.assertTrue(any('TEST ONLY' in t for t in c.texts))
+
+        self._buy_pro([self.students[0]])
+        c = _FakeCanvas()
+        add_pdf_watermark_and_footer(c, self.school, self.students[0])
+        self.assertTrue(any('Powered by' in t for t in c.texts))
+        self.assertFalse(any('TEST ONLY' in t for t in c.texts))
+
+        c = _FakeCanvas()
+        add_pdf_watermark_and_footer(c, self.school, self.students[1])
+        self.assertTrue(any('TEST ONLY' in t for t in c.texts))
+
+    def test_watermark_school_scoped_documents_unchanged(self):
+        from portal.views import add_pdf_watermark_and_footer
+        c = _FakeCanvas()
+        add_pdf_watermark_and_footer(c, self.school)
+        self.assertTrue(any('TEST ONLY' in t for t in c.texts))

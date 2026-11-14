@@ -1818,7 +1818,8 @@ class PaidFeature(models.Model):
         max_digits=10, decimal_places=2, null=True, blank=True,
         help_text='KES per student per billing period. Blank = quote via WhatsApp only.')
     billing_days = models.PositiveIntegerField(
-        default=365, help_text='How long an entitlement lasts once activated.')
+        null=True, blank=True, default=365,
+        help_text='How long an entitlement lasts once activated. Blank = does not expire.')
     is_active = models.BooleanField(default=True)
     enforce_paywall = models.BooleanField(
         default=False,

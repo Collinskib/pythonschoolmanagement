@@ -23,11 +23,27 @@
 <div class="min-h-screen">
     <div class="max-w-3xl mx-auto p-4 lg:p-8">
         <h1 class="text-2xl font-black text-slate-900 mb-1">Record Payment</h1>
-        <p class="text-sm text-slate-500 mb-5">Search a student by admission number, name or guardian phone — pick invoices to split the payment across.</p>
+        <p class="text-sm text-slate-500 mb-5">Pick a student below — filter by grade and stream, or search by admission number, name or guardian phone.</p>
 
         <div class="pay-card mb-4">
             <label class="pay-label" for="student-q">Find student</label>
             <input type="text" id="student-q" class="pay-input" placeholder="e.g. ADM1024, Wanjiku, 07…" autocomplete="off">
+            <div class="grid grid-cols-2 gap-2 mt-2">
+                <div>
+                    <label class="pay-label" for="grade-filter">Grade</label>
+                    <select id="grade-filter" class="pay-input">
+                        <option value="">All grades</option>
+                        {% for g in grades %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="pay-label" for="stream-filter">Stream</label>
+                    <select id="stream-filter" class="pay-input">
+                        <option value="">All streams</option>
+                        {% for s in streams %}<option value="{{ s.id }}" data-grade="{{ s.grade_id }}">{{ s.name }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
             <div id="search-results" class="mt-3"></div>
         </div>
 
@@ -72,32 +88,84 @@
 <script>
 (function () {
     var q = document.getElementById('student-q');
+    var gradeSel = document.getElementById('grade-filter');
+    var streamSel = document.getElementById('stream-filter');
     var results = document.getElementById('search-results');
     var form = document.getElementById('payment-form');
     var timer = null;
 
+    function loadStudents() {
+        var params = new URLSearchParams({ all: '1' });
+        var term = q.value.trim();
+        if (term.length >= 2) params.set('q', term);
+        if (gradeSel.value) params.set('grade', gradeSel.value);
+        if (streamSel.value) params.set('stream', streamSel.value);
+        fetch("{% url 'portal:finance_student_search' %}?" + params.toString())
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+                results.innerHTML = '';
+                (data.results || []).forEach(function (s) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'pay-result';
+                    var top = document.createElement('strong');
+                    top.textContent = s.name;
+                    var meta = document.createElement('span');
+                    meta.style.color = '#64748b';
+                    meta.textContent = ' ' + s.admission_number + ' · ' + s.class;
+                    btn.appendChild(top);
+                    btn.appendChild(meta);
+                    btn.appendChild(document.createElement('br'));
+                    var bal = document.createElement('span');
+                    bal.style.cssText = 'font-size:.75rem;color:#b45309';
+                    bal.textContent = 'Balance KES ' + s.balance.toLocaleString();
+                    btn.appendChild(bal);
+                    if (s.credit > 0) {
+                        var cr = document.createElement('span');
+                        cr.style.cssText = 'font-size:.75rem;color:#059669';
+                        cr.textContent = ' Credit KES ' + s.credit.toLocaleString();
+                        btn.appendChild(cr);
+                    }
+                    btn.addEventListener('click', function () { pickStudent(s.id); });
+                    results.appendChild(btn);
+                });
+                if (!(data.results || []).length) {
+                    var empty = document.createElement('p');
+                    empty.style.cssText = 'color:#94a3b8;font-size:.85rem';
+                    empty.textContent = 'No students match.';
+                    results.appendChild(empty);
+                }
+            });
+    }
+
+    var allStreamOptions = Array.prototype.map.call(streamSel.options, function (opt) {
+        return { value: opt.value, text: opt.textContent, grade: opt.dataset.grade || '' };
+    });
+
+    function syncStreamOptions() {
+        var g = gradeSel.value;
+        var current = streamSel.value;
+        streamSel.innerHTML = '';
+        allStreamOptions.forEach(function (o) {
+            if (!o.value || !g || o.grade === g) {
+                var opt = document.createElement('option');
+                opt.value = o.value;
+                opt.textContent = o.text;
+                streamSel.appendChild(opt);
+            }
+        });
+        streamSel.value = current;
+        if (streamSel.selectedIndex < 0) streamSel.value = '';
+    }
+
     q.addEventListener('input', function () {
         clearTimeout(timer);
-        timer = setTimeout(function () {
-            if (q.value.trim().length < 2) { results.innerHTML = ''; return; }
-            fetch("{% url 'portal:finance_student_search' %}?q=" + encodeURIComponent(q.value.trim()))
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                    results.innerHTML = '';
-                    (data.results || []).forEach(function (s) {
-                        var btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = 'pay-result';
-                        btn.innerHTML = '<strong>' + s.name + '</strong> <span style="color:#64748b">' + s.admission_number + ' · ' + s.class + '</span>' +
-                            '<br><span style="font-size:.75rem;color:#b45309">Balance KES ' + s.balance.toLocaleString() + '</span>' +
-                            (s.credit > 0 ? ' <span style="font-size:.75rem;color:#059669">Credit KES ' + s.credit.toLocaleString() + '</span>' : '');
-                        btn.addEventListener('click', function () { pickStudent(s.id); });
-                        results.appendChild(btn);
-                    });
-                    if (!(data.results || []).length) results.innerHTML = '<p style="color:#94a3b8;font-size:.85rem">No students match.</p>';
-                });
-        }, 250);
+        timer = setTimeout(loadStudents, 250);
     });
+    gradeSel.addEventListener('change', function () { syncStreamOptions(); loadStudents(); });
+    streamSel.addEventListener('change', loadStudents);
+    syncStreamOptions();
+    loadStudents();
 
     function pickStudent(id) {
         fetch("{% url 'portal:finance_student_fees' 0 %}".replace('/0/', '/' + id + '/'))
@@ -120,9 +188,9 @@
                 rows.querySelectorAll('.amount-input').forEach(function (inp) {
                     inp.addEventListener('input', updateTotal);
                 });
-                results.innerHTML = '';
                 q.value = '';
                 form.style.display = '';
+                loadStudents();
                 updateTotal();
             });
     }
