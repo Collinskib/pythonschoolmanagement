@@ -298,4 +298,4 @@ class LoginMenuTests(TestCase):
         self.assertContains(resp, 'Verify Assessment Report')
         self.assertContains(resp, 'Election Portal')
         self.assertContains(resp, 'Assessment Portal')
-        self.assertContains(resp, 'repeat(5, minmax(0, 1fr))')
+        self.assertEqual(resp.content.count(b'class="tab-btn"'), 5)

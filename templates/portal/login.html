@@ -66,7 +66,7 @@
             inset 0 1px 0 rgba(255, 255, 255, 0.8);
         overflow: hidden;
         width: 100%;
-        max-width: 1200px;
+        max-width: 1150px;
         animation: cardRise 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
@@ -107,20 +107,22 @@
 
     .tab-pill {
         position: relative;
-        border-radius: 9999px;
+        border-radius: 1.4rem;
         background: rgba(241, 245, 249, 0.8);
-        padding: 0.28rem;
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        padding: 0.3rem;
+        display: flex;
+        flex-wrap: wrap;
         gap: 0.2rem;
     }
 
     .tab-btn {
         position: relative;
         z-index: 1;
-        padding: 0.55rem 0.2rem;
+        flex: 1 1 28%;
+        min-width: 0;
+        padding: 0.6rem 0.2rem;
         border-radius: 9999px;
-        font-size: 0.64rem;
+        font-size: 0.68rem;
         font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.04em;
@@ -129,8 +131,13 @@
         text-align: center;
         white-space: nowrap;
     }
+    .tab-lbl-l { display: none; }
     @media (min-width: 640px) {
-        .tab-btn { font-size: 0.72rem; padding: 0.65rem 0.4rem; }
+        .tab-pill { border-radius: 9999px; flex-wrap: nowrap; }
+        .tab-btn { flex: 1 1 0; font-size: 0.72rem; padding: 0.65rem 0.35rem; }
+        .tab-btn:first-child { flex-grow: 1.5; }
+        .tab-lbl-s { display: none; }
+        .tab-lbl-l { display: inline; }
     }
 
     .tab-btn.active {
@@ -328,7 +335,7 @@
     <div class="auth-card relative z-10 grid grid-cols-1 lg:grid-cols-12">
 
         <!-- Left Branding Panel -->
-        <div class="brand-panel hidden lg:flex lg:col-span-4 p-10 xl:p-12 flex-col justify-between text-white">
+        <div class="brand-panel hidden lg:flex lg:col-span-5 p-10 xl:p-12 flex-col justify-between text-white">
             <div class="brand-shapes">
                 <span></span><span></span><span></span>
             </div>
@@ -371,7 +378,7 @@
         </div>
 
         <!-- Right Action Panel -->
-        <div class="form-panel col-span-1 lg:col-span-8 p-6 sm:p-10 xl:p-12 bg-white/80 backdrop-blur-sm">
+        <div class="form-panel col-span-1 lg:col-span-7 p-6 sm:p-10 xl:p-12 bg-white/80 backdrop-blur-sm">
 
             <!-- Mobile brand -->
             <div class="lg:hidden mb-6 text-center">
@@ -384,7 +391,7 @@
 
             <!-- Tab Switcher -->
             <div class="tab-pill mb-8">
-                <button @click="mode = 'login'" class="tab-btn" :class="mode === 'login' ? 'active' : ''">Admin/Teacher</button>
+                <button @click="mode = 'login'" class="tab-btn" :class="mode === 'login' ? 'active' : ''"><span class="tab-lbl-s">Staff</span><span class="tab-lbl-l">Admin/Teacher</span></button>
                 <button @click="mode = 'support'" class="tab-btn" :class="mode === 'support' ? 'active' : ''">Support</button>
                 <button @click="mode = 'parent'" class="tab-btn" :class="mode === 'parent' ? 'active' : ''">Parent</button>
                 <button @click="mode = 'register'" class="tab-btn" :class="mode === 'register' ? 'active' : ''">Join</button>
