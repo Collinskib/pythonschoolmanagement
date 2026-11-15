@@ -5,7 +5,7 @@ from django.conf import settings
 from django.views.static import serve
 from django.views.generic.base import RedirectView
 from django.contrib.auth import views as auth_views
-from . import api, mobile_api, pathway_selector, payment_views, views
+from . import api, mobile_api, pathway_selector, payment_views, views, views_loginupdate
 from django.contrib.sitemaps.views import sitemap
 from .views import BlogSitemap, PortalSitemap, CategorySitemap, SwapSitemap
 
@@ -398,4 +398,28 @@ urlpatterns = [
     path('analysis/batch/<int:pk>/template/', views_portals.analysis_excel_template, name='analysis_excel_template'),
     path('analysis/batch/<int:pk>/upload/', views_portals.analysis_excel_upload, name='analysis_excel_upload'),
     path('analysis/batch/<int:pk>/slip/<int:student_id>/', views_portals.result_slip_pdf, name='result_slip_pdf'),
+
+    # Login Update blueprint v1.1 — role portals (PIN sign-in)
+    path('portals/<str:role>/', views_loginupdate.module_signin, name='module_signin'),
+    path('portal-accounts/', views_loginupdate.portal_accounts, name='portal_accounts'),
+    path('portal-accounts/<int:pk>/toggle/', views_loginupdate.portal_account_toggle, name='portal_account_toggle'),
+    path('portal-accounts/<int:pk>/reset-pin/', views_loginupdate.portal_account_reset_pin, name='portal_account_reset_pin'),
+
+    # Student portal (admission no + PIN)
+    path('student-portal/', views_loginupdate.student_signin, name='student_signin'),
+    path('student-portal/home/', views_loginupdate.student_home, name='student_home'),
+    path('student-portal/logout/', views_loginupdate.student_logout, name='student_logout'),
+
+    # Mwalimu Hub member portal
+    path('hub-portal/', views_loginupdate.hub_landing, name='hub_landing'),
+    path('hub-portal/home/', views_loginupdate.hub_home, name='hub_home'),
+    path('hub-portal/pay/', views_loginupdate.hub_confirm_payment, name='hub_confirm_payment'),
+    path('hub-portal/logout/', views_loginupdate.hub_logout, name='hub_logout'),
+    path('hub-portal/manage/', views_loginupdate.hub_manage, name='hub_manage'),
+    path('hub-portal/publish/<int:paper_id>/', views_loginupdate.publish_to_hub, name='publish_to_hub'),
+
+    # Public document verification
+    path('verify/', views_loginupdate.verify_home, name='verify_home'),
+    path('verify/<str:doc_key>/', views_loginupdate.verify_lookup, name='verify_lookup'),
+    path('verify/<str:doc_key>/<uuid:token>/', views_loginupdate.verify_result, name='verify_result'),
 ]

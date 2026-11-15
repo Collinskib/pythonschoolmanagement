@@ -1,0 +1,43 @@
+{% extends 'assessments/learner/base.html' %}
+{% block title %}Mwalimu Hub | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto mt-8">
+    <div class="text-center mb-8">
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Mwalimu Hub</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-2 max-w-lg mx-auto">Unlimited learning resources — published assessments and curated links — for a one-time membership of Shs. {{ fee }}.</p>
+    </div>
+    <div class="grid md:grid-cols-2 gap-6">
+        <div class="as-card p-8">
+            <h2 class="text-lg font-black text-slate-900 mb-4">New here? Register</h2>
+            <form method="POST" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="mode" value="register">
+                <div><label class="as-label">Full name</label>
+                    <input type="text" name="name" required class="as-input" placeholder="Your name"></div>
+                <div><label class="as-label">Phone</label>
+                    <input type="tel" name="phone" class="as-input" placeholder="07xx xxx xxx"></div>
+                <div><label class="as-label">Email</label>
+                    <input type="email" name="email" required class="as-input" placeholder="you@example.com"></div>
+                <div><label class="as-label">Choose a PIN (4–8 digits)</label>
+                    <input type="password" name="pin" required inputmode="numeric" class="as-input" maxlength="8" placeholder="e.g. 2468"></div>
+                <button type="submit" class="as-btn w-full justify-center" style="padding:0.9rem">Register</button>
+            </form>
+        </div>
+        <div class="as-card p-8">
+            <h2 class="text-lg font-black text-slate-900 mb-4">Member? Sign in</h2>
+            <form method="POST" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="mode" value="login">
+                <div><label class="as-label">Email</label>
+                    <input type="email" name="email" required class="as-input" placeholder="you@example.com"></div>
+                <div><label class="as-label">PIN</label>
+                    <input type="password" name="pin" required inputmode="numeric" class="as-input" maxlength="8"></div>
+                <button type="submit" class="as-btn w-full justify-center" style="padding:0.9rem">Sign in</button>
+            </form>
+            <div class="mt-6 p-4 rounded-xl bg-amber-50 border border-amber-100">
+                <p class="text-[11px] font-bold text-amber-800 leading-relaxed">Forgot your PIN? Members cannot reset it themselves — contact Mwalimu Ease support at <span class="font-black">info@mwalimuease.com</span> or <span class="font-black">0746677888</span>.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

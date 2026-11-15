@@ -31,3 +31,9 @@ def status_color(status):
         'ON_LEAVE': 'sky',
         'HOLIDAY': 'violet',
     }.get(status, 'slate')
+
+
+@register.filter
+def can_approve_payroll(user):
+    from payroll.models import is_payroll_approver
+    return user.is_authenticated and is_payroll_approver(user)

@@ -120,6 +120,7 @@
                       {% for t in teachers %}<option value="{{ t.id }}" {% if t.id in paper|teacher_id_list %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}{% if paper.subject_id and t.id in subj_teacher_map|dict_get:paper.subject_id %} · subject teacher{% endif %}</option>{% endfor %}
                     </select>
                     <button type="button" class="t-save s-btn" style="height:24px;font-size:11px;margin-top:2px">Set teachers</button>
+                    <button type="button" class="p-ren s-btn" style="height:24px;font-size:11px;margin-top:2px">Rename paper</button>
                     <button type="button" class="p-del s-btn" style="height:24px;font-size:11px;margin-top:2px;color:var(--negative);border-color:var(--negative)">Remove paper</button>
                   </div>
                 </div>
@@ -214,6 +215,18 @@ document.querySelectorAll('.add-p').forEach(btn => btn.addEventListener('click',
   });
   const data = await res.json();
   if (data.ok) location.reload(); else alert(data.error || 'Could not add paper.');
+}));
+document.querySelectorAll('.p-ren').forEach(btn => btn.addEventListener('click', async e => {
+  const box = e.target.closest('.paper');
+  const cur = box.querySelector('.code').childNodes[0].textContent.trim();
+  const name = prompt('Custom paper name (e.g. "English Paper 1"). Leave empty to restore the subject label.', cur);
+  if (name === null) return;
+  const res = await fetch("{% url 'portal:schedule_add_paper' sched.pk %}", {
+    method:'POST', headers:{'X-CSRFToken':CSRF},
+    body:new URLSearchParams({paper_id: box.dataset.paper, custom_name: name.trim()})
+  });
+  const data = await res.json();
+  if (data.ok) location.reload(); else alert(data.error || 'Could not rename paper.');
 }));
 document.querySelectorAll('.p-del').forEach(btn => btn.addEventListener('click', async e => {
   const box = e.target.closest('.paper');

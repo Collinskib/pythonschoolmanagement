@@ -74,6 +74,50 @@ def can_kitchen_review(user):
     return has_ops_role(user, OpsRole.STOREKEEPER)
 
 
+def can_clinic(user):
+    return has_ops_role(user, OpsRole.NURSE)
+
+
+def can_farm(user):
+    return has_ops_role(user, OpsRole.FARM_MANAGER)
+
+
+def can_student_list(user):
+    """View-only student directory — several ops roles get it per the
+    login-update blueprint (adding students stays admin-only)."""
+    return has_ops_role(
+        user, OpsRole.BURSAR, OpsRole.SECRETARY, OpsRole.FARM_MANAGER,
+        OpsRole.NURSE, OpsRole.STOREKEEPER, OpsRole.COOK, OpsRole.WATCHMAN,
+        OpsRole.LIBRARIAN)
+
+
+def health_required(view_func):
+    """Clinic: admin/teacher (staff_required set) or a NURSE ops member."""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect('portal:login')
+        if request.user.role in (User.Role.ADMIN, User.Role.TEACHER) or can_clinic(request.user):
+            return view_func(request, *args, **kwargs)
+        messages.error(request, "Access Denied: clinic access requires the Nurse role.")
+        return redirect(_home_for(request.user))
+    return _wrapped
+
+
+def meals_required(view_func):
+    """Kitchen: admin/teacher, or COOK/STOREKEEPER ops members."""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect('portal:login')
+        if (request.user.role in (User.Role.ADMIN, User.Role.TEACHER)
+                or has_ops_role(request.user, OpsRole.COOK, OpsRole.STOREKEEPER)):
+            return view_func(request, *args, **kwargs)
+        messages.error(request, "Access Denied: kitchen access requires the Cook or Storekeeper role.")
+        return redirect(_home_for(request.user))
+    return _wrapped
+
+
 def ops_required(*roles):
     """View decorator: ADMIN or a support-staff member holding one of ``roles``.
 

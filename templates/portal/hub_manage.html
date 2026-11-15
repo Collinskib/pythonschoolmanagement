@@ -1,0 +1,51 @@
+{% extends 'portal/base.html' %}
+{% block title %}Hub Members | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+<div class="max-w-5xl mx-auto px-4">
+    <h1 class="text-2xl font-black text-slate-900 mb-6">Mwalimu Hub Members</h1>
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+        <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 border-b border-slate-100">
+                <tr>
+                    <th class="px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-400">Member</th>
+                    <th class="px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-400">Status</th>
+                    <th class="px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-400">Fee</th>
+                    <th class="px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-400 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-50">
+                {% for m in members %}
+                <tr>
+                    <td class="px-5 py-3">
+                        <p class="font-bold text-slate-900">{{ m.name }}</p>
+                        <p class="text-xs text-slate-400 font-semibold">{{ m.email }}{% if m.phone %} · {{ m.phone }}{% endif %}</p>
+                    </td>
+                    <td class="px-5 py-3"><span class="text-xs font-black {% if m.status == 'APPROVED' %}text-emerald-600{% elif m.status == 'SUSPENDED' %}text-rose-600{% else %}text-amber-600{% endif %}">{{ m.get_status_display }}</span></td>
+                    <td class="px-5 py-3 text-xs font-semibold text-slate-600">
+                        {% if m.paid_at %}Paid {{ m.amount }} on {{ m.paid_at|date:'d M Y' }}{% elif m.payment_reference %}Ref: {{ m.payment_reference }}{% else %}—{% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right">
+                        <form method="POST" class="inline-flex gap-1">
+                            {% csrf_token %}<input type="hidden" name="member_id" value="{{ m.pk }}">
+                            {% if m.status == 'PENDING' %}
+                            <button name="action" value="approve" class="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase">Approve</button>
+                            {% endif %}
+                            {% if m.status == 'APPROVED' and not m.paid_at %}
+                            <button name="action" value="pay" class="px-3 py-1 rounded-lg bg-sky-50 text-sky-700 text-[10px] font-black uppercase">Mark Paid</button>
+                            {% endif %}
+                            {% if m.status != 'SUSPENDED' %}
+                            <button name="action" value="suspend" class="px-3 py-1 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-black uppercase">Suspend</button>
+                            {% endif %}
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="px-5 py-10 text-center text-slate-400 italic">No members yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+</div>
+{% endblock %}

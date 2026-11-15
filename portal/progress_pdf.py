@@ -234,7 +234,7 @@ _BLANK_COLS = [("CLASS TEACHER'S SIGNATURE", '', None, None),
                ('OFFICIAL STAMP', '', None, None)]
 
 
-def _frame_fn(school, branding, title, meta_line, columns=None):
+def _frame_fn(school, branding, title, meta_line, columns=None, verify_url=None):
     """onPage callback: branded header + signature footer on every page."""
     w, h = A4
     cols = (columns or _BLANK_COLS)[:3]
@@ -288,21 +288,34 @@ def _frame_fn(school, branding, title, meta_line, columns=None):
             c.setFillColor(FAINT)
             c.setFont('Helvetica-Bold', 5.5)
             c.drawString(x0, fy - (6.2 if name else 3) * mm, label)
+        if verify_url:
+            from .verifyqr import draw_verify_qr
+            draw_verify_qr(c, verify_url, 15 * mm, 8 * mm, 11 * mm)
         c.setFillColor(FAINT)
         c.setFont('Helvetica', 7)
-        c.drawString(15 * mm, 10 * mm, f'Generated {timezone.localdate():%d %b %Y}')
+        gen_x = (15 + 13) * mm if verify_url else 15 * mm
+        c.drawString(gen_x, 10 * mm, f'Generated {timezone.localdate():%d %b %Y}')
         c.drawRightString(w - 15 * mm, 10 * mm, f'Page {doc.page}')
         c.restoreState()
 
     return draw
 
 
-def _doc(buf, school, branding, title, meta_line, columns=None):
+def _doc(buf, school, branding, title, meta_line, columns=None, verify_url=None):
     doc = SimpleDocTemplate(buf, pagesize=A4,
                             leftMargin=15 * mm, rightMargin=15 * mm,
                             topMargin=42 * mm, bottomMargin=30 * mm,
                             title=title)
-    return doc, _frame_fn(school, branding, title, meta_line, columns)
+    return doc, _frame_fn(school, branding, title, meta_line, columns, verify_url)
+
+
+def _verify_url(school, ref, label, base_url):
+    """Mint a VerifyToken for the document and return its absolute URL."""
+    if not base_url:
+        return None
+    from .views_loginupdate import mint_verify_token
+    tok = mint_verify_token(school, 'progress', ref, label)
+    return f"{base_url.rstrip('/')}{tok.verify_path()}"
 
 
 def _meta(year=None):
@@ -617,12 +630,16 @@ def student_story(school, branding, student, year=None):
     return story
 
 
-def build_student_progress_pdf(school, branding, student, year=None):
+def build_student_progress_pdf(school, branding, student, year=None, base_url=''):
     buf = io.BytesIO()
     klass = f'{student.grade.name if student.grade else ""}{" " + student.stream.name if student.stream else ""}'.strip() or '—'
+    verify_url = _verify_url(school, f'{student.pk}',
+                           f'{student.first_name} {student.last_name} — Progress Report',
+                           base_url)
     doc, frame = _doc(buf, school, branding, 'Student Progress Report',
                       f'{student.first_name} {student.last_name} · {klass} · {_meta(year)}',
-                      _sig_columns(school, branding, student=student))
+                      _sig_columns(school, branding, student=student),
+                      verify_url=verify_url)
     doc.build(_one_page(student_story(school, branding, student, year)),
               onFirstPage=frame, onLaterPages=frame)
     return buf.getvalue()
@@ -631,12 +648,15 @@ def build_student_progress_pdf(school, branding, student, year=None):
 # ----------------------------------------------------------------------
 # Class report
 # ----------------------------------------------------------------------
-def build_class_summary_pdf(school, branding, students, klass_name, year=None):
+def build_class_summary_pdf(school, branding, students, klass_name, year=None, base_url=''):
     """One-page class summary: mean trend, subject means, top + support lists."""
     buf = io.BytesIO()
+    verify_url = _verify_url(school, f'class-{klass_name}',
+                             f'{klass_name} — Class Progress Report', base_url)
     doc, frame = _doc(buf, school, branding, 'Class Progress Report',
                       f'{klass_name} · {_meta(year)}',
-                      _sig_columns(school, branding, student=students[0] if students else None))
+                      _sig_columns(school, branding, student=students[0] if students else None),
+                      verify_url=verify_url)
     st = _styles()
     story = []
 
@@ -744,12 +764,12 @@ def build_bulk_students_pdf(school, branding, students, year=None):
     return buf.getvalue()
 
 
-def build_students_zip(school, branding, students, year=None):
+def build_students_zip(school, branding, students, year=None, base_url=''):
     """ZIP of one PDF per learner."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
         for s in students:
-            pdf = build_student_progress_pdf(school, branding, s, year)
+            pdf = build_student_progress_pdf(school, branding, s, year, base_url=base_url)
             z.writestr(f'{s.admission_number}_{s.last_name}_progress.pdf', pdf)
     return buf.getvalue()
 
@@ -757,13 +777,16 @@ def build_students_zip(school, branding, students, year=None):
 # ----------------------------------------------------------------------
 # Subject report
 # ----------------------------------------------------------------------
-def build_subject_progress_pdf(school, branding, subject, grade=None, year=None):
+def build_subject_progress_pdf(school, branding, subject, grade=None, year=None, base_url=''):
     buf = io.BytesIO()
     scope = f'{subject.name} · {grade.name if grade else "All grades"}'
+    verify_url = _verify_url(school, f'subject-{subject.pk}-{grade.pk if grade else "all"}',
+                             f'{scope} — Subject Progress Report', base_url)
     doc, frame = _doc(buf, school, branding, 'Subject Progress Report',
                       f'{scope} · {_meta(year)}',
                       _sig_columns(school, branding, grade=grade,
-                                   teacher_label="SUBJECT TEACHER'S SIGNATURE"))
+                                   teacher_label="SUBJECT TEACHER'S SIGNATURE"),
+                      verify_url=verify_url)
     st = _styles()
     story = []
 

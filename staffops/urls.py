@@ -16,7 +16,7 @@ urlpatterns = [
     path('leave-out/<int:pk>/edit/', views.leaveout_form, name='leaveout_edit'),
     path('leave-out/<int:pk>/', views.leaveout_detail, name='leaveout_detail'),
     path('leave-out/<int:pk>/action/', views.leaveout_action, name='leaveout_action'),
-    path('students/', views.secretary_students, name='secretary_students'),
+    path('students/', views.secretary_students, name='student_directory'),
 
     # Watchman — gate register
     path('gate/visitors/', gate_views.visitor_list, name='gate_visitors'),

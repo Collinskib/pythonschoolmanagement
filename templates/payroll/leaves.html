@@ -11,8 +11,8 @@
 <div class="flex min-h-screen bg-[#f8fafc]">
     <div class="flex-1 flex flex-col h-screen overflow-hidden">
         <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
-            <h1 class="text-2xl font-black text-slate-900 tracking-tight">{% if is_admin %}Leave Management{% else %}My Leave{% endif %}</h1>
-            {% if is_admin %}
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">{% if can_decide %}Leave Management{% else %}My Leave{% endif %}</h1>
+            {% if can_decide %}
             <form method="GET" class="flex items-center gap-3">
                 <select name="status" class="payroll-input !w-auto !py-2.5" onchange="this.form.submit()">
                     <option value="">All statuses</option>
@@ -61,12 +61,12 @@
                 <div class="lg:col-span-2 space-y-6">
                     <div class="payroll-card bg-white overflow-hidden">
                         <div class="px-6 py-4 bg-slate-50 border-b border-slate-100">
-                            <p class="text-xs font-black uppercase tracking-widest text-slate-500">{% if is_admin %}All Requests{% else %}My Requests{% endif %}</p>
+                            <p class="text-xs font-black uppercase tracking-widest text-slate-500">{% if can_decide %}All Requests{% else %}My Requests{% endif %}</p>
                         </div>
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="border-b border-slate-100">
-                                    {% if is_admin %}<th class="payroll-th">Employee</th>{% endif %}
+                                    {% if can_decide %}<th class="payroll-th">Employee</th>{% endif %}
                                     <th class="payroll-th">Type</th>
                                     <th class="payroll-th">Dates</th>
                                     <th class="payroll-th">Days</th>
@@ -77,7 +77,7 @@
                             <tbody class="divide-y divide-slate-50">
                                 {% for l in leaves %}
                                 <tr class="hover:bg-slate-50 transition-colors align-top">
-                                    {% if is_admin %}
+                                    {% if can_decide %}
                                     <td class="px-6 py-4">
                                         <p class="font-black text-slate-900">{{ l.employee_name }}</p>
                                         <p class="text-[10px] text-slate-400 font-bold">{{ l.employee.get_role_display }}</p>
@@ -95,7 +95,7 @@
                                     </td>
                                     <td class="px-6 py-4 text-right">
                                         <div class="flex justify-end gap-2">
-                                            {% if is_admin and l.status == 'PENDING' %}
+                                            {% if can_decide and l.status == 'PENDING' %}
                                             <form action="{% url 'payroll:leave_decide' l.pk %}" method="POST" class="inline">
                                                 {% csrf_token %}<input type="hidden" name="action" value="approve">
                                                 <button class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-600 text-[10px] font-black uppercase tracking-widest hover:bg-emerald-100 transition-all">Approve</button>
@@ -104,6 +104,9 @@
                                                 {% csrf_token %}<input type="hidden" name="action" value="reject">
                                                 <button class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 text-[10px] font-black uppercase tracking-widest hover:bg-rose-100 transition-all">Reject</button>
                                             </form>
+                                            {% endif %}
+                                            {% if l.status == 'APPROVED' %}
+                                            <a href="{% url 'payroll:leave_letter' l.pk %}" target="_blank" class="px-3 py-1.5 rounded-lg bg-sky-50 text-sky-600 text-[10px] font-black uppercase tracking-widest hover:bg-sky-100 transition-all">Letter</a>
                                             {% endif %}
                                             {% if l.employee_id == request.user.id and l.status == 'PENDING' %}
                                             <form action="{% url 'payroll:leave_cancel' l.pk %}" method="POST" class="inline">

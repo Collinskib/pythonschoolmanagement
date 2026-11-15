@@ -145,6 +145,8 @@ class OpsRole(models.TextChoices):
     STOREKEEPER = 'STOREKEEPER', 'Storekeeper'
     LIBRARIAN = 'LIBRARIAN', 'Librarian'
     COOK = 'COOK', 'Cook / Kitchen Staff'
+    NURSE = 'NURSE', 'Nurse / School Clinic'
+    FARM_MANAGER = 'FARM_MANAGER', 'Farm Manager'
 
 
 # Roles that may have multiple holders vs. single-designated.

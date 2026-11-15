@@ -31,6 +31,11 @@ urlpatterns = [
     path('leaves/apply/', views.leave_apply, name='leave_apply'),
     path('leaves/<int:pk>/decide/', views.leave_decide, name='leave_decide'),
     path('leaves/<int:pk>/cancel/', views.leave_cancel, name='leave_cancel'),
+    path('leaves/<int:pk>/letter/', views.leave_letter_pdf, name='leave_letter'),
+
+    # Designated approvers
+    path('approvers/', views.approvers, name='approvers'),
+    path('approvers/<int:pk>/delete/', views.approver_delete, name='approver_delete'),
 
     # Payroll records & workflow
     path('records/', views.payroll_records, name='payroll_records'),

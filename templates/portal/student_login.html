@@ -1,0 +1,29 @@
+{% extends 'assessments/learner/base.html' %}
+{% block title %}Student Portal | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto mt-10">
+    <div class="as-card p-8">
+        <div class="text-center mb-6">
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Student Portal</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Your results, exams and documents — sign in with your admission number and PIN.</p>
+        </div>
+        <form method="POST" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="as-label">School code</label>
+                <input type="text" name="school_code" required autocomplete="off" class="as-input" placeholder="e.g. TST01" style="text-transform:uppercase">
+            </div>
+            <div>
+                <label class="as-label">Admission number</label>
+                <input type="text" name="admission_number" required autocomplete="off" class="as-input" placeholder="Your admission number">
+            </div>
+            <div>
+                <label class="as-label">PIN</label>
+                <input type="password" name="pin" required inputmode="numeric" autocomplete="off" class="as-input" placeholder="Your PIN" maxlength="10">
+            </div>
+            <button type="submit" class="as-btn w-full justify-center" style="padding:0.9rem">Sign in</button>
+        </form>
+        <p class="text-center text-[10px] text-slate-400 font-semibold mt-5">Forgot your PIN? Ask your class teacher to reset it.</p>
+    </div>
+</div>
+{% endblock %}
