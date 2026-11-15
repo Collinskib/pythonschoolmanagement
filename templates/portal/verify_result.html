@@ -1,0 +1,23 @@
+{% extends 'assessments/learner/base.html' %}
+{% block title %}{% if authentic %}Authentic{% else %}Invalid{% endif %} {{ doc_label }} | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto mt-10">
+    <div class="as-card p-8 text-center">
+        {% if authentic %}
+        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-emerald-100 flex items-center justify-center text-3xl">✓</div>
+        <h1 class="text-2xl font-black text-emerald-700 tracking-tight mb-4">AUTHENTIC</h1>
+        <div class="text-left bg-slate-50 rounded-xl p-5 space-y-2">
+            <p class="text-sm"><span class="font-black text-slate-400 uppercase text-[10px] tracking-widest block">Document</span><span class="font-bold text-slate-900">{{ doc_label }}</span></p>
+            <p class="text-sm"><span class="font-black text-slate-400 uppercase text-[10px] tracking-widest block">Issued to</span><span class="font-bold text-slate-900">{{ token.label }}</span></p>
+            <p class="text-sm"><span class="font-black text-slate-400 uppercase text-[10px] tracking-widest block">School</span><span class="font-bold text-slate-900">{{ token.school.name }} ({{ token.school.code }})</span></p>
+            <p class="text-sm"><span class="font-black text-slate-400 uppercase text-[10px] tracking-widest block">Issued</span><span class="font-bold text-slate-900">{{ token.created_at|date:'d M Y' }}</span></p>
+        </div>
+        {% else %}
+        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-rose-100 flex items-center justify-center text-3xl">✗</div>
+        <h1 class="text-2xl font-black text-rose-700 tracking-tight mb-2">INVALID</h1>
+        <p class="text-sm text-slate-500 font-semibold">This verification code does not match any issued {{ doc_label|lower }}. The document may be forged or the code mistyped.</p>
+        {% endif %}
+        <p class="mt-6"><a href="{% url 'portal:verify_home' %}" class="as-btn-ghost inline-block">Verify another document</a></p>
+    </div>
+</div>
+{% endblock %}

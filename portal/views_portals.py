@@ -265,16 +265,24 @@ def schedule_move(request, pk):
 @require_POST
 def schedule_add_paper(request, pk):
     """Place a custom-named paper (e.g. 'English Paper 1') into an empty
-    slot — for papers that don't map to a Subject in setup."""
+    slot — for papers that don't map to a Subject in setup. Pass paper_id
+    to rename an existing slot's paper to a custom name; clearing the name
+    restores the subject label."""
     school = _school(request)
     sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    paper_id = request.POST.get('paper_id')
+    name = request.POST.get('custom_name', '').strip()[:120]
+    if paper_id:
+        paper = get_object_or_404(ExamPaper, pk=paper_id, schedule=sched)
+        paper.custom_name = name
+        paper.save(update_fields=['custom_name'])
+        return JsonResponse({'ok': True, 'paper_id': paper.pk, 'name': paper.display_name})
+    if not name:
+        return JsonResponse({'ok': False, 'error': 'Paper name is required.'}, status=400)
     day = get_object_or_404(ExamDay, pk=request.POST.get('day_id'), schedule=sched)
     sess = get_object_or_404(ExamSession, pk=request.POST.get('session_id'), schedule=sched)
     grade = get_object_or_404(GradeDefinition, pk=request.POST.get('grade_id'),
                               school=school, exam_schedules=sched)
-    name = request.POST.get('custom_name', '').strip()[:120]
-    if not name:
-        return JsonResponse({'ok': False, 'error': 'Paper name is required.'}, status=400)
     if sched.papers.filter(day=day, session=sess, grade=grade).exists():
         return JsonResponse({'ok': False, 'error': 'That slot already has a paper.'}, status=400)
     paper = ExamPaper.objects.create(

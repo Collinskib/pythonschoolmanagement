@@ -213,6 +213,19 @@ def _circle_image_reader(image_path, box):
         return None
 
 
+def _contain_reader(image_path, max_w, max_h):
+    """Logo contained inside a box — letterboxed, never cropped, no mask."""
+    try:
+        img = Image.open(image_path).convert('RGBA')
+        img.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, format='PNG')
+        buf.seek(0)
+        return ImageReader(buf), img.size
+    except Exception:
+        return None, (0, 0)
+
+
 _EMBLEM_PATH = os.path.join(
     os.path.dirname(__file__), 'static', 'certificates', 'emblem_kenya.png')
 
@@ -435,10 +448,15 @@ def draw_certificate(c, cert, base_url=''):
     lx = div_x + 1.05 * inch
     logo_drawn = False
     if logo_path:
-        reader = _circle_image_reader(logo_path, int(badge_r * 4))
+        # No ring, no circular clip — the logo sits at the same height as
+        # the coat of arms on the other side of the divider.
+        logo_h = badge_r * 2.7
+        reader, (lw, lh) = _contain_reader(logo_path, int(logo_h * 1.6), int(logo_h))
         if reader:
-            c.drawImage(reader, lx - badge_r, hy - badge_r,
-                        width=badge_r * 2, height=badge_r * 2, mask='auto')
+            d_h = logo_h
+            d_w = d_h * lw / lh
+            c.drawImage(reader, lx - d_w / 2, hy - d_h / 2,
+                        width=d_w, height=d_h, mask='auto')
             logo_drawn = True
     if not logo_drawn:
         c.setStrokeColor(body)
@@ -448,10 +466,6 @@ def draw_certificate(c, cert, base_url=''):
         c.setFillColor(body)
         c.setFont(title_bold, 11)
         c.drawCentredString(lx, hy - 4, initials.upper())
-    else:
-        c.setStrokeColor(body)
-        c.setLineWidth(1.6)
-        c.circle(lx, hy, badge_r, stroke=1, fill=0)
 
     # --- Zone A2: recipient photo, top-right corner
     pw, ph = 0.78 * inch, 1.04 * inch

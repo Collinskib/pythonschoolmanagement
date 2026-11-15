@@ -22,6 +22,7 @@ from .models import (
     MONTH_RE,
     PAYROLL_ROLES,
     LeaveRequest,
+    PayrollApprover,
     PayrollItem,
     PayrollNotification,
     PayrollRecord,
@@ -29,6 +30,8 @@ from .models import (
     StaffDepartment,
     StaffEmployment,
     employee_display_name,
+    is_leave_approver,
+    is_payroll_approver,
     notify,
 )
 
@@ -59,6 +62,32 @@ def staff_member_required(view_func):
             messages.error(request, "Access Denied: This area is for school staff only.")
             return redirect('portal:dashboard')
         return view_func(request, *args, **kwargs)
+    return _wrapped
+
+
+def leave_approver_required(view_func):
+    """Admin, or a staff member designated to approve leave."""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect('portal:login')
+        if request.user.role in PAYROLL_ROLES and is_leave_approver(request.user):
+            return view_func(request, *args, **kwargs)
+        messages.error(request, "Access Denied: you are not a designated leave approver.")
+        return redirect('portal:dashboard')
+    return _wrapped
+
+
+def payroll_approver_required(view_func):
+    """Admin, or a staff member designated to approve payroll."""
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect('portal:login')
+        if request.user.role in PAYROLL_ROLES and is_payroll_approver(request.user):
+            return view_func(request, *args, **kwargs)
+        messages.error(request, "Access Denied: you are not a designated payroll approver.")
+        return redirect('portal:dashboard')
     return _wrapped
 
 
@@ -106,6 +135,26 @@ def _ensure_employments(school):
 def _notify_admins(school, title, message, link=''):
     for admin in User.objects.filter(school=school, role=User.Role.ADMIN, is_active=True):
         notify(school, admin, title, message, link)
+
+
+def _notify_leave_approvers(school, title, message, link=''):
+    recipients = {u.id: u for u in User.objects.filter(school=school, role=User.Role.ADMIN, is_active=True)}
+    recipients.update({
+        u.id: u for u in User.objects.filter(
+            school=school, is_active=True, payroll_approvals__approve_leaves=True)
+    })
+    for u in recipients.values():
+        notify(school, u, title, message, link)
+
+
+def _notify_payroll_approvers(school, title, message, link=''):
+    recipients = {u.id: u for u in User.objects.filter(school=school, role=User.Role.ADMIN, is_active=True)}
+    recipients.update({
+        u.id: u for u in User.objects.filter(
+            school=school, is_active=True, payroll_approvals__approve_payroll=True)
+    })
+    for u in recipients.values():
+        notify(school, u, title, message, link)
 
 
 def _unread_notifications(request):
@@ -702,13 +751,14 @@ def attendance_history(request):
 def leave_list(request):
     school = request.user.school
     is_admin = request.user.role == User.Role.ADMIN
+    can_decide = is_leave_approver(request.user)
 
     leaves = (
         LeaveRequest.objects.filter(school=school)
         .select_related('employee', 'employee__teacher_profile', 'employee__support_staff_profile', 'decided_by')
     )
     status_filter = request.GET.get('status', '')
-    if is_admin:
+    if can_decide:
         if status_filter:
             leaves = leaves.filter(status=status_filter)
         my_leaves = LeaveRequest.objects.filter(employee=request.user)
@@ -721,6 +771,7 @@ def leave_list(request):
         'leaves': leaves,
         'my_leaves': my_leaves,
         'is_admin': is_admin,
+        'can_decide': can_decide,
         'status_filter': status_filter,
         'statuses': LeaveRequest.Status.choices,
         'leave_types': LeaveRequest.LeaveType.choices,
@@ -747,7 +798,7 @@ def leave_apply(request):
             leave_type=leave_type, start_date=start, end_date=end, reason=reason,
         )
         log_activity(request, f"Applied for {leave.get_leave_type_display()} ({start} → {end})", category='CREATE')
-        _notify_admins(
+        _notify_leave_approvers(
             request.user.school,
             'Leave Request',
             f"{employee_display_name(request.user)} applied for {leave.get_leave_type_display()} ({leave.days} day(s)).",
@@ -758,7 +809,7 @@ def leave_apply(request):
 
 
 @login_required
-@admin_required
+@leave_approver_required
 @require_POST
 def leave_decide(request, pk):
     leave = get_object_or_404(LeaveRequest, pk=pk, school=request.user.school)
@@ -797,11 +848,141 @@ def leave_cancel(request, pk):
     return redirect('payroll:leave_list')
 
 
+@login_required
+@staff_member_required
+def leave_letter_pdf(request, pk):
+    """Printable 'leave granted' letter for an approved request (FB-2026-00064)."""
+    leave = get_object_or_404(
+        LeaveRequest.objects.select_related('school', 'employee', 'decided_by'), pk=pk,
+        school=request.user.school)
+    allowed = leave.employee_id == request.user.id or is_leave_approver(request.user)
+    if not allowed:
+        messages.error(request, "Access Denied.")
+        return redirect('payroll:leave_list')
+    if leave.status != LeaveRequest.Status.APPROVED:
+        messages.error(request, "Only granted leave can be downloaded.")
+        return redirect('payroll:leave_list')
+
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.pdfgen import canvas as rl_canvas
+
+    school = leave.school
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = (
+        f'inline; filename="leave-{leave.employee.username}-{leave.start_date}.pdf"')
+    c = rl_canvas.Canvas(response, pagesize=A4)
+    w, h = A4
+    margin = 22 * mm
+    y = h - margin
+
+    c.setFont('Helvetica-Bold', 16)
+    c.drawCentredString(w / 2, y, (school.name or 'School').upper())
+    y -= 8 * mm
+    c.setFont('Helvetica', 9)
+    c.drawCentredString(w / 2, y, f"School Code: {school.code}")
+    y -= 14 * mm
+    c.setFont('Helvetica-Bold', 13)
+    c.drawCentredString(w / 2, y, 'LEAVE GRANTED')
+    c.setLineWidth(0.8)
+    c.line(margin + 45 * mm, y - 2 * mm, w - margin - 45 * mm, y - 2 * mm)
+    y -= 12 * mm
+
+    c.setFont('Helvetica', 11)
+    c.drawString(margin, y, f"Date: {timezone.localdate():%d %B %Y}")
+    y -= 10 * mm
+    body = (
+        f"This is to confirm that {leave.employee_name} has been granted "
+        f"{leave.get_leave_type_display().lower()} for {leave.days} day(s), "
+        f"from {leave.start_date:%d %B %Y} to {leave.end_date:%d %B %Y}."
+    )
+    if leave.reason:
+        body += f" Reason: {leave.reason}"
+    if leave.decided_by_id:
+        body += f" Approved by {employee_display_name(leave.decided_by)}."
+    text = c.beginText(margin, y)
+    text.setFont('Helvetica', 11)
+    text.setLeading(16)
+    for line in _wrap_lines(body, 88):
+        text.textLine(line)
+    y -= 11 * mm + 16 * len(_wrap_lines(body, 88))
+    c.drawText(text)
+
+    y = margin + 45 * mm
+    c.setFont('Helvetica', 11)
+    c.drawString(margin, y, '_______________________')
+    c.drawString(w / 2, y, '_______________________')
+    c.setFont('Helvetica', 9)
+    c.drawString(margin, y - 6 * mm, 'Approved by')
+    c.drawString(w / 2, y - 6 * mm, 'Employee signature')
+    c.setFont('Helvetica', 8)
+    c.drawCentredString(w / 2, margin, f"Generated by Mwalimu Ease on {timezone.localtime():%d %b %Y %H:%M}")
+    c.showPage()
+    c.save()
+    return response
+
+
+def _wrap_lines(text, width):
+    words, lines, line = text.split(), [], ''
+    for word in words:
+        if len(line) + len(word) + 1 > width:
+            lines.append(line)
+            line = word
+        else:
+            line = f"{line} {word}".strip()
+    if line:
+        lines.append(line)
+    return lines or ['']
+
+
+# ----------------------------------------------------------------------
+# Designated approvers — admin assigns who approves leave / payroll
+# ----------------------------------------------------------------------
+@login_required
+@admin_required
+def approvers(request):
+    school = request.user.school
+    if request.method == 'POST':
+        user = _employee_or_404(request, request.POST.get('user_id'))
+        if user.role == User.Role.ADMIN:
+            messages.error(request, "Administrators already approve everything — no need to assign them.")
+        else:
+            PayrollApprover.objects.update_or_create(
+                school=school, user=user,
+                defaults={
+                    'approve_leaves': request.POST.get('approve_leaves') == 'on',
+                    'approve_payroll': request.POST.get('approve_payroll') == 'on',
+                    'created_by': request.user,
+                })
+            log_activity(request, f"Assigned approver rights to {employee_display_name(user)}", category='UPDATE')
+            messages.success(request, f"Approver rights saved for {employee_display_name(user)}.")
+        return redirect('payroll:approvers')
+
+    return render(request, 'payroll/approvers.html', {
+        'active': 'payroll',
+        'approvers': PayrollApprover.objects.filter(school=school).select_related('user'),
+        'staff': _eligible_employees(school).exclude(role=User.Role.ADMIN),
+        'unread_notifications': _unread_notifications(request),
+    })
+
+
+@login_required
+@admin_required
+@require_POST
+def approver_delete(request, pk):
+    approver = get_object_or_404(PayrollApprover, pk=pk, school=request.user.school)
+    name = employee_display_name(approver.user)
+    approver.delete()
+    log_activity(request, f"Removed approver rights from {name}", category='DELETE')
+    messages.success(request, f"Approver rights removed from {name}.")
+    return redirect('payroll:approvers')
+
+
 # ----------------------------------------------------------------------
 # Payroll records
 # ----------------------------------------------------------------------
 @login_required
-@admin_required
+@payroll_approver_required
 def payroll_records(request):
     school = request.user.school
     records = (
@@ -832,6 +1013,7 @@ def payroll_records(request):
         'statuses': PayrollRecord.Status.choices,
         'available_months': available_months,
         'current_month': timezone.localdate().strftime('%Y-%m'),
+        'is_admin': request.user.role == User.Role.ADMIN,
         'unread_notifications': _unread_notifications(request),
     })
 
@@ -984,14 +1166,23 @@ def payroll_bulk_generate(request):
 
 
 @login_required
-@admin_required
+@staff_member_required
 @require_POST
 def payroll_transition(request, pk, action):
+    # Admins run the full lifecycle; designated approvers may only approve/reject.
+    if request.user.role != User.Role.ADMIN:
+        if action not in ('approve', 'revert') or not is_payroll_approver(request.user):
+            messages.error(request, "Access Denied: you are not a designated payroll approver.")
+            return redirect('portal:dashboard')
     record = _record_or_404(request, pk)
     try:
         if action == 'submit':
             record.submit()
             msg = 'submitted for approval'
+            _notify_payroll_approvers(
+                record.school, 'Payslip Awaiting Approval',
+                f"Payslip for {record.employee_name} ({record.month_label}) was submitted for approval.",
+                '/payroll/records/?status=PENDING')
         elif action == 'approve':
             record.approve(request.user)
             msg = 'approved'

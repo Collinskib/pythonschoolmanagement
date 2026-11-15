@@ -1,11 +1,13 @@
 """Update blueprint v1.0 models — Assessment Schedule, Admission Portal,
 Final Assessment Analysis. Tables get the portal_ prefix automatically."""
+import uuid
+
 from django.db import models
 from django.utils import timezone
 
 from .models import (
     SchoolOwnedModel, GradeDefinition, StreamDefinition, Subject,
-    TeacherProfile, AcademicTerm, Student, User,
+    TeacherProfile, AcademicTerm, Student, User, OpsRole,
 )
 
 
@@ -295,3 +297,137 @@ class LearnerFinalResult(SchoolOwnedModel):
     def save(self, *args, **kwargs):
         self.points = LEVEL_POINTS.get(self.level, 1)
         super().save(*args, **kwargs)
+
+
+# ---------------------------------------------------------------------------
+# LOGIN UPDATE BLUEPRINT v1.1 — PIN portals, Mwalimu Hub, document verification
+# ---------------------------------------------------------------------------
+from django.contrib.auth.hashers import check_password, make_password
+
+
+class PortalAccount(SchoolOwnedModel):
+    """PIN sign-in for a school-controlled role portal (blueprint "PortalUser").
+
+    Wraps a SUPPORT_STAFF ``User`` whose ``SupportStaffProfile.ops_role`` grants
+    the actual capabilities — the account only controls whether the PIN door
+    is open."""
+    class Status(models.TextChoices):
+        ACTIVE = 'ACTIVE', 'Active'
+        DISABLED = 'DISABLED', 'Disabled'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='portal_accounts')
+    portal_role = models.CharField(max_length=20, choices=OpsRole.choices)
+    pin_hash = models.CharField(max_length=128)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = (('school', 'user'),)
+
+    def set_pin(self, pin):
+        self.pin_hash = make_password(str(pin))
+
+    def check_pin(self, pin):
+        return self.pin_hash and check_password(str(pin), self.pin_hash)
+
+    def __str__(self):
+        return f"{self.user.username} — {self.get_portal_role_display()} ({self.school.code})"
+
+
+class HubMember(models.Model):
+    """Mwalimu Hub member — a member of the public, not tied to a school."""
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Pending approval'
+        APPROVED = 'APPROVED', 'Approved'
+        SUSPENDED = 'SUSPENDED', 'Suspended'
+
+    FEE = 100  # one-time Shs. 100 per the blueprint
+
+    name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(unique=True)
+    pin_hash = models.CharField(max_length=128)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    approved_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='+')
+    approved_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    amount = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    payment_reference = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def set_pin(self, pin):
+        self.pin_hash = make_password(str(pin))
+
+    def check_pin(self, pin):
+        return self.pin_hash and check_password(str(pin), self.pin_hash)
+
+    @property
+    def has_access(self):
+        return self.status == self.Status.APPROVED and self.paid_at is not None
+
+    def __str__(self):
+        return f"{self.name} <{self.email}>"
+
+
+class HubResource(SchoolOwnedModel):
+    """A learning resource published to the Mwalimu Hub — e.g. an online
+    assessment, or an external link the platform curates."""
+    class Source(models.TextChoices):
+        ASSESSMENT = 'ASSESSMENT', 'Online assessment'
+        LINK = 'LINK', 'External link'
+
+    title = models.CharField(max_length=160)
+    description = models.CharField(max_length=300, blank=True)
+    source = models.CharField(max_length=12, choices=Source.choices, default=Source.LINK)
+    url = models.CharField(max_length=300)
+    assessment = models.ForeignKey('assessments.AssessmentPaper', on_delete=models.SET_NULL,
+                                   null=True, blank=True, related_name='hub_resources')
+    published_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='+')
+    published_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-published_at']
+
+    def __str__(self):
+        return self.title
+
+
+class VerifyToken(SchoolOwnedModel):
+    """Public verification token stamped (QR + link) on official documents."""
+    class DocType(models.TextChoices):
+        TRANSCRIPT = 'transcript', 'Transcript'
+        PROGRESS = 'progress', 'Progress report'
+        ASSESSMENT_REPORT = 'assessment-report', 'Assessment report'
+
+    doc_type = models.CharField(max_length=20, choices=DocType.choices)
+    document_ref = models.CharField(max_length=40)   # e.g. student pk or batch ref
+    label = models.CharField(max_length=200)          # e.g. "Jane Doe — Term 1 2026"
+    token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    status = models.CharField(max_length=10, default='ACTIVE')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def verify_path(self):
+        return f"/verify/{self.doc_type}/{self.token}/"
+
+
+class VerifyLog(SchoolOwnedModel):
+    """Audit row for every public verification lookup (link or QR)."""
+    class Method(models.TextChoices):
+        LINK = 'LINK', 'Link'
+        QR = 'QR', 'QR code'
+
+    token = models.ForeignKey(VerifyToken, on_delete=models.CASCADE, related_name='logs')
+    method = models.CharField(max_length=4, choices=Method.choices, default=Method.LINK)
+    result = models.CharField(max_length=10)          # AUTHENTIC / INVALID
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']

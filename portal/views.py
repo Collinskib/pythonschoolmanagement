@@ -414,13 +414,17 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.units import inch
 from reportlab.lib import colors
 
-def add_pdf_watermark_and_footer(c, school, student=None):
+def add_pdf_watermark_and_footer(c, school, student=None, verify_url=None):
     """
     Adds a 'TEST ONLY' watermark for free accounts and a marketing footer.
     For pro accounts, adds a subtle 'Powered by' footer.
     Pass `student` for learner-scoped documents: an individually paid
     learner's paperwork prints clean even when the school is not Pro.
+    Pass `verify_url` to stamp the public-verification QR bottom-left.
     """
+    if verify_url:
+        from .verifyqr import draw_verify_qr
+        draw_verify_qr(c, verify_url, 0.55 * inch, 0.32 * inch, 0.5 * inch)
     width, height = c._pagesize
     paid = school.is_paid
     if not paid and student is not None:
@@ -13269,8 +13273,9 @@ def progress_report_pdf(request):
             'query': request.GET.urlencode().replace('preview=1', '').replace('&&', '&').strip('&'),
         })
 
+    base_url = request.build_absolute_uri('/')
     if rtype == 'student':
-        pdf = build_student_progress_pdf(school, branding, students[0], year)
+        pdf = build_student_progress_pdf(school, branding, students[0], year, base_url=base_url)
         resp = HttpResponse(pdf, content_type='application/pdf')
         resp['Content-Disposition'] = (
             f'attachment; filename="progress-{students[0].admission_number}.pdf"')
@@ -13281,7 +13286,7 @@ def progress_report_pdf(request):
             messages.error(request, "No learners found for that class.")
             return redirect('portal:progress_report')
         if request.GET.get('zip') == '1':
-            blob = build_students_zip(school, branding, students, year)
+            blob = build_students_zip(school, branding, students, year, base_url=base_url)
             resp = HttpResponse(blob, content_type='application/zip')
             resp['Content-Disposition'] = (
                 f'attachment; filename="progress-{grade.name}.zip"')
@@ -13303,7 +13308,7 @@ def progress_report_pdf(request):
         log_activity(request, f"Downloaded {title} ({grade.name})", category='OTHER')
         return resp
 
-    pdf = build_subject_progress_pdf(school, branding, subject, grade, year)
+    pdf = build_subject_progress_pdf(school, branding, subject, grade, year, base_url=base_url)
     resp = HttpResponse(pdf, content_type='application/pdf')
     resp['Content-Disposition'] = (
         f'attachment; filename="progress-{subject.code or subject.name}.pdf"')
@@ -14991,6 +14996,15 @@ def download_report_pdf(request):
     target_students = students
     ranking_students = students
     students = list(students)
+    # Login-update blueprint: mint a public-verification token per learner so
+    # every assessment report carries a scannable QR + lookup link.
+    from .views_loginupdate import mint_verify_token
+    _verify_urls = {}
+    for _s in students:
+        _tok = mint_verify_token(
+            school, 'assessment-report', f'{_s.pk}',
+            f'{_s.first_name} {_s.last_name} — {assessment_names}')
+        _verify_urls[_s.pk] = request.build_absolute_uri(_tok.verify_path())
     grade_category_ids = {
         s.grade.category_id for s in students
         if hasattr(s, 'grade') and s.grade and getattr(s.grade, 'category_id', None)
@@ -17922,6 +17936,18 @@ def _subject_name(sub):
     return getattr(sub, 'name', str(sub))
 
 
+def _transcript_verify(request, school, student, year):
+    """Mint a VerifyToken + QR data-URI for this transcript page (blueprint:
+    every official document carries a public link/QR check)."""
+    from .views_loginupdate import mint_verify_token
+    from .verifyqr import qr_data_uri
+    tok = mint_verify_token(
+        school, 'transcript', f'{student.pk}-{year}',
+        f'{student.first_name} {student.last_name} — Transcript {year}')
+    url = request.build_absolute_uri(tok.verify_path())
+    return {'url': url, 'qr': qr_data_uri(url + '?m=qr')}
+
+
 @login_required
 def transcripts_html_view(request):
     """Generate branded transcripts for a grade / stream / student for a selected year."""
@@ -18208,6 +18234,7 @@ def transcripts_html_view(request):
             'class_teacher': class_teacher,
             'year': year,
             'system': student_system,
+            'verify': _transcript_verify(request, school, student, year),
         })
 
     context = {

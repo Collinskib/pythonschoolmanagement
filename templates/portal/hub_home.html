@@ -1,0 +1,57 @@
+{% extends 'assessments/learner/base.html' %}
+{% block title %}Mwalimu Hub | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto mt-6">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">{{ member.name }}</h1>
+            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Mwalimu Hub Member</p>
+        </div>
+        <a href="{% url 'portal:hub_logout' %}" class="as-btn-ghost">Log out</a>
+    </div>
+
+    {% if member.status == 'PENDING' %}
+    <div class="as-card card-amber p-6 mb-6">
+        <h2 class="font-black text-amber-900 mb-1">Membership pending approval</h2>
+        <p class="text-sm font-semibold text-amber-800">Our team will confirm your membership shortly. You'll then pay the one-time Shs. {{ fee }} fee to unlock all resources.</p>
+    </div>
+    {% elif member.status == 'SUSPENDED' %}
+    <div class="as-card p-6 mb-6 border-l-4 border-rose-400">
+        <h2 class="font-black text-rose-700 mb-1">Membership suspended</h2>
+        <p class="text-sm font-semibold text-slate-600">Contact Mwalimu Ease support at info@mwalimuease.com or 0746677888.</p>
+    </div>
+    {% elif not member.paid_at %}
+    <div class="as-card p-6 mb-6">
+        <h2 class="font-black text-slate-900 mb-2">Approved — pay your one-time fee</h2>
+        <p class="text-sm font-semibold text-slate-600 mb-4">Pay <span class="font-black">Shs. {{ fee }}</span> via M-Pesa or bank using the details on your approval notice, then enter the payment reference below.</p>
+        <form method="POST" action="{% url 'portal:hub_confirm_payment' %}" class="flex gap-2">
+            {% csrf_token %}
+            <input type="text" name="reference" required class="as-input" placeholder="Payment reference e.g. M-Pesa code">
+            <button type="submit" class="as-btn whitespace-nowrap">Confirm</button>
+        </form>
+        {% if member.payment_reference %}<p class="text-[11px] font-bold text-amber-700 mt-3">Reference {{ member.payment_reference }} received — awaiting confirmation.</p>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if member.has_access %}
+    <div class="as-card p-6">
+        <h2 class="font-black text-slate-900 mb-4">Learning Resources</h2>
+        {% if resources %}
+        <div class="space-y-2">
+            {% for r in resources %}
+            <a href="{{ r.url }}" class="flex items-center justify-between p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                <div>
+                    <p class="font-bold text-slate-900 text-sm">{{ r.title }}</p>
+                    {% if r.description %}<p class="text-xs text-slate-500 font-semibold">{{ r.description }}</p>{% endif %}
+                </div>
+                <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg {% if r.source == 'ASSESSMENT' %}bg-indigo-100 text-indigo-700{% else %}bg-sky-100 text-sky-700{% endif %}">{{ r.get_source_display }}</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-400 font-semibold italic">No resources published yet — check back soon.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 from portal.middleware import log_activity
 from portal.models import Notification, Student
 from portal.notifications import notify
-from portal.views import staff_required
+from staffops.permissions import health_required
 
 from .models import (
     ClinicSupply, HealthRecord, Immunization, MedicalProfile, MedicationLog,
@@ -52,7 +52,7 @@ def _record_context(request):
 # Dashboard
 # --------------------------------------------------------------------------
 
-@staff_required
+@health_required
 def dashboard(request):
     school = request.user.school
     today = date.today()
@@ -100,7 +100,7 @@ def dashboard(request):
 # Health records (clinic visit log)
 # --------------------------------------------------------------------------
 
-@staff_required
+@health_required
 def records(request):
     qs = (HealthRecord.objects.filter(school=request.user.school)
           .select_related('student', 'student__grade', 'student__stream'))
@@ -149,7 +149,7 @@ def _fill_record(request, record):
     return record
 
 
-@staff_required
+@health_required
 def record_form(request, pk=None):
     record = (get_object_or_404(HealthRecord, pk=pk, school=request.user.school)
               if pk else None)
@@ -181,7 +181,7 @@ def record_form(request, pk=None):
     })
 
 
-@staff_required
+@health_required
 def record_detail(request, pk):
     record = get_object_or_404(
         HealthRecord.objects.select_related('student', 'student__grade', 'student__stream'),
@@ -195,7 +195,7 @@ def record_detail(request, pk):
 
 
 @require_POST
-@staff_required
+@health_required
 def record_delete(request, pk):
     record = get_object_or_404(HealthRecord, pk=pk, school=request.user.school)
     log_activity(request, f'Deleted health record for {record.student}',
@@ -209,7 +209,7 @@ def record_delete(request, pk):
 # Vitals
 # --------------------------------------------------------------------------
 
-@staff_required
+@health_required
 def vitals(request):
     qs = (Vital.objects.filter(school=request.user.school)
           .select_related('student', 'student__grade'))
@@ -220,7 +220,7 @@ def vitals(request):
 
 
 @require_POST
-@staff_required
+@health_required
 def vital_new(request):
     student = _student(request, request.POST.get('student'))
     vital = Vital.objects.create(
@@ -245,7 +245,7 @@ def vital_new(request):
 # Medical profiles
 # --------------------------------------------------------------------------
 
-@staff_required
+@health_required
 def profiles(request):
     school = request.user.school
     q = request.GET.get('q', '').strip()
@@ -281,7 +281,7 @@ def profiles(request):
 # Medication log
 # --------------------------------------------------------------------------
 
-@staff_required
+@health_required
 def medications(request):
     logs = (MedicationLog.objects.filter(school=request.user.school)
             .select_related('student', 'given_by')[:300])
@@ -292,7 +292,7 @@ def medications(request):
 
 
 @require_POST
-@staff_required
+@health_required
 def medication_new(request):
     student = _student(request, request.POST.get('student'))
     name = request.POST.get('medication_name', '').strip()
@@ -316,7 +316,7 @@ def medication_new(request):
 # Clinic supplies
 # --------------------------------------------------------------------------
 
-@staff_required
+@health_required
 def supplies(request):
     items = ClinicSupply.objects.filter(school=request.user.school)
     return render(request, 'health/supplies.html', {
@@ -326,7 +326,7 @@ def supplies(request):
 
 
 @require_POST
-@staff_required
+@health_required
 def supply_save(request, pk=None):
     school = request.user.school
     item = get_object_or_404(ClinicSupply, pk=pk, school=school) if pk else None
@@ -363,7 +363,7 @@ def supply_save(request, pk=None):
 # Immunizations
 # --------------------------------------------------------------------------
 
-@staff_required
+@health_required
 def immunizations(request):
     qs = (Immunization.objects.filter(school=request.user.school)
           .select_related('student'))
@@ -376,7 +376,7 @@ def immunizations(request):
 
 
 @require_POST
-@staff_required
+@health_required
 def immunization_new(request):
     student = _student(request, request.POST.get('student'))
     vaccine = request.POST.get('vaccine', '').strip()

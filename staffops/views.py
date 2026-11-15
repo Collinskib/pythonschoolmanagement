@@ -92,8 +92,15 @@ def dashboard(request):
         )
     elif role == OpsRole.BURSAR:
         ctx['finance_url'] = 'portal:finance_dashboard'
+        ctx['students_url'] = 'staffops:student_directory'
     elif role == OpsRole.LIBRARIAN:
         ctx['library_url'] = 'portal:library_dashboard'
+        ctx['students_url'] = 'staffops:student_directory'
+    elif role == OpsRole.NURSE:
+        ctx['health_url'] = 'health:dashboard'
+        ctx['students_url'] = 'staffops:student_directory'
+    elif role == OpsRole.FARM_MANAGER:
+        ctx['students_url'] = 'staffops:student_directory'
 
     return render(request, f'staffops/dash_{role.lower()}.html', ctx)
 
@@ -138,7 +145,8 @@ def _student_json(student):
 
 
 @login_required
-@ops_required(OpsRole.WATCHMAN, OpsRole.SECRETARY, OpsRole.STOREKEEPER, OpsRole.COOK)
+@ops_required(OpsRole.WATCHMAN, OpsRole.SECRETARY, OpsRole.STOREKEEPER, OpsRole.COOK,
+              OpsRole.BURSAR, OpsRole.NURSE, OpsRole.FARM_MANAGER, OpsRole.LIBRARIAN)
 def student_search(request):
     q = request.GET.get('q', '').strip()
     qs = (Student.objects.filter(school=request.user.school, is_alumni=False)
@@ -302,11 +310,14 @@ def leaveout_action(request, pk):
 
 
 # ----------------------------------------------------------------------
-# Secretary — student directory (read-only search page)
+# View-only student directory — shared by ops roles (login-update
+# blueprint: bursar, secretary, farm manager, nurse etc. can LOOK at the
+# student list; admitting students stays on the main school account).
 # ----------------------------------------------------------------------
 
 @login_required
-@ops_required(OpsRole.SECRETARY)
+@ops_required(OpsRole.SECRETARY, OpsRole.BURSAR, OpsRole.FARM_MANAGER, OpsRole.NURSE,
+              OpsRole.STOREKEEPER, OpsRole.COOK, OpsRole.LIBRARIAN)
 def secretary_students(request):
     q = request.GET.get('q', '').strip()
     students = (Student.objects.filter(school=request.user.school, is_alumni=False)

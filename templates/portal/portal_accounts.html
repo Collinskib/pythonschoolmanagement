@@ -1,0 +1,87 @@
+{% extends 'portal/base.html' %}
+{% block title %}Portal Accounts | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+<div class="max-w-5xl mx-auto px-4">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">Portal Accounts</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Issue, disable and reset PINs for the school role portals.</p>
+        </div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-1">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 sticky top-6">
+                <h2 class="font-black text-slate-900 mb-4">Issue New Account</h2>
+                <form method="POST" class="space-y-4">
+                    {% csrf_token %}
+                    <div>
+                        <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Portal role</label>
+                        <select name="portal_role" required class="w-full rounded-xl border-slate-200 text-sm font-semibold">
+                            {% for val, lbl in ops_roles %}<option value="{{ val }}">{{ lbl }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Username</label>
+                        <input type="text" name="username" required class="w-full rounded-xl border-slate-200 text-sm font-semibold" placeholder="e.g. bursar1">
+                        <p class="text-[10px] text-slate-400 font-semibold mt-1">New usernames create a support-staff account; existing ones get a portal PIN added.</p>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">Display name (new accounts)</label>
+                        <input type="text" name="name" class="w-full rounded-xl border-slate-200 text-sm font-semibold" placeholder="e.g. Mary Wanjiku">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">PIN (4–8 digits)</label>
+                        <input type="text" name="pin" required inputmode="numeric" maxlength="8" class="w-full rounded-xl border-slate-200 text-sm font-semibold" placeholder="e.g. 2468">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 text-white font-black text-sm hover:bg-indigo-700 transition-colors">Issue Account</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="lg:col-span-2">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-50 border-b border-slate-100">
+                        <tr>
+                            <th class="px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-400">Account</th>
+                            <th class="px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-400">Role</th>
+                            <th class="px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-400">Status</th>
+                            <th class="px-5 py-3 text-xs font-black uppercase tracking-widest text-slate-400 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                        {% for a in accounts %}
+                        <tr>
+                            <td class="px-5 py-3">
+                                <p class="font-bold text-slate-900">{{ a.user.get_full_name|default:a.user.username }}</p>
+                                <p class="text-xs text-slate-400 font-semibold">{{ a.user.username }}</p>
+                            </td>
+                            <td class="px-5 py-3 text-xs font-bold text-slate-600">{{ a.get_portal_role_display }}</td>
+                            <td class="px-5 py-3"><span class="text-xs font-black {% if a.status == 'ACTIVE' %}text-emerald-600{% else %}text-rose-600{% endif %}">{{ a.get_status_display }}</span></td>
+                            <td class="px-5 py-3 text-right">
+                                <form method="POST" action="{% url 'portal:portal_account_toggle' a.pk %}" class="inline">
+                                    {% csrf_token %}
+                                    <button class="px-3 py-1 rounded-lg {% if a.status == 'ACTIVE' %}bg-rose-50 text-rose-600{% else %}bg-emerald-50 text-emerald-700{% endif %} text-[10px] font-black uppercase">
+                                        {% if a.status == 'ACTIVE' %}Disable{% else %}Enable{% endif %}
+                                    </button>
+                                </form>
+                                <form method="POST" action="{% url 'portal:portal_account_reset_pin' a.pk %}" class="inline" onsubmit="return confirm('Reset this account PIN? Leave blank for a random PIN, or type one below.');">
+                                    {% csrf_token %}
+                                    <input type="text" name="pin" inputmode="numeric" maxlength="8" placeholder="new PIN" class="w-20 rounded-lg border-slate-200 text-xs font-semibold px-2 py-1">
+                                    <button class="px-3 py-1 rounded-lg bg-sky-50 text-sky-700 text-[10px] font-black uppercase">Reset PIN</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="px-5 py-10 text-center text-slate-400 italic">No portal accounts issued yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+{% endblock %}
