@@ -220,6 +220,7 @@ urlpatterns = [
     path('library/borrowings/', views.borrowing_list, name='borrowing_list'),
     path('library/return/<int:pk>/', views.return_book, name='return_book'),
     path('library/borrowings/<int:pk>/letter/', views.borrowing_letter, name='borrowing_letter'),
+    path('library/letters/', views.library_letter, name='library_letter'),
     path('library/borrowings/<int:pk>/renew/', views.renew_borrowing, name='renew_borrowing'),
     path('library/ajax/get-filtered-students/', views.get_filtered_students, name='get_filtered_students'),
     path('library/policies/', views.borrowing_policies, name='borrowing_policies'),
