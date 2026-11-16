@@ -25,6 +25,45 @@
         <h1 class="text-2xl font-black text-slate-900 mb-1">Record Payment</h1>
         <p class="text-sm text-slate-500 mb-5">Pick a student below — filter by grade and stream, or search by admission number, name or guardian phone.</p>
 
+        <div class="flex gap-2 mb-4">
+            <button type="button" id="tab-pay" class="pay-btn pay-btn-primary">Record payment</button>
+            <button type="button" id="tab-transfer" class="pay-btn" style="background:#fff;color:#0f172a;border:1px solid #cbd5e1">Transfer credit</button>
+        </div>
+
+        <div id="panel-transfer" class="pay-card mb-4" style="display:none">
+            <form method="post" action="{% url 'portal:transfer_credit' %}">
+                {% csrf_token %}
+                <p class="font-black text-slate-900 mb-1">Transfer credit between students</p>
+                <p class="text-sm text-slate-500 mb-4">Move part or all of an overpaid student's credit to another student — e.g. a sibling. The source student's credit and the amount are checked before posting.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="pay-label" for="from-q">From (has credit)</label>
+                        <input type="text" id="from-q" class="pay-input" placeholder="Search student…" autocomplete="off">
+                        <input type="hidden" name="from_student" id="from-id">
+                        <div id="from-results" class="mt-2"></div>
+                        <p id="from-picked" class="text-xs mt-1" style="color:#059669"></p>
+                    </div>
+                    <div>
+                        <label class="pay-label" for="to-q">To (receives credit)</label>
+                        <input type="text" id="to-q" class="pay-input" placeholder="Search student…" autocomplete="off">
+                        <input type="hidden" name="to_student" id="to-id">
+                        <div id="to-results" class="mt-2"></div>
+                        <p id="to-picked" class="text-xs mt-1" style="color:#059669"></p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 items-end">
+                    <div>
+                        <label class="pay-label" for="transfer-amount">Amount (KES)</label>
+                        <input type="number" name="amount" id="transfer-amount" class="pay-input" min="0.01" step="0.01" placeholder="0.00">
+                    </div>
+                    <div>
+                        <button type="submit" class="pay-btn pay-btn-primary w-full">Transfer credit</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div id="panel-pay">
         <div class="pay-card mb-4">
             <label class="pay-label" for="student-q">Find student</label>
             <input type="text" id="student-q" class="pay-input" placeholder="e.g. ADM1024, Wanjiku, 07…" autocomplete="off">
@@ -56,6 +95,11 @@
             </div>
             <div id="fee-rows" class="mb-2"></div>
             <p id="no-fees" class="text-sm text-slate-500 mb-3" style="display:none">No open invoices — an amount paid becomes credit on the ledger.</p>
+            <div class="pay-inv" style="border-bottom:none">
+                <div style="flex:1"><strong>Advance deposit / extra credit</strong><br>
+                <span style="font-size:.75rem;color:#64748b">Any amount — even with no balance. Excess carries forward as credit for next term.</span></div>
+                <input type="number" min="0" step="0.01" name="pay_advance" placeholder="0.00" class="amount-input">
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
                 <div>
                     <label class="pay-label">Method</label>
@@ -82,6 +126,7 @@
                 <button type="submit" class="pay-btn pay-btn-primary">Record &amp; receipt</button>
             </div>
         </form>
+        </div>
     </div>
 </div>
 
@@ -203,6 +248,65 @@
         });
         document.getElementById('applied-total').textContent = 'KES ' + total.toLocaleString(undefined, { minimumFractionDigits: 2 });
     }
+    document.querySelector('input[name="pay_advance"]').addEventListener('input', updateTotal);
+
+    // Tab toggle between recording a payment and transferring credit.
+    var tabPay = document.getElementById('tab-pay');
+    var tabTransfer = document.getElementById('tab-transfer');
+    var panelPay = document.getElementById('panel-pay');
+    var panelTransfer = document.getElementById('panel-transfer');
+    function showTab(transfer) {
+        panelPay.style.display = transfer ? 'none' : '';
+        panelTransfer.style.display = transfer ? '' : 'none';
+        tabPay.style.background = transfer ? '#fff' : '#0f172a';
+        tabPay.style.color = transfer ? '#0f172a' : '#fff';
+        tabPay.style.border = transfer ? '1px solid #cbd5e1' : 'none';
+        tabTransfer.style.background = transfer ? '#0f172a' : '#fff';
+        tabTransfer.style.color = transfer ? '#fff' : '#0f172a';
+        tabTransfer.style.border = transfer ? 'none' : '1px solid #cbd5e1';
+    }
+    tabPay.addEventListener('click', function () { showTab(false); });
+    tabTransfer.addEventListener('click', function () { showTab(true); });
+
+    // Compact student picker shared by the transfer form's two slots.
+    function attachPicker(qEl, resultsEl, hiddenEl, pickedEl, showCredit) {
+        var t = null;
+        function render(list) {
+            resultsEl.innerHTML = '';
+            list.forEach(function (s) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'pay-result';
+                btn.innerHTML = '<strong>' + s.name + '</strong> <span style="color:#64748b">' +
+                    s.admission_number + ' · ' + s.class + '</span><br>' +
+                    (showCredit && s.credit > 0
+                        ? '<span style="font-size:.75rem;color:#059669">Credit KES ' + s.credit.toLocaleString() + '</span>'
+                        : '<span style="font-size:.75rem;color:#b45309">Balance KES ' + s.balance.toLocaleString() + '</span>');
+                btn.addEventListener('click', function () {
+                    hiddenEl.value = s.id;
+                    pickedEl.textContent = s.name + ' selected' +
+                        (showCredit && s.credit > 0 ? ' — KES ' + s.credit.toLocaleString() + ' credit' : '');
+                    resultsEl.innerHTML = '';
+                    qEl.value = '';
+                });
+                resultsEl.appendChild(btn);
+            });
+        }
+        qEl.addEventListener('input', function () {
+            clearTimeout(t);
+            t = setTimeout(function () {
+                var term = qEl.value.trim();
+                if (term.length < 2) { resultsEl.innerHTML = ''; return; }
+                fetch("{% url 'portal:finance_student_search' %}?all=1&q=" + encodeURIComponent(term))
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) { render(data.results || []); });
+            }, 250);
+        });
+    }
+    attachPicker(document.getElementById('from-q'), document.getElementById('from-results'),
+        document.getElementById('from-id'), document.getElementById('from-picked'), true);
+    attachPicker(document.getElementById('to-q'), document.getElementById('to-results'),
+        document.getElementById('to-id'), document.getElementById('to-picked'), false);
 })();
 </script>
 {% endblock %}

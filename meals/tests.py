@@ -74,10 +74,11 @@ class MealPlanTests(MealsBase):
         self.client.force_login(self.admin)
         self.client.post(reverse('meals:assignment_new'), {
             'student': self.student.pk, 'plan': self.plan.pk, 'term': self.term.pk,
-            'has_allergy': 'on', 'allergy_details': 'Nuts'})
+            'has_allergy': 'on', 'allergy_details': 'Nuts', 'is_active': 'on'})
         self.assertEqual(MealAssignment.objects.count(), 1)
         self.client.post(reverse('meals:assignment_new'), {
-            'student': self.student.pk, 'plan': self.plan.pk, 'term': self.term.pk})
+            'student': self.student.pk, 'plan': self.plan.pk, 'term': self.term.pk,
+            'is_active': 'on'})
         self.assertEqual(MealAssignment.objects.count(), 1)
 
     def test_daily_register(self):
