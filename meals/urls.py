@@ -16,5 +16,6 @@ urlpatterns = [
     path('daily/', views.daily, name='daily'),
     path('daily/save/', views.daily_save, name='daily_save'),
     path('kitchen/', views.kitchen_report, name='kitchen_report'),
+    path('pdf/<str:kind>/', views.pdf_export, name='pdf_export'),
     path('export/', views.export, name='export'),
 ]

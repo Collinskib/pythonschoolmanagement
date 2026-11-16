@@ -22,6 +22,7 @@ from .models import (
     AdmissionEnquiry, AdmissionApplication, ApplicantDocument, AdmissionDecision,
     AdmissionLetter, GradeCapacity, AdmissionTransfer,
     FinalExamSetup, ResultBatch, LearnerFinalResult, FINAL_LEVELS, LEVEL_POINTS,
+    FeeStructure,
     level_from_score,
 )
 
@@ -679,35 +680,92 @@ def admission_letter_pdf(request, pk):
         school=school, application=app,
         defaults={'ref_no': f"ADM/{app.created_at.year}/{app.pk:04d}"})
 
+    blank = request.GET.get('blank') == '1'
+    FILL = '_____________________'
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name='Small', fontSize=8, textColor=colors.HexColor('#5d5f60')))
-    styles.add(ParagraphStyle(name='Body', fontSize=11, leading=16))
+    styles.add(ParagraphStyle(name='Body', fontSize=11, leading=17))
 
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="admission_letter_{letter.ref_no.replace("/", "_")}.pdf"'
     doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=15*mm, bottomMargin=15*mm)
     els = []
     _pdf_header(els, school, branding, "ADMISSION LETTER", styles)
-    els.append(Paragraph(f"Ref: {letter.ref_no} &nbsp;&nbsp;&nbsp; Date: {datetime.now():%d/%m/%Y}", styles['Small']))
-    els.append(Spacer(1, 14))
-    els.append(Paragraph(f"The Parent / Guardian of {app.full_name}", styles['Body']))
-    els.append(Spacer(1, 10))
+
+    active_term = AcademicTerm.objects.filter(school=school, is_active=True).first()
+    report_date = active_term.start_date.strftime('%d/%m/%Y') if active_term and active_term.start_date else "the school's opening date"
     grade_txt = app.grade_sought.name if app.grade_sought else "—"
     stream_txt = f" ({app.stream_sought.name})" if app.stream_sought else ""
-    els.append(Paragraph(
-        f"We are pleased to offer <b>{app.full_name}</b> admission to "
-        f"<b>{grade_txt}{stream_txt}</b> for {app.created_at.year}. Please report on the school's "
-        f"opening date with the items listed below.", styles['Body']))
-    els.append(Spacer(1, 12))
-    rows = [['Admission no.', 'Assigned on admission'], ['Grade / stream', f"{grade_txt}{stream_txt}"],
-            ['Fees payable', 'As per the current fees structure'], ['Items required', 'School requirements list']]
+
+    fees = list(FeeStructure.objects.filter(
+        school=school, grade=app.grade_sought,
+    ).select_related('category').order_by('academic_term__start_date', 'category__name')) if app.grade_sought else []
+
+    body = []
+    body.append(Paragraph(f"Ref: {letter.ref_no} &nbsp;&nbsp;&nbsp; Date: {datetime.now():%d/%m/%Y}", styles['Small']))
+    body.append(Spacer(1, 16))
+    if blank:
+        body.append(Paragraph(f"The Parent / Guardian: {FILL}<br/>of student: {FILL}", styles['Body']))
+        body.append(Spacer(1, 12))
+        body.append(Paragraph(
+            f"We are pleased to offer {FILL} admission to {FILL} "
+            f"for the academic year {FILL}. Please report on {FILL} "
+            "with the items listed below.", styles['Body']))
+    else:
+        body.append(Paragraph(f"The Parent / Guardian of {app.full_name}", styles['Body']))
+        body.append(Spacer(1, 12))
+        body.append(Paragraph(
+            f"We are pleased to offer <b>{app.full_name}</b> admission to "
+            f"<b>{grade_txt}{stream_txt}</b> for {app.created_at.year}. Please report on "
+            f"<b>{report_date}</b> with the items listed below.", styles['Body']))
+    body.append(Spacer(1, 14))
+    rows = [
+        ['Admission no.', FILL if blank else 'Assigned on admission'],
+        ['Reporting date', FILL if blank else report_date],
+        ['Fees payable', 'As per the fee schedule below' if fees else 'As per the current fees structure'],
+        ['Items required', 'School requirements list'],
+    ]
     t = Table(rows, colWidths=[45*mm, None])
     t.setStyle(TableStyle([('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#e8eaec')),
                            ('FONT', (0,0), (-1,-1), 'Helvetica', 10),
                            ('FONT', (0,0), (0,-1), 'Helvetica-Bold', 10),
                            ('TOPPADDING', (0,0), (-1,-1), 6), ('BOTTOMPADDING', (0,0), (-1,-1), 6)]))
-    els.append(t)
-    els.append(Spacer(1, 30))
+    body.append(t)
+
+    if fees:
+        body.append(Spacer(1, 14))
+        body.append(Paragraph(f"<b>Fee schedule — {grade_txt}</b>", styles['Body']))
+        body.append(Spacer(1, 6))
+        multi_term = len({fs.term for fs in fees}) > 1
+        fee_rows = [['Fee item', 'Amount (KES)'] + (['Term'] if multi_term else [])]
+        for fs in fees:
+            row = [fs.category.name, f"{fs.amount:,.2f}"]
+            if multi_term:
+                row.append(fs.term)
+            fee_rows.append(row)
+        total = sum(fs.amount for fs in fees)
+        fee_rows.append(['Total', f"{total:,.2f}"] + ([''] if multi_term else []))
+        ft = Table(fee_rows, colWidths=[70*mm, 40*mm] + ([None] if multi_term else []))
+        ft.setStyle(TableStyle([
+            ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#e8eaec')),
+            ('FONT', (0,0), (-1,-1), 'Helvetica', 10),
+            ('FONT', (0,0), (-1,0), 'Helvetica-Bold', 10),
+            ('FONT', (0,-1), (-1,-1), 'Helvetica-Bold', 10),
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f3f4f6')),
+            ('ALIGN', (1,0), (1,-1), 'RIGHT'),
+            ('TOPPADDING', (0,0), (-1,-1), 5), ('BOTTOMPADDING', (0,0), (-1,-1), 5)]))
+        body.append(ft)
+
+    # The body zone is stretched to ~3/4 of the printable page so the letter
+    # fills the sheet instead of floating at the top; row height is a minimum.
+    body_zone = Table([[body]], colWidths=[doc.width],
+                      rowHeights=[int((A4[1] - 30*mm) * 0.72)])
+    body_zone.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (-1,-1), 0), ('RIGHTPADDING', (0,0), (-1,-1), 0),
+        ('TOPPADDING', (0,0), (-1,-1), 0), ('BOTTOMPADDING', (0,0), (-1,-1), 0)]))
+    els.append(body_zone)
+    els.append(Spacer(1, 24))
     sig = []
     if branding and branding.head_signature:
         try: sig.append(Image(branding.head_signature.path, width=40*mm, height=15*mm))

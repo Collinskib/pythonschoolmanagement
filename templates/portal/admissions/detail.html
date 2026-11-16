@@ -24,6 +24,7 @@
       </div>
       <div style="display:flex;gap:8px">
         <a href="{% url 'portal:admission_letter_pdf' app.pk %}" target="_blank" class="s-btn">Admission letter PDF</a>
+        <a href="{% url 'portal:admission_letter_pdf' app.pk %}?blank=1" target="_blank" class="s-btn">Blank letter</a>
         {% if app.status == 'ACCEPTED' and not transferred %}
         <form method="POST" action="{% url 'portal:admit_transfer' app.pk %}" onsubmit="return confirm('Admit {{ app.full_name }} into the Students register? This cannot be undone.')">{% csrf_token %}<button class="s-btn s-btn-primary">Admit &amp; transfer</button></form>
         {% endif %}

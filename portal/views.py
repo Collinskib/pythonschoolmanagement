@@ -25,10 +25,12 @@ except Exception:
 from openpyxl.utils import get_column_letter
 
 from types import SimpleNamespace
+from html import escape, unescape
+from html.parser import HTMLParser
 
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden, Http404
 from django.db import IntegrityError, models, transaction
-from django.db.models import Q, Avg, Sum, Count, F
+from django.db.models import Q, Avg, Sum, Count, F, Max
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib import messages
 from django.core.signing import BadSignature, Signer
@@ -1443,6 +1445,8 @@ def finance_dashboard(request):
         'reminder_stats': reminder_stats,
         'delivery_rate': delivery_rate,
         'recent_reminders': recent_reminders,
+        'slip_grades': GradeDefinition.objects.filter(school=school).order_by('sequence', 'name'),
+        'slip_streams': StreamDefinition.objects.filter(school=school).select_related('grade').order_by('grade__sequence', 'name'),
     }
     return render(request, 'portal/finance/dashboard.html', context)
 
@@ -1486,6 +1490,111 @@ def finance_send_reminders(request):
     else:
         messages.info(request, "No outstanding balances found — nothing to remind.")
     return redirect(reverse('portal:finance_dashboard') + '?tab=operations')
+
+
+@login_required
+def fee_reminder_slips_pdf(request):
+    """Printable take-home fee reminders: one bordered slip per student with an
+    outstanding balance, separated by cut lines. Filter to one grade or one
+    stream via ?grade= / ?stream=."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+
+    if not _finance_admin(request.user):
+        messages.error(request, "Access Denied.")
+        return redirect('portal:finance_dashboard')
+
+    school = request.user.school
+    grade_id = request.GET.get('grade') or ''
+    stream_id = request.GET.get('stream') or ''
+    selected_term = request.GET.get('term', '').strip()
+
+    fees = StudentFee.objects.filter(school=school, status__in=('UNPAID', 'PARTIAL')) \
+        .select_related('student', 'student__grade', 'student__stream', 'fee_structure')
+    if selected_term:
+        fees = fees.filter(fee_structure__term=selected_term)
+    if stream_id.isdigit():
+        fees = fees.filter(student__stream_id=int(stream_id))
+    elif grade_id.isdigit():
+        fees = fees.filter(student__grade_id=int(grade_id))
+
+    per_student = {}
+    for f in fees:
+        bal = f.amount_due - f.amount_paid
+        if bal <= 0 or f.student.is_alumni:
+            continue
+        rec = per_student.setdefault(f.student_id, {'student': f.student, 'bal': Decimal('0'), 'terms': set()})
+        rec['bal'] += bal
+        if f.fee_structure.term:
+            rec['terms'].add(f.fee_structure.term)
+
+    rows = sorted(
+        per_student.values(),
+        key=lambda r: (
+            r['student'].grade.sequence if r['student'].grade else 99,
+            r['student'].stream.name if r['student'].stream else '',
+            r['student'].first_name, r['student'].last_name))
+
+    if not rows:
+        messages.info(request, "No outstanding balances found for that selection.")
+        return redirect(reverse('portal:finance_dashboard') + '?tab=operations')
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='SlipHead', fontSize=9, textColor=colors.HexColor('#5d5f60')))
+    styles.add(ParagraphStyle(name='SlipBody', fontSize=10.5, leading=15))
+    styles.add(ParagraphStyle(name='Cut', fontSize=8, textColor=colors.HexColor('#9aa1a8'), alignment=1))
+
+    scope = "all balances"
+    if stream_id.isdigit():
+        st = StreamDefinition.objects.filter(school=school, pk=int(stream_id)).select_related('grade').first()
+        scope = f"{st.grade.name} — {st.name}" if st else "one stream"
+    elif grade_id.isdigit():
+        g = GradeDefinition.objects.filter(school=school, pk=int(grade_id)).first()
+        scope = g.name if g else "one grade"
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="fee_reminders_{scope.replace(" ", "_")}.pdf"'
+    doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=14*mm, bottomMargin=14*mm,
+                            title=f"Fee reminders — {scope}")
+    els = []
+    els.append(Paragraph(
+        f"<b>{school.name}</b> — fee reminder slips ({scope}; {selected_term or 'all terms'})",
+        styles['SlipHead']))
+    els.append(Spacer(1, 10))
+
+    for i, rec in enumerate(rows):
+        st = rec['student']
+        klass = f"{st.grade.name} {st.stream.name}" if st.stream else (st.grade.name if st.grade else '—')
+        term_label = ', '.join(sorted(rec['terms'])) or 'this term'
+        name = f"{st.first_name} {st.last_name}"
+        slip = Table([[ [
+            Paragraph(f"<b>{school.name}</b> — FEE REMINDER &nbsp;&nbsp;&nbsp; Date: {timezone.now():%d/%m/%Y}", styles['SlipHead']),
+            Spacer(1, 8),
+            Paragraph(f"To the Parent/Guardian of: <b>{name}</b> ({st.admission_number} · {klass})", styles['SlipBody']),
+            Spacer(1, 6),
+            Paragraph(
+                f"Dear Parent/Guardian, {name} has an outstanding fee balance of "
+                f"<b>KES {rec['bal']:,.2f}</b> for {term_label}. "
+                "Please pay to avoid inconvenience.", styles['SlipBody']),
+            Spacer(1, 10),
+            Paragraph("Signed: ______________________ (Class teacher / Bursar)", styles['SlipHead']),
+        ] ]], colWidths=[doc.width - 4], rowHeights=[46*mm])
+        slip.setStyle(TableStyle([
+            ('BOX', (0,0), (-1,-1), 0.7, colors.HexColor('#4a4d4f')),
+            ('VALIGN', (0,0), (-1,-1), 'TOP'),
+            ('TOPPADDING', (0,0), (-1,-1), 8), ('LEFTPADDING', (0,0), (-1,-1), 10),
+            ('RIGHTPADDING', (0,0), (-1,-1), 10),
+        ]))
+        els.append(slip)
+        if i != len(rows) - 1:
+            els.append(Spacer(1, 6))
+            els.append(Paragraph("✂ &nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp; cut here", styles['Cut']))
+            els.append(Spacer(1, 6))
+    doc.build(els)
+    return resp
 
 
 @login_required
@@ -1940,15 +2049,22 @@ def finance_student_search(request):
         paid = {row['student']: row['s'] or Decimal('0') for row in
                 StudentFee.objects.filter(student_id__in=ids)
                 .values('student').annotate(s=Sum('amount_paid'))}
+        # Overpayment credit only lives on the ledger — invoice sums floor at 0.
+        last_ids = (LedgerEntry.objects.filter(school=school, student_id__in=ids)
+                    .values('student').annotate(last_id=Max('id'))
+                    .values_list('last_id', flat=True))
+        credit_bal = {e.student_id: e.running_balance
+                      for e in LedgerEntry.objects.filter(id__in=last_ids)}
         for st in students:
             net = billed.get(st.id, Decimal('0')) - paid.get(st.id, Decimal('0'))
+            ledger_bal = credit_bal.get(st.id, Decimal('0'))
             results.append({
                 'id': st.id,
                 'name': f"{st.first_name} {st.last_name}",
                 'admission_number': st.admission_number,
                 'class': f"{st.grade.name} {st.stream.name}" if st.stream else (st.grade.name if st.grade else ''),
-                'balance': float(max(net, Decimal('0'))),
-                'credit': float(max(-net, Decimal('0'))),
+                'balance': float(max(net, ledger_bal, Decimal('0'))),
+                'credit': float(max(-ledger_bal, Decimal('0'))),
             })
     return JsonResponse({'results': results})
 
@@ -2017,13 +2133,19 @@ def record_payment(request):
         student = get_object_or_404(Student, id=request.POST.get('student_id'), school=school)
         payment_rows = []
         for key, value in request.POST.items():
-            if key.startswith('pay_') and (value or '').strip():
+            if key.startswith('pay_') and key[4:].isdigit() and (value or '').strip():
                 fee = get_object_or_404(StudentFee, id=int(key[4:]), school=school, student=student)
                 payment_rows.append((fee, value))
 
     if not student:
         messages.error(request, "Choose a student first.")
         return redirect('portal:record_payment')
+
+    # Advance deposit: money received with no (or not enough) open invoice.
+    # Applies to the oldest open invoice like any payment; the rest is
+    # carried forward as credit for next term. Students with no invoices at
+    # all get a verified ledger credit and no transaction/receipt.
+    advance_raw = (request.POST.get('pay_advance') or '').strip()
 
     if not is_admin:
         teacher = getattr(request.user, 'teacher_profile', None)
@@ -2081,11 +2203,68 @@ def record_payment(request):
                 term=fee.fee_structure.academic_term, recorded_by=request.user,
             )
 
-    if not recorded:
+    advance_posted = False
+    if advance_raw:
+        try:
+            advance = Decimal(advance_raw)
+        except (TypeError, ValueError, InvalidOperation):
+            advance = Decimal('0')
+        if advance <= 0:
+            messages.error(request, "Advance deposit must be greater than zero.")
+            return redirect(request.POST.get('next') or reverse('portal:record_payment'))
+        anchor = (
+            StudentFee.objects.filter(student=student, school=school)
+            .exclude(status=StudentFee.Status.PAID)
+            .order_by('created_at', 'id').first()
+            or StudentFee.objects.filter(student=student, school=school)
+            .order_by('-created_at', '-id').first()
+        )
+        if anchor is not None:
+            balance = max(anchor.amount_due - anchor.amount_paid, Decimal('0'))
+            applied = min(advance, balance)
+            excess = advance - applied
+            txn = Transaction.objects.create(
+                school=school, student_fee=anchor, amount=applied, method=method,
+                reference=reference, verified=verified, recorded_by=request.user,
+                verified_by=request.user if verified else None,
+                verified_at=timezone.now() if verified else None,
+                credited_amount=excess, payment_group=group,
+            )
+            if verified:
+                if applied:
+                    LedgerEntry.post(
+                        school=school, student=student, kind=LedgerEntry.Kind.PAYMENT,
+                        amount=applied, source=f"transaction:{txn.pk}",
+                        description=f"Advance deposit — {anchor.fee_structure.category.name} ({anchor.fee_structure.term})",
+                        term=anchor.fee_structure.academic_term, recorded_by=request.user,
+                    )
+                if excess > 0:
+                    total_credit += excess
+                    LedgerEntry.post(
+                        school=school, student=student, kind=LedgerEntry.Kind.CREDIT,
+                        amount=excess, source=f"transaction:{txn.pk}",
+                        description="Advance deposit carried forward as credit",
+                        term=anchor.fee_structure.academic_term, recorded_by=request.user,
+                    )
+            recorded.append(txn)
+        elif verified:
+            advance_posted = True
+            total_credit += advance
+            LedgerEntry.post(
+                school=school, student=student, kind=LedgerEntry.Kind.CREDIT,
+                amount=advance, source=f"advance:{group}",
+                description="Advance deposit carried forward as credit",
+                recorded_by=request.user,
+            )
+        else:
+            messages.error(request, "This student has no invoice to hold a pending deposit — verify the payment first.")
+            return redirect(request.POST.get('next') or reverse('portal:record_payment'))
+
+    if not recorded and not advance_posted:
         messages.error(request, "Enter at least one payment amount.")
         return redirect(request.POST.get('next') or reverse('portal:record_payment'))
 
-    total = sum(t.amount for t in recorded)
+    total = sum(t.amount for t in recorded) + (Decimal(advance_raw) if advance_posted else Decimal('0'))
     extra = f" KES {total_credit} carried forward as credit." if total_credit else ""
     messages.success(request, f"Payment of KSH {total} recorded for {student.first_name}.{extra}")
     log_activity(
@@ -2093,7 +2272,66 @@ def record_payment(request):
         details=f"{len(recorded)} transaction(s) · {method} · ref {reference or '—'}",
         category='CREATE',
     )
+    if not recorded:
+        # Ledger-only advance — no transaction exists to print a receipt for.
+        return redirect('portal:student_finance_detail', student_id=student.pk)
     return redirect('portal:payment_receipt_group', group=group)
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def transfer_credit(request):
+    """Move part or all of one student's overpayment credit to another student.
+
+    Books a debit (ADJUSTMENT) on the source and a CREDIT on the target so the
+    running balances stay exact. Admin only.
+    """
+    school = request.user.school
+    if not _finance_admin(request.user):
+        messages.error(request, "Access Denied: Only administrators can transfer credit.")
+        return redirect('portal:record_payment')
+
+    src = get_object_or_404(Student, pk=request.POST.get('from_student'), school=school)
+    dst = get_object_or_404(Student, pk=request.POST.get('to_student'), school=school)
+    if src.pk == dst.pk:
+        messages.error(request, "Pick two different students.")
+        return redirect('portal:record_payment')
+    try:
+        amount = Decimal(request.POST.get('amount') or '0')
+    except (TypeError, ValueError, InvalidOperation):
+        amount = Decimal('0')
+    available = max(-LedgerEntry.balance_for(src), Decimal('0'))
+    if amount <= 0:
+        messages.error(request, "Enter an amount greater than zero.")
+        return redirect('portal:record_payment')
+    if amount > available:
+        messages.error(request, f"{src.first_name} only has KES {available} credit available.")
+        return redirect('portal:record_payment')
+
+    group = str(uuid.uuid4())
+    term = AcademicTerm.objects.filter(school=school, is_active=True).first()
+    src_name = f"{src.first_name} {src.last_name} ({src.admission_number})"
+    dst_name = f"{dst.first_name} {dst.last_name} ({dst.admission_number})"
+    LedgerEntry.post(
+        school=school, student=src, kind=LedgerEntry.Kind.ADJUSTMENT,
+        amount=amount, source=f"transfer:{group}",
+        description=f"Credit transferred to {dst_name}",
+        term=term, recorded_by=request.user,
+    )
+    LedgerEntry.post(
+        school=school, student=dst, kind=LedgerEntry.Kind.CREDIT,
+        amount=amount, source=f"transfer:{group}",
+        description=f"Credit transferred from {src_name}",
+        term=term, recorded_by=request.user,
+    )
+    messages.success(request, f"KES {amount} credit moved from {src.first_name} to {dst.first_name}.")
+    log_activity(
+        request, f"Credit transfer: KES {amount} {src_name} → {dst_name}",
+        details=f"transfer:{group}",
+        category='UPDATE',
+    )
+    return redirect('portal:record_payment')
 
 
 @login_required
@@ -16947,6 +17185,169 @@ class BlogPostDetailView(DetailView):
             status=BlogPost.Status.PUBLISHED
         ).exclude(id=self.object.id).select_related('category').order_by('-created_at')[:5]
         return context
+
+
+class _BlogHtmlParser(HTMLParser):
+    """Lenient blog-HTML → ReportLab blocks. Emits (style, markup) tuples and
+    ('img', path) entries; inline b/i/u markup is re-escaped safely."""
+
+    BLOCK_TAGS = {'p', 'div', 'section', 'article', 'blockquote', 'tr', 'td',
+                  'th', 'figure', 'figcaption', 'ul', 'ol', 'table'}
+    INLINE = {'b': 'b', 'strong': 'b', 'i': 'i', 'em': 'i', 'u': 'u', 'a': 'u'}
+    HEADINGS = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self._buf = []
+        self._style = 'p'
+        self._open = []
+        self._skip = 0
+
+    def _flush(self):
+        for tag in reversed(self._open):
+            self._buf.append(f'</{tag}>')
+        self._open = []
+        text = ''.join(self._buf).strip()
+        self._buf = []
+        if text and text != '<br/>':
+            self.parts.append((self._style, text))
+        self._style = 'p'
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ('script', 'style'):
+            self._skip += 1
+            return
+        if self._skip:
+            return
+        attrs = dict(attrs)
+        if tag in self.HEADINGS:
+            self._flush()
+            self._style = 'h'
+        elif tag in self.BLOCK_TAGS:
+            self._flush()
+        elif tag == 'li':
+            self._flush()
+            self._style = 'li'
+        elif tag == 'br':
+            self._buf.append('<br/>')
+        elif tag == 'hr':
+            self._flush()
+            self.parts.append(('hr', ''))
+        elif tag == 'img':
+            src = attrs.get('src') or ''
+            path = self._resolve_media(src)
+            self._flush()
+            if path:
+                self.parts.append(('img', path))
+        elif tag in self.INLINE:
+            mapped = self.INLINE[tag]
+            self._open.append(mapped)
+            self._buf.append(f'<{mapped}>')
+
+    def handle_endtag(self, tag):
+        if tag in ('script', 'style'):
+            self._skip = max(self._skip - 1, 0)
+            return
+        if self._skip:
+            return
+        if tag in self.HEADINGS or tag in self.BLOCK_TAGS or tag == 'li':
+            self._flush()
+        elif tag in self.INLINE:
+            mapped = self.INLINE[tag]
+            if mapped in self._open:
+                self._buf.append(f'</{mapped}>')
+                self._open.remove(mapped)
+
+    def handle_data(self, data):
+        if not self._skip:
+            self._buf.append(escape(data))
+
+    def close(self):
+        super().close()
+        self._flush()
+
+    @staticmethod
+    def _resolve_media(src):
+        if not src.startswith('/media/'):
+            return ''
+        from django.conf import settings
+        from pathlib import Path
+        path = Path(settings.MEDIA_ROOT) / src[len('/media/'):]
+        return str(path) if path.is_file() else ''
+
+
+def blog_post_pdf(request, slug):
+    """Download a published Mwalimu Insights post as a clean PDF."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image, HRFlowable
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.utils import ImageReader
+    from reportlab.lib.units import mm
+
+    post = get_object_or_404(
+        BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED)
+        .select_related('category'), slug=slug)
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='BlogMeta', fontSize=9, textColor=colors.HexColor('#5d5f60')))
+    styles.add(ParagraphStyle(name='BlogLead', fontSize=11.5, leading=16, textColor=colors.HexColor('#3a3d3f')))
+    styles.add(ParagraphStyle(name='BlogBody', fontSize=10.5, leading=16, spaceAfter=8))
+    styles.add(ParagraphStyle(name='BlogH', parent=styles['Heading3'], spaceBefore=10, spaceAfter=6))
+    styles.add(ParagraphStyle(name='BlogBullet', parent=styles['BlogBody'], leftIndent=14, bulletIndent=4))
+    block_style = {'p': styles['BlogBody'], 'h': styles['BlogH'], 'li': styles['BlogBullet']}
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="{post.slug}.pdf"'
+    doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=16*mm, bottomMargin=16*mm, title=post.title)
+    els = [
+        Paragraph("<b>Mwalimu Ease</b> · Mwalimu Insights", styles['BlogMeta']),
+        Spacer(1, 10),
+        Paragraph(post.title, styles['Title']),
+        Spacer(1, 6),
+        Paragraph(f"{post.category.name} &nbsp;·&nbsp; {post.created_at:%d %b %Y}", styles['BlogMeta']),
+        Spacer(1, 12),
+    ]
+    if post.featured_image:
+        try:
+            w, h = ImageReader(post.featured_image.path).getSize()
+            els.append(Image(post.featured_image.path, width=doc.width,
+                             height=doc.width * h / w))
+            els.append(Spacer(1, 12))
+        except Exception:
+            pass
+    if post.summary:
+        els.append(Paragraph(f"<i>{post.summary}</i>", styles['BlogLead']))
+        els.append(Spacer(1, 10))
+        els.append(HRFlowable(width='100%', thickness=0.6, color=colors.HexColor('#d5d8dc')))
+        els.append(Spacer(1, 10))
+
+    parser = _BlogHtmlParser()
+    parser.feed(unescape(post.content or ''))
+    parser.close()
+    for kind, payload in parser.parts:
+        if kind == 'hr':
+            els.append(HRFlowable(width='100%', thickness=0.4, color=colors.HexColor('#d5d8dc'), spaceBefore=6, spaceAfter=6))
+        elif kind == 'img':
+            try:
+                w, h = ImageReader(payload).getSize()
+                els.append(Image(payload, width=min(doc.width, w), height=min(doc.width, w) * h / w))
+                els.append(Spacer(1, 8))
+            except Exception:
+                pass
+        else:
+            text = f'• {payload}' if kind == 'li' else payload
+            try:
+                els.append(Paragraph(text, block_style[kind]))
+            except Exception:
+                els.append(Paragraph(re.sub(r'<[^>]+>', '', text), block_style[kind]))
+
+    els.append(Spacer(1, 14))
+    els.append(HRFlowable(width='100%', thickness=0.4, color=colors.HexColor('#d5d8dc')))
+    els.append(Paragraph(f"Published {post.created_at:%d %b %Y} · mwalimuease.com/news/{post.slug}/", styles['BlogMeta']))
+    doc.build(els)
+    return resp
 
 # ----------------------------------------------------------------------
 # 14. Dynamic Sitemap

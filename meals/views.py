@@ -6,7 +6,7 @@ import openpyxl
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, Q, Sum
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -26,6 +26,13 @@ def _students(request):
 
 def _student(request, pk):
     return get_object_or_404(Student, pk=pk, school=request.user.school)
+
+
+def _posted_pk(request, name):
+    try:
+        return int(request.POST.get(name) or '')
+    except (TypeError, ValueError):
+        return None
 
 
 def _current_term(school):
@@ -171,22 +178,32 @@ def assignment_save(request, pk=None):
     school = request.user.school
     assignment = (get_object_or_404(MealAssignment, pk=pk, school=school)
                   if pk else None)
-    plan = get_object_or_404(MealPlan, pk=request.POST.get('plan'),
-                             school=school)
+    plan = MealPlan.objects.filter(pk=_posted_pk(request, 'plan'),
+                                   school=school).first()
+    if plan is None:
+        messages.error(request, 'Pick a meal plan to assign.')
+        return redirect('meals:assignments')
     if assignment is None:
+        student = Student.objects.filter(pk=_posted_pk(request, 'student'),
+                                         school=school).first()
+        if student is None:
+            messages.error(request, 'Pick a learner to assign the plan to.')
+            return redirect('meals:assignments')
         assignment = MealAssignment(
-            school=school, plan=plan,
-            student=_student(request, request.POST.get('student')),
+            school=school, plan=plan, student=student,
             assigned_by=request.user)
     else:
         assignment.plan = plan
-    assignment.term_id = request.POST.get('term') or None
+    term_pk = _posted_pk(request, 'term')
+    assignment.term_id = (term_pk
+                          if AcademicTerm.objects.filter(pk=term_pk, school=school).exists()
+                          else None)
     assignment.has_allergy = bool(request.POST.get('has_allergy'))
     assignment.allergy_details = request.POST.get('allergy_details', '').strip()
-    assignment.is_active = bool(request.POST.get('is_active', True))
+    assignment.is_active = bool(request.POST.get('is_active'))
     dupe = MealAssignment.objects.filter(
         school=school, student=assignment.student, plan=plan,
-        term=assignment.term, is_active=True)
+        term_id=assignment.term_id, is_active=True)
     if assignment.pk:
         dupe = dupe.exclude(pk=assignment.pk)
     if dupe.exists() and assignment.is_active:
@@ -303,6 +320,156 @@ def kitchen_report(request):
         'expected': expected, 'served': served_counts,
         'meal_types': MealType.choices, 'allergies': allergies,
     })
+
+
+@meals_required
+def pdf_export(request, kind):
+    """Printable PDF of plans, assignments, the daily register, or the kitchen
+    report — mirrors the on-screen filters of each page."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+
+    school = request.user.school
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8, textColor=colors.HexColor('#5d5f60')))
+    cell = ParagraphStyle('MealCell', fontSize=8.5, leading=11)
+    hcell = ParagraphStyle('MealCellH', parent=cell, fontName='Helvetica-Bold', textColor=colors.white)
+
+    def doc_response(title, filename):
+        resp = HttpResponse(content_type='application/pdf')
+        resp['Content-Disposition'] = f'inline; filename="{filename}"'
+        doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=14*mm, bottomMargin=14*mm, title=title)
+        els = [
+            Paragraph(f"<b>{school.name}</b>", styles['Title']),
+            Paragraph(f"{school.address or ''} &nbsp;|&nbsp; {school.contact_email or ''} &nbsp;|&nbsp; {school.phone or ''}", styles['Small']),
+            Spacer(1, 4),
+            Paragraph(f"<b>{title}</b>", styles['Heading2']),
+            Spacer(1, 8),
+        ]
+        return resp, doc, els
+
+    def grid(headers, rows):
+        data = ([[Paragraph(str(h), hcell) for h in headers]]
+                + [[Paragraph('' if c is None else str(c), cell) for c in r] for r in rows])
+        t = Table(data, repeatRows=1)
+        t.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0f172a')),
+            ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#d5d8dc')),
+            ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f7f8f9')]),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('TOPPADDING', (0, 0), (-1, -1), 4), ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+        return t
+
+    term = _current_term(school)
+    day = request.GET.get('date') or str(date.today())
+
+    if kind == 'plans':
+        qs = (MealPlan.objects.filter(school=school)
+              .annotate(n=Count('assignments', filter=Q(assignments__is_active=True))))
+        resp, doc, els = doc_response(f"Meal plans — {timezone.now():%d/%m/%Y}", 'meal_plans.pdf')
+        els.append(grid(
+            ['Plan', 'Code', 'Type', 'Meals', 'Term fee', 'Daily rate', 'Diners', 'Active'],
+            [[p.name, p.code or '—', p.get_plan_type_display(), p.meal_types_display(),
+              f'{p.term_fee:,.2f}', f'{p.daily_rate:,.2f}', p.n,
+              'Yes' if p.is_active else 'No'] for p in qs]))
+
+    elif kind == 'assignments':
+        qs = _assigned_qs(request)
+        if request.GET.get('plan'):
+            qs = qs.filter(plan_id=request.GET['plan'])
+        if request.GET.get('term'):
+            qs = qs.filter(term_id=request.GET['term'])
+        if request.GET.get('stream'):
+            qs = qs.filter(student__stream_id=request.GET['stream'])
+        q = request.GET.get('q', '').strip()
+        if q:
+            qs = qs.filter(Q(student__first_name__icontains=q)
+                           | Q(student__last_name__icontains=q)
+                           | Q(student__admission_number__icontains=q))
+        resp, doc, els = doc_response(f"Meal assignments — {timezone.now():%d/%m/%Y}", 'meal_assignments.pdf')
+        els.append(grid(
+            ['Student', 'Adm no', 'Class', 'Plan', 'Term', 'Allergy', 'Active'],
+            [[f'{a.student.first_name} {a.student.last_name}',
+              a.student.admission_number,
+              f'{a.student.grade or ""} {a.student.stream or ""}'.strip(),
+              a.plan.name, str(a.term or '—'),
+              a.allergy_details or ('Yes' if a.has_allergy else ''),
+              'Yes' if a.is_active else 'No'] for a in qs[:1000]]))
+
+    elif kind == 'daily':
+        qs = (MealAssignment.objects.filter(school=school, is_active=True)
+              .select_related('student', 'student__grade', 'student__stream', 'plan')
+              .order_by('student__grade__sequence', 'student__stream__name',
+                        'student__first_name'))
+        if term and not request.GET.get('all_terms'):
+            qs = qs.filter(Q(term=term) | Q(term__isnull=True))
+        served = set(MealAttendance.objects.filter(school=school, date=day)
+                     .values_list('student_id', 'meal_type'))
+        counts = dict(MealAttendance.objects.filter(school=school, date=day)
+                      .values_list('meal_type').annotate(n=Count('id')))
+        resp, doc, els = doc_response(f"Daily meal register — {day}", f'meal_register_{day}.pdf')
+        els.append(Paragraph(
+            'Served: ' + ', '.join(f'{label} {counts.get(k, 0)}' for k, label in MealType.choices),
+            styles['Small']))
+        els.append(Spacer(1, 8))
+        meal_codes = [k for k, _ in MealType.choices]
+        els.append(grid(
+            ['Student', 'Adm no', 'Class', 'Plan'] + [label for _, label in MealType.choices],
+            [[f'{a.student.first_name} {a.student.last_name}',
+              a.student.admission_number,
+              f'{a.student.grade or ""} {a.student.stream or ""}'.strip(),
+              a.plan.name]
+             + ['✓' if (a.student_id, m) in served else '—' for m in meal_codes]
+             for a in qs]))
+
+    elif kind == 'kitchen':
+        assignments = (MealAssignment.objects.filter(school=school, is_active=True)
+                       .select_related('student', 'student__grade', 'student__stream', 'plan'))
+        if term and not request.GET.get('all_terms'):
+            assignments = assignments.filter(Q(term=term) | Q(term__isnull=True))
+        expected = {m: [] for m, _ in MealType.choices}
+        allergies = []
+        for a in assignments:
+            for m in a.plan.meal_types:
+                expected[m].append(a)
+            if a.has_allergy:
+                allergies.append(a)
+        served_counts = dict(MealAttendance.objects.filter(school=school, date=day)
+                             .values_list('meal_type').annotate(n=Count('id')))
+        resp, doc, els = doc_response(f"Kitchen report — {day}", f'kitchen_report_{day}.pdf')
+        for k, label in MealType.choices:
+            diners = expected[k]
+            els.append(Paragraph(
+                f"<b>{label}</b> — {len(diners)} expected, {served_counts.get(k, 0)} served",
+                styles['Heading3']))
+            els.append(grid(
+                ['Student', 'Adm no', 'Class', 'Plan', 'Allergy'],
+                [[f'{a.student.first_name} {a.student.last_name}',
+                  a.student.admission_number,
+                  f'{a.student.grade or ""} {a.student.stream or ""}'.strip(),
+                  a.plan.name,
+                  a.allergy_details or ('Yes' if a.has_allergy else '')] for a in diners]))
+            els.append(Spacer(1, 10))
+        if allergies:
+            els.append(Paragraph(f"<b>Allergy watch ({len(allergies)})</b>", styles['Heading3']))
+            els.append(grid(
+                ['Student', 'Class', 'Details'],
+                [[f'{a.student.first_name} {a.student.last_name}',
+                  f'{a.student.grade or ""} {a.student.stream or ""}'.strip(),
+                  a.allergy_details or '—'] for a in allergies]))
+
+    else:
+        raise Http404
+
+    els.append(Spacer(1, 10))
+    els.append(Paragraph(f"Generated {timezone.now():%d/%m/%Y %H:%M} · {school.name}", styles['Small']))
+    doc.build(els)
+    log_activity(request, f'Exported meals {kind} PDF', category='OTHER')
+    return resp
 
 
 @meals_required

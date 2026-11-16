@@ -40,6 +40,7 @@ urlpatterns = [
     path('news/', views.BlogHomeView.as_view(), name='blog_home'),
     path('news/category/<slug:slug>/', views.BlogCategoryListView.as_view(), name='blog_category'),
     path('news/<slug:slug>/', views.BlogPostDetailView.as_view(), name='blog_detail'),
+    path('news/<slug:slug>/pdf/', views.blog_post_pdf, name='blog_post_pdf'),
     path('api/blog/create/', api.blog_api_create, name='blog_api_create'),
 
     # API for the Next.js frontend
@@ -240,6 +241,7 @@ urlpatterns = [
     path('finance/', views.finance_dashboard, name='finance_dashboard'),
     path('finance/export/', views.finance_dashboard_export, name='finance_dashboard_export'),
     path('finance/reminders/send/', views.finance_send_reminders, name='finance_send_reminders'),
+    path('finance/reminders/slips/', views.fee_reminder_slips_pdf, name='fee_reminder_slips_pdf'),
     path('finance/categories/', views.fee_categories, name='fee_categories'),
     path('finance/categories/delete/<int:pk>/', views.delete_fee_category, name='delete_fee_category'),
     path('finance/categories/<int:pk>/edit/', views.edit_fee_category, name='edit_fee_category'),
@@ -250,6 +252,7 @@ urlpatterns = [
     path('finance/student/<int:student_id>/', views.student_finance_detail, name='student_finance_detail'),
     path('finance/student/<int:student_id>/assign/', views.assign_fee_individual, name='assign_fee_individual'),
     path('finance/payment/record/', views.record_payment, name='record_payment'),
+    path('finance/payment/transfer/', views.transfer_credit, name='transfer_credit'),
     path('finance/student-search/', views.finance_student_search, name='finance_student_search'),
     path('finance/student-fees/<int:student_id>/', views.finance_student_fees, name='finance_student_fees'),
     path('finance/receipt/<str:group>/', views.payment_receipt_group, name='payment_receipt_group'),
