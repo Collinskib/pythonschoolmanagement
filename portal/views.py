@@ -985,6 +985,196 @@ def borrowing_letter(request, pk):
         ),
     })
 
+
+# Statuses offered on the manual letter's book rows.
+LETTER_ROW_STATUSES = (
+    ('OVERDUE', 'Overdue'),
+    ('ISSUED', 'Issued'),
+    ('LOST', 'Lost'),
+)
+
+
+class _ManualLetterRow:
+    """Duck-typed stand-in for a Borrowing so the shared letter template can
+    render books that were issued outside the system."""
+
+    def __init__(self, title, author, isbn, issue_date, due_date, status_label, today):
+        self.book = SimpleNamespace(title=title, author=author, isbn=isbn)
+        self.issue_date = issue_date
+        self.due_date = due_date
+        self._status_label = status_label
+        self.letter_days_overdue = max((today - due_date).days, 0) if due_date else 0
+
+    def get_status_display(self):
+        return self._status_label
+
+
+@login_required
+def library_letter(request):
+    """Standalone overdue-book letter generator for manually issued books.
+
+    The librarian picks any student / teacher (or types a free-form name),
+    enters the outstanding books by hand — for books issued on paper rather
+    than through circulation — optionally merges in the borrower's live
+    system borrowings, and the standard letter layout is rendered for
+    print / save-as-PDF.
+    """
+    if not _library_admin(request.user):
+        messages.error(request, "Access Denied: Only administrators can access the library.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    today = timezone.now().date()
+    status_labels = dict(LETTER_ROW_STATUSES)
+
+    blank_rows = [{'title': '', 'author': '', 'isbn': '', 'issue_date': '',
+                   'due_date': '', 'status': 'OVERDUE'} for _ in range(3)]
+
+    def form_context(**overrides):
+        ctx = {
+            'students': Student.objects.filter(school=school).order_by('first_name', 'last_name'),
+            'teachers': TeacherProfile.objects.filter(school=school).order_by('first_name', 'last_name'),
+            'grades': GradeDefinition.objects.filter(school=school),
+            'streams': StreamDefinition.objects.filter(school=school).select_related('grade'),
+            'status_options': LETTER_ROW_STATUSES,
+            'borrower_type': 'student',
+            'form_rows': blank_rows,
+            'default_ref': f"LIB/MAN-{today:%Y%m%d}",
+        }
+        ctx.update(overrides)
+        return ctx
+
+    if request.method != 'POST':
+        return render(request, 'portal/library/library_letter.html', form_context())
+
+    borrower_type = request.POST.get('borrower_type') or 'student'
+    student = teacher = None
+    borrower_name = ''
+    borrower_detail = ''
+
+    def posted_pk(name):
+        try:
+            return int(request.POST.get(name) or '')
+        except (TypeError, ValueError):
+            return None
+
+    if borrower_type == 'student':
+        student = Student.objects.filter(
+            school=school, pk=posted_pk('student_id'),
+        ).select_related('grade', 'stream').first()
+        if student:
+            borrower_name = f"{student.first_name} {student.last_name}"
+            klass = (
+                f"{student.grade.name} {student.stream.name}" if student.stream
+                else (student.grade.name if student.grade else '')
+            )
+            borrower_detail = f"Student — Adm No: {student.admission_number}"
+            if klass:
+                borrower_detail += f" · {klass}"
+    elif borrower_type == 'teacher':
+        teacher = TeacherProfile.objects.filter(
+            school=school, pk=posted_pk('teacher_id'),
+        ).select_related('user').first()
+        if teacher:
+            borrower_name = f"{teacher.first_name} {teacher.last_name}"
+            borrower_detail = "Teaching Staff"
+    else:
+        borrower_type = 'other'
+        borrower_name = (request.POST.get('manual_name') or '').strip()
+        borrower_detail = (request.POST.get('manual_detail') or '').strip()
+
+    titles = request.POST.getlist('book_title')
+    authors = request.POST.getlist('book_author')
+    isbns = request.POST.getlist('book_isbn')
+    issued = request.POST.getlist('book_issued')
+    dues = request.POST.getlist('book_due')
+    statuses = request.POST.getlist('book_status')
+
+    def at(values, i):
+        return values[i] if i < len(values) else ''
+
+    form_rows = []
+    rows = []
+    for i, raw_title in enumerate(titles):
+        title = (raw_title or '').strip()
+        author = (at(authors, i) or '').strip()
+        isbn = (at(isbns, i) or '').strip()
+        issue_d = parse_date(at(issued, i) or '')
+        due_d = parse_date(at(dues, i) or '')
+        status = at(statuses, i)
+        if status not in status_labels:
+            status = 'OVERDUE'
+        form_rows.append({
+            'title': title, 'author': author, 'isbn': isbn,
+            'issue_date': issue_d.isoformat() if issue_d else '',
+            'due_date': due_d.isoformat() if due_d else '',
+            'status': status,
+        })
+        if not title:
+            continue
+        rows.append(_ManualLetterRow(
+            title, author, isbn, issue_d, due_d, status_labels[status], today,
+        ))
+
+    errors = []
+    if not borrower_name:
+        errors.append(
+            "Pick a student or teacher — or switch to 'Other' and type a name.")
+    if not rows:
+        errors.append("Add at least one book title to the letter.")
+
+    if errors:
+        for err in errors:
+            messages.error(request, err)
+        return render(request, 'portal/library/library_letter.html', form_context(
+            borrower_type=borrower_type,
+            selected_student_id=request.POST.get('student_id') or '',
+            selected_teacher_id=request.POST.get('teacher_id') or '',
+            manual_name=request.POST.get('manual_name') or '',
+            manual_detail=request.POST.get('manual_detail') or '',
+            letter_ref=(request.POST.get('letter_ref') or '').strip(),
+            add_system_books=request.POST.get('add_system_books') == '1',
+            form_rows=form_rows or blank_rows,
+        ))
+
+    # Optionally merge the borrower's live system borrowings into the letter.
+    if request.POST.get('add_system_books') == '1' and (student or teacher):
+        Borrowing.objects.filter(
+            school=school, status=Borrowing.Status.ISSUED, due_date__lt=today,
+        ).update(status=Borrowing.Status.OVERDUE)
+        qs = (
+            Borrowing.objects
+            .filter(school=school, status__in=[Borrowing.Status.ISSUED, Borrowing.Status.OVERDUE])
+            .select_related('book').order_by('due_date')
+        )
+        qs = qs.filter(student=student) if student else qs.filter(teacher=teacher)
+        for b in qs:
+            b.letter_days_overdue = max((today - b.due_date).days, 0) if b.due_date else 0
+            rows.append(b)
+
+    branding = SchoolBranding.objects.filter(school=school).first()
+    manual_ref = (request.POST.get('letter_ref') or '').strip() or f"LIB/MAN-{today:%Y%m%d}"
+
+    return render(request, 'portal/library/borrowing_letter.html', {
+        'manual': True,
+        'include_all': True,
+        'outstanding': rows,
+        'manual_ref': manual_ref,
+        'borrower_name': borrower_name,
+        'borrower_detail': borrower_detail,
+        'today': today,
+        'school': school,
+        'branding': branding,
+        'head_title': branding.get_head_designation_display() if branding else "Head of Institution",
+        'librarian_name': request.user.get_full_name() or request.user.username,
+        'librarian_signature': (
+            request.user.teacher_profile.signature
+            if getattr(request.user, 'teacher_profile', None)
+            and request.user.teacher_profile.signature
+            else None
+        ),
+    })
+
 # ----------------------------------------------------------------------
 # 12. Financial Management Views
 # ----------------------------------------------------------------------

@@ -37,12 +37,16 @@
 <body>
     <div class="noprint">
         <button onclick="window.print()">🖨 Print / Save as PDF</button>
+        {% if manual %}
+        <a href="{% url 'portal:library_letter' %}">← New letter</a>
+        {% else %}
         {% if include_all %}
         <a href="{% url 'portal:borrowing_letter' borrowing.pk %}" target="_blank">This book only</a>
         {% else %}
         <a href="{% url 'portal:borrowing_letter' borrowing.pk %}?all=1" target="_blank">Include all outstanding books</a>
         {% endif %}
         <a href="{% url 'portal:borrowing_list' %}">← Back to Borrowing History</a>
+        {% endif %}
     </div>
     <div class="sheet">
         <div class="brand">
@@ -60,7 +64,7 @@
 
         <div class="meta">
             <span>Date: <b>{{ today|date:"d M Y" }}</b></span>
-            <span>Ref: LIB/{{ borrowing.pk }}</span>
+            <span>Ref: {% if manual %}{{ manual_ref }}{% else %}LIB/{{ borrowing.pk }}{% endif %}</span>
         </div>
 
         <div class="meta" style="display:block">
