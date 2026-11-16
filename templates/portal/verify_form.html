@@ -1,0 +1,29 @@
+{% extends 'assessments/learner/base.html' %}
+{% block title %}Verify {{ doc_label }} | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto mt-10">
+    <div class="as-card p-8">
+        <div class="text-center mb-6">
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Verify {{ doc_label }}</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Enter the verification code printed on the document.</p>
+        </div>
+        {% if home %}
+        <div class="grid gap-2">
+            <a href="{% url 'certificates:verify_lookup' %}" class="as-card p-4 block text-center font-bold text-slate-700 hover:shadow-md">Certificate</a>
+            <a href="{% url 'portal:verify_lookup' 'transcript' %}" class="as-card p-4 block text-center font-bold text-slate-700 hover:shadow-md">Transcript</a>
+            <a href="{% url 'portal:verify_lookup' 'progress' %}" class="as-card p-4 block text-center font-bold text-slate-700 hover:shadow-md">Progress Report</a>
+            <a href="{% url 'portal:verify_lookup' 'assessment-report' %}" class="as-card p-4 block text-center font-bold text-slate-700 hover:shadow-md">Assessment Report</a>
+        </div>
+        {% else %}
+        <form method="GET" action="{% url 'portal:verify_lookup' doc_key %}" class="space-y-4">
+            <div>
+                <label class="as-label">Verification code</label>
+                <input type="text" name="token" required autocomplete="off" class="as-input" placeholder="e.g. 3fa85f64-5717-4562-…">
+            </div>
+            <button type="submit" class="as-btn w-full justify-center" style="padding:0.9rem">Check</button>
+        </form>
+        <p class="text-center text-[10px] text-slate-400 font-semibold mt-5"><a href="{% url 'portal:verify_home' %}" class="text-blue-700">Verify a different document type</a></p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

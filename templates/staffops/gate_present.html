@@ -1,0 +1,53 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Who's Inside Now | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Who's Inside Now</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Based on each student's latest recorded movement</p>
+    </div>
+    <a href="{% url 'staffops:movement_history' %}" class="cm-btn-ghost">History →</a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="cm-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100">
+            <h2 class="font-black text-slate-900">Inside school <span class="cm-badge cm-badge-green">{{ inside|length }}</span></h2>
+        </div>
+        <table class="w-full">
+            <tbody class="divide-y divide-slate-100">
+                {% for m in inside %}
+                <tr class="hover:bg-slate-50/60">
+                    <td class="cm-td font-bold">{{ m.student.first_name }} {{ m.student.last_name }}
+                        <div class="text-xs text-slate-400 font-semibold">{{ m.student.admission_number }}{% if m.student.grade %} · {{ m.student.grade.name }}{% if m.student.stream %} {{ m.student.stream.name }}{% endif %}{% endif %}</div>
+                    </td>
+                    <td class="cm-td text-xs">in since {{ m.timestamp|date:"M d, H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No students currently marked inside.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="cm-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100">
+            <h2 class="font-black text-slate-900">Outside school <span class="cm-badge cm-badge-amber">{{ outside|length }}</span></h2>
+        </div>
+        <table class="w-full">
+            <tbody class="divide-y divide-slate-100">
+                {% for m in outside %}
+                <tr class="hover:bg-slate-50/60">
+                    <td class="cm-td font-bold">{{ m.student.first_name }} {{ m.student.last_name }}
+                        <div class="text-xs text-slate-400 font-semibold">{{ m.student.admission_number }}{% if m.student.grade %} · {{ m.student.grade.name }}{% if m.student.stream %} {{ m.student.stream.name }}{% endif %}{% endif %}</div>
+                    </td>
+                    <td class="cm-td text-xs">out since {{ m.timestamp|date:"M d, H:i" }}{% if m.leave_out %} · <a class="text-emerald-700 font-bold" href="{% url 'staffops:leaveout_detail' m.leave_out.pk %}">{{ m.leave_out.reference }}</a>{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No students currently marked outside.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

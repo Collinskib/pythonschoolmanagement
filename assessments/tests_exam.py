@@ -19,6 +19,7 @@ class ExamTestBase(TestCase):
     def setUp(self):
         self.school = School.objects.create(
             name='Exam School', code='EXM01', approval_status='APPROVED',
+            is_paid=True,
         )
         self.t_user = User.objects.create_user(
             username='teacher@exm', password='password',

@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 
 from portal.middleware import log_activity
 from portal.models import AcademicTerm, GradeDefinition, StreamDefinition, Student
-from portal.views import staff_required
+from staffops.permissions import meals_required
 
 from .models import MealAssignment, MealAttendance, MealPlan, MealType
 
@@ -41,7 +41,7 @@ def _assigned_qs(request):
 # Dashboard
 # --------------------------------------------------------------------------
 
-@staff_required
+@meals_required
 def dashboard(request):
     school = request.user.school
     today = date.today()
@@ -68,7 +68,7 @@ def dashboard(request):
 # Meal plans
 # --------------------------------------------------------------------------
 
-@staff_required
+@meals_required
 def plans(request):
     qs = (MealPlan.objects.filter(school=request.user.school)
           .annotate(n=Count('assignments', filter=Q(assignments__is_active=True))))
@@ -97,7 +97,7 @@ def _fill_plan(request, plan):
 
 
 @require_POST
-@staff_required
+@meals_required
 def plan_save(request, pk=None):
     school = request.user.school
     plan = get_object_or_404(MealPlan, pk=pk, school=school) if pk else None
@@ -113,7 +113,7 @@ def plan_save(request, pk=None):
 
 
 @require_POST
-@staff_required
+@meals_required
 def plan_delete(request, pk):
     plan = get_object_or_404(MealPlan, pk=pk, school=request.user.school)
     if plan.assignments.exists():
@@ -131,7 +131,7 @@ def plan_delete(request, pk):
 # Assignments
 # --------------------------------------------------------------------------
 
-@staff_required
+@meals_required
 def assignments(request):
     qs = _assigned_qs(request)
     plan_id = request.GET.get('plan', '')
@@ -166,7 +166,7 @@ def assignments(request):
 
 
 @require_POST
-@staff_required
+@meals_required
 def assignment_save(request, pk=None):
     school = request.user.school
     assignment = (get_object_or_404(MealAssignment, pk=pk, school=school)
@@ -201,7 +201,7 @@ def assignment_save(request, pk=None):
 
 
 @require_POST
-@staff_required
+@meals_required
 def assignment_delete(request, pk):
     assignment = get_object_or_404(MealAssignment, pk=pk, school=request.user.school)
     log_activity(request, f'Removed meal assignment {assignment}', category='DELETE')
@@ -214,7 +214,7 @@ def assignment_delete(request, pk):
 # Daily register
 # --------------------------------------------------------------------------
 
-@staff_required
+@meals_required
 def daily(request):
     school = request.user.school
     day = request.GET.get('date') or str(date.today())
@@ -240,7 +240,7 @@ def daily(request):
 
 
 @require_POST
-@staff_required
+@meals_required
 def daily_save(request):
     school = request.user.school
     day = parse_date(request.POST.get('date') or '') or date.today()
@@ -279,7 +279,7 @@ def daily_save(request):
 # Kitchen report + export
 # --------------------------------------------------------------------------
 
-@staff_required
+@meals_required
 def kitchen_report(request):
     school = request.user.school
     day = request.GET.get('date') or str(date.today())
@@ -305,7 +305,7 @@ def kitchen_report(request):
     })
 
 
-@staff_required
+@meals_required
 def export(request):
     school = request.user.school
     fmt = request.GET.get('format', 'csv')

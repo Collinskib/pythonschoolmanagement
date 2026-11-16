@@ -179,6 +179,69 @@ redirected to the portal.
   `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
   manage.py test certificates.tests_portal`.
 
+## Selective Student Payments (`portal` app)
+
+Per-learner premium purchases on top of the school-wide `School.is_paid`
+Pro flag. School pays for N picked learners; WhatsApp remains the
+(only) payment channel — opening it is never proof of payment.
+
+- Models (`portal/models.py`): `PaidFeature` (platform config — `code`,
+  `unit_price`, `billing_days`, `enforce_paywall`; NOT school-owned),
+  `PaymentReferenceSequence` (global `SPR-YYYY-NNNNN`),
+  `StudentPaymentRequest` (PENDING → AWAITING_VERIFICATION → PAID /
+  REJECTED / CANCELLED / EXPIRED; prices snapshotted server-side),
+  `StudentPaymentRequestItem` (name/adm snapshot per learner),
+  `StudentEntitlement` (unique per student+feature; re-verification
+  updates in place — duplicates impossible).
+- Services (`portal/payments.py`): `create_payment_request` (validates
+  tenant + eligibility, rejects covered/on-open-request learners;
+  `select_all_eligible=True` picks server-side), `verify_payment`
+  (`select_for_update`, atomic + idempotent activation, skips
+  transferred/alumni learners), `reject_payment`, `cancel_request`,
+  `build_whatsapp_url`, `student_has_feature` (Pro school → always
+  True; feature absent/not enforced → True = legacy behaviour),
+  `coverage_summary`.
+- Default feature: migration `0111` seeds `PaidFeature(code='pro',
+  name='Pro Features (per learner)', unit_price=110, billing_days=None,
+  enforce_paywall=True)` — a one-off KES 110 purchase that never expires.
+  The Student Payments dashboard is never empty by default.
+- Access gates: `student_has_feature(student, 'pro')` gates
+  `assessments/exam_views.learner_login` (paid learners only at free
+  schools). `student_is_pro(student)` = school `is_paid` OR live 'pro'
+  entitlement — drives per-learner benefits:
+  `add_pdf_watermark_and_footer(c, school, student)` skips the
+  "TEST ONLY" watermark for a paid learner's report card even when the
+  school isn't Pro (school-wide outputs like the student registry stay
+  school-gated). `enforce_paywall=False` remains the opt-in default for
+  other `PaidFeature` rows.
+- **PDF paywall**: every PDF endpoint is gated for free accounts.
+  `pdf_gate_school(request)` (school-level docs: registry, staff ID
+  cards, calendar, clearance, admission letters, result schedules,
+  election results/winner certs, cert template samples, generic certs,
+  `export_borrow_policies?fmt=pdf`) and
+  `pdf_gate_students(request, students)` (learner docs: report cards,
+  `generate_reports_html`, transcripts, progress reports, student ID
+  cards, result slips, official/leaving certificates incl. batch+bulk)
+  both render `portal/pro_required.html` (403) with a "Pay for
+  students" CTA → `/payments/pro/select/`. Learner docs open when every
+  learner in scope has a live 'pro' entitlement; school docs need
+  `is_paid`. Timetable PDFs keep their own `_timetable_pdf_paywall`
+  (template updated with the same CTA). Mobile report endpoints use
+  `_learner_report_denied` (JSON 403 `pro_required`).
+- Views (`portal/payment_views.py`, admin role only): `/payments/`
+  dashboard, `/payments/<feature>/select/` picker (search/grade/stream
+  filters, per-row covered/pending/eligible badges, sticky summary),
+  `students.json` (500-row display cap — use select_all for full
+  coverage), `/payments/r/<ref>/` detail + WhatsApp CTA + cancel.
+- Verification desk: Django admin `StudentPaymentRequestAdmin`
+  (`mark_paid`/`mark_rejected` actions) — superuser-only like the
+  feedback admins. `PaidFeature` rows are also created there (pricing
+  is platform config, never hardcoded in templates).
+- Nav: "Student Payments" under School Settings (admins).
+- Tests: `portal/tests_payments.py` (36 tests) — run with
+  `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
+  manage.py test portal.tests_payments`.
+
 ## Health (`health` app) — school clinic / nurse station
 
 Server-side copy of the cbcsms `/dashboard/nurse` feature set, at `/health/`:
@@ -216,6 +279,112 @@ Server-side copy of the cbcsms `/dashboard/meals` feature set:
 - `/meals/kitchen/` — expected-vs-served per meal + allergy watch list.
   `/meals/export/` — CSV/XLSX of assignments (filterable).
 
+## Support Staff Operations (`staffops` app) — at `/ops/`
+
+Six operational roles for support staff. `OpsRole` lives on
+`SupportStaffProfile.ops_role` (SECRETARY / BURSAR / WATCHMAN / STOREKEEPER /
+LIBRARIAN / COOK) plus `revoked_at` — `is_revoked` or an inactive user removes
+every ops capability immediately. `OPS_SINGLE_ROLES = (SECRETARY,)`; admins
+assign/edit roles under the existing `/support-staff/` pages and the
+single-secretary rule is enforced there (`_ops_role_conflict` in
+portal/views.py). Admins pass every ops gate.
+
+- `staffops/permissions.py` — `ops_role(user)`, `has_ops_role`, capability
+  helpers (`can_finance`, `can_library`, `can_newsletters`, `can_leaveout`,
+  `can_gate`, `can_inventory`, `can_kitchen`, `can_kitchen_review`) and the
+  `ops_required(*roles)` decorator. portal/views.py wraps the same checks in
+  `_finance_admin`, `_library_admin`, `_newsletter_editor` so the existing
+  finance/library/newsletter guards admit the mapped roles without
+  duplicating those modules.
+- `staffops/context_processors.py` — exposes `user_ops_role`; the
+  SUPPORT_STAFF branch of `navbar_mobile.html` renders per-role menu
+  sections off it. `support_staff_home` redirects assigned staff to
+  `staffops:dashboard`; unassigned staff keep the legacy dashboard.
+- Models: `LeaveOutSheet` (`LOS-YYYY-NNNNN` ref; PENDING→APPROVED→RELEASED→
+  RETURNED/CANCELLED), `Visitor` (check-in/out), `StudentMovement` (IN/OUT,
+  5-min duplicate suppression, `is_adjusted`), `MovementCorrection` (admin-
+  only audit of edited movement fields), `InventoryDepartment`,
+  `InventoryItem` (`is_low`), `InventoryTransaction` (RECEIVE/ISSUE/ADJUST
+  with balance_before/after; ADJUST requires a reason; issue is capped at
+  available stock under `select_for_update`), `ShortageRequest`
+  (PENDING→REVIEWED→APPROVED/PARTIAL→FULFILLED/REJECTED).
+- Gate: `OUT` movements require a covering approved `LeaveOutSheet` unless an
+  admin overrides. Watchmen cannot edit student biodata or delete movements.
+- Kitchen: cooks create `ShortageRequest`s (notifies storekeepers,
+  dedupe-keyed), storekeepers review/issue from the shortage queue and the
+  ledger updates in the same transaction; cooks get status notifications.
+- Newsletter (portal `Newsletter`, still `/reports/newsletters/`): gained
+  `author`, `image`, `attachment`, `is_archived`, `scheduled_for`,
+  `published_at`, `target_grades` M2M and `live_qs(school)`/`is_live`/
+  `status_label` (DRAFT/SCHEDULED/PUBLISHED/ARCHIVED). Scheduled issues go
+  live lazily via `live_qs` — no cron job needed. Editors = admins +
+  secretaries.
+- `datetime-local` form inputs are parsed as `TIME_ZONE`
+  (Africa/Nairobi) wall-clock — tests must post `timezone.localtime()`
+  values.
+- Templates: `templates/staffops/` — `base_ops.html` + `partials/subnav.html`
+  + per-role `dash_*.html`; shared `cm-*` styles come from
+  `templates/certificates/manage/partials/styles.html`.
+- Tests: `staffops/tests.py` (30 tests — permission matrix, tenant
+  isolation, secretary uniqueness, revocation, ledger, shortage cycle,
+  gate/leave-out flow). Run with the shared test command:
+  `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
+  manage.py test staffops`.
+
+## Visual Feedback & Testing (`feedback` app)
+
+In-app bug/suggestion capture for selected tester accounts, plus a developer
+triage surface and a scoped API for Devin handoff.
+
+- `FeedbackAccess` — per-account enable flag. Managed at
+  `/admin/feedback/feedbackaccess/manage/` (school → user → enable/disable;
+  site superusers only — all feedback admin classes are superuser-gated).
+- `FeedbackSubmission` — immutable reporter fields (category, title,
+  description, captured page/element context; the `screenshot` column
+  remains for old submissions but the widget no longer captures one);
+  `reference_id` = `FB-YYYY-NNNNN` via `FeedbackNumberSequence`.
+  `FeedbackDeveloperMetadata` (1:1) holds all developer-owned fields so the
+  original is never overwritten. `FeedbackAttachment`, `FeedbackComment`
+  (`is_internal` hides developer notes from teachers), `FeedbackAuditLog`.
+- Tester UI: `templates/feedback/widget.html` + `static/feedback/widget.js/css`
+  mounted from `portal/base.html` via the `feedback_flags` context processor.
+  Element picker highlights on hover, click selects. Reporter pages at
+  `/feedback/my/`.
+- Developer dashboard at `/developer/feedback/` — superusers plus users with
+  an active `DeveloperAccess` grant (`can_read`/`can_write`; manage at
+  `/developer/feedback/tokens/`, superuser only).
+- Devin handoff: `feedback/devin.py` builds a Markdown/JSON implementation
+  brief; copy/download buttons on the dev detail page. Generating a brief
+  never changes status — IMPLEMENTED is a deliberate developer action.
+- API: `/api/developer/feedback/` list|detail|PATCH|comments|export|task.
+  Auth = `Authorization: Bearer fbk_…` (`DeveloperApiToken`, SHA-256 stored,
+  `can_write` scope required for mutations, optional `expires_at`, revocable).
+  A session-authenticated developer may GET (reads only — writes go through
+  the CSRF-protected HTML views).
+- Attachments served through `feedback:attachment_file` (owner or developer);
+  15 MB cap, extension whitelist (no executables).
+- Tests: `feedback/tests.py` (34 tests). Shared test command:
+  `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
+  manage.py test feedback`.
+- **Production access**: mwalimuease.com sits behind Imunify360
+  bot-protection — plain `curl`/HTTP clients get a JS challenge (403 "IPs
+  used for automation should be whitelisted"). Use `scripts/fb_api.py`
+  instead: it drives a headless Chromium through the challenge, then calls
+  the API from inside the page with a bearer token. Token lives in `.env`
+  as `FEEDBACK_DEV_API_TOKEN` (gitignored).
+- **Read workflow**: run `venv/bin/python scripts/fb_api.py sync` ONCE —
+  it pulls the full export (every submission with details/comments) into
+  `.feedback_cache.json` (gitignored, 10-min TTL). `list` and `get`
+  then answer instantly from the cache; pass `--fresh` to force a fetch.
+  Writes (`patch`, `comment`) always hit the API live.
+- Commands: `sync`, `list [query]`, `get <REF>`, `patch <REF> '{...}'`,
+  `comment <REF> '{...}'`, `task <REF>`, `export`.
+- **"sync" command workflow (standing rule)**: when the user says "sync" (or
+  "sync feedback"), always run the full cycle automatically — sync the cache,
+  implement/fix every SUBMITTED item, run relevant tests, commit and push,
+  then PATCH each resolved item (`status=IMPLEMENTED` + internal comment
+  noting the commit). Do this every time without asking.
+
 ## Conventions
 
 - Multi-tenancy: models inherit `SchoolOwnedModel` (`school` FK); always scope
@@ -244,8 +413,11 @@ Implements the Timetable/Finance/Library update blueprint. Highlights:
 - **Finance** — `LedgerEntry` is the single per-student ledger
   (CHARGE/PAYMENT/WAIVER/CREDIT/REFUND/FINE + running balance); fees post a
   CHARGE on assignment, verified `Transaction`s post PAYMENT. `record_payment`
-  is now a search-first flow (admission no./name/guardian phone via
-  `/finance/student-search/`), splits across invoices (`pay_<fee_id>` fields),
+  is now a browse-first flow: `/finance/student-search/` lists students
+  (`all=1`, `grade`, `stream` params; capped at 60, balances via grouped
+  aggregates) and still accepts `q` for admission no./name/guardian
+  phone; the page shows grade + stream toggles with the list loaded on
+  open, splits across invoices (`pay_<fee_id>` fields),
   caps applied amount at the invoice total — excess becomes a CREDIT ledger
   entry (`Transaction.credited_amount`), groups transactions via
   `payment_group`, and lands on a printable receipt
@@ -328,7 +500,9 @@ Five modules — tests in `portal/tests_upgrade_v2.py` and `assessments/tests_li
 
 ## Public Docs (`/docs/`)
 
-Public tutorial pages live under `/docs/` (index) and `/docs/<slug>/`.
+Tutorial pages live under `/docs/` (index) and `/docs/<slug>/` —
+login-required, `X-Robots-Tag: noindex`, excluded from the sitemap and
+`Disallow`ed in robots.txt.
 Articles are DATA, not templates — they live in `portal/docs_content.py`
 (`DOCS_ARTICLES`; views import it). Each entry: slug, title, description,
 category, minutes, optional `updated`, and either `body` (rendered by the

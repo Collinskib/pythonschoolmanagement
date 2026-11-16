@@ -365,6 +365,39 @@ class PayrollItem(PayrollSchoolModel):
 
 
 # ----------------------------------------------------------------------
+# 5b. Designated approvers — FB-2026-00064/65: a named staff member who
+# can approve/reject leave requests and/or payroll, without being admin.
+# ----------------------------------------------------------------------
+class PayrollApprover(PayrollSchoolModel):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='payroll_approvals')
+    approve_leaves = models.BooleanField(default=True)
+    approve_payroll = models.BooleanField(default=False)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = (('school', 'user'),)
+        ordering = ['user__first_name', 'user__username']
+
+    def __str__(self):
+        return f"{employee_display_name(self.user)} ({self.school.code})"
+
+
+def is_leave_approver(user):
+    if getattr(user, 'role', None) == User.Role.ADMIN:
+        return True
+    return PayrollApprover.objects.filter(
+        school_id=user.school_id, user=user, approve_leaves=True).exists()
+
+
+def is_payroll_approver(user):
+    if getattr(user, 'role', None) == User.Role.ADMIN:
+        return True
+    return PayrollApprover.objects.filter(
+        school_id=user.school_id, user=user, approve_payroll=True).exists()
+
+
+# ----------------------------------------------------------------------
 # 6. Notifications
 # ----------------------------------------------------------------------
 class PayrollNotification(PayrollSchoolModel):

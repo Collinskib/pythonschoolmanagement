@@ -1108,6 +1108,10 @@ def results_pdf(request, pk):
     redirect_resp = _admin_or_redirect(request)
     if redirect_resp:
         return redirect_resp
+    from portal.payments import pdf_gate_school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
     election = _election_or_404(request, pk)
     return _results_pdf(request, election, station=request.GET.get('station') or None)
 
@@ -1117,6 +1121,10 @@ def certificate_pdf(request, pk, position_id):
     redirect_resp = _admin_or_redirect(request)
     if redirect_resp:
         return redirect_resp
+    from portal.payments import pdf_gate_school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
     election = _election_or_404(request, pk)
     if election.status not in (Election.Status.CLOSED, Election.Status.DECLARED):
         messages.error(request, "Certificates are available after voting closes.")

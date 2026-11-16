@@ -14,9 +14,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from .payments import pdf_gate_school, pdf_gate_students
 from .models import (
     GradeDefinition, StreamDefinition, Subject, TeacherProfile, AcademicTerm,
-    Student, SchoolBranding, SubjectAssignment,
+    Student, SchoolBranding, SubjectAssignment, ElectiveGroupSubject,
     ExamSchedule, ExamDay, ExamSession, ExamPaper, ExamPaperTeacher,
     AdmissionEnquiry, AdmissionApplication, ApplicantDocument, AdmissionDecision,
     AdmissionLetter, GradeCapacity, AdmissionTransfer,
@@ -118,11 +119,16 @@ def schedule_detail(request, pk):
     clashes = {k: v for k, v in teacher_slots.items() if len(v) > 1}
     clash_paper_ids = set().union(*clashes.values()) if clashes else set()
 
+    subj_teacher_map = defaultdict(set)   # subject_id -> {teacher_id} for "teaches this" flags
+    for a in SubjectAssignment.objects.filter(school=school):
+        subj_teacher_map[a.subject_id].add(a.teacher_id)
+
     return render(request, 'portal/schedule/detail.html', {
         'sched': sched, 'days': days, 'sessions': sessions, 'grades': grades,
         'papers': papers, 'clash_paper_ids': clash_paper_ids, 'n_clashes': len(clashes),
         'teachers': TeacherProfile.objects.filter(school=school).select_related('user').order_by('first_name'),
         'subjects': Subject.objects.filter(school=school).order_by('name'),
+        'subj_teacher_map': dict(subj_teacher_map),
     })
 
 
@@ -138,17 +144,53 @@ def schedule_generate(request, pk):
         messages.error(request, "Need days, sessions and grades before generating.")
         return redirect('portal:schedule_detail', pk=pk)
 
-    sched.papers.all().delete()
-    queues = {g.id: _grade_subjects(school, g) for g in grades}
+    # Keep manually-added custom papers; regenerate only the subject papers.
+    sched.papers.filter(custom_name='').delete()
+    occupied = {(p.day_id, p.session_id, p.grade_id)
+                for p in sched.papers.all()}
+    queues = {}
+    for idx, g in enumerate(grades):
+        q = _grade_subjects(school, g)
+        if q:  # rotate each grade's subject order so the same subject isn't
+            off = idx % len(q)  # clustered in one session across all grades —
+            q = q[off:] + q[:off]  # that would split a small teacher pool thin
+        queues[g.id] = q
     day_count = defaultdict(int)          # (grade_id, day_id) -> n papers
     teacher_busy = defaultdict(set)       # (day_id, session_id) -> set(teacher_id)
     load = defaultdict(int)               # teacher_id -> n duties
 
-    all_teachers = list(TeacherProfile.objects.filter(school=school).select_related('user'))
-    subj_teacher = {}
-    for a in SubjectAssignment.objects.filter(school=school).select_related('teacher'):
-        subj_teacher[(a.grade_id, a.subject_id)] = a.teacher_id
+    grade_subj_teachers = defaultdict(list)   # (grade_id, subject_id) -> [teacher_id]
+    subj_teachers = defaultdict(list)         # subject_id -> [teacher_id]
+    for a in SubjectAssignment.objects.filter(school=school):
+        subj_teachers[a.subject_id].append(a.teacher_id)
+        if a.grade_id:
+            grade_subj_teachers[(a.grade_id, a.subject_id)].append(a.teacher_id)
+    for egs in (ElectiveGroupSubject.objects.filter(school=school)
+                .prefetch_related('group__streams')):
+        subj_teachers[egs.subject_id].append(egs.teacher_id)
+        for st in egs.group.streams.all():
+            grade_subj_teachers[(st.grade_id, egs.subject_id)].append(egs.teacher_id)
 
+    def pick_teachers(gid, sid, busy, needed):
+        """Only teachers assigned to the subject — this grade first, then
+        other grades — least-loaded first. Papers may be left short-staffed
+        rather than staffed by teachers of other subjects."""
+        tiers = (
+            grade_subj_teachers.get((gid, sid), ()),
+            subj_teachers.get(sid, ()),
+        )
+        picks, seen = [], set()
+        for pool in tiers:
+            for tid in sorted(dict.fromkeys(pool), key=lambda t: (load[t], t)):
+                if len(picks) >= needed:
+                    return picks
+                if tid in busy or tid in seen:
+                    continue
+                seen.add(tid)
+                picks.append(tid)
+        return picks
+
+    shortstaffed = 0
     slots = [(d, s) for d in days for s in sessions]
     pending = {gid: len(q) for gid, q in queues.items()}
     while any(pending.values()):
@@ -159,20 +201,15 @@ def schedule_generate(request, pk):
                     continue
                 if day_count[(g.id, day.id)] >= sched.max_papers_per_day:
                     continue
+                if (day.id, sess.id, g.id) in occupied:
+                    continue  # a custom paper already holds this slot
                 subj = queues[g.id].pop(0)
                 paper = ExamPaper.objects.create(school=school, schedule=sched, day=day,
                                                  session=sess, grade=g, subject=subj)
                 busy = teacher_busy[(day.id, sess.id)]
-                picks = []
-                main = subj_teacher.get((g.id, subj.id))
-                if main and main not in busy:
-                    picks.append(main)
-                for t in sorted(all_teachers, key=lambda t: load[t.id]):
-                    if len(picks) >= sched.teachers_per_paper:
-                        break
-                    if t.id in busy or t.id in picks:
-                        continue
-                    picks.append(t.id)
+                picks = pick_teachers(g.id, subj.id, busy, sched.teachers_per_paper)
+                if len(picks) < sched.teachers_per_paper:
+                    shortstaffed += 1
                 for i, tid in enumerate(picks):
                     ExamPaperTeacher.objects.create(
                         school=school, paper=paper, teacher_id=tid,
@@ -186,6 +223,8 @@ def schedule_generate(request, pk):
             leftover = sum(pending.values())
             messages.warning(request, f"Generated with {leftover} paper(s) unplaced — add more days or raise max papers/day.")
             return redirect('portal:schedule_detail', pk=pk)
+    if shortstaffed:
+        messages.warning(request, f"{shortstaffed} paper(s) are short-staffed — assign more subject teachers or set teachers manually.")
     messages.success(request, "Schedule generated — review clashes and adjust as needed.")
     return redirect('portal:schedule_detail', pk=pk)
 
@@ -207,8 +246,9 @@ def schedule_move(request, pk):
             a_teachers = [(pt.teacher_id, pt.role) for pt in paper.paper_teachers.all()]
             b_teachers = [(pt.teacher_id, pt.role) for pt in other.paper_teachers.all()]
             paper.subject, other.subject = other.subject, paper.subject
-            other.save(update_fields=['subject'])
-            paper.save(update_fields=['subject'])
+            paper.custom_name, other.custom_name = other.custom_name, paper.custom_name
+            other.save(update_fields=['subject', 'custom_name'])
+            paper.save(update_fields=['subject', 'custom_name'])
             paper.paper_teachers.all().delete()
             other.paper_teachers.all().delete()
             for tid, role in b_teachers:
@@ -218,6 +258,47 @@ def schedule_move(request, pk):
         return JsonResponse({'ok': True, 'swapped': True})
     paper.day, paper.session = day, sess
     paper.save(update_fields=['day', 'session'])
+    return JsonResponse({'ok': True})
+
+
+@login_required
+@require_POST
+def schedule_add_paper(request, pk):
+    """Place a custom-named paper (e.g. 'English Paper 1') into an empty
+    slot — for papers that don't map to a Subject in setup. Pass paper_id
+    to rename an existing slot's paper to a custom name; clearing the name
+    restores the subject label."""
+    school = _school(request)
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    paper_id = request.POST.get('paper_id')
+    name = request.POST.get('custom_name', '').strip()[:120]
+    if paper_id:
+        paper = get_object_or_404(ExamPaper, pk=paper_id, schedule=sched)
+        paper.custom_name = name
+        paper.save(update_fields=['custom_name'])
+        return JsonResponse({'ok': True, 'paper_id': paper.pk, 'name': paper.display_name})
+    if not name:
+        return JsonResponse({'ok': False, 'error': 'Paper name is required.'}, status=400)
+    day = get_object_or_404(ExamDay, pk=request.POST.get('day_id'), schedule=sched)
+    sess = get_object_or_404(ExamSession, pk=request.POST.get('session_id'), schedule=sched)
+    grade = get_object_or_404(GradeDefinition, pk=request.POST.get('grade_id'),
+                              school=school, exam_schedules=sched)
+    if sched.papers.filter(day=day, session=sess, grade=grade).exists():
+        return JsonResponse({'ok': False, 'error': 'That slot already has a paper.'}, status=400)
+    paper = ExamPaper.objects.create(
+        school=school, schedule=sched, day=day, session=sess,
+        grade=grade, subject=None, custom_name=name)
+    return JsonResponse({'ok': True, 'paper_id': paper.pk, 'name': name})
+
+
+@login_required
+@require_POST
+def schedule_delete_paper(request, pk):
+    """Remove a paper from its slot (custom or generated)."""
+    school = _school(request)
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    paper = get_object_or_404(ExamPaper, pk=request.POST.get('paper_id'), schedule=sched)
+    paper.delete()
     return JsonResponse({'ok': True})
 
 
@@ -260,7 +341,7 @@ def _notify_schedule_duties(request, sched):
         for pt in p.paper_teachers.all():
             entry = duties.setdefault(pt.teacher_id, {'teacher': pt.teacher, 'items': []})
             entry['items'].append(
-                f"{p.day.date:%a %d/%m} · {p.session.label} · {p.subject.name} "
+                f"{p.day.date:%a %d/%m} · {p.session.label} · {p.display_name} "
                 f"({p.grade.name}) — {pt.get_role_display()}"
             )
 
@@ -311,6 +392,10 @@ def schedule_pdf(request, pk):
     from reportlab.lib.units import mm
 
     school = _school(request)
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
     branding = SchoolBranding.objects.filter(school=school).first()
     days = list(sched.days.all()); sessions = list(sched.sessions.all()); grades = list(sched.grades.all().order_by('id'))
@@ -325,6 +410,10 @@ def schedule_pdf(request, pk):
 
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{sched.name.replace(" ", "_")}_timetable.pdf"'
+    # Timetable contents change as papers are added/moved — never let the
+    # browser serve a stale cached copy.
+    resp['Cache-Control'] = 'no-store'
+
     def _footer(c, d):
         from .views import _draw_pdf_signature_footer
         _draw_pdf_signature_footer(c, d, branding=branding, user=request.user, officer_role='Timetabler')
@@ -351,7 +440,7 @@ def schedule_pdf(request, pk):
                 if p:
                     names = ', '.join((f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)
                                       for pt in p.paper_teachers.all())
-                    label = getattr(p.subject, 'code', None) or p.subject.name
+                    label = p.display_name
                     row.append(Paragraph(f"<b>{label}</b><br/><font size=6.5>{names}</font>", styles['Cell']))
                 else:
                     row.append('')
@@ -395,6 +484,10 @@ def schedule_duty_pdf(request, pk):
     from reportlab.lib.units import mm
 
     school = _school(request)
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
     branding = SchoolBranding.objects.filter(school=school).first()
     styles = getSampleStyleSheet()
@@ -404,10 +497,11 @@ def schedule_duty_pdf(request, pk):
     for p in sched.papers.select_related('subject', 'grade', 'day', 'session').prefetch_related('paper_teachers__teacher__user'):
         for pt in p.paper_teachers.all():
             duties[(f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)].append(
-                (p.day.date, p.session.label, p.subject.name, p.grade.name, pt.get_role_display()))
+                (p.day.date, p.session.label, p.display_name, p.grade.name, pt.get_role_display()))
 
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{sched.name.replace(" ", "_")}_duties.pdf"'
+    resp['Cache-Control'] = 'no-store'
     doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=12*mm)
     els = []
     _pdf_header(els, school, branding, f"{sched.name} — INVIGILATION DUTIES", styles)
@@ -575,6 +669,10 @@ def admission_letter_pdf(request, pk):
     from reportlab.lib.units import mm
 
     school = _school(request)
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     app = get_object_or_404(AdmissionApplication, pk=pk, school=school)
     branding = SchoolBranding.objects.filter(school=school).first()
     letter, _ = AdmissionLetter.objects.get_or_create(
@@ -845,6 +943,9 @@ def result_slip_pdf(request, pk, student_id):
     school = _school(request)
     batch = get_object_or_404(ResultBatch.objects.select_related('setup', 'setup__grade'), pk=pk, school=school)
     student = get_object_or_404(Student, pk=student_id, school=school)
+    denied = pdf_gate_students(request, [student])
+    if denied:
+        return denied
     branding = SchoolBranding.objects.filter(school=school).first()
     subjects, students, results, ranking, subj_stats, n_results = _batch_stats(batch)
     rank = next((r['rank'] for r in ranking if r['student'].id == student.id), None)

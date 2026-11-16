@@ -1,0 +1,105 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  &rsaquo; <a href="{% url 'admin:app_list' app_label='feedback' %}">Testing &amp; Feedback Management</a>
+  &rsaquo; <a href="{% url 'admin:feedback_feedbackaccess_changelist' %}">Tester access</a>
+  &rsaquo; Manage testers
+</div>
+{% endblock %}
+
+{% block content %}
+<style>
+  .fb-manage .school-picker { margin: 0 0 1.5rem; display: flex; gap: .75rem; align-items: end; }
+  .fb-manage select { min-width: 22rem; }
+  .fb-manage table.fb-users { width: 100%; border-collapse: collapse; }
+  .fb-manage table.fb-users th, .fb-manage table.fb-users td {
+    padding: .55rem .75rem; border-bottom: 1px solid var(--hairline-color, #ddd); text-align: left; }
+  .fb-manage table.fb-users th { font-weight: 600; border-bottom: 2px solid var(--border-color, #ccc); }
+  .fb-manage .badge { display: inline-block; padding: .15rem .55rem; border-radius: 1rem; font-size: .78rem; font-weight: 600; }
+  .fb-manage .badge.on { background: #dcfce7; color: #166534; }
+  .fb-manage .badge.off { background: #f1f5f9; color: #64748b; }
+  .fb-manage .btn { padding: .3rem .9rem; border-radius: .375rem; border: 0; cursor: pointer; font-size: .8rem; }
+  .fb-manage .btn-enable { background: #2563eb; color: #fff; }
+  .fb-manage .btn-disable { background: #e2e8f0; color: #334155; }
+  .fb-manage .meta { color: var(--body-quiet-color, #777); font-size: .82rem; }
+</style>
+
+<div class="fb-manage">
+  <h1>Enable Visual Feedback Mode</h1>
+  <p class="meta">Pick a school, then enable or disable visual feedback per account.
+     Debugging is per-account — it never turns on for a whole school at once.</p>
+
+  <form method="get" class="school-picker">
+    <div>
+      <label for="school"><strong>1. Select school</strong></label><br>
+      <select name="school" id="school">
+        <option value="">— choose a school —</option>
+        {% for s in schools %}
+        <option value="{{ s.pk }}" {% if school and s.pk == school.pk %}selected{% endif %}>
+          {{ s.name }} ({{ s.code }})
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-enable">Show users</button>
+  </form>
+
+  {% if school %}
+    <h2>2. {{ school.name }} — user accounts</h2>
+    {% if users %}
+    <table class="fb-users">
+      <thead>
+        <tr>
+          <th>User</th><th>Role</th><th>Debugging</th>
+          <th>Feedback activity</th><th>Enabled by</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>
+            <strong>{{ u.get_full_name|default:u.username }}</strong><br>
+            <span class="meta">{{ u.username }}</span>
+          </td>
+          <td>{{ u.get_role_display }}</td>
+          <td>
+            {% if u.access and u.access.enabled %}
+              <span class="badge on">Enabled</span><br>
+              <span class="meta">since {{ u.access.enabled_at|date:"Y-m-d H:i" }}</span>
+            {% else %}
+              <span class="badge off">Disabled</span>
+            {% endif %}
+          </td>
+          <td class="meta">
+            {{ u.subs_count }} submitted &middot; {{ u.bugs_count }} bugs &middot; {{ u.open_count }} open
+            {% if u.subs_count %}
+              <br><a href="{% url 'admin:feedback_feedbacksubmission_changelist' %}?submitted_by__id__exact={{ u.pk }}">view history</a>
+            {% endif %}
+          </td>
+          <td class="meta">
+            {% if u.access and u.access.enabled_by %}{{ u.access.enabled_by.username }}{% else %}—{% endif %}
+          </td>
+          <td>
+            <form method="post" action="{% url 'admin:feedback_tester_toggle' %}">
+              {% csrf_token %}
+              <input type="hidden" name="user_id" value="{{ u.pk }}">
+              {% if u.access and u.access.enabled %}
+                <button type="submit" class="btn btn-disable">Disable</button>
+              {% else %}
+                <button type="submit" class="btn btn-enable">Enable</button>
+              {% endif %}
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p>No staff user accounts in this school.</p>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

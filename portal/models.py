@@ -136,6 +136,23 @@ ADMIN_ROLE_RIBBON_DEFAULTS = {
 ADMIN_ROLE_ORDER = list(ADMIN_ROLE_RIBBON_DEFAULTS.keys())
 
 
+class OpsRole(models.TextChoices):
+    """Operational roles a SUPPORT_STAFF member can be assigned. Each maps to a
+    dedicated dashboard + capability set (see staffops.permissions)."""
+    SECRETARY = 'SECRETARY', 'Secretary'
+    BURSAR = 'BURSAR', 'Bursar'
+    WATCHMAN = 'WATCHMAN', 'Watchman / Security Officer'
+    STOREKEEPER = 'STOREKEEPER', 'Storekeeper'
+    LIBRARIAN = 'LIBRARIAN', 'Librarian'
+    COOK = 'COOK', 'Cook / Kitchen Staff'
+    NURSE = 'NURSE', 'Nurse / School Clinic'
+    FARM_MANAGER = 'FARM_MANAGER', 'Farm Manager'
+
+
+# Roles that may have multiple holders vs. single-designated.
+OPS_SINGLE_ROLES = (OpsRole.SECRETARY,)
+
+
 class RoleRibbonStyle(SchoolOwnedModel):
     """Per-school override of an admin role's ribbon label/colour
     (School Settings > Branding)."""
@@ -1783,15 +1800,158 @@ class UpgradeRequest(SchoolOwnedModel):
 
 
 # ----------------------------------------------------------------------
+# 15b. Selective Student Payments — paid features bought per learner
+# ----------------------------------------------------------------------
+class PaidFeature(models.Model):
+    """Site-admin configured premium feature that can be bought per student.
+    Not school-owned — this is platform pricing configuration. `enforce_paywall`
+    stays False until a feature is deliberately switched on, so existing free
+    behaviour is preserved until then."""
+    class Scope(models.TextChoices):
+        STUDENT = 'STUDENT', 'Per student'
+        SCHOOL = 'SCHOOL', 'Whole school'
+
+    code = models.SlugField(max_length=50, unique=True,
+                            help_text='Stable key checked by access gates, e.g. exam_portal')
+    name = models.CharField(max_length=120)
+    description = models.TextField(blank=True)
+    scope = models.CharField(max_length=10, choices=Scope.choices, default=Scope.STUDENT)
+    unit_price = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text='KES per student per billing period. Blank = quote via WhatsApp only.')
+    billing_days = models.PositiveIntegerField(
+        null=True, blank=True, default=365,
+        help_text='How long an entitlement lasts once activated. Blank = does not expire.')
+    is_active = models.BooleanField(default=True)
+    enforce_paywall = models.BooleanField(
+        default=False,
+        help_text='When on, non-Pro schools need a per-student entitlement to use this feature.')
+
+    def __str__(self):
+        return f'{self.name} ({self.code})'
+
+
+class PaymentReferenceSequence(models.Model):
+    """Global sequence for student-payment references (SPR-YYYY-NNNNN)."""
+    year = models.PositiveIntegerField()
+    last_number = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = ('year',)
+
+
+class StudentPaymentRequest(SchoolOwnedModel):
+    """A school's request to buy a paid feature for selected students.
+    Amounts are snapshotted server-side — the browser never sets them."""
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        AWAITING_VERIFICATION = 'AWAITING_VERIFICATION', 'Awaiting verification'
+        PAID = 'PAID', 'Paid'
+        REJECTED = 'REJECTED', 'Rejected'
+        CANCELLED = 'CANCELLED', 'Cancelled'
+        EXPIRED = 'EXPIRED', 'Expired'
+
+    reference = models.CharField(max_length=20, unique=True, blank=True)
+    feature = models.ForeignKey(PaidFeature, on_delete=models.PROTECT,
+                                related_name='payment_requests')
+    requested_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True,
+                                     related_name='student_payment_requests')
+    student_count = models.PositiveIntegerField(default=0)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(max_length=24, choices=Status.choices,
+                              default=Status.PENDING, db_index=True)
+    whatsapp_opened_at = models.DateTimeField(null=True, blank=True)
+    verified_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='verified_student_payments')
+    verified_at = models.DateTimeField(null=True, blank=True)
+    payment_note = models.CharField(
+        max_length=200, blank=True,
+        help_text='Transaction reference recorded by the verifying admin.')
+    admin_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['school', 'feature', 'status'])]
+
+    def __str__(self):
+        return f'{self.reference} — {self.school.code} × {self.feature.code}'
+
+
+class StudentPaymentRequestItem(models.Model):
+    """Snapshot of one learner on a payment request (name/adm copied so the
+    audit trail survives later renames)."""
+    request = models.ForeignKey(StudentPaymentRequest, on_delete=models.CASCADE,
+                                related_name='items')
+    student = models.ForeignKey('Student', on_delete=models.CASCADE,
+                                related_name='payment_request_items')
+    student_name = models.CharField(max_length=200)
+    admission_number = models.CharField(max_length=50)
+
+    class Meta:
+        unique_together = ('request', 'student')
+
+    def __str__(self):
+        return f'{self.student_name} on {self.request_id}'
+
+
+class StudentEntitlement(SchoolOwnedModel):
+    """One learner's activated access to a paid feature. One row per
+    (student, feature) — re-verified payments update in place, so duplicate
+    entitlements cannot exist."""
+    class Status(models.TextChoices):
+        ACTIVE = 'ACTIVE', 'Active'
+        REVOKED = 'REVOKED', 'Revoked'
+
+    student = models.ForeignKey('Student', on_delete=models.CASCADE,
+                                related_name='entitlements')
+    feature = models.ForeignKey(PaidFeature, on_delete=models.PROTECT,
+                                related_name='entitlements')
+    source_request = models.ForeignKey(
+        StudentPaymentRequest, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='entitlements')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    starts_on = models.DateField()
+    expires_on = models.DateField(
+        null=True, blank=True, help_text='Blank = does not expire.')
+    granted_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='granted_entitlements')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('student', 'feature')
+        indexes = [models.Index(fields=['school', 'feature', 'status'])]
+
+    @property
+    def is_live(self):
+        return (self.status == self.Status.ACTIVE
+                and (self.expires_on is None or self.expires_on >= timezone.now().date()))
+
+    def __str__(self):
+        return f'{self.student} → {self.feature.code}'
+
+
+# ----------------------------------------------------------------------
 # 16. Support Staff Management
 # ----------------------------------------------------------------------
 class SupportStaffProfile(SchoolOwnedModel):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='support_staff_profile')
     full_name = models.CharField(max_length=255)
     role = models.CharField(max_length=100, help_text="e.g., Security, Nurse, Accountant, Secretary")
+    ops_role = models.CharField(
+        max_length=20, choices=OpsRole.choices, blank=True, default='',
+        help_text="Assigned operations role — unlocks the matching staffops dashboard.")
+    revoked_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Set when access is revoked (staff member left employment).")
     phone_number = models.CharField(max_length=20, validators=[RegexValidator(r"^\+?[0-9 \-]{7,20}$", message="Enter a valid phone number.")])
     must_change_password = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def is_revoked(self):
+        return self.revoked_at is not None
 
     def __str__(self):
         return f"{self.full_name} - {self.role}"
@@ -1912,12 +2072,55 @@ class Newsletter(SchoolOwnedModel):
     title = models.CharField(max_length=255)
     content = models.TextField()
     target_audience = models.CharField(max_length=20, choices=Audience.choices, default=Audience.ALL)
+    target_grades = models.ManyToManyField(
+        'GradeDefinition', blank=True, related_name='newsletters',
+        help_text="Optional class targeting — shown as the named classes on the newsletter.")
+    author = models.ForeignKey(
+        'User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='authored_newsletters')
+    image = models.ImageField(upload_to='newsletters/', null=True, blank=True)
+    attachment = models.FileField(upload_to='newsletter_files/', null=True, blank=True)
     is_published = models.BooleanField(default=False)
+    is_archived = models.BooleanField(default=False)
+    scheduled_for = models.DateTimeField(
+        null=True, blank=True,
+        help_text="Future publication time — the newsletter stays hidden until this passes.")
+    published_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ['-created_at']
+
+    @property
+    def is_scheduled(self):
+        from django.utils import timezone
+        return bool(self.is_published and self.scheduled_for
+                    and self.scheduled_for > timezone.now())
+
+    @property
+    def is_live(self):
+        """Visible to readers: published, not archived, schedule elapsed."""
+        from django.utils import timezone
+        return (self.is_published and not self.is_archived
+                and (not self.scheduled_for or self.scheduled_for <= timezone.now()))
+
+    @property
+    def status_label(self):
+        if self.is_archived:
+            return 'ARCHIVED'
+        if not self.is_published:
+            return 'DRAFT'
+        return 'SCHEDULED' if self.is_scheduled else 'PUBLISHED'
+
+    @classmethod
+    def live_qs(cls, school):
+        from django.utils import timezone
+        return cls.objects.filter(
+            school=school, is_published=True, is_archived=False,
+        ).filter(
+            models.Q(scheduled_for__isnull=True) | models.Q(scheduled_for__lte=timezone.now())
+        )
 
     def __str__(self):
         return self.title

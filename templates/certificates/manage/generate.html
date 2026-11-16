@@ -16,7 +16,7 @@
         {% include 'certificates/manage/partials/tabs.html' %}
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <form method="post" class="cm-card p-6 space-y-4" id="certForm">
+            <form method="post" class="cm-card p-6 space-y-4" id="certForm" enctype="multipart/form-data">
                 {% csrf_token %}
                 <div>
                     <label class="cm-label">Template</label>
@@ -59,6 +59,11 @@
                 <div>
                     <label class="cm-label">Date of issue</label>
                     <input type="date" name="issue_date" value="{{ today }}" class="cm-input" required>
+                </div>
+                <div>
+                    <label class="cm-label">Recipient photo (optional)</label>
+                    <input type="file" name="photo" accept="image/*" class="cm-input">
+                    <p class="text-[11px] text-slate-400 font-semibold mt-1">Printed top-right on the certificate. Blank = learner's photo, or a paste-in box.</p>
                 </div>
                 <div class="flex flex-wrap gap-2 pt-2">
                     <button type="submit" name="submit" value="1" class="cm-btn">Submit for approval</button>

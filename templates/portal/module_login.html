@@ -1,0 +1,39 @@
+{% extends 'assessments/learner/base.html' %}
+{% block title %}{{ label }} | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto mt-10">
+    <div class="as-card p-8">
+        <div class="text-center mb-6">
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">{{ label }}</h1>
+            <p class="text-sm text-slate-500 font-semibold mt-1">Sign in with the credentials your school administrator gave you.</p>
+        </div>
+        {% if locked %}
+        <div class="as-card card-amber p-4 text-sm font-bold text-amber-800 text-center">
+            Sign-in is locked after too many wrong tries. Ask your school administrator to reset your PIN.
+        </div>
+        {% else %}
+        <form method="POST" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="as-label">School code</label>
+                <input type="text" name="school_code" required autocomplete="off" class="as-input" placeholder="e.g. TST01" style="text-transform:uppercase">
+            </div>
+            <div>
+                <label class="as-label">Username</label>
+                <input type="text" name="username" required autocomplete="off" class="as-input" placeholder="Your portal username">
+            </div>
+            <div>
+                <label class="as-label">PIN</label>
+                <input type="password" name="pin" required inputmode="numeric" autocomplete="off" class="as-input" placeholder="4–8 digit PIN" maxlength="8">
+            </div>
+            <button type="submit" class="as-btn w-full justify-center" style="padding:0.9rem">Sign in</button>
+            {% if tries_left is not None and tries_left < 5 %}
+            <p class="text-center text-[10px] font-bold text-amber-600 uppercase tracking-widest">{{ tries_left }} tries left</p>
+            {% endif %}
+        </form>
+        {% endif %}
+        <p class="text-center text-[10px] text-slate-400 font-semibold mt-5">Forgot your PIN or can't sign in? Ask your school administrator — only they can reset it.</p>
+        <p class="text-center text-[10px] text-slate-300 font-semibold mt-2"><a href="{% url 'portal:login' %}" class="text-blue-700">Back to main sign in</a></p>
+    </div>
+</div>
+{% endblock %}

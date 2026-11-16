@@ -1,0 +1,51 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Kitchen Dashboard | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Kitchen</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Report shortages to the storekeeper and track your requests</p>
+    </div>
+    <a href="{% url 'staffops:kitchen_new' %}" class="cm-btn">＋ Report a shortage</a>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+    <a href="{% url 'staffops:kitchen_requests' %}" class="cm-card card-amber hoverable p-4 block">
+        <div class="cm-stat-num">{{ pending_count }}</div><div class="cm-stat-lbl">Awaiting storekeeper</div>
+    </a>
+    <a href="{% url 'staffops:kitchen_requests' %}" class="cm-card card-blue hoverable p-4 block">
+        <div class="cm-stat-num">{{ approved_count }}</div><div class="cm-stat-lbl">Approved / partial</div>
+    </a>
+    <a href="{% url 'staffops:kitchen_requests' %}" class="cm-card card-green hoverable p-4 block">
+        <div class="cm-stat-num">{{ fulfilled_count }}</div><div class="cm-stat-lbl">Fulfilled</div>
+    </a>
+    <a href="{% url 'staffops:kitchen_requests' %}" class="cm-card card-rose hoverable p-4 block">
+        <div class="cm-stat-num">{{ rejected_count }}</div><div class="cm-stat-lbl">Rejected</div>
+    </a>
+</div>
+
+<div class="cm-card overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+        <h2 class="font-black text-slate-900">My recent requests</h2>
+        <a href="{% url 'staffops:kitchen_requests' %}" class="text-xs font-bold text-emerald-700">All →</a>
+    </div>
+    <table class="w-full">
+        <tbody class="divide-y divide-slate-100">
+            {% for r in my_requests %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td">
+                    <a href="{% url 'staffops:kitchen_detail' r.pk %}" class="font-bold text-slate-800">{{ r.item.name }}</a>
+                    <div class="text-xs text-slate-400 font-semibold">{{ r.created_at|date:"M d, H:i" }}</div>
+                </td>
+                <td class="cm-td text-xs">{{ r.quantity_requested }} {{ r.item.get_unit_display }} · issued {{ r.issued_quantity }}</td>
+                <td class="cm-td">
+                    <span class="cm-badge {% if r.status == 'PENDING' %}cm-badge-amber{% elif r.status == 'FULFILLED' %}cm-badge-green{% elif r.status == 'REJECTED' %}cm-badge-rose{% else %}cm-badge-sky{% endif %}">{{ r.get_status_display }}</span>
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No requests yet — tap “Report a shortage” when you need supplies.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{# Per-role operations sub-navigation. `active` is set by each view. #}
+<div class="flex flex-wrap items-center gap-2 mb-6">
+{% if user_ops_role == 'SECRETARY' %}
+    <a href="{% url 'staffops:dashboard' %}" class="cm-tab {% if active == 'ops' %}on{% endif %}">Dashboard</a>
+    <a href="{% url 'portal:newsletter_list' %}" class="cm-tab">Newsletters</a>
+    <a href="{% url 'portal:newsletter_create' %}" class="cm-tab">New Newsletter</a>
+    <a href="{% url 'staffops:leaveout_list' %}" class="cm-tab {% if active == 'ops_leaveout' %}on{% endif %}">Leave-Out Sheets</a>
+    <a href="{% url 'staffops:student_directory' %}" class="cm-tab {% if active == 'ops_students' %}on{% endif %}">Student Search</a>
+    <a href="{% url 'staffops:movement_history' %}" class="cm-tab {% if active == 'ops_history' %}on{% endif %}">Gate History</a>
+{% elif user_ops_role == 'BURSAR' %}
+    <a href="{% url 'staffops:dashboard' %}" class="cm-tab {% if active == 'ops' %}on{% endif %}">Dashboard</a>
+    <a href="{% url 'portal:finance_dashboard' %}" class="cm-tab">Finance</a>
+    <a href="{% url 'portal:record_payment' %}" class="cm-tab">Record Payment</a>
+{% elif user_ops_role == 'WATCHMAN' %}
+    <a href="{% url 'staffops:dashboard' %}" class="cm-tab {% if active == 'ops' %}on{% endif %}">Dashboard</a>
+    <a href="{% url 'staffops:gate_visitors' %}" class="cm-tab {% if active == 'ops_visitors' %}on{% endif %}">Visitor Register</a>
+    <a href="{% url 'staffops:gate_movement' %}" class="cm-tab {% if active == 'ops_movement' %}on{% endif %}">Student Entry/Exit</a>
+    <a href="{% url 'staffops:movement_present' %}" class="cm-tab {% if active == 'ops_present' %}on{% endif %}">Inside Now</a>
+    <a href="{% url 'staffops:movement_history' %}" class="cm-tab {% if active == 'ops_history' %}on{% endif %}">History</a>
+{% elif user_ops_role == 'STOREKEEPER' %}
+    <a href="{% url 'staffops:dashboard' %}" class="cm-tab {% if active == 'ops' %}on{% endif %}">Dashboard</a>
+    <a href="{% url 'staffops:inv_items' %}" class="cm-tab {% if active == 'ops_inventory' %}on{% endif %}">Inventory</a>
+    <a href="{% url 'staffops:inv_receive' %}" class="cm-tab {% if active == 'ops_receive' %}on{% endif %}">Receive</a>
+    <a href="{% url 'staffops:inv_issue' %}" class="cm-tab {% if active == 'ops_issue' %}on{% endif %}">Issue</a>
+    <a href="{% url 'staffops:inv_adjust' %}" class="cm-tab {% if active == 'ops_adjust' %}on{% endif %}">Adjust</a>
+    <a href="{% url 'staffops:shortage_queue' %}" class="cm-tab {% if active == 'ops_shortages' %}on{% endif %}">Shortage Requests</a>
+    <a href="{% url 'staffops:inv_reports' %}" class="cm-tab {% if active == 'ops_reports' or active == 'ops_history' %}on{% endif %}">Reports</a>
+{% elif user_ops_role == 'LIBRARIAN' %}
+    <a href="{% url 'staffops:dashboard' %}" class="cm-tab {% if active == 'ops' %}on{% endif %}">Dashboard</a>
+    <a href="{% url 'portal:library_dashboard' %}" class="cm-tab">Library</a>
+{% elif user_ops_role == 'COOK' %}
+    <a href="{% url 'staffops:dashboard' %}" class="cm-tab {% if active == 'ops' %}on{% endif %}">Dashboard</a>
+    <a href="{% url 'staffops:kitchen_new' %}" class="cm-tab {% if active == 'ops_kitchen_new' %}on{% endif %}">Report Shortage</a>
+    <a href="{% url 'staffops:kitchen_requests' %}" class="cm-tab {% if active == 'ops_kitchen' %}on{% endif %}">My Requests</a>
+    <a href="{% url 'staffops:inv_items' %}" class="cm-tab {% if active == 'ops_inventory' %}on{% endif %}">Stock List</a>
+{% elif request.user.role == 'ADMIN' %}
+    <a href="{% url 'staffops:admin_dashboard' %}" class="cm-tab {% if active == 'ops_admin' %}on{% endif %}">Overview</a>
+    <a href="{% url 'staffops:leaveout_list' %}" class="cm-tab {% if active == 'ops_leaveout' %}on{% endif %}">Leave-Out</a>
+    <a href="{% url 'staffops:gate_visitors' %}" class="cm-tab {% if active == 'ops_visitors' %}on{% endif %}">Visitors</a>
+    <a href="{% url 'staffops:gate_movement' %}" class="cm-tab {% if active == 'ops_movement' %}on{% endif %}">Movement</a>
+    <a href="{% url 'staffops:inv_items' %}" class="cm-tab {% if active == 'ops_inventory' %}on{% endif %}">Inventory</a>
+    <a href="{% url 'staffops:shortage_queue' %}" class="cm-tab {% if active == 'ops_shortages' %}on{% endif %}">Shortages</a>
+    <a href="{% url 'portal:support_staff_list' %}" class="cm-tab">Staff Roles</a>
+{% endif %}
+</div>

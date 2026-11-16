@@ -1,0 +1,61 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Inventory | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Inventory{% if read_only %} <span class="cm-badge cm-badge-slate">view only</span>{% endif %}</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">{{ items|length }} items{% if low %} · <span class="text-amber-600">{{ low|length }} low on stock</span>{% endif %}</p>
+    </div>
+    {% if not read_only %}
+    <div class="flex gap-2">
+        <a href="{% url 'staffops:inv_item_new' %}" class="cm-btn">＋ Item</a>
+        <a href="{% url 'staffops:inv_receive' %}" class="cm-btn-ghost">Receive</a>
+        <a href="{% url 'staffops:inv_issue' %}" class="cm-btn-ghost">Issue</a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="cm-card p-4 mb-4">
+    <form method="get" class="flex flex-wrap items-center gap-3">
+        <input type="text" name="q" value="{{ q }}" placeholder="Name or code…" class="cm-input flex-1 min-w-[12rem]">
+        <select name="category" class="cm-input w-auto">
+            <option value="">All categories</option>
+            {% for c in categories %}<option value="{{ c }}" {% if cat == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="cm-btn-ghost">Filter</button>
+    </form>
+</div>
+
+<div class="cm-card overflow-hidden">
+    <div class="overflow-x-auto">
+    <table class="w-full">
+        <thead><tr class="bg-slate-50/60">
+            <th class="cm-th">Item</th><th class="cm-th">Code</th><th class="cm-th">Category</th><th class="cm-th">In stock</th>
+            <th class="cm-th">Min level</th><th class="cm-th">Location</th><th class="cm-th">Unit cost</th><th class="cm-th"></th>
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+            {% for i in items %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td font-bold">{{ i.name }}{% if i.is_low %} <span class="cm-badge cm-badge-amber">low</span>{% endif %}
+                    {% if i.expiry_date %}<div class="text-xs text-slate-400 font-semibold">exp {{ i.expiry_date|date:"M Y" }}</div>{% endif %}</td>
+                <td class="cm-td text-xs">{{ i.code|default:"—" }}</td>
+                <td class="cm-td text-xs">{{ i.category|default:"—" }}</td>
+                <td class="cm-td font-bold {% if i.is_low %}text-amber-600{% endif %}">{{ i.quantity }} {{ i.get_unit_display }}</td>
+                <td class="cm-td text-xs">{{ i.min_level }}</td>
+                <td class="cm-td text-xs">{{ i.location|default:"—" }}</td>
+                <td class="cm-td text-xs">{% if i.unit_cost %}{{ i.unit_cost }}{% else %}—{% endif %}</td>
+                <td class="cm-td text-right">
+                    {% if not read_only %}
+                    <a href="{% url 'staffops:inv_item_edit' i.pk %}" class="cm-mini cm-mini-blue">Edit</a>
+                    <a href="{% url 'staffops:inv_history' %}?item={{ i.pk }}" class="cm-mini cm-mini-slate">Ledger</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="8" class="p-10 text-center text-sm text-slate-400 font-semibold">No inventory items yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

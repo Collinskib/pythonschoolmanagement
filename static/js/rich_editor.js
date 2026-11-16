@@ -488,4 +488,39 @@
         }
         return tinymce.get(selector.replace(/^#/, ''));
     };
+
+    /* ---------------- compact inline editor ----------------
+     * For short rich-text fields (MCQ options, matching pairs): a floating
+     * toolbar on focus with word-style formatting only — bold, italic,
+     * underline, sub/superscript, special characters. No block layout:
+     * content stays an inline fragment, so no <p> wrappers.
+     *
+     * Usage:
+     *   <div class="opt-ed">…html…</div>
+     *   <script>initInlineRichEditor('.opt-ed', {baseUrl});</script>
+     *   // or per element: initInlineRichEditor(el, {baseUrl})
+     * Read the HTML back with el.innerHTML (e.g. into a hidden input).
+     */
+    window.initInlineRichEditor = function (target, opts) {
+        opts = opts || {};
+        tinymce.init({
+            selector: typeof target === 'string' ? target : undefined,
+            target: typeof target === 'string' ? undefined : target,
+            base_url: opts.baseUrl,
+            suffix: '.min',
+            license_key: 'gpl',
+            promotion: false,
+            branding: false,
+            menubar: false,
+            inline: true,
+            plugins: 'autolink lists charmap',
+            toolbar: 'bold italic underline | subscript superscript | charmap removeformat',
+            valid_elements: 'b,strong,i,em,u,sub,sup,span[style],br,a[href|target|title]',
+            forced_root_block: false,
+            paste_remove_spans: false,
+            paste_strip_class_attributes: 'all',
+            content_style: 'body{font-family:inherit;font-size:inherit;color:inherit}',
+            charmap_append: EXTRA_CHARMAP,
+        });
+    };
 })();

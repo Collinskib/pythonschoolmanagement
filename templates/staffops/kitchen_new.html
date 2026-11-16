@@ -1,0 +1,52 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Report a Shortage | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Report a Shortage</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Tell the storekeeper what the kitchen needs</p>
+    </div>
+    <a href="{% url 'staffops:kitchen_requests' %}" class="cm-btn-ghost">My requests →</a>
+</div>
+
+<div class="cm-card p-6 max-w-2xl">
+    <form method="post" class="space-y-5">
+        {% csrf_token %}
+        <div>
+            <label class="cm-label">Item needed *</label>
+            <select name="item_id" class="cm-input" required>
+                <option value="">— choose from the stores catalogue —</option>
+                {% for i in items %}<option value="{{ i.pk }}">{{ i.name }}{% if i.category %} ({{ i.category }}){% endif %}</option>{% endfor %}
+            </select>
+            <p class="text-xs font-semibold text-slate-400 mt-1">Can't find it? Ask the storekeeper to add it to the catalogue.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+            <div>
+                <label class="cm-label">We have now (if known)</label>
+                <input type="number" name="kitchen_quantity" step="0.01" min="0" class="cm-input" placeholder="e.g. 2">
+            </div>
+            <div>
+                <label class="cm-label">Quantity needed *</label>
+                <input type="number" name="quantity_requested" step="0.01" min="0.01" class="cm-input" required placeholder="e.g. 10">
+            </div>
+        </div>
+        <div>
+            <label class="cm-label">Why is it needed?</label>
+            <input type="text" name="reason" class="cm-input" placeholder="e.g. Rice finished — lunch for Thursday">
+        </div>
+        <div>
+            <label class="cm-label">How urgent?</label>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                {% for code, label in urgencies %}
+                <label class="cursor-pointer">
+                    <input type="radio" name="urgency" value="{{ code }}" {% if code == 'NORMAL' %}checked{% endif %} class="peer sr-only">
+                    <span class="block text-center py-3 rounded-xl border-2 border-slate-200 font-black text-xs uppercase tracking-widest text-slate-500
+                        peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition-all">{{ label }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+        <button type="submit" class="cm-btn w-full justify-center py-4">Send to storekeeper</button>
+    </form>
+</div>
+{% endblock %}

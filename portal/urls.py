@@ -5,7 +5,7 @@ from django.conf import settings
 from django.views.static import serve
 from django.views.generic.base import RedirectView
 from django.contrib.auth import views as auth_views
-from . import api, mobile_api, pathway_selector, views
+from . import api, mobile_api, pathway_selector, payment_views, views, views_loginupdate
 from django.contrib.sitemaps.views import sitemap
 from .views import BlogSitemap, PortalSitemap, CategorySitemap, SwapSitemap
 
@@ -176,6 +176,7 @@ urlpatterns = [
     path('reports/newsletters/create/', views.newsletter_create, name='newsletter_create'),
     path('reports/newsletters/edit/<int:pk>/', views.newsletter_edit, name='newsletter_edit'),
     path('reports/newsletters/publish/<int:pk>/', views.newsletter_publish, name='newsletter_publish'),
+    path('reports/newsletters/archive/<int:pk>/', views.newsletter_archive, name='newsletter_archive'),
     path('reports/newsletters/delete/<int:pk>/', views.newsletter_delete, name='newsletter_delete'),
     path('reports/newsletters/view/<int:pk>/', views.newsletter_detail, name='newsletter_detail'),
     path('reports/newsletters/preview/<int:pk>/', views.newsletter_preview, name='newsletter_preview'),
@@ -190,6 +191,13 @@ urlpatterns = [
     path('reports/view-rankings/', views.view_rankings, name='view_rankings'),
     path('reports/completion/', views.marks_completion_view, name='marks_completion'),
     path('reports/progress/', views.progress_report_view, name='progress_report'),
+    path('reports/progress/students/', views.progress_student_options, name='progress_student_options'),
+    path('payments/', payment_views.payments_dashboard, name='payments_dashboard'),
+    path('payments/<slug:feature_code>/select/', payment_views.payment_select_students, name='payment_select'),
+    path('payments/<slug:feature_code>/students.json', payment_views.payment_students_json, name='payment_students_json'),
+    path('payments/r/<str:reference>/', payment_views.payment_request_detail, name='payment_request_detail'),
+    path('payments/r/<str:reference>/wa-open/', payment_views.payment_whatsapp_open, name='payment_whatsapp_open'),
+    path('payments/r/<str:reference>/cancel/', payment_views.payment_request_cancel, name='payment_request_cancel'),
     path('reports/progress/pdf/', views.progress_report_pdf, name='progress_report_pdf'),
     path('reports/transcripts/', views.transcripts_view, name='transcripts'),
     path('reports/transcripts/html/', views.transcripts_html_view, name='transcripts_html'),
@@ -325,6 +333,7 @@ urlpatterns = [
     path('support-staff/list/', views.list_support_staff, name='support_staff_list'),
     path('support-staff/list/download/', views.download_support_staff_list_excel, name='download_support_staff_list'),
     path('support-staff/edit/<int:pk>/', views.edit_support_staff, name='edit_support_staff'),
+    path('support-staff/access/<int:pk>/toggle/', views.toggle_support_staff_access, name='toggle_support_staff_access'),
     path('support-staff/delete/<int:pk>/', views.delete_support_staff, name='delete_support_staff'),
     path('support-staff/bulk-upload/', views.bulk_upload_support_staff, name='bulk_upload_support_staff'),
     path('support-staff/template/download/', views.download_support_staff_template, name='download_support_staff_template'),
@@ -368,6 +377,8 @@ urlpatterns = [
     path('schedule/<int:pk>/', views_portals.schedule_detail, name='schedule_detail'),
     path('schedule/<int:pk>/generate/', views_portals.schedule_generate, name='schedule_generate'),
     path('schedule/<int:pk>/move/', views_portals.schedule_move, name='schedule_move'),
+    path('schedule/<int:pk>/add-paper/', views_portals.schedule_add_paper, name='schedule_add_paper'),
+    path('schedule/<int:pk>/delete-paper/', views_portals.schedule_delete_paper, name='schedule_delete_paper'),
     path('schedule/<int:pk>/assign-teachers/', views_portals.schedule_assign_teachers, name='schedule_assign_teachers'),
     path('schedule/<int:pk>/publish/', views_portals.schedule_publish, name='schedule_publish'),
     path('schedule/<int:pk>/pdf/', views_portals.schedule_pdf, name='schedule_pdf'),
@@ -387,4 +398,28 @@ urlpatterns = [
     path('analysis/batch/<int:pk>/template/', views_portals.analysis_excel_template, name='analysis_excel_template'),
     path('analysis/batch/<int:pk>/upload/', views_portals.analysis_excel_upload, name='analysis_excel_upload'),
     path('analysis/batch/<int:pk>/slip/<int:student_id>/', views_portals.result_slip_pdf, name='result_slip_pdf'),
+
+    # Login Update blueprint v1.1 — role portals (PIN sign-in)
+    path('portals/<str:role>/', views_loginupdate.module_signin, name='module_signin'),
+    path('portal-accounts/', views_loginupdate.portal_accounts, name='portal_accounts'),
+    path('portal-accounts/<int:pk>/toggle/', views_loginupdate.portal_account_toggle, name='portal_account_toggle'),
+    path('portal-accounts/<int:pk>/reset-pin/', views_loginupdate.portal_account_reset_pin, name='portal_account_reset_pin'),
+
+    # Student portal (admission no + PIN)
+    path('student-portal/', views_loginupdate.student_signin, name='student_signin'),
+    path('student-portal/home/', views_loginupdate.student_home, name='student_home'),
+    path('student-portal/logout/', views_loginupdate.student_logout, name='student_logout'),
+
+    # Mwalimu Hub member portal
+    path('hub-portal/', views_loginupdate.hub_landing, name='hub_landing'),
+    path('hub-portal/home/', views_loginupdate.hub_home, name='hub_home'),
+    path('hub-portal/pay/', views_loginupdate.hub_confirm_payment, name='hub_confirm_payment'),
+    path('hub-portal/logout/', views_loginupdate.hub_logout, name='hub_logout'),
+    path('hub-portal/manage/', views_loginupdate.hub_manage, name='hub_manage'),
+    path('hub-portal/publish/<int:paper_id>/', views_loginupdate.publish_to_hub, name='publish_to_hub'),
+
+    # Public document verification
+    path('verify/', views_loginupdate.verify_home, name='verify_home'),
+    path('verify/<str:doc_key>/', views_loginupdate.verify_lookup, name='verify_lookup'),
+    path('verify/<str:doc_key>/<uuid:token>/', views_loginupdate.verify_result, name='verify_result'),
 ]

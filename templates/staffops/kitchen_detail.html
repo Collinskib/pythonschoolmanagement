@@ -1,0 +1,27 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Request #{{ req.pk }} | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">{{ req.item.name }}</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Request #{{ req.pk }} · reported {{ req.created_at|date:"M d, Y H:i" }}</p>
+    </div>
+    <a href="{% url 'staffops:kitchen_requests' %}" class="cm-btn-ghost">← My requests</a>
+</div>
+
+<div class="cm-card p-6 max-w-2xl">
+    <div class="flex items-center justify-between mb-6">
+        <span class="cm-badge {% if req.status == 'PENDING' %}cm-badge-amber{% elif req.status == 'FULFILLED' %}cm-badge-green{% elif req.status == 'REJECTED' %}cm-badge-rose{% else %}cm-badge-sky{% endif %}">{{ req.get_status_display }}</span>
+        <span class="cm-badge {% if req.urgency == 'CRITICAL' %}cm-badge-rose{% elif req.urgency == 'HIGH' %}cm-badge-amber{% else %}cm-badge-slate{% endif %}">{{ req.get_urgency_display }} urgency</span>
+    </div>
+    <dl class="grid grid-cols-2 gap-4 text-sm">
+        <div><span class="cm-label">You asked for</span><p class="font-bold">{{ req.quantity_requested }} {{ req.item.get_unit_display }}</p></div>
+        <div><span class="cm-label">Kitchen had</span><p class="font-bold">{{ req.kitchen_quantity|default:"?" }}</p></div>
+        <div><span class="cm-label">Approved</span><p class="font-bold">{{ req.approved_quantity|default:"—" }}</p></div>
+        <div><span class="cm-label">Issued to you</span><p class="font-bold">{{ req.issued_quantity }} {{ req.item.get_unit_display }}</p></div>
+        <div class="col-span-2"><span class="cm-label">Your reason</span><p class="font-semibold">{{ req.reason }}</p></div>
+        {% if req.remarks %}<div class="col-span-2"><span class="cm-label">Storekeeper's note</span><p class="font-semibold">{{ req.remarks }}</p></div>{% endif %}
+        {% if req.reviewed_by %}<div class="col-span-2"><span class="cm-label">Handled by</span><p class="font-semibold">{{ req.reviewed_by.get_full_name|default:"Storekeeper" }} · {{ req.reviewed_at|date:"M d, H:i" }}</p></div>{% endif %}
+    </dl>
+</div>
+{% endblock %}

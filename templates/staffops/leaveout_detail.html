@@ -1,0 +1,72 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}{{ sheet.reference }} | Mwalimu Ease{% endblock %}
+{% block extra_css %}
+{% include 'certificates/manage/partials/styles.html' %}
+<style>
+    @media print {
+        body * { visibility: hidden; }
+        #gatePass, #gatePass * { visibility: visible; }
+        #gatePass { position: absolute; inset: 0; width: 100%; box-shadow: none !important; border: 2px solid #000 !important; }
+        .no-print { display: none !important; }
+    }
+</style>
+{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6 no-print">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">{{ sheet.reference }}</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Leave-out sheet — created {{ sheet.created_at|date:"M d, Y H:i" }}{% if sheet.created_by %} by {{ sheet.created_by.get_full_name|default:sheet.created_by.username }}{% endif %}</p>
+    </div>
+    <div class="flex gap-2 flex-wrap">
+        <a href="{% url 'staffops:leaveout_detail' sheet.pk %}?print=1" onclick="window.print();return false;" class="cm-btn-ghost">🖨 Print</a>
+        {% if can_edit %}
+            {% if sheet.status == 'PENDING' or sheet.status == 'APPROVED' %}
+            <a href="{% url 'staffops:leaveout_edit' sheet.pk %}" class="cm-btn-ghost">Edit</a>
+            {% endif %}
+            {% if sheet.status == 'PENDING' %}
+            <form method="post" action="{% url 'staffops:leaveout_action' sheet.pk %}"><input type="hidden" name="action" value="approve">{% csrf_token %}<button class="cm-btn">Approve</button></form>
+            {% endif %}
+            {% if sheet.status == 'PENDING' or sheet.status == 'APPROVED' %}
+            <form method="post" action="{% url 'staffops:leaveout_action' sheet.pk %}" onsubmit="return confirm('Cancel this leave-out sheet?')"><input type="hidden" name="action" value="cancel">{% csrf_token %}<button class="cm-btn-ghost">Cancel Sheet</button></form>
+            {% endif %}
+            {% if sheet.status == 'RELEASED' %}
+            <form method="post" action="{% url 'staffops:leaveout_action' sheet.pk %}"><input type="hidden" name="action" value="returned">{% csrf_token %}<button class="cm-btn">Mark Returned</button></form>
+            {% endif %}
+        {% endif %}
+        <a href="{% url 'staffops:leaveout_list' %}" class="cm-btn-ghost">← All sheets</a>
+    </div>
+</div>
+
+<div class="cm-card p-8" id="gatePass">
+    <div class="text-center border-b-2 border-slate-900 pb-4 mb-6">
+        <h2 class="text-2xl font-black tracking-tight">STUDENT LEAVE-OUT SHEET</h2>
+        <p class="text-sm font-bold text-slate-600 mt-1">{{ school.name|default:"School" }} · Ref: <span class="font-black">{{ sheet.reference }}</span></p>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-x-8 gap-y-4 text-sm">
+        <div><span class="cm-label">Student</span><p class="font-black text-lg">{{ sheet.student.first_name }} {{ sheet.student.last_name }}</p></div>
+        <div><span class="cm-label">Admission No</span><p class="font-black text-lg">{{ sheet.student.admission_number }}</p></div>
+        <div><span class="cm-label">Class</span><p class="font-bold">{% if sheet.student.grade %}{{ sheet.student.grade.name }}{% if sheet.student.stream %} {{ sheet.student.stream.name }}{% endif %}{% else %}—{% endif %}</p></div>
+        <div><span class="cm-label">Status</span><p class="font-bold">{{ sheet.get_status_display }}</p></div>
+        <div><span class="cm-label">Reason for leaving</span><p class="font-bold">{{ sheet.reason }}</p></div>
+        <div><span class="cm-label">Departure date &amp; time</span><p class="font-bold">{{ sheet.departure_at|date:"l, M d Y · H:i" }}</p></div>
+        <div><span class="cm-label">Expected return</span><p class="font-bold">{% if sheet.expected_return_at %}{{ sheet.expected_return_at|date:"l, M d Y · H:i" }}{% else %}—{% endif %}</p></div>
+        <div><span class="cm-label">Collected by</span><p class="font-bold">{{ sheet.collected_by }}{% if sheet.collector_phone %} · {{ sheet.collector_phone }}{% endif %}</p></div>
+        <div><span class="cm-label">Authorised by</span><p class="font-bold">{{ sheet.authorized_by }}</p></div>
+        {% if sheet.remarks %}<div class="md:col-span-2"><span class="cm-label">Remarks</span><p class="font-semibold">{{ sheet.remarks }}</p></div>{% endif %}
+    </div>
+
+    <hr class="cm-divider">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+        <div><span class="cm-label">Issued by</span><p class="font-bold">{{ sheet.created_by.get_full_name|default:"—" }}</p></div>
+        <div><span class="cm-label">Approved by</span><p class="font-bold">{{ sheet.approved_by.get_full_name|default:"—" }}{% if sheet.approved_at %}<br>{{ sheet.approved_at|date:"M d, H:i" }}{% endif %}</p></div>
+        <div><span class="cm-label">Released at gate by</span><p class="font-bold">{{ sheet.released_by.get_full_name|default:"—" }}{% if sheet.released_at %}<br>{{ sheet.released_at|date:"M d, H:i" }}{% endif %}</p></div>
+        <div><span class="cm-label">Returned</span><p class="font-bold">{{ sheet.returned_at|date:"M d, H:i"|default:"—" }}</p></div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-8 mt-10 text-xs">
+        <div class="border-t border-slate-400 pt-2"><p class="font-bold text-slate-500">Authorising signature</p></div>
+        <div class="border-t border-slate-400 pt-2"><p class="font-bold text-slate-500">Gate officer signature</p></div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,186 @@
+/* MwalimuEase Visual Feedback widget — scoped styles (precompiled Tailwind
+   doesn't cover these, so everything is namespaced .mef-). */
+
+#mef-root, #mef-root * { box-sizing: border-box; }
+
+.mef-hidden { display: none !important; }
+
+/* ── Launcher button ─────────────────────────────────────────────── */
+.mef-launch {
+    position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 9990;
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .65rem 1.05rem; border: 0; border-radius: 999px;
+    background: #1e293b; color: #f8fafc;
+    font: 600 .83rem/1 ui-sans-serif, system-ui, sans-serif;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .28), 0 2px 6px rgba(15, 23, 42, .18);
+    cursor: pointer;
+    transition: transform .16s cubic-bezier(.23,1,.32,1), background .16s, box-shadow .16s;
+}
+.mef-launch:hover { background: #4f46e5; transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(79, 70, 229, .35); }
+.mef-launch:active { transform: translateY(0); }
+.mef-launch svg { width: 15px; height: 15px; flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) { .mef-launch { transition: none; } }
+
+/* ── Popover menu ────────────────────────────────────────────────── */
+.mef-menu {
+    position: fixed; right: 1.25rem; bottom: 4.6rem; z-index: 9991;
+    width: 19rem; background: #fff; border: 1px solid #e2e8f0;
+    border-radius: .9rem; box-shadow: 0 18px 50px rgba(15, 23, 42, .22);
+    padding: .55rem; transform-origin: bottom right;
+    animation: mef-pop .18s cubic-bezier(.23,1,.32,1);
+    font-family: ui-sans-serif, system-ui, sans-serif;
+}
+@keyframes mef-pop { from { opacity: 0; transform: scale(.94) translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .mef-menu { animation: none; } }
+
+.mef-menu-title {
+    font-size: .7rem; font-weight: 800; letter-spacing: .08em;
+    text-transform: uppercase; color: #94a3b8; padding: .4rem .6rem .5rem;
+}
+.mef-opt {
+    display: flex; align-items: center; gap: .7rem; width: 100%;
+    padding: .65rem .6rem; border: 0; border-radius: .55rem;
+    background: transparent; text-align: left; cursor: pointer;
+    font: 600 .86rem/1.25 ui-sans-serif, system-ui, sans-serif; color: #0f172a;
+    transition: background .12s;
+}
+.mef-opt:hover { background: #eef2ff; }
+.mef-opt small { display: block; font-weight: 500; color: #64748b; font-size: .72rem; margin-top: .15rem; }
+.mef-opt .mef-ic {
+    width: 2rem; height: 2rem; border-radius: .55rem; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+}
+.mef-opt .mef-ic svg { width: 16px; height: 16px; }
+.mef-ic-bug { background: #fee2e2; color: #dc2626; }
+.mef-ic-idea { background: #fef3c7; color: #d97706; }
+.mef-ic-gen { background: #e0e7ff; color: #4f46e5; }
+.mef-menu-foot {
+    margin-top: .35rem; padding: .55rem .6rem .3rem;
+    border-top: 1px solid #f1f5f9; display: flex; justify-content: space-between;
+    align-items: center;
+}
+.mef-menu-foot a { font: 600 .75rem/1 ui-sans-serif, system-ui; color: #4f46e5; text-decoration: none; }
+.mef-menu-foot a:hover { text-decoration: underline; }
+
+/* ── Element-selection affordances ───────────────────────────────── */
+.mef-pick-banner {
+    position: fixed; top: 1rem; left: 50%; transform: translateX(-50%);
+    z-index: 9999; display: flex; align-items: center; gap: .8rem;
+    background: #1e293b; color: #f8fafc; border-radius: 999px;
+    padding: .55rem .6rem .55rem 1.1rem;
+    font: 600 .8rem/1 ui-sans-serif, system-ui, sans-serif;
+    box-shadow: 0 10px 30px rgba(15,23,42,.35);
+    animation: mef-drop .22s cubic-bezier(.23,1,.32,1);
+}
+@keyframes mef-drop { from { opacity: 0; transform: translate(-50%, -8px); } }
+.mef-pick-banner button {
+    border: 0; border-radius: 999px; padding: .4rem .8rem; cursor: pointer;
+    font: 700 .75rem/1 ui-sans-serif, system-ui; background: #334155; color: #e2e8f0;
+}
+.mef-pick-banner button:hover { background: #475569; }
+
+.mef-hl {
+    position: fixed; z-index: 9998; pointer-events: none;
+    border: 2px solid #4f46e5; border-radius: 4px;
+    background: rgba(79, 70, 229, .08);
+    transition: top .08s, left .08s, width .08s, height .08s;
+}
+.mef-hl-tag {
+    position: fixed; z-index: 9999; pointer-events: none;
+    background: #4f46e5; color: #fff; border-radius: 4px 4px 4px 0;
+    padding: .2rem .5rem; font: 700 .68rem/1.4 ui-monospace, monospace;
+    max-width: 22rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+body.mef-picking, body.mef-picking * { cursor: crosshair !important; }
+
+/* ── Form modal ──────────────────────────────────────────────────── */
+.mef-overlay {
+    position: fixed; inset: 0; z-index: 9995;
+    background: rgba(15, 23, 42, .45); backdrop-filter: blur(2px);
+    display: flex; align-items: center; justify-content: center; padding: 1rem;
+    animation: mef-fade .16s ease-out;
+}
+@keyframes mef-fade { from { opacity: 0; } }
+
+.mef-dialog {
+    width: 100%; max-width: 34rem; max-height: 92vh; overflow-y: auto;
+    background: #fff; border-radius: 1rem; padding: 1.4rem 1.5rem 1.5rem;
+    box-shadow: 0 30px 80px rgba(15, 23, 42, .35);
+    animation: mef-rise .22s cubic-bezier(.23,1,.32,1);
+    font-family: ui-sans-serif, system-ui, sans-serif;
+}
+@keyframes mef-rise { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) {
+    .mef-dialog, .mef-overlay { animation: none; }
+}
+
+.mef-dialog h2 { font-size: 1.05rem; font-weight: 800; color: #0f172a; margin: 0; }
+.mef-dialog .mef-sub { font-size: .78rem; color: #64748b; margin: .3rem 0 1rem; }
+
+.mef-el-chip {
+    display: flex; align-items: flex-start; gap: .6rem;
+    background: #eef2ff; border: 1px solid #c7d2fe; border-radius: .6rem;
+    padding: .55rem .7rem; margin-bottom: 1rem; font-size: .76rem; color: #3730a3;
+}
+.mef-el-chip code { font-family: ui-monospace, monospace; font-size: .72rem; word-break: break-all; }
+.mef-el-chip button {
+    margin-left: auto; border: 0; background: transparent; color: #6366f1;
+    font-size: 1rem; line-height: 1; cursor: pointer; padding: 0 .1rem;
+}
+.mef-el-chip button:hover { color: #dc2626; }
+
+.mef-field { margin-bottom: .85rem; }
+.mef-field label {
+    display: block; font-size: .74rem; font-weight: 700; color: #334155;
+    margin-bottom: .3rem; letter-spacing: .01em;
+}
+.mef-field input[type=text], .mef-field select, .mef-field textarea {
+    width: 100%; border: 1px solid #cbd5e1; border-radius: .5rem;
+    padding: .55rem .7rem; font: 500 .85rem/1.4 ui-sans-serif, system-ui;
+    color: #0f172a; background: #fff;
+}
+.mef-field input:focus, .mef-field select:focus, .mef-field textarea:focus {
+    outline: 2px solid #a5b4fc; outline-offset: 0; border-color: #6366f1;
+}
+.mef-field textarea { min-height: 6.5rem; resize: vertical; }
+.mef-field .hint { font-size: .7rem; color: #94a3b8; margin-top: .25rem; }
+.mef-field input[type=file] { font-size: .8rem; color: #475569; width: 100%; }
+
+.mef-row { display: flex; gap: .8rem; }
+.mef-row .mef-field { flex: 1; }
+
+.mef-actions { display: flex; gap: .6rem; justify-content: flex-end; margin-top: 1.1rem; }
+.mef-btn {
+    border: 0; border-radius: .55rem; padding: .6rem 1.15rem; cursor: pointer;
+    font: 700 .82rem/1 ui-sans-serif, system-ui; transition: background .14s;
+}
+.mef-btn-primary { background: #4f46e5; color: #fff; }
+.mef-btn-primary:hover { background: #4338ca; }
+.mef-btn-primary:disabled { background: #a5b4fc; cursor: wait; }
+.mef-btn-ghost { background: #f1f5f9; color: #334155; }
+.mef-btn-ghost:hover { background: #e2e8f0; }
+
+.mef-err {
+    background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c;
+    border-radius: .5rem; padding: .55rem .7rem; font-size: .78rem;
+    margin-bottom: .85rem;
+}
+
+/* success state */
+.mef-done { text-align: center; padding: 1.5rem 0 .5rem; }
+.mef-done .mef-check {
+    width: 3.2rem; height: 3.2rem; margin: 0 auto .9rem; border-radius: 50%;
+    background: #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center;
+}
+.mef-done .mef-check svg { width: 1.6rem; height: 1.6rem; }
+.mef-done .mef-ref {
+    font: 700 .95rem/1 ui-monospace, monospace; color: #4f46e5;
+    background: #eef2ff; display: inline-block; padding: .35rem .8rem;
+    border-radius: .45rem; margin: .5rem 0 .9rem;
+}
+.mef-done p { font-size: .82rem; color: #475569; }
+
+.mef-redact { color: transparent !important; text-shadow: none !important;
+    background: #0f172a !important; border-radius: 3px; }

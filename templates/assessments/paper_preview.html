@@ -1,4 +1,5 @@
 {% extends 'portal/base.html' %}
+{% load custom_filters %}
 {% block title %}{{ paper.title }} — Preview{% endblock %}
 {% block extra_css %}{% include 'assessments/partials/styles.html' %}
 <style>
@@ -116,8 +117,8 @@
                     <tr>
                         <td style="font-weight:800">{{ num }}</td>
                         <td>
-                            {% if item.question.is_objective %}{{ item.question.correct_answer_text|default:'—' }}{% endif %}
-                            {% if item.question.expected_answer %}<div style="{% if item.question.is_objective %}margin-top:0.3rem; color:#475569; font-size:0.8rem{% endif %}">{{ item.question.expected_answer|linebreaksbr }}</div>{% endif %}
+                            {% if item.question.is_objective %}<span class="rich-text">{{ item.question.correct_answer_text|default:'—'|qhtml }}</span>{% endif %}
+                            {% if item.question.expected_answer %}<div class="rich-text" style="{% if item.question.is_objective %}margin-top:0.3rem; color:#475569; font-size:0.8rem{% endif %}">{{ item.question.expected_answer|qhtml }}</div>{% endif %}
                             {% if not item.question.is_objective and not item.question.expected_answer %}<span style="color:#94a3b8">— no scheme notes —</span>{% endif %}
                         </td>
                         <td style="font-weight:700; text-align:center">{{ item.marks|floatformat:"-1" }}</td>
@@ -128,8 +129,8 @@
                     <tr>
                         <td style="font-weight:800">{{ num }}</td>
                         <td>
-                            {% if item.question.is_objective %}{{ item.question.correct_answer_text|default:'—' }}{% endif %}
-                            {% if item.question.expected_answer %}<div style="{% if item.question.is_objective %}margin-top:0.3rem; color:#475569; font-size:0.8rem{% endif %}">{{ item.question.expected_answer|linebreaksbr }}</div>{% endif %}
+                            {% if item.question.is_objective %}<span class="rich-text">{{ item.question.correct_answer_text|default:'—'|qhtml }}</span>{% endif %}
+                            {% if item.question.expected_answer %}<div class="rich-text" style="{% if item.question.is_objective %}margin-top:0.3rem; color:#475569; font-size:0.8rem{% endif %}">{{ item.question.expected_answer|qhtml }}</div>{% endif %}
                             {% if not item.question.is_objective and not item.question.expected_answer %}<span style="color:#94a3b8">— no scheme notes —</span>{% endif %}
                         </td>
                         <td style="font-weight:700; text-align:center">{{ item.marks|floatformat:"-1" }}</td>

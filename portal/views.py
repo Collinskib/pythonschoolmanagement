@@ -306,6 +306,30 @@ def mwalimu_hub_products(request):
     with open(products_path, 'r', encoding='utf-8') as f:
         return JsonResponse(json.load(f), safe=False)
 
+def _finance_admin(user):
+    """True for ADMIN or a support-staff member assigned the Bursar role."""
+    if user.role == User.Role.ADMIN:
+        return True
+    from staffops.permissions import can_finance
+    return can_finance(user)
+
+
+def _library_admin(user):
+    """True for ADMIN or a support-staff member assigned the Librarian role."""
+    if user.role == User.Role.ADMIN:
+        return True
+    from staffops.permissions import can_library
+    return can_library(user)
+
+
+def _newsletter_editor(user):
+    """True for ADMIN or a support-staff member assigned the Secretary role."""
+    if user.role == User.Role.ADMIN:
+        return True
+    from staffops.permissions import can_newsletters
+    return can_newsletters(user)
+
+
 def admin_required(view_func):
     """Decorator to ensure user is authenticated and has ADMIN role."""
     @wraps(view_func)
@@ -359,6 +383,7 @@ try:
 except ImportError:
     SocialAccount = None
 
+from .payments import pdf_gate_school, pdf_gate_students
 from .models import (
     School, GradeDefinition, StreamDefinition, Student,
     TeacherProfile, User, Subject, Mark, Assessment, SchoolBranding,
@@ -375,7 +400,7 @@ from .models import (
     ElectiveGroup, ElectiveGroupSubject, ActivityLog, SchoolEvent, PasswordResetRequest,
     Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
     Notification, AdminRole, RoleRibbonStyle, role_ribbon_styles,
-    ADMIN_ROLE_RIBBON_DEFAULTS, ADMIN_ROLE_ORDER,
+    ADMIN_ROLE_RIBBON_DEFAULTS, ADMIN_ROLE_ORDER, OpsRole, OPS_SINGLE_ROLES,
 )
 from .forms import PasswordResetRequestForm
 from .notifications import (
@@ -389,13 +414,23 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.units import inch
 from reportlab.lib import colors
 
-def add_pdf_watermark_and_footer(c, school):
+def add_pdf_watermark_and_footer(c, school, student=None, verify_url=None):
     """
     Adds a 'TEST ONLY' watermark for free accounts and a marketing footer.
     For pro accounts, adds a subtle 'Powered by' footer.
+    Pass `student` for learner-scoped documents: an individually paid
+    learner's paperwork prints clean even when the school is not Pro.
+    Pass `verify_url` to stamp the public-verification QR bottom-left.
     """
+    if verify_url:
+        from .verifyqr import draw_verify_qr
+        draw_verify_qr(c, verify_url, 0.55 * inch, 0.32 * inch, 0.5 * inch)
     width, height = c._pagesize
-    if not school.is_paid:
+    paid = school.is_paid
+    if not paid and student is not None:
+        from .payments import student_is_pro
+        paid = student_is_pro(student)
+    if not paid:
         # Watermark
         c.saveState()
         c.setFont("Helvetica-Bold", 50)
@@ -503,7 +538,7 @@ def _track_subject_combinations(school, track):
 
 @login_required
 def library_dashboard(request):
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can access the library.")
         return redirect('portal:dashboard')
 
@@ -537,7 +572,7 @@ def library_dashboard(request):
 
 @login_required
 def book_list(request):
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can access the library.")
         return redirect('portal:dashboard')
 
@@ -567,7 +602,7 @@ def book_list(request):
 
 @login_required
 def add_book(request):
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         return redirect('portal:library_dashboard')
         
     school = request.user.school
@@ -602,7 +637,7 @@ def add_book(request):
 
 @login_required
 def edit_book(request, pk):
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         return redirect('portal:library_dashboard')
         
     school = request.user.school
@@ -640,7 +675,7 @@ def edit_book(request, pk):
 @login_required
 @require_POST
 def delete_book(request, pk):
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         return redirect('portal:library_dashboard')
         
     book = get_object_or_404(Book, pk=pk, school=request.user.school)
@@ -651,7 +686,7 @@ def delete_book(request, pk):
 
 @login_required
 def manage_categories(request):
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         return redirect('portal:library_dashboard')
         
     school = request.user.school
@@ -673,7 +708,7 @@ def manage_categories(request):
 
 @login_required
 def issue_book(request):
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can access the library.")
         return redirect('portal:dashboard')
 
@@ -781,7 +816,7 @@ def issue_book(request):
 
 @login_required
 def get_filtered_students(request):
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can access the library.")
         return redirect('portal:dashboard')
 
@@ -802,7 +837,7 @@ def get_filtered_students(request):
 
 @login_required
 def borrowing_list(request):
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can access the library.")
         return redirect('portal:dashboard')
 
@@ -831,7 +866,7 @@ def borrowing_list(request):
 @login_required
 @require_POST
 def return_book(request, pk):
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can access the library.")
         return redirect('portal:dashboard')
 
@@ -880,7 +915,7 @@ def return_book(request, pk):
 @login_required
 def borrowing_letter(request, pk):
     """Printable overdue-book letter with school branding, for one borrowing."""
-    if request.user.role != User.Role.ADMIN:
+    if not _library_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can access the library.")
         return redirect('portal:dashboard')
 
@@ -964,8 +999,8 @@ def finance_dashboard(request):
     - Support Staff: Access denied.
     - Parents: Access denied.
     """
-    # RESTRICTED: Support staff cannot access finance
-    if request.user.role == User.Role.SUPPORT_STAFF:
+    # RESTRICTED: Support staff cannot access finance (Bursar role excepted)
+    if request.user.role == User.Role.SUPPORT_STAFF and not _finance_admin(request.user):
         messages.error(request, "Access Denied: Support staff cannot access finance.")
         return redirect('portal:support_staff_home')
     
@@ -974,7 +1009,7 @@ def finance_dashboard(request):
         messages.error(request, "Access Denied: Parents cannot access finance.")
         return redirect('portal:parent_dashboard')
     
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         teacher = getattr(request.user, 'teacher_profile', None)
         if teacher and teacher.is_class_teacher:
             # If they are a class teacher, send them to their specific class view
@@ -1226,7 +1261,7 @@ def finance_dashboard(request):
 @require_POST
 def finance_send_reminders(request):
     """Compose fee-balance reminders for every student with an outstanding balance."""
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can send reminders.")
         return redirect('portal:finance_dashboard')
 
@@ -1266,7 +1301,7 @@ def finance_send_reminders(request):
 @login_required
 def finance_dashboard_export(request):
     """Download the fee dashboard as an Excel report."""
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied.")
         return redirect('portal:dashboard')
 
@@ -1316,7 +1351,7 @@ def fee_categories(request):
     """
     RESTRICTED: Only administrators can create new fee categories.
     """
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can manage fee categories.")
         return redirect('portal:dashboard')
     
@@ -1337,7 +1372,7 @@ def edit_fee_category(request, pk):
     """
     RESTRICTED: Only administrators can edit fee categories.
     """
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can modify fee categories.")
         return redirect('portal:dashboard')
     
@@ -1358,7 +1393,7 @@ def delete_fee_category(request, pk):
     """
     RESTRICTED: Only administrators can delete fee categories.
     """
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can delete fee categories.")
         return redirect('portal:dashboard')
     
@@ -1373,7 +1408,7 @@ def fee_structure(request):
     """
     RESTRICTED: Only administrators can define the fee structure for different grades.
     """
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can manage the fee structure.")
         return redirect('portal:dashboard')
         
@@ -1418,7 +1453,7 @@ def assign_fees_bulk(request):
     """
     RESTRICTED: Only administrators can assign fees in bulk to entire grades or streams.
     """
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can perform bulk fee assignments.")
         return redirect('portal:dashboard')
         
@@ -1484,7 +1519,7 @@ def stream_finance_view(request):
     selected_grade_id = request.GET.get('grade')
     
     # Permission Check
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         teacher = getattr(request.user, 'teacher_profile', None)
         if not (teacher and teacher.is_class_teacher and teacher.assigned_grade_id):
             messages.error(request, "Access Denied: You are not a class teacher.")
@@ -1541,7 +1576,7 @@ def stream_finance_view(request):
 
 @login_required
 def download_stream_finance_xlsx(request, stream_id):
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         return redirect('portal:dashboard')
         
     school = request.user.school
@@ -1598,7 +1633,7 @@ def student_finance_detail(request, student_id):
     student = get_object_or_404(Student, id=student_id, school=school)
     
     # Permission Check
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         teacher = getattr(request.user, 'teacher_profile', None)
         # Check if teacher is the class teacher for THIS student's stream
         if not _is_class_teacher_of_student(teacher, student):
@@ -1614,8 +1649,8 @@ def student_finance_detail(request, student_id):
         school=school
     ).exclude(id__in=assigned_structure_ids).select_related('category', 'grade').order_by('grade__name', 'category__name', 'term')
     
-    # Determine if the current user has modification rights (Admin or Class Teacher for this student)
-    can_modify = request.user.role == User.Role.ADMIN
+    # Determine if the current user has modification rights (Admin/Bursar or Class Teacher for this student)
+    can_modify = _finance_admin(request.user)
     if not can_modify:
         teacher = getattr(request.user, 'teacher_profile', None)
         can_modify = _is_class_teacher_of_student(teacher, student)
@@ -1631,7 +1666,7 @@ def student_finance_detail(request, student_id):
         'transactions': transactions,
         'available_structures': available_structures,
         'payment_methods': Transaction.Method.choices,
-        'is_admin': request.user.role == User.Role.ADMIN,
+        'is_admin': _finance_admin(request.user),
         'can_modify': can_modify,
         'ledger_entries': ledger_entries,
         'ledger_balance': ledger_balance,
@@ -1646,7 +1681,7 @@ def assign_fee_individual(request, student_id):
     student = get_object_or_404(Student, id=student_id, school=school)
     
     # Permission Check
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         teacher = getattr(request.user, 'teacher_profile', None)
         if not _is_class_teacher_of_student(teacher, student):
             messages.error(request, "Access Denied: You cannot assign fees to this student.")
@@ -1679,31 +1714,51 @@ def assign_fee_individual(request, student_id):
 
 @login_required
 def finance_student_search(request):
-    """Search-first picker for payments: admission no., name or guardian phone."""
-    if request.user.role in (User.Role.PARENT, User.Role.SUPPORT_STAFF):
+    """Student picker for payments: browse by grade/stream or search by
+    admission no., name or guardian phone."""
+    if request.user.role == User.Role.PARENT or (
+            request.user.role == User.Role.SUPPORT_STAFF
+            and not _finance_admin(request.user)):
         return JsonResponse({'error': 'forbidden'}, status=403)
     school = request.user.school
     q = (request.GET.get('q') or '').strip()
+    grade_id = request.GET.get('grade') or ''
+    stream_id = request.GET.get('stream') or ''
+    browsing = bool(request.GET.get('all')) or grade_id.isdigit() or stream_id.isdigit()
     results = []
-    if len(q) >= 2:
-        students = Student.objects.filter(school=school, is_alumni=False).filter(
-            Q(admission_number__icontains=q)
-            | Q(first_name__icontains=q)
-            | Q(last_name__icontains=q)
-            | Q(parent_links__parent__payout_phone__icontains=q)
-            | Q(parent_links__parent__username__icontains=q)
-        ).select_related('grade', 'stream').distinct()[:15]
+    if len(q) >= 2 or browsing:
+        students = Student.objects.filter(school=school, is_alumni=False)
+        if grade_id.isdigit():
+            students = students.filter(grade_id=int(grade_id))
+        if stream_id.isdigit():
+            students = students.filter(stream_id=int(stream_id))
+        if len(q) >= 2:
+            students = students.filter(
+                Q(admission_number__icontains=q)
+                | Q(first_name__icontains=q)
+                | Q(last_name__icontains=q)
+                | Q(parent_links__parent__payout_phone__icontains=q)
+                | Q(parent_links__parent__username__icontains=q)
+            ).distinct()
+        students = list(students.select_related('grade', 'stream').order_by(
+            'grade__sequence', 'grade__name', 'stream__name',
+            'first_name', 'last_name')[:60])
+        ids = [st.id for st in students]
+        billed = {row['student']: row['s'] or Decimal('0') for row in
+                  StudentFee.objects.filter(student_id__in=ids)
+                  .values('student').annotate(s=Sum('amount_due'))}
+        paid = {row['student']: row['s'] or Decimal('0') for row in
+                StudentFee.objects.filter(student_id__in=ids)
+                .values('student').annotate(s=Sum('amount_paid'))}
         for st in students:
-            fees = StudentFee.objects.filter(student=st)
-            billed = fees.aggregate(s=Sum('amount_due'))['s'] or Decimal('0')
-            paid = fees.aggregate(s=Sum('amount_paid'))['s'] or Decimal('0')
+            net = billed.get(st.id, Decimal('0')) - paid.get(st.id, Decimal('0'))
             results.append({
                 'id': st.id,
                 'name': f"{st.first_name} {st.last_name}",
                 'admission_number': st.admission_number,
                 'class': f"{st.grade.name} {st.stream.name}" if st.stream else (st.grade.name if st.grade else ''),
-                'balance': float(max(billed - paid, Decimal('0'))),
-                'credit': float(max(paid - billed, Decimal('0'))),
+                'balance': float(max(net, Decimal('0'))),
+                'credit': float(max(-net, Decimal('0'))),
             })
     return JsonResponse({'results': results})
 
@@ -1713,7 +1768,7 @@ def finance_student_fees(request, student_id):
     """JSON: open invoices for the payment split form."""
     school = request.user.school
     student = get_object_or_404(Student, pk=student_id, school=school)
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         teacher = getattr(request.user, 'teacher_profile', None)
         if not _is_class_teacher_of_student(teacher, student):
             return JsonResponse({'error': 'forbidden'}, status=403)
@@ -1744,10 +1799,11 @@ def record_payment(request):
     RESTRICTED: Admins or the student's Class Teacher.
     """
     school = request.user.school
-    is_admin = request.user.role == User.Role.ADMIN
+    is_admin = _finance_admin(request.user)
 
     if request.method == 'GET':
-        if request.user.role in (User.Role.PARENT, User.Role.SUPPORT_STAFF):
+        if request.user.role == User.Role.PARENT or (
+                request.user.role == User.Role.SUPPORT_STAFF and not is_admin):
             messages.error(request, "Access Denied.")
             return redirect('portal:dashboard')
         if not is_admin and not getattr(request.user, 'teacher_profile', None):
@@ -1755,6 +1811,8 @@ def record_payment(request):
             return redirect('portal:dashboard')
         return render(request, 'portal/finance/record_payment.html', {
             'payment_methods': Transaction.Method.choices,
+            'grades': GradeDefinition.objects.filter(school=school).order_by('sequence', 'name'),
+            'streams': StreamDefinition.objects.filter(school=school).select_related('grade').order_by('grade__sequence', 'name'),
         })
 
     # POST — either a split (student_id + pay_<fee_id> amounts) or a single
@@ -1859,7 +1917,7 @@ def payment_receipt_group(request, group):
         messages.error(request, "Receipt not found.")
         return redirect('portal:finance_dashboard')
     first = txns.first()
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         teacher = getattr(request.user, 'teacher_profile', None)
         if not _is_class_teacher_of_student(teacher, first.student_fee.student):
             messages.error(request, "Access Denied.")
@@ -1882,7 +1940,7 @@ def verify_transaction(request, pk):
     """Match an unverified deposit — posts the payment to the student ledger."""
     school = request.user.school
     txn = get_object_or_404(Transaction, pk=pk, school=school)
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can verify deposits.")
         return redirect('portal:dashboard')
     if txn.verified:
@@ -1923,7 +1981,7 @@ def reject_transaction(request, pk):
     so a plain delete is a clean reversal."""
     school = request.user.school
     txn = get_object_or_404(Transaction, pk=pk, school=school)
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can reject deposits.")
         return redirect('portal:dashboard')
     if txn.verified:
@@ -1939,7 +1997,7 @@ def reject_transaction(request, pk):
 @login_required
 def expenses_income(request):
     """Expenses & Income tab: auto-posted verified payments vs recorded expenses."""
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can view expenses and income.")
         return redirect('portal:dashboard')
     school = request.user.school
@@ -1983,7 +2041,7 @@ def expenses_income(request):
 @login_required
 @require_POST
 def delete_expense(request, pk):
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied.")
         return redirect('portal:dashboard')
     expense = get_object_or_404(Expense, pk=pk, school=request.user.school)
@@ -1997,7 +2055,7 @@ def delete_expense(request, pk):
 def transport_routes(request):
     """Transport routes & rates manager — test routes are excluded from
     invoicing/sync, routes can be archived (blueprint F4/F5)."""
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied: Only administrators can manage routes.")
         return redirect('portal:dashboard')
     school = request.user.school
@@ -2043,7 +2101,7 @@ def transport_routes(request):
 @login_required
 @require_POST
 def archive_route(request, pk):
-    if request.user.role != User.Role.ADMIN:
+    if not _finance_admin(request.user):
         messages.error(request, "Access Denied.")
         return redirect('portal:dashboard')
     route = get_object_or_404(TransportRoute, pk=pk, school=request.user.school)
@@ -9773,6 +9831,10 @@ def student_id_cards_pdf(request):
         messages.error(request, "No students selected for printing.")
         return redirect('portal:student_id_cards')
 
+    denied = pdf_gate_students(request, students)
+    if denied:
+        return denied
+
     if request.GET.get('preview') == '1':
         missing = [s for s in students if not s.photo]
         return render(request, 'portal/students/id_cards_pdf_confirm.html', {
@@ -9842,6 +9904,10 @@ def staff_id_cards_pdf(request):
         return redirect('portal:dashboard')
 
     school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     qs = TeacherProfile.objects.filter(school=school).select_related('user')
     if request.GET.get('teacher'):
         qs = qs.filter(pk=request.GET['teacher'])
@@ -10024,6 +10090,10 @@ def bulk_delete_students(request):
 @login_required
 def print_student_registry(request):
     school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     students = Student.objects.filter(school=school).select_related('grade', 'stream')
     
     # Get school branding
@@ -12985,8 +13055,9 @@ def _trend_point(label, avg_pct, grading_system):
 def progress_report_view(request):
     school = request.user.school
     report_type = request.GET.get('type', 'student')
-    
+
     grades = GradeDefinition.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
     all_subjects = Subject.objects.filter(school=school).exclude(name__icontains="test")
     years = Assessment.objects.filter(school=school).values_list('academic_year', flat=True).distinct().order_by('-academic_year')
     
@@ -13101,6 +13172,7 @@ def progress_report_view(request):
     context = {
         'report_type': report_type,
         'grades': grades,
+        'streams': streams,
         'all_subjects': all_subjects,
         'grade_subject_map': _grade_subject_map(school),
         'years': years,
@@ -13117,6 +13189,29 @@ def progress_report_view(request):
         'progress_student': student if report_type == 'student' else None,
     }
     return render(request, 'portal/reports/progress_report.html', context)
+
+
+@login_required
+def progress_student_options(request):
+    """JSON learner list feeding the progress-report class picker —
+    ?grade_id= or ?stream_id= scopes the returned students."""
+    school = request.user.school
+    qs = (Student.objects.filter(school=school, is_alumni=False)
+          .select_related('grade', 'stream'))
+    stream_id, grade_id = request.GET.get('stream_id'), request.GET.get('grade_id')
+    if stream_id:
+        qs = qs.filter(stream_id=stream_id)
+    elif grade_id:
+        qs = qs.filter(grade_id=grade_id)
+    else:
+        return JsonResponse({'students': []})
+    students = [{
+        'id': s.pk,
+        'name': f'{s.first_name} {s.last_name}'.strip(),
+        'adm': s.admission_number,
+        'cls': f'{s.grade.name if s.grade else ""} {s.stream.name if s.stream else ""}'.strip(),
+    } for s in qs.order_by('first_name', 'last_name')[:400]]
+    return JsonResponse({'students': students})
 
 
 @staff_required
@@ -13161,6 +13256,13 @@ def progress_report_pdf(request):
         messages.error(request, "Choose what to print first (student, class or subject).")
         return redirect('portal:progress_report')
 
+    # Pro gate: student/class PDFs are per-learner (every learner in scope
+    # must be covered); the subject aggregate is a school-level document.
+    denied = (pdf_gate_students(request, students) if students
+              else pdf_gate_school(request))
+    if denied:
+        return denied
+
     # Preview / confirmation step with missing-branding warning
     if request.GET.get('preview') == '1':
         return render(request, 'portal/reports/progress_pdf_confirm.html', {
@@ -13171,8 +13273,9 @@ def progress_report_pdf(request):
             'query': request.GET.urlencode().replace('preview=1', '').replace('&&', '&').strip('&'),
         })
 
+    base_url = request.build_absolute_uri('/')
     if rtype == 'student':
-        pdf = build_student_progress_pdf(school, branding, students[0], year)
+        pdf = build_student_progress_pdf(school, branding, students[0], year, base_url=base_url)
         resp = HttpResponse(pdf, content_type='application/pdf')
         resp['Content-Disposition'] = (
             f'attachment; filename="progress-{students[0].admission_number}.pdf"')
@@ -13183,7 +13286,7 @@ def progress_report_pdf(request):
             messages.error(request, "No learners found for that class.")
             return redirect('portal:progress_report')
         if request.GET.get('zip') == '1':
-            blob = build_students_zip(school, branding, students, year)
+            blob = build_students_zip(school, branding, students, year, base_url=base_url)
             resp = HttpResponse(blob, content_type='application/zip')
             resp['Content-Disposition'] = (
                 f'attachment; filename="progress-{grade.name}.zip"')
@@ -13205,7 +13308,7 @@ def progress_report_pdf(request):
         log_activity(request, f"Downloaded {title} ({grade.name})", category='OTHER')
         return resp
 
-    pdf = build_subject_progress_pdf(school, branding, subject, grade, year)
+    pdf = build_subject_progress_pdf(school, branding, subject, grade, year, base_url=base_url)
     resp = HttpResponse(pdf, content_type='application/pdf')
     resp['Content-Disposition'] = (
         f'attachment; filename="progress-{subject.code or subject.name}.pdf"')
@@ -14820,6 +14923,10 @@ def download_report_pdf(request):
     elif grade_id:
         students = students.filter(grade_id=grade_id)
 
+    denied = pdf_gate_students(request, students)
+    if denied:
+        return denied
+
     # Get weights as direct percentage contributions.
     weights, valid_assessment_ids = parse_assessment_weights(request, selected_assessment_ids)
     if not weights:
@@ -14889,6 +14996,15 @@ def download_report_pdf(request):
     target_students = students
     ranking_students = students
     students = list(students)
+    # Login-update blueprint: mint a public-verification token per learner so
+    # every assessment report carries a scannable QR + lookup link.
+    from .views_loginupdate import mint_verify_token
+    _verify_urls = {}
+    for _s in students:
+        _tok = mint_verify_token(
+            school, 'assessment-report', f'{_s.pk}',
+            f'{_s.first_name} {_s.last_name} — {assessment_names}')
+        _verify_urls[_s.pk] = request.build_absolute_uri(_tok.verify_path())
     grade_category_ids = {
         s.grade.category_id for s in students
         if hasattr(s, 'grade') and s.grade and getattr(s.grade, 'category_id', None)
@@ -15124,7 +15240,7 @@ def download_report_pdf(request):
             row_idx += 1
 
             if y < 2.5 * inch: # Page break logic
-                add_pdf_watermark_and_footer(c, school)
+                add_pdf_watermark_and_footer(c, school, student)
                 c.showPage()
                 y = height - 1 * inch
                 c.setFont("Helvetica", 9)
@@ -15204,7 +15320,7 @@ def download_report_pdf(request):
             )
             if pw_rec:
                 if y < 4.3 * inch:
-                    add_pdf_watermark_and_footer(c, school)
+                    add_pdf_watermark_and_footer(c, school, student)
                     c.showPage()
                     y = height - 1.5 * inch
                 c.setFillColor(INDIGO)
@@ -15265,7 +15381,7 @@ def download_report_pdf(request):
 
         # --- ENSURE ENOUGH SPACE FOR REMARKS ---
         if y < 3.5 * inch:
-            add_pdf_watermark_and_footer(c, school)
+            add_pdf_watermark_and_footer(c, school, student)
             c.showPage()
             y = height - 1.5 * inch
             c.setFont("Helvetica", 9)
@@ -15328,7 +15444,7 @@ def download_report_pdf(request):
             
             # Safety check after each block
             if y < 1.5 * inch:
-                add_pdf_watermark_and_footer(c, school)
+                add_pdf_watermark_and_footer(c, school, student)
                 c.showPage()
                 y = height - 1.5 * inch
                 c.setFont("Helvetica", 9)
@@ -15344,7 +15460,7 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_500)
         c.drawCentredString(width/2, 0.7 * inch, "This report has been issued without erasure, alteration and is only valid with official school stamp.")
 
-        add_pdf_watermark_and_footer(c, school)
+        add_pdf_watermark_and_footer(c, school, student)
         c.showPage()
     c.save()
     return response
@@ -15448,6 +15564,10 @@ def generate_reports_html(request):
         # If target_students is already a list-like or cannot be iterated,
         # leave it as-is; subsequent code handles mock lists.
         pass
+
+    denied = pdf_gate_students(request, target_students)
+    if denied:
+        return denied
 
     # Assessments targeted at specific grades must never be considered for
     # students outside those grades — for selected columns, weights, history
@@ -16565,11 +16685,12 @@ class BlogHomeView(ListView):
     model = BlogPost
     template_name = 'portal/blog/home.html'
     context_object_name = 'posts'
+    paginate_by = 10
 
     def get_queryset(self):
         return BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED)\
             .select_related('category')\
-            .order_by('-created_at')[:10]
+            .order_by('-created_at')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -16589,6 +16710,12 @@ class BlogHomeView(ListView):
             status=BlogPost.Status.PUBLISHED
         ).select_related('category').order_by('-created_at')[:5]
 
+        # Lead story + index split — lead treatment only on the first page.
+        posts = context['posts']
+        first_page = not context['is_paginated'] or context['page_obj'].number == 1
+        context['lead_post'] = posts[0] if first_page and posts else None
+        context['index_posts'] = posts[1:] if first_page else posts
+
         return context
 
 class BlogCategoryListView(ListView):
@@ -16607,6 +16734,9 @@ class BlogCategoryListView(ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['category'] = self.category
+        context['categories'] = BlogCategory.objects.annotate(
+            published_count=Count('posts', filter=Q(posts__status=BlogPost.Status.PUBLISHED))
+        ).filter(published_count__gt=0)
         context['recent_posts'] = BlogPost.objects.filter(
             status=BlogPost.Status.PUBLISHED
         ).select_related('category').order_by('-created_at')[:5]
@@ -16817,7 +16947,11 @@ def support_staff_home(request):
     except SupportStaffProfile.DoesNotExist:
         messages.error(request, "Profile not found. Please contact administrator.")
         return redirect('portal:logout')
-    
+
+    # Staff with an operations role land on their dedicated dashboard
+    if support_staff_profile.ops_role and not support_staff_profile.is_revoked:
+        return redirect('staffops:dashboard')
+
     # Get announcements for this school
     announcements = Announcement.objects.filter(school=school, is_active=True).order_by('-created_at')
     
@@ -16886,6 +17020,15 @@ def add_support_staff(request):
         full_name = request.POST.get('full_name')
         role = request.POST.get('role')
         phone_number = request.POST.get('phone_number')
+        ops_role = request.POST.get('ops_role', '')
+        if ops_role not in OpsRole.values:
+            ops_role = ''
+        conflict = _ops_role_conflict(school, ops_role)
+        if conflict:
+            messages.error(request, conflict)
+            return render(request, 'portal/support_staff/add_staff.html', {
+                'ops_roles': OpsRole.choices, 'active': 'support_staff',
+            })
 
         # Generate username and password
         username_base = full_name.lower().replace(' ', '.')
@@ -16915,6 +17058,7 @@ def add_support_staff(request):
             user=user,
             full_name=full_name,
             role=role,
+            ops_role=ops_role,
             phone_number=phone_number
         )
 
@@ -16935,7 +17079,9 @@ def add_support_staff(request):
             'active': 'support_staff'
         })
 
-    return render(request, 'portal/support_staff/add_staff.html', {'active': 'support_staff'})
+    return render(request, 'portal/support_staff/add_staff.html', {
+        'ops_roles': OpsRole.choices, 'active': 'support_staff',
+    })
 
 
 @login_required
@@ -16990,10 +17136,22 @@ def edit_support_staff(request, pk):
         full_name = request.POST.get('full_name')
         role = request.POST.get('role')
         phone_number = request.POST.get('phone_number')
+        ops_role = request.POST.get('ops_role', '')
 
         staff.full_name = full_name
         staff.role = role
         staff.phone_number = phone_number
+        if ops_role in OpsRole.values or ops_role == '':
+            err = _ops_role_conflict(request.user.school, ops_role, exclude_pk=staff.pk)
+            if err:
+                messages.error(request, err)
+                return render(request, 'portal/support_staff/edit_staff.html', {
+                    'staff': staff, 'ops_roles': OpsRole.choices,
+                    'active': 'support_staff',
+                })
+            if staff.ops_role != ops_role:
+                log_activity(request, f"Changed ops role for {staff.full_name}: {staff.ops_role or '—'} → {ops_role or '—'}", category='UPDATE')
+            staff.ops_role = ops_role
         staff.save()
 
         messages.success(request, f"Support staff '{full_name}' updated successfully.")
@@ -17001,8 +17159,50 @@ def edit_support_staff(request, pk):
 
     return render(request, 'portal/support_staff/edit_staff.html', {
         'staff': staff,
+        'ops_roles': OpsRole.choices,
         'active': 'support_staff'
     })
+
+
+def _ops_role_conflict(school, ops_role, exclude_pk=None):
+    """Single-designated roles (e.g. Secretary) can only have one holder."""
+    if ops_role not in OPS_SINGLE_ROLES:
+        return None
+    qs = SupportStaffProfile.objects.filter(
+        school=school, ops_role=ops_role, revoked_at__isnull=True)
+    if exclude_pk:
+        qs = qs.exclude(pk=exclude_pk)
+    holder = qs.first()
+    if holder:
+        return (f"{OpsRole(ops_role).label} is already assigned to "
+                f"{holder.full_name}. Reassign it from their account first.")
+    return None
+
+
+@login_required
+@require_POST
+def toggle_support_staff_access(request, pk):
+    """Revoke (or restore) a support staff member's system access."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can manage staff access.")
+        return redirect('portal:dashboard')
+
+    staff = get_object_or_404(SupportStaffProfile, pk=pk, school=request.user.school)
+    if staff.is_revoked:
+        staff.revoked_at = None
+        staff.user.is_active = True
+        staff.user.save(update_fields=['is_active'])
+        staff.save(update_fields=['revoked_at'])
+        log_activity(request, f"Restored access for support staff {staff.full_name}", category='UPDATE')
+        messages.success(request, f"Access restored for {staff.full_name}.")
+    else:
+        staff.revoked_at = timezone.now()
+        staff.user.is_active = False
+        staff.user.save(update_fields=['is_active'])
+        staff.save(update_fields=['revoked_at'])
+        log_activity(request, f"Revoked access for support staff {staff.full_name}", category='UPDATE')
+        messages.success(request, f"Access revoked for {staff.full_name}.")
+    return redirect('portal:support_staff_list')
 
 
 @login_required
@@ -17736,6 +17936,18 @@ def _subject_name(sub):
     return getattr(sub, 'name', str(sub))
 
 
+def _transcript_verify(request, school, student, year):
+    """Mint a VerifyToken + QR data-URI for this transcript page (blueprint:
+    every official document carries a public link/QR check)."""
+    from .views_loginupdate import mint_verify_token
+    from .verifyqr import qr_data_uri
+    tok = mint_verify_token(
+        school, 'transcript', f'{student.pk}-{year}',
+        f'{student.first_name} {student.last_name} — Transcript {year}')
+    url = request.build_absolute_uri(tok.verify_path())
+    return {'url': url, 'qr': qr_data_uri(url + '?m=qr')}
+
+
 @login_required
 def transcripts_html_view(request):
     """Generate branded transcripts for a grade / stream / student for a selected year."""
@@ -17767,6 +17979,10 @@ def transcripts_html_view(request):
 
     if not students.exists():
         return HttpResponse("No students found for the selected filters.", status=404)
+
+    denied = pdf_gate_students(request, students)
+    if denied:
+        return denied
 
     terms = ['TERM_1', 'TERM_2', 'TERM_3']
 
@@ -18018,6 +18234,7 @@ def transcripts_html_view(request):
             'class_teacher': class_teacher,
             'year': year,
             'system': student_system,
+            'verify': _transcript_verify(request, school, student, year),
         })
 
     context = {
@@ -18048,84 +18265,138 @@ def _newsletter_role_audience(role):
 @login_required
 def newsletter_list(request):
     school = request.user.school
-    is_editor = request.user.role == User.Role.ADMIN
-    is_admin = request.user.role == User.Role.ADMIN
+    is_editor = _newsletter_editor(request.user)
+    show_archived = request.GET.get('archived') == '1'
 
-    if is_admin:
-        newsletters = Newsletter.objects.filter(school=school)
+    if is_editor:
+        qs = Newsletter.objects.filter(school=school, is_archived=show_archived)
     else:
         audience = _newsletter_role_audience(request.user.role)
         q = Q(target_audience='ALL')
         if audience:
             q |= Q(target_audience=audience)
-        newsletters = Newsletter.objects.filter(school=school, is_published=True).filter(q)
+        qs = Newsletter.live_qs(school).filter(q)
 
     return render(request, 'portal/reports/newsletter_list.html', {
-        'newsletters': newsletters,
+        'newsletters': qs.prefetch_related('target_grades'),
         'is_editor': is_editor,
         'school': school,
+        'show_archived': show_archived,
     })
+
+
+def _newsletter_form_data(request, newsletter=None):
+    """Validate + collect the newsletter form; returns (data_dict, errors)."""
+    title = request.POST.get('title', '').strip()
+    content = sanitize_html(request.POST.get('content', ''))
+    target_audience = request.POST.get('target_audience', 'ALL')
+    if target_audience not in Newsletter.Audience.values:
+        target_audience = Newsletter.Audience.ALL
+    grade_ids = request.POST.getlist('target_grades')
+    scheduled_raw = request.POST.get('scheduled_for', '').strip()
+    action = request.POST.get('action', 'draft')
+
+    scheduled_for = None
+    errors = []
+    if scheduled_raw:
+        from django.utils.dateparse import parse_datetime
+        scheduled_for = parse_datetime(scheduled_raw)
+        if scheduled_for is None:
+            errors.append('Invalid schedule date/time.')
+        elif timezone.is_naive(scheduled_for):
+            scheduled_for = timezone.make_aware(scheduled_for)
+    if not title:
+        errors.append('Title is required.')
+    if not content:
+        errors.append('Content is required.')
+    if action == 'schedule' and not scheduled_for:
+        errors.append('Pick a publication date & time to schedule.')
+
+    data = {
+        'title': title, 'content': content, 'target_audience': target_audience,
+        'grade_ids': grade_ids, 'scheduled_for': scheduled_for, 'action': action,
+    }
+    return data, errors
+
+
+def _newsletter_apply(data, newsletter, request):
+    newsletter.title = data['title']
+    newsletter.content = data['content']
+    newsletter.target_audience = data['target_audience']
+    newsletter.scheduled_for = data['scheduled_for']
+    if data['action'] in ('publish', 'schedule'):
+        if not newsletter.is_published:
+            newsletter.published_at = timezone.now()
+        newsletter.is_published = True
+        newsletter.is_archived = False
+    else:
+        newsletter.is_published = False
+    if request.FILES.get('image'):
+        newsletter.image = request.FILES['image']
+    if request.POST.get('remove_image') == '1':
+        newsletter.image = None
+    if request.FILES.get('attachment'):
+        newsletter.attachment = request.FILES['attachment']
+    if request.POST.get('remove_attachment') == '1':
+        newsletter.attachment = None
+    newsletter.save()
+    newsletter.target_grades.set(
+        GradeDefinition.objects.filter(school=newsletter.school, pk__in=data['grade_ids']))
 
 
 @login_required
 def newsletter_create(request):
-    if request.user.role != User.Role.ADMIN:
+    if not _newsletter_editor(request.user):
         return redirect('portal:newsletter_list')
     school = request.user.school
     branding = SchoolBranding.objects.filter(school=school).first()
 
     if request.method == 'POST':
-        title = request.POST.get('title', '').strip()
-        content = sanitize_html(request.POST.get('content', ''))
-        target_audience = request.POST.get('target_audience', 'ALL')
-        is_published = request.POST.get('is_published') == 'on'
-
-        if title and content:
-            Newsletter.objects.create(
-                school=school,
-                title=title,
-                content=content,
-                target_audience=target_audience,
-                is_published=is_published
-            )
-            messages.success(request, 'Newsletter saved.')
+        data, errors = _newsletter_form_data(request)
+        if errors:
+            for e in errors:
+                messages.error(request, e)
+        else:
+            newsletter = Newsletter(school=school, author=request.user)
+            _newsletter_apply(data, newsletter, request)
+            log_activity(request, f"Created newsletter '{newsletter.title}' ({newsletter.status_label})",
+                         category='CREATE')
+            messages.success(request, f"Newsletter saved as {newsletter.status_label.lower()}.")
             return redirect('portal:newsletter_list')
-        messages.error(request, 'Title and content are required.')
 
     return render(request, 'portal/reports/newsletter_form.html', {
         'newsletter': None,
         'audience_choices': Newsletter.Audience.choices,
+        'grades': GradeDefinition.objects.filter(school=school).order_by('sequence'),
         'branding': branding,
     })
 
 
 @login_required
 def newsletter_edit(request, pk):
-    if request.user.role != User.Role.ADMIN:
+    if not _newsletter_editor(request.user):
         return redirect('portal:newsletter_list')
     school = request.user.school
     newsletter = get_object_or_404(Newsletter, pk=pk, school=school)
     branding = SchoolBranding.objects.filter(school=school).first()
 
     if request.method == 'POST':
-        title = request.POST.get('title', '').strip()
-        content = sanitize_html(request.POST.get('content', ''))
-        target_audience = request.POST.get('target_audience', 'ALL')
-        is_published = request.POST.get('is_published') == 'on'
-
-        if title and content:
-            newsletter.title = title
-            newsletter.content = content
-            newsletter.target_audience = target_audience
-            newsletter.is_published = is_published
-            newsletter.save()
+        data, errors = _newsletter_form_data(request, newsletter)
+        if errors:
+            for e in errors:
+                messages.error(request, e)
+        else:
+            _newsletter_apply(data, newsletter, request)
+            log_activity(request, f"Updated newsletter '{newsletter.title}' ({newsletter.status_label})",
+                         category='UPDATE')
             messages.success(request, 'Newsletter updated.')
             return redirect('portal:newsletter_list')
-        messages.error(request, 'Title and content are required.')
 
     return render(request, 'portal/reports/newsletter_form.html', {
         'newsletter': newsletter,
         'audience_choices': Newsletter.Audience.choices,
+        'grades': GradeDefinition.objects.filter(school=school).order_by('sequence'),
+        'selected_grade_ids': set(newsletter.target_grades.values_list('id', flat=True)),
         'branding': branding,
     })
 
@@ -18133,50 +18404,74 @@ def newsletter_edit(request, pk):
 @login_required
 @require_POST
 def newsletter_publish(request, pk):
-    if request.user.role != User.Role.ADMIN:
+    if not _newsletter_editor(request.user):
         return redirect('portal:newsletter_list')
     school = request.user.school
     newsletter = get_object_or_404(Newsletter, pk=pk, school=school)
     newsletter.is_published = not newsletter.is_published
+    if newsletter.is_published and not newsletter.published_at:
+        newsletter.published_at = timezone.now()
+    if newsletter.is_published:
+        newsletter.is_archived = False
     newsletter.save()
-    messages.success(request, f"Newsletter {'published' if newsletter.is_published else 'unpublished'}.")
+    log_activity(request, f"{'Published' if newsletter.is_published else 'Unpublished'} newsletter '{newsletter.title}'",
+                 category='UPDATE')
+    messages.success(request, f"Newsletter {'published' if newsletter.is_published else 'returned to drafts'}.")
+    return redirect('portal:newsletter_list')
+
+
+@login_required
+@require_POST
+def newsletter_archive(request, pk):
+    if not _newsletter_editor(request.user):
+        return redirect('portal:newsletter_list')
+    school = request.user.school
+    newsletter = get_object_or_404(Newsletter, pk=pk, school=school)
+    newsletter.is_archived = not newsletter.is_archived
+    newsletter.save(update_fields=['is_archived', 'updated_at'])
+    log_activity(request, f"{'Archived' if newsletter.is_archived else 'Restored'} newsletter '{newsletter.title}'",
+                 category='UPDATE')
+    messages.success(request, f"Newsletter {'archived' if newsletter.is_archived else 'restored'}.")
     return redirect('portal:newsletter_list')
 
 
 @login_required
 @require_POST
 def newsletter_delete(request, pk):
-    if request.user.role != User.Role.ADMIN:
+    if not _newsletter_editor(request.user):
         return redirect('portal:newsletter_list')
     school = request.user.school
     newsletter = get_object_or_404(Newsletter, pk=pk, school=school)
+    log_activity(request, f"Deleted newsletter '{newsletter.title}'", category='DELETE')
     newsletter.delete()
     messages.success(request, 'Newsletter deleted.')
     return redirect('portal:newsletter_list')
+
+
+def _newsletter_readable(request, newsletter):
+    """Readers may only view live newsletters meant for their audience."""
+    if _newsletter_editor(request.user):
+        return True
+    if not newsletter.is_live:
+        return False
+    audience = _newsletter_role_audience(request.user.role)
+    return newsletter.target_audience == 'ALL' or newsletter.target_audience == audience
 
 
 @login_required
 def newsletter_detail(request, pk):
     school = request.user.school
     newsletter = get_object_or_404(Newsletter, pk=pk, school=school)
-    is_editor = request.user.role == User.Role.ADMIN
-    is_admin = request.user.role == User.Role.ADMIN
 
-    if not is_admin and not newsletter.is_published:
-        messages.error(request, 'This newsletter is not published yet.')
+    if not _newsletter_readable(request, newsletter):
+        messages.error(request, 'You do not have permission to view this newsletter.')
         return redirect('portal:newsletter_list')
-
-    if not is_editor:
-        audience = _newsletter_role_audience(request.user.role)
-        if newsletter.target_audience != 'ALL' and newsletter.target_audience != audience:
-            messages.error(request, 'You do not have permission to view this newsletter.')
-            return redirect('portal:newsletter_list')
 
     branding = SchoolBranding.objects.filter(school=school).first()
     return render(request, 'portal/reports/newsletter_detail.html', {
         'newsletter': newsletter,
         'branding': branding,
-        'is_editor': is_editor,
+        'is_editor': _newsletter_editor(request.user),
         'school': school,
     })
 
@@ -18185,16 +18480,9 @@ def newsletter_detail(request, pk):
 def newsletter_preview(request, pk):
     school = request.user.school
     newsletter = get_object_or_404(Newsletter, pk=pk, school=school)
-    is_editor = request.user.role == User.Role.ADMIN
-    is_admin = request.user.role == User.Role.ADMIN
 
-    if not is_admin and not newsletter.is_published:
-        return HttpResponseForbidden("This newsletter is not published yet.")
-
-    if not is_editor:
-        audience = _newsletter_role_audience(request.user.role)
-        if newsletter.target_audience != 'ALL' and newsletter.target_audience != audience:
-            return HttpResponseForbidden("You do not have permission to view this newsletter.")
+    if not _newsletter_readable(request, newsletter):
+        return HttpResponseForbidden("You do not have permission to view this newsletter.")
 
     branding = SchoolBranding.objects.filter(school=school).first()
     auto_print = request.GET.get('print') == '1'
@@ -18204,6 +18492,7 @@ def newsletter_preview(request, pk):
         'school': school,
         'auto_print': auto_print,
     })
+
 
 
 @admin_required
@@ -18919,6 +19208,10 @@ def calendar_export_pdf(request):
     import calendar as pycal
 
     school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     today = timezone.now().date()
     tab = request.GET.get('tab', 'calendar')
     if tab not in ('calendar', 'sessions', 'events', 'holidays'):
@@ -20424,6 +20717,7 @@ def clearance_certificates_all(request):
     """One printable page per CLEARED (approved) clearance session —
     honors the dashboard's grade/reason filters."""
     school = request.user.school
+
     sessions = (
         ClearanceSession.objects
         .filter(school=school, is_deleted=False,
@@ -20520,6 +20814,7 @@ def clearance_print_list(request):
     grade / status / reason filters as the dashboard so admins can print the
     approved (cleared), in-progress, pending or rejected lists."""
     school = request.user.school
+
     sessions = (
         ClearanceSession.objects
         .filter(school=school, is_deleted=False)
@@ -20590,6 +20885,10 @@ def clearance_pdf(request):
     """Branded PDF register of clearance sessions — same grade / status /
     reason filters as the dashboard (cleared = APPROVED, in progress, etc.)."""
     school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
     sessions = (
         ClearanceSession.objects
         .filter(school=school, is_deleted=False)
@@ -20836,9 +21135,9 @@ def send_teacher_message(request):
 # ----------------------------------------------------------------------
 
 def _library_admin_only(request):
-    """Return a redirect response when the user is not an admin, else None."""
-    if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can access the library.")
+    """Return a redirect response when the user may not run the library, else None."""
+    if not _library_admin(request.user):
+        messages.error(request, "Access Denied: Only administrators or the librarian can access the library.")
         return redirect('portal:dashboard')
     return None
 
@@ -21102,6 +21401,10 @@ def export_borrow_policies(request):
     denied = _library_admin_only(request)
     if denied:
         return denied
+    if (request.GET.get('fmt') or '').lower() == 'pdf':
+        denied = pdf_gate_school(request)
+        if denied:
+            return denied
     school = request.user.school
     policies = BorrowPolicy.objects.filter(school=school).select_related('grade_category')
     fmt = request.GET.get('fmt', 'xlsx').lower()
@@ -22051,14 +22354,18 @@ def _docs_categories():
     return categories
 
 
+@login_required
 def docs_index(request):
-    """Public documentation home — tutorials grouped by category."""
-    return render(request, 'portal/docs/index.html', {
+    """Staff documentation home — tutorials grouped by category (login only)."""
+    response = render(request, 'portal/docs/index.html', {
         'categories': _docs_categories(),
         'article_count': len(DOCS_ARTICLES),
     })
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
 
 
+@login_required
 def docs_article(request, slug):
     article = _DOCS_BY_SLUG.get(slug)
     if not article:
@@ -22067,7 +22374,7 @@ def docs_article(request, slug):
     idx = DOCS_ARTICLES.index(article)
     blocks = _docs_blocks(article)
     template = article.get('template') or 'portal/docs/article.html'
-    return render(request, template, {
+    response = render(request, template, {
         'article': article,
         'articles': DOCS_ARTICLES,
         'docs_categories': _docs_categories(),
@@ -22077,6 +22384,8 @@ def docs_article(request, slug):
         'blocks': blocks,
         'toc': [b for b in blocks if b['type'] == 'h2'],
     })
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
 
 
 class DocsSitemap(Sitemap):

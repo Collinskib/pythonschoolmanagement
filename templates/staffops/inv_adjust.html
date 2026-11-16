@@ -1,0 +1,36 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Adjust Stock | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Stock Adjustment</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Correct a balance after a stock take — a reason is mandatory and every change is audited</p>
+    </div>
+    <a href="{% url 'staffops:inv_items' %}" class="cm-btn-ghost">← Inventory</a>
+</div>
+
+<div class="cm-card p-6 max-w-2xl">
+    <form method="post" class="space-y-5">
+        {% csrf_token %}
+        <div>
+            <label class="cm-label">Item *</label>
+            <select name="item_id" class="cm-input" required>
+                <option value="">— choose —</option>
+                {% for i in items %}<option value="{{ i.pk }}">{{ i.name }} ({{ i.quantity }} {{ i.get_unit_display }} in stock)</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="cm-label">Signed adjustment * <span class="normal-case font-semibold text-slate-400">(e.g. -2 to write off, +5 to add found stock)</span></label>
+            <input type="number" name="quantity" step="0.01" class="cm-input" required placeholder="-2">
+        </div>
+        <div>
+            <label class="cm-label">Reason * <span class="normal-case font-semibold text-slate-400">(e.g. damaged in storage, stock-take correction)</span></label>
+            <input type="text" name="reason" class="cm-input" required>
+        </div>
+        <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
+            <button type="submit" class="cm-btn">Apply adjustment</button>
+            <a href="{% url 'staffops:inv_items' %}" class="cm-btn-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

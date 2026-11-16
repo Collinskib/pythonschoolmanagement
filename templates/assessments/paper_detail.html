@@ -88,6 +88,11 @@
                 <form method="POST" action="{% url 'assessments:paper_status' paper.pk %}" class="mini-form" onsubmit="return confirm('Close this paper?')">{% csrf_token %}
                     <button name="action" value="close" class="as-mini as-mini-slate">Close paper</button>
                 </form>
+                {% if request.user.role == 'ADMIN' %}
+                <form method="POST" action="{% url 'portal:publish_to_hub' paper.pk %}" class="mini-form">{% csrf_token %}
+                    <button class="as-mini as-mini-sky" title="Share this published assessment on the Mwalimu Hub">📚 Publish to Hub</button>
+                </form>
+                {% endif %}
                 {% endif %}
             </div>
         </div>

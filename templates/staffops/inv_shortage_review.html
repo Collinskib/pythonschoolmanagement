@@ -1,0 +1,71 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Shortage Request #{{ req.pk }} | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Request #{{ req.pk }} — {{ req.item.name }}</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">
+            {{ req.get_status_display }} · {{ req.get_urgency_display }} urgency ·
+            reported by {{ req.reported_by.get_full_name|default:"kitchen" }} on {{ req.created_at|date:"M d, Y H:i" }}
+        </p>
+    </div>
+    <a href="{% url 'staffops:shortage_queue' %}" class="cm-btn-ghost">← Queue</a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="cm-card p-6">
+        <h2 class="font-black text-slate-900 mb-4">Request details</h2>
+        <dl class="grid grid-cols-2 gap-4 text-sm">
+            <div><span class="cm-label">Item</span><p class="font-bold">{{ req.item.name }} ({{ req.item.category|default:"—" }})</p></div>
+            <div><span class="cm-label">Store balance</span><p class="font-bold {% if req.item.is_low %}text-amber-600{% endif %}">{{ req.item.quantity }} {{ req.item.get_unit_display }}</p></div>
+            <div><span class="cm-label">Kitchen has</span><p class="font-bold">{{ req.kitchen_quantity|default:"unknown" }}</p></div>
+            <div><span class="cm-label">Requested</span><p class="font-bold">{{ req.quantity_requested }} {{ req.item.get_unit_display }}</p></div>
+            <div><span class="cm-label">Approved</span><p class="font-bold">{{ req.approved_quantity|default:"—" }}</p></div>
+            <div><span class="cm-label">Issued so far</span><p class="font-bold">{{ req.issued_quantity }}</p></div>
+            <div class="col-span-2"><span class="cm-label">Reason</span><p class="font-semibold">{{ req.reason }}</p></div>
+            {% if req.remarks %}<div class="col-span-2"><span class="cm-label">Your remarks</span><p class="font-semibold">{{ req.remarks }}</p></div>{% endif %}
+        </dl>
+    </div>
+
+    {% if req.is_open %}
+    <div class="cm-card p-6">
+        <h2 class="font-black text-slate-900 mb-4">Take action</h2>
+        <form method="post" class="space-y-4">
+            {% csrf_token %}
+            <div>
+                <label class="cm-label">Remarks to the kitchen</label>
+                <input type="text" name="remarks" class="cm-input" value="{{ req.remarks }}">
+            </div>
+
+            <div class="rounded-xl border border-slate-200 p-4 space-y-3">
+                <p class="cm-label mb-0">Approve</p>
+                <div class="flex items-center gap-2">
+                    <input type="number" name="approved_quantity" step="0.01" min="0.01" class="cm-input w-32" value="{{ req.quantity_requested }}">
+                    <button type="submit" name="action" value="approve" class="cm-btn-ghost">Approve qty</button>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-3">
+                <p class="cm-label mb-0">Issue stock now</p>
+                <div class="flex items-center gap-2">
+                    <input type="number" name="issue_quantity" step="0.01" min="0.01" class="cm-input w-32" value="{{ req.approved_quantity|default:req.quantity_requested }}" max="{{ req.item.quantity }}">
+                    <button type="submit" name="action" value="issue" class="cm-btn">Issue & update</button>
+                </div>
+                <p class="text-xs font-semibold text-slate-500">Issues from the store balance, marks the request partial/fulfilled and notifies the kitchen.</p>
+            </div>
+
+            <div class="flex gap-2">
+                <button type="submit" name="action" value="review" class="cm-btn-ghost">Mark reviewed</button>
+                <button type="submit" name="action" value="reject" class="cm-mini cm-mini-rose" onclick="return confirm('Reject this request?')">Reject</button>
+            </div>
+        </form>
+    </div>
+    {% else %}
+    <div class="cm-card p-6">
+        <h2 class="font-black text-slate-900 mb-3">Closed</h2>
+        <p class="text-sm font-semibold text-slate-500">This request is {{ req.get_status_display|lower }}. Issued {{ req.issued_quantity }} {{ req.item.get_unit_display }}.</p>
+        {% if req.reviewed_by %}<p class="text-xs text-slate-400 font-semibold mt-2">Reviewed by {{ req.reviewed_by.get_full_name }} on {{ req.reviewed_at|date:"M d, H:i" }}</p>{% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

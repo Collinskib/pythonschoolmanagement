@@ -12,10 +12,12 @@
     <div class="flex-1 flex flex-col h-screen overflow-hidden">
         <header class="h-20 flex items-center justify-between px-8 bg-white border-b border-slate-200 shrink-0">
             <h1 class="text-2xl font-black text-slate-900 tracking-tight">Payroll Records</h1>
+            {% if is_admin %}
             <div class="flex items-center gap-3">
                 <a href="{% url 'payroll:payroll_export' %}{% if month_filter %}?month={{ month_filter }}{% endif %}" class="btn-ghost">⬇ Export Excel</a>
                 <a href="{% url 'payroll:payroll_generate' %}" class="btn-primary">＋ Generate Payslip</a>
             </div>
+            {% endif %}
         </header>
 
         <main class="flex-1 overflow-y-auto p-8 custom-scrollbar">
@@ -23,6 +25,7 @@
 
             <!-- Bulk run + filters -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                {% if is_admin %}
                 <form method="POST" action="{% url 'payroll:payroll_bulk_generate' %}" class="payroll-card bg-white p-5 flex items-end gap-3" onsubmit="return confirm('Create draft payslips for ALL active staff for this month?')">
                     {% csrf_token %}
                     <div class="flex-1">
@@ -31,6 +34,7 @@
                     </div>
                     <button type="submit" class="btn-ghost !bg-slate-900 !text-white hover:!bg-slate-700">Run for All Staff</button>
                 </form>
+                {% endif %}
 
                 <form method="GET" class="payroll-card bg-white p-5 lg:col-span-2 flex flex-wrap items-end gap-4">
                     <div>
@@ -94,6 +98,7 @@
                                 <div class="flex justify-end flex-wrap gap-1.5">
                                     <a href="{% url 'payroll:payslip' r.pk %}" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-600 text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-all">Payslip</a>
                                     {% if r.status == 'DRAFT' %}
+                                    {% if is_admin %}
                                     <a href="{% url 'payroll:payroll_edit' r.pk %}" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Edit</a>
                                     <form method="POST" action="{% url 'payroll:payroll_transition' r.pk 'submit' %}" class="inline">{% csrf_token %}
                                         <button class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-700 text-[10px] font-black uppercase tracking-widest hover:bg-amber-200 transition-all">Submit</button>
@@ -101,8 +106,9 @@
                                     <form method="POST" action="{% url 'payroll:payroll_delete' r.pk %}" class="inline" onsubmit="return confirm('Delete this draft payslip?')">{% csrf_token %}
                                         <button class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-500 text-[10px] font-black uppercase tracking-widest hover:bg-rose-100 transition-all">Delete</button>
                                     </form>
+                                    {% endif %}
                                     {% elif r.status == 'PENDING' %}
-                                    <a href="{% url 'payroll:payroll_edit' r.pk %}" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Edit</a>
+                                    {% if is_admin %}<a href="{% url 'payroll:payroll_edit' r.pk %}" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Edit</a>{% endif %}
                                     <form method="POST" action="{% url 'payroll:payroll_transition' r.pk 'approve' %}" class="inline">{% csrf_token %}
                                         <button class="px-3 py-1.5 rounded-lg bg-sky-100 text-sky-700 text-[10px] font-black uppercase tracking-widest hover:bg-sky-200 transition-all">Approve</button>
                                     </form>
@@ -110,14 +116,16 @@
                                         <button class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Revert</button>
                                     </form>
                                     {% elif r.status == 'APPROVED' %}
+                                    {% if is_admin %}
                                     <form method="POST" action="{% url 'payroll:payroll_transition' r.pk 'release' %}" class="inline">{% csrf_token %}
                                         <button class="px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase tracking-widest hover:bg-emerald-200 transition-all">Release</button>
                                     </form>
+                                    {% endif %}
                                     <form method="POST" action="{% url 'payroll:payroll_transition' r.pk 'revert' %}" class="inline" onsubmit="return confirm('Send back to draft?')">{% csrf_token %}
                                         <button class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Revert</button>
                                     </form>
                                     {% elif r.status == 'RELEASED' %}
-                                    <button type="button" onclick="openPayModal({{ r.pk }}, '{{ r.employee_name|escapejs }}')" class="px-3 py-1.5 rounded-lg bg-green-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-green-700 transition-all">Mark Paid</button>
+                                    {% if is_admin %}<button type="button" onclick="openPayModal({{ r.pk }}, '{{ r.employee_name|escapejs }}')" class="px-3 py-1.5 rounded-lg bg-green-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-green-700 transition-all">Mark Paid</button>{% endif %}
                                     {% endif %}
                                 </div>
                             </td>

@@ -1,0 +1,97 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}Stores & Inventory | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">Stores & Inventory</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Stock catalogue, receipts, issues and shortage requests</p>
+    </div>
+    <div class="flex gap-2">
+        <a href="{% url 'staffops:inv_item_new' %}" class="cm-btn">＋ Item</a>
+        <a href="{% url 'staffops:inv_receive' %}" class="cm-btn-ghost">Receive stock</a>
+        <a href="{% url 'staffops:inv_issue' %}" class="cm-btn-ghost">Issue stock</a>
+    </div>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+    <a href="{% url 'staffops:inv_items' %}" class="cm-card card-blue hoverable p-4 block">
+        <div class="cm-stat-num">{{ item_count }}</div><div class="cm-stat-lbl">Catalogue items</div>
+    </a>
+    <a href="{% url 'staffops:inv_reports' %}" class="cm-card card-amber hoverable p-4 block">
+        <div class="cm-stat-num">{{ low_count }}</div><div class="cm-stat-lbl">Low stock items</div>
+    </a>
+    <a href="{% url 'staffops:shortage_queue' %}" class="cm-card card-rose hoverable p-4 block">
+        <div class="cm-stat-num">{{ pending_shortage_count }}</div><div class="cm-stat-lbl">New shortage requests</div>
+    </a>
+    <a href="{% url 'staffops:inv_history' %}" class="cm-card card-green hoverable p-4 block">
+        <div class="cm-stat-num">📜</div><div class="cm-stat-lbl">Stock ledger</div>
+    </a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="cm-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+            <h2 class="font-black text-slate-900">Pending shortage requests</h2>
+            <a href="{% url 'staffops:shortage_queue' %}" class="text-xs font-bold text-emerald-700">Queue →</a>
+        </div>
+        <table class="w-full">
+            <tbody class="divide-y divide-slate-100">
+                {% for r in pending_shortages %}
+                <tr class="hover:bg-slate-50/60">
+                    <td class="cm-td">
+                        <a href="{% url 'staffops:shortage_review' r.pk %}" class="font-bold text-slate-800">{{ r.item.name }}</a>
+                        <div class="text-xs text-slate-400 font-semibold">needs {{ r.quantity_requested }} {{ r.item.get_unit_display }} · {{ r.reported_by.get_full_name|default:"Kitchen" }}</div>
+                    </td>
+                    <td class="cm-td"><span class="cm-badge {% if r.urgency == 'CRITICAL' %}cm-badge-rose{% elif r.urgency == 'HIGH' %}cm-badge-amber{% else %}cm-badge-slate{% endif %}">{{ r.get_urgency_display }}</span></td>
+                    <td class="cm-td"><span class="cm-badge cm-badge-sky">{{ r.get_status_display }}</span></td>
+                </tr>
+                {% empty %}
+                <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No open shortage requests.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="cm-card overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+            <h2 class="font-black text-slate-900">Low stock</h2>
+            <a href="{% url 'staffops:inv_reports' %}" class="text-xs font-bold text-emerald-700">Report →</a>
+        </div>
+        <table class="w-full">
+            <tbody class="divide-y divide-slate-100">
+                {% for i in low_items %}
+                <tr class="hover:bg-slate-50/60">
+                    <td class="cm-td font-bold">{{ i.name }}</td>
+                    <td class="cm-td text-xs">{{ i.quantity }} {{ i.get_unit_display }} left · min {{ i.min_level }}</td>
+                    <td class="cm-td"><span class="cm-badge cm-badge-amber">Low</span></td>
+                </tr>
+                {% empty %}
+                <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">All items above minimum levels. 🎉</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="cm-card overflow-hidden mt-6">
+    <div class="px-5 py-4 border-b border-slate-100 flex justify-between items-center">
+        <h2 class="font-black text-slate-900">Recent stock movements</h2>
+        <a href="{% url 'staffops:inv_history' %}" class="text-xs font-bold text-emerald-700">Full ledger →</a>
+    </div>
+    <table class="w-full">
+        <tbody class="divide-y divide-slate-100">
+            {% for t in recent_txns %}
+            <tr class="hover:bg-slate-50/60">
+                <td class="cm-td"><span class="cm-badge {% if t.kind == 'RECEIVE' %}cm-badge-green{% elif t.kind == 'ISSUE' %}cm-badge-sky{% else %}cm-badge-violet{% endif %}">{{ t.get_kind_display }}</span></td>
+                <td class="cm-td font-bold">{{ t.item.name }}</td>
+                <td class="cm-td text-xs">{{ t.quantity }} → balance {{ t.balance_after }}</td>
+                <td class="cm-td text-xs">{% if t.department %}{{ t.department.name }}{% endif %}{% if t.requested_by %} · {{ t.requested_by }}{% endif %}</td>
+                <td class="cm-td text-xs">{{ t.created_at|date:"M d, H:i" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td class="p-8 text-center text-sm text-slate-400 font-semibold">No stock movements yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

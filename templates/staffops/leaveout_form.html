@@ -1,0 +1,62 @@
+{% extends 'staffops/base_ops.html' %}
+{% block title %}{% if sheet %}Edit {{ sheet.reference }}{% else %}New Leave-Out Sheet{% endif %} | Mwalimu Ease{% endblock %}
+{% block ops_content %}
+<div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-3xl font-black text-slate-900 tracking-tight">{% if sheet %}Edit {{ sheet.reference }}{% else %}New Leave-Out Sheet{% endif %}</h1>
+        <p class="text-sm text-slate-500 font-semibold mt-1">Authorises a student to leave the school compound</p>
+    </div>
+    <a href="{% url 'staffops:leaveout_list' %}" class="cm-btn-ghost">← Back</a>
+</div>
+
+<div class="cm-card p-6">
+    <form method="post" class="space-y-5">
+        {% csrf_token %}
+        {% include 'staffops/partials/student_picker.html' with selected=selected_student %}
+
+        <div class="grid md:grid-cols-2 gap-4">
+            <div>
+                <label class="cm-label">Reason for leaving *</label>
+                <input type="text" name="reason" class="cm-input" value="{{ sheet.reason|default:'' }}" required placeholder="e.g. Medical appointment, family emergency">
+            </div>
+            <div>
+                <label class="cm-label">Collecting parent / guardian / authorised person *</label>
+                <input type="text" name="collected_by" class="cm-input" value="{{ sheet.collected_by|default:'' }}" required placeholder="Full name & relationship">
+            </div>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-4">
+            <div>
+                <label class="cm-label">Departure date & time *</label>
+                <input type="datetime-local" name="departure_at" class="cm-input" required
+                       value="{% if sheet and sheet.departure_at %}{{ sheet.departure_at|date:'Y-m-d\\TH:i' }}{% endif %}">
+            </div>
+            <div>
+                <label class="cm-label">Expected return</label>
+                <input type="datetime-local" name="expected_return_at" class="cm-input"
+                       value="{% if sheet and sheet.expected_return_at %}{{ sheet.expected_return_at|date:'Y-m-d\\TH:i' }}{% endif %}">
+            </div>
+            <div>
+                <label class="cm-label">Collector phone</label>
+                <input type="text" name="collector_phone" class="cm-input" value="{{ sheet.collector_phone|default:'' }}">
+            </div>
+        </div>
+
+        <div>
+            <label class="cm-label">Authorised by * <span class="normal-case font-semibold text-slate-400">(name & title — e.g. Principal)</span></label>
+            <input type="text" name="authorized_by" class="cm-input" value="{{ sheet.authorized_by|default:'' }}" required>
+        </div>
+
+        <div>
+            <label class="cm-label">Remarks</label>
+            <textarea name="remarks" rows="2" class="cm-input">{{ sheet.remarks|default:'' }}</textarea>
+        </div>
+
+        <div class="flex items-center gap-3 pt-4 border-t border-slate-100 flex-wrap">
+            <button type="submit" name="action" value="draft" class="cm-btn-ghost">Save as Pending</button>
+            <button type="submit" name="action" value="approve" class="cm-btn">Save & Approve</button>
+            <a href="{% url 'staffops:leaveout_list' %}" class="cm-btn-ghost">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

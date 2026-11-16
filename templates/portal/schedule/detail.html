@@ -48,6 +48,11 @@
     .paper .code { font-weight:700; font-size:12px; letter-spacing:.01em; }
     .paper .who { font-size:11px; color:var(--muted); margin-top:2px; }
     .paper .edit { display:none; margin-top:5px; }
+    .paper.custom { border-left-color:#0d9488; }
+    .paper .custag { font-weight:500; font-size:9px; color:#0d9488; border:1px solid #99f6e4; border-radius:4px; padding:0 4px; margin-left:4px; vertical-align:1px; text-transform:uppercase; letter-spacing:.04em; }
+    .tt .cell .add-p { display:block; margin:12px auto 0; width:26px; height:26px; border-radius:7px;
+        border:1.5px dashed var(--control); color:var(--control); background:none; font-size:16px; line-height:1; cursor:pointer; padding:0; }
+    .tt .cell .add-p:hover { border-color:var(--accent); color:var(--accent); }
     .paper:hover .edit { display:block; }
     .edit select { width:100%; height:24px; font-size:11px; margin-top:2px; border:1px solid var(--control); border-radius:5px; }
     .edit .mv { display:flex; gap:4px; }
@@ -102,8 +107,8 @@
               {% with paper=papers|dict_get:d.id|dict_get:s.id|dict_get:g.id %}
               <td class="cell" data-day="{{ d.id }}" data-session="{{ s.id }}" data-grade="{{ g.id }}">
                 {% if paper %}
-                <div class="paper {% if paper.id in clash_paper_ids %}clash{% endif %}" data-paper="{{ paper.id }}" draggable="true">
-                  <div class="code">{{ paper.subject.code|default:paper.subject.name }}</div>
+                <div class="paper {% if paper.id in clash_paper_ids %}clash{% endif %}{% if paper.custom_name %} custom{% endif %}" data-paper="{{ paper.id }}" draggable="true">
+                  <div class="code">{{ paper.display_name }}{% if paper.custom_name %}<span class="custag">custom</span>{% endif %}</div>
                   <div class="who">{% for pt in paper.paper_teachers.all %}{{ pt.teacher.first_name }} {{ pt.teacher.last_name }}{% if not forloop.last %}, {% endif %}{% empty %}<em>no teacher</em>{% endfor %}</div>
                   <div class="edit">
                     <div class="mv">
@@ -112,11 +117,15 @@
                       <button type="button" class="mv-go s-btn" style="height:24px;padding:0 8px;font-size:11px">Move</button>
                     </div>
                     <select class="t-sel" multiple size="2">
-                      {% for t in teachers %}<option value="{{ t.id }}" {% if t.id in paper|teacher_id_list %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}</option>{% endfor %}
+                      {% for t in teachers %}<option value="{{ t.id }}" {% if t.id in paper|teacher_id_list %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}{% if paper.subject_id and t.id in subj_teacher_map|dict_get:paper.subject_id %} · subject teacher{% endif %}</option>{% endfor %}
                     </select>
                     <button type="button" class="t-save s-btn" style="height:24px;font-size:11px;margin-top:2px">Set teachers</button>
+                    <button type="button" class="p-ren s-btn" style="height:24px;font-size:11px;margin-top:2px">Rename paper</button>
+                    <button type="button" class="p-del s-btn" style="height:24px;font-size:11px;margin-top:2px;color:var(--negative);border-color:var(--negative)">Remove paper</button>
                   </div>
                 </div>
+                {% else %}
+                <button type="button" class="add-p" data-day="{{ d.id }}" data-session="{{ s.id }}" data-grade="{{ g.id }}" title="Add a custom paper (e.g. English Paper 1)">+</button>
                 {% endif %}
               </td>
               {% endwith %}
@@ -195,6 +204,39 @@ document.querySelectorAll('.t-save').forEach(btn => btn.addEventListener('click'
   const res = await fetch("{% url 'portal:schedule_assign_teachers' sched.pk %}", {method:'POST', headers:{'X-CSRFToken':CSRF}, body:params});
   const data = await res.json();
   if (data.ok) location.reload(); else alert('Could not save teachers.');
+}));
+document.querySelectorAll('.add-p').forEach(btn => btn.addEventListener('click', async () => {
+  const name = prompt('Custom paper name (e.g. "English Paper 1"):');
+  if (!name || !name.trim()) return;
+  const res = await fetch("{% url 'portal:schedule_add_paper' sched.pk %}", {
+    method:'POST', headers:{'X-CSRFToken':CSRF},
+    body:new URLSearchParams({day_id: btn.dataset.day, session_id: btn.dataset.session,
+      grade_id: btn.dataset.grade, custom_name: name.trim()})
+  });
+  const data = await res.json();
+  if (data.ok) location.reload(); else alert(data.error || 'Could not add paper.');
+}));
+document.querySelectorAll('.p-ren').forEach(btn => btn.addEventListener('click', async e => {
+  const box = e.target.closest('.paper');
+  const cur = box.querySelector('.code').childNodes[0].textContent.trim();
+  const name = prompt('Custom paper name (e.g. "English Paper 1"). Leave empty to restore the subject label.', cur);
+  if (name === null) return;
+  const res = await fetch("{% url 'portal:schedule_add_paper' sched.pk %}", {
+    method:'POST', headers:{'X-CSRFToken':CSRF},
+    body:new URLSearchParams({paper_id: box.dataset.paper, custom_name: name.trim()})
+  });
+  const data = await res.json();
+  if (data.ok) location.reload(); else alert(data.error || 'Could not rename paper.');
+}));
+document.querySelectorAll('.p-del').forEach(btn => btn.addEventListener('click', async e => {
+  const box = e.target.closest('.paper');
+  if (!confirm('Remove this paper from the timetable?')) return;
+  const res = await fetch("{% url 'portal:schedule_delete_paper' sched.pk %}", {
+    method:'POST', headers:{'X-CSRFToken':CSRF},
+    body:new URLSearchParams({paper_id: box.dataset.paper})
+  });
+  const data = await res.json();
+  if (data.ok) location.reload(); else alert('Could not remove paper.');
 }));
 
 </script>
