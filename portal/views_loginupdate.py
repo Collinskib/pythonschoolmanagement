@@ -5,6 +5,7 @@ import secrets
 from django.contrib import messages
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import HttpResponseNotFound
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -166,6 +167,81 @@ def portal_account_reset_pin(request, pk):
     log_activity(request, f'PIN reset for portal account {account.user.username}', category='UPDATE')
     messages.success(request, f'New PIN for {account.user.username}: {pin} — share it securely.')
     return redirect('portal:portal_accounts')
+
+
+def _credential_batch(request):
+    """Resolve a session-held staff PIN batch back to profiles."""
+    raw = request.session.get('staff_pin_batch')
+    if not raw:
+        return None
+    from portal.models import SupportStaffProfile
+    by_id = {p.pk: p for p in SupportStaffProfile.objects
+             .filter(pk__in=[r[0] for r in raw]).select_related('user')}
+    return [(by_id[i], pin) for i, pin in raw if i in by_id]
+
+
+@login_required
+def staff_credentials(request):
+    """Bulk-issue school-code + username + PIN credentials for every active
+    support staff member who has an operations role (FB-2026-00091)."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, 'Access Denied: administrators only.')
+        return redirect('portal:dashboard')
+    school = request.user.school
+    from portal.models import SupportStaffProfile
+
+    if request.method == 'POST':
+        from assessments.models import generate_exam_pin
+        generated = []  # [(profile, pin)] — shown once, never stored in plain text
+        profiles = (SupportStaffProfile.objects
+                    .filter(school=school, revoked_at__isnull=True)
+                    .exclude(ops_role='')
+                    .select_related('user'))
+        with transaction.atomic():
+            for profile in profiles:
+                account, _ = PortalAccount.objects.get_or_create(
+                    school=school, user=profile.user,
+                    defaults={'portal_role': profile.ops_role, 'created_by': request.user})
+                account.portal_role = profile.ops_role
+                account.status = PortalAccount.Status.ACTIVE
+                pin = generate_exam_pin()
+                account.set_pin(pin)
+                account.save()
+                generated.append((profile, pin))
+        if generated:
+            request.session['staff_pin_batch'] = [[p.pk, pin] for p, pin in generated]
+            log_activity(request, f'Staff portal credentials generated for {len(generated)} account(s)',
+                         category='CREATE')
+            messages.success(request, f'Credentials generated for {len(generated)} staff — print or copy them now, PINs will not be shown again.')
+        else:
+            messages.info(request, 'No active staff with an operations role yet — assign roles in the staff directory first.')
+        return redirect(f"{reverse('portal:staff_credentials')}?show=1")
+
+    accounts = {a.user_id: a for a in PortalAccount.objects.filter(school=school)}
+    rows = [{'profile': p, 'account': accounts.get(p.user_id)}
+            for p in (SupportStaffProfile.objects.filter(school=school)
+                      .select_related('user').order_by('full_name'))]
+    return render(request, 'portal/staff_credentials.html', {
+        'rows': rows,
+        'batch': _credential_batch(request) if request.GET.get('show') == '1' else None,
+        'active': 'support_staff',
+    })
+
+
+@login_required
+def staff_credentials_print(request):
+    """Printable credential slips for a freshly generated staff PIN batch."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, 'Access Denied: administrators only.')
+        return redirect('portal:dashboard')
+    batch = _credential_batch(request)
+    if not batch:
+        messages.error(request, 'No freshly generated credentials to print — generate first.')
+        return redirect('portal:staff_credentials')
+    request.session.pop('staff_pin_batch', None)
+    return render(request, 'portal/staff_pins_print.html', {
+        'rows': batch, 'school': request.user.school,
+    })
 
 
 # ---------------------------------------------------------------------------

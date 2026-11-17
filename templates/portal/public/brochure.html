@@ -1,0 +1,1101 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Mwalimu Ease — The Whole School, On One Shelf | Brochure{% endblock %}
+{% block meta_description %}Every module a Kenyan school runs on — marks and CBE report cards, fees, timetables, exams, certificates, meals, clinic, library, elections and payroll — for one honest price. CBE and 8-4-4 ready.{% endblock %}
+{% block og_title %}Mwalimu Ease — Every module. One price.{% endblock %}
+{% block og_description %}Marks to meals, register to report card: the complete school office for Kenyan primary, JSS and secondary schools. KSh 110 once per learner — not per term.{% endblock %}
+{% block twitter_title %}Mwalimu Ease — The Whole School, On One Shelf{% endblock %}
+{% block twitter_description %}Twelve colour-coded modules cover the whole school office. KSh 110 once per learner, 40-day free trial, CBE and 8-4-4 ready.{% endblock %}
+
+{% block extra_css %}
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Heebo:wght@400;500;600;700;800&family=Lobster+Two:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+    /* ================================================================
+       THE STATIONERY SHELF — brochure design system (scoped .brc)
+       Kenyan school stationery: colour-coded exercise books, ruled
+       registers, perforated receipts, ink stamps.
+       ================================================================ */
+    body { background: #FBF6EC !important; color: #103741 !important; font-family: 'Heebo', sans-serif !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    ::selection { background: #103741; color: #FBF6EC; }
+
+    .brc {
+        --paper: #FBF6EC;
+        --paper-2: #F3EBD6;
+        --paper-3: #EADFBF;
+        --ink: #103741;
+        --ink-soft: #47616a;
+        --ink-faint: #6d868d;
+        --teal: #4d9dbb;
+        --teal-deep: #17697f;
+        --rule: rgba(16,55,65,.18);
+        --ease-out: cubic-bezier(.23,1,.32,1);
+        font-family: 'Heebo', sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+        overflow: hidden;
+    }
+    .brc * { -webkit-tap-highlight-color: transparent; }
+    .brc a:focus-visible, .brc button:focus-visible, .brc input:focus-visible {
+        outline: 3px solid var(--teal-deep);
+        outline-offset: 3px;
+        border-radius: 4px;
+    }
+    .brc ::-webkit-scrollbar { height: 8px; width: 8px; }
+    .brc ::-webkit-scrollbar-thumb { background: rgba(16,55,65,.28); border-radius: 8px; }
+    .brc ::-webkit-scrollbar-track { background: transparent; }
+
+    .brc-display { font-family: 'Anton', sans-serif; font-weight: 400; letter-spacing: -.01em; }
+    .brc-hand { font-family: 'Lobster Two', cursive; }
+    .brc-wrap { max-width: 1200px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+
+    /* ---- entrance system: one authored moment + section reveals ---- */
+    .brc-rev { opacity: 0; transform: translateY(26px); transition: opacity .65s var(--ease-out), transform .65s var(--ease-out); }
+    .brc-rev.brc-in { opacity: 1; transform: none; }
+    .brc-rev[data-delay="1"] { transition-delay: .07s; }
+    .brc-rev[data-delay="2"] { transition-delay: .14s; }
+    .brc-rev[data-delay="3"] { transition-delay: .21s; }
+    .brc-rev[data-delay="4"] { transition-delay: .28s; }
+    .brc-rev[data-delay="5"] { transition-delay: .35s; }
+
+    .brc-line-mask { display: block; overflow: hidden; }
+    .brc-line-mask > span { display: block; transform: translateY(112%); transition: transform .9s var(--ease-out); }
+    .brc-line-mask:nth-child(2) > span { transition-delay: .11s; }
+    .brc-hero-load .brc-line-mask > span { transform: translateY(0); }
+    .brc-hero-sub { opacity: 0; transform: translateY(14px); transition: opacity .7s var(--ease-out) .55s, transform .7s var(--ease-out) .55s; }
+    .brc-hero-load .brc-hero-sub { opacity: 1; transform: none; }
+
+    /* ============================ HERO ============================ */
+    .brc-hero {
+        position: relative;
+        min-height: 100svh;
+        display: flex;
+        flex-direction: column;
+        padding-top: 88px;
+        background:
+            repeating-linear-gradient(180deg, transparent 0 34px, rgba(77,157,187,.10) 34px 35px),
+            var(--paper);
+    }
+    .brc-hero-inner { position: relative; flex: 1; display: flex; flex-direction: column; }
+    .brc-hero h1 {
+        position: relative; z-index: 3;
+        text-align: center;
+        font-size: clamp(64px, 12.5vw, 190px);
+        line-height: .88;
+        text-transform: uppercase;
+        width: min(92vw, 1100px);
+        margin: clamp(8px, 3vh, 40px) auto 0;
+    }
+    .brc-hero h1 .brc-hl-dot { color: var(--teal-deep); }
+    .brc-hero-stage { position: relative; flex: 1; display: flex; justify-content: center; align-items: flex-end; min-height: 300px; }
+    .brc-hero-sheet {
+        position: relative; z-index: 2;
+        width: min(64vw, 430px);
+        aspect-ratio: 3/4;
+        background: #fff;
+        border: 1px solid var(--rule);
+        border-bottom: none;
+        box-shadow: 0 -18px 50px -20px rgba(16,55,65,.35);
+        padding: 10px 10px 0;
+        margin-bottom: -1.4vw;
+    }
+    .brc-hero-sheet img { width: 100%; height: 100%; object-fit: cover; object-position: left top; display: block; }
+    .brc-hero-meta {
+        position: absolute; z-index: 3;
+        bottom: 26px;
+        font-size: 15px; line-height: 1.55;
+        color: var(--ink-soft);
+        max-width: 290px;
+    }
+    .brc-hero-meta strong { color: var(--ink); }
+    .brc-hero-meta-left { left: 24px; }
+    .brc-hero-meta-right { right: 24px; text-align: right; }
+    .brc-hero-cta-row {
+        display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+        padding: 18px 24px 26px;
+        position: relative; z-index: 4;
+        background: var(--paper);
+    }
+
+    .brc-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+        min-height: 52px; padding: 0 30px;
+        font-family: 'Heebo', sans-serif; font-weight: 700; font-size: 15px;
+        text-decoration: none; cursor: pointer; border: 0;
+        transition: transform .18s var(--ease-out), background .18s ease, color .18s ease;
+    }
+    .brc-btn-ink { background: var(--ink); color: #FBF6EC; }
+    .brc-btn-ink:hover { background: var(--teal-deep); transform: translateY(-2px); }
+    .brc-btn-ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+    .brc-btn-ghost:hover { background: var(--ink); color: var(--paper); transform: translateY(-2px); }
+    .brc-btn-paper { background: var(--paper); color: var(--ink); }
+    .brc-btn-paper:hover { background: #fff; transform: translateY(-2px); }
+    .brc-btn:active { transform: translateY(0) scale(.98); }
+    .brc-link-arrow {
+        display: inline-flex; align-items: center; gap: 8px;
+        font-weight: 700; font-size: 15px; color: var(--teal-deep); text-decoration: none;
+        border-bottom: 2px solid transparent; transition: border-color .2s ease;
+    }
+    .brc-link-arrow:hover { border-bottom-color: var(--teal-deep); }
+    .brc-link-arrow svg { width: 16px; height: 16px; }
+
+    /* ==================== LEDGER MARQUEE BAND ==================== */
+    .brc-ledger {
+        background: var(--ink);
+        padding: 34px 0 26px;
+        overflow: hidden;
+    }
+    .brc-ledger-track {
+        display: flex; width: max-content;
+        animation: brc-scroll 46s linear infinite;
+    }
+    .brc-ledger:hover .brc-ledger-track { animation-play-state: paused; }
+    @keyframes brc-scroll { to { transform: translateX(-50%); } }
+    .brc-ledger-run {
+        display: flex; align-items: baseline; flex-shrink: 0;
+        white-space: nowrap;
+        font-family: 'Anton', sans-serif;
+        font-size: clamp(44px, 7vw, 96px);
+        text-transform: uppercase;
+        color: var(--paper);
+    }
+    .brc-ledger-run span { padding: 0 .35em; }
+    .brc-ledger-run i { width: .28em; height: .28em; border-radius: 50%; align-self: center; flex-shrink: 0; }
+    .brc-ledger-note {
+        max-width: 1200px; margin: 22px auto 0; padding: 0 24px;
+        color: #9fc4d0; font-size: 16px; line-height: 1.5;
+    }
+    .brc-ledger-note strong { color: var(--paper); }
+
+    /* ==================== SECTION HEADINGS ==================== */
+    .brc-head { padding: clamp(64px,9vw,110px) 0 clamp(30px,4vw,48px); }
+    .brc-head h2 {
+        font-size: clamp(40px, 6.4vw, 86px);
+        line-height: .92; text-transform: uppercase; max-width: 14ch;
+    }
+    .brc-head p { margin-top: 18px; font-size: 18px; line-height: 1.6; color: var(--ink-soft); max-width: 60ch; }
+
+    /* ==================== THE SHELF ==================== */
+    .brc-shelf-sec { background: var(--paper); }
+    .brc-shelf {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 10px;
+        align-items: end;
+        padding-bottom: 0;
+        border-bottom: 10px solid var(--ink);
+    }
+    .brc-book {
+        appearance: none; border: 0; padding: 0; margin: 0; background: none;
+        cursor: pointer; display: block; text-align: left;
+        border-radius: 6px 6px 0 0;
+        transition: transform .22s var(--ease-out), box-shadow .22s var(--ease-out);
+    }
+    .brc-book-cover {
+        display: flex; flex-direction: column; justify-content: space-between;
+        aspect-ratio: 3/4.4;
+        padding: 12% 10% 8%;
+        border-radius: 6px 6px 0 0;
+        box-shadow: inset 0 0 0 1px rgba(0,0,0,.18), inset 14px 0 12px -12px rgba(0,0,0,.45);
+        position: relative; overflow: hidden;
+        color: #fff;
+    }
+    .brc-book-cover::before {
+        content: ""; position: absolute; top: 0; bottom: 0; left: 9%;
+        border-left: 2px dashed rgba(255,255,255,.55);
+    }
+    .brc-book-tag {
+        font-family: 'Heebo', sans-serif; font-weight: 700; font-size: 9px;
+        letter-spacing: .14em; text-transform: uppercase;
+        border: 1px solid rgba(255,255,255,.7); border-radius: 999px;
+        padding: 3px 8px; align-self: flex-start; margin-left: 16%;
+    }
+    .brc-book-title {
+        font-family: 'Lobster Two', cursive;
+        font-size: clamp(15px, 1.5vw, 21px);
+        line-height: 1.15;
+        margin-left: 16%;
+        text-shadow: 0 1px 2px rgba(0,0,0,.25);
+    }
+    .brc-book-no {
+        font-family: 'Anton', sans-serif; font-size: 11px; letter-spacing: .08em;
+        opacity: .85; margin-left: 16%;
+    }
+    .brc-book[aria-pressed="true"] { transform: translateY(-14px); z-index: 2; }
+    .brc-book[aria-pressed="true"] .brc-book-cover { box-shadow: inset 0 0 0 1px rgba(0,0,0,.18), inset 14px 0 12px -12px rgba(0,0,0,.45), 0 18px 30px -14px rgba(16,55,65,.5); }
+    @media (hover: hover) and (pointer: fine) {
+        .brc-book:hover { transform: translateY(-8px); }
+        .brc-book[aria-pressed="true"]:hover { transform: translateY(-14px); }
+    }
+
+    .brc-bookdetail {
+        margin-top: 34px;
+        background: #fff;
+        border: 1px solid var(--rule);
+        box-shadow: 0 24px 60px -30px rgba(16,55,65,.3);
+    }
+    .brc-bd-item { display: grid; grid-template-columns: 220px 1fr; }
+    .brc-bd-item[hidden] { display: none; }
+    .brc-bd-item + .brc-bd-item { border-top: 1px dashed var(--rule); }
+    .brc-bookdetail-swatch {
+        display: flex; flex-direction: column; justify-content: space-between;
+        min-height: 100%; padding: 18px 16px; color: #fff; position: relative;
+        box-shadow: inset 0 0 0 1px rgba(0,0,0,.18), inset 14px 0 12px -12px rgba(0,0,0,.45);
+    }
+    .brc-bookdetail-swatch::before {
+        content: ""; position: absolute; top: 0; bottom: 0; left: 9%;
+        border-left: 2px dashed rgba(255,255,255,.55);
+    }
+    .brc-bds-tag {
+        font-weight: 700; font-size: 10px; letter-spacing: .14em; text-transform: uppercase;
+        border: 1px solid rgba(255,255,255,.7); border-radius: 999px; padding: 3px 9px;
+        align-self: flex-start; margin-left: 16%;
+    }
+    .brc-bds-no { font-family: 'Anton', sans-serif; font-size: 13px; letter-spacing: .08em; opacity: .85; margin-left: 16%; }
+    .brc-bookdetail-body { padding: clamp(24px,4vw,44px); }
+    .brc-bookdetail-body h3 { font-family: 'Anton', sans-serif; font-size: clamp(28px,3.4vw,44px); line-height: 1; text-transform: uppercase; }
+    .brc-bookdetail-body .brc-bd-line { margin-top: 10px; font-size: 17px; color: var(--ink-soft); line-height: 1.55; max-width: 62ch; }
+    .brc-bookdetail-body ul { margin-top: 20px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); }
+    .brc-bookdetail-body li { display: flex; gap: 10px; align-items: baseline; font-size: 15.5px; line-height: 1.5; }
+    .brc-bookdetail-body li::before { content: ""; flex-shrink: 0; width: 9px; height: 9px; background: var(--bd,#103741); transform: translateY(-1px) rotate(45deg); }
+    .brc-panel { animation: brc-panel-in .45s var(--ease-out); }
+    @keyframes brc-panel-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+    /* ==================== MENU SHEET (capabilities) ==================== */
+    .brc-menu-sec { background: var(--ink); padding: clamp(64px,9vw,110px) 0; }
+    .brc-menu-sec .brc-head h2, .brc-menu-sec .brc-head p { color: var(--paper); }
+    .brc-menu-sec .brc-head p { color: #9fc4d0; }
+    .brc-menu-sheet {
+        position: relative;
+        width: min(680px, calc(100vw - 48px));
+        margin: 0 auto;
+        background: var(--paper);
+        padding: clamp(28px,5vw,56px) clamp(20px,4.5vw,52px);
+        clip-path: polygon(0 14px, 3.5% 0, 7% 14px, 10.5% 0, 14% 14px, 17.5% 0, 21% 14px, 24.5% 0, 28% 14px, 31.5% 0, 35% 14px, 38.5% 0, 42% 14px, 45.5% 0, 49% 14px, 52.5% 0, 56% 14px, 59.5% 0, 63% 14px, 66.5% 0, 70% 14px, 73.5% 0, 77% 14px, 80.5% 0, 84% 14px, 87.5% 0, 91% 14px, 94.5% 0, 98% 14px, 100% 0, 100% calc(100% - 14px), 96.5% 100%, 93% calc(100% - 14px), 89.5% 100%, 86% calc(100% - 14px), 82.5% 100%, 79% calc(100% - 14px), 75.5% 100%, 72% calc(100% - 14px), 68.5% 100%, 65% calc(100% - 14px), 61.5% 100%, 58% calc(100% - 14px), 54.5% 100%, 51% calc(100% - 14px), 47.5% 100%, 44% calc(100% - 14px), 40.5% 100%, 37% calc(100% - 14px), 33.5% 100%, 30% calc(100% - 14px), 26.5% 100%, 23% calc(100% - 14px), 19.5% 100%, 16% calc(100% - 14px), 12.5% 100%, 9% calc(100% - 14px), 5.5% 100%, 2% calc(100% - 14px), 0 100%);
+    }
+    .brc-menu-sheet h3 { font-family: 'Anton', sans-serif; text-align: center; font-size: clamp(30px,4.5vw,52px); text-transform: uppercase; line-height: 1; }
+    .brc-menu-sheet .brc-menu-sub { text-align: center; font-family: 'Lobster Two', cursive; font-size: 20px; color: var(--ink-soft); margin-top: 6px; }
+    .brc-menu-group { margin-top: 40px; }
+    .brc-menu-group > h4 { font-size: 13px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--teal-deep); margin-bottom: 18px; }
+    .brc-menu-item { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 0 12px; padding: 13px 0; }
+    .brc-menu-item + .brc-menu-item { border-top: 1px solid rgba(16,55,65,.08); }
+    .brc-menu-item .brc-mi-name { font-weight: 700; font-size: 17px; display: flex; align-items: baseline; gap: 9px; }
+    .brc-menu-item .brc-mi-name i { width: 11px; height: 11px; flex-shrink: 0; transform: translateY(1px) rotate(45deg); }
+    .brc-menu-item .brc-mi-dots { border-bottom: 4px dotted rgba(16,55,65,.25); transform: translateY(-4px); }
+    .brc-menu-item .brc-mi-val { font-weight: 700; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--teal-deep); white-space: nowrap; }
+    .brc-menu-item .brc-mi-desc { grid-column: 1 / -1; font-size: 14.5px; color: var(--ink-soft); line-height: 1.5; margin-top: 2px; max-width: 56ch; }
+    .brc-menu-foot { margin-top: 34px; padding-top: 20px; border-top: 2px solid var(--ink); display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+    .brc-menu-foot p { font-size: 15px; color: var(--ink-soft); }
+    .brc-menu-foot strong { font-family: 'Anton', sans-serif; font-size: 22px; letter-spacing: .02em; text-transform: uppercase; }
+
+    /* ==================== SHOWCASE — lit panel, dark row ==================== */
+    .brc-show { background: #0B2830; min-height: 96svh; display: flex; flex-direction: column; justify-content: center; padding: clamp(56px,7vw,90px) 0; }
+    .brc-show-head { padding: 0 24px 44px; max-width: 1200px; margin: 0 auto; width: 100%; }
+    .brc-show-head h2 { font-size: clamp(34px,5vw,64px); color: var(--paper); line-height: .95; text-transform: uppercase; max-width: 16ch; }
+    .brc-show-head p { margin-top: 14px; color: #9fc4d0; font-size: 17px; max-width: 52ch; line-height: 1.55; }
+    .brc-show-row {
+        display: flex; align-items: center; gap: clamp(40px,8vw,110px);
+        overflow-x: auto; scroll-snap-type: x mandatory;
+        padding: 20px 50vw 20px 50vw;
+        scrollbar-width: none;
+        cursor: grab;
+    }
+    .brc-show-row::-webkit-scrollbar { display: none; }
+    .brc-show-row.brc-dragging { cursor: grabbing; scroll-snap-type: none; }
+    .brc-show-panel {
+        scroll-snap-align: center; flex-shrink: 0;
+        width: min(460px, 86vw);
+        transition: opacity .45s ease, transform .45s var(--ease-out);
+        opacity: .22;
+    }
+    .brc-show-panel.brc-lit { opacity: 1; transform: scale(1.02); }
+    .brc-show-frame { background: #fff; border-radius: 10px; padding: 8px; box-shadow: 0 30px 80px -20px rgba(0,0,0,.6); }
+    .brc-show-frame img { width: 100%; display: block; border-radius: 4px; }
+    .brc-show-cap { margin-top: 16px; color: #9fc4d0; }
+    .brc-show-cap h3 { color: var(--paper); font-weight: 500; font-size: 22px; margin-bottom: 6px; }
+    .brc-show-cap p { font-size: 15px; line-height: 1.55; max-width: 42ch; }
+    .brc-show-dots { display: flex; gap: 8px; justify-content: center; margin-top: 36px; }
+    .brc-show-dots button { width: 10px; height: 10px; border-radius: 50%; border: 0; padding: 0; background: rgba(251,246,236,.25); cursor: pointer; transition: background .2s, transform .2s; }
+    .brc-show-dots button[aria-current="true"] { background: var(--paper); transform: scale(1.25); }
+
+    /* ==================== ONLY MWALIMU EASE (stamped docs) ==================== */
+    .brc-only { background: var(--paper); padding-bottom: clamp(64px,9vw,110px); }
+    .brc-only-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+    .brc-doc {
+        background: #fff; border: 1px solid var(--rule);
+        padding: 30px 26px 26px;
+        position: relative;
+        box-shadow: 0 20px 44px -24px rgba(16,55,65,.28);
+        transition: transform .25s var(--ease-out), box-shadow .25s var(--ease-out);
+    }
+    .brc-doc:nth-child(1) { transform: rotate(-.7deg); }
+    .brc-doc:nth-child(2) { transform: rotate(.5deg); }
+    .brc-doc:nth-child(3) { transform: rotate(-.4deg); }
+    @media (hover: hover) and (pointer: fine) {
+        .brc-doc:hover { transform: rotate(0) translateY(-6px); box-shadow: 0 30px 60px -24px rgba(16,55,65,.4); }
+    }
+    .brc-doc::before {
+        content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px;
+        background: repeating-linear-gradient(90deg, var(--docc,#103741) 0 14px, transparent 14px 22px);
+    }
+    .brc-doc-kicker { margin-top: 14px; font-family: 'Lobster Two', cursive; font-size: 19px; color: var(--docc); }
+    .brc-doc h3 { font-family: 'Anton', sans-serif; font-size: 27px; line-height: 1.02; text-transform: uppercase; margin-top: 6px; }
+    .brc-doc p { margin-top: 12px; font-size: 15.5px; line-height: 1.6; color: var(--ink-soft); }
+    .brc-doc ul { margin-top: 14px; }
+    .brc-doc li { font-size: 14.5px; line-height: 1.5; padding: 7px 0; border-top: 1px solid rgba(16,55,65,.09); }
+    .brc-stamp {
+        display: inline-block; margin-top: 18px;
+        font-family: 'Anton', sans-serif; font-size: 13px; letter-spacing: .16em; text-transform: uppercase;
+        color: var(--docc); border: 3px solid var(--docc); border-radius: 4px;
+        padding: 6px 14px; transform: rotate(-4deg);
+        opacity: .9;
+    }
+
+    /* ==================== THE MATHS — ticket ==================== */
+    .brc-math { background: var(--paper-2); padding-bottom: clamp(64px,9vw,110px); }
+    .brc-ticket {
+        position: relative;
+        width: min(880px, calc(100vw - 40px));
+        margin: 0 auto;
+        display: grid; grid-template-columns: 7fr 3fr;
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        box-shadow: 0 30px 70px -28px rgba(16,55,65,.4);
+    }
+    .brc-ticket::before, .brc-ticket::after {
+        content: ""; position: absolute; z-index: 2;
+        width: 30px; height: 30px; border-radius: 50%;
+        background: var(--paper-2);
+        left: 70%; transform: translateX(-50%);
+        border: 1px solid var(--rule);
+    }
+    .brc-ticket::before { top: -16px; }
+    .brc-ticket::after { bottom: -16px; }
+    .brc-ticket-perf {
+        position: absolute; top: 0; bottom: 0; left: 70%;
+        border-left: 3px dotted rgba(16,55,65,.3);
+        transform: translateX(-1.5px);
+    }
+    .brc-ticket-main { padding: clamp(28px,4.5vw,52px); }
+    .brc-ticket-main h3 { font-family: 'Anton', sans-serif; font-size: clamp(30px,4.2vw,52px); line-height: .95; text-transform: uppercase; }
+    .brc-ticket-lines { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+    .brc-ticket-lines p { font-size: 15px; line-height: 1.5; color: var(--ink-soft); display: flex; gap: 10px; align-items: baseline; }
+    .brc-ticket-lines p::before { content: ""; width: 9px; height: 9px; flex-shrink: 0; background: var(--teal-deep); transform: rotate(45deg); }
+    .brc-ticket-stub {
+        padding: clamp(24px,4vw,44px) clamp(18px,3vw,32px);
+        display: flex; flex-direction: column; justify-content: center; align-items: stretch; text-align: center;
+        background:
+            repeating-linear-gradient(180deg, transparent 0 30px, rgba(77,157,187,.08) 30px 31px);
+    }
+    .brc-ticket-stub .brc-price { font-family: 'Anton', sans-serif; font-size: clamp(56px,7vw,92px); line-height: 1; }
+    .brc-ticket-stub .brc-price-sub { font-size: 14px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); margin-top: 6px; }
+    .brc-ticket-stub .brc-btn { margin-top: 22px; width: 100%; }
+    .brc-ticket-stub .brc-yr2 { margin-top: 14px; font-size: 13px; color: var(--ink-faint); line-height: 1.5; }
+
+    .brc-tco { width: min(880px, calc(100vw - 40px)); margin: 44px auto 0; }
+    .brc-tco h4 { font-family: 'Anton', sans-serif; font-size: 20px; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 14px; }
+    .brc-tco table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--rule); }
+    .brc-tco th, .brc-tco td { padding: 14px 16px; text-align: left; font-size: 15px; }
+    .brc-tco th { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-faint); border-bottom: 2px solid var(--ink); }
+    .brc-tco td { border-bottom: 1px solid rgba(16,55,65,.1); }
+    .brc-tco tr:last-child td { border-bottom: 0; }
+    .brc-tco .brc-tco-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .brc-tco tr.brc-tco-us td { font-weight: 800; background: rgba(77,157,187,.14); }
+    .brc-tco-foot { font-size: 13px; color: var(--ink-faint); margin-top: 10px; line-height: 1.5; }
+
+    .brc-calc { width: min(880px, calc(100vw - 40px)); margin: 34px auto 0; background: var(--ink); color: var(--paper); padding: clamp(24px,4vw,40px); }
+    .brc-calc h4 { font-family: 'Anton', sans-serif; font-size: 22px; text-transform: uppercase; letter-spacing: .03em; }
+    .brc-calc .brc-calc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 22px; }
+    .brc-calc label { display: block; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #9fc4d0; margin-bottom: 10px; }
+    .brc-calc output { font-family: 'Anton', sans-serif; font-size: clamp(22px,3vw,32px); color: #FBF6EC; }
+    .brc-calc input[type="range"] { width: 100%; accent-color: #7DC8E8; height: 40px; cursor: pointer; }
+    .brc-calc-result { margin-top: 24px; padding-top: 20px; border-top: 1px dashed rgba(251,246,236,.3); font-size: 16px; line-height: 1.6; color: #cfe4ea; }
+    .brc-calc-result strong { color: #FBF6EC; font-size: 1.15em; }
+
+    /* ==================== EXISTING SCHOOLS BAND ==================== */
+    .brc-inside { background: var(--paper); padding: clamp(56px,8vw,96px) 0; }
+    .brc-inside-card { display: grid; grid-template-columns: 1.1fr .9fr; gap: clamp(28px,5vw,64px); align-items: center; }
+    .brc-inside-card h2 { font-size: clamp(32px,4.6vw,58px); text-transform: uppercase; line-height: .95; }
+    .brc-inside-card p { margin-top: 14px; font-size: 17px; line-height: 1.6; color: var(--ink-soft); }
+    .brc-inside-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+    .brc-chip {
+        display: inline-flex; align-items: center; gap: 8px;
+        padding: 10px 18px; border: 2px solid var(--ink); border-radius: 999px;
+        font-weight: 700; font-size: 14px; text-decoration: none; color: var(--ink);
+        transition: background .18s ease, color .18s ease, transform .18s var(--ease-out);
+    }
+    .brc-chip:hover { background: var(--ink); color: var(--paper); transform: translateY(-2px); }
+    .brc-swatches { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; }
+    .brc-swatch { aspect-ratio: 1; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); }
+    .brc-swatch span { display: block; padding: 10px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.92); }
+
+    /* ==================== FAQ — bands ==================== */
+    .brc-faq-head { background: var(--teal-deep); min-height: 34svh; display: flex; align-items: flex-end; padding: 40px 0; }
+    .brc-faq-head h2 { font-size: clamp(44px,8vw,110px); color: var(--paper); text-transform: uppercase; line-height: .9; }
+    .brc-faq-band { padding: clamp(36px,5vw,56px) 0; }
+    .brc-faq-band:nth-of-type(odd) { background: var(--paper); }
+    .brc-faq-band:nth-of-type(even) { background: var(--paper-2); }
+    .brc-faq-grid { display: grid; grid-template-columns: 5fr 7fr; gap: clamp(24px,6vw,80px); }
+    .brc-faq-grid h3 { font-size: clamp(22px,2.6vw,30px); font-weight: 800; line-height: 1.15; }
+    .brc-faq-grid .brc-faq-a { font-size: 17px; line-height: 1.65; color: var(--ink-soft); }
+    .brc-faq-grid .brc-faq-a strong { color: var(--ink); }
+
+    /* ==================== FINAL CTA — object returns ==================== */
+    .brc-final { position: relative; background: var(--ink); min-height: 90svh; display: flex; align-items: center; overflow: hidden; }
+    .brc-final-books { position: absolute; inset: 0; display: flex; align-items: flex-end; opacity: .9; pointer-events: none; }
+    .brc-final-books i { flex: 1; display: block; }
+    .brc-final-inner { position: relative; z-index: 2; margin-left: auto; width: min(560px, 100%); padding: 80px 24px; }
+    .brc-final-inner h2 { font-size: clamp(44px,6vw,84px); color: var(--paper); text-transform: uppercase; line-height: .9; }
+    .brc-final-inner p { margin-top: 16px; font-size: 18px; line-height: 1.6; color: #9fc4d0; max-width: 44ch; }
+    .brc-final-inner .brc-final-fact { margin-top: 18px; font-family: 'Anton', sans-serif; font-size: 22px; color: #7DC8E8; letter-spacing: .03em; text-shadow: 0 1px 10px rgba(16,55,65,.85), 0 0 2px rgba(16,55,65,.9); }
+    .brc-final-inner .brc-cta-stack { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 12px; }
+
+    /* ==================== RESPONSIVE ==================== */
+    @media (max-width: 960px) {
+        .brc-only-grid { grid-template-columns: 1fr; }
+        .brc-inside-card { grid-template-columns: 1fr; }
+        .brc-faq-grid { grid-template-columns: 1fr; gap: 14px; }
+    }
+    @media (max-width: 860px) {
+        .brc-ticket { grid-template-columns: 1fr; }
+        .brc-ticket-perf { display: none; }
+        .brc-ticket::before, .brc-ticket::after { left: auto; right: -16px; transform: none; top: 50%; }
+        .brc-ticket::before { display: none; }
+        .brc-ticket::after { display: none; }
+        .brc-ticket-stub { border-top: 3px dotted rgba(16,55,65,.3); }
+        .brc-ticket-lines { grid-template-columns: 1fr; }
+        .brc-calc .brc-calc-row { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+        .brc-hero { padding-top: 72px; }
+        .brc-hero h1 { font-size: 16.5vw; }
+        .brc-hero-sheet { width: 74vw; }
+        .brc-hero-meta { position: static; max-width: none; text-align: left; padding: 0 24px 8px; }
+        .brc-hero-meta-right { text-align: left; }
+        .brc-hero-stage { flex-direction: column; align-items: stretch; }
+        .brc-hero-sheet { align-self: center; }
+        .brc-shelf { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 14px; gap: 12px; -webkit-overflow-scrolling: touch; }
+        .brc-book { flex: 0 0 128px; scroll-snap-align: start; }
+        .brc-bd-item { grid-template-columns: 1fr; }
+        .brc-bookdetail-swatch { flex-direction: row; align-items: center; min-height: 0; padding: 8px 14px; }
+        .brc-bds-tag, .brc-bds-no { margin-left: 16%; }
+        .brc-show-row { padding: 20px 7vw; }
+        .brc-show-panel { width: 86vw; }
+        .brc-tco th, .brc-tco td { padding: 10px 10px; font-size: 13.5px; }
+        .brc-swatches { grid-template-columns: repeat(3,1fr); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .brc-ledger-track { animation: none; }
+        .brc-rev { transition: opacity .4s ease; transform: none; }
+        .brc-line-mask > span { transition: opacity .4s ease; transform: none; }
+        .brc-hero-sub { transition: opacity .4s ease; transform: none; }
+        .brc-panel { animation: none; }
+        .brc-book, .brc-doc, .brc-btn, .brc-chip { transition: opacity .2s ease, background .2s ease, color .2s ease; }
+    }
+
+    /* ==================== PRINT ==================== */
+    @media print {
+        body { background: #fff !important; }
+        #page-loader, .lp-nav, .brc-hero-cta-row, .brc-ledger-track, .brc-show, .brc-calc,
+        .brc-final, .brc-shelf, #toast-container, .brc-show-dots, .feedback-widget,
+        #cookie-consent, #pwa-install, footer, .brc-printbtn { display: none !important; }
+        .brc { background: #fff; }
+        .brc-hero { min-height: auto; padding-top: 0; background: #fff; }
+        .brc-hero h1 { font-size: 60px; }
+        .brc-hero-stage { display: none; }
+        .brc * { animation: none !important; transition: none !important; }
+        .brc-rev, .brc-line-mask > span, .brc-hero-sub { opacity: 1 !important; transform: none !important; }
+        .brc-menu-sec, .brc-ledger { background: #fff; padding: 30px 0; }
+        .brc-menu-sec .brc-head h2, .brc-menu-sec .brc-head p, .brc-ledger-note, .brc-ledger-note strong { color: #103741; }
+        .brc-menu-sheet { clip-path: none; border: 1px solid #999; width: 100%; }
+        .brc-bookdetail { box-shadow: none; }
+        .brc-bd-item { break-inside: avoid; }
+        .brc-bd-item[hidden] { display: grid !important; }
+        .brc-doc, .brc-ticket, .brc-tco table { box-shadow: none; break-inside: avoid; }
+        .brc-faq-band { padding: 18px 0; }
+        section { break-inside: avoid-page; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+
+<div class="brc">
+
+    <!-- ============================ HERO ============================ -->
+    <section class="brc-hero" id="top">
+        <div class="brc-hero-inner">
+            <h1 class="brc-display" aria-label="Every module. One price.">
+                <span class="brc-line-mask"><span>Every module<span class="brc-hl-dot">.</span></span></span>
+                <span class="brc-line-mask"><span>One price<span class="brc-hl-dot">.</span></span></span>
+            </h1>
+
+            <div class="brc-hero-stage">
+                <p class="brc-hero-meta brc-hero-meta-left brc-hero-sub">
+                    <strong>Mwalimu Ease is the whole school office in one login</strong> — marks, fees, timetables, exams, certificates, meals, clinic, library, elections, payroll and parents. Built for Kenyan primary, JSS and secondary schools.
+                </p>
+                <div class="brc-hero-sheet brc-hero-sub" role="img" aria-label="Mwalimu Ease dashboard — the school office at a glance">
+                    <img src="{% static 'screenshot/dashboard1.png' %}" alt="Mwalimu Ease dashboard showing marks, fees and reports in one screen" fetchpriority="high">
+                </div>
+                <p class="brc-hero-meta brc-hero-meta-right brc-hero-sub">
+                    <strong>KSh 110 once per learner.</strong><br>Not per term. Not per year.<br>Ever.
+                </p>
+            </div>
+
+            <div class="brc-hero-cta-row brc-hero-sub">
+                {% if request.user.is_authenticated %}
+                <a href="{% url 'portal:dashboard' %}" class="brc-btn brc-btn-ink">Open your dashboard</a>
+                {% else %}
+                <a href="{% url 'portal:login' %}?mode=register" class="brc-btn brc-btn-ink">Start your 40-day free trial</a>
+                {% endif %}
+                <a href="#shelf" class="brc-btn brc-btn-ghost">Browse the shelf</a>
+                <button type="button" class="brc-btn brc-btn-ghost brc-printbtn" onclick="window.print()">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                    Print / save as PDF
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== LEDGER BAND ==================== -->
+    <div class="brc-ledger" aria-hidden="true">
+        <div class="brc-ledger-track">
+            <div class="brc-ledger-run">
+                <span>Report cards</span><i style="background:#C92A2A"></i>
+                <span>Fee receipts</span><i style="background:#2F9E44"></i>
+                <span>Timetables</span><i style="background:#F08C00"></i>
+                <span>Exam papers</span><i style="background:#364FC7"></i>
+                <span>Certificates</span><i style="background:#862E9C"></i>
+                <span>Meal registers</span><i style="background:#E8590C"></i>
+                <span>Clinic records</span><i style="background:#D6336C"></i>
+                <span>Library</span><i style="background:#8B5E34"></i>
+                <span>Elections</span><i style="background:#0CA678"></i>
+                <span>Payslips</span><i style="background:#ADB5BD"></i>
+                <span>Parent alerts</span><i style="background:#1098AD"></i>
+                <span>Attendance</span><i style="background:#1971C2"></i>
+            </div>
+            <div class="brc-ledger-run">
+                <span>Report cards</span><i style="background:#C92A2A"></i>
+                <span>Fee receipts</span><i style="background:#2F9E44"></i>
+                <span>Timetables</span><i style="background:#F08C00"></i>
+                <span>Exam papers</span><i style="background:#364FC7"></i>
+                <span>Certificates</span><i style="background:#862E9C"></i>
+                <span>Meal registers</span><i style="background:#E8590C"></i>
+                <span>Clinic records</span><i style="background:#D6336C"></i>
+                <span>Library</span><i style="background:#8B5E34"></i>
+                <span>Elections</span><i style="background:#0CA678"></i>
+                <span>Payslips</span><i style="background:#ADB5BD"></i>
+                <span>Parent alerts</span><i style="background:#1098AD"></i>
+                <span>Attendance</span><i style="background:#1971C2"></i>
+            </div>
+        </div>
+        <p class="brc-ledger-note">Everything the school office prints, files or pins on the noticeboard — <strong>produced in one place</strong>, in colour.</p>
+    </div>
+
+    <!-- ==================== THE SHELF ==================== -->
+    <section class="brc-shelf-sec" id="shelf">
+        <div class="brc-wrap">
+            <header class="brc-head">
+                <h2 class="brc-display brc-rev">Twelve books. One shelf.</h2>
+                <p class="brc-rev" data-delay="1">Each part of the school day gets its own exercise book — its own colour, its own rules, all on the same shelf. Pick one up.</p>
+            </header>
+
+            <div class="brc-shelf brc-rev" data-delay="2" role="group" aria-label="Module picker — choose a book">
+                <!-- books injected order = module order -->
+            </div>
+
+            <div class="brc-bookdetail brc-rev" data-delay="3" aria-live="polite">
+                <!-- panel content swapped by JS -->
+            </div>
+        </div>
+        <div style="height: clamp(64px,8vw,110px)"></div>
+    </section>
+
+    <!-- ==================== MENU SHEET ==================== -->
+    <section class="brc-menu-sec">
+        <div class="brc-wrap">
+            <header class="brc-head">
+                <h2 class="brc-display brc-rev">The full stock list</h2>
+                <p class="brc-rev" data-delay="1">Every line below ships in the same login, from day one. Nothing sold separately, nothing locked behind a higher tier.</p>
+            </header>
+
+            <div class="brc-menu-sheet brc-rev" data-delay="2">
+                <h3>Module register</h3>
+                <p class="brc-menu-sub">Property of: your school</p>
+
+                <div class="brc-menu-group">
+                    <h4>The classroom desk</h4>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#1971C2"></i>Marks &amp; report cards</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Marks entry, marksheets, broadsheets, rankings and printed report cards — CBE levels EE/ME/AE/BE and 8-4-4 grades alike.</span></div>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#364FC7"></i>Exam &amp; assessment portal</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Question bank, composed papers with marking schemes, learner PIN sign-in, auto-marking and class analytics.</span></div>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#F08C00"></i>Timetable &amp; calendar</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Clash-checked timetable generation, per-class and per-teacher views, plus the school events calendar.</span></div>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#8B5E34"></i>Library</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Catalogue, borrow policies by grade, holds queue and fines that post straight to the student's ledger.</span></div>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#1971C2"></i>Attendance</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Daily class registers; staff clock in and out by face scan.</span></div>
+                </div>
+
+                <div class="brc-menu-group">
+                    <h4>The front office</h4>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#C92A2A"></i>Students &amp; registry</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Admissions to alumni: bulk Excel import, bulk promotion, class lists and QR-verifiable student ID cards.</span></div>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#2F9E44"></i>Fees &amp; finance</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">A per-student ledger, receipts, balances and arrears reports in one click.</span></div>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#862E9C"></i>Certificates &amp; registers</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Official certificates with public QR verification, plus KPSEA, KJSEA and KSSEA document registers.</span></div>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#0CA678"></i>School elections</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Nominations, ballot codes, digital voting, declared results and winner certificates.</span></div>
+                </div>
+
+                <div class="brc-menu-group">
+                    <h4>The staffroom</h4>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#495057"></i>Staff &amp; payroll</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Employment records, attendance clock, leave approvals and monthly payslips through a draft → approve → release → paid workflow.</span></div>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#1098AD"></i>Parents &amp; communication</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Parent links, in-app notifications when papers are assigned or results released, and notices that reach the right class.</span></div>
+                </div>
+
+                <div class="brc-menu-group">
+                    <h4>The whole school</h4>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#E8590C"></i>Meals &amp; kitchen</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Meal plans, daily registers, expected-versus-served counts and an allergy watch list.</span></div>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#D6336C"></i>Health &amp; clinic</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Visit and incident log, vitals, medication, immunizations, supplies and parent-notification tracking.</span></div>
+                    <div class="brc-menu-item"><span class="brc-mi-name"><i style="background:#103741"></i>Boarding &amp; visitors</span><span class="brc-mi-dots"></span><span class="brc-mi-val">included</span><span class="brc-mi-desc">Leave-out sheets and a visitor's book — the front gate's records, digitised.</span></div>
+                </div>
+
+                <div class="brc-menu-foot">
+                    <p>One licence covers every book on the shelf.</p>
+                    <strong>Total: KSh 110 per new learner, once</strong>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== SHOWCASE ==================== -->
+    <section class="brc-show">
+        <div class="brc-show-head">
+            <h2 class="brc-display brc-rev">Real screens, not mockups</h2>
+            <p class="brc-rev" data-delay="1">Drag through the actual product. This is what your staff see the morning after setup.</p>
+        </div>
+        <div class="brc-show-row" id="brcShowRow">
+            <figure class="brc-show-panel" data-cap="0">
+                <div class="brc-show-frame"><img loading="lazy" decoding="async" src="{% static 'screenshot/dashboard1.png' %}" alt="Mwalimu Ease dashboard" width="440" height="275"></div>
+            </figure>
+            <figure class="brc-show-panel" data-cap="1">
+                <div class="brc-show-frame"><img loading="lazy" decoding="async" src="{% static 'screenshot/students.png' %}" alt="Student registry with search and bulk tools" width="440" height="275"></div>
+            </figure>
+            <figure class="brc-show-panel" data-cap="2">
+                <div class="brc-show-frame"><img loading="lazy" decoding="async" src="{% static 'screenshot/marksheet.png' %}" alt="Marksheet view of entered marks" width="440" height="275"></div>
+            </figure>
+            <figure class="brc-show-panel" data-cap="3">
+                <div class="brc-show-frame"><img loading="lazy" decoding="async" src="{% static 'screenshot/finances.png' %}" alt="Fees and finance ledgers" width="440" height="275"></div>
+            </figure>
+            <figure class="brc-show-panel" data-cap="4">
+                <div class="brc-show-frame"><img loading="lazy" decoding="async" src="{% static 'screenshot/timetable_generate.png' %}" alt="Timetable generation — pick a term and the streams to generate" width="440" height="275"></div>
+            </figure>
+            <figure class="brc-show-panel" data-cap="5">
+                <div class="brc-show-frame"><img loading="lazy" decoding="async" src="{% static 'screenshot/reports.png' %}" alt="Report card generation" width="440" height="275"></div>
+            </figure>
+            <figure class="brc-show-panel" data-cap="6">
+                <div class="brc-show-frame"><img loading="lazy" decoding="async" src="{% static 'screenshot/library.png' %}" alt="Library catalogue and borrows" width="440" height="275"></div>
+            </figure>
+        </div>
+        <div class="brc-show-cap brc-wrap" style="margin-top:8px">
+            <h3 id="brcCapTitle">The office at a glance</h3>
+            <p id="brcCapText">Students, staff, fees and today's work — the first screen after login.</p>
+        </div>
+        <div class="brc-show-dots" role="tablist" aria-label="Screenshot picker"></div>
+    </section>
+
+    <!-- ==================== ONLY MWALIMU EASE ==================== -->
+    <section class="brc-only">
+        <div class="brc-wrap">
+            <header class="brc-head">
+                <h2 class="brc-display brc-rev">The stamp nobody else has</h2>
+                <p class="brc-rev" data-delay="1">Plenty of systems store marks. These three things exist almost nowhere else in the category — and they ship in the same login.</p>
+            </header>
+
+            <div class="brc-only-grid">
+                <article class="brc-doc brc-rev" style="--docc:#862E9C" data-delay="1">
+                    <p class="brc-doc-kicker">Document one</p>
+                    <h3>QR-verifiable certificates</h3>
+                    <p>Every certificate, exam paper and student ID carries a code anyone can check — no login needed.</p>
+                    <ul>
+                        <li>KPSEA, KJSEA and KSSEA registers: received → verified → issued → collected.</li>
+                        <li>Public verification pages for papers, certificates and IDs.</li>
+                        <li>Platform-unique certificate numbers, traceable downloads.</li>
+                    </ul>
+                    <span class="brc-stamp">Verified</span>
+                </article>
+
+                <article class="brc-doc brc-rev" style="--docc:#364FC7" data-delay="2">
+                    <p class="brc-doc-kicker">Document two</p>
+                    <h3>A real exam engine</h3>
+                    <p>Not a marksheet with a fancier name — a complete assessment pipeline.</p>
+                    <ul>
+                        <li>Banked questions by subject, grade, strand, topic and difficulty.</li>
+                        <li>Branded papers and marking schemes as PDF or Word, in colour or grayscale.</li>
+                        <li>Learners sit papers with admission number + PIN; objective items auto-mark.</li>
+                    </ul>
+                    <span class="brc-stamp">Official</span>
+                </article>
+
+                <article class="brc-doc brc-rev" style="--docc:#0CA678" data-delay="3">
+                    <p class="brc-doc-kicker">Document three</p>
+                    <h3>School elections, digitally</h3>
+                    <p>The whole prefect vote, run like a real election — minus the disputed chalk tally.</p>
+                    <ul>
+                        <li>Nominations, candidates and per-voter ballot codes.</li>
+                        <li>Digital voting with printable, verifiable results.</li>
+                        <li>Winner certificates generated on declaration.</li>
+                    </ul>
+                    <span class="brc-stamp">Declared</span>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== THE MATHS ==================== -->
+    <section class="brc-math">
+        <div class="brc-wrap" style="max-width:none; padding-left:0; padding-right:0;">
+            <header class="brc-head brc-wrap">
+                <h2 class="brc-display brc-rev">Do the maths once</h2>
+                <p class="brc-rev" data-delay="1">Most systems bill you per learner per term — the price quietly grows every time enrolment does. Ours doesn't.</p>
+            </header>
+
+            <div class="brc-ticket brc-rev" data-delay="2">
+                <div class="brc-ticket-perf" aria-hidden="true"></div>
+                <div class="brc-ticket-main">
+                    <h3>Every book on the shelf</h3>
+                    <div class="brc-ticket-lines">
+                        <p>40-day free trial with your real data — no card required.</p>
+                        <p>Every module included from day one. No feature tiers.</p>
+                        <p>Free setup guidance and Excel/CSV migration help.</p>
+                        <p>Returning students re-enrol at KSh 0, always.</p>
+                    </div>
+                </div>
+                <div class="brc-ticket-stub">
+                    <div class="brc-price">KSh 110</div>
+                    <div class="brc-price-sub">once · per new learner</div>
+                    {% if request.user.is_authenticated %}
+                    <a href="{% url 'portal:dashboard' %}" class="brc-btn brc-btn-ink">Open dashboard</a>
+                    {% else %}
+                    <a href="{% url 'portal:login' %}?mode=register" class="brc-btn brc-btn-ink">Start free</a>
+                    {% endif %}
+                    <p class="brc-yr2">Year 1 maintenance waived.<br>Then KSh 5,000/yr covers the whole school.</p>
+                </div>
+            </div>
+
+            <div class="brc-tco brc-rev" data-delay="3">
+                <h4>Three-year cost — a 400-student school admitting 80 new learners a year</h4>
+                <table>
+                    <thead><tr><th>Pricing model</th><th style="text-align:right">3-year total</th></tr></thead>
+                    <tbody>
+                        <tr><td>Per-learner subscription (KSh 100/student/year)</td><td class="brc-tco-num">≈ KSh 120,000</td></tr>
+                        <tr><td>Flat annual licence (KSh 30,000/year)</td><td class="brc-tco-num">KSh 90,000</td></tr>
+                        <tr class="brc-tco-us"><td>Mwalimu Ease (KSh 110 once per new learner + KSh 5,000/yr from Year 2)</td><td class="brc-tco-num">≈ KSh 36,400</td></tr>
+                    </tbody>
+                </table>
+                <p class="brc-tco-foot">Worked example from our pricing guide — compare like with like over three years, not one term. Run your own numbers below.</p>
+            </div>
+
+            <div class="brc-calc brc-rev" data-delay="4">
+                <h4>Run your own numbers</h4>
+                <div class="brc-calc-row">
+                    <div>
+                        <label for="brcNew">New learners admitted this year — <output id="brcNewOut">80</output></label>
+                        <input type="range" id="brcNew" min="10" max="400" step="5" value="80">
+                    </div>
+                    <div>
+                        <label for="brcTotal">Total school enrolment — <output id="brcTotalOut">400</output></label>
+                        <input type="range" id="brcTotal" min="50" max="2000" step="25" value="400">
+                    </div>
+                </div>
+                <p class="brc-calc-result" id="brcCalcOut"></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== FOR EXISTING SCHOOLS ==================== -->
+    <section class="brc-inside">
+        <div class="brc-wrap">
+            <div class="brc-inside-card">
+                <div class="brc-rev">
+                    <h2 class="brc-display">{% if request.user.is_authenticated %}Your shelf is already stocked.{% else %}Already have the keys?{% endif %}</h2>
+                    <p>{% if request.user.is_authenticated %}Every module on this page is already inside your school's login — most schools use three and forget nine. The walkthroughs and docs are worth a lunch hour.{% else %}If your school is already on Mwalimu Ease, sign in — every book on this shelf is inside, waiting. If not, the 40-day trial is the easy way in.{% endif %}</p>
+                    <div class="brc-inside-links">
+                        {% if request.user.is_authenticated %}
+                        <a href="{% url 'portal:dashboard' %}" class="brc-chip">Dashboard</a>
+                        <a href="{% url 'portal:docs_index' %}" class="brc-chip">Docs &amp; tutorials</a>
+                        <a href="{% url 'portal:support' %}" class="brc-chip">Support</a>
+                        {% else %}
+                        <a href="{% url 'portal:login' %}" class="brc-chip">Sign in</a>
+                        <a href="{% url 'portal:login' %}?mode=register" class="brc-chip">Register your school</a>
+                        <a href="{% url 'portal:pricing' %}" class="brc-chip">Full pricing details</a>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="brc-swatches brc-rev" data-delay="2" aria-hidden="true">
+                    <div class="brc-swatch" style="background:#C92A2A"><span>Registry</span></div>
+                    <div class="brc-swatch" style="background:#1971C2"><span>Marks</span></div>
+                    <div class="brc-swatch" style="background:#2F9E44"><span>Fees</span></div>
+                    <div class="brc-swatch" style="background:#F08C00"><span>Time</span></div>
+                    <div class="brc-swatch" style="background:#364FC7"><span>Exams</span></div>
+                    <div class="brc-swatch" style="background:#862E9C"><span>Certs</span></div>
+                    <div class="brc-swatch" style="background:#E8590C"><span>Meals</span></div>
+                    <div class="brc-swatch" style="background:#D6336C"><span>Clinic</span></div>
+                    <div class="brc-swatch" style="background:#8B5E34"><span>Library</span></div>
+                    <div class="brc-swatch" style="background:#0CA678"><span>Votes</span></div>
+                    <div class="brc-swatch" style="background:#495057"><span>Payroll</span></div>
+                    <div class="brc-swatch" style="background:#1098AD"><span>Parents</span></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== FAQ ==================== -->
+    <section>
+        <div class="brc-faq-head">
+            <div class="brc-wrap">
+                <h2 class="brc-display brc-rev">Fair questions</h2>
+            </div>
+        </div>
+
+        <div class="brc-faq-band">
+            <div class="brc-wrap brc-faq-grid">
+                <h3>Does it handle both CBE and 8-4-4?</h3>
+                <div class="brc-faq-a"><p>Yes — and not as a patch. Marks capture, performance levels (EE/ME/AE/BE), report-card formats and Senior School pathways are built for CBE, while grades, streams and report formats for 8-4-4 classes run alongside them. A mixed school runs both on the same shelf.</p></div>
+            </div>
+        </div>
+
+        <div class="brc-faq-band">
+            <div class="brc-wrap brc-faq-grid">
+                <h3>We have years of records in books and Excel. Do we start over?</h3>
+                <div class="brc-faq-a"><p>No. Students and staff bulk-import from Excel/CSV templates, and setup guidance plus migration help is free. Most schools are working in the system the same day — not the same term.</p></div>
+            </div>
+        </div>
+
+        <div class="brc-faq-band">
+            <div class="brc-wrap brc-faq-grid">
+                <h3>Will it run on an ordinary phone and school internet?</h3>
+                <div class="brc-faq-a"><p>That's the design brief. The whole system runs in any phone browser and installs as an app — no Play Store trip required. Exam attempts autosave roughly every 30 seconds and resume, so a dropped connection doesn't eat a candidate's work.</p></div>
+            </div>
+        </div>
+
+        <div class="brc-faq-band">
+            <div class="brc-wrap brc-faq-grid">
+                <h3>How does payment actually work?</h3>
+                <div class="brc-faq-a"><p>Pick the learners you're covering, get a payment reference, pay, and the entitlement activates on verification — the whole thing starts on WhatsApp, which is where schools already live. Per-learner purchases sit on top of the school-wide licence, so a parent can sponsor a child's own report cards either way.</p></div>
+            </div>
+        </div>
+
+        <div class="brc-faq-band">
+            <div class="brc-wrap brc-faq-grid">
+                <h3>What happens to our data if we stop paying?</h3>
+                <div class="brc-faq-a"><p><strong>Your records stay yours.</strong> Registers, marks history and fee ledgers export to Excel whenever you want — no ransom, no "contact sales to leave." We'd rather keep you with software that works than with a locked filing cabinet.</p></div>
+            </div>
+        </div>
+
+        <div class="brc-faq-band">
+            <div class="brc-wrap brc-faq-grid">
+                <h3>Who can see what inside the system?</h3>
+                <div class="brc-faq-a"><p>Access is role-based: admins, teachers, support staff, parents and learners each see only their own shelf. Sensitive actions land in an activity log, and parents only ever see their own child's results and certificates.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== FINAL CTA ==================== -->
+    <section class="brc-final">
+        <div class="brc-final-books" aria-hidden="true">
+            <i style="background:#C92A2A; height:72%"></i>
+            <i style="background:#1971C2; height:88%"></i>
+            <i style="background:#2F9E44; height:64%"></i>
+            <i style="background:#F08C00; height:80%"></i>
+            <i style="background:#364FC7; height:94%"></i>
+            <i style="background:#862E9C; height:70%"></i>
+            <i style="background:#E8590C; height:84%"></i>
+            <i style="background:#D6336C; height:66%"></i>
+            <i style="background:#8B5E34; height:78%"></i>
+            <i style="background:#0CA678; height:90%"></i>
+            <i style="background:#495057; height:74%"></i>
+            <i style="background:#1098AD; height:86%"></i>
+        </div>
+        <div class="brc-wrap" style="width:100%">
+            <div class="brc-final-inner">
+                <h2 class="brc-display brc-rev">Go home on time.</h2>
+                <p class="brc-rev" data-delay="1">The register is already written. The only question is whether your school keeps copying it by hand.</p>
+                <p class="brc-final-fact brc-rev" data-delay="2">40 days free · every module · no card required</p>
+                <div class="brc-cta-stack brc-rev" data-delay="3">
+                    {% if request.user.is_authenticated %}
+                    <a href="{% url 'portal:dashboard' %}" class="brc-btn brc-btn-paper">Open your dashboard</a>
+                    {% else %}
+                    <a href="{% url 'portal:login' %}?mode=register" class="brc-btn brc-btn-paper">Register your school</a>
+                    {% endif %}
+                    <a href="https://wa.me/254743720443?text=Hi%20Mwalimu%20Ease%2C%20I%27d%20like%20a%20walkthrough%20for%20my%20school" target="_blank" rel="noopener" class="brc-btn" style="background:transparent; color:#FBF6EC; box-shadow: inset 0 0 0 2px #7DC8E8;">WhatsApp us</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const BRC_MODULES = [
+            { c:'#C92A2A', no:'Book 01', tag:'Front office', title:'Students & Registry',
+              line:'Admissions to alumni — the people file, without the filing.',
+              pts:['Bulk import from Excel/CSV — years of records in one upload','Bulk promotion and revert at year-end','Class lists and registers printed on demand','Student ID cards with public QR verification'] },
+            { c:'#1971C2', no:'Book 02', tag:'Classroom', title:'Marks & Report Cards',
+              line:'Marks in once — report cards, marksheets and broadsheets out.',
+              pts:['CBE performance levels EE/ME/AE/BE and 8-4-4 grades','Whole-class report cards, marksheets and broadsheets','Rankings and subject analysis per stream','Deadline reminders to teachers with missing marks'] },
+            { c:'#2F9E44', no:'Book 03', tag:'Front office', title:'Fees & Finance',
+              line:'Every shilling in one ledger — no more shoebox of receipts.',
+              pts:['Per-student fee ledger and instant receipts','Arrears and balances reports in one click','Library fines post straight to the learner\u2019s ledger','Printable statements for parents'] },
+            { c:'#F08C00', no:'Book 04', tag:'Classroom', title:'Timetable & Calendar',
+              line:'The week, arranged — no teacher in two places at once.',
+              pts:['Clash-checked generation with a review screen','Per-class, per-stream and per-teacher views','Printable grid plus a class timetable link for parents','School events and academic calendar'] },
+            { c:'#364FC7', no:'Book 05', tag:'Classroom', title:'Exams & Assessment',
+              line:'A whole assessment portal, not a marksheet with ambitions.',
+              pts:['Question bank by subject, strand, topic and difficulty','Branded papers + marking schemes as PDF or Word','Learners sit with admission number + PIN','Auto-marking, analytics and export to report cards'] },
+            { c:'#862E9C', no:'Book 06', tag:'Front office', title:'Certificates & Registers',
+              line:'Official documents that verify themselves.',
+              pts:['Certificates with public QR verification','KPSEA, KJSEA and KSSEA document registers','Received → verified → issued → collected tracking','Replacement requests and discrepancy handling'] },
+            { c:'#E8590C', no:'Book 07', tag:'Whole school', title:'Meals & Kitchen',
+              line:'The kitchen register, kept as carefully as the marks book.',
+              pts:['Meal plans by day and boarding type','Daily registers: expected versus served','Allergy watch on every learner','Kitchen reports for the bursar'] },
+            { c:'#D6336C', no:'Book 08', tag:'Whole school', title:'Health & Clinic',
+              line:'The nurse\u2019s station — visits, vitals and follow-ups in one log.',
+              pts:['Visit, injury and incident records by severity','Vitals, medication log and clinic supplies','Immunization tracker with due-date alerts','Parent-notification tracking built in'] },
+            { c:'#8B5E34', no:'Book 09', tag:'Classroom', title:'Library',
+              line:'Every book accounted for — borrowed, held, fined, returned.',
+              pts:['Catalogue with borrow policies by borrower and grade','Holds queue and renewal rules','Overdue fines post to the student\u2019s ledger','Policy reports to PDF and Excel'] },
+            { c:'#0CA678', no:'Book 10', tag:'Whole school', title:'School Elections',
+              line:'Prefect votes run like real elections — minus the chalk tally.',
+              pts:['Nominations and candidate management','Per-voter ballot codes, digitally cast','Declared results with winner certificates','Printable, verifiable outcome'] },
+            { c:'#495057', no:'Book 11', tag:'Staffroom', title:'Staff & Payroll',
+              line:'The staffroom\u2019s paperwork, on rails.',
+              pts:['Employment records and departments','Staff attendance clock and leave approvals','Monthly payslips: draft → approve → release → paid','Staff ID cards, visitor log and leave-out sheets'] },
+            { c:'#1098AD', no:'Book 12', tag:'Staffroom', title:'Parents & Comms',
+              line:'The notice that actually reaches home.',
+              pts:['Parents linked to their own children only','Alerts when papers are assigned or results released','Role-based notifications — deduplicated, not spammy','Notices targeted by class, stream or school'] },
+        ];
+        const brcRoot = document.querySelector('.brc');
+        const shelfEl = brcRoot.querySelector('.brc-shelf');
+        const detailEl = brcRoot.querySelector('.brc-bookdetail');
+        function brcRender(i) {
+            shelfEl.querySelectorAll('.brc-book').forEach((b, j) =>
+                b.setAttribute('aria-pressed', j === i ? 'true' : 'false'));
+            detailEl.querySelectorAll('.brc-bd-item').forEach((it, j) => { it.hidden = j !== i; });
+        }
+        BRC_MODULES.forEach((m, i) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'brc-book';
+            b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+            b.setAttribute('aria-label', 'Open module: ' + m.title);
+            b.innerHTML = `<span class="brc-book-cover" style="background:${m.c}">
+                <span class="brc-book-tag">${m.tag}</span>
+                <span class="brc-book-title">${m.title}</span>
+                <span class="brc-book-no">${m.no}</span>
+            </span>`;
+            b.addEventListener('click', () => brcRender(i));
+            shelfEl.appendChild(b);
+
+            const it = document.createElement('div');
+            it.className = 'brc-bd-item';
+            it.hidden = i !== 0;
+            it.style.setProperty('--bd', m.c);
+            it.innerHTML = `<div class="brc-bookdetail-swatch" style="background:${m.c}">
+                    <span class="brc-bds-tag">${m.tag}</span>
+                    <span class="brc-bds-no">${m.no}</span>
+                </div>
+                <div class="brc-panel brc-bookdetail-body">
+                    <h3 style="color:${m.c}">${m.title}</h3>
+                    <p class="brc-bd-line">${m.line}</p>
+                    <ul>${m.pts.map(p => `<li>${p}</li>`).join('')}</ul>
+                </div>`;
+            detailEl.appendChild(it);
+        });
+
+        /* masked headline + hero fade */
+        requestAnimationFrame(() => requestAnimationFrame(() =>
+            document.querySelector('.brc').classList.add('brc-hero-load')));
+
+        /* section reveals */
+        const io = new IntersectionObserver((es) => es.forEach(e => {
+            if (e.isIntersecting) { e.target.classList.add('brc-in'); io.unobserve(e.target); }
+        }), { threshold: .18, rootMargin: '0px 0px -6% 0px' });
+        document.querySelectorAll('.brc-rev').forEach(el => io.observe(el));
+
+        /* showcase carousel */
+        const row = document.getElementById('brcShowRow');
+        const panels = [...row.querySelectorAll('.brc-show-panel')];
+        const capT = document.getElementById('brcCapTitle');
+        const capX = document.getElementById('brcCapText');
+        const dots = document.querySelector('.brc-show-dots');
+        const caps = [
+            ['The office at a glance', 'Students, staff, fees and today\u2019s work — the first screen after login.'],
+            ['The registry', 'Search, promote, export. A year-end that takes an afternoon, not a week.'],
+            ['Marks in, broadsheets out', 'Enter marks once; marksheets, broadsheets and report cards assemble themselves.'],
+            ['Every shilling accounted', 'Receipts, balances and arrears — the bursar\u2019s ledger, always current.'],
+            ['The week, no clashes', 'Generate, review and publish timetables teachers can actually read.'],
+            ['End of term, minus the panic', 'Report cards for the whole class in one sitting.'],
+            ['The library desk', 'Borrows, holds and fines — the quietest corner, finally organised.'],
+        ];
+        panels.forEach((p, i) => {
+            const d = document.createElement('button');
+            d.type = 'button';
+            d.setAttribute('aria-label', 'Show screenshot ' + (i + 1));
+            d.addEventListener('click', () => p.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }));
+            dots.appendChild(d);
+        });
+        const dotEls = [...dots.children];
+        const lit = new IntersectionObserver((es) => es.forEach(e => {
+            if (!e.isIntersecting) return;
+            const i = panels.indexOf(e.target);
+            panels.forEach((p, j) => p.classList.toggle('brc-lit', j === i));
+            dotEls.forEach((d, j) => d.setAttribute('aria-current', j === i ? 'true' : 'false'));
+            capT.textContent = caps[i][0];
+            capX.textContent = caps[i][1];
+        }), { root: row, threshold: .6 });
+        panels.forEach(p => lit.observe(p));
+
+        /* drag-to-scroll */
+        let down = false, startX = 0, startL = 0;
+        row.addEventListener('pointerdown', e => { down = true; startX = e.clientX; startL = row.scrollLeft; row.classList.add('brc-dragging'); });
+        window.addEventListener('pointermove', e => { if (down) row.scrollLeft = startL - (e.clientX - startX); });
+        window.addEventListener('pointerup', () => { down = false; row.classList.remove('brc-dragging'); });
+
+        /* cost calculator */
+        const nIn = document.getElementById('brcNew'), tIn = document.getElementById('brcTotal');
+        const nOut = document.getElementById('brcNewOut'), tOut = document.getElementById('brcTotalOut'), res = document.getElementById('brcCalcOut');
+        const fmt = n => 'KSh ' + Math.round(n).toLocaleString('en-KE');
+        function calc() {
+            const n = +nIn.value, t = +tIn.value;
+            nOut.textContent = n.toLocaleString('en-KE');
+            tOut.textContent = t.toLocaleString('en-KE');
+            const yr1 = n * 110;
+            res.innerHTML = `Year 1: <strong>${fmt(yr1)}</strong> — ${n} new learners × KSh 110, maintenance waived. From Year 2: <strong>KSh 5,000/yr</strong> flat, whether you have ${t} learners or ${(t * 2).toLocaleString('en-KE')}.`;
+        }
+        nIn.addEventListener('input', calc); tIn.addEventListener('input', calc);
+        calc();
+    });
+</script>
+{% endblock %}
+
+{% block footer %}
+<footer class="py-12" style="background:#103741; color:#9fc4d0;">
+    <div class="max-w-7xl mx-auto px-6 text-center">
+        <div class="flex items-center justify-center space-x-2 mb-8">
+            <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease" class="w-10 h-10 rounded-xl">
+            <span class="text-2xl font-bold text-white tracking-tight">Mwalimu Ease</span>
+        </div>
+        <p class="mb-8 px-4" style="color:#9fc4d0;">Every module. One price. Built for Kenyan schools.</p>
+        <div class="border-t border-slate-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-6">
+            <p class="text-sm">© 2026 Mwalimu Ease. All rights reserved.</p>
+            <div class="flex flex-wrap justify-center gap-6 text-sm">
+                <a href="{% url 'portal:landing' %}" class="hover:text-white transition-colors">Home</a>
+                <a href="{% url 'portal:pricing' %}" class="hover:text-white transition-colors">Pricing</a>
+                <a href="{% url 'portal:about' %}" class="hover:text-white transition-colors">About</a>
+                <a href="{% url 'portal:blog_home' %}" class="hover:text-white transition-colors">News</a>
+                <a href="{% url 'portal:privacy' %}" class="hover:text-white transition-colors">Privacy</a>
+                <a href="{% url 'portal:terms' %}" class="hover:text-white transition-colors">Terms</a>
+                <a href="{% url 'portal:contact' %}" class="hover:text-white transition-colors">Contact</a>
+            </div>
+        </div>
+    </div>
+</footer>
+{% endblock %}

@@ -756,22 +756,29 @@ def admission_letter_pdf(request, pk):
             ('TOPPADDING', (0,0), (-1,-1), 5), ('BOTTOMPADDING', (0,0), (-1,-1), 5)]))
         body.append(ft)
 
-    # The body zone is stretched to ~3/4 of the printable page so the letter
-    # fills the sheet instead of floating at the top; row height is a minimum.
+    # One page ONLY (FB-2026-00088/89): the body zone reserves ~55% of the
+    # printable page so the signature block + stamp always land on page 1.
     body_zone = Table([[body]], colWidths=[doc.width],
-                      rowHeights=[int((A4[1] - 30*mm) * 0.72)])
+                      rowHeights=[int((A4[1] - 30*mm) * 0.55)])
     body_zone.setStyle(TableStyle([
         ('VALIGN', (0,0), (-1,-1), 'TOP'),
         ('LEFTPADDING', (0,0), (-1,-1), 0), ('RIGHTPADDING', (0,0), (-1,-1), 0),
         ('TOPPADDING', (0,0), (-1,-1), 0), ('BOTTOMPADDING', (0,0), (-1,-1), 0)]))
     els.append(body_zone)
-    els.append(Spacer(1, 24))
+    els.append(Spacer(1, 16))
     sig = []
     if branding and branding.head_signature:
         try: sig.append(Image(branding.head_signature.path, width=40*mm, height=15*mm))
         except Exception: pass
     if branding and branding.school_stamp:
-        try: sig.append(Image(branding.school_stamp.path, width=104*mm, height=104*mm, hAlign='RIGHT'))
+        try:
+            # Real-size stamp (~30mm), aspect preserved — the old fixed
+            # 104mm image spilled the letter onto a second page (FB-93).
+            from reportlab.lib.utils import ImageReader
+            iw, ih = ImageReader(branding.school_stamp.path).getSize()
+            side = 30*mm
+            scale = min(side / iw, side / ih)
+            sig.append(Image(branding.school_stamp.path, width=iw*scale, height=ih*scale, hAlign='RIGHT'))
         except Exception: pass
     if sig:
         t2 = Table([sig], colWidths=[doc.width/len(sig)]*len(sig))
@@ -780,7 +787,7 @@ def admission_letter_pdf(request, pk):
     els.append(Paragraph(f"Yours faithfully,<br/><b>{(branding.head_name if branding and branding.head_name else '________________')}</b><br/>"
                          f"{branding.get_head_designation_display() if branding else 'Head of Institution'}", styles['Body']))
     if school.motto:
-        els.append(Spacer(1, 20))
+        els.append(Spacer(1, 14))
         els.append(Paragraph(f"<para alignment='center'><i>{school.motto}</i></para>", styles['Small']))
     doc.build(els)
     return resp

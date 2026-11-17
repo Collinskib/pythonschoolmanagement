@@ -325,7 +325,56 @@ class FinanceLedgerTests(BaseCase):
         self.assertFalse(Transaction.objects.exists())
         self.assertFalse(LedgerEntry.objects.exists())
 
+    INITIATOR = {
+        'initiator_name': 'Jane Wanjiru',
+        'initiator_id': '12345678',
+        'initiator_relationship': 'Mother',
+    }
+
     def test_transfer_credit_moves_balance(self):
+        LedgerEntry.post(
+            school=self.school, student=self.student,
+            kind=LedgerEntry.Kind.CREDIT, amount=Decimal('900'))
+        other = Student.objects.create(
+            school=self.school, first_name="John", last_name="Doe",
+            admission_number="BP2", grade=self.grade,
+        )
+        resp = self.client.post(reverse('portal:transfer_credit'), {
+            'from_student': self.student.id, 'to_student': other.id,
+            'amount': '400', **self.INITIATOR,
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(LedgerEntry.balance_for(self.student), Decimal('-500'))
+        self.assertEqual(LedgerEntry.balance_for(other), Decimal('-400'))
+        kinds = list(LedgerEntry.objects.filter(student=self.student)
+                     .values_list('kind', flat=True))
+        self.assertIn('ADJUSTMENT', kinds)
+
+    def test_transfer_credit_records_initiator(self):
+        LedgerEntry.post(
+            school=self.school, student=self.student,
+            kind=LedgerEntry.Kind.CREDIT, amount=Decimal('900'))
+        other = Student.objects.create(
+            school=self.school, first_name="John", last_name="Doe",
+            admission_number="BP2", grade=self.grade,
+        )
+        resp = self.client.post(reverse('portal:transfer_credit'), {
+            'from_student': self.student.id, 'to_student': other.id,
+            'amount': '400', **self.INITIATOR,
+        })
+        self.assertEqual(resp.status_code, 302)
+        from .models import CreditTransfer
+        t = CreditTransfer.objects.get()
+        self.assertEqual(t.from_student, self.student)
+        self.assertEqual(t.to_student, other)
+        self.assertEqual(t.amount, Decimal('400'))
+        self.assertEqual(t.initiator_name, 'Jane Wanjiru')
+        self.assertEqual(t.initiator_id_number, '12345678')
+        self.assertEqual(t.initiator_relationship, 'Mother')
+        desc = LedgerEntry.objects.get(student=other, kind='CREDIT').description
+        self.assertIn('Jane Wanjiru', desc)
+
+    def test_transfer_credit_requires_initiator(self):
         LedgerEntry.post(
             school=self.school, student=self.student,
             kind=LedgerEntry.Kind.CREDIT, amount=Decimal('900'))
@@ -338,11 +387,19 @@ class FinanceLedgerTests(BaseCase):
             'amount': '400',
         })
         self.assertEqual(resp.status_code, 302)
-        self.assertEqual(LedgerEntry.balance_for(self.student), Decimal('-500'))
-        self.assertEqual(LedgerEntry.balance_for(other), Decimal('-400'))
-        kinds = list(LedgerEntry.objects.filter(student=self.student)
-                     .values_list('kind', flat=True))
-        self.assertIn('ADJUSTMENT', kinds)
+        self.assertFalse(LedgerEntry.objects.filter(kind='ADJUSTMENT').exists())
+
+    def test_transfer_credit_missing_students_redirects_not_500(self):
+        resp = self.client.post(reverse('portal:transfer_credit'), {
+            'amount': '50', **self.INITIATOR,
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse('portal:record_payment'))
+        resp = self.client.post(reverse('portal:transfer_credit'), {
+            'from_student': '', 'to_student': '', 'amount': '50',
+            **self.INITIATOR,
+        })
+        self.assertEqual(resp.status_code, 302)
 
     def test_transfer_credit_capped_at_available(self):
         LedgerEntry.post(
@@ -354,7 +411,7 @@ class FinanceLedgerTests(BaseCase):
         )
         resp = self.client.post(reverse('portal:transfer_credit'), {
             'from_student': self.student.id, 'to_student': other.id,
-            'amount': '500',
+            'amount': '500', **self.INITIATOR,
         })
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(LedgerEntry.balance_for(other), Decimal('0'))
@@ -362,7 +419,7 @@ class FinanceLedgerTests(BaseCase):
     def test_transfer_credit_rejects_same_student(self):
         resp = self.client.post(reverse('portal:transfer_credit'), {
             'from_student': self.student.id, 'to_student': self.student.id,
-            'amount': '50',
+            'amount': '50', **self.INITIATOR,
         })
         self.assertEqual(resp.status_code, 302)
         self.assertFalse(LedgerEntry.objects.filter(kind='ADJUSTMENT').exists())
@@ -377,9 +434,10 @@ class FinanceLedgerTests(BaseCase):
         )
         resp = self.client.post(reverse('portal:transfer_credit'), {
             'from_student': self.student.id, 'to_student': outsider.id,
-            'amount': '50',
+            'amount': '50', **self.INITIATOR,
         })
-        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(LedgerEntry.objects.filter(kind='ADJUSTMENT').exists())
 
     def test_zero_amount_rejected(self):
         resp = self.client.post(reverse('portal:record_payment'), {

@@ -1609,6 +1609,34 @@ class LedgerEntry(SchoolOwnedModel):
         return f"{self.student} {self.get_kind_display()} {self.amount} -> {self.running_balance}"
 
 
+class CreditTransfer(SchoolOwnedModel):
+    """Audit record for a credit moved between two students — captures who
+    came to school to initiate the transfer (FB-2026-00082)."""
+    from_student = models.ForeignKey(
+        Student, on_delete=models.CASCADE, related_name='credit_transfers_out')
+    to_student = models.ForeignKey(
+        Student, on_delete=models.CASCADE, related_name='credit_transfers_in')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    transfer_group = models.CharField(
+        max_length=40,
+        help_text="Matches the 'transfer:<group>' source on the ledger rows")
+    initiator_name = models.CharField(
+        max_length=150,
+        help_text="Full name of the parent/guardian or person who initiated the transfer")
+    initiator_id_number = models.CharField(max_length=30, blank=True)
+    initiator_relationship = models.CharField(
+        max_length=60, help_text="Relationship of the initiator to the student")
+    recorded_by = models.ForeignKey(
+        'User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"KES {self.amount} {self.from_student} → {self.to_student}"
+
+
 class TransportRoute(SchoolOwnedModel):
     """A bus route; rates vary per route and way (one-way / two-way)."""
     name = models.CharField(max_length=100)
