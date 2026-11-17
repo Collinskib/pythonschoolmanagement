@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Staff Portal Credentials — {{ school.name }}</title>
+    {% load static %}
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; color: #1F2937; margin: 2rem; }
+        .header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+        .header img { width: 3rem; height: 3rem; border-radius: 0.75rem; }
+        h1 { font-size: 1.3rem; margin: 0; }
+        .sub { font-size: 0.8rem; color: #475569; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th { background: #0B2E63; color: white; padding: 0.5rem 0.75rem; text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
+        td { border: 1px solid #cbd5e1; padding: 0.55rem 0.75rem; font-size: 0.9rem; }
+        .pin { font-weight: 900; letter-spacing: 0.35em; color: #0066CB; font-size: 1.05rem; }
+        .foot { margin-top: 1.5rem; font-size: 0.7rem; color: #64748b; }
+        @media print { .no-print { display: none; } body { margin: 0.5rem; } }
+    </style>
+</head>
+<body>
+    <button class="no-print" onclick="window.print()" style="padding:0.5rem 1rem; margin-bottom:1rem; cursor:pointer">🖨 Print</button>
+    <div class="header">
+        <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease">
+        <div>
+            <h1><span style="color:#0066CB">Mwalimu</span> <span style="color:#5CB335">Ease</span></h1>
+            <div class="sub">{{ school.name }} — Staff portal sign-in credentials (school code + username + PIN)</div>
+        </div>
+    </div>
+    <table>
+        <thead><tr><th>Staff</th><th>Role</th><th>School Code</th><th>Username</th><th>PIN</th></tr></thead>
+        <tbody>
+            {% for profile, pin in rows %}
+            <tr>
+                <td>{{ profile.full_name }}</td>
+                <td>{{ profile.get_ops_role_display }}</td>
+                <td>{{ school.code }}</td>
+                <td>{{ profile.user.username }}</td>
+                <td class="pin">{{ pin }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <p class="foot">Confidential — hand each slip to the named member of staff only. PINs are not shown again after this sheet; use Staff Portal Credentials to issue new ones.</p>
+</body>
+</html>

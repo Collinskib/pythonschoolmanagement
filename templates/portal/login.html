@@ -393,6 +393,7 @@
             <div class="tab-pill mb-8">
                 <button @click="mode = 'login'" class="tab-btn" :class="mode === 'login' ? 'active' : ''"><span class="tab-lbl-s">Staff</span><span class="tab-lbl-l">Admin/Teacher</span></button>
                 <button @click="mode = 'support'" class="tab-btn" :class="mode === 'support' ? 'active' : ''">Support</button>
+                <button @click="mode = 'student'" class="tab-btn" :class="mode === 'student' ? 'active' : ''">Student</button>
                 <button @click="mode = 'parent'" class="tab-btn" :class="mode === 'parent' ? 'active' : ''">Parent</button>
                 <button @click="mode = 'register'" class="tab-btn" :class="mode === 'register' ? 'active' : ''">Join</button>
                 <button @click="mode = 'menu'" class="tab-btn" :class="mode === 'menu' ? 'active' : ''" aria-label="Portals menu" title="Portals menu">
@@ -509,7 +510,7 @@
                  x-transition:leave-end="opacity-0">
                 <div class="mb-6 text-center lg:text-left">
                     <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Support Staff Login</h2>
-                    <p class="text-slate-500 mt-1.5 text-sm sm:text-base font-medium">Access your school's support portal.</p>
+                    <p class="text-slate-500 mt-1.5 text-sm sm:text-base font-medium">Use the credential your administrator issued — school code + username + PIN.</p>
                 </div>
 
                 <form method="POST" class="space-y-5">
@@ -522,17 +523,24 @@
                     </div>
                     {% endif %}
 
-                    <div class="input-group">
-                        <label for="support_username">Username</label>
-                        <input type="text" id="support_username" name="username" required
-                            class="app-input" placeholder="your username">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div class="input-group">
+                            <label for="support_school_code">School Code</label>
+                            <input type="text" id="support_school_code" name="school_code" required
+                                class="app-input" placeholder="e.g., KIS-001">
+                        </div>
+                        <div class="input-group">
+                            <label for="support_username">Username</label>
+                            <input type="text" id="support_username" name="username" required
+                                class="app-input" placeholder="your username">
+                        </div>
                     </div>
 
                     <div class="input-group">
-                        <label for="passwordInputSupport">Password</label>
+                        <label for="passwordInputSupport">PIN</label>
                         <div class="relative">
                             <input type="password" name="password" id="passwordInputSupport" required
-                                class="app-input pr-12" placeholder="••••••••">
+                                class="app-input pr-12" inputmode="numeric" maxlength="12" placeholder="your PIN">
                             <button type="button" onclick="togglePasswordVisibilitySupport()" class="absolute right-3.5 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-indigo-600 transition-colors rounded-full hover:bg-slate-100">
                                 <svg id="eyeIconSupport" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.644C3.67 8.5 7.652 6 12 6c4.348 0 8.332 2.5 9.964 5.678a1.012 1.012 0 0 1 0 .644C20.33 15.5 16.348 18 12 18c-4.348 0-8.332-2.5-9.964-5.678Z" />
@@ -543,6 +551,7 @@
                                 </svg>
                             </button>
                         </div>
+                        <p class="text-[11px] font-semibold text-slate-400 mt-1.5">No PIN? Ask your administrator — they generate them under Support Staff → Portal Credentials.</p>
                     </div>
 
                     <div class="flex items-center justify-between px-0.5">
@@ -555,11 +564,52 @@
                             </div>
                             <span class="text-xs sm:text-sm text-slate-500 font-semibold group-hover:text-slate-700 transition-colors">Keep me signed in</span>
                         </label>
-                        <a href="{% url 'portal:password_reset' %}" class="text-xs sm:text-sm font-bold text-indigo-600 hover:text-indigo-700 hover:underline">Forgot?</a>
                     </div>
 
                     <button type="submit" class="submit-btn">
                         Log In Now
+                    </button>
+                </form>
+            </div>
+
+            <!-- Student Login (system-issued credential: school code + adm no + PIN) -->
+            <div x-show="mode === 'student'"
+                 x-transition:enter="transition ease-out duration-300"
+                 x-transition:enter-start="opacity-0 translate-y-3"
+                 x-transition:enter-end="opacity-100 translate-y-0"
+                 x-transition:leave="transition ease-in duration-150"
+                 x-transition:leave-start="opacity-100"
+                 x-transition:leave-end="opacity-0">
+                <div class="mb-6 text-center lg:text-left">
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Student Login</h2>
+                    <p class="text-slate-500 mt-1.5 text-sm sm:text-base font-medium">Use the credential issued by your school — school code + admission number + PIN.</p>
+                </div>
+
+                <form method="POST" action="{% url 'portal:student_signin' %}" class="space-y-5">
+                    {% csrf_token %}
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div class="input-group">
+                            <label for="student_school_code">School Code</label>
+                            <input type="text" id="student_school_code" name="school_code" required
+                                class="app-input" placeholder="e.g., KIS-001">
+                        </div>
+                        <div class="input-group">
+                            <label for="student_adm">Admission Number</label>
+                            <input type="text" id="student_adm" name="admission_number" required
+                                class="app-input" placeholder="e.g., ADM1024">
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="student_pin">PIN</label>
+                        <input type="password" name="pin" id="student_pin" required
+                            class="app-input" inputmode="numeric" maxlength="8" placeholder="your PIN">
+                        <p class="text-[11px] font-semibold text-slate-400 mt-1.5">Your PIN is issued by the school — ask your class teacher or administrator.</p>
+                    </div>
+
+                    <button type="submit" class="submit-btn">
+                        Open Student Portal
                     </button>
                 </form>
             </div>
@@ -712,10 +762,13 @@
                             <a href="/portals/librarian/" class="menu-tile">Librarian</a>
                             <a href="/portals/security/" class="menu-tile">Security Officer</a>
                             <a href="/portals/storekeeper/" class="menu-tile">Storekeeper</a>
+                            <a href="{% url 'staffops:leaveout_list' %}" class="menu-tile">Leave-Out Sheets</a>
+                            <a href="{% url 'portal:hub_manage' %}" class="menu-tile">Hub Approvals</a>
                         </div>
                     </div>
                     <div>
                         <h3 class="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-3">Extension Access</h3>
+                        <p class="text-[11px] font-semibold text-slate-400 mb-2">These portals sign in with the credential your school issued — school code + admission number + PIN (or the one-time voter code at a polling booth).</p>
                         <div class="grid grid-cols-2 gap-2">
                             <a href="{% url 'elections:list' %}" class="menu-tile">Election Portal</a>
                             <a href="{% url 'assessments:learner_login' %}" class="menu-tile">Assessment Portal</a>

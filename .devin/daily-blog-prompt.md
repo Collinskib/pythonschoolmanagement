@@ -17,6 +17,27 @@ https://mwalimuease.com/news/ following the editorial strategy in
   pages; and POST to the blog API. Do NOT modify project source,
   templates, settings, .env, or the git repo. Do NOT commit, push,
   delete files, or run package installs.
+- `scripts/google-seo.sh` calls are READ-ONLY Google API reads. Never run
+  `indexing_notify` or anything that writes to Google. ~6 calls per run
+  is safe; stop on the first 429/quota error instead of retrying through.
+
+## Live SEO data — use it
+
+Real Search Console + GA4 data is available via `scripts/google-seo.sh`
+(credentials preconfigured in `~/.config/claude-seo/`). Before choosing
+topics in step 3, run:
+
+- `scripts/google-seo.sh gsc` — real queries + pages, last 28 days.
+  Prioritise by actual demand: a query with impressions sitting at
+  position 5–20 is a quick win a dedicated article can push to top 3;
+  a query the site already owns (pos 1–3) needs no new page; a query
+  with impressions but no dedicated page is a content gap.
+- `scripts/google-seo.sh ga4 top-pages` — which landing pages actually
+  earn organic sessions; prefer extending what already works over
+  guessing at new ground.
+
+If a call errors, note it in the report and continue — never fail the
+run over SEO data.
 
 ## Steps
 
@@ -25,7 +46,10 @@ https://mwalimuease.com/news/ following the editorial strategy in
    created). Also fetch `https://mwalimuease.com/sitemap.xml` and list
    existing `/news/` slugs and their titles.
 3. Choose `$POST_COUNT` topics, working down the §4 "Initial 15-article
-   publishing plan" first, then the pillar topic lists (§3).
+   publishing plan" first, then the pillar topic lists (§3). Cross-check
+   candidates against the live GSC query data (see "Live SEO data") —
+   prefer topics that map to real queries with impressions, and record
+   the query each post targets.
 
    This run may be a RETRY: if `.devin/blog-tracker.json` already has
    entries dated today, count them toward `$POST_COUNT` and only
@@ -89,9 +113,16 @@ https://mwalimuease.com/news/ following the editorial strategy in
    A 401 means the local `BLOG_API_TOKEN` doesn't match production —
    stop, record it in the tracker as `{"error": "auth"}` and finish
    your report saying auth failed. A 201 returns the post slug/url.
-6. Append results to `.devin/blog-tracker.json` (create if missing) as
+6. For each published post, check its index status once:
+   `scripts/google-seo.sh inspect <live-url>` and keep the verdict.
+   (Restricted GSC role may not return full detail — that's fine,
+   record whatever the call returns; on 403 skip and note it.)
+7. Append results to `.devin/blog-tracker.json` (create if missing) as
    a JSON list of objects:
    `{"date": "YYYY-MM-DD", "title": ..., "slug": ..., "category": ...,
-   "status": ..., "url": ...}`.
-7. Finish with a short report: per post — title, category, status,
-   live URL or error.
+   "status": ..., "url": ..., "target_query": ..., "index_verdict": ...}`.
+   `target_query` = the GSC query (or planned keyword) the post aims at;
+   `index_verdict` = from step 6, or "skipped".
+8. Finish with a short report: per post — title, category, status,
+   live URL or error, target query, index verdict. Also one line on
+   what the GSC/GA4 data influenced in today's choices.

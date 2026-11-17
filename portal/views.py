@@ -392,7 +392,7 @@ from .models import (
     SubjectAssignment, GradeCategory, Pathway, Book, BookCategory, Borrowing,
     BorrowPolicy, Hold, Fine,
     FeeCategory, FeeStructure, StudentFee, Transaction, FeeReminder,
-    LedgerEntry, Expense, TransportRoute, RouteRate,
+    LedgerEntry, CreditTransfer, Expense, TransportRoute, RouteRate,
     BlogCategory, BlogPost, Newsletter, UpgradeRequest, AcademicTerm, GradeScale, Track,
     SchoolEnabledPathway, AssessmentSubjectMaxScore, SupportStaffProfile, Announcement, StaffMessage,
     ParentAccessCode, ParentStudentLink, Room, Period,
@@ -2292,8 +2292,15 @@ def transfer_credit(request):
         messages.error(request, "Access Denied: Only administrators can transfer credit.")
         return redirect('portal:record_payment')
 
-    src = get_object_or_404(Student, pk=request.POST.get('from_student'), school=school)
-    dst = get_object_or_404(Student, pk=request.POST.get('to_student'), school=school)
+    from_id, to_id = request.POST.get('from_student'), request.POST.get('to_student')
+    if not from_id or not to_id:
+        messages.error(request, "Pick both students from the search results first.")
+        return redirect('portal:record_payment')
+    src = Student.objects.filter(pk=from_id, school=school).first()
+    dst = Student.objects.filter(pk=to_id, school=school).first()
+    if not src or not dst:
+        messages.error(request, "One of the selected students could not be found — pick them again from the search results.")
+        return redirect('portal:record_payment')
     if src.pk == dst.pk:
         messages.error(request, "Pick two different students.")
         return redirect('portal:record_payment')
@@ -2309,26 +2316,42 @@ def transfer_credit(request):
         messages.error(request, f"{src.first_name} only has KES {available} credit available.")
         return redirect('portal:record_payment')
 
+    # Who came to school to initiate the transfer (FB-2026-00082)
+    initiator_name = (request.POST.get('initiator_name') or '').strip()
+    initiator_id = (request.POST.get('initiator_id') or '').strip()
+    initiator_rel = (request.POST.get('initiator_relationship') or '').strip()
+    if not initiator_name or not initiator_rel:
+        messages.error(request, "Enter the name and relationship of the person initiating the transfer.")
+        return redirect('portal:record_payment')
+
     group = str(uuid.uuid4())
     term = AcademicTerm.objects.filter(school=school, is_active=True).first()
     src_name = f"{src.first_name} {src.last_name} ({src.admission_number})"
     dst_name = f"{dst.first_name} {dst.last_name} ({dst.admission_number})"
-    LedgerEntry.post(
-        school=school, student=src, kind=LedgerEntry.Kind.ADJUSTMENT,
-        amount=amount, source=f"transfer:{group}",
-        description=f"Credit transferred to {dst_name}",
-        term=term, recorded_by=request.user,
-    )
-    LedgerEntry.post(
-        school=school, student=dst, kind=LedgerEntry.Kind.CREDIT,
-        amount=amount, source=f"transfer:{group}",
-        description=f"Credit transferred from {src_name}",
-        term=term, recorded_by=request.user,
-    )
+    initiator = f"{initiator_name} ({initiator_rel}" + (f", ID {initiator_id}" if initiator_id else "") + ")"
+    with transaction.atomic():
+        CreditTransfer.objects.create(
+            school=school, from_student=src, to_student=dst, amount=amount,
+            transfer_group=group, initiator_name=initiator_name,
+            initiator_id_number=initiator_id, initiator_relationship=initiator_rel,
+            recorded_by=request.user,
+        )
+        LedgerEntry.post(
+            school=school, student=src, kind=LedgerEntry.Kind.ADJUSTMENT,
+            amount=amount, source=f"transfer:{group}",
+            description=f"Credit transferred to {dst_name} — initiated by {initiator}",
+            term=term, recorded_by=request.user,
+        )
+        LedgerEntry.post(
+            school=school, student=dst, kind=LedgerEntry.Kind.CREDIT,
+            amount=amount, source=f"transfer:{group}",
+            description=f"Credit transferred from {src_name} — initiated by {initiator}",
+            term=term, recorded_by=request.user,
+        )
     messages.success(request, f"KES {amount} credit moved from {src.first_name} to {dst.first_name}.")
     log_activity(
-        request, f"Credit transfer: KES {amount} {src_name} → {dst_name}",
-        details=f"transfer:{group}",
+        request, f"Credit transfer: KES {amount} {src_name} → {dst_name} by {initiator_name}",
+        details=f"transfer:{group} | initiator: {initiator}",
         category='UPDATE',
     )
     return redirect('portal:record_payment')
@@ -2904,6 +2927,14 @@ def landing_page(request):
     if request.user.is_authenticated:
         return redirect('portal:dashboard')
     return render(request, 'portal/public/landing.html')
+
+def brochure_page(request):
+    # Public marketing brochure — deliberately visible to logged-in users too
+    # (unlike the landing page, it doubles as a feature tour for existing schools).
+    ref = request.GET.get('ref')
+    if ref:
+        request.session['referral_code'] = ref.upper().strip()
+    return render(request, 'portal/public/brochure.html')
 
 def about_page(request):
     return render(request, 'portal/public/about.html')
@@ -6516,6 +6547,58 @@ class CustomLoginView(LoginView):
             return reverse('portal:parent_dashboard')
         return super().get_success_url()
 
+    def post(self, request, *args, **kwargs):
+        # Support staff sign in with the school-issued credential —
+        # school code + username + PIN (FB-2026-00092). The PIN field
+        # can't go through AuthenticationForm (it would fail password
+        # auth before reaching form_valid), so it's handled here.
+        if request.POST.get('login_type') == 'support_staff':
+            return self._support_staff_login(request)
+        return super().post(request, *args, **kwargs)
+
+    def _support_staff_login(self, request):
+        from portal.models_portals import PortalAccount
+        tries = request.session.get('portal_pin_tries', 0)
+        if tries >= 5:
+            messages.error(request, 'Too many wrong attempts. Try again later or ask your administrator to reset your PIN.')
+            return redirect(reverse('portal:login') + '?mode=support')
+
+        username = (request.POST.get('username') or '').strip()
+        pin = (request.POST.get('password') or '').strip()
+        code = (request.POST.get('school_code') or '').strip().upper()
+        school = School.objects.filter(code__iexact=code).first()
+        account = None
+        if school and username:
+            account = (PortalAccount.objects
+                       .filter(school=school, status=PortalAccount.Status.ACTIVE,
+                               user__username__iexact=username,
+                               user__is_active=True,
+                               user__role=User.Role.SUPPORT_STAFF)
+                       .select_related('user').first())
+        if account and account.check_pin(pin):
+            request.session.pop('portal_pin_tries', None)
+            login(request, account.user, backend='django.contrib.auth.backends.ModelBackend')
+            log_activity(request, f'Support sign-in via PIN ({account.user.username})', category='AUTH')
+            return redirect('staffops:dashboard')
+
+        # Legacy accounts without a portal credential can still use a password.
+        user = authenticate(request, username=username, password=pin)
+        if user is not None and user.role == User.Role.SUPPORT_STAFF:
+            if user.school and school and user.school_id != school.id:
+                messages.error(request, "Access Denied: School code does not match account.")
+            elif user.school:
+                request.session.pop('portal_pin_tries', None)
+                login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+                return redirect('portal:support_staff_home')
+            else:
+                messages.error(request, "Access Denied: Your account is not linked to any school.")
+        else:
+            request.session['portal_pin_tries'] = tries + 1
+            if account:
+                log_activity(request, f'Failed support PIN sign-in ({username})', category='AUTH')
+            messages.error(request, 'Wrong school code, username or PIN.')
+        return redirect(reverse('portal:login') + '?mode=support')
+
     def form_valid(self, form):
         remember_me = self.request.POST.get('remember_me')
         if not remember_me:
@@ -6544,9 +6627,8 @@ class CustomLoginView(LoginView):
                 else:
                     messages.error(self.request, "Access Denied: This login is for support staff only.")
                     return self.form_invalid(form)
-            
             # Parent Login - Requires school code verification
-            elif login_type == 'parent':
+            if login_type == 'parent':
                 if user.role == User.Role.PARENT:
                     school_code = self.request.POST.get('school_code', '').upper()
                     if user.school and user.school.code == school_code:
@@ -8514,7 +8596,18 @@ def add_student(request):
             student.photo = data
             student.save()
 
-        messages.success(request, f"Student {f_name} enrolled successfully.")
+        # Issue the learner-portal credential on enrollment so every student
+        # can sign in immediately (school code + adm no + PIN, FB-2026-00090).
+        from assessments.models import generate_exam_pin
+        pin = generate_exam_pin()
+        student.set_exam_pin(pin)
+        student.save(update_fields=['exam_pin_hash', 'exam_pin_issued_at'])
+        messages.success(
+            request,
+            f"Student {f_name} enrolled. Portal sign-in — school code: "
+            f"{school.code}, admission no: {student.admission_number}, PIN: {pin} "
+            f"(shown once — write it down or print slips via Students → Portal PINs).",
+        )
         return redirect('portal:student_list')
 
     return render(request, 'portal/students/add_student_form.html', {
@@ -17382,7 +17475,7 @@ class PortalSitemap(Sitemap):
         return [
             'portal:landing', 'portal:blog_home', 'portal:about',
             'portal:support', 'portal:contact', 'portal:terms', 'portal:privacy',
-            'portal:pricing', 'portal:upgrade',
+            'portal:pricing', 'portal:upgrade', 'portal:brochure',
             'swap:swap_index'
         ]
 

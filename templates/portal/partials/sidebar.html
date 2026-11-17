@@ -113,6 +113,7 @@
                 <a href="{% url 'portal:alumni_list' %}" class="{% if url_name == 'alumni_list' %}sm-on{% endif %}">Alumni</a>
                 <a href="{% url 'portal:admissions_dashboard' %}" class="{% if '/admissions' in rp %}sm-on{% endif %}">Admissions</a>
                 <a href="{% url 'portal:clearance_dashboard' %}" class="{% if '/clearance' in rp %}sm-on{% endif %}">Clearance</a>
+                <a href="{% url 'assessments:learner_pins' %}">Portal PINs</a>
                 <a href="{% url 'portal:student_list' %}" class="{% if url_name == 'student_list' or url_name == 'edit_student' %}sm-on{% endif %}">View Students</a>
             </div>
         </details>
@@ -134,6 +135,8 @@
                 <a href="{% url 'portal:support_staff_list' %}" class="{% if url_name == 'support_staff_list' or url_name == 'edit_support_staff' %}sm-on{% endif %}">Staff Directory</a>
                 <a href="{% url 'portal:add_support_staff' %}" class="{% if url_name == 'add_support_staff' %}sm-on{% endif %}">Add Staff</a>
                 <a href="{% url 'portal:bulk_upload_support_staff' %}" class="{% if url_name == 'bulk_upload_support_staff' %}sm-on{% endif %}">Bulk Upload</a>
+                <a href="{% url 'portal:staff_credentials' %}" class="{% if url_name == 'staff_credentials' %}sm-on{% endif %}">Portal Credentials</a>
+                <a href="{% url 'portal:portal_accounts' %}" class="{% if url_name == 'portal_accounts' %}sm-on{% endif %}">Portal Accounts</a>
                 <a href="{% url 'portal:manage_announcements' %}" class="{% if url_name == 'manage_announcements' %}sm-on{% endif %}">Announcements</a>
                 <a href="{% url 'portal:staff_messages' %}" class="{% if url_name == 'staff_messages' %}sm-on{% endif %}">Messages</a>
             </div>
@@ -292,16 +295,27 @@
             News
         </a>
 
-        <a href="{% url 'portal:library_dashboard' %}"
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
-                  {% if active == 'library' %}
-                      bg-indigo-500 text-white shadow-xl shadow-indigo-100
-                  {% else %}
-                      text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
-                  {% endif %}">
-            <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">📚</span>
-            Library
-        </a>
+        <!-- Library group -->
+        <details class="sm-group" {% if '/library' in rp %}open{% endif %}>
+            <summary class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
+                       {% if '/library' in rp %}
+                           sm-parent-on
+                       {% else %}
+                           text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
+                       {% endif %}">
+                <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">📚</span>
+                Library
+                <span class="sm-chev">›</span>
+            </summary>
+            <div class="sm-sub">
+                <a href="{% url 'portal:library_dashboard' %}" class="{% if url_name == 'library_dashboard' %}sm-on{% endif %}">Overview</a>
+                <a href="{% url 'portal:book_list' %}" class="{% if url_name == 'book_list' %}sm-on{% endif %}">Book Catalog</a>
+                <a href="{% url 'portal:borrowing_list' %}" class="{% if url_name == 'borrowing_list' %}sm-on{% endif %}">Circulation</a>
+                <a href="{% url 'portal:library_letter' %}" class="{% if url_name == 'library_letter' %}sm-on{% endif %}">Letters</a>
+                <a href="{% url 'portal:library_holds' %}" class="{% if url_name == 'library_holds' %}sm-on{% endif %}">Holds</a>
+                <a href="{% url 'portal:library_fines' %}" class="{% if url_name == 'library_fines' %}sm-on{% endif %}">Fines</a>
+            </div>
+        </details>
 
         <a href="{% url 'portal:mwalimu_hub' %}" target="_blank" rel="noopener"
            class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300 text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1">
@@ -311,16 +325,25 @@
         {% endif %}
 
         {% if request.user.role == 'ADMIN' and request.user.role != 'SUPPORT_STAFF' %}
-        <a href="{% url 'portal:finance_dashboard' %}"
-           class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
-                  {% if active == 'finance' %}
-                      bg-indigo-500 text-white shadow-xl shadow-indigo-100
-                  {% else %}
-                      text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
-                  {% endif %}">
-            <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">💰</span>
-            Finance
-        </a>
+        <!-- Finance group -->
+        <details class="sm-group" {% if '/finance/' in rp %}open{% endif %}>
+            <summary class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300
+                       {% if '/finance/' in rp %}
+                           sm-parent-on
+                       {% else %}
+                           text-slate-500 hover:bg-slate-50 hover:text-slate-900 hover:translate-x-1
+                       {% endif %}">
+                <span class="mr-4 text-xl transition-transform duration-300 group-hover:scale-110">💰</span>
+                Finance
+                <span class="sm-chev">›</span>
+            </summary>
+            <div class="sm-sub">
+                <a href="{% url 'portal:finance_dashboard' %}" class="{% if url_name == 'finance_dashboard' %}sm-on{% endif %}">Fee Dashboard</a>
+                <a href="{% url 'portal:record_payment' %}" class="{% if url_name == 'record_payment' or url_name == 'transfer_credit' %}sm-on{% endif %}">Record Payment</a>
+                <a href="{% url 'portal:fee_structure' %}" class="{% if url_name == 'fee_structure' %}sm-on{% endif %}">Fee Structure</a>
+                <a href="{% url 'portal:fee_reminder_slips_pdf' %}" class="{% if url_name == 'fee_reminder_slips_pdf' %}sm-on{% endif %}">Reminder Slips</a>
+            </div>
+        </details>
         {% elif request.user.teacher_profile and request.user.teacher_profile.is_class_teacher %}
         <a href="{% url 'portal:finance_dashboard' %}"
            class="group flex items-center px-5 py-4 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all duration-300

@@ -47,6 +47,33 @@ venv/bin/python manage.py purge_old_notifications          # delete notification
 venv/bin/python manage.py purge_old_notifications --days 30
 ```
 
+## Google SEO data (GSC / GA4 / PageSpeed)
+
+Live Google data for mwalimuease.com is wired up and read-only via
+`scripts/google-seo.sh` (resolves the blog-google runner from the Devin
+plugin cache; credentials in `~/.config/claude-seo/` — service account
+`devin-gsc@mwalimu-ease.iam.gserviceaccount.com` is a Restricted user on
+GSC domain property `sc-domain:mwalimuease.com` and a Viewer on GA4
+property `529259581` = the "kissawaimarks" GA4 property, which owns
+measurement ID `G-4LVGQ5VVW2`):
+
+```bash
+scripts/google-seo.sh gsc                    # queries+pages, last 28d (add --days, --dimensions)
+scripts/google-seo.sh gsc-sites              # which properties the SA can see
+scripts/google-seo.sh inspect <url>          # index status, canonical, last crawl
+scripts/google-seo.sh pagespeed <url>        # Lighthouse + CWV lab metrics
+scripts/google-seo.sh crux <url>             # CrUX field-data history (site has too little traffic yet)
+scripts/google-seo.sh ga4 [organic|top-pages|device|country] [--days N]
+scripts/google-seo.sh auth                   # credential check
+```
+
+Rules: read-only calls only — NEVER run `indexing_notify` (blog posts are
+ineligible for the Indexing API). GSC data lags 2–3 days. A handful of
+calls per run is fine; stop on the first 429. The daily blog job
+(`.devin/daily-blog-prompt.md`) uses `gsc` + `ga4 top-pages` for topic
+selection and `inspect` post-publish; tracker entries record
+`target_query` and `index_verdict`.
+
 ## Assessment Portal (`assessments` app)
 
 Implements the Assessment Portal blueprint (`Mwalimu_Ease_Assessment_Portal_Blueprint.pdf`)

@@ -69,6 +69,7 @@ def robots_txt(request):
         "Allow: /contact/\n"
         "Allow: /upgrade/\n"
         "Allow: /pricing/\n"
+        "Allow: /brochure/\n"
         "Allow: /swap/\n"
         "Allow: /swap/standards/\n"
         "Allow: /news/\n"

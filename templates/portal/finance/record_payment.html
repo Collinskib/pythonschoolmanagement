@@ -31,7 +31,7 @@
         </div>
 
         <div id="panel-transfer" class="pay-card mb-4" style="display:none">
-            <form method="post" action="{% url 'portal:transfer_credit' %}">
+            <form method="post" action="{% url 'portal:transfer_credit' %}" id="transfer-form">
                 {% csrf_token %}
                 <p class="font-black text-slate-900 mb-1">Transfer credit between students</p>
                 <p class="text-sm text-slate-500 mb-4">Move part or all of an overpaid student's credit to another student — e.g. a sibling. The source student's credit and the amount are checked before posting.</p>
@@ -51,10 +51,27 @@
                         <p id="to-picked" class="text-xs mt-1" style="color:#059669"></p>
                     </div>
                 </div>
+                <div class="mt-4 pt-3" style="border-top:1px solid #f1f5f9">
+                    <p class="pay-label" style="margin-bottom:.5rem">Initiated by (person requesting the transfer)</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="pay-label" for="initiator-name">Full name</label>
+                            <input type="text" name="initiator_name" id="initiator-name" class="pay-input" required placeholder="e.g. Jane Wanjiru">
+                        </div>
+                        <div>
+                            <label class="pay-label" for="initiator-id">ID / Passport no.</label>
+                            <input type="text" name="initiator_id" id="initiator-id" class="pay-input" placeholder="e.g. 12345678">
+                        </div>
+                        <div>
+                            <label class="pay-label" for="initiator-rel">Relationship to student</label>
+                            <input type="text" name="initiator_relationship" id="initiator-rel" class="pay-input" required placeholder="e.g. Mother, Guardian">
+                        </div>
+                    </div>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 items-end">
                     <div>
                         <label class="pay-label" for="transfer-amount">Amount (KES)</label>
-                        <input type="number" name="amount" id="transfer-amount" class="pay-input" min="0.01" step="0.01" placeholder="0.00">
+                        <input type="number" name="amount" id="transfer-amount" class="pay-input" min="0.01" step="0.01" placeholder="0.00" required>
                     </div>
                     <div>
                         <button type="submit" class="pay-btn pay-btn-primary w-full">Transfer credit</button>
@@ -307,6 +324,13 @@
         document.getElementById('from-id'), document.getElementById('from-picked'), true);
     attachPicker(document.getElementById('to-q'), document.getElementById('to-results'),
         document.getElementById('to-id'), document.getElementById('to-picked'), false);
+
+    document.getElementById('transfer-form').addEventListener('submit', function (e) {
+        if (!document.getElementById('from-id').value || !document.getElementById('to-id').value) {
+            e.preventDefault();
+            alert('Pick both students from the search results first.');
+        }
+    });
 })();
 </script>
 {% endblock %}

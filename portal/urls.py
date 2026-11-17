@@ -22,6 +22,7 @@ urlpatterns = [
     # 1. Public / SEO
     path('', views.landing_page, name='landing'),
     path('manifest.json', views.pwa_manifest, name='pwa_manifest'),
+    path('brochure/', views.brochure_page, name='brochure'),
     path('about/', views.about_page, name='about'),
     path('support/', views.support_page, name='support'),
     path('contact/', views.contact_page, name='contact'),
@@ -408,6 +409,8 @@ urlpatterns = [
     path('portal-accounts/', views_loginupdate.portal_accounts, name='portal_accounts'),
     path('portal-accounts/<int:pk>/toggle/', views_loginupdate.portal_account_toggle, name='portal_account_toggle'),
     path('portal-accounts/<int:pk>/reset-pin/', views_loginupdate.portal_account_reset_pin, name='portal_account_reset_pin'),
+    path('staff-credentials/', views_loginupdate.staff_credentials, name='staff_credentials'),
+    path('staff-credentials/print/', views_loginupdate.staff_credentials_print, name='staff_credentials_print'),
 
     # Student portal (admission no + PIN)
     path('student-portal/', views_loginupdate.student_signin, name='student_signin'),
