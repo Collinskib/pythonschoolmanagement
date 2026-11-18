@@ -299,6 +299,8 @@ class LoginMenuTests(TestCase):
         self.assertContains(resp, 'Verify Assessment Report')
         self.assertContains(resp, 'Election Portal')
         self.assertContains(resp, 'Assessment Portal')
-        self.assertContains(resp, 'Leave-Out Sheets')
-        self.assertContains(resp, 'Hub Approvals')
+        # Internal screens are not portals — they must not appear in the
+        # login menu (FB-2026-00102, FB-2026-00103).
+        self.assertNotContains(resp, 'Leave-Out Sheets')
+        self.assertNotContains(resp, 'Hub Approvals')
         self.assertEqual(resp.content.count(b'class="tab-btn"'), 6)

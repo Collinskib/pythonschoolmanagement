@@ -1,7 +1,7 @@
-{# Searchable student picker — writes the chosen pk into a hidden `student_id`
-   input. Usage: {% include 'staffops/partials/student_picker.html' with selected=selected_student %} #}
+{# Searchable student picker — writes the chosen pk into a hidden `student_id` input. #}
+{# Usage: include 'staffops/partials/student_picker.html' with selected=selected_student #}
 <div class="relative" id="stuPick">
-    <input type="hidden" name="student_id" id="stuPickId" value="{{ selected.id|default:'' }}" required>
+    <input type="hidden" name="student_id" id="stuPickId" value="{{ selected.id|default:'' }}">
     <label class="cm-label">Student</label>
     <input type="text" id="stuPickQ" class="cm-input" autocomplete="off"
            placeholder="Search by name or admission number…"
@@ -48,5 +48,16 @@
     document.addEventListener('click', function (e) {
         if (!document.getElementById('stuPick').contains(e.target)) drop.classList.add('hidden');
     });
+    // Hidden inputs skip browser constraint validation — block empty submits
+    // ourselves so a typed-but-unpicked name can't hit the server.
+    var form = q.closest('form');
+    if (form) form.addEventListener('submit', function (e) {
+        if (!hid.value) {
+            e.preventDefault();
+            q.focus();
+            q.style.borderColor = '#dc2626';
+        }
+    });
+    q.addEventListener('input', function () { q.style.borderColor = ''; });
 })();
 </script>

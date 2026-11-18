@@ -1,5 +1,5 @@
 {% extends "portal/base.html" %}
-{% load static %}
+{% load static custom_filters %}
 
 {% block title %}Student ID Cards{% endblock %}
 
@@ -328,6 +328,7 @@
                             <p><span class="idcard-label">Holder:</span> {{ selected_student.first_name|default:"—" }} {{ selected_student.last_name }}</p>
                             <p><span class="idcard-label">Adm No:</span> <span class="font-mono">{{ selected_student.admission_number|default:"—" }}</span></p>
                             {% if request.user.school.phone %}<p><span class="idcard-label">Tel:</span> {{ request.user.school.phone }}</p>{% endif %}
+                            {% if request.user.school|public_email %}<p><span class="idcard-label">Email:</span> {{ request.user.school|public_email }}</p>{% endif %}
                             {% if request.user.school.address %}<p><span class="idcard-label">Addr:</span> {{ request.user.school.address|truncatechars:60 }}</p>{% endif %}
                         </div>
 

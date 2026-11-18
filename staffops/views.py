@@ -189,8 +189,8 @@ def leaveout_form(request, pk=None):
     sheet = None
     preselect = None
     sid = request.GET.get('student')
-    if sid:
-        st = Student.objects.filter(pk=sid, school=school, is_alumni=False).first()
+    if sid and sid.isdigit():
+        st = Student.objects.filter(pk=int(sid), school=school, is_alumni=False).first()
         if st:
             preselect = _student_json(st)
     if pk:
@@ -201,8 +201,11 @@ def leaveout_form(request, pk=None):
             return redirect('staffops:leaveout_detail', pk=pk)
 
     if request.method == 'POST':
-        student_id = request.POST.get('student_id')
-        student = get_object_or_404(Student, pk=student_id, school=school)
+        student_id = (request.POST.get('student_id') or '').strip()
+        student = None
+        if student_id.isdigit():
+            student = Student.objects.filter(pk=int(student_id), school=school,
+                                             is_alumni=False).first()
         reason = request.POST.get('reason', '').strip()
         departure_at = request.POST.get('departure_at', '').strip()
         expected_return_at = request.POST.get('expected_return_at', '').strip()
@@ -221,6 +224,8 @@ def leaveout_form(request, pk=None):
             ret = timezone.make_aware(ret)
 
         errors = []
+        if student is None:
+            errors.append('Pick the student from the search results before saving.')
         if not reason:
             errors.append('Reason for leaving is required.')
         if not dep:
@@ -229,6 +234,10 @@ def leaveout_form(request, pk=None):
             errors.append('The person collecting the student is required.')
         if not authorized_by:
             errors.append('The authorising person is required.')
+        if len(reason) > 255 or len(collected_by) > 255 or len(authorized_by) > 255:
+            errors.append('Reason, collector and authoriser must each be under 255 characters.')
+        if len(collector_phone) > 20:
+            errors.append('Collector phone must be under 20 characters.')
 
         if errors:
             for e in errors:

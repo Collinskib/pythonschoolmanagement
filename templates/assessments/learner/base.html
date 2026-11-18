@@ -17,7 +17,7 @@
 <body>
     <div class="lx-shell">
         <div class="lx-topbar">
-            {% include 'assessments/partials/brand_header.html' with slim=1 %}
+            {% block brand %}{% include 'assessments/partials/brand_header.html' with slim=1 label='Assessment' %}{% endblock %}
             {% if student %}
             <div class="text-right">
                 <p class="text-xs font-black text-slate-700">{{ student.first_name }} {{ student.last_name }}</p>
@@ -34,7 +34,7 @@
         </div>
         {% endif %}
         {% block content %}{% endblock %}
-        <p class="text-center text-[10px] font-bold text-slate-300 uppercase tracking-[0.25em] mt-10 mb-4">Mwalimu Ease Assessment · Build for Kenyan Excellence</p>
+        <p class="text-center text-[10px] font-bold text-slate-300 uppercase tracking-[0.25em] mt-10 mb-4">{% block brand_footer %}Mwalimu Ease Assessment · Build for Kenyan Excellence{% endblock %}</p>
     </div>
     {% block extra_js %}{% endblock %}
 </body>
