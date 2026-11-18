@@ -17325,7 +17325,8 @@ class _BlogHtmlParser(HTMLParser):
     BLOCK_TAGS = {'p', 'div', 'section', 'article', 'tr', 'td',
                   'th', 'figure', 'figcaption', 'table'}
     INLINE = {'b': 'b', 'strong': 'b', 'i': 'i', 'em': 'i', 'u': 'u'}
-    HEADINGS = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}
+    HEADINGS = {'h1': 'h1', 'h2': 'h2', 'h3': 'h3',
+                'h4': 'h3', 'h5': 'h3', 'h6': 'h3'}
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -17357,7 +17358,7 @@ class _BlogHtmlParser(HTMLParser):
         attrs = dict(attrs)
         if tag in self.HEADINGS:
             self._flush()
-            self._style = 'h'
+            self._style = self.HEADINGS[tag]
         elif tag == 'blockquote':
             self._flush()
             self._quote += 1
@@ -17407,12 +17408,12 @@ class _BlogHtmlParser(HTMLParser):
         if tag == 'blockquote':
             self._flush()
             self._quote = max(self._quote - 1, 0)
-        elif tag in self.HEADINGS or tag in self.BLOCK_TAGS or tag == 'li':
-            self._flush()
         elif tag in ('ul', 'ol'):
             self._flush()
             if self._lists:
                 self._lists.pop()
+        elif tag in self.HEADINGS or tag in self.BLOCK_TAGS or tag == 'li':
+            self._flush()
         elif tag == 'a':
             for t in ('u', 'font', 'link'):
                 if t in self._open:
@@ -17434,18 +17435,37 @@ class _BlogHtmlParser(HTMLParser):
 
     @staticmethod
     def _resolve_media(src):
-        if not src.startswith('/media/'):
+        """Resolve an <img> src to a local path or fetched bytes for ReportLab."""
+        if not src:
             return ''
-        from django.conf import settings
-        from pathlib import Path
-        path = Path(settings.MEDIA_ROOT) / src[len('/media/'):]
-        return str(path) if path.is_file() else ''
+        if src.startswith('/media/'):
+            from django.conf import settings
+            from pathlib import Path
+            path = Path(settings.MEDIA_ROOT) / src[len('/media/'):]
+            return str(path) if path.is_file() else ''
+        if src.startswith('/static/'):
+            from django.contrib.staticfiles import finders
+            return finders.find(src[len('/static/'):]) or ''
+        if src.startswith(('http://', 'https://')):
+            try:
+                import io
+                from urllib.request import Request, urlopen
+                req = Request(src, headers={'User-Agent': 'MwalimuEase-PDF/1.0'})
+                data = urlopen(req, timeout=8).read(8 * 1024 * 1024 + 1)
+                if len(data) > 8 * 1024 * 1024:
+                    return ''
+                from reportlab.lib.utils import ImageReader
+                ImageReader(io.BytesIO(data))          # probe: skip non-images
+                return io.BytesIO(data)
+            except Exception:
+                return ''
+        return ''
 
 
 def blog_post_pdf(request, slug):
     """Download a published Mwalimu Insights post as a clean PDF."""
     from reportlab.lib.pagesizes import A4
-    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image, HRFlowable
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image, HRFlowable, BaseDocTemplate, Frame, PageTemplate
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.utils import ImageReader
@@ -17459,19 +17479,54 @@ def blog_post_pdf(request, slug):
     styles.add(ParagraphStyle(name='BlogMeta', fontSize=9, textColor=colors.HexColor('#5d5f60')))
     styles.add(ParagraphStyle(name='BlogLead', fontSize=11.5, leading=16, textColor=colors.HexColor('#3a3d3f')))
     styles.add(ParagraphStyle(name='BlogBody', fontSize=10.5, leading=16, spaceAfter=8))
-    styles.add(ParagraphStyle(name='BlogH', parent=styles['Heading3'], spaceBefore=10, spaceAfter=6))
+    styles.add(ParagraphStyle(name='BlogH1', parent=styles['Heading2'], spaceBefore=12, spaceAfter=6))
+    styles.add(ParagraphStyle(name='BlogH2', parent=styles['Heading3'], spaceBefore=10, spaceAfter=5))
+    styles.add(ParagraphStyle(name='BlogH3', parent=styles['BlogBody'], fontName='Helvetica-Bold',
+                              fontSize=11.5, spaceBefore=8, spaceAfter=4))
     styles.add(ParagraphStyle(name='BlogBullet', parent=styles['BlogBody'], leftIndent=14, bulletIndent=4))
     styles.add(ParagraphStyle(name='BlogQuote', parent=styles['BlogBody'], leftIndent=16,
                               textColor=colors.HexColor('#475569'), fontName='Helvetica-Oblique',
                               borderColor=colors.HexColor('#cbd5e1'), borderWidth=0,
                               borderPadding=0))
-    block_style = {'p': styles['BlogBody'], 'h': styles['BlogH'],
+    block_style = {'p': styles['BlogBody'], 'h1': styles['BlogH1'],
+                   'h2': styles['BlogH2'], 'h3': styles['BlogH3'],
                    'li': styles['BlogBullet'], 'oli': styles['BlogBullet'],
                    'q': styles['BlogQuote']}
 
+    def _watermark(c, doc_):
+        """Faint diagonal brand mark, drawn under the article text."""
+        c.saveState()
+        try:
+            from django.contrib.staticfiles import finders
+            logo = finders.find('icons/icon-192.png')
+            if logo:
+                sz = 95 * mm
+                try:
+                    c.setFillAlpha(0.04)
+                except Exception:
+                    pass
+                c.drawImage(logo, (A4[0] - sz) / 2, (A4[1] - sz) / 2, sz, sz,
+                            preserveAspectRatio=True, mask='auto')
+        except Exception:
+            pass
+        try:
+            c.setFillAlpha(0.05)
+        except Exception:
+            pass
+        c.setFillColor(colors.HexColor('#0B2E63'))
+        c.setFont('Helvetica-Bold', 58)
+        c.translate(A4[0] / 2, A4[1] / 2)
+        c.rotate(38)
+        c.drawCentredString(0, 0, 'MWALIMU EASE')
+        c.restoreState()
+
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{post.slug}.pdf"'
-    doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=16*mm, bottomMargin=16*mm, title=post.title)
+    doc = BaseDocTemplate(resp, pagesize=A4, topMargin=16*mm, bottomMargin=16*mm, title=post.title)
+    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id='blog')
+    tmpl = PageTemplate(id='blog', frames=[frame])
+    tmpl.beforeDrawPage = _watermark
+    doc.addPageTemplates([tmpl])
     els = [
         Paragraph("<b>Mwalimu Ease</b> · Mwalimu Insights", styles['BlogMeta']),
         Spacer(1, 10),
@@ -17518,34 +17573,7 @@ def blog_post_pdf(request, slug):
     els.append(HRFlowable(width='100%', thickness=0.4, color=colors.HexColor('#d5d8dc')))
     els.append(Paragraph(f"Published {post.created_at:%d %b %Y} · mwalimuease.com/news/{post.slug}/", styles['BlogMeta']))
 
-    def _watermark(c, doc_):
-        """Faint diagonal brand mark behind the article on every page."""
-        c.saveState()
-        try:
-            from django.contrib.staticfiles import finders
-            logo = finders.find('icons/icon-192.png')
-            if logo:
-                sz = 95 * mm
-                try:
-                    c.setFillAlpha(0.05)
-                except Exception:
-                    pass
-                c.drawImage(logo, (A4[0] - sz) / 2, (A4[1] - sz) / 2, sz, sz,
-                            preserveAspectRatio=True, mask='auto')
-        except Exception:
-            pass
-        try:
-            c.setFillAlpha(0.07)
-        except Exception:
-            pass
-        c.setFillColor(colors.HexColor('#0B2E63'))
-        c.setFont('Helvetica-Bold', 58)
-        c.translate(A4[0] / 2, A4[1] / 2)
-        c.rotate(38)
-        c.drawCentredString(0, 0, 'MWALIMU EASE')
-        c.restoreState()
-
-    doc.build(els, onFirstPage=_watermark, onLaterPages=_watermark)
+    doc.build(els)
     return resp
 
 # ----------------------------------------------------------------------
