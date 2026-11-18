@@ -1559,9 +1559,12 @@ def fee_reminder_slips_pdf(request):
     resp['Content-Disposition'] = f'inline; filename="fee_reminders_{scope.replace(" ", "_")}.pdf"'
     doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=14*mm, bottomMargin=14*mm,
                             title=f"Fee reminders — {scope}")
+    from .progress_pdf import _public_email
+    public_email = _public_email(school.contact_email)
+    email_bit = f" · {public_email}" if public_email else ""
     els = []
     els.append(Paragraph(
-        f"<b>{school.name}</b> — fee reminder slips ({scope}; {selected_term or 'all terms'})",
+        f"<b>{school.name}</b>{email_bit} — fee reminder slips ({scope}; {selected_term or 'all terms'})",
         styles['SlipHead']))
     els.append(Spacer(1, 10))
 
@@ -1571,7 +1574,7 @@ def fee_reminder_slips_pdf(request):
         term_label = ', '.join(sorted(rec['terms'])) or 'this term'
         name = f"{st.first_name} {st.last_name}"
         slip = Table([[ [
-            Paragraph(f"<b>{school.name}</b> — FEE REMINDER &nbsp;&nbsp;&nbsp; Date: {timezone.now():%d/%m/%Y}", styles['SlipHead']),
+            Paragraph(f"<b>{school.name}</b>{email_bit} — FEE REMINDER &nbsp;&nbsp;&nbsp; Date: {timezone.now():%d/%m/%Y}", styles['SlipHead']),
             Spacer(1, 8),
             Paragraph(f"To the Parent/Guardian of: <b>{name}</b> ({st.admission_number} · {klass})", styles['SlipBody']),
             Spacer(1, 6),
@@ -2119,18 +2122,24 @@ def record_payment(request):
             'payment_methods': Transaction.Method.choices,
             'grades': GradeDefinition.objects.filter(school=school).order_by('sequence', 'name'),
             'streams': StreamDefinition.objects.filter(school=school).select_related('grade').order_by('grade__sequence', 'name'),
+            'is_admin': is_admin,
         })
 
     # POST — either a split (student_id + pay_<fee_id> amounts) or a single
     # student_fee_id + amount (legacy form on the student detail page).
     student = None
-    legacy_fee_id = request.POST.get('student_fee_id')
-    if legacy_fee_id:
+    legacy_fee_id = (request.POST.get('student_fee_id') or '').strip()
+    if legacy_fee_id and legacy_fee_id.isdigit():
         student_fee = get_object_or_404(StudentFee, id=legacy_fee_id, school=school)
         student = student_fee.student
         payment_rows = [(student_fee, request.POST.get('amount'))]
     else:
-        student = get_object_or_404(Student, id=request.POST.get('student_id'), school=school)
+        student_id = (request.POST.get('student_id') or '').strip()
+        student = (Student.objects.filter(pk=int(student_id), school=school).first()
+                   if student_id.isdigit() else None)
+        if student is None:
+            messages.error(request, "Choose a student from the search results first.")
+            return redirect('portal:record_payment')
         payment_rows = []
         for key, value in request.POST.items():
             if key.startswith('pay_') and key[4:].isdigit() and (value or '').strip():
@@ -2292,8 +2301,9 @@ def transfer_credit(request):
         messages.error(request, "Access Denied: Only administrators can transfer credit.")
         return redirect('portal:record_payment')
 
-    from_id, to_id = request.POST.get('from_student'), request.POST.get('to_student')
-    if not from_id or not to_id:
+    from_id = (request.POST.get('from_student') or '').strip()
+    to_id = (request.POST.get('to_student') or '').strip()
+    if not (from_id.isdigit() and to_id.isdigit()):
         messages.error(request, "Pick both students from the search results first.")
         return redirect('portal:record_payment')
     src = Student.objects.filter(pk=from_id, school=school).first()
@@ -2322,6 +2332,9 @@ def transfer_credit(request):
     initiator_rel = (request.POST.get('initiator_relationship') or '').strip()
     if not initiator_name or not initiator_rel:
         messages.error(request, "Enter the name and relationship of the person initiating the transfer.")
+        return redirect('portal:record_payment')
+    if len(initiator_name) > 150 or len(initiator_id) > 30 or len(initiator_rel) > 60:
+        messages.error(request, "Initiator details are too long — keep name under 150, ID under 30 and relationship under 60 characters.")
         return redirect('portal:record_payment')
 
     group = str(uuid.uuid4())
@@ -5813,6 +5826,10 @@ def _draw_timetable_branding_header(canvas, doc, school, branding):
         detail_parts.append(school.address.replace('\n', ' ').strip())
     if school.phone:
         detail_parts.append(f"Tel: {school.phone}")
+    from .progress_pdf import _public_email
+    public_email = _public_email(school.contact_email)
+    if public_email:
+        detail_parts.append(public_email)
     if detail_parts:
         canvas.setFont("Helvetica", 8)
         canvas.drawCentredString(details_center_x, details_y, "  •  ".join(detail_parts))
@@ -10750,13 +10767,19 @@ def print_student_registry(request):
         c.setFont("Helvetica", 8)
         c.drawCentredString(details_center_x, details_y, f"Phone: {school.phone}")
         details_y -= 0.18 * inch
-    
+    from .progress_pdf import _public_email
+    public_email = _public_email(school.contact_email)
+    if public_email:
+        c.setFont("Helvetica", 8)
+        c.drawCentredString(details_center_x, details_y, f"Email: {public_email}")
+        details_y -= 0.18 * inch
+
     # Position y below the lowest header element
     if logo_drawn:
         y = min(y - logo_height, details_y)
     else:
         y = details_y
-    
+
     # Document title
     y -= 0.25 * inch
     c.setFont("Helvetica-Bold", 10)
@@ -10915,13 +10938,19 @@ def print_student_registry(request):
                 c.setFont("Helvetica", 8)
                 c.drawCentredString(details_center_x, details_y, f"Phone: {school.phone}")
                 details_y -= 0.18 * inch
-            
+            from .progress_pdf import _public_email
+            public_email = _public_email(school.contact_email)
+            if public_email:
+                c.setFont("Helvetica", 8)
+                c.drawCentredString(details_center_x, details_y, f"Email: {public_email}")
+                details_y -= 0.18 * inch
+
             # Position y below the lowest header element
             if logo_drawn:
                 y = min(y - logo_height, details_y)
             else:
                 y = details_y
-            
+
             # Document title
             y -= 0.25 * inch
             c.setFont("Helvetica-Bold", 10)
@@ -15591,7 +15620,14 @@ def download_report_pdf(request):
         y -= 0.25 * inch
         c.setFont("Helvetica", 10)
         c.setFillColor(SLATE_500)
-        c.drawCentredString(width/2, y, school.address or "Official Student Progress Report")
+        contact_line = school.address or "Official Student Progress Report"
+        from .progress_pdf import _public_email
+        public_email = _public_email(school.contact_email)
+        if public_email and school.address:
+            contact_line += f" · {public_email}"
+        elif public_email:
+            contact_line = public_email
+        c.drawCentredString(width/2, y, contact_line)
         y -= 0.15 * inch
         if school.motto:
             c.setFont("Helvetica-Oblique", 9)
@@ -17046,12 +17082,14 @@ def broadsheet_view(request):
                     'papers': papers,
                 })
 
+            from .progress_pdf import _public_email
             json_data = {
                 'school_name': branding.report_card_name if branding and branding.report_card_name else school.name,
                 'logo_url': logo_url,
                 'school_motto': school.motto if school.motto else None,
                 'school_address': school.address if school.address else None,
                 'school_phone': school.phone if school.phone else None,
+                'school_email': _public_email(school.contact_email) or None,
                 'grade_name': selected_grade_name,
                 'stream_name': selected_stream_name,
                 'pathway_name': selected_pathway_name,
@@ -22117,9 +22155,12 @@ def export_borrow_policies(request):
                                 topMargin=0.6 * inch, bottomMargin=0.5 * inch)
         title_style = ParagraphStyle('t', fontSize=14, fontName='Helvetica-Bold', spaceAfter=8)
         sub_style = ParagraphStyle('s', fontSize=9, textColor=colors.HexColor('#64748b'), spaceAfter=10)
+        from .progress_pdf import _public_email
+        public_email = _public_email(school.contact_email)
+        contact = f" · {public_email}" if public_email else ""
         story = [
             Paragraph(f"{school.name} — Borrowing Limits and Policies", title_style),
-            Paragraph(f"Generated {timezone.now():%d/%m/%Y %H:%M} · Mwalimu Ease", sub_style),
+            Paragraph(f"Generated {timezone.now():%d/%m/%Y %H:%M} · Mwalimu Ease{contact}", sub_style),
             Table([headers] + rows, repeatRows=1, style=TableStyle([
                 ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0f172a')),
                 ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
@@ -22816,17 +22857,27 @@ def download_lesson_grid_pdf(request):
     header = [Paragraph('Day', head)]
     spans = []
     bgs = []
+    break_labels = {}  # column -> label paragraph drawn inside the merged body cell
     for col, p in enumerate(periods, start=1):
         if p.kind != Period.Kind.LESSON:
-            header.append(Paragraph('<br/>'.join(p.name), brk))
+            header.append('')
+            # Letters stacked down the narrow column, drawn inside the merged
+            # body region — in the header row it overflowed above the column.
+            label = f"<b>{'<br/>'.join(p.name)}</b>"
+            if p.start_time and p.end_time:
+                label += f"<br/><br/><font size='6'>{p.start_time:%H:%M}<br/>–<br/>{p.end_time:%H:%M}</font>"
+            break_labels[col] = Paragraph(label, brk)
             spans.append(('SPAN', (col, 1), (col, len(Day.choices))))
             bgs.append(('BACKGROUND', (col, 1), (col, len(Day.choices)), colors.HexColor('#f1f5f9')))
         else:
             label = p.name if p.period_no is None else f"P{p.period_no}"
             header.append(Paragraph(f"<b>{label}</b><br/><font size='6'>{p.start_time:%H:%M}-{p.end_time:%H:%M}</font>", head))
     data = [header]
-    for day_value, day_label in Day.choices:
+    for i, (day_value, day_label) in enumerate(Day.choices):
         row = [Paragraph(day_label, day_style)] + [''] * len(periods)
+        if i == 0:
+            for col, para in break_labels.items():
+                row[col] = para
         data.append(row)
     day_width = 0.8 * inch
     break_cols = sum(1 for p in periods if p.kind != Period.Kind.LESSON)

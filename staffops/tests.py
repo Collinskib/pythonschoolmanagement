@@ -213,6 +213,33 @@ class LeaveOutWorkflowTests(StaffOpsBase):
         self.assertEqual(resp.status_code, 302)
         return LeaveOutSheet.objects.get(student=self.student)
 
+    def test_new_sheet_rejects_blank_student_id(self):
+        """A submitted-but-unpicked student (empty hidden input) must not 500."""
+        self.login("sec@opsa1")
+        resp = self.client.post(reverse('staffops:leaveout_new'), {
+            'student_id': '',
+            'reason': 'Medical appointment',
+            'departure_at': timezone.localtime().strftime('%Y-%m-%dT%H:%M'),
+            'collected_by': 'Jane Mola',
+            'authorized_by': 'Deputy Principal',
+            'action': 'draft',
+        })
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(LeaveOutSheet.objects.count(), 0)
+
+    def test_new_sheet_rejects_malformed_student_id(self):
+        self.login("sec@opsa1")
+        resp = self.client.post(reverse('staffops:leaveout_new'), {
+            'student_id': 'not-a-number',
+            'reason': 'Medical appointment',
+            'departure_at': timezone.localtime().strftime('%Y-%m-%dT%H:%M'),
+            'collected_by': 'Jane Mola',
+            'authorized_by': 'Deputy Principal',
+            'action': 'draft',
+        })
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(LeaveOutSheet.objects.count(), 0)
+
     def test_sheet_gets_unique_reference(self):
         s1 = self._create_sheet()
         self.assertTrue(s1.reference.startswith("LOS-"))

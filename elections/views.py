@@ -143,6 +143,10 @@ def _draw_branding_header(c, school, branding, width, height):
         detail_parts.append(school.address.replace('\n', ' ').strip())
     if school.phone:
         detail_parts.append(f"Tel: {school.phone}")
+    from portal.progress_pdf import _public_email
+    public_email = _public_email(school.contact_email)
+    if public_email:
+        detail_parts.append(public_email)
     if detail_parts:
         c.setFont("Helvetica", 8)
         c.drawCentredString(width / 2, text_y, "  •  ".join(detail_parts))

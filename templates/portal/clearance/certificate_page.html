@@ -1,3 +1,4 @@
+{% load custom_filters %}
 <div class="page">
 
     <!-- School header -->
@@ -6,7 +7,7 @@
         <div class="names">
             <h1>{% if branding and branding.report_card_name %}{{ branding.report_card_name }}{% else %}{{ school.name }}{% endif %}</h1>
             {% if school.motto %}<p class="motto">"{{ school.motto }}"</p>{% endif %}
-            {% if school.address %}<p class="addr">{{ school.address }}{% if school.phone %} · {{ school.phone }}{% endif %}</p>{% endif %}
+            {% if school.address %}<p class="addr">{{ school.address }}{% if school.phone %} · {{ school.phone }}{% endif %}{% if school|public_email %} · {{ school|public_email }}{% endif %}</p>{% endif %}
         </div>
         <div class="doc-id">
             Clearance No.

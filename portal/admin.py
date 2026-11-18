@@ -28,6 +28,7 @@ from .models import (
     Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
     Notification,
     PaidFeature, StudentPaymentRequest, StudentPaymentRequestItem, StudentEntitlement,
+    PortalAccount, HubMember, HubResource,
 )
 
 @admin.register(ActivityLog)
@@ -953,3 +954,46 @@ class StudentEntitlementAdmin(_PayAdminMixin, admin.ModelAdmin):
                      'student__admission_number', 'school__name')
     readonly_fields = ('student', 'feature', 'school', 'source_request',
                        'granted_by', 'created_at')
+
+
+@admin.register(HubMember)
+class HubMemberAdmin(admin.ModelAdmin):
+    list_display = ('name', 'email', 'phone', 'status', 'paid_at', 'created_at')
+    list_filter = ('status', 'created_at')
+    search_fields = ('name', 'email', 'phone')
+    readonly_fields = ('created_at', 'approved_at', 'approved_by')
+    actions = ('approve_members', 'suspend_members', 'mark_pending')
+
+    @admin.action(description='Approve selected members')
+    def approve_members(self, request, queryset):
+        updated = queryset.update(
+            status=HubMember.Status.APPROVED,
+            approved_by=request.user,
+            approved_at=timezone.now())
+        self.message_user(request, f"{updated} member(s) approved.")
+
+    @admin.action(description='Suspend selected members')
+    def suspend_members(self, request, queryset):
+        updated = queryset.update(status=HubMember.Status.SUSPENDED)
+        self.message_user(request, f"{updated} member(s) suspended.")
+
+    @admin.action(description='Return selected members to pending')
+    def mark_pending(self, request, queryset):
+        updated = queryset.update(status=HubMember.Status.PENDING,
+                                  approved_by=None, approved_at=None)
+        self.message_user(request, f"{updated} member(s) set to pending.")
+
+
+@admin.register(PortalAccount)
+class PortalAccountAdmin(admin.ModelAdmin):
+    list_display = ('user', 'portal_role', 'school', 'status', 'created_at')
+    list_filter = ('portal_role', 'status', 'school')
+    search_fields = ('user__username', 'school__name', 'school__code')
+    readonly_fields = ('created_at',)
+
+
+@admin.register(HubResource)
+class HubResourceAdmin(admin.ModelAdmin):
+    list_display = ('title', 'school', 'source', 'published_at')
+    list_filter = ('source', 'school')
+    search_fields = ('title',)

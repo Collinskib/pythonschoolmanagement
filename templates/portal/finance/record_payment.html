@@ -27,9 +27,10 @@
 
         <div class="flex gap-2 mb-4">
             <button type="button" id="tab-pay" class="pay-btn pay-btn-primary">Record payment</button>
-            <button type="button" id="tab-transfer" class="pay-btn" style="background:#fff;color:#0f172a;border:1px solid #cbd5e1">Transfer credit</button>
+            {% if is_admin %}<button type="button" id="tab-transfer" class="pay-btn" style="background:#fff;color:#0f172a;border:1px solid #cbd5e1">Transfer credit</button>{% endif %}
         </div>
 
+        {% if is_admin %}
         <div id="panel-transfer" class="pay-card mb-4" style="display:none">
             <form method="post" action="{% url 'portal:transfer_credit' %}" id="transfer-form">
                 {% csrf_token %}
@@ -79,6 +80,7 @@
                 </div>
             </form>
         </div>
+        {% endif %}
 
         <div id="panel-pay">
         <div class="pay-card mb-4">
@@ -267,7 +269,8 @@
     }
     document.querySelector('input[name="pay_advance"]').addEventListener('input', updateTotal);
 
-    // Tab toggle between recording a payment and transferring credit.
+    // Tab toggle between recording a payment and transferring credit
+    // (the transfer tab only renders for finance admins).
     var tabPay = document.getElementById('tab-pay');
     var tabTransfer = document.getElementById('tab-transfer');
     var panelPay = document.getElementById('panel-pay');
@@ -283,7 +286,7 @@
         tabTransfer.style.border = transfer ? 'none' : '1px solid #cbd5e1';
     }
     tabPay.addEventListener('click', function () { showTab(false); });
-    tabTransfer.addEventListener('click', function () { showTab(true); });
+    if (tabTransfer) tabTransfer.addEventListener('click', function () { showTab(true); });
 
     // Compact student picker shared by the transfer form's two slots.
     function attachPicker(qEl, resultsEl, hiddenEl, pickedEl, showCredit) {
@@ -320,12 +323,15 @@
             }, 250);
         });
     }
-    attachPicker(document.getElementById('from-q'), document.getElementById('from-results'),
-        document.getElementById('from-id'), document.getElementById('from-picked'), true);
-    attachPicker(document.getElementById('to-q'), document.getElementById('to-results'),
-        document.getElementById('to-id'), document.getElementById('to-picked'), false);
-
-    document.getElementById('transfer-form').addEventListener('submit', function (e) {
+    var fromQ = document.getElementById('from-q');
+    var transferForm = document.getElementById('transfer-form');
+    if (fromQ) {
+        attachPicker(fromQ, document.getElementById('from-results'),
+            document.getElementById('from-id'), document.getElementById('from-picked'), true);
+        attachPicker(document.getElementById('to-q'), document.getElementById('to-results'),
+            document.getElementById('to-id'), document.getElementById('to-picked'), false);
+    }
+    if (transferForm) transferForm.addEventListener('submit', function (e) {
         if (!document.getElementById('from-id').value || !document.getElementById('to-id').value) {
             e.preventDefault();
             alert('Pick both students from the search results first.');

@@ -40,6 +40,12 @@ def _hex(value, fallback):
         return colors.HexColor(fallback)
 
 
+def _id_card_email(school):
+    from .progress_pdf import _public_email
+    email = _public_email(getattr(school, 'contact_email', ''))
+    return f' | {email}' if email else ''
+
+
 def _safe_img(filefield):
     """ImageReader for a FileField, or None."""
     try:
@@ -303,7 +309,7 @@ def draw_card_back(c, x, y, school, student, branding, verify_url,
     c.setFont('Helvetica', 4.8)
     note_lines = [
         'If found, please return to the school office.',
-        f'Tel: {school.phone or "—"} | {school.address.splitlines()[0] if school.address else ""}'.rstrip(' |'),
+        f'Tel: {school.phone or "—"} | {school.address.splitlines()[0] if school.address else ""}{_id_card_email(school)}'.rstrip(' |'),
         'Report loss to the administration immediately.',
     ]
     ny = y + CARD_H - 23 * mm
@@ -642,7 +648,7 @@ def draw_staff_card_back(c, x, y, school, teacher, branding, primary, secondary)
     note_lines = [
         f'{teacher.first_name} {teacher.last_name} is a bonafide staff member.',
         'If found, please return to the school office.',
-        f'Tel: {school.phone or "—"} | {school.address.splitlines()[0] if school.address else ""}'.rstrip(' |'),
+        f'Tel: {school.phone or "—"} | {school.address.splitlines()[0] if school.address else ""}{_id_card_email(school)}'.rstrip(' |'),
     ]
     ny = y + CARD_H - 23 * mm
     for ln in note_lines:

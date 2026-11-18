@@ -504,6 +504,19 @@ def draw_certificate(c, cert, base_url=''):
     _spaced(c, _school_name(school), W / 2, hy - 1.24 * inch,
             title_bold, name_size, body, tracking=2.0)
 
+    from portal.progress_pdf import _public_email
+    contact_parts = []
+    if school.address:
+        contact_parts.append(school.address.replace('\n', ' ').strip())
+    if school.phone:
+        contact_parts.append(f'Tel: {school.phone}')
+    public_email = _public_email(getattr(school, 'contact_email', ''))
+    if public_email:
+        contact_parts.append(public_email)
+    if contact_parts:
+        _spaced(c, '  •  '.join(contact_parts), W / 2, hy - 1.44 * inch,
+                body_font, 7.5, GREY, tracking=0.8)
+
     # --- Zone G: title block
     ty = H - 3.08 * inch
     _spaced(c, 'CERTIFICATE', W / 2, ty, title_font, 27, title_color, tracking=7)

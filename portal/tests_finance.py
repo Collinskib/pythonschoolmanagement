@@ -4,8 +4,9 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import (
-    FeeCategory, FeeStructure, GradeCategory, GradeDefinition, School,
-    StreamDefinition, Student, StudentFee, Transaction, User,
+    CreditTransfer, FeeCategory, FeeStructure, GradeCategory, GradeDefinition,
+    LedgerEntry, School, StreamDefinition, Student, StudentFee, TeacherProfile,
+    Transaction, User,
 )
 
 
@@ -175,3 +176,120 @@ class PaymentPickerTests(TestCase):
         html = resp.content.decode()
         self.assertIn("grade-filter", html)
         self.assertIn("stream-filter", html)
+
+
+class CreditTransferTests(TestCase):
+    """The transfer tab is finance-admin-only and the endpoint rejects
+    malformed input instead of erroring (FB-2026-00097)."""
+
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Transfer School", code="TRF01",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        self.admin = User.objects.create_user(
+            username="admin@trf", password="password",
+            role=User.Role.ADMIN, school=self.school,
+        )
+        self.teacher_user = User.objects.create_user(
+            username="teach@trf", password="password",
+            role=User.Role.TEACHER, school=self.school,
+        )
+        TeacherProfile.objects.create(
+            school=self.school, user=self.teacher_user,
+            first_name="Tess", last_name="Teacher")
+        cat = GradeCategory.objects.create(name="Junior", code="J-TRF")
+        grade = GradeDefinition.objects.create(
+            school=self.school, name="Grade 7", sequence=7, category=cat)
+        self.src = Student.objects.create(
+            school=self.school, first_name="Ali", last_name="Seed",
+            admission_number="TR001", grade=grade)
+        self.dst = Student.objects.create(
+            school=self.school, first_name="Bea", last_name="Target",
+            admission_number="TR002", grade=grade)
+
+    def _transfer(self, **overrides):
+        data = {
+            'from_student': str(self.src.pk), 'to_student': str(self.dst.pk),
+            'amount': '200', 'initiator_name': 'Guardian One',
+            'initiator_id': '12345678', 'initiator_relationship': 'Mother',
+        }
+        data.update(overrides)
+        return self.client.post(reverse('portal:transfer_credit'), data)
+
+    def test_transfer_tab_hidden_from_class_teacher(self):
+        self.client.force_login(self.teacher_user)
+        resp = self.client.get(reverse('portal:record_payment'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, 'id="tab-transfer"')
+        self.assertNotContains(resp, 'id="panel-transfer"')
+
+    def test_transfer_tab_shown_for_admin(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse('portal:record_payment'))
+        self.assertContains(resp, 'id="tab-transfer"')
+
+    def test_transfer_denied_for_teacher(self):
+        self.client.force_login(self.teacher_user)
+        resp = self._transfer()
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(CreditTransfer.objects.count(), 0)
+
+    def test_transfer_rejects_missing_student_ids(self):
+        self.client.force_login(self.admin)
+        resp = self._transfer(from_student='', to_student='')
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(CreditTransfer.objects.count(), 0)
+
+    def test_transfer_rejects_malformed_student_ids(self):
+        self.client.force_login(self.admin)
+        resp = self._transfer(from_student='abc', to_student='0')
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(CreditTransfer.objects.count(), 0)
+
+    def test_transfer_moves_available_credit(self):
+        LedgerEntry.post(
+            school=self.school, student=self.src,
+            kind=LedgerEntry.Kind.CREDIT, amount=Decimal('500'),
+            description='overpayment')
+        self.client.force_login(self.admin)
+        resp = self._transfer(amount='200')
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(CreditTransfer.objects.count(), 1)
+        self.assertEqual(LedgerEntry.balance_for(self.src), Decimal('-300'))
+        self.assertEqual(LedgerEntry.balance_for(self.dst), Decimal('-200'))
+
+    def test_transfer_rejects_amount_above_available(self):
+        LedgerEntry.post(
+            school=self.school, student=self.src,
+            kind=LedgerEntry.Kind.CREDIT, amount=Decimal('50'),
+            description='overpayment')
+        self.client.force_login(self.admin)
+        resp = self._transfer(amount='200')
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(CreditTransfer.objects.count(), 0)
+
+
+class RecordPaymentGuardsTests(TestCase):
+    """Malformed picker submissions must not 500 (FB-2026-00096 class of bug)."""
+
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Guard School", code="GRD01",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        self.admin = User.objects.create_user(
+            username="admin@grd", password="password",
+            role=User.Role.ADMIN, school=self.school,
+        )
+        self.client.force_login(self.admin)
+
+    def test_blank_student_id_redirects(self):
+        resp = self.client.post(reverse('portal:record_payment'),
+                                {'student_id': '', 'amount': '10'})
+        self.assertEqual(resp.status_code, 302)
+
+    def test_malformed_student_id_redirects(self):
+        resp = self.client.post(reverse('portal:record_payment'),
+                                {'student_id': 'abc', 'amount': '10'})
+        self.assertEqual(resp.status_code, 302)
