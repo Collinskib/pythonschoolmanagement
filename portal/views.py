@@ -17322,9 +17322,9 @@ class _BlogHtmlParser(HTMLParser):
     """Lenient blog-HTML → ReportLab blocks. Emits (style, markup) tuples and
     ('img', path) entries; inline b/i/u markup is re-escaped safely."""
 
-    BLOCK_TAGS = {'p', 'div', 'section', 'article', 'blockquote', 'tr', 'td',
-                  'th', 'figure', 'figcaption', 'ul', 'ol', 'table'}
-    INLINE = {'b': 'b', 'strong': 'b', 'i': 'i', 'em': 'i', 'u': 'u', 'a': 'u'}
+    BLOCK_TAGS = {'p', 'div', 'section', 'article', 'tr', 'td',
+                  'th', 'figure', 'figcaption', 'table'}
+    INLINE = {'b': 'b', 'strong': 'b', 'i': 'i', 'em': 'i', 'u': 'u'}
     HEADINGS = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}
 
     def __init__(self):
@@ -17334,6 +17334,8 @@ class _BlogHtmlParser(HTMLParser):
         self._style = 'p'
         self._open = []
         self._skip = 0
+        self._lists = []
+        self._quote = 0
 
     def _flush(self):
         for tag in reversed(self._open):
@@ -17342,7 +17344,8 @@ class _BlogHtmlParser(HTMLParser):
         text = ''.join(self._buf).strip()
         self._buf = []
         if text and text != '<br/>':
-            self.parts.append((self._style, text))
+            style = 'q' if self._quote and self._style == 'p' else self._style
+            self.parts.append((style, text))
         self._style = 'p'
 
     def handle_starttag(self, tag, attrs):
@@ -17355,11 +17358,22 @@ class _BlogHtmlParser(HTMLParser):
         if tag in self.HEADINGS:
             self._flush()
             self._style = 'h'
-        elif tag in self.BLOCK_TAGS:
+        elif tag == 'blockquote':
             self._flush()
+            self._quote += 1
+        elif tag in ('ul', 'ol'):
+            self._flush()
+            self._lists.append([tag, 0])
         elif tag == 'li':
             self._flush()
-            self._style = 'li'
+            if self._lists and self._lists[-1][0] == 'ol':
+                self._lists[-1][1] += 1
+                self._buf.append(f"{self._lists[-1][1]}. ")
+                self._style = 'oli'
+            else:
+                self._style = 'li'
+        elif tag in self.BLOCK_TAGS:
+            self._flush()
         elif tag == 'br':
             self._buf.append('<br/>')
         elif tag == 'hr':
@@ -17371,6 +17385,14 @@ class _BlogHtmlParser(HTMLParser):
             self._flush()
             if path:
                 self.parts.append(('img', path))
+        elif tag == 'a':
+            href = (attrs.get('href') or '').replace('"', '%22')
+            if href and not href.startswith(('javascript:', 'data:')):
+                self._buf.append(f'<link href="{href}"><font color="#0066CB"><u>')
+                self._open.extend(['link', 'font', 'u'])
+            else:
+                self._buf.append('<u>')
+                self._open.append('u')
         elif tag in self.INLINE:
             mapped = self.INLINE[tag]
             self._open.append(mapped)
@@ -17382,8 +17404,20 @@ class _BlogHtmlParser(HTMLParser):
             return
         if self._skip:
             return
-        if tag in self.HEADINGS or tag in self.BLOCK_TAGS or tag == 'li':
+        if tag == 'blockquote':
             self._flush()
+            self._quote = max(self._quote - 1, 0)
+        elif tag in self.HEADINGS or tag in self.BLOCK_TAGS or tag == 'li':
+            self._flush()
+        elif tag in ('ul', 'ol'):
+            self._flush()
+            if self._lists:
+                self._lists.pop()
+        elif tag == 'a':
+            for t in ('u', 'font', 'link'):
+                if t in self._open:
+                    self._buf.append(f'</{t}>')
+                    self._open.remove(t)
         elif tag in self.INLINE:
             mapped = self.INLINE[tag]
             if mapped in self._open:
@@ -17427,7 +17461,13 @@ def blog_post_pdf(request, slug):
     styles.add(ParagraphStyle(name='BlogBody', fontSize=10.5, leading=16, spaceAfter=8))
     styles.add(ParagraphStyle(name='BlogH', parent=styles['Heading3'], spaceBefore=10, spaceAfter=6))
     styles.add(ParagraphStyle(name='BlogBullet', parent=styles['BlogBody'], leftIndent=14, bulletIndent=4))
-    block_style = {'p': styles['BlogBody'], 'h': styles['BlogH'], 'li': styles['BlogBullet']}
+    styles.add(ParagraphStyle(name='BlogQuote', parent=styles['BlogBody'], leftIndent=16,
+                              textColor=colors.HexColor('#475569'), fontName='Helvetica-Oblique',
+                              borderColor=colors.HexColor('#cbd5e1'), borderWidth=0,
+                              borderPadding=0))
+    block_style = {'p': styles['BlogBody'], 'h': styles['BlogH'],
+                   'li': styles['BlogBullet'], 'oli': styles['BlogBullet'],
+                   'q': styles['BlogQuote']}
 
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="{post.slug}.pdf"'
@@ -17477,7 +17517,35 @@ def blog_post_pdf(request, slug):
     els.append(Spacer(1, 14))
     els.append(HRFlowable(width='100%', thickness=0.4, color=colors.HexColor('#d5d8dc')))
     els.append(Paragraph(f"Published {post.created_at:%d %b %Y} · mwalimuease.com/news/{post.slug}/", styles['BlogMeta']))
-    doc.build(els)
+
+    def _watermark(c, doc_):
+        """Faint diagonal brand mark behind the article on every page."""
+        c.saveState()
+        try:
+            from django.contrib.staticfiles import finders
+            logo = finders.find('icons/icon-192.png')
+            if logo:
+                sz = 95 * mm
+                try:
+                    c.setFillAlpha(0.05)
+                except Exception:
+                    pass
+                c.drawImage(logo, (A4[0] - sz) / 2, (A4[1] - sz) / 2, sz, sz,
+                            preserveAspectRatio=True, mask='auto')
+        except Exception:
+            pass
+        try:
+            c.setFillAlpha(0.07)
+        except Exception:
+            pass
+        c.setFillColor(colors.HexColor('#0B2E63'))
+        c.setFont('Helvetica-Bold', 58)
+        c.translate(A4[0] / 2, A4[1] / 2)
+        c.rotate(38)
+        c.drawCentredString(0, 0, 'MWALIMU EASE')
+        c.restoreState()
+
+    doc.build(els, onFirstPage=_watermark, onLaterPages=_watermark)
     return resp
 
 # ----------------------------------------------------------------------
