@@ -404,10 +404,11 @@ class HubResource(SchoolOwnedModel):
 
 
 class HubMemberDocument(models.Model):
-    """A document uploaded for one Hub member — personal files (letters,
-    certificates, shared materials) visible on that member's Hub home."""
+    """A document uploaded for Hub members — member blank means it goes to
+    every subscribed (paid) member's Hub home."""
     member = models.ForeignKey(HubMember, on_delete=models.CASCADE,
-                               related_name='documents')
+                               null=True, blank=True, related_name='documents',
+                               help_text='Leave blank to share with all subscribed members')
     title = models.CharField(max_length=160)
     file = models.FileField(upload_to='hub_member_docs/')
     uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL,
@@ -418,7 +419,8 @@ class HubMemberDocument(models.Model):
         ordering = ['-uploaded_at']
 
     def __str__(self):
-        return f'{self.title} — {self.member.name}'
+        who = self.member.name if self.member else 'All members'
+        return f'{self.title} — {who}'
 
 
 class VerifyToken(SchoolOwnedModel):

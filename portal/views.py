@@ -15797,7 +15797,7 @@ def download_report_pdf(request):
             row_idx += 1
 
             if y < 2.5 * inch: # Page break logic
-                add_pdf_watermark_and_footer(c, school, student)
+                add_pdf_watermark_and_footer(c, school, student, verify_url=_verify_urls.get(student.pk))
                 c.showPage()
                 y = height - 1 * inch
                 c.setFont("Helvetica", 9)
@@ -15877,7 +15877,7 @@ def download_report_pdf(request):
             )
             if pw_rec:
                 if y < 4.3 * inch:
-                    add_pdf_watermark_and_footer(c, school, student)
+                    add_pdf_watermark_and_footer(c, school, student, verify_url=_verify_urls.get(student.pk))
                     c.showPage()
                     y = height - 1.5 * inch
                 c.setFillColor(INDIGO)
@@ -15938,7 +15938,7 @@ def download_report_pdf(request):
 
         # --- ENSURE ENOUGH SPACE FOR REMARKS ---
         if y < 3.5 * inch:
-            add_pdf_watermark_and_footer(c, school, student)
+            add_pdf_watermark_and_footer(c, school, student, verify_url=_verify_urls.get(student.pk))
             c.showPage()
             y = height - 1.5 * inch
             c.setFont("Helvetica", 9)
@@ -16001,7 +16001,7 @@ def download_report_pdf(request):
             
             # Safety check after each block
             if y < 1.5 * inch:
-                add_pdf_watermark_and_footer(c, school, student)
+                add_pdf_watermark_and_footer(c, school, student, verify_url=_verify_urls.get(student.pk))
                 c.showPage()
                 y = height - 1.5 * inch
                 c.setFont("Helvetica", 9)
@@ -16017,7 +16017,7 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_500)
         c.drawCentredString(width/2, 0.7 * inch, "This report has been issued without erasure, alteration and is only valid with official school stamp.")
 
-        add_pdf_watermark_and_footer(c, school, student)
+        add_pdf_watermark_and_footer(c, school, student, verify_url=_verify_urls.get(student.pk))
         c.showPage()
     c.save()
     return response
