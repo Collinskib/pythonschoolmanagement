@@ -60,6 +60,22 @@
         <p class="text-sm text-slate-400 font-semibold italic">No resources published yet — check back soon.</p>
         {% endif %}
     </div>
+    {% if member_docs %}
+    <div class="as-card p-6 mt-4">
+        <h2 class="font-black text-slate-900 mb-4">My Documents</h2>
+        <div class="space-y-2">
+            {% for d in member_docs %}
+            <a href="{% url 'portal:hub_member_document' d.pk %}" target="_blank" rel="noopener" class="flex items-center justify-between p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                <div>
+                    <p class="font-bold text-slate-900 text-sm">{{ d.title }}</p>
+                    <p class="text-xs text-slate-500 font-semibold">{{ d.uploaded_at|date:"d M Y" }}</p>
+                </div>
+                <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700">Document</span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
     {% endif %}
 </div>
 {% endblock %}

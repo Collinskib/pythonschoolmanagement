@@ -436,6 +436,7 @@ urlpatterns = [
     path('hub-portal/manage/', views_loginupdate.hub_manage, name='hub_manage'),
     path('hub-portal/resources/<int:pk>/file/', views_loginupdate.hub_resource_file, name='hub_resource_file'),
     path('hub-portal/members/<int:pk>/doc/<str:kind>/', views_loginupdate.hub_member_doc, name='hub_member_doc'),
+    path('hub-portal/docs/<int:pk>/', views_loginupdate.hub_member_document, name='hub_member_document'),
     path('hub-portal/publish/<int:paper_id>/', views_loginupdate.publish_to_hub, name='publish_to_hub'),
 
     # Public document verification
