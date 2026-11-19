@@ -41,13 +41,15 @@
         {% if resources %}
         <div class="space-y-2">
             {% for r in resources %}
-            <a href="{% if r.document %}{% url 'portal:hub_resource_file' r.pk %}{% else %}{{ r.url }}{% endif %}" class="flex items-center justify-between p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+            {% if r.document or r.url %}
+            <a href="{% if r.document %}{% url 'portal:hub_resource_file' r.pk %}{% else %}{{ r.url }}{% endif %}" target="_blank" rel="noopener" class="flex items-center justify-between p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
                 <div>
                     <p class="font-bold text-slate-900 text-sm">{{ r.title }}</p>
                     {% if r.description %}<p class="text-xs text-slate-500 font-semibold">{{ r.description }}</p>{% endif %}
                 </div>
                 <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg {% if r.source == 'ASSESSMENT' %}bg-indigo-100 text-indigo-700{% else %}bg-sky-100 text-sky-700{% endif %}">{{ r.get_source_display }}</span>
             </a>
+            {% endif %}
             {% endfor %}
         </div>
         {% else %}

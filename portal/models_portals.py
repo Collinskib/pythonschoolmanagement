@@ -374,7 +374,12 @@ class HubMember(models.Model):
 
 class HubResource(SchoolOwnedModel):
     """A learning resource published to the Mwalimu Hub — e.g. an online
-    assessment, an uploaded document, or an external link the platform curates."""
+    assessment, an uploaded document, or an external link the platform curates.
+    Resources are platform-wide: school is kept only as provenance for
+    papers a school published, never as an access scope."""
+    school = models.ForeignKey('School', on_delete=models.CASCADE,
+                               null=True, blank=True)
+
     class Source(models.TextChoices):
         ASSESSMENT = 'ASSESSMENT', 'Online assessment'
         DOCUMENT = 'DOCUMENT', 'Document'
