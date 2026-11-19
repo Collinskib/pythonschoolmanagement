@@ -12,7 +12,7 @@
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <div class="lg:col-span-2">
         <div class="cm-card p-6">
-            <form method="get" class="mb-4">
+            <form method="get" class="mb-4" onsubmit="return false;">
                 <p class="cm-label">Step 1 — find the student</p>
                 <div class="flex gap-2">
                     <input type="text" id="q" class="cm-input flex-1" placeholder="Type a name or admission number…" autocomplete="off">
@@ -62,19 +62,14 @@
             <form method="post" class="space-y-4">
                 {% csrf_token %}
                 <input type="hidden" name="student_id" value="{{ preselect.id }}">
-                <p class="cm-label">Step 2 — direction & remarks</p>
+                <p class="cm-label">Step 2 — tap a direction to record now</p>
                 <div class="grid grid-cols-2 gap-3">
-                    <label class="cursor-pointer">
-                        <input type="radio" name="direction" value="IN" class="peer sr-only">
-                        <span class="block text-center py-4 rounded-xl border-2 border-slate-200 font-black text-slate-500 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition-all">⇩ ENTERING</span>
-                    </label>
-                    <label class="cursor-pointer">
-                        <input type="radio" name="direction" value="OUT" class="peer sr-only">
-                        <span class="block text-center py-4 rounded-xl border-2 border-slate-200 font-black text-slate-500 peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:text-amber-700 transition-all">⇧ LEAVING</span>
-                    </label>
+                    <button type="submit" name="direction" value="IN"
+                        class="text-center py-4 rounded-xl border-2 border-emerald-500 bg-emerald-50 font-black text-emerald-700 hover:bg-emerald-100 active:scale-95 transition-all cursor-pointer">⇩ ENTERING</button>
+                    <button type="submit" name="direction" value="OUT"
+                        class="text-center py-4 rounded-xl border-2 border-amber-500 bg-amber-50 font-black text-amber-700 hover:bg-amber-100 active:scale-95 transition-all cursor-pointer">⇧ LEAVING</button>
                 </div>
                 <input type="text" name="remarks" class="cm-input" placeholder="Remarks (optional)">
-                <button type="submit" class="cm-btn w-full justify-center py-4">Record now</button>
             </form>
             {% endif %}
             {% else %}

@@ -17924,12 +17924,22 @@ def list_support_staff(request):
 def delete_support_staff(request, pk):
     """
     RESTRICTED: Only administrators can delete support staff.
+
+    GET shows a caution page — the member is only removed on POST, so the
+    action can never fire from a link, prefetch or browser retry.
     """
     if request.user.role != User.Role.ADMIN:
         messages.error(request, "Access Denied: Only administrators can delete support staff.")
         return redirect('portal:dashboard')
 
     staff = get_object_or_404(SupportStaffProfile, pk=pk, school=request.user.school)
+
+    if request.method != 'POST':
+        return render(request, 'portal/support_staff/confirm_delete.html', {
+            'staff': staff,
+            'active': 'support_staff',
+        })
+
     name = staff.full_name
     user = staff.user
     staff.delete()
@@ -22956,12 +22966,11 @@ def download_lesson_grid_pdf(request):
     break_labels = {}  # column -> label paragraph drawn inside the merged body cell
     for col, p in enumerate(periods, start=1):
         if p.kind != Period.Kind.LESSON:
-            header.append('')
-            # Letters stacked down the narrow column, drawn inside the merged
-            # body region — in the header row it overflowed above the column.
+            # Time goes in the allocated header box (like lesson columns);
+            # the merged body cell keeps only the stacked letters.
+            time_txt = f"{p.start_time:%H:%M}-{p.end_time:%H:%M}" if p.start_time and p.end_time else ''
+            header.append(Paragraph(f"<font size='6'>{time_txt}</font>", head))
             label = f"<b>{'<br/>'.join(p.name)}</b>"
-            if p.start_time and p.end_time:
-                label += f"<br/><br/><font size='6'>{p.start_time:%H:%M}<br/>–<br/>{p.end_time:%H:%M}</font>"
             break_labels[col] = Paragraph(label, brk)
             spans.append(('SPAN', (col, 1), (col, len(Day.choices))))
             bgs.append(('BACKGROUND', (col, 1), (col, len(Day.choices)), colors.HexColor('#f1f5f9')))
