@@ -374,15 +374,17 @@ class HubMember(models.Model):
 
 class HubResource(SchoolOwnedModel):
     """A learning resource published to the Mwalimu Hub — e.g. an online
-    assessment, or an external link the platform curates."""
+    assessment, an uploaded document, or an external link the platform curates."""
     class Source(models.TextChoices):
         ASSESSMENT = 'ASSESSMENT', 'Online assessment'
+        DOCUMENT = 'DOCUMENT', 'Document'
         LINK = 'LINK', 'External link'
 
     title = models.CharField(max_length=160)
     description = models.CharField(max_length=300, blank=True)
     source = models.CharField(max_length=12, choices=Source.choices, default=Source.LINK)
-    url = models.CharField(max_length=300)
+    url = models.CharField(max_length=300, blank=True)
+    document = models.FileField(upload_to='hub_resources/', blank=True)
     assessment = models.ForeignKey('assessments.AssessmentPaper', on_delete=models.SET_NULL,
                                    null=True, blank=True, related_name='hub_resources')
     published_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,

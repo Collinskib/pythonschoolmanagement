@@ -962,7 +962,15 @@ class HubMemberAdmin(admin.ModelAdmin):
     list_filter = ('status', 'created_at')
     search_fields = ('name', 'email', 'phone')
     readonly_fields = ('created_at', 'approved_at', 'approved_by')
-    actions = ('approve_members', 'suspend_members', 'mark_pending')
+    actions = ('approve_members', 'suspend_members', 'mark_pending',
+               'confirm_payments')
+
+    @admin.action(description='Confirm payment received')
+    def confirm_payments(self, request, queryset):
+        updated = queryset.filter(
+            status=HubMember.Status.APPROVED, paid_at__isnull=True).update(
+                paid_at=timezone.now(), amount=HubMember.FEE)
+        self.message_user(request, f"{updated} payment(s) confirmed.")
 
     @admin.action(description='Approve selected members')
     def approve_members(self, request, queryset):
