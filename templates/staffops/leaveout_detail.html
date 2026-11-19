@@ -1,4 +1,5 @@
 {% extends 'staffops/base_ops.html' %}
+{% load custom_filters %}
 {% block title %}{{ sheet.reference }} | Mwalimu Ease{% endblock %}
 {% block extra_css %}
 {% include 'certificates/manage/partials/styles.html' %}
@@ -47,6 +48,7 @@
             {% if school.motto %}{{ school.motto }} &middot; {% endif %}
             {% if school.address %}{{ school.address }} &middot; {% endif %}
             {% if school.phone %}Tel: {{ school.phone }}{% endif %}
+            {% if school|public_email %} &middot; {{ school|public_email }}{% endif %}
         </p>
         <h3 class="text-lg font-black tracking-tight mt-4">STUDENT LEAVE-OUT SHEET</h3>
         <p class="text-sm font-bold text-slate-600 mt-1">Ref: <span class="font-black">{{ sheet.reference }}</span></p>
