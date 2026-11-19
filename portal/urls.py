@@ -132,6 +132,7 @@ urlpatterns = [
 
     # 5. Teacher Management
     path('teachers/', views.teacher_list, name='teacher_list'),
+    path('teachers/pdf/', views.teachers_list_pdf, name='teachers_list_pdf'),
     path('teachers/add/', views.add_teacher, name='add_teacher'),
     path('teachers/<int:pk>/edit/', views.edit_teacher, name='edit_teacher'),
     path('teachers/<int:pk>/delete/', views.delete_teacher, name='delete_teacher'),
@@ -337,6 +338,7 @@ urlpatterns = [
     path('support-staff/add/', views.add_support_staff, name='add_support_staff'),
     path('support-staff/list/', views.list_support_staff, name='support_staff_list'),
     path('support-staff/list/download/', views.download_support_staff_list_excel, name='download_support_staff_list'),
+    path('support-staff/list/download/pdf/', views.support_staff_list_pdf, name='support_staff_list_pdf'),
     path('support-staff/edit/<int:pk>/', views.edit_support_staff, name='edit_support_staff'),
     path('support-staff/access/<int:pk>/toggle/', views.toggle_support_staff_access, name='toggle_support_staff_access'),
     path('support-staff/delete/<int:pk>/', views.delete_support_staff, name='delete_support_staff'),
@@ -403,6 +405,7 @@ urlpatterns = [
     path('analysis/batch/<int:pk>/template/', views_portals.analysis_excel_template, name='analysis_excel_template'),
     path('analysis/batch/<int:pk>/upload/', views_portals.analysis_excel_upload, name='analysis_excel_upload'),
     path('analysis/batch/<int:pk>/slip/<int:student_id>/', views_portals.result_slip_pdf, name='result_slip_pdf'),
+    path('analysis/batch/<int:pk>/pdf/', views_portals.analysis_batch_pdf, name='analysis_batch_pdf'),
 
     # Login Update blueprint v1.1 — role portals (PIN sign-in)
     path('portals/<str:role>/', views_loginupdate.module_signin, name='module_signin'),
