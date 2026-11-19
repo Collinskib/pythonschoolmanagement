@@ -1,6 +1,7 @@
 """Login Update blueprint v1.1 — PIN role portals, student portal,
 Mwalimu Hub member area and public document verification."""
 import contextlib
+import os
 import secrets
 
 from django.contrib import messages
@@ -18,7 +19,7 @@ from assessments.models import ExamAttempt, PaperAssignment
 from portal.middleware import log_activity
 from portal.models import OpsRole, School, Student, User, Newsletter
 from portal.models_portals import (
-    HubMember, HubResource, PortalAccount, VerifyLog, VerifyToken,
+    HubMember, HubMemberDocument, HubResource, PortalAccount, VerifyLog, VerifyToken,
 )
 
 
@@ -572,9 +573,32 @@ def hub_logout(request):
 def hub_home(request):
     member = _hub_member(request)
     resources = HubResource.objects.all()[:50] if member.has_access else []
+    member_docs = (member.documents.all()[:50]
+                   if member.has_access else [])
     return render(request, 'portal/hub_home.html', {
         'member': member, 'resources': resources, 'fee': HubMember.FEE,
+        'member_docs': member_docs,
     })
+
+
+@_hub_required
+def hub_member_document(request, pk):
+    """Serve a personal document uploaded for one Hub member — admins and
+    the owning member only."""
+    from django.http import Http404
+    doc = get_object_or_404(HubMemberDocument.objects.select_related('member'),
+                            pk=pk)
+    member = _hub_member(request)
+    is_admin = request.user.is_authenticated and (
+        request.user.is_superuser or request.user.role == User.Role.ADMIN)
+    if not (is_admin or (member and member.pk == doc.member_id)):
+        raise Http404()
+    if not doc.file or not doc.file.storage.exists(doc.file.name):
+        raise Http404('Document file not found.')
+    resp = FileResponse(doc.file.open('rb'))
+    resp['Content-Disposition'] = (
+        f'inline; filename="{os.path.basename(doc.file.name)}"')
+    return resp
 
 
 @_hub_required

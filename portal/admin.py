@@ -28,7 +28,7 @@ from .models import (
     Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
     Notification,
     PaidFeature, StudentPaymentRequest, StudentPaymentRequestItem, StudentEntitlement,
-    PortalAccount, HubMember, HubResource,
+    PortalAccount, HubMember, HubResource, HubMemberDocument,
 )
 
 @admin.register(ActivityLog)
@@ -1005,3 +1005,13 @@ class HubResourceAdmin(admin.ModelAdmin):
     list_display = ('title', 'school', 'source', 'published_at')
     list_filter = ('source', 'school')
     search_fields = ('title',)
+
+
+@admin.register(HubMemberDocument)
+class HubMemberDocumentAdmin(admin.ModelAdmin):
+    """Upload a file straight onto a member's Hub account — it appears on
+    their Hub home under 'My documents'."""
+    list_display = ('title', 'member', 'uploaded_at')
+    list_filter = ('uploaded_at',)
+    search_fields = ('title', 'member__name', 'member__email')
+    autocomplete_fields = ('member',)

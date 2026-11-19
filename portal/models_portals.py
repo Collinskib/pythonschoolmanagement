@@ -403,6 +403,24 @@ class HubResource(SchoolOwnedModel):
         return self.title
 
 
+class HubMemberDocument(models.Model):
+    """A document uploaded for one Hub member — personal files (letters,
+    certificates, shared materials) visible on that member's Hub home."""
+    member = models.ForeignKey(HubMember, on_delete=models.CASCADE,
+                               related_name='documents')
+    title = models.CharField(max_length=160)
+    file = models.FileField(upload_to='hub_member_docs/')
+    uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                    null=True, blank=True, related_name='+')
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-uploaded_at']
+
+    def __str__(self):
+        return f'{self.title} — {self.member.name}'
+
+
 class VerifyToken(SchoolOwnedModel):
     """Public verification token stamped (QR + link) on official documents."""
     class DocType(models.TextChoices):
