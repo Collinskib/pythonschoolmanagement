@@ -415,6 +415,13 @@ urlpatterns = [
     # Student portal (admission no + PIN)
     path('student-portal/', views_loginupdate.student_signin, name='student_signin'),
     path('student-portal/home/', views_loginupdate.student_home, name='student_home'),
+    path('student-portal/documents/', views_loginupdate.student_documents, name='student_documents'),
+    path('student-portal/documents/report/<int:assessment_id>/', views_loginupdate.student_report, name='student_report'),
+    path('student-portal/documents/transcript/', views_loginupdate.student_transcript, name='student_transcript'),
+    path('student-portal/documents/progress/', views_loginupdate.student_progress_pdf, name='student_progress_pdf'),
+    path('student-portal/documents/certificate/<int:pk>/', views_loginupdate.student_certificate, name='student_certificate'),
+    path('student-portal/documents/leaving/<int:pk>/', views_loginupdate.student_leaving_cert, name='student_leaving_cert'),
+    path('student-portal/documents/clearance/', views_loginupdate.student_clearance_certificate, name='student_clearance_certificate'),
     path('student-portal/logout/', views_loginupdate.student_logout, name='student_logout'),
 
     # Mwalimu Hub member portal

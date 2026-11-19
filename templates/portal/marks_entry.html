@@ -108,11 +108,15 @@
                 <select id="downloadSort" class="s-select" style="max-width:none;width:100%"><option value="name">Name (A-Z)</option><option value="admission">Admission number</option><option value="ranked">Ranked (performance)</option></select>
               </div>
               <div class="s-field"><label>Template</label>
-                <select id="downloadType" class="s-select" style="max-width:none;width:100%"><option value="subject_specific">Individual subject sheets</option><option value="broadsheet">Full class broadsheet (with marks)</option></select>
+                <select id="downloadType" class="s-select" style="max-width:none;width:100%"
+                  @change="const f = document.getElementById('downloadSubjectField'); f.style.display = $event.target.value === 'subject_specific' ? '' : 'none'; if ($event.target.value === 'subject_specific') populateDownloadSubjects();"><option value="subject_specific">Subject score sheets</option><option value="broadsheet">Full class broadsheet (with marks)</option></select>
+              </div>
+              <div class="s-field" id="downloadSubjectField"><label>Subject</label>
+                <select id="downloadSubject" class="s-select" style="max-width:none;width:100%"><option value="">All subjects (one page each)</option></select>
               </div>
               <div class="s-modal-foot" style="padding:0">
                 <button type="button" @click="showDownloadModal = false" class="s-btn">Cancel</button>
-                <button type="button" @click="const sort = document.getElementById('downloadSort').value; const type = document.getElementById('downloadType').value; downloadScoresheet(sort, type); showDownloadModal = false;" class="s-btn s-btn-primary">Generate PDF</button>
+                <button type="button" @click="const sort = document.getElementById('downloadSort').value; const type = document.getElementById('downloadType').value; const subj = document.getElementById('downloadSubject').value; downloadScoresheet(sort, type, subj); showDownloadModal = false;" class="s-btn s-btn-primary">Generate PDF</button>
               </div>
             </div>
           </div>
@@ -1777,7 +1781,36 @@
         });
     }
 
-    async function downloadScoresheet(sortOrder = 'name', type = 'broadsheet') {
+    // Fill the subject picker in the export modal from the live scoresheet
+    // payload so "subject sheet" downloads can target one subject only.
+    async function populateDownloadSubjects() {
+        const sel = document.getElementById('downloadSubject');
+        if (!sel) return;
+        const gradeId = gradeSelect.value;
+        const assessmentId = assessmentSelect.value;
+        if (!gradeId || !assessmentId) return;
+        const streamId = streamSelect.value;
+        const pathwayId = pathwaySelect ? pathwaySelect.value : '';
+        const key = `${gradeId}|${streamId}|${pathwayId}|${assessmentId}`;
+        if (sel.dataset.key === key) return;
+        try {
+            const url = `{% url "portal:broadsheet" %}?grade_id=${gradeId}&stream_id=${streamId}&pathway_id=${pathwayId}&assessment_id=${assessmentId}&format=json&type=scoresheet`;
+            const response = await fetch(url);
+            const data = await response.json();
+            while (sel.options.length > 1) sel.remove(1);
+            (data.subjects || []).forEach(s => {
+                const o = document.createElement('option');
+                o.value = s.name;
+                o.textContent = s.name;
+                sel.appendChild(o);
+            });
+            sel.dataset.key = key;
+        } catch (e) {
+            console.error('Subject list fetch failed:', e);
+        }
+    }
+
+    async function downloadScoresheet(sortOrder = 'name', type = 'broadsheet', subjectName = '') {
         const gradeId = gradeSelect.value;
         const streamId = streamSelect.value;
         const assessmentId = assessmentSelect.value;
@@ -1837,9 +1870,18 @@
 
                 const pageWidth = doc.internal.pageSize.width;
 
-                data.subjects.forEach((subject, subjectIndex) => {
-                    const subjectName = subject.name;
-                    if (subjectIndex > 0) doc.addPage();
+                // Keep the payload index — marks are looked up by position —
+                // while letting the export cover one subject or all of them.
+                const subjectList = data.subjects
+                    .map((subject, idx) => ({ subject, idx }))
+                    .filter(({ subject }) => !subjectName || subject.name === subjectName);
+                if (!subjectList.length) {
+                    alert("That subject has no configured columns for this class.");
+                    return;
+                }
+
+                subjectList.forEach(({ subject, idx: subjectIndex }, pageIndex) => {
+                    if (pageIndex > 0) doc.addPage();
 
                     let yPos = 10;
 
@@ -1882,9 +1924,10 @@
                     doc.setFontSize(9);
                     doc.setTextColor(79, 70, 229);
                     doc.setFont('helvetica', 'bold');
-                    const teacher = data.subject_teachers ? data.subject_teachers[subjectName] : null;
+                    const sheetSubject = subject.name;
+                    const teacher = data.subject_teachers ? data.subject_teachers[sheetSubject] : null;
                     const teacherText = teacher ? `Teacher: ${teacher}` : '';
-                    const metaLine = `${subjectName.toUpperCase()} - ${data.grade_name}${data.stream_name ? ' - ' + data.stream_name : ''} - ${data.assessment_name}${teacherText ? ' - ' + teacherText : ''}`;
+                    const metaLine = `${sheetSubject.toUpperCase()} - ${data.grade_name}${data.stream_name ? ' - ' + data.stream_name : ''} - ${data.assessment_name}${teacherText ? ' - ' + teacherText : ''}`;
                     doc.text(metaLine, pageWidth / 2, yPos, { align: 'center' });
                     yPos += 6;
 
@@ -1953,7 +1996,7 @@
                             doc.setFontSize(7);
                             doc.setTextColor(148, 163, 184);
                             doc.text(
-                                `Page ${drawData.pageNumber} • ${subjectName}`,
+                                `Page ${drawData.pageNumber} • ${sheetSubject}`,
                                 pageWidth / 2,
                                 pageHeight - 6,
                                 { align: 'center' }
@@ -1962,7 +2005,10 @@
                     });
                 });
 
-                doc.save(`Subject_Scoresheets_${data.grade_name.replace(/\s+/g, '_')}.pdf`);
+                const fileStem = subjectName
+                    ? `Scoresheet_${subjectName}_${data.grade_name}`
+                    : `Subject_Scoresheets_${data.grade_name}`;
+                doc.save(`${fileStem.replace(/\s+/g, '_')}.pdf`);
 
             } else {
                 const doc = new jsPDF({
@@ -2028,8 +2074,9 @@
                         expandedSubjects.push(subject.name);
                     }
                 });
-                const tableHeaders = [['#', 'ADM', 'Student Name', 'Gender', ...expandedSubjects, 'Total', 'Avg', 'Grd']];
-                const tableRows = data.students.map((s, index) => {
+                // Always one page: for larger classes the register folds into
+                // two side-by-side columns (first half left, second half right).
+                const studentRow = (s, index) => {
                     const expandedMarks = [];
                     data.subjects.forEach((subject, subjectIndex) => {
                         if (subject.is_multi_paper && subject.papers.length) {
@@ -2050,26 +2097,43 @@
                         s.avg + '%',
                         s.grade
                     ];
-                });
-
-                // Build compact column widths: fixed columns + evenly sized subject columns
-                const fixedWidth = 6 + 16 + 34 + 10 + 12 + 12 + 10;
-                const subjectCount = expandedSubjects.length || 1;
-                let subjectWidth = Math.max(8, Math.min(15, (pageWidth - 20 - fixedWidth) / subjectCount));
-
-                const broadsheetColumnStyles = {
-                    0: { halign: 'center', cellWidth: 6 },
-                    1: { halign: 'left', cellWidth: 16 },
-                    2: { halign: 'left', fontStyle: 'bold', cellWidth: 34 },
-                    3: { halign: 'center', cellWidth: 10 },
                 };
-                const totalColIndex = tableHeaders[0].length - 3;
-                for (let i = 4; i < totalColIndex; i++) {
-                    broadsheetColumnStyles[i] = { halign: 'center', cellWidth: subjectWidth };
+                const headRow = ['#', 'ADM', 'Student Name', 'Gender', ...expandedSubjects, 'Total', 'Avg', 'Grd'];
+                const rowLen = headRow.length;
+                const twoCols = data.students.length > 20;
+                const half = twoCols ? Math.ceil(data.students.length / 2) : data.students.length;
+                const blankRow = () => new Array(rowLen).fill('');
+                const tableHeaders = [twoCols ? [...headRow, ...headRow] : headRow];
+                const tableRows = [];
+                for (let i = 0; i < half; i++) {
+                    const left = studentRow(data.students[i], i);
+                    const right = data.students[i + half] ? studentRow(data.students[i + half], i + half) : blankRow();
+                    tableRows.push(twoCols ? [...left, ...right] : left);
                 }
-                broadsheetColumnStyles[totalColIndex] = { halign: 'center', cellWidth: 12 };
-                broadsheetColumnStyles[totalColIndex + 1] = { halign: 'center', cellWidth: 12 };
-                broadsheetColumnStyles[totalColIndex + 2] = { halign: 'center', cellWidth: 10 };
+
+                // Compact column widths per half: fixed columns + evenly sized
+                // subject columns sharing what remains.
+                const halves = twoCols ? 2 : 1;
+                const halfWidth = (pageWidth - 16) / halves;
+                const fixedWidth = twoCols ? 4 + 10 + 20 + 5 + 8 + 8 + 6 : 6 + 16 + 34 + 10 + 12 + 12 + 10;
+                const subjectCount = expandedSubjects.length || 1;
+                let subjectWidth = Math.max(twoCols ? 5 : 8, Math.min(twoCols ? 9 : 15, (halfWidth - fixedWidth) / subjectCount));
+
+                const broadsheetColumnStyles = {};
+                const totalColIndex = rowLen - 3;
+                for (let h = 0; h < halves; h++) {
+                    const off = h * rowLen;
+                    broadsheetColumnStyles[off + 0] = { halign: 'center', cellWidth: twoCols ? 4 : 6 };
+                    broadsheetColumnStyles[off + 1] = { halign: 'left', cellWidth: twoCols ? 10 : 16 };
+                    broadsheetColumnStyles[off + 2] = { halign: 'left', fontStyle: 'bold', cellWidth: twoCols ? 20 : 34 };
+                    broadsheetColumnStyles[off + 3] = { halign: 'center', cellWidth: twoCols ? 5 : 10 };
+                    for (let i = 4; i < totalColIndex; i++) {
+                        broadsheetColumnStyles[off + i] = { halign: 'center', cellWidth: subjectWidth };
+                    }
+                    broadsheetColumnStyles[off + totalColIndex] = { halign: 'center', cellWidth: twoCols ? 8 : 12 };
+                    broadsheetColumnStyles[off + totalColIndex + 1] = { halign: 'center', cellWidth: twoCols ? 8 : 12 };
+                    broadsheetColumnStyles[off + totalColIndex + 2] = { halign: 'center', cellWidth: twoCols ? 6 : 10 };
+                }
 
                 doc.autoTable({
                     head: tableHeaders,
@@ -2079,23 +2143,25 @@
                     headStyles: {
                         fillColor: [79, 70, 229],
                         textColor: 255,
-                        fontSize: 6,
+                        fontSize: twoCols ? 5 : 6,
                         fontStyle: 'bold',
                         halign: 'center',
                         cellPadding: 0.5
                     },
                     styles: {
-                        fontSize: 6,
+                        fontSize: twoCols ? 5 : 6,
                         cellPadding: 0.5,
                         valign: 'middle',
                         overflow: 'linebreak'
                     },
                     columnStyles: broadsheetColumnStyles,
                     didParseCell: function(cellData) {
-                        if (cellData.column.index > 3) {
+                        const halfOff = Math.floor(cellData.column.index / rowLen) * rowLen;
+                        const inHalf = cellData.column.index - halfOff;
+                        if (inHalf > 3) {
                             cellData.cell.styles.halign = 'center';
                         }
-                        if (cellData.section === 'body' && cellData.column.index >= totalColIndex) {
+                        if (cellData.section === 'body' && inHalf >= totalColIndex) {
                             cellData.cell.styles.fontStyle = 'bold';
                         }
                     },

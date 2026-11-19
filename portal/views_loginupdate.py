@@ -1,12 +1,13 @@
 """Login Update blueprint v1.1 — PIN role portals, student portal,
 Mwalimu Hub member area and public document verification."""
+import contextlib
 import secrets
 
 from django.contrib import messages
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.http import HttpResponseNotFound
+from django.http import FileResponse, HttpResponse, HttpResponseNotFound, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -310,6 +311,198 @@ def student_home(request):
         'assignments': assignments,
         'newsletters': newsletters,
     })
+
+
+# ---------------------------------------------------------------------------
+# 3b. Learner documents — the student's own branded documents
+# ---------------------------------------------------------------------------
+@contextlib.contextmanager
+def _as_school_admin(request, school):
+    """Swap in a real school admin so the branded document generators —
+    which read ``request.user.school``/``.role`` and are rendered through
+    template context processors that filter relations by user — run
+    inside a learner PIN session. Read-only: every generator call stays a
+    GET, and the original user is restored afterwards."""
+    original = request.user
+    request.user = (
+        User.objects.filter(school=school, role=User.Role.ADMIN).first()
+        or User(school=school, role=User.Role.ADMIN, username='learner-docs'))
+    try:
+        yield
+    finally:
+        request.user = original
+
+
+def _learner_pdf_denied(request, student):
+    """Honor the per-learner Pro paywall for PDF documents."""
+    from portal.payments import uncovered_students
+    if uncovered_students(student.school, [student]):
+        messages.error(
+            request,
+            'This document needs a Pro entitlement — please ask the school office.')
+        return redirect('portal:student_documents')
+    return None
+
+
+@_learner_required
+def student_documents(request):
+    """'My Documents' — everything the school has issued for this learner."""
+    from certificates.models import Certificate, LeavingCertificate
+    from portal.models import Assessment, ClearanceSession, Mark
+
+    student = _learner(request)
+    school = student.school
+
+    assessments = list(
+        Assessment.objects.filter(
+            school=school,
+            pk__in=(Mark.objects.filter(school=school, student=student)
+                    .values('assessment_id')))
+        .order_by('-academic_year', 'term', 'name'))
+    transcript_years = sorted({a.academic_year for a in assessments}, reverse=True)
+
+    certificates = (Certificate.objects
+                    .filter(student=student, status=Certificate.Status.ISSUED)
+                    .select_related('template'))
+    leaving_certs = LeavingCertificate.objects.filter(
+        student=student, status=LeavingCertificate.Status.ISSUED)
+    clearance = (ClearanceSession.objects
+                 .filter(student=student, is_deleted=False,
+                         status=ClearanceSession.Status.APPROVED)
+                 .order_by('-initiated_at').first())
+
+    return render(request, 'portal/student_documents.html', {
+        'student': student,
+        'assessments': assessments,
+        'transcript_years': transcript_years,
+        'certificates': certificates,
+        'leaving_certs': leaving_certs,
+        'clearance': clearance,
+    })
+
+
+@_learner_required
+def student_report(request, assessment_id):
+    """The learner's own branded assessment report (report card) as HTML."""
+    from portal.models import Assessment, Mark
+
+    student = _learner(request)
+    assessment = get_object_or_404(
+        Assessment, pk=assessment_id, school=student.school)
+    if not Mark.objects.filter(student=student, assessment=assessment).exists():
+        messages.error(request, 'No report is available for that assessment yet.')
+        return redirect('portal:student_documents')
+
+    params = QueryDict(mutable=True)
+    params.setlist('assessment_id', [str(assessment.pk)])
+    params['student_id'] = str(student.pk)
+    if student.grade_id:
+        params['grade_id'] = str(student.grade_id)
+    if student.stream_id:
+        params['stream_id'] = str(student.stream_id)
+    params['system'] = request.GET.get('system', 'CBC')
+    request.GET = params
+
+    from portal.views import generate_reports_html
+    with _as_school_admin(request, student.school):
+        return generate_reports_html(request)
+
+
+@_learner_required
+def student_transcript(request):
+    """The learner's branded multi-term transcript for a chosen year."""
+    student = _learner(request)
+    year = request.GET.get('year') or timezone.now().year
+
+    params = QueryDict(mutable=True)
+    params['year'] = str(year)
+    params['student_id'] = str(student.pk)
+    params['system'] = 'CBC'
+    request.GET = params
+
+    from portal.views import transcripts_html_view
+    with _as_school_admin(request, student.school):
+        return transcripts_html_view(request)
+
+
+@_learner_required
+def student_progress_pdf(request):
+    """One-page branded progress report PDF."""
+    from portal.models import SchoolBranding
+    from portal.progress_pdf import build_student_progress_pdf
+
+    student = _learner(request)
+    denied = _learner_pdf_denied(request, student)
+    if denied:
+        return denied
+
+    school = student.school
+    branding = SchoolBranding.objects.filter(school=school).first()
+    data = build_student_progress_pdf(
+        school, branding, student,
+        base_url=request.build_absolute_uri('/').rstrip('/'))
+    response = HttpResponse(data, content_type='application/pdf')
+    response['Content-Disposition'] = (
+        f'inline; filename="Progress_Report_{student.admission_number}.pdf"')
+    return response
+
+
+@_learner_required
+def student_certificate(request, pk):
+    """An issued official certificate rendered as PDF for its own learner."""
+    from certificates.models import Certificate
+    from certificates.official import render_certificate_pdf
+
+    student = _learner(request)
+    cert = get_object_or_404(
+        Certificate, pk=pk, student=student, status=Certificate.Status.ISSUED)
+    denied = _learner_pdf_denied(request, student)
+    if denied:
+        return denied
+
+    data = render_certificate_pdf(
+        cert, request.build_absolute_uri('/').rstrip('/'))
+    response = HttpResponse(data, content_type='application/pdf')
+    response['Content-Disposition'] = (
+        f'inline; filename="{cert.number or "certificate"}.pdf"')
+    return response
+
+
+@_learner_required
+def student_leaving_cert(request, pk):
+    """Download the stored PDF of an issued leaving certificate."""
+    from certificates.models import LeavingCertificate
+
+    student = _learner(request)
+    cert = get_object_or_404(
+        LeavingCertificate, pk=pk, student=student,
+        status=LeavingCertificate.Status.ISSUED)
+    if not cert.pdf:
+        messages.error(request, 'That certificate has not been printed yet.')
+        return redirect('portal:student_documents')
+    return FileResponse(cert.pdf.open('rb'),
+                        filename=f'{cert.serial_no}.pdf')
+
+
+@_learner_required
+def student_clearance_certificate(request):
+    """The printable clearance certificate once clearance is fully approved."""
+    from portal.models import ClearanceSession
+
+    student = _learner(request)
+    session = (ClearanceSession.objects
+               .filter(student=student, is_deleted=False,
+                       status=ClearanceSession.Status.APPROVED)
+               .select_related('student__grade', 'student__stream', 'initiated_by')
+               .order_by('-initiated_at').first())
+    if not session:
+        messages.error(request, 'Your clearance is not complete yet.')
+        return redirect('portal:student_documents')
+
+    from portal.views import _clearance_print_context
+    with _as_school_admin(request, student.school):
+        context = _clearance_print_context(request, session)
+    return render(request, 'portal/clearance/print_form.html', context)
 
 
 # ---------------------------------------------------------------------------

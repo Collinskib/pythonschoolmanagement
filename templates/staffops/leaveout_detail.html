@@ -39,8 +39,17 @@
 
 <div class="cm-card p-8" id="gatePass">
     <div class="text-center border-b-2 border-slate-900 pb-4 mb-6">
-        <h2 class="text-2xl font-black tracking-tight">STUDENT LEAVE-OUT SHEET</h2>
-        <p class="text-sm font-bold text-slate-600 mt-1">{{ school.name|default:"School" }} · Ref: <span class="font-black">{{ sheet.reference }}</span></p>
+        {% if branding and branding.logo %}
+        <img src="{{ branding.logo.url }}" alt="School logo" class="w-16 h-16 object-contain mx-auto mb-2">
+        {% endif %}
+        <h2 class="text-xl font-black tracking-wide">{{ branding.report_card_name|default:school.name|upper }}</h2>
+        <p class="text-[11px] font-semibold text-slate-500 mt-0.5">
+            {% if school.motto %}{{ school.motto }} &middot; {% endif %}
+            {% if school.address %}{{ school.address }} &middot; {% endif %}
+            {% if school.phone %}Tel: {{ school.phone }}{% endif %}
+        </p>
+        <h3 class="text-lg font-black tracking-tight mt-4">STUDENT LEAVE-OUT SHEET</h3>
+        <p class="text-sm font-bold text-slate-600 mt-1">Ref: <span class="font-black">{{ sheet.reference }}</span></p>
     </div>
 
     <div class="grid md:grid-cols-2 gap-x-8 gap-y-4 text-sm">

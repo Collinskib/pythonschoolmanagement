@@ -9,7 +9,7 @@ from django.views.decorators.http import require_POST
 
 from portal.middleware import log_activity
 from portal.models import (
-    OpsRole, Student, SupportStaffProfile, User, Newsletter,
+    OpsRole, SchoolBranding, Student, SupportStaffProfile, User, Newsletter,
 )
 
 from .models import (
@@ -281,6 +281,7 @@ def leaveout_detail(request, pk):
     return render(request, 'staffops/leaveout_detail.html', {
         'sheet': sheet, 'active': 'ops_leaveout',
         'can_edit': can_leaveout(request.user),
+        'branding': SchoolBranding.objects.filter(school=request.user.school).first(),
         'print_mode': request.GET.get('print') == '1',
     })
 

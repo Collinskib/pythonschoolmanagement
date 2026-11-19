@@ -114,10 +114,7 @@
                                     {% csrf_token %}
                                     <button type="submit" class="{% if staff.is_revoked %}text-green-600 hover:text-green-900{% else %}text-amber-600 hover:text-amber-900{% endif %}">{% if staff.is_revoked %}Restore{% else %}Revoke{% endif %}</button>
                                 </form>
-                                <form method="post" action="{% url 'portal:delete_support_staff' staff.pk %}" onsubmit="return confirm('Are you sure you want to delete {{ staff.full_name }}? This action cannot be undone.');">
-                                    {% csrf_token %}
-                                    <button type="submit" class="text-red-600 hover:text-red-900">Delete</button>
-                                </form>
+                                <a href="{% url 'portal:delete_support_staff' staff.pk %}" class="text-red-600 hover:text-red-900">Delete</a>
                             </div>
                         </td>
                     </tr>
