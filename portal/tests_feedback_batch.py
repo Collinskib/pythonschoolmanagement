@@ -123,20 +123,19 @@ class ProgressStudentOptionsTests(TestCase):
 
 
 class FreemailHeaderTests(TestCase):
-    def test_personal_freemail_is_suppressed(self):
-        for addr in ('mrkariuki@gmail.com', 'x@YAHOO.COM',
+    def test_configured_email_is_shown(self):
+        for addr in ('mrkariuki@gmail.com', 'office@mwalimuease.ac.ke',
                      'teacher@outlook.com', 't@proton.me'):
+            self.assertEqual(_public_email(addr), addr)
+
+    def test_invalid_email_is_suppressed(self):
+        for addr in ('', 'not-an-email', 'missing-at-sign.com'):
             self.assertEqual(_public_email(addr), '')
 
-    def test_institutional_domain_survives(self):
-        self.assertEqual(
-            _public_email('office@mwalimuease.ac.ke'),
-            'office@mwalimuease.ac.ke')
-
-    def test_admin_line_omits_gmail(self):
+    def test_admin_line_shows_gmail(self):
         school = School(name='S', code='S1', contact_email='boss@gmail.com',
                         phone='0700')
-        self.assertNotIn('gmail', _admin_line(school))
+        self.assertIn('boss@gmail.com', _admin_line(school))
         school.contact_email = 'info@school.ac.ke'
         self.assertIn('info@school.ac.ke', _admin_line(school))
 
