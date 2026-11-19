@@ -1,0 +1,32 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Subject library{% endblock %}
+{% block darasa_content %}
+<p class="text-xs font-bold text-slate-400 mb-4">Notes shared by teachers of the same subject across the school — copy one into your unit and adapt it (VC-32).</p>
+<div class="as-card overflow-x-auto">
+    <table class="min-w-full">
+        <thead><tr><th class="as-th">Note</th><th class="as-th">Subject</th><th class="as-th">From</th><th class="as-th">Copy into</th></tr></thead>
+        <tbody>
+        {% for n in notes %}
+        <tr class="border-t border-slate-100">
+            <td class="as-td font-bold">{{ n.item.title }} <span class="text-[9px] text-slate-400">v{{ n.current_version }}</span></td>
+            <td class="as-td">{{ n.item.unit.space.subject.name }}</td>
+            <td class="as-td text-xs">{{ n.item.unit.space.stream }} · {{ n.item.unit.space.term }}</td>
+            <td class="as-td">
+                <form method="post" action="{% url 'darasa:note_copy' n.pk %}" class="flex gap-1">
+                    {% csrf_token %}
+                    <select name="unit" class="as-input !w-48 !py-1.5">
+                        {% for s in my_spaces %}{% for u in s.units.all %}
+                        <option value="{{ u.pk }}">{{ s.subject.name }} · {{ s.stream }} → {{ u.title }}</option>
+                        {% endfor %}{% endfor %}
+                    </select>
+                    <button class="as-mini as-mini-blue">Copy</button>
+                </form>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="as-td text-center italic text-slate-400 py-8">Nothing shared yet — tick "Share in library" on any of your published notes.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

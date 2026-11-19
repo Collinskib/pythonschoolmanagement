@@ -47,6 +47,48 @@ venv/bin/python manage.py purge_old_notifications          # delete notification
 venv/bin/python manage.py purge_old_notifications --days 30
 ```
 
+Darasa (virtual classes) reminders + retention — run periodically via cron:
+
+```bash
+venv/bin/python manage.py darasa_reminders                 # every ~15 min: session-soon + task-due notices
+venv/bin/python manage.py darasa_retention                 # daily: purge expired recordings + old access-log rows
+```
+
+## Mwalimu Darasa (`darasa` app) — at `/darasa/`
+
+Virtual-class module (todaysupdate.pdf blueprint): live class scheduling,
+Subject Spaces, notes, assignments, attendance, recordings, parent/secretary
+views.
+
+- **Actors** — staff (admin/teacher) use normal login; learners use the PIN
+  session (`SESSION_STUDENT`/`SESSION_SCHOOL`, same as assessments); parents
+  are `role=PARENT` users; secretaries are `SupportStaffProfile` ops-roles.
+  All gates live in `darasa/access.py` (`darasa_required`, `learner_required`,
+  `staff_required`, `can_manage_space`). Module availability =
+  `DarasaSettings.enabled` + `school.is_paid` (`module_available`).
+- **Routes** — staff under `/darasa/…`, learners `/darasa/learn/…`, parents
+  `/darasa/parent/…`, secretary `/darasa/office/…`, LiveKit webhook
+  `/darasa/media-events/`. `darasa:home` redirects by actor kind.
+- **Live media** — provider abstraction in `darasa/media.py` (LiveKit).
+  Env vars: `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`,
+  `LIVEKIT_WEBHOOK_SECRET` (all optional). Unset → everything works except
+  joining an actual call; the room template shows "media server not
+  configured". `media_events` verifies the webhook HMAC signature.
+- **Attendance** — derived from `VcParticipantLog` join/leave rows by
+  `services.compute_attendance` (rejoin grace + min-present-% + late rules
+  from `DarasaSettings`), written by `finalize_attendance`; teacher can
+  correct until locked.
+- **Subject Spaces** — `ensure_spaces(school)` auto-creates one space per
+  (stream, subject) covered by `SubjectAssignment`s for the active term.
+  Regular spaces are implicitly open to the stream (`space.students()`);
+  only revision spaces (`is_revision=True`) use `SpaceEnrolment` rows.
+- **Notifications** — via `portal.notifications.notify` (in-app only — no
+  SMS/email channel); `dedupe_key` makes cron sends idempotent.
+- **Marks** — `assignment_push_marks` copies released scores into the
+  school markbook on a chosen `portal.Assessment` (weight_pct).
+- **Tests** — `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings
+  venv/bin/python manage.py test darasa`.
+
 ## Google SEO data (GSC / GA4 / PageSpeed)
 
 Live Google data for mwalimuease.com is wired up and read-only via

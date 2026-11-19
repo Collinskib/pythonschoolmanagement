@@ -1,0 +1,156 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}{{ s.title }} · Live{% endblock %}
+{% block content %}
+{% if join.configured %}
+{# ===== LiveKit room ===== #}
+<div id="dr-room" class="dr-room-stage" data-audio-only="{{ request.session.darasa_audio_only|yesno:'1,0' }}">
+    <p class="text-xs font-bold text-slate-400" id="room-status">Connecting to class…</p>
+    <div id="av-grid" class="dr-av-grid"></div>
+</div>
+<div class="dr-controls">
+    <div class="text-center"><button id="btn-mic" class="dr-ctl" title="Microphone">🎤</button><p class="dr-ctl-label">Mic</p></div>
+    <div class="text-center"><button id="btn-cam" class="dr-ctl" title="Camera">📷</button><p class="dr-ctl-label">Camera</p></div>
+    <div class="text-center"><button id="btn-hand" class="dr-ctl" title="Raise hand">✋</button><p class="dr-ctl-label">Hand</p></div>
+    <div class="text-center">
+        <form method="post" action="{% url 'darasa:room_leave' s.pk %}">
+            {% csrf_token %}
+            <button class="dr-ctl danger" title="Leave class">📞</button><p class="dr-ctl-label">Leave</p>
+        </form>
+    </div>
+</div>
+{% else %}
+{# ===== media not configured — waiting room ===== #}
+<div class="dr-room-stage">
+    <div class="avatar" style="width:4rem;height:4rem;font-size:1.4rem;border-radius:1.2rem;background:linear-gradient(135deg,#0066CB,#5CB335)">
+        {{ s.host.user.first_name|slice:':1'|default:'M' }}</div>
+    <p class="font-black text-base">{{ s.title }}</p>
+    <p class="text-xs font-bold text-slate-400">You're in — attendance has started counting.</p>
+    <div class="dr-card dr-card-pad !bg-amber-50 !border-amber-200 mt-2 max-w-sm">
+        <p class="text-xs font-black text-amber-800">Live video is coming to your school soon.</p>
+        <p class="text-[10px] font-bold text-amber-600 mt-1">
+            Your Mwalimu may be teaching right now — stay on this page so your join time is counted.
+            {% if s.materials.all %}Class materials are below.{% endif %}</p>
+    </div>
+    <p class="text-[9px] font-bold text-slate-500 mt-3 animate-pulse">● Counting attendance…</p>
+</div>
+<div class="dr-controls">
+    <form method="post" action="{% url 'darasa:room_leave' s.pk %}">
+        {% csrf_token %}
+        <button class="dr-btn dr-btn-danger dr-btn-sm">Leave class</button>
+    </form>
+</div>
+{% endif %}
+
+{# ---- chat (fallback log; real-time channel comes with the media room) ---- #}
+{% if not room_obj.chat_off %}
+<div class="dr-card dr-card-pad mt-2">
+    <p class="font-black text-xs text-[#0B2E63] mb-2">Class chat</p>
+    <div id="chat-log" class="space-y-1 max-h-48 overflow-y-auto mb-2">
+        {% for c in chat_logs %}
+        <p class="text-xs"><span class="font-black text-[#0B2E63]">{{ c.actor_name }}:</span> {{ c.message }}</p>
+        {% endfor %}
+    </div>
+    <form id="chat-form" class="flex gap-2">
+        <input id="chat-input" class="as-input flex-1" maxlength="500" placeholder="Ask a question…" autocomplete="off">
+        <button class="as-btn" type="submit">Send</button>
+    </form>
+</div>
+{% endif %}
+
+{# ---- materials + assessment link ---- #}
+{% if materials or assessment_links %}
+<div class="dr-card dr-card-pad mt-2">
+    <p class="font-black text-xs text-[#0B2E63] mb-2">Class materials</p>
+    <div class="space-y-2">
+        {% for m in materials %}
+        {% if m.kind == 'FILE' %}
+        <a href="{{ m.file.url }}" class="flex items-center gap-2 rounded-xl bg-slate-50 p-3" download>
+            <div class="dr-item-ico note !w-8 !h-8">📎</div>
+            <p class="flex-1 font-bold text-xs truncate">{{ m.title }}</p>
+            <span class="as-mini as-mini-blue">Save</span></a>
+        {% else %}
+        <a href="{{ m.url }}" target="_blank" rel="noopener" class="flex items-center gap-2 rounded-xl bg-slate-50 p-3">
+            <div class="dr-item-ico note !w-8 !h-8">🔗</div>
+            <p class="flex-1 font-bold text-xs truncate">{{ m.title }}</p>
+            <span class="as-mini as-mini-slate">Open</span></a>
+        {% endif %}
+        {% endfor %}
+        {% for a in assessment_links %}
+        <a href="/exam/{{ a.exam_link.token }}/" target="_blank" class="flex items-center gap-2 rounded-xl bg-amber-50 p-3">
+            <div class="dr-item-ico task !w-8 !h-8">📝</div>
+            <p class="flex-1 font-bold text-xs truncate">{{ a.title }} — opens in your exam portal</p>
+            <span class="as-mini as-mini-amber">Start</span></a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if join.configured %}
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.5.4/dist/livekit-client.umd.min.js"></script>
+<script>
+(function(){
+    const room = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
+    const grid = document.getElementById('av-grid');
+    const audioOnly = document.getElementById('dr-room').dataset.audioOnly === '1';
+
+    function tile(p, label){
+        const el = document.createElement('div');
+        el.className = 'dr-av'; el.id = 'p-' + p.identity;
+        el.innerHTML = '<div class="avatar">' + (label || p.name || p.identity).slice(0,2).toUpperCase() + '</div>'
+            + '<span>' + (label || p.name || p.identity) + '</span>';
+        grid.appendChild(el);
+        return el;
+    }
+    function attach(track, el){
+        const media = track.attach();
+        media.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+        el.appendChild(media);
+    }
+    room.on(LivekitClient.RoomEvent.ParticipantConnected, p => tile(p));
+    room.on(LivekitClient.RoomEvent.ParticipantDisconnected, p => {
+        const el = document.getElementById('p-' + p.identity); if (el) el.remove(); });
+    room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, pub, p) => {
+        let el = document.getElementById('p-' + p.identity) || tile(p);
+        if (track.kind === 'video' && !audioOnly) attach(track, el);
+        if (track.kind === 'audio') { const a = track.attach(); document.body.appendChild(a); }
+    });
+    room.on(LivekitClient.RoomEvent.Disconnected, () => {
+        document.getElementById('room-status').textContent = 'Connection closed.';
+    });
+    room.connect("{{ join.ws_url }}", "{{ join.token }}", {
+        autoSubscribe: true,
+    }).then(() => {
+        document.getElementById('room-status').textContent = 'Connected — ' + "{{ s.title }}";
+        tile(room.localParticipant, 'You');
+        document.getElementById('btn-mic').onclick = () =>
+            room.localParticipant.setMicrophoneEnabled(!room.localParticipant.isMicrophoneEnabled);
+        document.getElementById('btn-cam').onclick = () =>
+            room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled);
+        document.getElementById('btn-hand').onclick = () => {
+            const meta = JSON.parse(room.localParticipant.metadata || '{}');
+            meta.hand = !meta.hand;
+            room.localParticipant.updateMetadata(JSON.stringify(meta));
+        };
+    }).catch(err => {
+        document.getElementById('room-status').textContent = 'Could not connect — check your network and rejoin.';
+    });
+})();
+</script>
+{% endif %}
+
+<script>
+document.getElementById('chat-form')?.addEventListener('submit', function(e){
+    e.preventDefault();
+    const input = document.getElementById('chat-input');
+    if (!input.value.trim()) return;
+    fetch("{% url 'darasa:room_chat' s.pk %}", {method:'POST',
+        headers:{'X-CSRFToken':'{{ csrf_token }}','Content-Type':'application/x-www-form-urlencoded'},
+        body:'body=' + encodeURIComponent(input.value)});
+    const p = document.createElement('p');
+    p.className = 'text-xs';
+    p.innerHTML = '<span class="font-black text-[#0B2E63]">You:</span> ' + input.value.replace(/</g,'&lt;');
+    document.getElementById('chat-log').appendChild(p);
+    input.value = '';
+});
+</script>
+{% endblock %}

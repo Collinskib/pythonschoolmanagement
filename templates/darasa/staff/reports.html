@@ -1,0 +1,61 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Reports{% endblock %}
+{% block darasa_content %}
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+    <div class="as-card dr-kpi"><p class="n">{{ held }}</p><p class="l">Classes held</p></div>
+    <div class="as-card dr-kpi"><p class="n">{{ planned }}</p><p class="l">Planned</p></div>
+    <div class="as-card dr-kpi"><p class="n text-amber-600">{{ cancelled }}</p><p class="l">Cancelled</p></div>
+    <div class="as-card dr-kpi"><p class="n">{{ live_now.n|default:0 }}</p><p class="l">In live room now</p></div>
+</div>
+
+<div class="grid md:grid-cols-2 gap-4">
+    <div class="as-card p-5">
+        <h3 class="font-black text-[#0B2E63] mb-3">Attendance by class group</h3>
+        {% for r in by_stream %}
+        {% widthratio r.present r.total 100 as pct %}
+        <div class="mb-2">
+            <div class="flex justify-between text-xs font-bold mb-0.5">
+                <span>{{ r.session__stream__grade__name }} {{ r.session__stream__name }}</span>
+                <span>{{ r.present }}/{{ r.total }} · {{ pct }}%</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-[#5CB335]" style="width:{{ pct }}%"></div></div>
+        </div>
+        {% empty %}<p class="text-xs text-slate-400 italic">No attendance data yet.</p>{% endfor %}
+    </div>
+    <div class="as-card p-5">
+        <h3 class="font-black text-[#0B2E63] mb-3">Attendance by subject</h3>
+        {% for r in by_subject %}
+        {% widthratio r.present r.total 100 as pct %}
+        <div class="mb-2">
+            <div class="flex justify-between text-xs font-bold mb-0.5">
+                <span>{{ r.session__subject__name|default:'(no subject)' }}</span>
+                <span>{{ r.present }}/{{ r.total }} · {{ pct }}%</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-[#0066CB]" style="width:{{ pct }}%"></div></div>
+        </div>
+        {% empty %}<p class="text-xs text-slate-400 italic">No attendance data yet.</p>{% endfor %}
+    </div>
+    <div class="as-card p-5">
+        <h3 class="font-black text-[#0B2E63] mb-3">Teacher delivery</h3>
+        {% for r in delivery %}
+        <div class="flex justify-between py-1.5 border-b border-slate-50 text-xs font-bold">
+            <span>{{ r.host__first_name }} {{ r.host__last_name }}</span>
+            <span>{{ r.held }}/{{ r.total }} held</span>
+        </div>
+        {% empty %}<p class="text-xs text-slate-400 italic">Nothing yet.</p>{% endfor %}
+    </div>
+    <div class="as-card p-5">
+        <h3 class="font-black text-[#0B2E63] mb-3">Storage & attendance status</h3>
+        <div class="flex gap-4 mb-3">
+            <div><p class="font-black text-[#0B2E63]">{{ rec_usage.n|default:0 }}</p><p class="text-[9px] font-bold text-slate-400">RECORDINGS</p></div>
+            <div><p class="font-black text-[#0B2E63]">{{ rec_usage.mb|default:0 }} MB</p><p class="text-[9px] font-bold text-slate-400">USED</p></div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <span class="as-badge as-badge-green">Present {{ by_status.PRESENT|default:0 }}</span>
+            <span class="as-badge as-badge-amber">Late {{ by_status.LATE|default:0 }}</span>
+            <span class="as-badge as-badge-sky">Excused {{ by_status.EXCUSED|default:0 }}</span>
+            <span class="as-badge as-badge-rose">Absent {{ by_status.ABSENT|default:0 }}</span>
+        </div>
+    </div>
+</div>
+{% endblock %}

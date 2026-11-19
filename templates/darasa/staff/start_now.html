@@ -1,0 +1,25 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Start a class now{% endblock %}
+{% block darasa_content %}
+<div class="max-w-lg">
+<div class="as-card p-6 text-center">
+    <p class="text-4xl mb-2">🎥</p>
+    <h2 class="font-black text-[#0B2E63] text-lg">Start a class right now</h2>
+    <p class="text-xs font-semibold text-slate-400 mb-4">Creates a session that begins immediately and opens the room — the class is notified.</p>
+    <form method="post" class="space-y-3 text-left">
+        {% csrf_token %}
+        <div>
+            <label class="as-label">Class group</label>
+            <select name="stream" class="as-input" required>
+                {% for st in streams %}<option value="{{ st.pk }}">{{ st }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="as-label">Title (optional)</label>
+            <input name="title" class="as-input" maxlength="160" placeholder="e.g. Quick revision">
+        </div>
+        <button class="as-btn as-btn-green w-full !py-4">▶ Start class</button>
+    </form>
+</div>
+</div>
+{% endblock %}

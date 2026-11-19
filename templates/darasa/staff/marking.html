@@ -1,0 +1,85 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Marking · {{ a.item.title }}{% endblock %}
+{% block darasa_content %}
+<div class="as-card p-5 mb-4 flex flex-wrap items-center gap-3">
+    <div class="flex-1 min-w-0">
+        <h2 class="font-black text-[#0B2E63]">{{ a.item.title }}</h2>
+        <p class="text-[10px] font-bold text-slate-400">{{ a.item.unit.space.subject.name }} · {{ a.item.unit.space.stream }} · due {{ a.due_at|date:'d M H:i' }} · out of {{ a.max_score }}{% if a.anonymous_marking %} · anonymous{% endif %}</p>
+    </div>
+    <div class="flex gap-2 flex-wrap">
+        <form method="post" action="{% url 'darasa:release_all' a.pk %}" class="inline">{% csrf_token %}
+            <button class="as-mini as-mini-green" {% if not subs %}disabled{% endif %}>Release all marks</button></form>
+        <form method="post" action="{% url 'darasa:assignment_remind' a.pk %}" class="inline">{% csrf_token %}
+            <button class="as-mini as-mini-amber">Remind missing ({{ missing|length }})</button></form>
+        <a href="{% url 'darasa:assignment_export' a.pk %}" class="as-mini as-mini-slate">Export xlsx</a>
+        <a href="{% url 'darasa:download_all' a.pk %}" class="as-mini as-mini-slate">Download all</a>
+        <a href="{% url 'darasa:assignment_edit' a.pk %}" class="as-mini as-mini-slate">Edit</a>
+    </div>
+</div>
+
+{% if pending_ext %}
+<div class="as-card p-4 mb-4 !border-amber-300 bg-amber-50">
+    <p class="font-black text-amber-800 text-xs mb-2">Extension requests ({{ pending_ext|length }})</p>
+    {% for e in pending_ext %}
+    <div class="flex items-center gap-3 py-2 border-b border-amber-100">
+        <div class="flex-1"><p class="font-bold text-xs">{{ e.student.first_name }} {{ e.student.last_name }}</p>
+            <p class="text-[10px] text-amber-700">"{{ e.reason }}"</p></div>
+        <form method="post" action="{% url 'darasa:extension_decide' a.pk e.pk %}" class="flex gap-1 items-center">
+            {% csrf_token %}
+            <input type="datetime-local" name="new_due_at" class="as-input !w-auto !py-1 !text-[10px]">
+            <button name="action" value="approve" class="as-mini as-mini-green">Approve</button>
+            <button name="action" value="decline" class="as-mini as-mini-rose">Decline</button>
+        </form>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="as-card overflow-x-auto">
+    <table class="min-w-full">
+        <thead><tr>
+            <th class="as-th">{% if a.anonymous_marking %}Candidate{% else %}Learner{% endif %}</th>
+            <th class="as-th">Attempt</th><th class="as-th">Submitted</th><th class="as-th">Late</th>
+            <th class="as-th">Score</th><th class="as-th">Status</th><th class="as-th"></th>
+        </tr></thead>
+        <tbody>
+        {% for s in subs %}
+        <tr class="border-t border-slate-100">
+            <td class="as-td font-bold">{{ s.display_name|default:s.student }}</td>
+            <td class="as-td">{{ s.attempt_no }}</td>
+            <td class="as-td">{{ s.submitted_at|date:'d M H:i' }}</td>
+            <td class="as-td">{% if s.late_minutes %}<span class="as-badge as-badge-amber">{{ s.late_minutes }}m</span>{% else %}—{% endif %}</td>
+            <td class="as-td font-black">{% if s.score != None %}{{ s.score }}/{{ a.max_score }}{% else %}—{% endif %}</td>
+            <td class="as-td"><span class="as-badge {% if s.released_at %}as-badge-green{% elif s.status == 'MARKED' %}as-badge-sky{% else %}as-badge-slate{% endif %}">{{ s.get_status_display }}</span></td>
+            <td class="as-td"><div class="dr-row-actions">
+                <a href="{% url 'darasa:submission_mark' a.pk s.pk %}" class="as-mini as-mini-blue">Mark</a>
+                {% if s.score != None and not s.released_at %}
+                <form method="post" action="{% url 'darasa:submission_release' a.pk s.pk %}" class="inline">{% csrf_token %}
+                    <button class="as-mini as-mini-green">Release</button></form>
+                {% endif %}
+            </div></td>
+        </tr>
+        {% endfor %}
+        {% for s in missing %}
+        <tr class="border-t border-slate-100 bg-rose-50/40">
+            <td class="as-td font-bold text-rose-700">{{ s.first_name }} {{ s.last_name }}</td>
+            <td class="as-td" colspan="5"><span class="as-badge as-badge-rose">Missing</span></td>
+            <td class="as-td"></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="as-card p-5 mt-4">
+    <h3 class="font-black text-[#0B2E63] mb-2">Push to markbook (VC-40)</h3>
+    <p class="text-[10px] font-semibold text-slate-400 mb-2">Copies released marks into the school markbook on the chosen assessment.</p>
+    <form method="post" action="{% url 'darasa:push_marks' a.pk %}" class="flex gap-2">
+        {% csrf_token %}
+        <select name="report_assessment" class="as-input flex-1">
+            {% for ra in report_assessments %}<option value="{{ ra.pk }}" {% if a.report_assessment_id == ra.pk %}selected{% endif %}>{{ ra.name }}</option>{% endfor %}
+        </select>
+        <button class="as-btn-ghost">Push marks</button>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Copy space · {{ space.subject.name }}{% endblock %}
+{% block darasa_content %}
+<div class="max-w-lg">
+<div class="as-card p-6">
+    <h2 class="font-black text-[#0B2E63] mb-1">Copy this Subject Space</h2>
+    <p class="text-xs font-semibold text-slate-400 mb-4">Copies units, notes and tasks (drafts) — never learner data, marks or submissions.</p>
+    <form method="post" class="space-y-3">
+        {% csrf_token %}
+        <div><label class="as-label">Copy into term</label>
+            <select name="term" class="as-input" required>
+                {% for t in terms %}<option value="{{ t.pk }}" {% if t.pk == space.term_id %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select></div>
+        <div><label class="as-label">Class group (default: same)</label>
+            <select name="stream" class="as-input">
+                <option value="">Same — {{ space.stream }}</option>
+                {% for st in streams %}<option value="{{ st.pk }}">{{ st }}</option>{% endfor %}
+            </select></div>
+        <div>
+            <label class="as-label">Units to copy (all = leave unchecked)</label>
+            <div class="space-y-1">
+                {% for u in space.units.all %}
+                <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="unit" value="{{ u.pk }}"> {{ u.title }}</label>
+                {% endfor %}
+            </div>
+        </div>
+        <button class="as-btn w-full !justify-center">Copy space</button>
+    </form>
+</div>
+</div>
+{% endblock %}

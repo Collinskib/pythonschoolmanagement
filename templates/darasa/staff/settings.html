@@ -1,0 +1,71 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Darasa Settings{% endblock %}
+{% block darasa_content %}
+<form method="post" class="max-w-3xl space-y-4">
+{% csrf_token %}
+<div class="as-card p-5">
+    <h3 class="font-black text-[#0B2E63] mb-3">Module</h3>
+    <label class="flex items-center gap-2 text-sm font-bold"><input type="checkbox" name="enabled" {% if settings.enabled %}checked{% endif %} class="accent-[#0066CB]"> Mwalimu Darasa enabled for this school</label>
+    <p class="text-[10px] font-semibold text-slate-400 mt-1">Availability also follows the school's active subscription (VC-23).</p>
+</div>
+
+<div class="as-card p-5">
+    <h3 class="font-black text-[#0B2E63] mb-3">Live room</h3>
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <div><label class="as-label">Max participants</label><input type="number" name="max_participants" class="as-input" value="{{ settings.max_participants }}"></div>
+        <div><label class="as-label">Max session (min)</label><input type="number" name="max_session_minutes" class="as-input" value="{{ settings.max_session_minutes }}"></div>
+        <div><label class="as-label">Re-join grace (min)</label><input type="number" name="rejoin_grace_minutes" class="as-input" value="{{ settings.rejoin_grace_minutes }}"></div>
+    </div>
+    <div class="flex flex-wrap gap-4 mt-3">
+        <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="auto_admit" {% if settings.auto_admit %}checked{% endif %}> Learners join directly (off = waiting area)</label>
+        <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="chat_enabled" {% if settings.chat_enabled %}checked{% endif %}> Class chat on</label>
+        <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="fee_rule_on" {% if settings.fee_rule_on %}checked{% endif %}> Require fees cleared to join</label>
+    </div>
+</div>
+
+<div class="as-card p-5">
+    <h3 class="font-black text-[#0B2E63] mb-3">Recording (VC-14, VC-15)</h3>
+    <div class="grid grid-cols-2 gap-3">
+        <div><label class="as-label">Retention (days)</label><input type="number" name="retention_days" class="as-input" value="{{ settings.retention_days }}"></div>
+    </div>
+    <label class="flex items-center gap-2 text-xs font-bold mt-3"><input type="checkbox" name="recording_allowed" {% if settings.recording_allowed %}checked{% endif %}> Recording allowed</label>
+    <label class="as-label mt-3">Policy text shown to the class</label>
+    <textarea name="recording_policy_text" rows="2" class="as-input">{{ settings.recording_policy_text }}</textarea>
+</div>
+
+<div class="as-card p-5">
+    <h3 class="font-black text-[#0B2E63] mb-3">Attendance & progress</h3>
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <div><label class="as-label">Min present %</label><input type="number" name="min_present_pct" class="as-input" value="{{ settings.min_present_pct }}"></div>
+        <div><label class="as-label">Late after (min)</label><input type="number" name="late_after_minutes" class="as-input" value="{{ settings.late_after_minutes }}"></div>
+        <div><label class="as-label">At-risk after (days inactive)</label><input type="number" name="at_risk_days" class="as-input" value="{{ settings.at_risk_days }}"></div>
+    </div>
+</div>
+
+<div class="as-card p-5">
+    <h3 class="font-black text-[#0B2E63] mb-3">Content</h3>
+    <div class="grid grid-cols-2 gap-3">
+        <div><label class="as-label">Notes file limit (MB)</label><input type="number" name="notes_file_limit_mb" class="as-input" value="{{ settings.notes_file_limit_mb }}"></div>
+        <div><label class="as-label">Submission limit (MB)</label><input type="number" name="submission_file_limit_mb" class="as-input" value="{{ settings.submission_file_limit_mb }}"></div>
+    </div>
+    <div class="flex flex-wrap gap-4 mt-3">
+        <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="notes_require_approval" {% if settings.notes_require_approval %}checked{% endif %}> Notes need approval before learners see them</label>
+        <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="skills_tab" {% if settings.skills_tab %}checked{% endif %}> Skills tab on (CBC levels)</label>
+        <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="alert_notes_updated" {% if settings.alert_notes_updated %}checked{% endif %}> Alert learners when notes change</label>
+        <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="parent_copy_cancellations" {% if settings.parent_copy_cancellations %}checked{% endif %}> Copy parents on cancellations</label>
+    </div>
+</div>
+
+<div class="as-card p-5">
+    <h3 class="font-black text-[#0B2E63] mb-2">Media provider</h3>
+    {% if media.configured %}
+    <p class="as-badge as-badge-green">LiveKit: {{ media.url }}</p>
+    {% else %}
+    <p class="as-badge as-badge-amber">Not configured</p>
+    <p class="text-[10px] font-semibold text-slate-500 mt-1">Set LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET (and optionally LIVEKIT_WEBHOOK_SECRET) in the environment to enable live audio/video rooms.</p>
+    {% endif %}
+</div>
+
+<button class="as-btn">Save settings</button>
+</form>
+{% endblock %}

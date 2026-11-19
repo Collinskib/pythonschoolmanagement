@@ -1,0 +1,64 @@
+{% extends 'darasa/base_staff.html' %}
+{% load static %}
+{% block darasa_title %}{% if note %}Edit note{% else %}New note{% endif %}{% endblock %}
+{% block darasa_content %}
+<div class="max-w-3xl">
+<div class="as-card p-6">
+    <h2 class="font-black text-[#0B2E63] mb-1">{% if note %}Edit note{% else %}New note{% endif %} — {{ unit.title }}</h2>
+    <p class="text-[10px] font-bold text-slate-400 mb-4">{{ unit.space.subject.name }} · {{ unit.space.stream }} · files up to {{ settings.notes_file_limit_mb|default:25 }} MB</p>
+    <form method="post" enctype="multipart/form-data" class="space-y-3">
+        {% csrf_token %}
+        <div><label class="as-label">Title</label><input name="title" class="as-input" maxlength="160" required value="{{ note.item.title }}"></div>
+        <div><label class="as-label">Body (rich text)</label>
+            <textarea name="body" rows="14" class="as-input rich-editor" id="note-body">{{ note.body }}</textarea></div>
+        <div><label class="as-label">Attach files (optional)</label>
+            <input type="file" name="files" multiple class="as-input !py-1.5 text-xs"></div>
+        {% if note %}
+        {% if note.files.all %}
+        <div class="space-y-1">
+            {% for f in note.files.all %}
+            <div class="flex items-center gap-2 text-xs font-bold bg-slate-50 rounded-lg p-2">
+                <span class="flex-1 truncate">{{ f.filename }}</span>
+                <button class="as-mini as-mini-rose" formaction="{% url 'darasa:note_file_delete' note.pk f.pk %}">Remove</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div><label class="as-label">What changed? (shown on the UPDATED alert)</label>
+            <input name="what_changed" class="as-input" maxlength="200" placeholder="e.g. added the worked examples"></div>
+        {% endif %}
+        <div class="flex flex-wrap gap-4">
+            <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="minor"> Minor edit — don't alert the class</label>
+            <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="allow_download" {% if note.allow_download or not note %}checked{% endif %}> Learners may download for offline</label>
+            <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="requires_approval" {% if note.requires_approval %}checked{% endif %}> Needs approval first</label>
+        </div>
+        {% if note %}
+        <div><label class="as-label">Schedule publish (optional)</label><input type="datetime-local" name="publish_at" class="as-input !w-auto"></div>
+        {% endif %}
+        <div class="flex gap-2 pt-2">
+            <button name="action" value="draft" class="as-btn-ghost flex-1">Save draft</button>
+            <button name="action" value="publish" class="as-btn flex-1">Publish</button>
+        </div>
+    </form>
+    {% if note %}
+    <div class="flex gap-2 mt-3">
+        <a href="{% url 'darasa:note_versions' note.pk %}" class="as-mini as-mini-slate">Versions ({{ note.current_version }})</a>
+        <a href="{% url 'darasa:note_readers' note.pk %}" class="as-mini as-mini-slate">Readers</a>
+        <form method="post" action="{% url 'darasa:note_share' note.pk %}" class="inline">{% csrf_token %}
+            <button class="as-mini {% if note.shared_library %}as-mini-amber{% else %}as-mini-slate{% endif %}">
+                {% if note.shared_library %}★ In library{% else %}Share in library{% endif %}</button></form>
+        {% if note.status == 'PENDING' %}
+        <form method="post" action="{% url 'darasa:note_approve' note.pk %}" class="inline">{% csrf_token %}
+            <button class="as-mini as-mini-green">Approve & publish</button></form>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+</div>
+<script src="{% static 'vendor/tinymce/tinymce.min.js' %}" onerror="this.remove()"></script>
+<script>
+if (window.tinymce) tinymce.init({selector:'#note-body', height: 420, menubar: false,
+    plugins: 'lists link table image', toolbar: 'undo redo | bold italic | bullist numlist | link table | removeformat',
+    statusbar: false, content_style: 'body{font-size:15px;line-height:1.6}'});
+</script>
+{% endblock %}

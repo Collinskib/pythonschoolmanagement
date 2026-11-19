@@ -1,0 +1,33 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Versions · {{ note.item.title }}{% endblock %}
+{% block darasa_content %}
+<div class="grid md:grid-cols-3 gap-4">
+<div class="as-card p-5">
+    <h3 class="font-black text-[#0B2E63] mb-3">Version history</h3>
+    {% for v in versions %}
+    <a href="?v={{ v.pk }}" class="flex items-center gap-2 py-2 border-b border-slate-50 {% if view.pk == v.pk %}bg-[#EAF2FD] rounded-lg px-2{% endif %}">
+        <span class="font-black text-[#0066CB] text-sm">v{{ v.version_no }}</span>
+        <span class="flex-1 text-xs font-bold text-slate-600">{{ v.edited_at|date:'d M H:i' }}</span>
+        {% if v.minor %}<span class="as-badge as-badge-slate">minor</span>{% endif %}
+        {% if v.version_no == note.current_version %}<span class="as-badge as-badge-green">current</span>{% endif %}
+    </a>
+    {% if v.what_changed %}<p class="text-[10px] font-bold text-slate-400 pb-1 pl-6">"{{ v.what_changed }}"</p>{% endif %}
+    {% endfor %}
+</div>
+<div class="md:col-span-2 as-card p-5">
+    {% if view %}
+    <div class="flex items-center justify-between mb-3">
+        <h3 class="font-black text-[#0B2E63]">Version {{ view.version_no }}</h3>
+        {% if admin %}
+        <form method="post" action="{% url 'darasa:note_restore' note.pk view.version_no %}" onsubmit="return confirm('Restore this version? The current text is saved as a new version first.')">
+            {% csrf_token %}<button class="as-mini as-mini-amber">Restore this version</button>
+        </form>
+        {% endif %}
+    </div>
+    <div class="dr-note-body border rounded-xl p-4 bg-slate-50">{{ view.body|safe }}</div>
+    {% else %}
+    <p class="text-xs font-semibold text-slate-400 italic">Pick a version on the left to preview it.</p>
+    {% endif %}
+</div>
+</div>
+{% endblock %}

@@ -101,6 +101,7 @@ INSTALLED_APPS = [
     'staffops',
     'passkeys',
     'feedback',
+    'darasa',
 ]
 
 SITE_ID = 1
@@ -208,6 +209,13 @@ DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Mwalimu Ease Support 
 
 # Optional: Link expiration time in seconds (e.g., 3 days = 259200 seconds)
 PASSWORD_RESET_TIMEOUT = 259200
+
+# Mwalimu Darasa — live-room media provider (LiveKit).
+# Leave unset to run the module without live audio/video.
+LIVEKIT_URL = os.environ.get('LIVEKIT_URL', '')
+LIVEKIT_API_KEY = os.environ.get('LIVEKIT_API_KEY', '')
+LIVEKIT_API_SECRET = os.environ.get('LIVEKIT_API_SECRET', '')
+LIVEKIT_WEBHOOK_SECRET = os.environ.get('LIVEKIT_WEBHOOK_SECRET', '')
 
 # Database Configuration
 # Prefer DATABASE_URL; fall back to DB_* variables if it is missing.

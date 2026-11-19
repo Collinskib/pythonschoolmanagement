@@ -1,0 +1,38 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Virtual attendance{% endblock %}
+{% block darasa_content %}
+<div class="as-card p-4 mb-4 flex flex-wrap gap-2 items-center">
+    <form method="get" class="flex gap-2 items-center">
+        <select name="stream" class="as-input !w-auto !py-2" onchange="this.form.submit()">
+            <option value="">All class groups</option>
+            {% for st in streams %}<option value="{{ st.pk }}" {% if params.stream|add:0 == st.pk %}selected{% endif %}>{{ st }}</option>{% endfor %}
+        </select>
+    </form>
+    <div class="flex gap-2 ml-auto">
+        <span class="as-badge as-badge-green">Present {{ summary.PRESENT|default:0 }}</span>
+        <span class="as-badge as-badge-amber">Late {{ summary.LATE|default:0 }}</span>
+        <span class="as-badge as-badge-sky">Excused {{ summary.EXCUSED|default:0 }}</span>
+        <span class="as-badge as-badge-rose">Absent {{ summary.ABSENT|default:0 }}</span>
+    </div>
+</div>
+
+<div class="as-card overflow-x-auto">
+    <table class="min-w-full">
+        <thead><tr><th class="as-th">Learner</th><th class="as-th">Sessions</th><th class="as-th">Attended</th><th class="as-th">%</th></tr></thead>
+        <tbody>
+        {% for r in by_student %}
+        <tr class="border-t border-slate-100">
+            <td class="as-td"><p class="font-bold">{{ r.student__first_name }} {{ r.student__last_name }}</p>
+                <p class="text-[9px] text-slate-400">{{ r.student__admission_number }}</p></td>
+            <td class="as-td">{{ r.total }}</td>
+            <td class="as-td">{{ r.present }}</td>
+            <td class="as-td font-black {% widthratio r.present r.total 100 as pct %}{% if pct < 60 %}text-rose-600{% else %}text-emerald-600{% endif %}">{{ pct }}%</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="as-td text-center italic text-slate-400 py-8">No virtual attendance yet — it appears after sessions end.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="text-[9px] font-bold text-slate-400 mt-3">Virtual-class attendance is kept separate from the physical register — it feeds progress flags and reports only.</p>
+{% endblock %}

@@ -1,0 +1,158 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}{{ s.title }}{% endblock %}
+{% block darasa_content %}
+<div class="grid md:grid-cols-3 gap-4">
+<div class="md:col-span-2 space-y-4">
+    <div class="as-card p-5">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="as-badge {% if s.status == 'LIVE' %}as-badge-rose{% elif s.status == 'SCHEDULED' %}as-badge-sky{% elif s.status == 'CANCELLED' %}as-badge-amber{% elif s.status == 'DRAFT' %}as-badge-slate{% else %}as-badge-green{% endif %}">{{ s.get_status_display }}</span>
+                    <span class="as-badge as-badge-slate">{{ s.get_mode_display }}</span>
+                </div>
+                <h2 class="font-black text-[#0B2E63] text-lg">{{ s.title }}</h2>
+                <p class="text-xs font-bold text-slate-400">
+                    {{ s.start_at|date:'l d F Y · H:i' }}–{{ s.end_at|date:'H:i' }}
+                    · {{ s.stream }}{% if s.subject %} · {{ s.subject.name }}{% endif %}
+                    · host {{ s.host.user.get_full_name|default:s.host }}{% if s.cohost %} + co-host{% endif %}</p>
+            </div>
+        </div>
+        {% if s.cancel_reason %}<p class="text-xs font-bold text-amber-700 mt-2">Cancelled: {{ s.cancel_reason }}</p>{% endif %}
+        {% if s.description %}<p class="text-sm font-semibold text-slate-500 mt-2">{{ s.description }}</p>{% endif %}
+        <div class="flex flex-wrap gap-2 mt-4">
+            {% if can_host and s.status != 'ENDED' and s.status != 'CANCELLED' %}
+            <a href="{% url 'darasa:room' s.pk %}" class="as-btn as-btn-green">🎥 Enter room</a>
+            {% endif %}
+            {% if editable and s.status != 'ENDED' and s.status != 'CANCELLED' %}
+            <a href="{% url 'darasa:session_edit' s.pk %}" class="as-btn-ghost">Edit</a>
+            <form method="post" action="{% url 'darasa:session_cancel' s.pk %}" class="inline" onsubmit="return confirm('Cancel this session? The class is notified.')">
+                {% csrf_token %}
+                <input type="hidden" name="reason" value="Cancelled by teacher">
+                <button class="as-btn-danger">Cancel session</button>
+            </form>
+            {% if s.series_id %}
+            <form method="post" action="{% url 'darasa:session_cancel' s.pk %}" class="inline" onsubmit="return confirm('Cancel this AND all later sessions in the series?')">
+                {% csrf_token %}
+                <input type="hidden" name="series" value="1">
+                <button class="as-btn-ghost !text-rose-600">Cancel series</button>
+            </form>
+            {% endif %}
+            {% endif %}
+            {% if s.status == 'DRAFT' and editable %}
+            <form method="post" action="{% url 'darasa:session_publish' s.pk %}" class="inline">
+                {% csrf_token %}<button class="as-btn">Publish</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {# ---- attendance snapshot ---- #}
+    <div class="as-card p-5">
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="font-black text-[#0B2E63]">Attendance</h3>
+            <a href="{% url 'darasa:session_attendance' s.pk %}" class="as-mini as-mini-blue">Open register</a>
+        </div>
+        {% if attendance %}
+        <div class="flex gap-4 text-center">
+            <div><p class="font-black text-emerald-600">{{ attendance|length }}</p><p class="text-[9px] font-bold text-slate-400">ON REGISTER</p></div>
+        </div>
+        {% else %}
+        <p class="text-xs font-semibold text-slate-400 italic">Register fills automatically when learners join — it finalises when the class ends.</p>
+        {% endif %}
+        {% if participants %}
+        <p class="dr-section-title !mt-4">Currently in room / joins</p>
+        {% for p in participants %}
+        <p class="text-xs font-semibold text-slate-600 py-1 border-b border-slate-50">
+            {{ p.actor_name }} <span class="text-slate-300">· {{ p.role }} · in {{ p.joined_at|date:'H:i' }}{% if p.left_at %} out {{ p.left_at|date:'H:i' }}{% endif %}</span></p>
+        {% endfor %}
+        {% endif %}
+    </div>
+
+    {# ---- materials + assessment link ---- #}
+    <div class="as-card p-5">
+        <h3 class="font-black text-[#0B2E63] mb-3">Materials</h3>
+        {% for m in materials %}
+        <div class="flex items-center gap-3 py-2 border-b border-slate-100 last:border-0">
+            <span class="dr-item-ico note !w-8 !h-8">{% if m.kind == 'FILE' %}📎{% else %}🔗{% endif %}</span>
+            <span class="flex-1 text-xs font-bold truncate">{{ m.title }}</span>
+            <span class="as-badge as-badge-slate">{{ m.get_kind_display }}</span>
+            <form method="post" action="{% url 'darasa:material_delete' s.pk m.pk %}" class="inline">
+                {% csrf_token %}<button class="as-mini as-mini-rose">Remove</button>
+            </form>
+        </div>
+        {% empty %}<p class="text-xs font-semibold text-slate-400 italic">Nothing attached yet.</p>{% endfor %}
+        <form method="post" action="{% url 'darasa:material_add' s.pk %}" enctype="multipart/form-data" class="mt-3 flex flex-wrap gap-2 items-end">
+            {% csrf_token %}
+            <div class="flex-1 min-w-[10rem]"><input name="title" class="as-input" placeholder="Material name"></div>
+            <select name="kind" class="as-input !w-auto"><option value="FILE">File</option><option value="LINK">Link</option><option value="HUB">Hub resource</option></select>
+            <input type="file" name="file" class="as-input !w-auto !py-1.5 text-xs">
+            <input name="url" class="as-input flex-1 min-w-[8rem]" placeholder="https://…">
+            <button class="as-btn-ghost">Attach</button>
+        </form>
+    </div>
+</div>
+
+<div class="space-y-4">
+    {# ---- recording ---- #}
+    <div class="as-card p-5">
+        <h3 class="font-black text-[#0B2E63] mb-2">Recording</h3>
+        {% if recording %}
+        <p class="as-badge {% if recording.status == 'READY' %}as-badge-green{% elif recording.status == 'PROCESSING' %}as-badge-amber{% else %}as-badge-slate{% endif %}">{{ recording.get_status_display }}</p>
+        {% if recording.file or recording.url %}
+        <a href="{% if recording.file %}{{ recording.file.url }}{% else %}{{ recording.url }}{% endif %}" target="_blank" class="as-mini as-mini-blue mt-2">Play</a>
+        {% endif %}
+        <form method="post" action="{% url 'darasa:recording_delete' recording.pk %}" class="inline mt-1" onsubmit="return confirm('Delete recording permanently?')">
+            {% csrf_token %}<button class="as-mini as-mini-rose">Delete</button>
+        </form>
+        {% elif can_record %}
+        <p class="text-xs font-semibold text-slate-400 italic mb-2">No recording — upload one if you recorded elsewhere.</p>
+        <form method="post" action="{% url 'darasa:recording_upload' s.pk %}" enctype="multipart/form-data" class="space-y-2">
+            {% csrf_token %}
+            <input type="file" name="file" required class="as-input !py-1.5 text-xs">
+            <button class="as-mini as-mini-blue">Upload recording</button>
+        </form>
+        {% else %}
+        <p class="text-xs font-semibold text-slate-400 italic">Recording is off for this school (Darasa Settings).</p>
+        {% endif %}
+    </div>
+
+    {# ---- assessment link ---- #}
+    <div class="as-card p-5">
+        <h3 class="font-black text-[#0B2E63] mb-2">Assessment link</h3>
+        {% for a in assessment_links %}
+        <p class="text-xs font-bold py-1">📝 {{ a.title }} <span class="text-slate-400">· /exam/{{ a.exam_link.token }}</span></p>
+        {% empty %}<p class="text-xs font-semibold text-slate-400 italic">No linked assessment.</p>{% endfor %}
+        {% if exam_links %}
+        <form method="post" action="{% url 'darasa:assessment_link_add' s.pk %}" class="mt-2 space-y-2">
+            {% csrf_token %}
+            <select name="exam_link" class="as-input">
+                {% for l in exam_links %}<option value="{{ l.pk }}">{{ l }}</option>{% endfor %}
+            </select>
+            <button class="as-mini as-mini-blue">Link assessment</button>
+        </form>
+        {% endif %}
+    </div>
+
+    {# ---- link into a Subject Space ---- #}
+    {% if editable and link_spaces %}
+    <div class="as-card p-5">
+        <h3 class="font-black text-[#0B2E63] mb-2">Put in a Subject Space</h3>
+        <p class="text-[10px] font-semibold text-slate-400 mb-2">Shows the session inside a unit so learners find it with the notes.</p>
+        <form method="post" action="{% url 'darasa:session_link_space' s.pk %}" class="space-y-2">
+            {% csrf_token %}
+            <select name="space" class="as-input" required>
+                {% for sp in link_spaces %}<option value="{{ sp.pk }}">{{ sp.subject.name }} · {{ sp.stream }}</option>{% endfor %}
+            </select>
+            <select name="unit" class="as-input" required>
+                {% for sp in link_spaces %}{% for u in sp.units.all %}
+                <option value="{{ u.pk }}">{{ sp.subject.name }} → {{ u.title }}</option>
+                {% endfor %}{% endfor %}
+            </select>
+            <button class="as-mini as-mini-blue">Link into unit</button>
+        </form>
+        {% if s.space %}<p class="text-[10px] font-bold text-emerald-600 mt-2">Linked to {{ s.space.subject.name }} space ✓</p>{% endif %}
+    </div>
+    {% endif %}
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}Watch · {{ rec.session.title }}{% endblock %}
+{% block content %}
+<a href="{% url 'darasa:live' %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← Live classes</a>
+<div class="dr-card dr-card-pad mt-2">
+    <h1 class="font-black text-lg text-[#0B2E63]">{{ rec.session.title }}</h1>
+    <p class="text-[10px] font-bold text-slate-400">
+        {% if rec.session.subject %}{{ rec.session.subject.name }} · {% endif %}
+        Recorded {{ rec.session.start_at|date:'d M Y' }}
+        {% if rec.expires_at %}· available until {{ rec.expires_at|date:'d M Y' }}{% endif %}
+        {% if rec.size_mb %}· {{ rec.size_mb }} MB{% endif %}</p>
+</div>
+{% if saver %}
+<div class="dr-card dr-empty mt-3">
+    <div class="face">📡</div>
+    <h3>Data saver is on</h3>
+    <p>Recordings use a lot of data. Turn off Data saver in the Darasa Menu to watch, or save it for Wi-Fi.</p>
+</div>
+{% elif rec.file %}
+<div class="dr-card dr-card-pad mt-3 !p-2">
+    <video src="{{ rec.file.url }}" controls class="w-full rounded-xl bg-black" preload="metadata"></video>
+</div>
+{% elif rec.url %}
+<div class="dr-card dr-card-pad mt-3">
+    <p class="text-xs font-bold text-slate-500 mb-2">This recording is hosted by your school's video service.</p>
+    <a href="{{ rec.url }}" target="_blank" rel="noopener" class="dr-btn dr-btn-navy">Watch recording</a>
+</div>
+{% else %}
+<div class="dr-card dr-empty mt-3">
+    <div class="face">⏳</div><h3>Recording is being prepared</h3>
+    <p>Check back a little later — it is still uploading.</p>
+</div>
+{% endif %}
+{% endblock %}

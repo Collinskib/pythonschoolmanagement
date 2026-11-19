@@ -1,0 +1,225 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}{{ space.subject.name }}{% endblock %}
+{% block content %}
+{# ---- space header ---- #}
+<div class="dr-space-banner rounded-2xl !h-24" style="background: {{ space.card_colour }}">
+    {% if space.image and not saver %}<img src="{{ space.image.url }}" alt="">{% endif %}
+    <div class="flex items-end gap-3">
+        <div class="dr-space-initials">{{ space.initials }}</div>
+        <div class="min-w-0 pb-0.5">
+            <h1 class="font-black text-lg leading-tight truncate">{{ space.subject.name }}</h1>
+            <p class="text-[10px] font-bold opacity-80 truncate">{{ space.stream }} · {{ space.term }}</p>
+        </div>
+    </div>
+</div>
+
+{# ---- live banner ---- #}
+{% if live %}
+<a href="{% url 'darasa:join' live.pk %}" class="dr-card dr-card-pad mt-3 flex items-center gap-3 !border-rose-200 bg-rose-50">
+    <span class="dr-chip {% if live.status == 'LIVE' %}dr-chip-live{% else %}dr-chip-soon{% endif %}">
+        {% if live.status == 'LIVE' %}Live now{% else %}Coming{% endif %}</span>
+    <div class="flex-1 min-w-0">
+        <p class="font-black text-xs text-rose-900 truncate">{{ live.title }}</p>
+        <p class="text-[9px] font-bold text-rose-400">{{ live.start_at|date:'D d M · H:i' }}</p>
+    </div>
+    <span class="as-btn as-btn-green !py-2 !px-3">Join</span>
+</a>
+{% endif %}
+
+{# ---- progress + rating ---- #}
+<div class="dr-card dr-card-pad mt-3 flex items-center gap-3">
+    <div class="dr-ring">
+        <svg viewBox="0 0 36 36" class="w-full h-full">
+            <circle cx="18" cy="18" r="15.5" fill="none" stroke="#e2e8f0" stroke-width="4"/>
+            <circle cx="18" cy="18" r="15.5" fill="none" stroke="#5CB335" stroke-width="4"
+                    stroke-dasharray="{{ prog.pct }} 100" pathLength="100" stroke-linecap="round"/>
+        </svg>
+        <span class="pct">{{ prog.pct }}%</span>
+    </div>
+    <div class="flex-1">
+        <p class="font-black text-xs text-[#0B2E63]">{{ prog.items_done }} of {{ prog.items_total }} done</p>
+        <p class="text-[10px] font-bold text-slate-400">Keep going — unafika mbali!</p>
+    </div>
+    {% if rating_avg and rating_n >= rating_min %}
+    <div class="text-right">
+        <p class="font-black text-sm text-amber-500">★ {{ rating_avg }}</p>
+        <p class="text-[8px] font-bold text-slate-400">{{ rating_n }} ratings</p>
+    </div>
+    {% endif %}
+</div>
+
+{# ---- tabs ---- #}
+<div class="dr-tabs mt-3">
+    <a class="dr-tab {% if tab == 'space' %}on{% endif %}" href="?tab=space">Space</a>
+    <a class="dr-tab {% if tab == 'class' %}on{% endif %}" href="?tab=class">Class</a>
+    <a class="dr-tab {% if tab == 'marks' %}on{% endif %}" href="?tab=marks">Marks</a>
+    {% if space.skills_tab %}<a class="dr-tab {% if tab == 'skills' %}on{% endif %}" href="?tab=skills">Skills</a>{% endif %}
+</div>
+
+{% if tab == 'space' %}
+
+{# ---- quick tiles ---- #}
+<div class="grid grid-cols-3 gap-2 mt-2">
+    {% for t in space.quick_tiles %}
+    <a href="{% if t.url %}{{ t.url }}{% else %}#{% endif %}" class="dr-card dr-card-pad !p-3 text-center">
+        <p class="text-lg">{% if forloop.counter == 1 %}📘{% elif forloop.counter == 2 %}📌{% else %}🗂️{% endif %}</p>
+        <p class="text-[9px] font-black uppercase tracking-wide text-slate-500 truncate">{{ t.label }}</p>
+    </a>
+    {% endfor %}
+</div>
+
+{# ---- meet your mwalimu ---- #}
+{% if space.meet_video and not saver %}
+<div class="dr-card dr-card-pad mt-3">
+    <p class="font-black text-xs text-[#0B2E63] mb-2">Meet your Mwalimu</p>
+    <video src="{{ space.meet_video.url }}" controls class="w-full rounded-xl" preload="metadata"></video>
+</div>
+{% endif %}
+
+{# ---- units ---- #}
+<p class="dr-section-title">Units</p>
+{% for u in units %}
+<div class="dr-card mb-3 overflow-hidden">
+    <a href="{% url 'darasa:unit' u.pk %}" class="flex items-center gap-3 p-3 bg-slate-50/70">
+        <div class="w-8 h-8 rounded-lg bg-[#0B2E63] text-white flex items-center justify-center font-black text-xs">{{ u.position }}</div>
+        <div class="flex-1 min-w-0">
+            <p class="font-black text-xs text-[#0B2E63] truncate">{{ u.title }}</p>
+            <p class="text-[9px] font-bold text-slate-400">
+                {% if u.study_minutes %}~{{ u.study_minutes }} min · {% endif %}{{ u.done }}/{{ u.tasks }} done</p>
+        </div>
+        <div class="flex-1 max-w-[6rem] h-1.5 rounded-full bg-slate-200 overflow-hidden">
+            <div class="h-full bg-[#5CB335]" style="width: {% if u.tasks %}{{ u.done|add:0 }}00/{{ u.tasks }}%{% else %}0%{% endif %}"></div>
+        </div>
+    </a>
+    {% for row in u.item_rows %}
+    <a href="{% if row.item.kind == 'NOTE' %}{% url 'darasa:note_read' row.item.note.pk %}{% elif row.item.kind == 'ASSIGNMENT' %}{% url 'darasa:assignment' row.item.assignment.pk %}{% else %}{% url 'darasa:unit' u.pk %}{% endif %}" class="dr-item">
+        <div class="dr-item-ico {% if row.item.kind == 'NOTE' %}note{% elif row.item.kind == 'ASSIGNMENT' %}task{% elif row.item.kind == 'POLL' %}poll{% else %}sess{% endif %}">
+            {% if row.item.kind == 'NOTE' %}📖{% elif row.item.kind == 'ASSIGNMENT' %}✍️{% elif row.item.kind == 'POLL' %}🗳️{% else %}🎥{% endif %}
+        </div>
+        <div class="flex-1 min-w-0">
+            <p class="font-bold text-xs truncate">{{ row.item.title }}
+                {% if row.updated %}<span class="dr-chip dr-chip-upd">Updated</span>{% endif %}</p>
+            <p class="text-[9px] font-bold text-slate-400">
+                {% if row.item.kind == 'ASSIGNMENT' %}Due {{ row.item.assignment.due_at|date:'d M H:i' }}
+                {% else %}{{ row.item.get_kind_display }}{% endif %}</p>
+        </div>
+        <div class="dr-check {% if row.status == 'done' %}done{% endif %}">✓</div>
+    </a>
+    {% endfor %}
+</div>
+{% empty %}
+<div class="dr-card dr-empty">
+    <div class="face">📦</div>
+    <h3>No units yet</h3>
+    <p>Your Mwalimu is preparing materials — check back soon.</p>
+</div>
+{% endfor %}
+
+{# ---- ask mwalimu + notices ---- #}
+<div class="grid grid-cols-2 gap-2 mt-1">
+    <a href="{% url 'darasa:forum' space.pk %}" class="dr-card dr-card-pad !p-3 text-center">
+        <p class="text-lg">💬</p>
+        <p class="text-[10px] font-black text-[#0B2E63]">Ask Mwalimu</p>
+        <p class="text-[8px] font-bold text-slate-400">Q&A board</p>
+    </a>
+    <a href="{% url 'darasa:space_messages' space.pk %}" class="dr-card dr-card-pad !p-3 text-center">
+        <p class="text-lg">✉️</p>
+        <p class="text-[10px] font-black text-[#0B2E63]">Message Mwalimu</p>
+        <p class="text-[8px] font-bold text-slate-400">Private chat</p>
+    </a>
+</div>
+
+{% if notices %}
+<p class="dr-section-title">Notice Board</p>
+<div class="space-y-2">
+    {% for n in notices %}
+    <div class="dr-card dr-card-pad !p-3 border-l-4 !border-l-amber-400">
+        <p class="font-black text-xs">{{ n.title }}</p>
+        <p class="text-[10px] font-semibold text-slate-500 mt-0.5">{{ n.body|truncatewords:30 }}</p>
+        <p class="text-[8px] font-bold text-slate-300 mt-1">{{ n.posted_by.get_full_name|default:'Mwalimu' }} · {{ n.created_at|date:'d M' }}</p>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{# ---- rate this space (anonymous) ---- #}
+<div class="dr-card dr-card-pad mt-4">
+    <p class="font-black text-xs text-[#0B2E63] mb-1">Rate this subject space</p>
+    <p class="text-[9px] font-bold text-slate-400 mb-2">Anonymous — helps your Mwalimu improve.</p>
+    <form method="post" action="{% url 'darasa:rate_space' space.pk %}" class="flex gap-1 justify-center">
+        {% csrf_token %}
+        {% for i in '12345' %}
+        <button name="stars" value="{{ forloop.counter }}"
+                class="text-2xl {% if my_rating >= forloop.counter %}text-amber-400{% else %}text-slate-200{% endif %}">★</button>
+        {% endfor %}
+    </form>
+</div>
+
+{% elif tab == 'class' %}
+<div class="dr-card overflow-hidden mt-2">
+    {% for s in space.students %}
+    <div class="dr-item">
+        <div class="dr-item-ico note !text-sm">🧑🏾‍🎓</div>
+        <div class="flex-1"><p class="font-bold text-xs">{{ s.first_name }} {{ s.last_name }}</p>
+        <p class="text-[9px] font-bold text-slate-400">{{ s.admission_number }}</p></div>
+    </div>
+    {% endfor %}
+</div>
+<p class="dr-section-title">Teachers</p>
+<div class="dr-card overflow-hidden">
+    {% for t in teachers %}
+    <div class="dr-item"><div class="dr-item-ico note">👩🏾‍🏫</div>
+    <div class="flex-1"><p class="font-bold text-xs">{{ t.user.get_full_name|default:t }}</p></div>
+    <a href="{% url 'darasa:space_messages' space.pk %}" class="as-mini as-mini-blue">Message</a></div>
+    {% endfor %}
+</div>
+
+{% elif tab == 'marks' %}
+<div class="dr-card overflow-hidden mt-2">
+    {% for r in marks_rows %}
+    <div class="dr-item">
+        <div class="dr-item-ico task">📊</div>
+        <div class="flex-1 min-w-0">
+            <p class="font-bold text-xs truncate">{{ r.a.item.title }}</p>
+            <p class="text-[9px] font-bold text-slate-400">Out of {{ r.a.max_score }}{% if r.a.weight_pct %} · weight {{ r.a.weight_pct }}%{% endif %}</p>
+        </div>
+        {% if r.status == 'Released' %}
+        <span class="dr-chip dr-chip-upd">{{ r.score }}/{{ r.a.max_score }}</span>
+        {% elif r.status == 'Submitted' %}<span class="dr-chip dr-chip-new">Submitted</span>
+        {% elif r.status == 'Late' %}<span class="dr-chip dr-chip-soon">Overdue</span>
+        {% else %}<span class="dr-chip dr-chip-grey">Open</span>{% endif %}
+    </div>
+    {% empty %}
+    <div class="dr-empty"><div class="face">📊</div><p>No marks yet — they appear here after your Mwalimu releases them.</p></div>
+    {% endfor %}
+</div>
+{% if recordings %}
+<p class="dr-section-title">Class recordings</p>
+<div class="space-y-2">
+    {% for r in recordings %}
+    <a href="{% url 'darasa:recording_watch' r.pk %}" class="dr-card dr-card-pad !p-3 flex items-center gap-3">
+        <div class="dr-item-ico sess">▶️</div>
+        <div class="flex-1"><p class="font-bold text-xs">{{ r.session.title }}</p>
+        <p class="text-[9px] font-bold text-slate-400">{{ r.session.start_at|date:'d M' }}{% if r.expires_at %} · until {{ r.expires_at|date:'d M' }}{% endif %}</p></div>
+        <span class="as-mini as-mini-blue">Watch</span>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% elif tab == 'skills' and skills %}
+<div class="dr-card dr-card-pad mt-2">
+    <p class="font-black text-xs text-[#0B2E63] mb-3">CBC performance levels — {{ space.subject.name }}</p>
+    {% for band, n in skills.items %}
+    <div class="flex items-center gap-2 mb-2">
+        <span class="dr-chip {% if band == 'EE' %}dr-chip-upd{% elif band == 'ME' %}dr-chip-new{% elif band == 'AE' %}dr-chip-soon{% else %}dr-chip-grey{% endif %} w-12 justify-center">{{ band }}</span>
+        <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full bg-[#0066CB]" style="width: {% widthratio n skills_total 100 %}%"></div>
+        </div>
+        <span class="text-[10px] font-black text-slate-500">{{ n }}</span>
+    </div>
+    {% endfor %}
+    <p class="text-[9px] font-bold text-slate-400 mt-2">EE Exceeds · ME Meets · AE Approaching · BE Below expectation</p>
+</div>
+{% endif %}
+{% endblock %}

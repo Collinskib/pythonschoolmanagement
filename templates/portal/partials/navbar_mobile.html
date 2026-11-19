@@ -327,6 +327,7 @@
         <a href="{% url 'portal:parent_dashboard' %}" class="mn-link {% if request.resolver_match.url_name == 'parent_dashboard' %}font-semibold{% endif %}" {% if request.resolver_match.url_name == 'parent_dashboard' %}aria-current="page"{% endif %}><span class="mg">⌂</span><span class="lbl">Dashboard</span></a>
         <a href="{% url 'portal:parent_activate' %}" class="mn-link" {% if request.resolver_match.url_name == 'parent_activate' %}aria-current="page"{% endif %}><span class="mg">✚</span><span class="lbl">Add Child</span></a>
         <a href="{% url 'portal:timetable_public' %}" class="mn-link" {% if request.resolver_match.url_name == 'timetable_public' %}aria-current="page"{% endif %}><span class="mg">☷</span><span class="lbl">Timetable</span></a>
+        <a href="{% url 'darasa:parent_home' %}" class="mn-link" {% if request.resolver_match.namespace == 'darasa' %}aria-current="page"{% endif %}><span class="mg">▶</span><span class="lbl">Mwalimu Darasa</span></a>
         <a href="{% url 'portal:newsletter_list' %}" class="mn-link" {% if request.resolver_match.url_name == 'newsletter_list' %}aria-current="page"{% endif %}><span class="mg">❏</span><span class="lbl">Newsletters</span></a>
         <p class="mn-sec">System</p>
         <a href="{% url 'portal:blog_home' %}" class="mn-link"><span class="mg">✐</span><span class="lbl">Blog</span></a>
@@ -347,6 +348,8 @@
         <a href="{% url 'staffops:leaveout_list' %}" class="mn-link" {% if request.resolver_match.url_name == 'leaveout_list' %}aria-current="page"{% endif %}><span class="mg">▤</span><span class="lbl">Leave-Out Sheets</span></a>
         <a href="{% url 'staffops:student_directory' %}" class="mn-link" {% if request.resolver_match.url_name == 'secretary_students' %}aria-current="page"{% endif %}><span class="mg">⌕</span><span class="lbl">Student Search</span></a>
         <a href="{% url 'staffops:movement_history' %}" class="mn-link" {% if request.resolver_match.url_name == 'movement_history' %}aria-current="page"{% endif %}><span class="mg">⇄</span><span class="lbl">Gate History</span></a>
+        <a href="{% url 'darasa:schedule' %}" class="mn-link" {% if request.resolver_match.url_name == 'schedule' %}aria-current="page"{% endif %}><span class="mg">▶</span><span class="lbl">Darasa Schedule</span></a>
+        <a href="{% url 'darasa:office_summary' %}" class="mn-link" {% if request.resolver_match.url_name == 'office_summary' %}aria-current="page"{% endif %}><span class="mg">▤</span><span class="lbl">Darasa Summary</span></a>
         {% elif user_ops_role == 'BURSAR' %}
         <p class="mn-sec">Bursar</p>
         <a href="{% url 'staffops:dashboard' %}" class="mn-link" {% if request.resolver_match.namespace == 'staffops' %}aria-current="page"{% endif %}><span class="mg">⌂</span><span class="lbl">My Desk</span></a>
@@ -581,6 +584,27 @@
                     <a href="{% url 'portal:timetable_review_latest' %}" class="mn-link" {% if request.resolver_match.url_name == 'timetable_review' or request.resolver_match.url_name == 'timetable_review_latest' %}aria-current="page"{% endif %}><span class="mg">🧾</span><span class="lbl">Review</span></a>
                     <a href="{% url 'portal:timetable_master' %}" class="mn-link" {% if request.resolver_match.url_name == 'timetable_master' %}aria-current="page"{% endif %}><span class="mg">▦</span><span class="lbl">Master Timetable</span></a>
                     <a href="{% url 'portal:timetable_teachers' %}" class="mn-link" {% if request.resolver_match.url_name == 'timetable_teachers' %}aria-current="page"{% endif %}><span class="mg">⚒</span><span class="lbl">Teachers</span></a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="hs-accordion" id="nav-darasa">
+            <button type="button" class="hs-accordion-toggle mn-toggle" aria-expanded="false" aria-controls="nav-darasa-collapse">
+                <span class="mg">▶</span><span class="lbl">Mwalimu Darasa</span>
+                <svg class="mn-chev" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <div id="nav-darasa-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300">
+                <div class="mn-sub">
+                    <a href="{% url 'darasa:dashboard' %}" class="mn-link" {% if request.resolver_match.namespace == 'darasa' %}aria-current="page"{% endif %}><span class="mg">⌂</span><span class="lbl">Darasa Home</span></a>
+                    <a href="{% url 'darasa:sessions' %}" class="mn-link" {% if request.resolver_match.url_name == 'sessions' or request.resolver_match.url_name == 'session_detail' %}aria-current="page"{% endif %}><span class="mg">▶</span><span class="lbl">Live Classes</span></a>
+                    <a href="{% url 'darasa:spaces' %}" class="mn-link" {% if request.resolver_match.url_name == 'spaces' or request.resolver_match.url_name == 'space_manage' %}aria-current="page"{% endif %}><span class="mg">▦</span><span class="lbl">Subject Spaces</span></a>
+                    <a href="{% url 'darasa:attendance_summary' %}" class="mn-link" {% if request.resolver_match.url_name == 'attendance_summary' %}aria-current="page"{% endif %}><span class="mg">✓</span><span class="lbl">Class Attendance</span></a>
+                    <a href="{% url 'darasa:recordings' %}" class="mn-link" {% if request.resolver_match.url_name == 'recordings' %}aria-current="page"{% endif %}><span class="mg">◉</span><span class="lbl">Recordings</span></a>
+                    <a href="{% url 'darasa:messages' %}" class="mn-link" {% if request.resolver_match.url_name == 'messages' %}aria-current="page"{% endif %}><span class="mg">✉</span><span class="lbl">Learner Messages</span></a>
+                    <a href="{% url 'darasa:reports' %}" class="mn-link" {% if request.resolver_match.url_name == 'reports' %}aria-current="page"{% endif %}><span class="mg">▤</span><span class="lbl">Reports</span></a>
+                    {% if request.user.role == 'ADMIN' %}
+                    <a href="{% url 'darasa:settings' %}" class="mn-link" {% if request.resolver_match.url_name == 'settings' %}aria-current="page"{% endif %}><span class="mg">⚙</span><span class="lbl">Darasa Settings</span></a>
                     {% endif %}
                 </div>
             </div>

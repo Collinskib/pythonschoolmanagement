@@ -1,0 +1,34 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}My Week{% endblock %}
+{% block content %}
+<h1 class="text-xl font-black text-[#0B2E63] mb-3">My Week</h1>
+{% for d in days %}
+<div class="mb-2">
+    <p class="dr-section-title !my-1 {% if d.date == request.today %}!text-[#0066CB]{% endif %}">{{ d.date|date:'l d M' }}</p>
+    <div class="dr-card overflow-hidden">
+        {% for s in d.sessions %}
+        <a href="{% url 'darasa:live' %}" class="dr-item">
+            <div class="dr-item-ico sess">🎥</div>
+            <div class="flex-1 min-w-0">
+                <p class="font-bold text-xs truncate">{{ s.title }}</p>
+                <p class="text-[9px] font-bold text-slate-400">{{ s.start_at|date:'H:i' }}{% if s.subject %} · {{ s.subject.name }}{% endif %}</p>
+            </div>
+            {% if s.status == 'LIVE' %}<span class="dr-chip dr-chip-live">Live</span>{% endif %}
+        </a>
+        {% endfor %}
+        {% for a in d.due %}
+        <a href="{% url 'darasa:assignment' a.pk %}" class="dr-item">
+            <div class="dr-item-ico task">✍️</div>
+            <div class="flex-1 min-w-0">
+                <p class="font-bold text-xs truncate">{{ a.item.title }} <span class="dr-chip dr-chip-soon">Due</span></p>
+                <p class="text-[9px] font-bold text-slate-400">{{ a.item.unit.space.subject.name }} · {{ a.due_at|date:'H:i' }}</p>
+            </div>
+        </a>
+        {% endfor %}
+        {% if not d.sessions and not d.due %}
+        <div class="dr-item"><p class="text-[10px] font-bold text-slate-300 py-1">Free — nothing planned.</p></div>
+        {% endif %}
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

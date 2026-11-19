@@ -1,0 +1,18 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Learner messages{% endblock %}
+{% block darasa_content %}
+<div class="as-card overflow-hidden max-w-2xl">
+    {% for t in threads %}
+    <a href="{% url 'darasa:message_thread' t.pk %}" class="dr-item !py-3">
+        <div class="dr-item-ico note">✉️</div>
+        <div class="flex-1 min-w-0">
+            <p class="font-bold text-xs truncate">{{ t.student.first_name }} {{ t.student.last_name }}</p>
+            <p class="text-[9px] font-bold text-slate-400">{{ t.space.subject.name }} · {{ t.space.stream }} · {{ t.n }} messages</p>
+        </div>
+        <span class="text-[9px] font-bold text-slate-300">{{ t.updated_at|date:'d M' }}</span>
+    </a>
+    {% empty %}
+    <div class="dr-empty"><div class="face">📬</div><p>No learner messages yet — threads appear when a learner writes from a Subject Space.</p></div>
+    {% endfor %}
+</div>
+{% endblock %}
