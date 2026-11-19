@@ -1002,9 +1002,17 @@ class PortalAccountAdmin(admin.ModelAdmin):
 
 @admin.register(HubResource)
 class HubResourceAdmin(admin.ModelAdmin):
-    list_display = ('title', 'school', 'source', 'published_at')
-    list_filter = ('source', 'school')
-    search_fields = ('title',)
+    list_display = ('title', 'category', 'subject', 'grade', 'stream', 'source', 'published_at')
+    list_filter = ('category', 'source', 'subject', 'grade')
+    search_fields = ('title', 'description', 'subject', 'grade', 'stream')
+    fieldsets = (
+        (None, {'fields': ('title', 'description', 'category')}),
+        ('Audience', {'fields': ('subject', 'grade', 'stream'),
+                      'description': 'Tag who this resource is for — leave blank for all.'}),
+        ('Content', {'fields': ('source', 'document', 'url', 'assessment'),
+                     'description': 'Upload a file, paste an external link, or attach an assessment.'}),
+        ('Meta', {'fields': ('school', 'published_by'), 'classes': ('collapse',)}),
+    )
 
 
 @admin.register(HubMemberDocument)

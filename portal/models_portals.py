@@ -385,8 +385,45 @@ class HubResource(SchoolOwnedModel):
         DOCUMENT = 'DOCUMENT', 'Document'
         LINK = 'LINK', 'External link'
 
+    class Category(models.TextChoices):
+        CLASS_NOTES = 'CLASS_NOTES', 'Class notes'
+        TOPIC_SUMMARY = 'TOPIC_SUMMARY', 'Topic summaries'
+        SCHEME_OF_WORK = 'SCHEME_OF_WORK', 'Schemes of work'
+        LESSON_PLAN = 'LESSON_PLAN', 'Lesson plans'
+        CURRICULUM_DESIGN = 'CURRICULUM_DESIGN', 'Curriculum designs'
+        ACTIVITY_SHEET = 'ACTIVITY_SHEET', 'Learner activity sheets'
+        REVISION_NOTES = 'REVISION_NOTES', 'Revision notes'
+        PRACTICAL_GUIDE = 'PRACTICAL_GUIDE', 'Practical lesson guides'
+        TEACHER_REFERENCE = 'TEACHER_REFERENCE', 'Teacher reference materials'
+        HOMEWORK = 'HOMEWORK', 'Homework exercises'
+        RECORDED_LESSON = 'RECORDED_LESSON', 'Recorded lessons'
+        VIDEO = 'VIDEO', 'Educational videos'
+        AUDIO = 'AUDIO', 'Audio lessons'
+        DEMO_VIDEO = 'DEMO_VIDEO', 'Demonstration videos'
+        EXPERIMENT = 'EXPERIMENT', 'Practical experiments'
+        PRESENTATION = 'PRESENTATION', 'Interactive presentations'
+        POWERPOINT = 'POWERPOINT', 'PowerPoint lessons'
+        ANIMATION = 'ANIMATION', 'Animated learning materials'
+        DOCUMENTARY = 'DOCUMENTARY', 'Educational documentaries'
+        TUTOR = 'TUTOR', 'Subject tutor'
+        OTHER = 'OTHER', 'Other'
+
+    MULTIMEDIA_CATEGORIES = frozenset({
+        Category.RECORDED_LESSON, Category.VIDEO, Category.AUDIO,
+        Category.DEMO_VIDEO, Category.EXPERIMENT, Category.PRESENTATION,
+        Category.POWERPOINT, Category.ANIMATION, Category.DOCUMENTARY,
+        Category.TUTOR,
+    })
+
     title = models.CharField(max_length=160)
     description = models.CharField(max_length=300, blank=True)
+    category = models.CharField(max_length=20, choices=Category.choices, blank=True)
+    subject = models.CharField(max_length=60, blank=True,
+                               help_text='e.g. Mathematics — blank means all subjects')
+    grade = models.CharField(max_length=60, blank=True,
+                             help_text='e.g. Grade 7 — blank means all grades')
+    stream = models.CharField(max_length=60, blank=True,
+                              help_text='e.g. East — blank means all streams')
     source = models.CharField(max_length=12, choices=Source.choices, default=Source.LINK)
     url = models.CharField(max_length=300, blank=True)
     document = models.FileField(upload_to='hub_resources/', blank=True)
@@ -398,6 +435,10 @@ class HubResource(SchoolOwnedModel):
 
     class Meta:
         ordering = ['-published_at']
+
+    @property
+    def is_multimedia(self):
+        return self.category in self.MULTIMEDIA_CATEGORIES
 
     def __str__(self):
         return self.title
