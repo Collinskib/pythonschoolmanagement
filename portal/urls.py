@@ -199,6 +199,7 @@ urlpatterns = [
     path('payments/<slug:feature_code>/select/', payment_views.payment_select_students, name='payment_select'),
     path('payments/<slug:feature_code>/students.json', payment_views.payment_students_json, name='payment_students_json'),
     path('payments/r/<str:reference>/', payment_views.payment_request_detail, name='payment_request_detail'),
+    path('payments/r/<str:reference>/doc/<str:kind>/', payment_views.payment_request_doc, name='payment_request_doc'),
     path('payments/r/<str:reference>/wa-open/', payment_views.payment_whatsapp_open, name='payment_whatsapp_open'),
     path('payments/r/<str:reference>/cancel/', payment_views.payment_request_cancel, name='payment_request_cancel'),
     path('reports/progress/pdf/', views.progress_report_pdf, name='progress_report_pdf'),

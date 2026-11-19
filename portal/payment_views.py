@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
-from django.http import HttpResponseForbidden, JsonResponse
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -158,6 +158,60 @@ def payment_request_detail(request, reference):
         'whatsapp_url': svc.build_whatsapp_url(req),
         'is_open': req.status in svc.OPEN_STATUSES,
     })
+
+
+@login_required
+def payment_request_doc(request, reference, kind):
+    """Mwalimu Ease-branded receipt ('receipt') or acknowledgement note
+    ('ack') PDF for a verified (PAID) student payment request."""
+    from django.http import Http404
+    if kind not in ('receipt', 'ack'):
+        raise Http404()
+    deny = _admin(request)
+    if deny:
+        return deny
+    req = get_object_or_404(
+        StudentPaymentRequest.objects.select_related(
+            'feature', 'school', 'verified_by'),
+        reference=reference, school=request.user.school)
+    if req.status != StudentPaymentRequest.Status.PAID:
+        messages.error(request, 'Documents are issued once payment is verified.')
+        return redirect('portal:payment_request_detail', reference=reference)
+
+    school = req.school
+    paid_on = req.verified_at or req.created_at
+    confirmer = ''
+    if req.verified_by:
+        confirmer = (req.verified_by.get_full_name()
+                     or req.verified_by.username)
+    feature_label = req.feature.name if req.feature else 'Premium feature'
+    amount = req.total_amount
+    data = {
+        'receipt_no': req.reference,
+        'date': paid_on.strftime('%d/%m/%Y'),
+        'received_from': school.name,
+        'school_name': school.name,
+        'address': school.address or '',
+        'phone': school.phone or '',
+        'email': school.contact_email or '',
+        'payment_for': f'{feature_label} — {req.student_count} learner'
+                       + ('s' if req.student_count != 1 else ''),
+        'description': (f'{feature_label} activation for '
+                        f'{req.student_count} learner(s) — {req.reference}'),
+        'payment_method': (f'M-Pesa ref {req.payment_note}'
+                           if req.payment_note else 'M-Pesa'),
+        'amount': f'KSh {amount:,.2f}',
+        'amount_in_words': f'Kenya shillings {amount:,.0f} only',
+        'received_by': confirmer or 'Mwalimu Ease',
+        'authorized_by': 'Mwalimu Ease',
+    }
+    from certificates.receipts import generate_document_pdf
+    doc_type = 'payment' if kind == 'receipt' else 'acknowledgment'
+    buf = generate_document_pdf(doc_type, data)
+    resp = HttpResponse(buf.read(), content_type='application/pdf')
+    resp['Content-Disposition'] = (
+        f'inline; filename="{req.reference}_{kind}.pdf"')
+    return resp
 
 
 @login_required
