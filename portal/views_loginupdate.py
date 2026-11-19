@@ -728,10 +728,11 @@ def hub_member_doc(request, pk, kind):
         'phone': member.phone,
         'email': member.email,
         'payment_for': 'Mwalimu Hub membership fee',
-        'description': f'Mwalimu Hub membership — {member.email}',
-        'payment_method': (f'M-Pesa ref {member.payment_reference}'
-                           if member.payment_reference else 'M-Pesa'),
-        'amount': f'KSh {amount:,.0f}',
+        'description': (member.email
+                        + (f' · M-Pesa ref {member.payment_reference}'
+                           if member.payment_reference else '')),
+        'payment_method': 'M-Pesa',
+        'amount': f'{amount:,.0f}',
         'amount_in_words': words,
         'received_by': confirmer or 'Mwalimu Ease',
         'authorized_by': 'Mwalimu Ease',

@@ -196,11 +196,11 @@ def payment_request_doc(request, reference, kind):
         'email': school.contact_email or '',
         'payment_for': f'{feature_label} — {req.student_count} learner'
                        + ('s' if req.student_count != 1 else ''),
-        'description': (f'{feature_label} activation for '
-                        f'{req.student_count} learner(s) — {req.reference}'),
-        'payment_method': (f'M-Pesa ref {req.payment_note}'
-                           if req.payment_note else 'M-Pesa'),
-        'amount': f'KSh {amount:,.2f}',
+        'description': (f'{feature_label} — {req.reference}'
+                        + (f' · M-Pesa ref {req.payment_note}'
+                           if req.payment_note else '')),
+        'payment_method': 'M-Pesa',
+        'amount': f'{amount:,.2f}',
         'amount_in_words': f'Kenya shillings {amount:,.0f} only',
         'received_by': confirmer or 'Mwalimu Ease',
         'authorized_by': 'Mwalimu Ease',
