@@ -7,7 +7,7 @@
         <div class="names">
             <h1>{% if branding and branding.report_card_name %}{{ branding.report_card_name }}{% else %}{{ school.name }}{% endif %}</h1>
             {% if school.motto %}<p class="motto">"{{ school.motto }}"</p>{% endif %}
-            {% if school.address %}<p class="addr">{{ school.address }}{% if school.phone %} · {{ school.phone }}{% endif %}{% if school|public_email %} · {{ school|public_email }}{% endif %}</p>{% endif %}
+            {% if school.address or school.phone or school|public_email %}<p class="addr">{% if school.address %}{{ school.address }}{% if school.phone or school|public_email %} · {% endif %}{% endif %}{% if school.phone %}{{ school.phone }}{% if school|public_email %} · {% endif %}{% endif %}{% if school|public_email %}{{ school|public_email }}{% endif %}</p>{% endif %}
         </div>
         <div class="doc-id">
             Clearance No.
