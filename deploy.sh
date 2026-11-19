@@ -28,5 +28,5 @@ pip install -r "$DEPLOYPATH/requirements.txt"
 cd "$DEPLOYPATH"
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
-mkdir -p tmp && touch tmp/restart.txt
+mkdir -p media/hub_resources media/hub_member_docs tmp && touch tmp/restart.txt
 echo "Deployed $(git -C "$REPOPATH" rev-parse --short HEAD)"
