@@ -1079,6 +1079,85 @@ def result_slip_pdf(request, pk, student_id):
     return resp
 
 
+@login_required
+def analysis_batch_pdf(request, pk):
+    """Whole-batch final analysis as a branded PDF register — rank order,
+    per-subject levels, totals and means."""
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.platypus import (BaseDocTemplate, Frame, PageTemplate,
+                                    Table, TableStyle, Paragraph)
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+
+    school = _school(request)
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+    batch = get_object_or_404(ResultBatch.objects.select_related('setup', 'setup__grade'),
+                              pk=pk, school=school)
+    branding = SchoolBranding.objects.filter(school=school).first()
+    subjects, students, results, ranking, subj_stats, _n = _batch_stats(batch)
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = (f'inline; filename="{batch.setup.exam_type}_'
+                                   f'{batch.setup.year}_analysis.pdf"')
+    doc = BaseDocTemplate(resp, pagesize=landscape(A4), topMargin=12*mm,
+                          bottomMargin=30*mm, leftMargin=12*mm, rightMargin=12*mm)
+    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id='normal')
+
+    def _footer(c, d):
+        from .views import _draw_pdf_signature_footer
+        _draw_pdf_signature_footer(c, d, branding=branding, user=request.user,
+                                   officer_role='Timetabler')
+
+    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8,
+                              textColor=colors.HexColor('#5d5f60')))
+    els = []
+    _pdf_header(els, school, branding,
+                f"{batch.setup.exam_type} {batch.setup.year} — {batch.setup.grade.name.upper()} FINAL ANALYSIS",
+                styles)
+
+    cell = ParagraphStyle('ACell', fontSize=7.5, leading=9)
+    headers = ['Rank', 'Adm No', 'Learner'] + [s.name for s in subjects] + ['Pts', 'Mean']
+    rows = [headers]
+    for r in ranking:
+        s = r['student']
+        own = results.get(s.id, {})
+        rows.append([str(r['rank']), s.admission_number,
+                     Paragraph(f"{s.first_name} {s.last_name}", cell)]
+                    + [own[sub.id].level if sub.id in own else '—' for sub in subjects]
+                    + [str(r['pts']), f"{r['mean']:.1f}"])
+    # subject-mean summary row
+    rows.append(['', '', Paragraph('<b>Subject mean (pts)</b>', cell)]
+                + [f"{st['mean']:.1f}" if st['n'] else '—' for st in subj_stats]
+                + ['', ''])
+
+    subj_w = (doc.width - 12*mm - 22*mm - 60*mm - 14*mm - 14*mm) / max(len(subjects), 1)
+    table = Table(rows, repeatRows=1,
+                  colWidths=[12*mm, 22*mm, 60*mm] + [subj_w]*len(subjects) + [14*mm, 14*mm])
+    style_cmds = [
+        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cdced1')),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f0f1f2')),
+        ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 7.5),
+        ('FONT', (0, 1), (-1, -1), 'Helvetica', 7.5),
+        ('ALIGN', (0, 0), (1, -1), 'CENTER'),
+        ('ALIGN', (3, 0), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#f0f1f2')),
+        ('FONT', (0, -1), (-1, -1), 'Helvetica-Bold', 7.5),
+    ]
+    table.setStyle(TableStyle(style_cmds))
+    els.append(table)
+    doc.build(els)
+    return resp
+
+
 # ===========================================================================
 # ADMISSIONS — BULK JSON UPLOAD
 # ===========================================================================

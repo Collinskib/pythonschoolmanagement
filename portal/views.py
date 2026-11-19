@@ -413,7 +413,7 @@ from .notifications import (
 
 from reportlab.lib.pagesizes import letter, A4, landscape
 from reportlab.pdfgen import canvas
-from reportlab.lib.units import inch
+from reportlab.lib.units import inch, mm
 from reportlab.lib import colors
 
 def add_pdf_watermark_and_footer(c, school, student=None, verify_url=None):
@@ -18369,8 +18369,134 @@ def download_support_staff_list_excel(request):
     
     # Save workbook to response
     wb.save(response)
-    
+
     return response
+
+
+def _branded_register_pdf(request, title, headers, rows, filename, col_widths=None):
+    """Standard portal-document PDF: school letterhead (logo, name, address,
+    phone, email) + register table + signature footer strip."""
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.platypus import (BaseDocTemplate, Frame, PageTemplate,
+                                    Table, TableStyle, Paragraph)
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from .views_portals import _pdf_header
+
+    school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+    branding = SchoolBranding.objects.filter(school=school).first()
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="{filename}"'
+    doc = BaseDocTemplate(resp, pagesize=landscape(A4), topMargin=12*mm,
+                          bottomMargin=30*mm, leftMargin=12*mm, rightMargin=12*mm)
+    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id='normal')
+
+    def _footer(c, d):
+        _draw_pdf_signature_footer(c, d, branding=branding, user=request.user)
+
+    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8,
+                              textColor=colors.HexColor('#5d5f60')))
+    els = []
+    _pdf_header(els, school, branding, title, styles)
+    cell = ParagraphStyle('RCell', fontSize=8.5, leading=10.5)
+    head_cell = ParagraphStyle('RHead', fontSize=8.5, leading=10.5,
+                               fontName='Helvetica-Bold')
+    if col_widths:
+        known = sum(w for w in col_widths if w is not None)
+        n_none = sum(1 for w in col_widths if w is None)
+        col_widths = [(doc.width - known) / n_none if w is None else w
+                      for w in col_widths]
+    data = [[Paragraph(h, head_cell) for h in headers]]
+    data += [[Paragraph(str(v), cell) if isinstance(v, str) else v for v in row]
+             for row in rows]
+    table = Table(data, colWidths=col_widths, repeatRows=1)
+    table.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cdced1')),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f0f1f2')),
+        ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 8.5),
+        ('FONT', (0, 1), (-1, -1), 'Helvetica', 8.5),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1),
+         [colors.white, colors.HexColor('#fafbfc')]),
+    ]))
+    els.append(table)
+    doc.build(els)
+    return resp
+
+
+@login_required
+def teachers_list_pdf(request):
+    """Branded PDF of the teaching staff — same letterhead format as the
+    other portal registers."""
+    if request.user.role == User.Role.SUPPORT_STAFF:
+        messages.error(request, "Access Denied: Support staff cannot access teacher management.")
+        return redirect('portal:support_staff_home')
+    if request.user.role == User.Role.PARENT:
+        messages.error(request, "Access Denied: Parents cannot access teacher management.")
+        return redirect('portal:parent_dashboard')
+
+    school = request.user.school
+    teachers = (TeacherProfile.objects.filter(school=school)
+                .select_related('user', 'assigned_grade', 'assigned_stream')
+                .order_by('first_name', 'last_name'))
+    subjects = defaultdict(set)
+    for a in (SubjectAssignment.objects.filter(school=school)
+              .select_related('subject')):
+        if a.subject_id:
+            subjects[a.teacher_id].add(a.subject.name)
+
+    rows = []
+    for i, t in enumerate(teachers, 1):
+        class_role = ''
+        if t.is_class_teacher and t.assigned_grade:
+            class_role = t.assigned_grade.name
+            if t.assigned_stream:
+                class_role += f' {t.assigned_stream.name}'
+        rows.append([
+            str(i),
+            f'{t.first_name} {t.last_name}'.strip() or t.user.username,
+            t.user.username,
+            t.phone or '—',
+            ', '.join(sorted(subjects.get(t.pk, ()))) or '—',
+            class_role or '—',
+        ])
+    return _branded_register_pdf(
+        request, 'TEACHING STAFF LIST',
+        ['#', 'Teacher', 'Username', 'Phone', 'Subjects', 'Class Teacher'],
+        rows, f'Teachers_List_{school.code}.pdf',
+        col_widths=[10*mm, 55*mm, 40*mm, 32*mm, None, 40*mm])
+
+
+@login_required
+def support_staff_list_pdf(request):
+    """Branded PDF of the support staff list."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can download the staff list.")
+        return redirect('portal:support_staff_dashboard')
+
+    school = request.user.school
+    support_staff = (SupportStaffProfile.objects.filter(school=school)
+                     .select_related('user').order_by('full_name'))
+    rows = [
+        [str(i), s.full_name, s.role, s.phone_number or '—',
+         s.user.username,
+         s.created_at.strftime('%d/%m/%Y') if s.created_at else '—']
+        for i, s in enumerate(support_staff, 1)
+    ]
+    return _branded_register_pdf(
+        request, 'SUPPORT STAFF LIST',
+        ['#', 'Full Name', 'Role', 'Phone Number', 'Username', 'Date Added'],
+        rows, f'Support_Staff_List_{school.code}.pdf',
+        col_widths=[10*mm, 65*mm, 45*mm, 40*mm, 45*mm, None])
 
 
 @login_required
