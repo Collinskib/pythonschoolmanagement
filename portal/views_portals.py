@@ -425,47 +425,71 @@ def schedule_pdf(request, pk):
     els = []
     _pdf_header(els, school, branding, f"{sched.name.upper()} TIMETABLE", styles)
 
-    data = [['Day / date', 'Time'] + [g.name for g in grades]]
-    span_cmds = []
-    sep_rows = []
-    r = 1
-    for d in days:
-        data.append([''] * (2 + len(grades)))
-        sep_rows.append(r)
-        r += 1
-        start = r
-        for i, s in enumerate(sessions):
-            row = [Paragraph(f"<b>{d.date.strftime('%a %d/%m/%Y')}</b>", styles['DayCell']) if i == 0 else '', s.label]
-            for g in grades:
-                p = papers.get(d.id, {}).get(s.id, {}).get(g.id)
-                if p:
-                    names = ', '.join((f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)
-                                      for pt in p.paper_teachers.all())
-                    label = p.display_name
-                    row.append(Paragraph(f"<b>{label}</b><br/><font size=6.5>{names}</font>", styles['Cell']))
-                else:
-                    row.append('')
-            data.append(row)
+    def _build_table(scale):
+        """One table build at a given scale — thin day separators, scaled
+        fonts/padding — so the grid can squeeze onto a single page."""
+        cell = ParagraphStyle('CellS', parent=styles['Cell'],
+                              fontSize=7.5 * scale, leading=9.5 * scale)
+        day_cell = ParagraphStyle('DayCellS', parent=styles['DayCell'],
+                                  fontSize=9 * scale, leading=11 * scale)
+        data = [['Day / date', 'Time'] + [g.name for g in grades]]
+        span_cmds = []
+        sep_rows = set()
+        r = 1
+        for d in days:
+            data.append([''] * (2 + len(grades)))
+            sep_rows.add(r)
             r += 1
-        if len(sessions) > 1:
-            span_cmds.append(('SPAN', (0, start), (0, r - 1)))
-    w = doc.width
-    style_cmds = [
-        ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#cdced1')),
-        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f0f1f2')),
-        ('FONT', (0,0), (-1,0), 'Helvetica-Bold', 8),
-        ('FONT', (0,1), (1,-1), 'Helvetica-Bold', 7.5),
-        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-        ('TOPPADDING', (0,0), (-1,-1), 4), ('BOTTOMPADDING', (0,0), (-1,-1), 4),
-    ] + span_cmds
-    for sr in sep_rows:
-        style_cmds += [
-            ('BACKGROUND', (0,sr), (-1,sr), colors.HexColor('#f4f5f7')),
-            ('TOPPADDING', (0,sr), (-1,sr), 2),
-            ('BOTTOMPADDING', (0,sr), (-1,sr), 2),
-        ]
-    table = Table(data, colWidths=[28*mm, 16*mm] + [(w - 44*mm) / max(len(grades), 1)] * len(grades), repeatRows=1)
-    table.setStyle(TableStyle(style_cmds))
+            start = r
+            for i, s in enumerate(sessions):
+                row = [Paragraph(f"<b>{d.date.strftime('%a %d/%m/%Y')}</b>", day_cell) if i == 0 else '', s.label]
+                for g in grades:
+                    p = papers.get(d.id, {}).get(s.id, {}).get(g.id)
+                    if p:
+                        names = ', '.join((f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)
+                                          for pt in p.paper_teachers.all())
+                        label = p.display_name
+                        row.append(Paragraph(f"<b>{label}</b><br/><font size={6.5 * scale:.1f}>{names}</font>", cell))
+                    else:
+                        row.append('')
+                data.append(row)
+                r += 1
+            if len(sessions) > 1:
+                span_cmds.append(('SPAN', (0, start), (0, r - 1)))
+        style_cmds = [
+            ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#cdced1')),
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f0f1f2')),
+            ('FONT', (0,0), (-1,0), 'Helvetica-Bold', 8 * scale),
+            ('FONT', (0,1), (1,-1), 'Helvetica-Bold', 7.5 * scale),
+            ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+            ('TOPPADDING', (0,0), (-1,-1), 4 * scale), ('BOTTOMPADDING', (0,0), (-1,-1), 4 * scale),
+        ] + span_cmds
+        for sr in sep_rows:
+            style_cmds += [
+                ('BACKGROUND', (0,sr), (-1,sr), colors.HexColor('#f4f5f7')),
+                ('TOPPADDING', (0,sr), (-1,sr), 0),
+                ('BOTTOMPADDING', (0,sr), (-1,sr), 0),
+            ]
+        row_heights = [None] + [1.6 * mm if i in sep_rows else None
+                                for i in range(1, len(data))]
+        w = doc.width
+        t = Table(data, colWidths=[28*mm, 16*mm] + [(w - 44*mm) / max(len(grades), 1)] * len(grades),
+                  rowHeights=row_heights, repeatRows=1)
+        t.setStyle(TableStyle(style_cmds))
+        return t
+
+    # Shrink stepwise until the grid fits the space left after the
+    # letterhead and motto — the table must squeeze onto one page.
+    header_h = sum(f.wrap(doc.width, doc.height)[1] + f.getSpaceBefore() + f.getSpaceAfter()
+                   for f in els)
+    avail = doc.height - header_h - (10 * mm if school.motto else 2 * mm) - 5 * mm
+    scale = 1.0
+    table = _build_table(scale)
+    _, th = table.wrap(doc.width, doc.height)
+    while th > avail and scale > 0.35:
+        scale = round(scale - 0.05, 2)
+        table = _build_table(scale)
+        _, th = table.wrap(doc.width, doc.height)
     els.append(table)
     if school.motto:
         from reportlab.platypus import Spacer
