@@ -236,7 +236,7 @@ function isAnswered(card) {
     if (t === 'MATCHING') return [...card.querySelectorAll('.match-sel')].some(s => s.value !== '');
     const ta = card.querySelector('.text-ans');
     if (!ta) return false;
-    const ed = window.tinymce && tinymce.editors.find(e => e.getElement() === ta);
+    const ed = window.tinymce && [].concat(tinymce.get() || []).find(e => e.getElement() === ta);
     const txt = ed ? ed.getContent({format: 'text'}) : ta.value;
     return txt.trim() !== '';
 }
@@ -277,7 +277,7 @@ function tick() {
     const el = document.getElementById('timer');
     el.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
     el.classList.toggle('low', secondsLeft < 300);
-    if (secondsLeft <= 0 && !submitted) { submitted = true; saveNow(true); document.getElementById('exam-form').submit(); return; }
+    if (secondsLeft <= 0 && !submitted) { doSubmit(); return; }
     secondsLeft--;
 }
 setInterval(tick, 1000); tick();
@@ -333,7 +333,12 @@ function openReview() {
     document.getElementById('review-modal').classList.add('on');
 }
 function closeReview() { document.getElementById('review-modal').classList.remove('on'); }
-function doSubmit() { submitted = true; saveNow(true); document.getElementById('exam-form').submit(); }
+async function doSubmit() {
+    if (submitted) return;
+    submitted = true;
+    await Promise.race([saveNow(true), new Promise(r => setTimeout(r, 4000))]);
+    document.getElementById('exam-form').submit();
+}
 
 {% if exam_link and exam_link.answer_mode == 'PHOTO_UPLOAD' %}
 async function uploadWork() {
