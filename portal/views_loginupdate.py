@@ -573,13 +573,17 @@ def hub_logout(request):
 @_hub_required
 def hub_home(request):
     member = _hub_member(request)
-    resources = HubResource.objects.all()[:50] if member.has_access else []
+    resources = list(HubResource.objects.all()[:100]) if member.has_access else []
+    resource_groups = [
+        ('Notes & learning documents', [r for r in resources if not r.is_multimedia]),
+        ('Multimedia resources', [r for r in resources if r.is_multimedia]),
+    ]
     member_docs = (HubMemberDocument.objects
                    .filter(Q(member=member) | Q(member__isnull=True))[:50]
                    if member.has_access else [])
     return render(request, 'portal/hub_home.html', {
         'member': member, 'resources': resources, 'fee': HubMember.FEE,
-        'member_docs': member_docs,
+        'member_docs': member_docs, 'resource_groups': resource_groups,
     })
 
 

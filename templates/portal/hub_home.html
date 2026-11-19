@@ -43,19 +43,25 @@
     <div class="as-card p-6">
         <h2 class="font-black text-slate-900 mb-4">Learning Resources</h2>
         {% if resources %}
+        {% for heading, group in resource_groups %}
+        {% if group %}
+        <h3 class="text-[11px] font-black uppercase tracking-widest text-slate-400 {% if forloop.first %}mb-2{% else %}mt-5 mb-2{% endif %}">{{ heading }}</h3>
         <div class="space-y-2">
-            {% for r in resources %}
+            {% for r in group %}
             {% if r.document or r.url %}
             <a href="{% if r.document %}{% url 'portal:hub_resource_file' r.pk %}{% else %}{{ r.url }}{% endif %}" target="_blank" rel="noopener" class="flex items-center justify-between p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
                 <div>
                     <p class="font-bold text-slate-900 text-sm">{{ r.title }}</p>
-                    {% if r.description %}<p class="text-xs text-slate-500 font-semibold">{{ r.description }}</p>{% endif %}
+                    <p class="text-xs text-slate-500 font-semibold">{% if r.category %}{{ r.get_category_display }} · {% endif %}{% if r.subject %}{{ r.subject }}{% else %}All subjects{% endif %}{% if r.grade %} · {{ r.grade }}{% endif %}{% if r.stream %} · {{ r.stream }}{% endif %}</p>
+                    {% if r.description %}<p class="text-xs text-slate-400 font-semibold mt-0.5">{{ r.description }}</p>{% endif %}
                 </div>
-                <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg {% if r.source == 'ASSESSMENT' %}bg-indigo-100 text-indigo-700{% else %}bg-sky-100 text-sky-700{% endif %}">{{ r.get_source_display }}</span>
+                <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg shrink-0 ml-3 {% if r.source == 'ASSESSMENT' %}bg-indigo-100 text-indigo-700{% else %}bg-sky-100 text-sky-700{% endif %}">{{ r.get_source_display }}</span>
             </a>
             {% endif %}
             {% endfor %}
         </div>
+        {% endif %}
+        {% endfor %}
         {% else %}
         <p class="text-sm text-slate-400 font-semibold italic">No resources published yet — check back soon.</p>
         {% endif %}
