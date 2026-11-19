@@ -189,6 +189,10 @@
             <img src="{{ branding.logo.url }}" alt="School logo" class="logo">
             {% endif %}
             <div class="school-name">{{ branding.report_card_name|default:school.name }}</div>
+            {% if school.motto %}<p class="school-head" style="font-style:italic">&ldquo;{{ school.motto }}&rdquo;</p>{% endif %}
+            {% if school.address or school.phone or school|public_email %}
+            <p class="school-head">{% if school.address %}{{ school.address }}{% if school.phone or school|public_email %} &middot; {% endif %}{% endif %}{% if school.phone %}Tel: {{ school.phone }}{% if school|public_email %} &middot; {% endif %}{% endif %}{% if school|public_email %}{{ school|public_email }}{% endif %}</p>
+            {% endif %}
             {% if branding.head_name %}
             <p class="school-head">{{ branding.get_head_designation_display }}: {{ branding.head_name }}</p>
             {% endif %}

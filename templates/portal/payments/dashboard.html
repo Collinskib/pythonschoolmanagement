@@ -99,8 +99,12 @@
                             <td class="px-6 py-4 text-right font-bold">KES {{ r.total_amount|kes }}</td>
                             <td class="px-6 py-4 text-slate-500">{{ r.created_at|date:"d M Y" }}</td>
                             <td class="px-6 py-4"><span class="pay-badge {{ r.status }}">{{ r.get_status_display }}</span></td>
-                            <td class="px-6 py-4 text-right">
+                            <td class="px-6 py-4 text-right whitespace-nowrap">
                                 <a href="{% url 'portal:payment_request_detail' reference=r.reference %}" class="font-black text-indigo-600 text-xs uppercase tracking-widest hover:text-indigo-800">View</a>
+                                {% if r.status == 'PAID' %}
+                                <a href="{% url 'portal:payment_request_doc' reference=r.reference kind='receipt' %}" target="_blank" class="ml-3 font-black text-emerald-600 text-xs uppercase tracking-widest hover:text-emerald-800">Receipt</a>
+                                <a href="{% url 'portal:payment_request_doc' reference=r.reference kind='ack' %}" target="_blank" class="ml-2 font-black text-emerald-600 text-xs uppercase tracking-widest hover:text-emerald-800">Note</a>
+                                {% endif %}
                             </td>
                         </tr>
                         {% empty %}

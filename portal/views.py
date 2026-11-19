@@ -22378,34 +22378,11 @@ def export_borrow_policies(request):
     log_activity(request, f"Borrowing policies exported ({fmt.upper()})", category='OTHER')
 
     if fmt == 'pdf':
-        from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
-        from reportlab.lib.styles import ParagraphStyle
-        response = HttpResponse(content_type='application/pdf')
-        response['Content-Disposition'] = 'attachment; filename="borrowing_policies.pdf"'
-        doc = SimpleDocTemplate(response, pagesize=landscape(A4),
-                                leftMargin=0.5 * inch, rightMargin=0.5 * inch,
-                                topMargin=0.6 * inch, bottomMargin=0.5 * inch)
-        title_style = ParagraphStyle('t', fontSize=14, fontName='Helvetica-Bold', spaceAfter=8)
-        sub_style = ParagraphStyle('s', fontSize=9, textColor=colors.HexColor('#64748b'), spaceAfter=10)
-        from .progress_pdf import _public_email
-        public_email = _public_email(school.contact_email)
-        contact = f" · {public_email}" if public_email else ""
-        story = [
-            Paragraph(f"{school.name} — Borrowing Limits and Policies", title_style),
-            Paragraph(f"Generated {timezone.now():%d/%m/%Y %H:%M} · Mwalimu Ease{contact}", sub_style),
-            Table([headers] + rows, repeatRows=1, style=TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0f172a')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, -1), 8),
-                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f1f5f9')]),
-                ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#cbd5e1')),
-                ('TOPPADDING', (0, 0), (-1, -1), 4),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-            ])),
-        ]
-        doc.build(story)
-        return response
+        return _branded_register_pdf(
+            request, 'BORROWING LIMITS AND POLICIES', headers, rows,
+            f'Borrowing_Policies_{school.code}.pdf',
+            col_widths=[30*mm, 34*mm, 20*mm, 20*mm, 26*mm, 20*mm,
+                        20*mm, 28*mm, 26*mm, None])
 
     wb = openpyxl.Workbook()
     ws = wb.active
