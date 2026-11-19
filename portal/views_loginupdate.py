@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Q
 from django.http import FileResponse, HttpResponse, HttpResponseNotFound, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -573,7 +574,8 @@ def hub_logout(request):
 def hub_home(request):
     member = _hub_member(request)
     resources = HubResource.objects.all()[:50] if member.has_access else []
-    member_docs = (member.documents.all()[:50]
+    member_docs = (HubMemberDocument.objects
+                   .filter(Q(member=member) | Q(member__isnull=True))[:50]
                    if member.has_access else [])
     return render(request, 'portal/hub_home.html', {
         'member': member, 'resources': resources, 'fee': HubMember.FEE,
@@ -591,7 +593,9 @@ def hub_member_document(request, pk):
     member = _hub_member(request)
     is_admin = request.user.is_authenticated and (
         request.user.is_superuser or request.user.role == User.Role.ADMIN)
-    if not (is_admin or (member and member.pk == doc.member_id)):
+    owns_or_shared = (doc.member_id is None
+                      or (member and member.pk == doc.member_id))
+    if not (is_admin or (member and member.has_access and owns_or_shared)):
         raise Http404()
     if not doc.file or not doc.file.storage.exists(doc.file.name):
         raise Http404('Document file not found.')
