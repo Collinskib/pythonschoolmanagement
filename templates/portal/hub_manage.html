@@ -83,6 +83,11 @@
                         <td class="px-5 py-3"><span class="text-xs font-black text-slate-500">{{ r.get_source_display }}</span></td>
                         <td class="px-5 py-3 text-xs font-semibold text-slate-600">{{ r.published_at|date:'d M Y' }}</td>
                         <td class="px-5 py-3 text-right">
+                            {% if r.document %}
+                            <a href="{% url 'portal:hub_resource_file' r.pk %}" target="_blank" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-black uppercase">View</a>
+                            {% elif r.url %}
+                            <a href="{{ r.url }}" target="_blank" rel="noopener" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-black uppercase">View</a>
+                            {% endif %}
                             <form method="POST" class="inline" onsubmit="return confirm('Remove {{ r.title }} from the Hub?');">
                                 {% csrf_token %}
                                 <input type="hidden" name="action" value="delete_resource">

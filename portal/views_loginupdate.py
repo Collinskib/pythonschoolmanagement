@@ -608,14 +608,11 @@ def hub_manage(request):
             title = (request.POST.get('title') or '').strip()
             url = (request.POST.get('url') or '').strip()
             doc = request.FILES.get('document')
-            school = getattr(request.user, 'school', None) or School.objects.first()
             if not title or not (doc or url):
                 messages.error(request, 'A title and a file or link are required.')
-            elif school is None:
-                messages.error(request, 'No school on this account to publish under.')
             else:
                 HubResource.objects.create(
-                    school=school, title=title,
+                    title=title,
                     description=(request.POST.get('description') or '').strip(),
                     source=(HubResource.Source.DOCUMENT if doc
                             else HubResource.Source.LINK),
@@ -653,15 +650,24 @@ def hub_manage(request):
     })
 
 
-@_hub_required
 def hub_resource_file(request, pk):
-    """Serve an uploaded hub document — paid members only."""
-    member = _hub_member(request)
+    """Serve an uploaded hub document — paid members and admins."""
+    from django.http import Http404
     resource = get_object_or_404(HubResource, pk=pk)
-    if not member.has_access or not resource.document:
-        return redirect('portal:hub_home')
-    return FileResponse(resource.document.open('rb'),
-                        as_attachment=False,
+    member = _hub_member(request)
+    is_admin = request.user.is_authenticated and (
+        request.user.is_superuser or request.user.role == User.Role.ADMIN)
+    if not (is_admin or (member and member.has_access)):
+        if member:
+            messages.error(request, 'Confirm your membership payment to open resources.')
+        return redirect('portal:hub_home' if member else 'portal:hub_landing')
+    if not resource.document:
+        raise Http404('This resource has no file.')
+    try:
+        fh = resource.document.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404('File not found on server.')
+    return FileResponse(fh, as_attachment=False,
                         filename=resource.document.name.rsplit('/', 1)[-1])
 
 
