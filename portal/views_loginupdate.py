@@ -671,6 +671,54 @@ def hub_resource_file(request, pk):
                         filename=resource.document.name.rsplit('/', 1)[-1])
 
 
+def hub_member_doc(request, pk, kind):
+    """Mwalimu Ease-branded payment receipt ('receipt') or acknowledgement
+    note ('ack') PDF for a paid hub member — admin or the member themself."""
+    from django.http import Http404
+    if kind not in ('receipt', 'ack'):
+        raise Http404()
+    member = get_object_or_404(HubMember, pk=pk)
+    me = _hub_member(request)
+    is_admin = request.user.is_authenticated and (
+        request.user.is_superuser or request.user.role == User.Role.ADMIN)
+    if not (is_admin or (me and me.pk == member.pk)):
+        return redirect('portal:hub_landing')
+    if not member.paid_at:
+        messages.error(request, 'Documents are issued once payment is confirmed.')
+        return redirect('portal:hub_manage' if is_admin else 'portal:hub_home')
+
+    from certificates.receipts import generate_document_pdf
+    confirmer = ''
+    if member.approved_by:
+        confirmer = (member.approved_by.get_full_name()
+                     or member.approved_by.username)
+    amount = member.amount or HubMember.FEE
+    words = ('One hundred shillings only' if amount == 100
+             else f'Kenya shillings {amount:,.0f} only')
+    data = {
+        'receipt_no': f'HUB/{member.paid_at:%Y}/{member.pk:04d}',
+        'date': member.paid_at.strftime('%d/%m/%Y'),
+        'received_from': member.name,
+        'school_name': 'Mwalimu Hub member',
+        'address': '',
+        'phone': member.phone,
+        'email': member.email,
+        'payment_for': 'Mwalimu Hub membership fee',
+        'description': f'Mwalimu Hub membership — {member.email}',
+        'payment_method': (f'M-Pesa ref {member.payment_reference}'
+                           if member.payment_reference else 'M-Pesa'),
+        'amount': f'KSh {amount:,.0f}',
+        'amount_in_words': words,
+        'received_by': confirmer or 'Mwalimu Ease',
+        'authorized_by': 'Mwalimu Ease',
+    }
+    doc_type = 'payment' if kind == 'receipt' else 'acknowledgment'
+    buf = generate_document_pdf(doc_type, data)
+    resp = HttpResponse(buf.read(), content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="hub_{kind}_{member.pk}.pdf"'
+    return resp
+
+
 @login_required
 @require_POST
 def publish_to_hub(request, paper_id):
