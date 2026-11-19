@@ -1,0 +1,90 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}{{ unit.title }}{% endblock %}
+{% block content %}
+<div x-data="{ map: false }">
+<a href="{% url 'darasa:space' space.pk %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← {{ space.subject.name }}</a>
+<div class="dr-card dr-card-pad mt-2">
+    <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-[#0B2E63] text-white flex items-center justify-center font-black">{{ unit.position }}</div>
+        <div class="flex-1 min-w-0">
+            <h1 class="font-black text-lg text-[#0B2E63] leading-tight">{{ unit.title }}</h1>
+            <p class="text-[10px] font-bold text-slate-400">
+                {% if unit.study_minutes %}~{{ unit.study_minutes }} min study · {% endif %}
+                {{ done }}/{{ tasks }} done · by {{ unit.author.user.get_full_name|default:'Mwalimu' }}</p>
+        </div>
+        <button @click="map = true" class="as-mini as-mini-slate">Unit map</button>
+    </div>
+    {% if unit.overview %}<p class="text-xs font-semibold text-slate-500 mt-2 leading-relaxed">{{ unit.overview }}</p>{% endif %}
+    {% if goals %}
+    <div class="mt-2 rounded-xl bg-emerald-50 p-3">
+        <p class="text-[9px] font-black uppercase tracking-widest text-emerald-700 mb-1">By the end, I can…</p>
+        <ul class="text-xs font-semibold text-emerald-900 space-y-0.5">
+            {% for g in goals %}<li>· {{ g }}</li>{% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+    <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden">
+        <div class="h-full bg-[#5CB335] rounded-full" style="width: {% widthratio done tasks|add:0 100 %}%"></div>
+    </div>
+</div>
+
+{# ---- items ---- #}
+<div class="dr-card mt-3 overflow-hidden">
+    {% for row in rows %}
+    {% if row.item.kind == 'NOTE' %}
+    <a href="{% url 'darasa:note_read' row.item.note.pk %}" class="dr-item">
+    {% elif row.item.kind == 'ASSIGNMENT' %}
+    <a href="{% url 'darasa:assignment' row.item.assignment.pk %}" class="dr-item">
+    {% elif row.item.kind == 'SESSION' %}
+    <a href="{% url 'darasa:live' %}" class="dr-item">
+    {% elif row.item.kind == 'RECORDING' %}
+    <a href="{% url 'darasa:live' %}" class="dr-item">
+    {% else %}
+    <div class="dr-item">
+    {% endif %}
+        <div class="dr-item-ico {% if row.item.kind == 'NOTE' %}note{% elif row.item.kind == 'ASSIGNMENT' %}task{% elif row.item.kind == 'POLL' %}poll{% else %}sess{% endif %}">
+            {% if row.item.kind == 'NOTE' %}📖{% elif row.item.kind == 'ASSIGNMENT' %}✍️{% elif row.item.kind == 'POLL' %}🗳️{% elif row.item.kind == 'SESSION' %}🎥{% elif row.item.kind == 'RECORDING' %}▶️{% else %}📎{% endif %}
+        </div>
+        <div class="flex-1 min-w-0">
+            <p class="font-bold text-xs truncate">{{ row.item.title }}</p>
+            <p class="text-[9px] font-bold text-slate-400">{{ row.item.get_kind_display }}
+                {% if row.item.kind == 'ASSIGNMENT' %} · due {{ row.item.assignment.due_at|date:'d M H:i' }}{% endif %}</p>
+        </div>
+        <div class="dr-check {% if row.status == 'done' %}done{% endif %}">✓</div>
+    {% if row.item.kind == 'NOTE' or row.item.kind == 'ASSIGNMENT' or row.item.kind == 'SESSION' or row.item.kind == 'RECORDING' %}</a>{% else %}</div>{% endif %}
+    {% empty %}
+    <div class="dr-empty"><div class="face">📦</div><p>Nothing in this unit yet.</p></div>
+    {% endfor %}
+</div>
+
+{# ---- poll ---- #}
+{% for row in rows %}{% if row.item.kind == 'POLL' and row.item.poll.is_open %}
+<div class="dr-card dr-card-pad mt-3">
+    <p class="font-black text-xs text-[#0B2E63]">{{ row.item.poll.question }}</p>
+    <form method="post" action="{% url 'darasa:poll_vote' row.item.poll.pk %}" class="mt-2 space-y-2">
+        {% csrf_token %}
+        {% for opt in row.item.poll.options %}
+        <label class="flex items-center gap-2 rounded-xl bg-slate-50 p-3 cursor-pointer">
+            <input type="radio" name="option" value="{{ forloop.counter0 }}" class="accent-[#0066CB]">
+            <span class="text-xs font-bold">{{ opt }}</span>
+        </label>
+        {% endfor %}
+        <button class="dr-btn dr-btn-sm mt-1">Vote</button>
+    </form>
+</div>
+{% endif %}{% endfor %}
+
+{# ---- unit map drawer ---- #}
+<div class="dr-drawer-veil" :class="{ 'open': map }" @click="map = false" x-cloak></div>
+<div class="dr-drawer !w-auto !right-0 !left-auto" :class="{ 'open': map }" style="transform: translateX(105%)" x-cloak
+     x-effect="if(!map){$el.style.transform='translateX(105%)'}else{$el.style.transform='translateX(0)'}">
+    <div class="dr-drawer-head"><p class="font-black">Unit map</p><p class="text-[10px] opacity-75">{{ space.subject.name }}</p></div>
+    <div class="py-2">
+        {% for u, current in unit_map %}
+        <a class="dr-menu-item {% if current %}on{% endif %}" href="{% url 'darasa:unit' u.pk %}">
+            <span class="w-5 text-center font-black text-[10px]">{{ u.position }}</span>{{ u.title }}</a>
+        {% endfor %}
+    </div>
+</div>
+</div>
+{% endblock %}

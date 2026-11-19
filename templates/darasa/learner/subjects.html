@@ -1,0 +1,50 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}My Subjects{% endblock %}
+{% block content %}
+<h1 class="text-xl font-black text-[#0B2E63] mb-1">My Subjects</h1>
+<p class="text-xs font-semibold text-slate-400 mb-3">Tap a card to open its Subject Space.</p>
+
+{% if cards %}
+<div class="grid grid-cols-2 gap-3">
+    {% for c in cards %}
+    <a href="{% url 'darasa:space' c.space.pk %}" class="dr-space-card">
+        <div class="dr-space-banner" style="background: {{ c.space.card_colour }}">
+            {% if c.space.image and not saver %}<img src="{{ c.space.image.url }}" alt="">{% endif %}
+            <div class="dr-space-initials">{{ c.space.initials }}</div>
+        </div>
+        <div class="p-3">
+            <p class="font-black text-xs text-[#0B2E63] truncate">{{ c.space.subject.name }}</p>
+            <p class="text-[9px] font-bold text-slate-400 truncate mb-2">
+                {% if c.teacher %}{{ c.teacher.user.get_full_name|default:'Mwalimu' }}{% else %}Mwalimu{% endif %}</p>
+            <div class="flex items-center justify-between">
+                <div class="flex-1 h-1.5 rounded-full bg-slate-100 mr-2 overflow-hidden">
+                    <div class="h-full rounded-full bg-[#5CB335]" style="width: {{ c.pct }}%"></div>
+                </div>
+                <span class="text-[9px] font-black text-[#0B2E63]">{{ c.pct }}%</span>
+            </div>
+            <div class="mt-2 flex gap-1">
+                <a href="{% url 'darasa:class_list' c.space.pk %}" class="as-mini as-mini-slate">Class list</a>
+            </div>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="dr-card dr-empty">
+    <div class="face">🌱</div>
+    <h3>Nothing here yet</h3>
+    <p>When your Mwalimu creates Subject Spaces they will appear here — or join a revision space with a code below.</p>
+</div>
+{% endif %}
+
+{# ---- join a revision space with a code ---- #}
+<div class="dr-card dr-card-pad mt-4">
+    <p class="font-black text-xs text-[#0B2E63] mb-1">Have an enrolment code?</p>
+    <p class="text-[10px] font-semibold text-slate-400 mb-2">Revision and holiday spaces need a code from your Mwalimu.</p>
+    <form method="post" class="flex gap-2">
+        {% csrf_token %}
+        <input name="enrol_code" class="as-input flex-1 uppercase" maxlength="12" placeholder="e.g. K4M9XQ2T" required>
+        <button class="as-btn" type="submit">Join</button>
+    </form>
+</div>
+{% endblock %}

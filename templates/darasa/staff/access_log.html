@@ -1,0 +1,33 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Access log{% endblock %}
+{% block darasa_content %}
+<div class="as-card p-4 mb-4 flex flex-wrap gap-2 items-center">
+    <form method="get" class="flex gap-2">
+        <select name="action" class="as-input !w-auto !py-2" onchange="this.form.submit()">
+            <option value="">All actions</option>
+            {% for a in actions %}<option value="{{ a }}" {% if params.action == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+        </select>
+        <input name="session" class="as-input !w-auto !py-2" placeholder="Session ID" value="{{ params.session }}">
+        <button class="as-btn-ghost">Filter</button>
+    </form>
+</div>
+<div class="as-card overflow-x-auto">
+    <table class="min-w-full">
+        <thead><tr><th class="as-th">When</th><th class="as-th">Who</th><th class="as-th">Action</th><th class="as-th">Session</th><th class="as-th">Detail</th></tr></thead>
+        <tbody>
+        {% for r in rows %}
+        <tr class="border-t border-slate-100">
+            <td class="as-td whitespace-nowrap">{{ r.created_at|date:'d M H:i:s' }}</td>
+            <td class="as-td font-bold">{{ r.name|default:r.actor_name }}</td>
+            <td class="as-td"><span class="as-badge as-badge-slate">{{ r.action }}</span></td>
+            <td class="as-td">{{ r.session.title|default:'—' }}</td>
+            <td class="as-td text-xs text-slate-500">{{ r.detail|truncatechars:60 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="as-td text-center italic text-slate-400 py-8">Log is empty.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<p class="text-[9px] font-bold text-slate-400 mt-3">Kept for safeguarding review — joins, removals, mutes, locks, recordings and admin actions (VC-22).</p>
+{% endblock %}

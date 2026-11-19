@@ -1,0 +1,61 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Attendance · {{ s.title }}{% endblock %}
+{% block darasa_content %}
+<div class="as-card p-5 mb-4">
+    <h2 class="font-black text-[#0B2E63]">Attendance — {{ s.title }}</h2>
+    <p class="text-xs font-bold text-slate-400">{{ s.start_at|date:'d M Y · H:i' }}–{{ s.end_at|date:'H:i' }} · {{ s.stream }}{% if s.subject %} · {{ s.subject.name }}{% endif %}
+        {% if locked %}· <span class="as-badge as-badge-green">Locked</span>{% endif %}</p>
+    <p class="text-[10px] font-semibold text-slate-400 mt-1">Minutes = total joined time (rejoins within the grace window still count). Edit statuses below, then lock to feed reports.</p>
+</div>
+
+<form method="post">
+{% csrf_token %}
+<div class="as-card overflow-x-auto">
+    <table class="min-w-full">
+        <thead><tr>
+            <th class="as-th">Learner</th><th class="as-th">In</th><th class="as-th">Out</th>
+            <th class="as-th">Min</th><th class="as-th">Status</th><th class="as-th">Note</th>
+        </tr></thead>
+        <tbody>
+        {% for a in attendance %}
+        <tr class="border-t border-slate-100">
+            <td class="as-td">
+                <p class="font-bold">{{ a.student.first_name }} {{ a.student.last_name }}</p>
+                <p class="text-[9px] text-slate-400">{{ a.student.admission_number }}</p></td>
+            <td class="as-td">{{ a.first_join_at|date:'H:i'|default:'—' }}</td>
+            <td class="as-td">{{ a.last_leave_at|date:'H:i'|default:'—' }}</td>
+            <td class="as-td font-black">{{ a.minutes }}</td>
+            <td class="as-td">
+                {% if locked %}
+                <span class="as-badge {% if a.status == 'PRESENT' %}as-badge-green{% elif a.status == 'LATE' %}as-badge-amber{% elif a.status == 'EXCUSED' %}as-badge-sky{% else %}as-badge-rose{% endif %}">{{ a.get_status_display }}</span>
+                {% if a.note %}<p class="text-[9px] text-slate-400 mt-1">{{ a.note }}</p>{% endif %}
+                {% else %}
+                <select name="status_{{ a.pk }}" class="as-input !w-auto !py-1.5">
+                    {% for v, l in status_choices %}<option value="{{ v }}" {% if a.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select>
+                {% endif %}
+            </td>
+            <td class="as-td">
+                {% if locked %}{{ a.note }}
+                {% else %}<input name="note_{{ a.pk }}" class="as-input !py-1.5" maxlength="255" value="{{ a.note }}" placeholder="e.g. excused — clinic">{% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="as-td text-center italic text-slate-400 py-8">Register builds itself once the class runs — learners appear as they join.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if attendance and not locked %}
+<div class="flex gap-2 mt-4">
+    <button class="as-btn">Save register</button>
+</div>
+{% endif %}
+</form>
+{% if attendance and not locked %}
+<form method="post" action="{% url 'darasa:attendance_lock' s.pk %}" class="mt-2">
+    {% csrf_token %}
+    <button class="as-btn as-btn-green" onclick="return confirm('Lock the register? It feeds reports after this.')">🔒 Lock attendance</button>
+</form>
+{% endif %}
+{% endblock %}

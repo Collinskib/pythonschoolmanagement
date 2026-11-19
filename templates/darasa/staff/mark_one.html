@@ -1,0 +1,59 @@
+{% extends 'darasa/base_staff.html' %}
+{% load darasa_extras %}
+{% block darasa_title %}Mark · {{ a.item.title }}{% endblock %}
+{% block darasa_content %}
+<a href="{% url 'darasa:assignment_marking' a.pk %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← Marking list</a>
+<div class="grid md:grid-cols-2 gap-4 mt-2">
+    <div class="space-y-4">
+        <div class="as-card p-5">
+            <h3 class="font-black text-[#0B2E63]">{{ display }}</h3>
+            <p class="text-[10px] font-bold text-slate-400">Attempt {{ sub.attempt_no }} · {{ sub.submitted_at|date:'d M H:i' }}{% if sub.late_minutes %} · {{ sub.late_minutes }} min late{% endif %}</p>
+            {% if attempts|length > 1 %}
+            <div class="flex gap-1 mt-2">
+                {% for s2 in attempts %}<a href="{% url 'darasa:submission_mark' a.pk s2.pk %}" class="as-mini {% if s2.pk == sub.pk %}as-mini-blue{% else %}as-mini-slate{% endif %}">A{{ s2.attempt_no }}</a>{% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% if sub.text_answer %}
+        <div class="as-card p-5">
+            <p class="dr-section-title !mt-0">Typed answer</p>
+            <p class="text-sm font-semibold text-slate-600 whitespace-pre-wrap">{{ sub.text_answer }}</p>
+        </div>
+        {% endif %}
+        {% if files %}
+        <div class="as-card p-5">
+            <p class="dr-section-title !mt-0">Files</p>
+            {% for f in files %}
+            <a href="{{ f.file.url }}" target="_blank" class="flex items-center gap-2 py-1.5 border-b border-slate-50 last:border-0">
+                <span class="dr-item-ico note !w-7 !h-7">📎</span>
+                <span class="flex-1 text-xs font-bold truncate">{{ f.filename }}</span>
+                <span class="as-mini as-mini-blue">Open</span></a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    <div class="as-card p-5 h-fit">
+        <h3 class="font-black text-[#0B2E63] mb-3">Mark</h3>
+        <form method="post" class="space-y-3">
+            {% csrf_token %}
+            {% if next %}<input type="hidden" name="next" value="{{ next.pk }}">{% endif %}
+            {% if a.rubric %}
+            {% for crit in a.rubric %}
+            <div class="flex items-center gap-2">
+                <div class="flex-1"><p class="text-xs font-bold">{{ crit.name }}</p>
+                    {% if crit.levels %}<p class="text-[9px] font-bold text-slate-400">{{ crit.levels|join:' · ' }}</p>{% endif %}</div>
+                <input type="number" name="rubric_{{ crit.name }}" class="as-input !w-20" min="0" max="{{ crit.max }}"
+                       placeholder="/{{ crit.max }}" value="{{ sub.rubric_scores|get_item:crit.name }}">
+            </div>
+            {% endfor %}
+            {% else %}
+            <div><label class="as-label">Score (out of {{ a.max_score }})</label>
+                <input type="number" name="score" class="as-input" min="0" max="{{ a.max_score }}" step="0.5" value="{{ sub.score }}"></div>
+            {% endif %}
+            <div><label class="as-label">Comment for the learner</label>
+                <textarea name="comment" rows="3" class="as-input">{{ sub.comment }}</textarea></div>
+            <button class="as-btn w-full !justify-center">Save mark{% if next %} — next →{% endif %}</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

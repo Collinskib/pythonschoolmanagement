@@ -1,0 +1,39 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}Class List · {{ space.subject.name }}{% endblock %}
+{% block content %}
+<a href="{% url 'darasa:space' space.pk %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← Back to space</a>
+<h1 class="text-xl font-black text-[#0B2E63] mt-1">{{ space.subject.name }} — Class List</h1>
+<p class="text-xs font-semibold text-slate-400 mb-3">{{ students|length }} learners · {{ space.stream }}</p>
+
+<div class="dr-card overflow-hidden">
+    {% for s in students %}
+    <div class="dr-item">
+        <div class="dr-av !aspect-auto !w-9 !h-9 !rounded-full">
+            <span class="avatar !w-8 !h-8 !text-[10px]">{{ s.first_name|slice:':1' }}{{ s.last_name|slice:':1' }}</span>
+        </div>
+        <div class="flex-1 min-w-0">
+            <p class="font-bold text-xs truncate">{{ s.first_name }} {{ s.last_name }}{% if s.pk == student.pk %} <span class="dr-chip dr-chip-new">You</span>{% endif %}</p>
+            <p class="text-[9px] font-bold text-slate-400">{{ s.admission_number }}</p>
+        </div>
+    </div>
+    {% empty %}
+    <div class="dr-empty"><div class="face">👥</div><p>No learners listed yet.</p></div>
+    {% endfor %}
+</div>
+
+<p class="dr-section-title">Your Mwalimu</p>
+<div class="dr-card overflow-hidden">
+    {% for t in teachers %}
+    <div class="dr-item">
+        <div class="dr-item-ico note">👩🏾‍🏫</div>
+        <div class="flex-1 min-w-0">
+            <p class="font-bold text-xs">{{ t.user.get_full_name|default:t }}</p>
+            <p class="text-[9px] font-bold text-slate-400">{{ space.subject.name }}</p>
+        </div>
+        <a href="{% url 'darasa:space_messages' space.pk %}" class="as-mini as-mini-blue">Message</a>
+    </div>
+    {% empty %}
+    <div class="dr-empty !py-6"><p>No teacher listed.</p></div>
+    {% endfor %}
+</div>
+{% endblock %}

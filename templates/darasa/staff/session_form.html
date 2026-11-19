@@ -1,0 +1,116 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}{% if session %}Edit{% else %}Schedule{% endif %} session{% endblock %}
+{% block darasa_content %}
+<div class="max-w-2xl">
+<div class="as-card p-6">
+    <h2 class="font-black text-[#0B2E63] mb-4">{% if session %}Edit session{% else %}Schedule a session{% endif %}</h2>
+    {% if errors %}
+    <div class="as-card p-3 mb-3 text-sm font-bold text-rose-700">{% for e in errors %}{{ e }}<br>{% endfor %}</div>
+    {% endif %}
+    {% if clashes %}
+    <div class="as-card p-4 mb-3 !border-amber-300 bg-amber-50">
+        <p class="font-black text-amber-800 text-sm mb-1">Possible clash — same class or host has:</p>
+        {% for c in clashes %}
+        <p class="text-xs font-bold text-amber-700">· {{ c.title }} · {{ c.start_at|date:'d M H:i' }}</p>
+        {% endfor %}
+        <p class="text-[10px] font-bold text-amber-600 mt-2">Submit again to schedule anyway, or pick another time.</p>
+    </div>
+    {% endif %}
+    <form method="post" class="space-y-3">
+        {% csrf_token %}
+        {% if clashes %}<input type="hidden" name="confirm" value="1">{% endif %}
+        <div>
+            <label class="as-label">Title</label>
+            <input name="title" class="as-input" maxlength="160" required
+                   value="{% firstof data.title session.title %}" placeholder="e.g. Algebra — simultaneous equations">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label class="as-label">Class group</label>
+                <select name="stream" class="as-input" required>
+                    {% for st in streams %}
+                    <option value="{{ st.pk }}" {% if data.stream_id|add:0 == st.pk or session.stream_id == st.pk %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="as-label">Subject (optional)</label>
+                <select name="subject" class="as-input">
+                    <option value="">—</option>
+                    {% if data.subject_id %}<option value="{{ data.subject_id }}" selected>{{ data.subject_id }}</option>{% endif %}
+                    {% if session.subject %}<option value="{{ session.subject_id }}" selected>{{ session.subject.name }}</option>{% endif %}
+                </select>
+                <p class="text-[9px] font-bold text-slate-400 mt-1">Subject list loads after you save — pick stream first.</p>
+            </div>
+        </div>
+        {% if admin %}
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label class="as-label">Host teacher</label>
+                <select name="host" class="as-input">
+                    {% for t in teachers %}
+                    <option value="{{ t.pk }}" {% if session.host_id == t.pk or data.host_id|add:0 == t.pk %}selected{% endif %}>{{ t.user.get_full_name|default:t }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="as-label">Co-host (optional)</label>
+                <select name="cohost" class="as-input">
+                    <option value="">—</option>
+                    {% for t in teachers %}
+                    <option value="{{ t.pk }}" {% if session.cohost_id == t.pk or data.cohost_id|add:0 == t.pk %}selected{% endif %}>{{ t.user.get_full_name|default:t }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        {% endif %}
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label class="as-label">Start</label>
+                <input type="datetime-local" name="start_at" class="as-input" required
+                       value="{% if data.start_at %}{{ data.start_at|date:'Y-m-d\TH:i' }}{% elif session %}{{ session.start_at|date:'Y-m-d\TH:i' }}{% endif %}">
+            </div>
+            <div>
+                <label class="as-label">Duration (minutes)</label>
+                <input type="number" name="duration_minutes" class="as-input" min="5" max="300" required
+                       value="{% firstof data.duration session.duration_minutes 45 %}">
+            </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label class="as-label">Repeat</label>
+                <select name="repeat" class="as-input">
+                    {% for v, l in repeat_choices %}<option value="{{ v }}" {% if data.repeat == v or session.repeat_rule == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="as-label">Repeat until</label>
+                <input type="date" name="repeat_until" class="as-input"
+                       value="{% if data.repeat_until %}{{ data.repeat_until|date:'Y-m-d' }}{% elif session %}{{ session.repeat_until|date:'Y-m-d' }}{% endif %}">
+            </div>
+        </div>
+        <div>
+            <label class="as-label">Mode</label>
+            <select name="mode" class="as-input">
+                {% for v, l in mode_choices %}<option value="{{ v }}" {% if data.mode == v or session.mode == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="as-label">Subject Space (optional — links the class into the unit)</label>
+            <select name="space" class="as-input">
+                <option value="">—</option>
+                {% for sp in spaces %}<option value="{{ sp.pk }}" {% if session.space_id == sp.pk or data.space_id|add:0 == sp.pk %}selected{% endif %}>{{ sp.subject.name }} · {{ sp.stream }} · {{ sp.term }}</option>{% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="as-label">Description</label>
+            <textarea name="description" rows="3" class="as-input" placeholder="What will you cover?">{% firstof data.description session.description %}</textarea>
+        </div>
+        <div class="flex gap-2 pt-2">
+            <button name="publish" value="0" class="as-btn-ghost flex-1">Save draft</button>
+            <button name="publish" value="1" class="as-btn flex-1">Save & publish</button>
+        </div>
+    </form>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Edit unit{% endblock %}
+{% block darasa_content %}
+<div class="max-w-xl">
+<div class="as-card p-6">
+    <h2 class="font-black text-[#0B2E63] mb-4">Unit — {{ unit.title }}</h2>
+    <form method="post" class="space-y-3">
+        {% csrf_token %}
+        <div><label class="as-label">Title</label><input name="title" class="as-input" value="{{ unit.title }}" required></div>
+        <div class="grid grid-cols-2 gap-3">
+            <div><label class="as-label">Study minutes</label><input type="number" name="study_minutes" class="as-input" value="{{ unit.study_minutes }}"></div>
+            <div><label class="as-label">Status</label>
+                <select name="status" class="as-input">
+                    <option value="DRAFT" {% if unit.status == 'DRAFT' %}selected{% endif %}>Draft (hidden)</option>
+                    <option value="PUBLISHED" {% if unit.status == 'PUBLISHED' %}selected{% endif %}>Published</option>
+                    <option value="SCHEDULED" {% if unit.status == 'SCHEDULED' %}selected{% endif %}>Scheduled</option>
+                </select></div>
+        </div>
+        <div><label class="as-label">Release at (for Scheduled)</label><input type="datetime-local" name="release_at" class="as-input" value="{{ unit.release_at|date:'Y-m-d\TH:i' }}"></div>
+        <div><label class="as-label">Overview — shown on the unit page</label><textarea name="overview" rows="2" class="as-input">{{ unit.overview }}</textarea></div>
+        <div><label class="as-label">"I can" goals — one per line</label><textarea name="i_can_goals" rows="3" class="as-input" placeholder="solve simultaneous equations&#10;read graphs">{{ unit.i_can_goals }}</textarea></div>
+        <button class="as-btn w-full !justify-center">Save unit</button>
+    </form>
+</div>
+</div>
+{% endblock %}

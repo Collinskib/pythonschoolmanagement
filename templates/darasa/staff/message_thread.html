@@ -1,0 +1,31 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Chat · {{ thread.student }}{% endblock %}
+{% block darasa_content %}
+<a href="{% url 'darasa:messages' %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← Inbox</a>
+<div class="max-w-2xl">
+<div class="as-card p-4 mt-2">
+    <p class="font-black text-[#0B2E63]">{{ thread.student.first_name }} {{ thread.student.last_name }}</p>
+    <p class="text-[10px] font-bold text-slate-400">{{ thread.space.subject.name }} · {{ thread.space.stream }} · {{ thread.student.admission_number }}</p>
+</div>
+<div class="mt-3 space-y-2" id="msgs">
+    {% for m in msgs %}
+    <div class="flex {% if m.user %}justify-end{% endif %}">
+        <div class="max-w-[80%] rounded-2xl p-3 {% if m.user %}bg-[#0066CB] text-white rounded-br-sm{% else %}bg-white border border-slate-200 rounded-bl-sm{% endif %}">
+            <p class="text-xs font-semibold leading-relaxed">{{ m.body }}</p>
+            <p class="text-[8px] font-bold mt-1 {% if m.user %}text-blue-100{% else %}text-slate-400{% endif %}">
+                {% if m.user %}You{% else %}{{ thread.student.first_name }}{% endif %} · {{ m.created_at|date:'d M H:i' }}
+                {% if m.user and m.read_at %}· seen{% endif %}</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+<div class="as-card p-4 mt-3">
+    <form method="post" class="flex gap-2">
+        {% csrf_token %}
+        <input name="body" class="as-input flex-1" maxlength="1000" placeholder="Reply…" required>
+        <button class="as-btn">Send</button>
+    </form>
+</div>
+</div>
+<script>document.getElementById('msgs')?.scrollIntoView({block:'end'});</script>
+{% endblock %}

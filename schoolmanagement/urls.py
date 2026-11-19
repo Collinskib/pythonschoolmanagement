@@ -100,6 +100,7 @@ urlpatterns = [
     path('health/', include('health.urls')),
     path('meals/', include('meals.urls')),
     path('ops/', include('staffops.urls')),
+    path('darasa/', include('darasa.urls')),
     path('', include('feedback.urls')),
     # Public exam-link gate: /exam/<token>/ (upgrade blueprint §1)
     path('exam/<str:token>/', link_views.link_entry, name='exam_link_entry'),

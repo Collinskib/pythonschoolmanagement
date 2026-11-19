@@ -1,0 +1,69 @@
+{% extends 'portal/base.html' %}
+{% block title %}{{ child.first_name }} · Mwalimu Darasa{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-6">
+<div class="max-w-3xl mx-auto px-4">
+    <a href="{% url 'darasa:parent_home' %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← My children</a>
+    <h1 class="text-xl font-black text-[#0B2E63] mt-1">{{ child.first_name }} {{ child.last_name }}</h1>
+    <p class="text-xs font-semibold text-slate-400 mb-4">{{ child.grade.name }} {{ child.stream.name }} · Darasa activity (view only)</p>
+
+    <div class="grid grid-cols-3 gap-3 mb-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+            <p class="font-black text-2xl text-[#0B2E63]">{{ spaces|length }}</p>
+            <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Spaces</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+            <p class="font-black text-2xl text-[#0B2E63]">{{ attendance|length }}</p>
+            <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Classes</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+            <p class="font-black text-2xl text-[#0B2E63]">{{ subs|length }}</p>
+            <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Marks out</p>
+        </div>
+    </div>
+
+    <h2 class="text-sm font-black text-[#0B2E63] mb-2">Subject spaces & progress</h2>
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden mb-4">
+        {% for s in spaces %}
+        <div class="flex items-center gap-3 p-3 border-b border-slate-100 last:border-0">
+            <div class="w-9 h-9 rounded-lg flex items-center justify-center text-white font-black text-xs" style="background: {{ s.space.card_colour }}">{{ s.space.initials }}</div>
+            <div class="flex-1">
+                <p class="font-bold text-xs">{{ s.space.subject.name }}</p>
+                <p class="text-[9px] font-bold text-slate-400">{% for t in s.teachers %}{{ t.user.get_full_name }}{% endfor %}</p>
+            </div>
+            <div class="text-right">
+                <div class="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-[#5CB335]" style="width:{{ s.prog.pct }}%"></div></div>
+                <p class="text-[9px] font-black text-slate-400 mt-0.5">{{ s.prog.pct }}%{% if s.prog.at_risk %} · needs check-in{% endif %}</p>
+            </div>
+        </div>
+        {% empty %}<p class="text-xs text-slate-400 italic p-4">No subject spaces yet.</p>{% endfor %}
+    </div>
+
+    <h2 class="text-sm font-black text-[#0B2E63] mb-2">Class attendance</h2>
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden mb-4">
+        {% for a in attendance %}
+        <div class="flex items-center gap-3 p-3 border-b border-slate-100 last:border-0">
+            <div class="flex-1">
+                <p class="font-bold text-xs">{{ a.session.title }}</p>
+                <p class="text-[9px] font-bold text-slate-400">{{ a.session.start_at|date:'d M H:i' }}{% if a.session.subject %} · {{ a.session.subject.name }}{% endif %}</p>
+            </div>
+            <span class="as-badge {% if a.status == 'PRESENT' %}as-badge-green{% elif a.status == 'LATE' %}as-badge-amber{% elif a.status == 'EXCUSED' %}as-badge-sky{% else %}as-badge-rose{% endif %}">{{ a.get_status_display }}</span>
+        </div>
+        {% empty %}<p class="text-xs text-slate-400 italic p-4">No virtual classes yet.</p>{% endfor %}
+    </div>
+
+    <h2 class="text-sm font-black text-[#0B2E63] mb-2">Released marks</h2>
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        {% for s in subs %}
+        <div class="flex items-center gap-3 p-3 border-b border-slate-100 last:border-0">
+            <div class="flex-1">
+                <p class="font-bold text-xs">{{ s.assignment.item.title }}</p>
+                <p class="text-[9px] font-bold text-slate-400">{{ s.assignment.item.unit.space.subject.name }} · {{ s.released_at|date:'d M' }}</p>
+            </div>
+            <span class="font-black text-[#0B2E63]">{{ s.adjusted_score }}/{{ s.assignment.max_score }}</span>
+        </div>
+        {% empty %}<p class="text-xs text-slate-400 italic p-4">Marks show here when released.</p>{% endfor %}
+    </div>
+</div>
+</div>
+{% endblock %}

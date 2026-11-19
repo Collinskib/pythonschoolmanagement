@@ -1,0 +1,25 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}New Subject Space{% endblock %}
+{% block darasa_content %}
+<div class="max-w-lg">
+<div class="as-card p-6">
+    <h2 class="font-black text-[#0B2E63] mb-4">New Subject Space</h2>
+    <form method="post" enctype="multipart/form-data" class="space-y-3">
+        {% csrf_token %}
+        <div><label class="as-label">Class group</label>
+            <select name="stream" class="as-input" required>{% for st in streams %}<option value="{{ st.pk }}">{{ st }}</option>{% endfor %}</select></div>
+        <div><label class="as-label">Subject</label>
+            <select name="subject" class="as-input" required>
+                {% for s in subjects %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}
+            </select>
+            {% if not all_subjects %}<p class="text-[9px] font-bold text-slate-400 mt-1">Your assigned subjects only — for others ask the admin.</p>{% endif %}</div>
+        <div><label class="as-label">Term</label>
+            <select name="term" class="as-input" required>{% for t in terms %}<option value="{{ t.pk }}">{{ t }}</option>{% endfor %}</select></div>
+        <div><label class="as-label">Banner image (optional)</label>
+            <input type="file" name="image" accept="image/*" class="as-input !py-1.5 text-xs"></div>
+        <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="is_revision" class="accent-[#0066CB]"> Revision / holiday space — learners join with a code</label>
+        <button class="as-btn w-full !justify-center">Create space</button>
+    </form>
+</div>
+</div>
+{% endblock %}

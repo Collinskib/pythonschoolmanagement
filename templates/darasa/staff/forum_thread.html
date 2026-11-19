@@ -1,0 +1,58 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}{{ thread.title }}{% endblock %}
+{% block darasa_content %}
+<div class="max-w-3xl">
+<div class="as-card p-5 mb-4">
+    <div class="flex items-start justify-between gap-3">
+        <div>
+            <h2 class="font-black text-[#0B2E63]">{{ thread.title }}</h2>
+            <p class="text-[10px] font-bold text-slate-400">{{ thread.actor_name }} · {{ thread.space.subject.name }} · {{ thread.created_at|date:'d M H:i' }}</p>
+            <p class="text-sm font-semibold text-slate-600 mt-2">{{ thread.body }}</p>
+        </div>
+        {% if manage %}
+        <div class="flex flex-col gap-1">
+            <form method="post" action="{% url 'darasa:forum_action' thread.pk %}">{% csrf_token %}
+                <button name="action" value="pin" class="as-mini as-mini-slate">{% if thread.pinned %}Unpin{% else %}📌 Pin{% endif %}</button></form>
+            <form method="post" action="{% url 'darasa:forum_action' thread.pk %}">{% csrf_token %}
+                <button name="action" value="close" class="as-mini as-mini-slate">{% if thread.closed %}Reopen{% else %}Close{% endif %}</button></form>
+            <form method="post" action="{% url 'darasa:forum_action' thread.pk %}" onsubmit="return confirm('Delete thread?')">{% csrf_token %}
+                <button name="action" value="delete" class="as-mini as-mini-rose">Delete</button></form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="space-y-2">
+    {% for p in posts %}
+    <div class="as-card p-4 {% if p.best_answer %}!border-emerald-300 bg-emerald-50{% endif %}">
+        <div class="flex items-start justify-between gap-2">
+            <p class="text-sm font-semibold text-slate-700 flex-1">{{ p.body }}</p>
+            {% if manage %}
+            <div class="flex gap-1">
+                {% if not p.best_answer %}
+                <form method="post" action="{% url 'darasa:forum_action' thread.pk %}">{% csrf_token %}
+                    <input type="hidden" name="post" value="{{ p.pk }}">
+                    <button name="action" value="best" class="as-mini as-mini-green">★ Best</button></form>
+                {% endif %}
+                <form method="post" action="{% url 'darasa:forum_action' thread.pk %}">{% csrf_token %}
+                    <input type="hidden" name="post" value="{{ p.pk }}">
+                    <button name="action" value="delete_post" class="as-mini as-mini-rose">✕</button></form>
+            </div>
+            {% endif %}
+        </div>
+        <p class="text-[9px] font-bold text-slate-400 mt-1">{{ p.actor_name }}{% if p.best_answer %} · ⭐ best answer{% endif %} · {{ p.created_at|date:'d M H:i' }}</p>
+    </div>
+    {% endfor %}
+</div>
+
+{% if not thread.closed %}
+<div class="as-card p-4 mt-3">
+    <form method="post" class="flex gap-2">
+        {% csrf_token %}
+        <input name="body" class="as-input flex-1" maxlength="1000" placeholder="Reply as teacher…" required>
+        <button class="as-btn">Reply</button>
+    </form>
+</div>
+{% endif %}
+</div>
+{% endblock %}
