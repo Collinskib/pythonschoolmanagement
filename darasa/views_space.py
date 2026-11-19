@@ -5,6 +5,7 @@ Spaces, units, notes (versions / approval / library), assignments
 moderation, notices, messages and polls.
 """
 import io
+import json
 import zipfile
 from datetime import timedelta
 
@@ -159,17 +160,30 @@ def space_new(request):
             request,
             'Subject Space ready.' if created else 'That space already exists.')
         return redirect('darasa:space_manage', pk=space.pk)
-    if _is_admin(request) or teacher is None:
-        subjects = Subject.objects.filter(
-            school=school, is_active=True).order_by('name')
-    else:
-        subject_ids = SubjectAssignment.objects.filter(
-            school=school, teacher=teacher,
-            stream__in=streams).values_list('subject_id', flat=True)
-        subjects = Subject.objects.filter(
-            pk__in=subject_ids, is_active=True).order_by('name')
+    admin_view = _is_admin(request) or teacher is None
+    streams = list(streams.prefetch_related('grade__available_subjects'))
+    assign_qs = SubjectAssignment.objects.filter(school=school)
+    if not admin_view:
+        assign_qs = assign_qs.filter(teacher=teacher)
+    assigned = {}
+    for stream_id, subject_id in assign_qs.values_list('stream_id', 'subject_id'):
+        assigned.setdefault(stream_id, set()).add(subject_id)
+    by_id = {s.pk: s for s in Subject.objects.filter(
+        school=school, is_active=True).order_by('name')}
+    stream_subjects = {}
+    for st in streams:
+        ids = set(assigned.get(st.pk, ()))
+        if admin_view:
+            ids.update(s.pk for s in st.grade.available_subjects.all())
+            if not ids:
+                ids = set(by_id)
+        stream_subjects[str(st.pk)] = [
+            {'id': s.pk, 'name': str(s)}
+            for s in sorted((by_id[i] for i in ids if i in by_id),
+                            key=lambda s: s.name)]
     return render(request, 'darasa/staff/space_form.html', {
-        'streams': streams, 'terms': terms, 'subjects': subjects,
+        'streams': streams, 'terms': terms,
+        'stream_subjects_json': json.dumps(stream_subjects),
         'all_subjects': _is_admin(request)})
 
 
