@@ -1005,6 +1005,7 @@ class HubResourceAdmin(admin.ModelAdmin):
     list_display = ('title', 'category', 'subject', 'grade', 'stream', 'source', 'published_at')
     list_filter = ('category', 'source', 'subject', 'grade')
     search_fields = ('title', 'description', 'subject', 'grade', 'stream')
+    raw_id_fields = ('assessment', 'published_by', 'school')
     fieldsets = (
         (None, {'fields': ('title', 'description', 'category')}),
         ('Audience', {'fields': ('subject', 'grade', 'stream'),
@@ -1013,6 +1014,13 @@ class HubResourceAdmin(admin.ModelAdmin):
                      'description': 'Upload a file, paste an external link, or attach an assessment.'}),
         ('Meta', {'fields': ('school', 'published_by'), 'classes': ('collapse',)}),
     )
+
+    def save_model(self, request, obj, form, change):
+        if not obj.published_by_id:
+            obj.published_by = request.user
+        if not obj.school_id:
+            obj.school = getattr(request.user, 'school', None)
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(HubMemberDocument)
@@ -1023,3 +1031,9 @@ class HubMemberDocumentAdmin(admin.ModelAdmin):
     list_filter = ('uploaded_at',)
     search_fields = ('title', 'member__name', 'member__email')
     autocomplete_fields = ('member',)
+    raw_id_fields = ('uploaded_by',)
+
+    def save_model(self, request, obj, form, change):
+        if not obj.uploaded_by_id:
+            obj.uploaded_by = request.user
+        super().save_model(request, obj, form, change)
