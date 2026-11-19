@@ -41,7 +41,7 @@
         {% if resources %}
         <div class="space-y-2">
             {% for r in resources %}
-            <a href="{{ r.url }}" class="flex items-center justify-between p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+            <a href="{% if r.document %}{% url 'portal:hub_resource_file' r.pk %}{% else %}{{ r.url }}{% endif %}" class="flex items-center justify-between p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
                 <div>
                     <p class="font-bold text-slate-900 text-sm">{{ r.title }}</p>
                     {% if r.description %}<p class="text-xs text-slate-500 font-semibold">{{ r.description }}</p>{% endif %}

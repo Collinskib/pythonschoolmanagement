@@ -597,13 +597,40 @@ def hub_confirm_payment(request):
 
 @login_required
 def hub_manage(request):
-    """Platform desk (site superuser): approve members and confirm payments."""
-    if not request.user.is_superuser:
-        messages.error(request, 'Access Denied: platform administrators only.')
+    """Platform desk (site superuser or school admin): approve members,
+    confirm payments and publish resources for hub members."""
+    if not (request.user.is_superuser or request.user.role == User.Role.ADMIN):
+        messages.error(request, 'Access Denied: administrators only.')
         return redirect('portal:dashboard')
     if request.method == 'POST':
-        member = get_object_or_404(HubMember, pk=request.POST.get('member_id'))
         action = request.POST.get('action')
+        if action == 'add_resource':
+            title = (request.POST.get('title') or '').strip()
+            url = (request.POST.get('url') or '').strip()
+            doc = request.FILES.get('document')
+            school = getattr(request.user, 'school', None) or School.objects.first()
+            if not title or not (doc or url):
+                messages.error(request, 'A title and a file or link are required.')
+            elif school is None:
+                messages.error(request, 'No school on this account to publish under.')
+            else:
+                HubResource.objects.create(
+                    school=school, title=title,
+                    description=(request.POST.get('description') or '').strip(),
+                    source=(HubResource.Source.DOCUMENT if doc
+                            else HubResource.Source.LINK),
+                    document=doc or '', url=url,
+                    published_by=request.user)
+                messages.success(request, f'"{title}" published to the Hub.')
+            return redirect('portal:hub_manage')
+        if action == 'delete_resource':
+            resource = get_object_or_404(
+                HubResource, pk=request.POST.get('resource_id'))
+            title = resource.title
+            resource.delete()
+            messages.success(request, f'"{title}" removed from the Hub.')
+            return redirect('portal:hub_manage')
+        member = get_object_or_404(HubMember, pk=request.POST.get('member_id'))
         if action == 'approve' and member.status == HubMember.Status.PENDING:
             member.status = HubMember.Status.APPROVED
             member.approved_by = request.user
@@ -621,8 +648,21 @@ def hub_manage(request):
         return redirect('portal:hub_manage')
     return render(request, 'portal/hub_manage.html', {
         'members': HubMember.objects.order_by('-created_at')[:200],
+        'resources': HubResource.objects.select_related('school')[:100],
         'fee': HubMember.FEE,
     })
+
+
+@_hub_required
+def hub_resource_file(request, pk):
+    """Serve an uploaded hub document — paid members only."""
+    member = _hub_member(request)
+    resource = get_object_or_404(HubResource, pk=pk)
+    if not member.has_access or not resource.document:
+        return redirect('portal:hub_home')
+    return FileResponse(resource.document.open('rb'),
+                        as_attachment=False,
+                        filename=resource.document.name.rsplit('/', 1)[-1])
 
 
 @login_required
