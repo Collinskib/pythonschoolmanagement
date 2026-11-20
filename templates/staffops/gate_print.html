@@ -1,3 +1,4 @@
+{% load custom_filters %}
 <!DOCTYPE html>
 <html>
 <head>
@@ -5,8 +6,18 @@
     <title>Student Movement Report — {{ date|date:"M d, Y" }}</title>
     <style>
         body { font-family: Arial, sans-serif; color: #111; margin: 2rem; }
-        h1 { font-size: 1.25rem; margin-bottom: 0.25rem; }
-        .meta { font-size: 0.8rem; color: #555; margin-bottom: 1.5rem; }
+        .doc-head { display:flex; align-items:center; gap:16px; border-bottom:3px double #111; padding-bottom:12px; margin-bottom:14px; }
+        .doc-head img.logo { width:60px; height:60px; object-fit:contain; }
+        .doc-head .names { flex:1; }
+        .doc-head h1 { font-size:20px; font-weight:900; text-transform:uppercase; letter-spacing:-.01em; margin:0; }
+        .doc-head .motto { font-size:11px; color:#555; font-style:italic; margin-top:2px; }
+        .doc-head .addr { font-size:10px; color:#555; margin-top:3px; }
+        .doc-head .doc-id { text-align:right; font-size:9px; color:#555; text-transform:uppercase; letter-spacing:.1em; }
+        .doc-head .doc-id b { display:block; font-size:12px; color:#111; letter-spacing:0; }
+        .doc-title { text-align:center; margin:12px 0 10px; }
+        .doc-title h2 { font-size:14px; font-weight:900; text-transform:uppercase; letter-spacing:.22em; margin:0; }
+        .doc-title p { font-size:10px; color:#555; margin-top:3px; }
+        .meta { font-size: 0.8rem; color: #555; margin-bottom: 1rem; text-align:center; }
         table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
         th, td { border: 1px solid #999; padding: 0.4rem 0.6rem; text-align: left; }
         th { background: #f0f0f0; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.08em; }
@@ -18,8 +29,24 @@
     </style>
 </head>
 <body onload="window.print()">
-    <h1>Student Movement Report</h1>
-    <p class="meta">{{ school.name }} · {{ date|date:"l, F d, Y" }} · Generated {{ now|date:"M d, Y H:i" }}</p>
+    <div class="doc-head">
+        {% if branding and branding.logo %}<img src="{{ branding.logo.url }}" class="logo" alt="School Logo">{% endif %}
+        <div class="names">
+            <h1>{% if branding and branding.report_card_name %}{{ branding.report_card_name }}{% else %}{{ school.name }}{% endif %}</h1>
+            {% if school.motto %}<p class="motto">"{{ school.motto }}"</p>{% endif %}
+            {% if school.address or school.phone or school|public_email %}<p class="addr">{% if school.address %}{{ school.address }}{% if school.phone or school|public_email %} · {% endif %}{% endif %}{% if school.phone %}Tel: {{ school.phone }}{% if school|public_email %} · {% endif %}{% endif %}{% if school|public_email %}{{ school|public_email }}{% endif %}</p>{% endif %}
+        </div>
+        <div class="doc-id">
+            Movement register
+            <b>{{ moves|length }} record{{ moves|length|pluralize }}</b>
+            <span>{{ date|date:'d M Y' }}</span>
+        </div>
+    </div>
+
+    <div class="doc-title">
+        <h2>Student Movement Report</h2>
+    </div>
+    <p class="meta">{{ date|date:"l, F d, Y" }} · Generated {{ now|date:"M d, Y H:i" }}</p>
     <table>
         <thead><tr>
             <th>Time</th><th>Student</th><th>Adm No</th><th>Class</th><th>Direction</th><th>Authorization</th><th>Recorded by</th><th>Remarks</th>

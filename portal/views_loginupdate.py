@@ -7,6 +7,7 @@ import secrets
 from django.contrib import messages
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, HttpResponse, HttpResponseNotFound, QueryDict
@@ -20,7 +21,8 @@ from assessments.models import ExamAttempt, PaperAssignment
 from portal.middleware import log_activity
 from portal.models import OpsRole, School, Student, User, Newsletter
 from portal.models_portals import (
-    HubMember, HubMemberDocument, HubResource, PortalAccount, VerifyLog, VerifyToken,
+    HubMember, HubMemberDocument, HubResource, PortalAccount, VerifyLog,
+    VerifyToken, validate_pdf_upload,
 )
 
 
@@ -643,14 +645,19 @@ def hub_manage(request):
             if not title or not (doc or url):
                 messages.error(request, 'A title and a file or link are required.')
             else:
-                HubResource.objects.create(
-                    title=title,
-                    description=(request.POST.get('description') or '').strip(),
-                    source=(HubResource.Source.DOCUMENT if doc
-                            else HubResource.Source.LINK),
-                    document=doc or '', url=url,
-                    published_by=request.user)
-                messages.success(request, f'"{title}" published to the Hub.')
+                try:
+                    validate_pdf_upload(doc)
+                except ValidationError as exc:
+                    messages.error(request, exc.messages[0])
+                else:
+                    HubResource.objects.create(
+                        title=title,
+                        description=(request.POST.get('description') or '').strip(),
+                        source=(HubResource.Source.DOCUMENT if doc
+                                else HubResource.Source.LINK),
+                        document=doc or '', url=url,
+                        published_by=request.user)
+                    messages.success(request, f'"{title}" published to the Hub.')
             return redirect('portal:hub_manage')
         if action == 'delete_resource':
             resource = get_object_or_404(

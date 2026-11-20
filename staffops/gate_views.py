@@ -11,7 +11,8 @@ from django.views.decorators.http import require_POST
 
 from portal.middleware import log_activity
 from portal.models import (
-    GradeDefinition, Notification, OpsRole, Student, SupportStaffProfile, User,
+    GradeDefinition, Notification, OpsRole, SchoolBranding, Student,
+    SupportStaffProfile, User,
 )
 from portal.notifications import notify
 
@@ -289,6 +290,8 @@ def movement_print(request):
              .order_by('timestamp'))
     return render(request, 'staffops/gate_print.html', {
         'moves': moves, 'date': day, 'school': school,
+        'branding': SchoolBranding.objects.filter(school=school).first(),
+        'now': timezone.localtime(),
     })
 
 
