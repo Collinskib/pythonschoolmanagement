@@ -173,6 +173,7 @@ TEMPLATES = [
                 'portal.context_processors.academic_info',
                 'portal.context_processors.school_info',
                 'portal.context_processors.breadcrumbs',
+                'portal.context_processors.nav_intro',
                 'portal.context_processors.page_index',
                 'portal.context_processors.notification_info',
                 'portal.context_processors.show_elective_groups',

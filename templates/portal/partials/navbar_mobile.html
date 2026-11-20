@@ -807,6 +807,17 @@
             !panel.classList.contains('open') && window.innerWidth >= 1024);
     }
 
+    {% if nav_intro %}
+    // Just-logged-in intro: open the drawer once so the user discovers the
+    // menu. On phones it auto-closes after a moment — it's a hint, not a wall.
+    setTimeout(() => {
+        window.toggleMobileNav(true);
+        if (window.innerWidth < 1024) {
+            setTimeout(() => window.toggleMobileNav(false), 3200);
+        }
+    }, 350);
+    {% endif %}
+
     // Keep backdrop/push classes consistent if the window crosses the breakpoint.
     window.addEventListener('resize', () => {
         if (panel.classList.contains('open')) window.toggleMobileNav(true);
