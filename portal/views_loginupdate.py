@@ -605,7 +605,16 @@ def hub_member_document(request, pk):
         raise Http404()
     if not doc.file or not doc.file.storage.exists(doc.file.name):
         raise Http404('Document file not found.')
-    resp = FileResponse(doc.file.open('rb'))
+    fh = doc.file.open('rb')
+    try:
+        validate_pdf_upload(fh)
+    except ValidationError:
+        fh.close()
+        return HttpResponse(
+            'This document file is damaged — the upload was incomplete. '
+            'Please ask the administrator to re-upload it.',
+            status=422, content_type='text/plain')
+    resp = FileResponse(fh)
     resp['Content-Disposition'] = (
         f'inline; filename="{os.path.basename(doc.file.name)}"')
     return resp
@@ -706,6 +715,14 @@ def hub_resource_file(request, pk):
         fh = resource.document.open('rb')
     except (FileNotFoundError, OSError):
         raise Http404('File not found on server.')
+    try:
+        validate_pdf_upload(fh)
+    except ValidationError:
+        fh.close()
+        return HttpResponse(
+            'This document file is damaged — the upload was incomplete. '
+            'Please ask the administrator to re-upload it.',
+            status=422, content_type='text/plain')
     return FileResponse(fh, as_attachment=False,
                         filename=resource.document.name.rsplit('/', 1)[-1])
 
