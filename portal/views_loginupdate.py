@@ -615,8 +615,9 @@ def hub_member_document(request, pk):
             'Please ask the administrator to re-upload it.',
             status=422, content_type='text/plain')
     resp = FileResponse(fh)
+    disp = 'attachment' if request.GET.get('dl') == '1' else 'inline'
     resp['Content-Disposition'] = (
-        f'inline; filename="{os.path.basename(doc.file.name)}"')
+        f'{disp}; filename="{os.path.basename(doc.file.name)}"')
     return resp
 
 
@@ -723,7 +724,7 @@ def hub_resource_file(request, pk):
             'This document file is damaged — the upload was incomplete. '
             'Please ask the administrator to re-upload it.',
             status=422, content_type='text/plain')
-    return FileResponse(fh, as_attachment=False,
+    return FileResponse(fh, as_attachment=request.GET.get('dl') == '1',
                         filename=resource.document.name.rsplit('/', 1)[-1])
 
 
