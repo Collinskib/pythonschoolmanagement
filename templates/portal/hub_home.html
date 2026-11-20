@@ -49,14 +49,17 @@
         <div class="space-y-2">
             {% for r in group %}
             {% if r.document or r.url %}
-            <a href="{% if r.document %}{% url 'portal:hub_resource_file' r.pk %}{% else %}{{ r.url }}{% endif %}" target="_blank" rel="noopener" class="flex items-center justify-between p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
-                <div>
+            <div class="flex items-center justify-between gap-2 p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                <a href="{% if r.document %}{% url 'portal:hub_resource_file' r.pk %}{% else %}{{ r.url }}{% endif %}" target="_blank" rel="noopener" class="flex-1 min-w-0">
                     <p class="font-bold text-slate-900 text-sm">{{ r.title }}</p>
                     <p class="text-xs text-slate-500 font-semibold">{% if r.category %}{{ r.get_category_display }} · {% endif %}{% if r.subject %}{{ r.subject }}{% else %}All subjects{% endif %}{% if r.grade %} · {{ r.grade }}{% endif %}{% if r.stream %} · {{ r.stream }}{% endif %}</p>
                     {% if r.description %}<p class="text-xs text-slate-400 font-semibold mt-0.5">{{ r.description }}</p>{% endif %}
-                </div>
-                <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg shrink-0 ml-3 {% if r.source == 'ASSESSMENT' %}bg-indigo-100 text-indigo-700{% else %}bg-sky-100 text-sky-700{% endif %}">{{ r.get_source_display }}</span>
-            </a>
+                </a>
+                <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg shrink-0 {% if r.source == 'ASSESSMENT' %}bg-indigo-100 text-indigo-700{% else %}bg-sky-100 text-sky-700{% endif %}">{{ r.get_source_display }}</span>
+                {% if r.document %}
+                <a href="{% url 'portal:hub_resource_file' r.pk %}?dl=1" class="shrink-0 text-[10px] font-black uppercase tracking-widest px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700" title="Download to your device">⬇ Download</a>
+                {% endif %}
+            </div>
             {% endif %}
             {% endfor %}
         </div>
@@ -71,13 +74,14 @@
         <h2 class="font-black text-slate-900 mb-4">My Documents</h2>
         <div class="space-y-2">
             {% for d in member_docs %}
-            <a href="{% url 'portal:hub_member_document' d.pk %}" target="_blank" rel="noopener" class="flex items-center justify-between p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
-                <div>
+            <div class="flex items-center justify-between gap-2 p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                <a href="{% url 'portal:hub_member_document' d.pk %}" target="_blank" rel="noopener" class="flex-1 min-w-0">
                     <p class="font-bold text-slate-900 text-sm">{{ d.title }}</p>
                     <p class="text-xs text-slate-500 font-semibold">{{ d.uploaded_at|date:"d M Y" }}</p>
-                </div>
-                <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700">Document</span>
-            </a>
+                </a>
+                <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700 shrink-0">Document</span>
+                <a href="{% url 'portal:hub_member_document' d.pk %}?dl=1" class="shrink-0 text-[10px] font-black uppercase tracking-widest px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700" title="Download to your device">⬇ Download</a>
+            </div>
             {% endfor %}
         </div>
     </div>
