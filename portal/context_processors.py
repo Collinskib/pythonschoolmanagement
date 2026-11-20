@@ -64,6 +64,13 @@ def _walk_url_patterns(patterns, namespace=''):
     return pages
 
 
+def nav_intro(request):
+    # One-shot flag set on login — the first page rendered afterwards opens
+    # the nav drawer once so a fresh user discovers the menu.
+    shown = request.user.is_authenticated and request.session.pop('nav_intro', False)
+    return {'nav_intro': bool(shown)}
+
+
 def page_index(request):
     global _search_pages
     if _search_pages is None:
