@@ -16463,6 +16463,15 @@ def generate_reports_html(request):
         if not has_activated_parent and not is_sample:
             parent_code = ParentAccessCode.get_or_create_active(student).code
         
+        # Public-verification token + QR for the browser-printed report card
+        # (same authenticity stamp as the ReportLab download path).
+        from .views_loginupdate import mint_verify_token
+        from .verifyqr import qr_data_uri
+        _vtok = mint_verify_token(
+            school, 'assessment-report', f'{getattr(student, "pk", None) or student.id}',
+            f'{student.first_name} {student.last_name} — {assessment_names}')
+        _vurl = request.build_absolute_uri(_vtok.verify_path())
+
         report = {
             'student': student, 'marks': [], 'total_score': 0, 'total_points': 0, 'subject_count': 0,
             'grade_rank': grade_ranks.get(student.id, "-"),
@@ -16478,6 +16487,8 @@ def generate_reports_html(request):
             'marks_incomplete': False,
             'school_code': school.code if school else '',
             'pathway_recommendation': jss_recommendations.get(student.id),
+            'verify_url': _vurl,
+            'verify_qr': qr_data_uri(_vurl + '?m=qr'),
         }
 
         # Marks Rows

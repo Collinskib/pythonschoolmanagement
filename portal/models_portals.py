@@ -372,6 +372,38 @@ class HubMember(models.Model):
         return f"{self.name} <{self.email}>"
 
 
+def validate_pdf_upload(field_file):
+    """Reject a damaged or truncated PDF upload.
+
+    A truncated upload can still save a file row, but the browser PDF viewer
+    then spins forever because the stream never parses — reported as
+    'document does not open'. Catching it here surfaces a clear error at
+    upload time instead."""
+    from django.core.exceptions import ValidationError
+    name = (getattr(field_file, 'name', '') or '').lower()
+    if not field_file or not name.endswith('.pdf'):
+        return
+    try:
+        head = field_file.read(5)
+        field_file.seek(0)
+    except (OSError, AttributeError):
+        return
+    if head != b'%PDF-':
+        raise ValidationError(
+            'That file is not a valid PDF — please re-upload it.')
+    size = getattr(field_file, 'size', None)
+    if size and size > 1024:
+        try:
+            field_file.seek(max(0, size - 1024))
+            tail = field_file.read()
+            field_file.seek(0)
+        except (OSError, AttributeError):
+            return
+        if b'%%EOF' not in tail:
+            raise ValidationError(
+                'That PDF looks incomplete — please re-upload the full file.')
+
+
 class HubResource(SchoolOwnedModel):
     """A learning resource published to the Mwalimu Hub — e.g. an online
     assessment, an uploaded document, or an external link the platform curates.
@@ -436,6 +468,11 @@ class HubResource(SchoolOwnedModel):
     class Meta:
         ordering = ['-published_at']
 
+    def clean(self):
+        super().clean()
+        if self.document and getattr(self.document, '_committed', True) is False:
+            validate_pdf_upload(self.document)
+
     @property
     def is_multimedia(self):
         return self.category in self.MULTIMEDIA_CATEGORIES
@@ -458,6 +495,11 @@ class HubMemberDocument(models.Model):
 
     class Meta:
         ordering = ['-uploaded_at']
+
+    def clean(self):
+        super().clean()
+        if self.file and getattr(self.file, '_committed', True) is False:
+            validate_pdf_upload(self.file)
 
     def __str__(self):
         who = self.member.name if self.member else 'All members'
