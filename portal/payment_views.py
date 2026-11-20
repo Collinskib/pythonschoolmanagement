@@ -186,6 +186,7 @@ def payment_request_doc(request, reference, kind):
                      or req.verified_by.username)
     feature_label = req.feature.name if req.feature else 'Premium feature'
     amount = req.total_amount
+    from certificates.receipts import generate_document_pdf, amount_in_words
     data = {
         'receipt_no': req.reference,
         'date': paid_on.strftime('%d/%m/%Y'),
@@ -201,11 +202,10 @@ def payment_request_doc(request, reference, kind):
                            if req.payment_note else '')),
         'payment_method': 'M-Pesa',
         'amount': f'{amount:,.2f}',
-        'amount_in_words': f'Kenya shillings {amount:,.0f} only',
+        'amount_in_words': amount_in_words(amount),
         'received_by': confirmer or 'Mwalimu Ease',
         'authorized_by': 'Mwalimu Ease',
     }
-    from certificates.receipts import generate_document_pdf
     doc_type = 'payment' if kind == 'receipt' else 'acknowledgment'
     buf = generate_document_pdf(doc_type, data)
     resp = HttpResponse(buf.read(), content_type='application/pdf')

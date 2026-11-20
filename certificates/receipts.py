@@ -63,7 +63,7 @@ def _draw_text(img, text, x, y, size=24, bold=False, color=(26, 35, 90), align='
 # Coordinates are for the original scanned image sizes.
 # Payment receipt (905 x 1280)
 PAYMENT_FIELDS = {
-    'receipt_no': (795, 312, 14, True),
+    'receipt_no': (778, 302, 14, True),
     'date': (140, 351, 20, False),
     'received_from': (185, 395, 20, False),
     'school_name': (185, 441, 20, False),
@@ -74,10 +74,51 @@ PAYMENT_FIELDS = {
     'description': (185, 626, 18, False),
     'payment_method': (730, 718, 15, False),
     'amount_in_words': (200, 765, 20, False),
-    'amount': (762, 474, 24, True),
+    'amount': (762, 448, 24, True),
     'received_by': (160, 903, 20, False),
     'authorized_by': (715, 903, 20, False),
 }
+
+_ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
+         'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+         'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen',
+         'nineteen']
+_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty',
+         'seventy', 'eighty', 'ninety']
+
+
+def amount_in_words(amount):
+    """'Kenya shillings one hundred and ten only' — receipt wording."""
+    n = int(round(float(amount)))
+
+    def under_thousand(v):
+        parts = []
+        h, rem = divmod(v, 100)
+        if h:
+            parts.append(f'{_ONES[h]} hundred')
+        if rem:
+            if h:
+                parts.append('and')
+            if rem < 20:
+                parts.append(_ONES[rem])
+            else:
+                t, u = divmod(rem, 10)
+                parts.append(_TENS[t] + (f'-{_ONES[u]}' if u else ''))
+        return ' '.join(parts)
+
+    if n <= 0:
+        return 'Kenya shillings zero only'
+    parts = []
+    millions, rem = divmod(n, 1_000_000)
+    thousands, rest = divmod(rem, 1_000)
+    if millions:
+        parts.append(f'{under_thousand(millions)} million')
+    if thousands:
+        parts.append(f'{under_thousand(thousands)} thousand')
+    if rest:
+        parts.append(under_thousand(rest))
+    return 'Kenya shillings ' + ' '.join(parts) + ' only'
+
 
 # Acknowledgment note (1074 x 1280)
 ACKNOWLEDGMENT_FIELDS = {

@@ -6554,6 +6554,9 @@ def parent_login_redirect(request):
 
 class CustomLoginView(LoginView):
     template_name = 'portal/login.html'
+    # Logged-in users hitting /login/ were shown the form again inside the
+    # app chrome — bounce them straight to their dashboard instead.
+    redirect_authenticated_user = True
 
     def get_success_url(self):
         # Redirect support staff to a custom dashboard

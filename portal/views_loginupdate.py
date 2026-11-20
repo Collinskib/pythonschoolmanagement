@@ -744,14 +744,13 @@ def hub_member_doc(request, pk, kind):
         messages.error(request, 'Documents are issued once payment is confirmed.')
         return redirect('portal:hub_manage' if is_admin else 'portal:hub_home')
 
-    from certificates.receipts import generate_document_pdf
+    from certificates.receipts import generate_document_pdf, amount_in_words
     confirmer = ''
     if member.approved_by:
         confirmer = (member.approved_by.get_full_name()
                      or member.approved_by.username)
     amount = member.amount or HubMember.FEE
-    words = ('One hundred shillings only' if amount == 100
-             else f'Kenya shillings {amount:,.0f} only')
+    words = amount_in_words(amount)
     data = {
         'receipt_no': f'HUB/{member.paid_at:%Y}/{member.pk:04d}',
         'date': member.paid_at.strftime('%d/%m/%Y'),
