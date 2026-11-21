@@ -1,0 +1,34 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Credit Transfer | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto px-4 py-10">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center">
+        <div class="w-12 h-12 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl font-black">✓</div>
+        <h1 class="text-xl font-black text-slate-900 mt-3">Credit transferred</h1>
+        <p class="text-sm text-slate-500 mt-2 leading-relaxed">
+            KES {{ transfer.amount|floatformat:2 }} moved from
+            <b>{{ transfer.from_student.first_name }} {{ transfer.from_student.last_name }}</b>
+            to <b>{{ transfer.to_student.first_name }} {{ transfer.to_student.last_name }}</b>.
+            Download the two documents below.
+        </p>
+
+        <div class="mt-6 space-y-3">
+            <a href="{% url 'portal:transfer_receipt_pdf' transfer.pk %}" target="_blank"
+               class="block w-full rounded-xl bg-slate-900 text-white font-bold py-3 px-4 text-sm hover:bg-slate-800 transition">
+                Receipt for {{ transfer.to_student.first_name }} {{ transfer.to_student.last_name }}
+            </a>
+            <a href="{% url 'portal:transfer_note_pdf' transfer.pk %}" target="_blank"
+               class="block w-full rounded-xl border-2 border-slate-900 text-slate-900 font-bold py-3 px-4 text-sm hover:bg-slate-50 transition">
+                Credit transfer note (details)
+            </a>
+            <a href="{% url 'portal:record_payment' %}"
+               class="block w-full text-sm text-slate-500 hover:text-slate-700 pt-1">
+                ← Back to payments
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

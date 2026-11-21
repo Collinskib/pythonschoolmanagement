@@ -2343,7 +2343,7 @@ def transfer_credit(request):
     dst_name = f"{dst.first_name} {dst.last_name} ({dst.admission_number})"
     initiator = f"{initiator_name} ({initiator_rel}" + (f", ID {initiator_id}" if initiator_id else "") + ")"
     with transaction.atomic():
-        CreditTransfer.objects.create(
+        ct = CreditTransfer.objects.create(
             school=school, from_student=src, to_student=dst, amount=amount,
             transfer_group=group, initiator_name=initiator_name,
             initiator_id_number=initiator_id, initiator_relationship=initiator_rel,
@@ -2367,7 +2367,160 @@ def transfer_credit(request):
         details=f"transfer:{group} | initiator: {initiator}",
         category='UPDATE',
     )
-    return redirect('portal:record_payment')
+    return redirect('portal:transfer_documents', transfer_id=ct.pk)
+
+
+def _get_transfer_for_request(request, transfer_id):
+    """Fetch a CreditTransfer the caller may see — finance admin, or the class
+    teacher of either student."""
+    transfer = get_object_or_404(
+        CreditTransfer.objects.select_related(
+            'from_student', 'to_student', 'recorded_by'),
+        pk=transfer_id, school=request.user.school)
+    if _finance_admin(request.user):
+        return transfer
+    teacher = getattr(request.user, 'teacher_profile', None)
+    if (_is_class_teacher_of_student(teacher, transfer.from_student)
+            or _is_class_teacher_of_student(teacher, transfer.to_student)):
+        return transfer
+    return None
+
+
+@login_required
+def transfer_documents(request, transfer_id):
+    """Post-transfer landing page — download links for the receipt and the
+    transfer note."""
+    transfer = _get_transfer_for_request(request, transfer_id)
+    if transfer is None:
+        messages.error(request, "Access Denied.")
+        return redirect('portal:dashboard')
+    return render(request, 'portal/finance/transfer_documents.html',
+                  {'transfer': transfer})
+
+
+@login_required
+def transfer_receipt_pdf(request, transfer_id):
+    """Branded payment receipt for the credit the receiving student got."""
+    transfer = _get_transfer_for_request(request, transfer_id)
+    if transfer is None:
+        messages.error(request, "Access Denied.")
+        return redirect('portal:dashboard')
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+    from certificates.receipts import generate_document_pdf, amount_in_words
+    school = request.user.school
+    src = transfer.from_student
+    dst = transfer.to_student
+    src_name = f"{src.first_name} {src.last_name} ({src.admission_number})"
+    dst_name = f"{dst.first_name} {dst.last_name} ({dst.admission_number})"
+    data = {
+        'receipt_no': f"TRF-{transfer.pk:05d}",
+        'date': transfer.created_at.strftime('%d/%m/%Y'),
+        'received_from': src_name,
+        'school_name': school.name,
+        'address': school.address or '',
+        'phone': school.phone or '',
+        'email': school.recovery_email or '',
+        'payment_for': f"Credit transfer to {dst_name}",
+        'description': (f"Initiated by {transfer.initiator_name} "
+                        f"({transfer.initiator_relationship})"),
+        'payment_method': 'Credit transfer',
+        'amount': f"{transfer.amount:,.2f}",
+        'amount_in_words': amount_in_words(transfer.amount),
+        'received_by': (transfer.recorded_by.get_full_name()
+                        if transfer.recorded_by else ''),
+        'authorized_by': school.name,
+    }
+    pdf = generate_document_pdf('payment', data)
+    resp = HttpResponse(pdf.getvalue(), content_type='application/pdf')
+    resp['Content-Disposition'] = (
+        f'inline; filename="credit_transfer_receipt_{transfer.pk}.pdf"')
+    return resp
+
+
+@login_required
+def transfer_note_pdf(request, transfer_id):
+    """Branded transfer note — full transfer details on the school letterhead."""
+    transfer = _get_transfer_for_request(request, transfer_id)
+    if transfer is None:
+        messages.error(request, "Access Denied.")
+        return redirect('portal:dashboard')
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+    from certificates.receipts import amount_in_words
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import (BaseDocTemplate, Frame, PageTemplate,
+                                    Table, TableStyle, Paragraph, Spacer)
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from .views_portals import _pdf_header
+
+    school = request.user.school
+    branding = SchoolBranding.objects.filter(school=school).first()
+    src = transfer.from_student
+    dst = transfer.to_student
+    src_name = f"{src.first_name} {src.last_name} ({src.admission_number})"
+    dst_name = f"{dst.first_name} {dst.last_name} ({dst.admission_number})"
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = (
+        f'inline; filename="credit_transfer_note_{transfer.pk}.pdf"')
+    doc = BaseDocTemplate(resp, pagesize=A4, topMargin=12*mm,
+                          bottomMargin=30*mm, leftMargin=14*mm,
+                          rightMargin=14*mm)
+    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height,
+                  id='normal')
+
+    def _footer(c, d):
+        _draw_pdf_signature_footer(c, d, branding=branding, user=request.user,
+                                   officer_role='Recorded By')
+
+    doc.addPageTemplates(
+        [PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+    styles = getSampleStyleSheet()
+    body = ParagraphStyle('TNBody', fontSize=10.5, leading=14)
+    els = []
+    _pdf_header(els, school, branding, 'CREDIT TRANSFER NOTE', styles)
+    els.append(Spacer(1, 4 * mm))
+    els.append(Paragraph(
+        f"This note confirms that <b>KES {transfer.amount:,.2f}</b> "
+        f"({amount_in_words(transfer.amount).capitalize()}) of learner "
+        f"credit was moved between the students below. Both ledger entries "
+        f"were posted on {transfer.created_at.strftime('%d %b %Y')}.", body))
+    els.append(Spacer(1, 5 * mm))
+    label = ParagraphStyle('TNLabel', fontSize=9, leading=12,
+                           textColor=colors.HexColor('#64748b'),
+                           fontName='Helvetica-Bold')
+    value = ParagraphStyle('TNValue', fontSize=10.5, leading=13)
+    rows = [
+        ['Transfer Ref', f"TRF-{transfer.pk:05d}"],
+        ['Date', transfer.created_at.strftime('%d/%m/%Y')],
+        ['From Student (credit moved out)', src_name],
+        ['To Student (credit received)', dst_name],
+        ['Amount', f"KES {transfer.amount:,.2f}"],
+        ['Amount in Words', amount_in_words(transfer.amount).capitalize()],
+        ['Initiated By', transfer.initiator_name],
+        ['ID / Passport No.', transfer.initiator_id_number or '—'],
+        ['Relationship to Student', transfer.initiator_relationship],
+        ['Recorded By', (transfer.recorded_by.get_full_name()
+                         if transfer.recorded_by else '—')],
+    ]
+    table = Table(
+        [[Paragraph(k, label), Paragraph(v, value)] for k, v in rows],
+        colWidths=[doc.width * 0.36, doc.width * 0.64])
+    table.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cdced1')),
+        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f0f1f2')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+    ]))
+    els.append(table)
+    doc.build(els)
+    return resp
 
 
 @login_required

@@ -10,7 +10,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
-from reportlab.lib.pagesizes import A4, portrait
+from reportlab.lib.pagesizes import A4, A5, portrait
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
@@ -24,6 +24,56 @@ RECEIPT_IMAGES = {
 
 FONT_PATH = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
 BOLD_FONT_PATH = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+
+BRAND_LOGO_PATH = os.path.join(
+    settings.BASE_DIR, 'static', 'icons', 'mwalimu_logo.png')
+
+# Where the legacy navy logo sits on each scanned template (source px) and
+# where the faint brand watermark is centred.
+_BRAND_OVERLAY = {
+    'payment': {
+        'logo_box': (48, 88, 242, 242),
+        'wm_center': (452, 720), 'wm_size': 540,
+    },
+    'acknowledgment': {
+        'logo_box': (62, 72, 264, 264),
+        'wm_center': (537, 700), 'wm_size': 600,
+    },
+    'license': {
+        'logo_box': (62, 72, 264, 264),
+        'wm_center': (537, 700), 'wm_size': 600,
+    },
+}
+
+
+def _brand_logo():
+    try:
+        return Image.open(BRAND_LOGO_PATH).convert('RGBA')
+    except Exception:
+        return None
+
+
+def _apply_brand_overlay(img, doc_type):
+    """Swap the scanned legacy logo for the current Mwalimu Ease mark and lay
+    a faint watermark across the body so it shows clearly on printouts."""
+    cfg = _BRAND_OVERLAY.get(doc_type)
+    logo = _brand_logo()
+    if not cfg or logo is None:
+        return img
+    x0, y0, x1, y1 = cfg['logo_box']
+    # Clear the old navy mark — the header band is plain white here.
+    ImageDraw.Draw(img).rectangle([x0, y0, x1, y1], fill=(255, 255, 255))
+    side = min(x1 - x0, y1 - y0) - 6
+    mark = logo.resize((side, side), Image.LANCZOS)
+    img.paste(mark, ((x0 + x1 - side) // 2, (y0 + y1 - side) // 2), mark)
+
+    wm = logo.resize((cfg['wm_size'], cfg['wm_size']), Image.LANCZOS)
+    faded = wm.copy()
+    alpha = faded.getchannel('A').point(lambda a: int(a * 0.10))
+    faded.putalpha(alpha)
+    cx, cy = cfg['wm_center']
+    img.paste(faded, (cx - cfg['wm_size'] // 2, cy - cfg['wm_size'] // 2), faded)
+    return img
 
 
 def _get_font(size, bold=False):
@@ -304,6 +354,7 @@ def _fill_license(img, data, positions=None):
 
 def generate_document_image(doc_type, data, positions=None):
     img = _load_image(doc_type)
+    img = _apply_brand_overlay(img, doc_type)
     if doc_type == 'payment':
         _fill_payment(img, data, positions=positions)
     elif doc_type == 'acknowledgment':
@@ -313,9 +364,9 @@ def generate_document_image(doc_type, data, positions=None):
     return img
 
 
-def _pdf_buffer_for_image(img):
-    """Fit an RGB image onto a portrait A4 PDF page, centered and scaled."""
-    page_w, page_h = A4
+def _pdf_buffer_for_image(img, page_size):
+    """Fit an RGB image onto a portrait PDF page, centered and scaled."""
+    page_w, page_h = page_size
     img_w, img_h = img.size
     scale = min(page_w / img_w, page_h / img_h)
     draw_w = img_w * scale
@@ -324,7 +375,7 @@ def _pdf_buffer_for_image(img):
     y = (page_h - draw_h) / 2
 
     buffer = io.BytesIO()
-    c = canvas.Canvas(buffer, pagesize=portrait(A4))
+    c = canvas.Canvas(buffer, pagesize=portrait(page_size))
     c.drawImage(ImageReader(img), x, y, width=draw_w, height=draw_h)
     c.showPage()
     c.save()
@@ -334,7 +385,9 @@ def _pdf_buffer_for_image(img):
 
 def generate_document_pdf(doc_type, data, positions=None):
     img = generate_document_image(doc_type, data, positions=positions)
-    return _pdf_buffer_for_image(img)
+    # Payment receipts print on one A5 page; notes and licenses stay A4.
+    page_size = A5 if doc_type == 'payment' else A4
+    return _pdf_buffer_for_image(img, page_size)
 
 
 def _collect_data(doc_type, request):
