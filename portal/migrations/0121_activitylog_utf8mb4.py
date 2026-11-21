@@ -14,6 +14,8 @@ def convert_activitylog_to_utf8mb4(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+    # ALTER TABLE on MySQL can't run inside the migration transaction.
+    atomic = False
 
     dependencies = [
         ('portal', '0120_hubresource_category_hubresource_grade_and_more'),
