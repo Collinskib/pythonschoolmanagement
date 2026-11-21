@@ -184,17 +184,17 @@ ACKNOWLEDGMENT_FIELDS = {
 
 # Certificate of license (1074 x 1280)
 LICENSE_FIELDS = {
-    'school_name': (537, 420, 30, True),
-    'reg_no': (537, 470, 20, False),
-    'license_key': (300, 545, 20, False),
-    'license_type': (720, 545, 20, False),
-    'issue_date': (300, 585, 20, False),
-    'expiry_date': (720, 585, 20, False),
-    'max_users': (300, 625, 20, False),
-    'max_students': (720, 625, 20, False),
-    'max_teachers': (300, 665, 20, False),
-    'status': (720, 665, 20, False),
-    'date_of_issue': (720, 895, 20, False),
+    'school_name': (545, 524, 30, True),
+    'reg_no': (515, 576, 18, False),
+    'license_key': (275, 732, 20, False),
+    'license_type': (725, 732, 20, False),
+    'issue_date': (275, 777, 20, False),
+    'expiry_date': (725, 777, 20, False),
+    'max_users': (275, 821, 20, False),
+    'max_students': (725, 821, 20, False),
+    'max_teachers': (275, 867, 20, False),
+    'status': (725, 867, 20, False),
+    'date_of_issue': (780, 968, 20, False),
 }
 
 FIELDS_CONFIG = {
@@ -292,17 +292,17 @@ CSS_ORIGINS = {
         'width': 1074,
         'height': 1280,
         'fields': {
-            'school_name': {'x': 537, 'y': 380, 'size': 30, 'bold': True, 'align': 'center', 'width': 500},
-            'reg_no': {'x': 537, 'y': 430, 'size': 20, 'align': 'center', 'width': 500},
-            'license_key': {'x': 300, 'y': 549, 'size': 20, 'width': 240},
-            'license_type': {'x': 720, 'y': 549, 'size': 20, 'width': 240},
-            'issue_date': {'x': 300, 'y': 595, 'size': 20, 'width': 240},
-            'expiry_date': {'x': 720, 'y': 595, 'size': 20, 'width': 240},
-            'max_users': {'x': 300, 'y': 652, 'size': 20, 'width': 240},
-            'max_students': {'x': 720, 'y': 652, 'size': 20, 'width': 240},
-            'max_teachers': {'x': 300, 'y': 720, 'size': 20, 'width': 240},
-            'status': {'x': 720, 'y': 720, 'size': 20, 'width': 240},
-            'date_of_issue': {'x': 720, 'y': 860, 'size': 20, 'width': 240},
+            'school_name': {'x': 545, 'y': 524, 'size': 30, 'bold': True, 'align': 'center', 'width': 550},
+            'reg_no': {'x': 560, 'y': 576, 'size': 18, 'width': 240},
+            'license_key': {'x': 275, 'y': 732, 'size': 20, 'width': 240},
+            'license_type': {'x': 725, 'y': 732, 'size': 20, 'width': 240},
+            'issue_date': {'x': 275, 'y': 777, 'size': 20, 'width': 240},
+            'expiry_date': {'x': 725, 'y': 777, 'size': 20, 'width': 240},
+            'max_users': {'x': 275, 'y': 821, 'size': 20, 'width': 240},
+            'max_students': {'x': 725, 'y': 821, 'size': 20, 'width': 240},
+            'max_teachers': {'x': 275, 'y': 867, 'size': 20, 'width': 240},
+            'status': {'x': 725, 'y': 867, 'size': 20, 'width': 240},
+            'date_of_issue': {'x': 780, 'y': 968, 'size': 20, 'width': 240},
         },
     },
 }
@@ -348,7 +348,7 @@ def _fill_license(img, data, positions=None):
         text = data.get(key, '') or ''
         if key in positions:
             x, y = positions[key]
-        align = 'center' if key in ('school_name', 'reg_no') else 'left'
+        align = 'center' if key in ('school_name', 'date_of_issue') else 'left'
         _draw_text(img, text, x, y, size=size, bold=bold, align=align)
 
 

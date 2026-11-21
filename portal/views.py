@@ -2508,6 +2508,94 @@ def transfer_note_pdf(request, transfer_id):
     return resp
 
 
+def _license_certificate_data(school):
+    """Auto-filled values for the school's Certificate of License."""
+    import hashlib
+    from datetime import date
+
+    students = Student.objects.filter(school=school, is_alumni=False)
+    total_students = students.count()
+    total_teachers = TeacherProfile.objects.filter(school=school).count()
+
+    # A learner counts as paid-for only when at least one invoice exists and
+    # every billed amount on their account is fully settled.
+    settled = set()
+    for row in (StudentFee.objects.filter(school=school)
+                .values('student_id')
+                .annotate(due=Sum('amount_due'), paid=Sum('amount_paid'))):
+        if row['due'] and row['paid'] >= row['due']:
+            settled.add(row['student_id'])
+    paid_students = sum(1 for sid in students.values_list('id', flat=True)
+                        if sid in settled)
+    if total_students > 0 and paid_students == total_students:
+        status = 'PAID'
+    elif paid_students == 0:
+        status = 'NOT PAID'
+    else:
+        status = 'PARTIALLY'
+
+    raw = hashlib.sha256(
+        f"license:{school.code}:{school.pk}".encode()).hexdigest().upper()
+    license_key = 'ME-' + '-'.join(raw[i:i + 4] for i in range(0, 12, 4))
+    reg_no = school.registration_code or f"ME-REG-{school.code}-{school.pk:04d}"
+    issue = school.created_at.date() if school.created_at else date.today()
+    expiry = school.pro_expiry_date or date(issue.year + 1, issue.month,
+                                          min(issue.day, 28))
+
+    return {
+        'school_name': school.name,
+        'reg_no': reg_no,
+        'license_key': license_key,
+        'license_type': 'PREMIUM',
+        'issue_date': issue.strftime('%d/%m/%Y'),
+        'expiry_date': expiry.strftime('%d/%m/%Y'),
+        'max_users': str(total_students + total_teachers),
+        'max_students': str(total_students),
+        'max_teachers': str(total_teachers),
+        'status': status,
+        'date_of_issue': date.today().strftime('%d/%m/%Y'),
+    }
+
+
+@login_required
+def license_certificate(request):
+    """Certificate of License page — preview plus PDF download."""
+    if request.user.role != 'ADMIN':
+        messages.error(request, "Access Denied.")
+        return redirect('portal:dashboard')
+    school = request.user.school
+    return render(request, 'portal/license_certificate.html', {
+        'school': school,
+        'cert': _license_certificate_data(school),
+    })
+
+
+@login_required
+def license_certificate_preview(request):
+    if request.user.role != 'ADMIN':
+        raise Http404
+    from certificates.receipts import generate_document_image
+    img = generate_document_image(
+        'license', _license_certificate_data(request.user.school))
+    buffer = io.BytesIO()
+    img.save(buffer, format='PNG')
+    buffer.seek(0)
+    return HttpResponse(buffer.getvalue(), content_type='image/png')
+
+
+@login_required
+def license_certificate_pdf(request):
+    if request.user.role != 'ADMIN':
+        raise Http404
+    from certificates.receipts import generate_document_pdf
+    pdf = generate_document_pdf(
+        'license', _license_certificate_data(request.user.school))
+    resp = HttpResponse(pdf.getvalue(), content_type='application/pdf')
+    resp['Content-Disposition'] = (
+        'inline; filename="certificate_of_license.pdf"')
+    return resp
+
+
 @login_required
 def payment_receipt_group(request, group):
     """Printable receipt for every transaction recorded in one payment action."""
