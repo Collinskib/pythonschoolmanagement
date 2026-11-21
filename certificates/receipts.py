@@ -32,15 +32,15 @@ BRAND_LOGO_PATH = os.path.join(
 # where the faint brand watermark is centred.
 _BRAND_OVERLAY = {
     'payment': {
-        'logo_box': (48, 88, 242, 242),
+        'logo_box': (44, 50, 211, 236),
         'wm_center': (452, 720), 'wm_size': 540,
     },
     'acknowledgment': {
-        'logo_box': (62, 72, 264, 264),
+        'logo_box': (62, 52, 258, 266),
         'wm_center': (537, 700), 'wm_size': 600,
     },
     'license': {
-        'logo_box': (62, 72, 264, 264),
+        'logo_box': (62, 52, 258, 266),
         'wm_center': (537, 700), 'wm_size': 600,
     },
 }
