@@ -301,12 +301,19 @@ def mwalimu_hub(request):
         return HttpResponse(f.read(), content_type='text/html')
 
 def mwalimu_hub_products(request):
-    """Return the Mwalimu Hub product catalog as JSON."""
-    products_path = settings.BASE_DIR / 'data' / 'products.json'
-    if not products_path.exists():
-        return JsonResponse([], safe=False)
-    with open(products_path, 'r', encoding='utf-8') as f:
-        return JsonResponse(json.load(f), safe=False)
+    """Live product catalog straight from the DB — the products.json snapshot
+    went stale whenever deploy rsync overwrote it."""
+    from mwalimuhub.models import Product
+    products = [{
+        'id': p.id,
+        'name': p.name,
+        'desc': p.description,
+        'price': int(p.price),
+        'image': p.image.name if p.image else '',
+        'category': p.category.name if p.category else '',
+        'grade': p.grade or '',
+    } for p in Product.objects.select_related('category').order_by('id')]
+    return JsonResponse(products, safe=False)
 
 def _finance_admin(user):
     """True for ADMIN or a support-staff member assigned the Bursar role."""
