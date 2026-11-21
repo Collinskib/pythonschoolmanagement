@@ -1,0 +1,48 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Certificate of License | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="min-h-screen py-8">
+    <div class="max-w-3xl mx-auto px-4">
+        <div class="flex items-center justify-between mb-6">
+            <div>
+                <h1 class="text-2xl font-black text-slate-900">Certificate of License</h1>
+                <p class="text-sm text-slate-500">Auto-generated for {{ school.name }} · {{ cert.license_type }}</p>
+            </div>
+            <a href="{% url 'portal:license_certificate_pdf' %}" target="_blank"
+               class="px-5 py-2.5 bg-slate-900 text-white rounded-xl font-bold text-sm hover:bg-slate-700 transition-colors">
+                Download PDF
+            </a>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <div class="bg-white rounded-2xl border border-slate-100 p-4">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Status</p>
+                <p class="text-lg font-black {% if cert.status == 'PAID' %}text-emerald-600{% elif cert.status == 'NOT PAID' %}text-rose-500{% else %}text-amber-500{% endif %}">{{ cert.status }}</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-100 p-4">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">License Type</p>
+                <p class="text-lg font-black text-slate-900">{{ cert.license_type }}</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-100 p-4">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Max Users</p>
+                <p class="text-lg font-black text-slate-900">{{ cert.max_users }}</p>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-100 p-4">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">Reg. No.</p>
+                <p class="text-lg font-black text-slate-900 truncate" title="{{ cert.reg_no }}">{{ cert.reg_no }}</p>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm">
+            <img src="{% url 'portal:license_certificate_preview' %}" alt="Certificate of License"
+                 class="w-full rounded-xl border border-slate-200">
+        </div>
+
+        <p class="text-center text-xs text-slate-400 mt-4">
+            License key {{ cert.license_key }} · Issued {{ cert.issue_date }} · Expires {{ cert.expiry_date }}
+        </p>
+    </div>
+</div>
+{% endblock %}
