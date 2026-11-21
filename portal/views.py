@@ -2406,44 +2406,20 @@ def transfer_documents(request, transfer_id):
 
 
 @login_required
-def transfer_receipt_pdf(request, transfer_id):
-    """Branded payment receipt for the credit the receiving student got."""
+def transfer_receipt(request, transfer_id):
+    """Normal school fee receipt (school letterhead, A5 print) for the credit
+    the receiving student got — same layout as the record-payment receipt."""
     transfer = _get_transfer_for_request(request, transfer_id)
     if transfer is None:
         messages.error(request, "Access Denied.")
         return redirect('portal:dashboard')
-    denied = pdf_gate_school(request)
-    if denied:
-        return denied
-    from certificates.receipts import generate_document_pdf, amount_in_words
     school = request.user.school
-    src = transfer.from_student
-    dst = transfer.to_student
-    src_name = f"{src.first_name} {src.last_name} ({src.admission_number})"
-    dst_name = f"{dst.first_name} {dst.last_name} ({dst.admission_number})"
-    data = {
-        'receipt_no': f"TRF-{transfer.pk:05d}",
-        'date': transfer.created_at.strftime('%d/%m/%Y'),
-        'received_from': src_name,
-        'school_name': school.name,
-        'address': school.address or '',
-        'phone': school.phone or '',
-        'email': school.recovery_email or '',
-        'payment_for': f"Credit transfer to {dst_name}",
-        'description': (f"Initiated by {transfer.initiator_name} "
-                        f"({transfer.initiator_relationship})"),
-        'payment_method': 'Credit transfer',
-        'amount': f"{transfer.amount:,.2f}",
-        'amount_in_words': amount_in_words(transfer.amount),
-        'received_by': (transfer.recorded_by.get_full_name()
-                        if transfer.recorded_by else ''),
-        'authorized_by': school.name,
-    }
-    pdf = generate_document_pdf('payment', data)
-    resp = HttpResponse(pdf.getvalue(), content_type='application/pdf')
-    resp['Content-Disposition'] = (
-        f'inline; filename="credit_transfer_receipt_{transfer.pk}.pdf"')
-    return resp
+    return render(request, 'portal/finance/transfer_receipt.html', {
+        'transfer': transfer,
+        'student': transfer.to_student,
+        'school': school,
+        'branding': SchoolBranding.objects.filter(school=school).first(),
+    })
 
 
 @login_required
@@ -2488,6 +2464,8 @@ def transfer_note_pdf(request, transfer_id):
     doc.addPageTemplates(
         [PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
     styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8,
+                              textColor=colors.HexColor('#5d5f60')))
     body = ParagraphStyle('TNBody', fontSize=10.5, leading=14)
     els = []
     _pdf_header(els, school, branding, 'CREDIT TRANSFER NOTE', styles)
