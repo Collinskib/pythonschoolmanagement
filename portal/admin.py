@@ -436,7 +436,7 @@ class SchoolAdmin(admin.ModelAdmin):
 
         def build():
             styles = getSampleStyleSheet()
-            title = ParagraphStyle('title', fontSize=18, textColor=colors.HexColor('#0f172a'), spaceAfter=16, fontName='Helvetica-Bold')
+            title = ParagraphStyle('title', fontSize=16, textColor=colors.HexColor('#0f172a'), spaceAfter=10, fontName='Helvetica-Bold')
             label = ParagraphStyle('label', fontSize=10, textColor=colors.HexColor('#475569'), fontName='Helvetica-Bold')
             value = ParagraphStyle('value', fontSize=10, textColor=colors.HexColor('#0f172a'), fontName='Helvetica')
             rows = [
@@ -464,13 +464,13 @@ class SchoolAdmin(admin.ModelAdmin):
                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                 ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
                 ('FONTSIZE', (0, 0), (-1, 0), 11),
-                ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
+                ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
                 ('BACKGROUND', (0, 1), (-1, -1), colors.whitesmoke),
                 ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
                 ('LEFTPADDING', (0, 0), (-1, -1), 12),
                 ('RIGHTPADDING', (0, 0), (-1, -1), 12),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-                ('TOPPADDING', (0, 0), (-1, -1), 8),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+                ('TOPPADDING', (0, 0), (-1, -1), 4),
                 ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
             ]))
             return [Paragraph(f"{data['school'].name} — School Report", title), Spacer(1, 0.2 * inch), t]
