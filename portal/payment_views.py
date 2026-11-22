@@ -210,7 +210,7 @@ def payment_request_doc(request, reference, kind):
     buf = generate_document_pdf(doc_type, data)
     resp = HttpResponse(buf.read(), content_type='application/pdf')
     resp['Content-Disposition'] = (
-        f'inline; filename="{req.reference}_{kind}.pdf"')
+        f'attachment; filename="{req.reference}_{kind}.pdf"')
     return resp
 
 

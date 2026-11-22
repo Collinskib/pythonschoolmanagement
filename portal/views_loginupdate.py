@@ -772,7 +772,7 @@ def hub_member_doc(request, pk, kind):
     doc_type = 'payment' if kind == 'receipt' else 'acknowledgment'
     buf = generate_document_pdf(doc_type, data)
     resp = HttpResponse(buf.read(), content_type='application/pdf')
-    resp['Content-Disposition'] = f'inline; filename="hub_{kind}_{member.pk}.pdf"'
+    resp['Content-Disposition'] = f'attachment; filename="hub_{kind}_{member.pk}.pdf"'
     return resp
 
 

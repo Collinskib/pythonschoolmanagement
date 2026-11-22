@@ -2592,7 +2592,7 @@ def license_certificate_pdf(request):
         'license', _license_certificate_data(request.user.school))
     resp = HttpResponse(pdf.getvalue(), content_type='application/pdf')
     resp['Content-Disposition'] = (
-        'inline; filename="certificate_of_license.pdf"')
+        'attachment; filename="certificate_of_license.pdf"')
     return resp
 
 
