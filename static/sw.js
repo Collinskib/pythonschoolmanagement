@@ -1,5 +1,5 @@
 // Bump this on every deploy that changes static assets or pages.
-const CACHE_VERSION = 'v10';
+const CACHE_VERSION = 'v11';
 const STATIC_CACHE = `mwalimu-ease-static-${CACHE_VERSION}`;
 const PAGE_CACHE = `mwalimu-ease-pages-${CACHE_VERSION}`;
 const IMAGE_CACHE = `mwalimu-ease-images-${CACHE_VERSION}`;
