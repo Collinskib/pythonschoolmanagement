@@ -28,21 +28,13 @@ BOLD_FONT_PATH = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 BRAND_LOGO_PATH = os.path.join(
     settings.BASE_DIR, 'static', 'icons', 'mwalimu_logo.png')
 
-# Where the legacy navy logo sits on each scanned template (source px) and
-# where the faint brand watermark is centred.
+# Where the legacy navy logo sits on each scanned template (source px).
+# The faint brand watermark is baked into the template images themselves so
+# it always matches the official letterhead exactly.
 _BRAND_OVERLAY = {
-    'payment': {
-        'logo_box': (44, 50, 211, 236),
-        'wm_center': (452, 720), 'wm_size': 540,
-    },
-    'acknowledgment': {
-        'logo_box': (62, 52, 258, 266),
-        'wm_center': (537, 700), 'wm_size': 600,
-    },
-    'license': {
-        'logo_box': (62, 52, 258, 266),
-        'wm_center': (537, 700), 'wm_size': 600,
-    },
+    'payment': {'logo_box': (44, 50, 211, 236)},
+    'acknowledgment': {'logo_box': (62, 52, 258, 266)},
+    'license': {'logo_box': (62, 52, 258, 266)},
 }
 
 
@@ -54,8 +46,7 @@ def _brand_logo():
 
 
 def _apply_brand_overlay(img, doc_type):
-    """Swap the scanned legacy logo for the current Mwalimu Ease mark and lay
-    a faint watermark across the body so it shows clearly on printouts."""
+    """Swap the scanned legacy logo for the current Mwalimu Ease mark."""
     cfg = _BRAND_OVERLAY.get(doc_type)
     logo = _brand_logo()
     if not cfg or logo is None:
@@ -66,13 +57,6 @@ def _apply_brand_overlay(img, doc_type):
     side = min(x1 - x0, y1 - y0) - 6
     mark = logo.resize((side, side), Image.LANCZOS)
     img.paste(mark, ((x0 + x1 - side) // 2, (y0 + y1 - side) // 2), mark)
-
-    wm = logo.resize((cfg['wm_size'], cfg['wm_size']), Image.LANCZOS)
-    faded = wm.copy()
-    alpha = faded.getchannel('A').point(lambda a: int(a * 0.10))
-    faded.putalpha(alpha)
-    cx, cy = cfg['wm_center']
-    img.paste(faded, (cx - cfg['wm_size'] // 2, cy - cfg['wm_size'] // 2), faded)
     return img
 
 
