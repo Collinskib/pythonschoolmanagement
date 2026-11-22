@@ -278,33 +278,63 @@ def _css_positions(doc_type):
     return positions
 
 
-def _fill_payment(img, data, positions=None):
+# Max rendered width (px) per field, so values shrink to fit their printed
+# slot instead of protruding past the letterhead's lines and boxes.
+MAX_WIDTHS = {
+    'payment': {
+        'receipt_no': 118, 'date': 170, 'received_from': 470,
+        'school_name': 470, 'address': 490, 'phone': 230,
+        'email': 215, 'payment_for': 470, 'description': 480,
+        'payment_method': 135, 'amount_in_words': 500,
+        'amount': 120, 'received_by': 240, 'authorized_by': 195,
+    },
+    'acknowledgment': {
+        'date': 215, 'received_from': 500, 'school_name': 500,
+        'payment_for': 500, 'amount': 415, 'payment_method': 500,
+        'received_by': 235, 'authorized_by': 230,
+    },
+    'license': {
+        'school_name': 470, 'reg_no': 148, 'license_key': 190,
+        'license_type': 190, 'issue_date': 190, 'expiry_date': 190,
+        'max_users': 190, 'max_students': 190, 'max_teachers': 190,
+        'status': 190, 'date_of_issue': 190,
+    },
+}
+
+
+def _fit_size(img, text, size, bold, max_w):
+    """Shrink the font until the text fits inside its printed slot."""
+    d = ImageDraw.Draw(img)
+    while size > 8 and d.textlength(text, font=_get_font(size, bold)) > max_w:
+        size -= 1
+    return size
+
+
+def _fill_fields(img, data, fields, widths, positions, centers=()):
     positions = positions or {}
-    for key, (x, y, size, bold) in PAYMENT_FIELDS.items():
+    for key, (x, y, size, bold) in fields.items():
         text = data.get(key, '') or ''
         if key in positions:
             x, y = positions[key]
-        align = 'center' if key == 'amount' else 'left'
+        if text and key in widths:
+            size = _fit_size(img, text, size, bold, widths[key])
+        align = 'center' if key in centers else 'left'
         _draw_text(img, text, x, y, size=size, bold=bold, align=align)
+
+
+def _fill_payment(img, data, positions=None):
+    _fill_fields(img, data, PAYMENT_FIELDS, MAX_WIDTHS['payment'],
+                 positions, centers=('amount',))
 
 
 def _fill_acknowledgment(img, data, positions=None):
-    positions = positions or {}
-    for key, (x, y, size, bold) in ACKNOWLEDGMENT_FIELDS.items():
-        text = data.get(key, '') or ''
-        if key in positions:
-            x, y = positions[key]
-        _draw_text(img, text, x, y, size=size, bold=bold, align='left')
+    _fill_fields(img, data, ACKNOWLEDGMENT_FIELDS,
+                 MAX_WIDTHS['acknowledgment'], positions)
 
 
 def _fill_license(img, data, positions=None):
-    positions = positions or {}
-    for key, (x, y, size, bold) in LICENSE_FIELDS.items():
-        text = data.get(key, '') or ''
-        if key in positions:
-            x, y = positions[key]
-        align = 'center' if key in ('school_name', 'date_of_issue') else 'left'
-        _draw_text(img, text, x, y, size=size, bold=bold, align=align)
+    _fill_fields(img, data, LICENSE_FIELDS, MAX_WIDTHS['license'],
+                 positions, centers=('school_name', 'date_of_issue'))
 
 
 def generate_document_image(doc_type, data, positions=None):
@@ -417,6 +447,32 @@ def receipt_preview(request, doc_type):
     return HttpResponse(buffer.getvalue(), content_type='image/png')
 
 
+def record_issued_document(doc_type, reference, label, pdf_bytes,
+                           school=None, user=None):
+    """Keep one saved copy per issued document in the admin records tab."""
+    try:
+        import re
+        from django.core.files.base import ContentFile
+        from .models import IssuedDocument
+        obj, _ = IssuedDocument.objects.get_or_create(
+            doc_type=doc_type, reference=str(reference)[:80],
+            defaults={'label': str(label)[:200], 'school': school,
+                      'issued_by': user})
+        if label and obj.label != str(label)[:200]:
+            obj.label = str(label)[:200]
+        if school and not obj.school_id:
+            obj.school = school
+        if user and not obj.issued_by_id:
+            obj.issued_by = user
+        safe = re.sub(r'[^A-Za-z0-9_.-]+', '_', str(reference))[:60]
+        obj.file.save(f'{doc_type}_{safe}.pdf', ContentFile(pdf_bytes),
+                      save=False)
+        obj.save()
+        return obj
+    except Exception:
+        return None
+
+
 @staff_member_required
 def receipt_download(request, doc_type):
     if doc_type not in FIELDS_CONFIG:
@@ -424,9 +480,17 @@ def receipt_download(request, doc_type):
     data = _collect_data(doc_type, request)
     positions = _collect_positions(doc_type, request)
     pdf = generate_document_pdf(doc_type, data, positions=positions)
-    filename = f"{doc_type}_document_{datetime.today().strftime('%Y%m%d_%H%M%S')}.pdf"
+    pdf_bytes = pdf.getvalue()
+    stamp = datetime.today().strftime('%Y%m%d_%H%M%S')
+    record_issued_document(
+        doc_type,
+        data.get('receipt_no') or data.get('reg_no')
+        or f'manual-{doc_type}-{stamp}',
+        f"{data.get('school_name') or 'Manual'} — {doc_type}",
+        pdf_bytes, user=request.user)
+    filename = f"{doc_type}_document_{stamp}.pdf"
     return HttpResponse(
-        pdf.getvalue(),
+        pdf_bytes,
         content_type='application/pdf',
         headers={'Content-Disposition': f'attachment; filename="{filename}"'},
     )

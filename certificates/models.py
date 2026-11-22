@@ -488,3 +488,33 @@ class LeavingCertPrintLog(SchoolOwnedModel):
 
     class Meta:
         ordering = ['-printed_at']
+
+
+class IssuedDocument(models.Model):
+    """One saved copy of every receipt / note / license the system issues —
+    kept here so management can retrieve issued documents from the admin."""
+    DOC_TYPES = [
+        ('payment', 'Payment Receipt'),
+        ('acknowledgment', 'Acknowledgment Note'),
+        ('license', 'Certificate of License'),
+    ]
+    school = models.ForeignKey(School, on_delete=models.SET_NULL,
+                               null=True, blank=True,
+                               related_name='issued_documents')
+    doc_type = models.CharField(max_length=20, choices=DOC_TYPES)
+    reference = models.CharField(max_length=80)
+    label = models.CharField(max_length=200)
+    file = models.FileField(upload_to='issued_docs/')
+    issued_by = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                  null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        unique_together = [('doc_type', 'reference')]
+        verbose_name = 'Issued Document'
+        verbose_name_plural = 'Issued Documents'
+
+    def __str__(self):
+        return f'{self.label} ({self.get_doc_type_display()})'
