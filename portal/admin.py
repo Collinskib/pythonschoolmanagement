@@ -481,10 +481,15 @@ class SchoolAdmin(admin.ModelAdmin):
     def school_license_pdf(self, request, school_id):
         """Certificate of License PDF for a school — official letterhead."""
         school = get_object_or_404(School, id=school_id)
-        from certificates.receipts import generate_document_pdf
+        from certificates.receipts import generate_document_pdf, record_issued_document
         from .views import _license_certificate_data
         pdf = generate_document_pdf('license', _license_certificate_data(school))
-        resp = HttpResponse(pdf.getvalue(), content_type='application/pdf')
+        pdf_bytes = pdf.getvalue()
+        record_issued_document(
+            'license', school.code,
+            f'{school.name} — Certificate of License', pdf_bytes,
+            school=school, user=request.user)
+        resp = HttpResponse(pdf_bytes, content_type='application/pdf')
         resp['Content-Disposition'] = (
             f'attachment; filename="{school.code}_certificate_of_license.pdf"')
         return resp

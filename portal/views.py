@@ -2588,9 +2588,16 @@ def license_certificate_pdf(request):
     if request.user.role != 'ADMIN':
         raise Http404
     from certificates.receipts import generate_document_pdf
+    school = request.user.school
     pdf = generate_document_pdf(
-        'license', _license_certificate_data(request.user.school))
-    resp = HttpResponse(pdf.getvalue(), content_type='application/pdf')
+        'license', _license_certificate_data(school))
+    pdf_bytes = pdf.getvalue()
+    from certificates.receipts import record_issued_document
+    record_issued_document(
+        'license', school.code,
+        f'{school.name} — Certificate of License', pdf_bytes,
+        school=school, user=request.user)
+    resp = HttpResponse(pdf_bytes, content_type='application/pdf')
     resp['Content-Disposition'] = (
         'attachment; filename="certificate_of_license.pdf"')
     return resp

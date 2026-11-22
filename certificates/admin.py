@@ -4,6 +4,7 @@ from django.shortcuts import render
 from .models import (
     AssessmentCohort, AssessmentRecord, Certificate, CertificateBatch,
     CertificateTemplate, Discrepancy, GeneratedCertificate,
+    IssuedDocument,
     LeavingCertificate, LeavingCertPrintLog, LeavingCertSetting,
     LeavingCertTemplate, OfficialTemplate, ReceiptsIndex, Signatory,
 )
@@ -57,6 +58,29 @@ class ReceiptsIndexAdmin(admin.ModelAdmin):
             path('<str:doc_type>/download/', self.admin_site.admin_view(receipt_download), name='cert_receipt_download'),
         ]
         return custom_urls + urls
+
+
+@admin.register(IssuedDocument)
+class IssuedDocumentAdmin(admin.ModelAdmin):
+    """Saved copies of every receipt / note / license the system issues."""
+    list_display = ('label', 'doc_type', 'reference', 'school',
+                    'issued_by', 'created_at', 'file_link')
+    list_filter = ('doc_type', 'created_at')
+    search_fields = ('label', 'reference', 'school__name')
+    readonly_fields = ('school', 'doc_type', 'reference', 'label', 'file',
+                     'issued_by', 'created_at', 'updated_at')
+    ordering = ('-created_at',)
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.display(description='Copy', ordering='file')
+    def file_link(self, obj):
+        if obj.file:
+            from django.utils.html import format_html
+            return format_html(
+                '<a href="{}" target="_blank">Open PDF</a>', obj.file.url)
+        return '-'
 
 
 @admin.register(Signatory)

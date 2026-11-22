@@ -208,7 +208,13 @@ def payment_request_doc(request, reference, kind):
     }
     doc_type = 'payment' if kind == 'receipt' else 'acknowledgment'
     buf = generate_document_pdf(doc_type, data)
-    resp = HttpResponse(buf.read(), content_type='application/pdf')
+    pdf_bytes = buf.getvalue()
+    from certificates.receipts import record_issued_document
+    record_issued_document(
+        doc_type, req.reference,
+        f'{school.name} — {feature_label}', pdf_bytes,
+        school=school, user=request.user)
+    resp = HttpResponse(pdf_bytes, content_type='application/pdf')
     resp['Content-Disposition'] = (
         f'attachment; filename="{req.reference}_{kind}.pdf"')
     return resp
