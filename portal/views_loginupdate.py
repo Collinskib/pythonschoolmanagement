@@ -660,14 +660,19 @@ def hub_manage(request):
                 except ValidationError as exc:
                     messages.error(request, exc.messages[0])
                 else:
-                    HubResource.objects.create(
-                        title=title,
-                        description=(request.POST.get('description') or '').strip(),
-                        source=(HubResource.Source.DOCUMENT if doc
-                                else HubResource.Source.LINK),
-                        document=doc or '', url=url,
-                        published_by=request.user)
-                    messages.success(request, f'"{title}" published to the Hub.')
+                    try:
+                        HubResource.objects.create(
+                            title=title,
+                            description=(request.POST.get('description') or '').strip(),
+                            category=(request.POST.get('category') or '').strip()[:20],
+                            source=(HubResource.Source.DOCUMENT if doc
+                                    else HubResource.Source.LINK),
+                            document=doc or '', url=url,
+                            published_by=request.user)
+                    except Exception as exc:
+                        messages.error(request, f'Upload failed: {exc}')
+                    else:
+                        messages.success(request, f'"{title}" published to the Hub.')
             return redirect('portal:hub_manage')
         if action == 'delete_resource':
             resource = get_object_or_404(
@@ -695,6 +700,7 @@ def hub_manage(request):
     return render(request, 'portal/hub_manage.html', {
         'members': HubMember.objects.order_by('-created_at')[:200],
         'resources': HubResource.objects.select_related('school')[:100],
+        'categories': HubResource.Category.choices,
         'fee': HubMember.FEE,
     })
 
