@@ -332,6 +332,9 @@ LOGOUT_REDIRECT_URL = 'portal:login'
 
 # Bulk Upload Settings
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000  # Increase to handle large bulk uploads
+# Allow large document/media uploads (hub resources, bulk imports) — default 2.5MB rejects them
+DATA_UPLOAD_MAX_MEMORY_SIZE = 60 * 1024 * 1024  # 60 MB request body cap
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # stream files >10MB via temp files
 
 # Mwalimu Hub external marketplace URL (set in environment to override the default hub subdomain)
 MWALIMU_HUB_URL = os.environ.get('MWALIMU_HUB_URL', '')
