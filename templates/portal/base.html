@@ -36,8 +36,12 @@
     <script>
         // Apply saved theme before first paint (avoids flash).
         // Default is always light — dark only when the user chose it.
-        if (localStorage.getItem('theme') === 'dark') {
+        // theme_v=2 invalidates stale 'dark' values saved by old versions.
+        if (localStorage.getItem('theme') === 'dark'
+            && localStorage.getItem('theme_v') === '2') {
             document.documentElement.classList.add('dark');
+        } else {
+            localStorage.removeItem('theme');
         }
     </script>
 
