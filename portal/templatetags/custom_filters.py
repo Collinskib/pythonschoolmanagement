@@ -259,6 +259,11 @@ CBE_CALCULATOR_CTA_SLUGS = {
     'what-is-a-cbe-analyzer-how-kenyan-schools-turn-marks-into-reports',
 }
 
+# Posts whose CTA should promote the exam analyzer instead of the calculator.
+CBE_ANALYZER_CTA_SLUGS = {
+    'what-is-a-cbe-analyzer-how-kenyan-schools-turn-marks-into-reports',
+}
+
 # Anchor headings inside article HTML, in priority order: the mid-article CTA
 # lands right after the calculation-methodology section.
 _CBE_CTA_ANCHORS = (
@@ -270,6 +275,14 @@ _CBE_CTA_ANCHORS = (
 
 
 @register.filter
+def cbe_cta_partial(slug):
+    """Return the blog CTA partial that best matches this post's search intent."""
+    if slug in CBE_ANALYZER_CTA_SLUGS:
+        return 'portal/blog/partials/cbe_analyzer_cta.html'
+    return 'portal/blog/partials/cbe_calculator_cta.html'
+
+
+@register.filter
 def inject_cbe_cta(content, slug):
     """Insert the calculator CTA card into a CBE article's body, right after
     the section that explains the calculation methodology. No-ops on other
@@ -277,8 +290,7 @@ def inject_cbe_cta(content, slug):
     if slug not in CBE_CALCULATOR_CTA_SLUGS or not content:
         return content
     from django.template.loader import render_to_string
-    card = render_to_string('portal/blog/partials/cbe_calculator_cta.html',
-                            {'variant': 'inline'})
+    card = render_to_string(cbe_cta_partial(slug), {'variant': 'inline'})
     for anchor in _CBE_CTA_ANCHORS:
         idx = content.find(anchor)
         if idx != -1:

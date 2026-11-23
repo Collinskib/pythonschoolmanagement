@@ -1,0 +1,103 @@
+{% comment %}
+Shared visual layer for free public tools (/tools/…, /cbe-points-calculator/,
+/cbe-analyzer/). Include inside {% block extra_css %}, before page-specific
+<style> rules. Keep class names prefixed cbe-/tool- for consistency.
+{% endcomment %}
+<link href="https://fonts.googleapis.com/css2?family=Lobster+Two:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+    body {
+        background: #f4f9fb !important;
+        color: #0f2e38 !important;
+    }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .cbe-eyebrow {
+        font-family: 'Lobster Two', cursive;
+        color: var(--lp-primary-deep, #4d9dbb);
+        font-size: 1.15rem;
+    }
+    .cbe-card {
+        background: #fff;
+        border: 1px solid #dcebef;
+        border-radius: 1rem;
+        box-shadow: 0 1px 3px rgba(16, 55, 65, 0.07);
+    }
+    .cbe-level-select, .cbe-input, .cbe-textarea {
+        appearance: none;
+        width: 100%;
+        border: 1.5px solid #cbdfe6;
+        border-radius: 0.625rem;
+        padding: 0.55rem 0.75rem;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #103741;
+        background: #fff;
+        transition: border-color 0.15s ease;
+    }
+    .cbe-level-select {
+        padding-right: 2rem;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%234d9dbb' stroke-width='2.2' viewBox='0 0 24 24'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.6rem center;
+    }
+    .cbe-textarea {
+        font-weight: 500;
+        font-family: inherit;
+        line-height: 1.6;
+        resize: vertical;
+        min-height: 11rem;
+    }
+    .cbe-level-select:focus, .cbe-input:focus, .cbe-textarea:focus {
+        outline: none; border-color: #4d9dbb; box-shadow: 0 0 0 3px rgba(125, 200, 232, 0.35);
+    }
+    .pts-chip {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-width: 2.6rem; padding: 0.3rem 0.5rem;
+        border-radius: 0.5rem; font-weight: 800; font-size: 0.85rem;
+        background: #eef4f6; color: #6b7f86;
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+    .pts-chip.ee { background: #d9f0e3; color: #1c6b41; }
+    .pts-chip.me { background: #dcebf7; color: #1d5b8f; }
+    .pts-chip.ae { background: #fdf0d7; color: #935f0e; }
+    .pts-chip.be { background: #fbe3e3; color: #a02c2c; }
+    .level-tag { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.05em; }
+    .cbe-btn {
+        display: inline-flex; align-items: center; gap: 0.45rem;
+        padding: 0.6rem 1.15rem; border-radius: 999px;
+        font-weight: 700; font-size: 0.85rem; cursor: pointer;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+        border: none;
+    }
+    .cbe-btn-primary { background: #103741; color: #fff; }
+    .cbe-btn-ghost { background: transparent; color: #103741; border: 1.5px solid #cbdfe6; }
+    @media (hover: hover) and (pointer: fine) {
+        .cbe-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(16,55,65,0.15); }
+        .cbe-btn-ghost:hover { background: #eef6f9; }
+    }
+    .cbe-btn:active { transform: translateY(0); }
+    details.cbe-faq { border-bottom: 1px solid #dcebef; }
+    details.cbe-faq summary {
+        cursor: pointer; list-style: none;
+        padding: 1rem 0.25rem; font-weight: 700; color: #103741;
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    }
+    details.cbe-faq summary::-webkit-details-marker { display: none; }
+    details.cbe-faq summary::after {
+        content: '+'; font-size: 1.3rem; font-weight: 400; color: #4d9dbb; flex-shrink: 0;
+    }
+    details.cbe-faq[open] summary::after { content: '–'; }
+    details.cbe-faq .faq-body { padding: 0 0.25rem 1.1rem; color: #3d5a64; font-size: 0.95rem; line-height: 1.7; }
+    .cbe-prose h3 { font-weight: 800; color: #103741; font-size: 1.05rem; margin-top: 1.5rem; margin-bottom: 0.5rem; }
+    .cbe-prose p, .cbe-prose li { color: #3d5a64; line-height: 1.75; font-size: 0.95rem; }
+    .cbe-prose ul { list-style: disc; padding-left: 1.4rem; margin-top: 0.5rem; }
+    .cbe-prose li { margin-bottom: 0.3rem; }
+    .cbe-prose a, .res-link { color: #1d6a8f; font-weight: 600; text-decoration: underline; text-decoration-color: #b7d8e6; text-underline-offset: 3px; }
+    .cbe-prose a:hover, .res-link:hover { text-decoration-color: #1d6a8f; }
+    .dist-bar { height: 0.65rem; border-radius: 999px; overflow: hidden; display: flex; background: #eef4f6; }
+    .dist-bar > div { transition: width 0.3s ease; }
+
+    @media (min-width: 640px) {
+        .cbe-show-sm { display: table-cell !important; }
+        .cbe-hero-sub { font-size: 1.125rem; }
+    }
+</style>

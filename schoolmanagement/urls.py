@@ -83,6 +83,8 @@ def robots_txt(request):
         "Allow: /swap/standards/\n"
         "Allow: /news/\n"
         "Allow: /cbe-points-calculator/\n"
+        "Allow: /cbe-analyzer/\n"
+        "Allow: /tools/\n"
         "Allow: /privacy/\n"
         "Allow: /terms/\n\n"
         "# Host and Sitemap integration\n"
