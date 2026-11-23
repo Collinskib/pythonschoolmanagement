@@ -301,7 +301,10 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = '/static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles'
+# public/static is served directly by Apache under the cPanel Passenger
+# layout (DocumentRoot = <app>/public), so static assets never consume a
+# Passenger entry-process slot — WhiteNoise remains as the in-app fallback.
+STATIC_ROOT = BASE_DIR / 'public' / 'static'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
 # WhiteNoise storage configuration

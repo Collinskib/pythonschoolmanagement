@@ -18,6 +18,7 @@ rsync -av --delete \
     --exclude='uploads/' \
     --exclude='data/' \
     --exclude='staticfiles/' \
+    --exclude='public/' \
     --exclude='tmp/' \
     --exclude='venv/' \
     --exclude='env/' \
@@ -30,5 +31,8 @@ pip install -r "$DEPLOYPATH/requirements.txt"
 cd "$DEPLOYPATH"
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
+# Let Apache serve /static/* and /favicon.ico directly (public/ = Passenger
+# DocumentRoot on cPanel) instead of consuming Passenger entry processes.
+mkdir -p public && cp -f static/icons/favicon.ico public/favicon.ico
 mkdir -p media/hub_resources media/hub_member_docs uploads data tmp && touch tmp/restart.txt
 echo "Deployed $(git -C "$REPOPATH" rev-parse --short HEAD)"
