@@ -87,6 +87,17 @@
     .dist-bar { height: 0.65rem; border-radius: 999px; overflow: hidden; display: flex; background: #eef4f6; }
     .dist-bar > div { transition: width 0.3s ease; }
 
+    /* Calculator layout — defined here because the Tailwind build is static. */
+    @media (min-width: 1024px) {
+        .cbe-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 1.5rem; align-items: start; }
+        .cbe-sticky { position: sticky; top: 6rem; }
+        .cbe-h1 { font-size: 3rem; line-height: 1.08; }
+    }
+    @media (min-width: 640px) {
+        .cbe-show-sm { display: table-cell !important; }
+        .cbe-hero-sub { font-size: 1.125rem; }
+    }
+
     @media print {
         .lp-nav, .no-print, .animated-bg, footer, .lp-mobile-menu { display: none !important; }
         body { background: #fff !important; }
@@ -107,10 +118,10 @@
         <!-- ============ HERO ============ -->
         <header class="text-center mb-10">
             <p class="cbe-eyebrow">Free tool for Kenyan parents &amp; learners</p>
-            <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mt-2" style="color:#103741;">
+            <h1 class="text-3xl sm:text-4xl cbe-h1 font-extrabold tracking-tight mt-2" style="color:#103741;">
                 CBE Points Calculator Kenya — Calculate Your KJSEA Points
             </h1>
-            <p class="mt-4 max-w-2xl mx-auto text-base sm:text-lg" style="color:#3d5a64;">
+            <p class="mt-4 max-w-2xl mx-auto text-base cbe-hero-sub" style="color:#3d5a64;">
                 Enter the achievement levels on your learner's KJSEA report and instantly convert
                 them to points — per learning area, in total, and with the official
                 20&#8202;%&#8202;KPSEA + 20&#8202;%&#8202;SBA + 60&#8202;%&#8202;KJSEA weighting explained.
@@ -122,10 +133,10 @@
 
         <!-- ============ CALCULATOR ============ -->
         <section id="calculator" aria-label="KJSEA points calculator">
-            <div class="grid lg:grid-cols-5 gap-6 items-start">
+            <div class="cbe-grid">
 
                 <!-- Input card -->
-                <div class="cbe-card p-5 sm:p-6 lg:col-span-3">
+                <div class="cbe-card p-5 sm:p-6">
                     <div class="flex items-center justify-between gap-3 flex-wrap mb-1">
                         <h2 class="text-lg font-extrabold" style="color:#103741;">1. Enter achievement levels</h2>
                         <span id="entered-count" class="text-xs font-bold px-2.5 py-1 rounded-full" style="background:#E8F4F8;color:#1d6a8f;">0 of 9 entered</span>
@@ -150,7 +161,7 @@
                 </div>
 
                 <!-- Results card -->
-                <div class="cbe-card p-5 sm:p-6 lg:col-span-2 lg:sticky lg:top-24" aria-live="polite">
+                <div class="cbe-card p-5 sm:p-6 cbe-sticky" aria-live="polite">
                     <h2 class="text-lg font-extrabold mb-4" style="color:#103741;">2. Your results</h2>
                     <div id="results-empty" class="text-sm py-8 text-center" style="color:#7d97a0;">
                         Select an achievement level above to see points here.
@@ -186,7 +197,7 @@
 
             <!-- Placement weighting estimator -->
             <div class="cbe-card p-5 sm:p-6 mt-6">
-                <h2 class="text-lg font-extrabold mb-1" style="color:#103741;">3. Placement weighting estimate <span class="text-xs font-bold align-middle ml-1 px-2 py-0.5 rounded-full" style="background:#fdf0d7;color:#935f0e;">unofficial</span></h2>
+                <h2 class="text-lg font-extrabold mb-1" style="color:#103741;">3. Placement weighting estimate <span class="text-xs font-bold ml-1 px-2 py-0.5 rounded-full" style="vertical-align:middle;background:#fdf0d7;color:#935f0e;">unofficial</span></h2>
                 <p class="text-sm mb-4" style="color:#5b7a84;">
                     The Ministry of Education combines <strong>20% KPSEA</strong> (Grade 6),
                     <strong>20% school-based assessments</strong> (Grades 7–8) and
@@ -222,7 +233,7 @@
                     </div>
                 </div>
                 <div id="w-result" class="mt-5 pt-4" style="border-top:1px solid #eef4f6;display:none;">
-                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <div class="flex flex-wrap items-baseline gap-x-3">
                         <span class="text-sm font-bold" style="color:#103741;">Weighted estimate:</span>
                         <span class="text-2xl font-extrabold" style="color:#1d6a8f;"><span id="w-score">0</span> / 8</span>
                         <span id="w-level" class="text-sm font-bold" style="color:#4d9dbb;"></span>
@@ -275,18 +286,18 @@
                             <th class="text-left px-4 py-3 font-bold">Level</th>
                             <th class="text-left px-4 py-3 font-bold">Descriptor</th>
                             <th class="text-right px-4 py-3 font-bold">Points</th>
-                            <th class="text-right px-4 py-3 font-bold hidden sm:table-cell">Reported mark range*</th>
+                            <th class="text-right px-4 py-3 font-bold hidden cbe-show-sm">Reported mark range*</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y" style="border-color:#eef4f6;">
-                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1c6b41;">EE1</td><td class="px-4 py-2.5">Exceeding Expectation</td><td class="px-4 py-2.5 text-right font-bold">8</td><td class="px-4 py-2.5 text-right hidden sm:table-cell" style="color:#5b7a84;">90–100%</td></tr>
-                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1c6b41;">EE2</td><td class="px-4 py-2.5">Exceeding Expectation</td><td class="px-4 py-2.5 text-right font-bold">7</td><td class="px-4 py-2.5 text-right hidden sm:table-cell" style="color:#5b7a84;">75–89%</td></tr>
-                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1d5b8f;">ME1</td><td class="px-4 py-2.5">Meeting Expectation</td><td class="px-4 py-2.5 text-right font-bold">6</td><td class="px-4 py-2.5 text-right hidden sm:table-cell" style="color:#5b7a84;">58–74%</td></tr>
-                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1d5b8f;">ME2</td><td class="px-4 py-2.5">Meeting Expectation</td><td class="px-4 py-2.5 text-right font-bold">5</td><td class="px-4 py-2.5 text-right hidden sm:table-cell" style="color:#5b7a84;">41–57%</td></tr>
-                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#935f0e;">AE1</td><td class="px-4 py-2.5">Approaching Expectation</td><td class="px-4 py-2.5 text-right font-bold">4</td><td class="px-4 py-2.5 text-right hidden sm:table-cell" style="color:#5b7a84;">31–40%</td></tr>
-                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#935f0e;">AE2</td><td class="px-4 py-2.5">Approaching Expectation</td><td class="px-4 py-2.5 text-right font-bold">3</td><td class="px-4 py-2.5 text-right hidden sm:table-cell" style="color:#5b7a84;">21–30%</td></tr>
-                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#a02c2c;">BE1</td><td class="px-4 py-2.5">Below Expectation</td><td class="px-4 py-2.5 text-right font-bold">2</td><td class="px-4 py-2.5 text-right hidden sm:table-cell" style="color:#5b7a84;">11–20%</td></tr>
-                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#a02c2c;">BE2</td><td class="px-4 py-2.5">Below Expectation</td><td class="px-4 py-2.5 text-right font-bold">1</td><td class="px-4 py-2.5 text-right hidden sm:table-cell" style="color:#5b7a84;">0–10%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1c6b41;">EE1</td><td class="px-4 py-2.5">Exceeding Expectation</td><td class="px-4 py-2.5 text-right font-bold">8</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">90–100%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1c6b41;">EE2</td><td class="px-4 py-2.5">Exceeding Expectation</td><td class="px-4 py-2.5 text-right font-bold">7</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">75–89%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1d5b8f;">ME1</td><td class="px-4 py-2.5">Meeting Expectation</td><td class="px-4 py-2.5 text-right font-bold">6</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">58–74%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1d5b8f;">ME2</td><td class="px-4 py-2.5">Meeting Expectation</td><td class="px-4 py-2.5 text-right font-bold">5</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">41–57%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#935f0e;">AE1</td><td class="px-4 py-2.5">Approaching Expectation</td><td class="px-4 py-2.5 text-right font-bold">4</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">31–40%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#935f0e;">AE2</td><td class="px-4 py-2.5">Approaching Expectation</td><td class="px-4 py-2.5 text-right font-bold">3</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">21–30%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#a02c2c;">BE1</td><td class="px-4 py-2.5">Below Expectation</td><td class="px-4 py-2.5 text-right font-bold">2</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">11–20%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#a02c2c;">BE2</td><td class="px-4 py-2.5">Below Expectation</td><td class="px-4 py-2.5 text-right font-bold">1</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">0–10%</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -453,7 +464,7 @@
                     easier to access. Explore our educational resources and useful tools for
                     learners, parents and teachers.
                 </p>
-                <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <a href="{% url 'portal:blog_home' %}" class="cbe-card p-4 block" style="text-decoration:none;">
                         <div class="font-bold text-sm mb-1" style="color:#103741;">Mwalimu Insights</div>
                         <p class="text-xs" style="color:#5b7a84;">CBE guides, school-fee processes and school-operations explainers — including <span class="res-link">how EE1–BE2 points really work</span>.</p>
