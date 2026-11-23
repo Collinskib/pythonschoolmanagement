@@ -113,6 +113,57 @@ def _arc_line(c, cx, cy, r, a0, a1, width, color):
     c.drawPath(p, stroke=1, fill=0)
 
 
+def _ell_pts(cx, cy, rx, ry, a0, a1, steps=80):
+    return [
+        (cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / steps)),
+         cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / steps)))
+        for i in range(steps + 1)
+    ]
+
+
+def _ell_sector(c, cx, cy, rx, ry, a0, a1, fill):
+    """Filled elliptical sector centred on (cx, cy)."""
+    p = c.beginPath()
+    p.moveTo(cx, cy)
+    pts = _ell_pts(cx, cy, rx, ry, a0, a1)
+    p.lineTo(*pts[0])
+    for pt in pts[1:]:
+        p.lineTo(*pt)
+    p.close()
+    c.setFillColor(fill)
+    c.drawPath(p, stroke=0, fill=1)
+
+
+def _ell_band(c, cx, cy, rx, ry, t, a0, a1, fill):
+    """Filled elliptical ribbon t thick, offset (rx, ry) from the centre."""
+    p = c.beginPath()
+    pts = _ell_pts(cx, cy, rx + t, ry + t, a0, a1)
+    p.moveTo(*pts[0])
+    for pt in pts[1:]:
+        p.lineTo(*pt)
+    pts = _ell_pts(cx, cy, rx, ry, a1, a0)
+    for pt in pts:
+        p.lineTo(*pt)
+    p.close()
+    c.setFillColor(fill)
+    c.drawPath(p, stroke=0, fill=1)
+
+
+def _corner_ornament(c, cx, cy, rx, ry, a0, a1, body, trim1, trim2):
+    """Blueprint corner: solid green quarter-ellipse block, a white clearance
+    band, then red / black / green ribbons sweeping off the two page edges."""
+    _ell_sector(c, cx, cy, rx, ry, a0, a1, body)
+    off = 0.10 * inch
+    i = 0
+    for t, col in ((0.050 * inch, trim1), (0.032 * inch, trim2),
+                   (0.032 * inch, body)):
+        tail = 4 + i * 1.5
+        _ell_band(c, cx, cy, rx + off, ry + off, t,
+                  a0 - tail, a1 + tail, col)
+        off += t + 0.030 * inch
+        i += 1
+
+
 def _draw_ribbon_frame(c, W, H, body, trim1, trim2):
     """Zone F: full-width tricolor bands + curved ribbon corners."""
     band = 0.17 * inch
@@ -126,20 +177,12 @@ def _draw_ribbon_frame(c, W, H, body, trim1, trim2):
     c.rect(0, H - band - 5.5, W, 2, stroke=0, fill=1)
     c.rect(0, band + 3.5, W, 2, stroke=0, fill=1)
 
-    # Top-left large ribbon: green quarter-annulus + sweeping accent curves.
-    cx, cy = 0, H
-    _ring(c, cx, cy, 3.15 * inch, 2.45 * inch, 270, 360, body)
-    _arc_line(c, cx, cy, 2.32 * inch, 270, 361, 4.5, trim1)
-    _arc_line(c, cx, cy, 2.18 * inch, 270, 362, 3, trim2)
-    _arc_line(c, cx, cy, 2.06 * inch, 270, 363, 2, body)
-    _arc_line(c, cx, cy, 1.96 * inch, 270, 364, 1.2, trim2)
-
-    # Bottom-right smaller ribbon, mirrored.
-    cx, cy = W, 0
-    _ring(c, cx, cy, 1.6 * inch, 1.18 * inch, 90, 180, body)
-    _arc_line(c, cx, cy, 1.08 * inch, 89, 180, 4, trim1)
-    _arc_line(c, cx, cy, 0.98 * inch, 88, 180, 2.6, trim2)
-    _arc_line(c, cx, cy, 0.9 * inch, 87, 180, 1.8, body)
+    # Blueprint corner ornaments, mirrored top-left / bottom-right (the
+    # bottom-right one is smaller, leaving room for the QR + number).
+    _corner_ornament(c, 0, H, 3.30 * inch, 2.58 * inch,
+                     270, 360, body, trim1, trim2)
+    _corner_ornament(c, W, 0, 2.65 * inch, 2.45 * inch,
+                     90, 180, body, trim1, trim2)
 
 
 def _draw_kenya_emblem(c, x, y, r):
@@ -554,7 +597,7 @@ def draw_certificate(c, cert, base_url=''):
     if not signatories and template.pk:
         signatories = list(template.signatories.filter(active=True)[:3])
     if signatories:
-        span_l, span_r = W * 0.42, W * 0.72
+        span_l, span_r = W * 0.42, W * 0.66
         step = (span_r - span_l) / max(len(signatories) - 1, 1) if len(signatories) > 1 else 0
         for i, sig in enumerate(signatories):
             sx = span_l + i * step if len(signatories) > 1 else (span_l + span_r) / 2
@@ -587,7 +630,7 @@ def draw_certificate(c, cert, base_url=''):
 
     # --- Zone K: QR + certificate number (bottom right)
     number = cert.number or f"SCH-{(cert.issue_date or date.today()).year}-{template.code}-PREVIEW"
-    qr_x = W * 0.83
+    qr_x = W * 0.73
     qr_size = 0.6 * inch
     qr_y = 0.55 * inch  # bottom edge, just above the bottom band
     c.drawImage(_qr_reader(verify_url(cert, base_url)), qr_x - qr_size / 2, qr_y,
