@@ -57,6 +57,22 @@
         position: relative;
         z-index: 10;
     }
+
+    .about-learn-more {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 700;
+        font-size: 0.8rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #4f46e5 !important;
+        text-decoration: none;
+    }
+    .about-learn-more svg { transition: transform 0.2s ease; }
+    @media (hover: hover) and (pointer: fine) {
+        .about-learn-more:hover svg { transform: translateX(4px); }
+    }
 </style>
 {% endblock %}
 
@@ -146,22 +162,89 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </section>
 
-            <div class="mt-20 flex flex-col items-center border-t border-slate-200 pt-20 text-center" data-aos="zoom-in" data-aos-duration="600">
-                <h2 class="text-3xl font-bold text-slate-900 mb-6">Is Mwalimu Ease right for your school?</h2>
-                <p class="max-w-2xl mx-auto text-slate-600 mb-8 text-lg">
-                    It is best for school heads, bursars, and teachers who want administration to support teaching, not slow it down. It is not a magic fix, an overnight transformation, or a substitute for sound school leadership — it is a calm, dependable tool that makes the daily work lighter.
-                </p>
-                {% if request.user.is_authenticated %}
-                <a href="{% url 'portal:dashboard' %}" class="py-3.5 px-6 inline-flex justify-center items-center gap-2 rounded-lg border border-transparent bg-indigo-600 text-white text-base font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all text-center">
-                    Your School Dashboard
-                </a>
-                {% else %}
-                <a href="{% url 'portal:login' %}?mode=register" class="py-3.5 px-6 inline-flex justify-center items-center gap-2 rounded-lg border border-transparent bg-indigo-600 text-white text-base font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all text-center">
-                    Register Your School
-                </a>
-                {% endif %}
+    <!-- Spotlight band: full-bleed image + text (Solid State style) -->
+    <section class="relative-content bg-white border-y border-slate-200">
+        <div class="grid lg:grid-cols-2 items-stretch">
+            <div class="relative min-h-[280px] sm:min-h-[360px] lg:min-h-[440px]" data-aos="fade-right">
+                <img loading="lazy" decoding="async" src="{% static 'screenshot/teachers.png' %}" alt="The Mwalimu Ease staff dashboard" class="absolute inset-0 w-full h-full object-cover object-top">
             </div>
+            <div class="px-6 py-14 sm:px-12 sm:py-20 lg:p-24 flex flex-col justify-center" data-aos="fade-left">
+                <p class="text-indigo-600 font-semibold uppercase tracking-widest text-xs mb-4">Why we built it</p>
+                <h2 class="text-3xl font-bold text-slate-900 mb-6">Built around a teacher's actual day</h2>
+                <p class="text-lg text-slate-600 leading-relaxed mb-8">
+                    Mwalimu Ease didn't start as a software idea — it started as evenings lost to mark sheets, fee disputes, and files that went missing at the worst moment. Every screen is shaped by that reality: fast on a phone, calm under pressure, and honest about what school admin really looks like.
+                </p>
+                <a href="{% url 'portal:contact' %}" class="about-learn-more">
+                    Talk to us
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Values grid: hairline-bordered cells (Solid State style) -->
+    <section class="relative-content py-16 sm:py-24">
+        <div class="max-w-5xl mx-auto px-6">
+            <div class="text-center mb-14" data-aos="fade-up">
+                <p class="text-indigo-600 font-semibold uppercase tracking-widest text-xs mb-4">Our principles</p>
+                <h2 class="text-3xl font-bold text-slate-900 mb-4">What We Believe</h2>
+                <p class="text-lg text-slate-600 max-w-2xl mx-auto">Four commitments behind every feature we ship.</p>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-px bg-slate-200 border border-slate-200 rounded-2xl overflow-hidden">
+                <div class="bg-white p-8 sm:p-10" data-aos="fade-up" data-aos-delay="100">
+                    <div class="w-12 h-12 bg-indigo-50 rounded-xl flex items-center justify-center mb-6">
+                        <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/></svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900 mb-2">Teachers come first</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">Every feature is judged by one question: does it give a teacher their evening back? If it adds work instead of removing it, it doesn't ship.</p>
+                </div>
+
+                <div class="bg-white p-8 sm:p-10" data-aos="fade-up" data-aos-delay="200">
+                    <div class="w-12 h-12 bg-sky-50 rounded-xl flex items-center justify-center mb-6">
+                        <svg class="w-6 h-6 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900 mb-2">Your data stays yours</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">School records are isolated per school with controlled access. Learner information never leaves your account or gets shared without you.</p>
+                </div>
+
+                <div class="bg-white p-8 sm:p-10" data-aos="fade-up" data-aos-delay="300">
+                    <div class="w-12 h-12 bg-emerald-50 rounded-xl flex items-center justify-center mb-6">
+                        <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900 mb-2">Works on what you already have</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">No servers, no special hardware, no IT department. If a staff phone can open a browser, it can run the school.</p>
+                </div>
+
+                <div class="bg-white p-8 sm:p-10" data-aos="fade-up" data-aos-delay="400">
+                    <div class="w-12 h-12 bg-rose-50 rounded-xl flex items-center justify-center mb-6">
+                        <svg class="w-6 h-6 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900 mb-2">Kenyan curriculum, native</h3>
+                    <p class="text-sm text-slate-600 leading-relaxed">CBC and 8-4-4 formats, termly fee cycles, multi-stream classes — built in from day one, not bolted on as an afterthought.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="px-6 max-w-4xl mx-auto relative-content">
+        <div class="mt-8 flex flex-col items-center border-t border-slate-200 pt-20 text-center" data-aos="zoom-in" data-aos-duration="600">
+            <h2 class="text-3xl font-bold text-slate-900 mb-6">Is Mwalimu Ease right for your school?</h2>
+            <p class="max-w-2xl mx-auto text-slate-600 mb-8 text-lg">
+                It is best for school heads, bursars, and teachers who want administration to support teaching, not slow it down. It is not a magic fix, an overnight transformation, or a substitute for sound school leadership — it is a calm, dependable tool that makes the daily work lighter.
+            </p>
+            {% if request.user.is_authenticated %}
+            <a href="{% url 'portal:dashboard' %}" class="py-3.5 px-6 inline-flex justify-center items-center gap-2 rounded-lg border border-transparent bg-indigo-600 text-white text-base font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all text-center">
+                Your School Dashboard
+            </a>
+            {% else %}
+            <a href="{% url 'portal:login' %}?mode=register" class="py-3.5 px-6 inline-flex justify-center items-center gap-2 rounded-lg border border-transparent bg-indigo-600 text-white text-base font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all text-center">
+                Register Your School
+            </a>
+            {% endif %}
         </div>
     </section>
 </div>
