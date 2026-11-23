@@ -34,5 +34,16 @@ python manage.py collectstatic --noinput
 # Let Apache serve /static/* and /favicon.ico directly (public/ = Passenger
 # DocumentRoot on cPanel) instead of consuming Passenger entry processes.
 mkdir -p public && cp -f static/icons/favicon.ico public/favicon.ico
+
+# Cap the Passenger worker pool well below the account's 20-process EPROC
+# limit so a burst of page loads/uploads can never trip the cap and take the
+# whole site down. Write to both possible docroots (cPanel layouts differ).
+cat > public/.htaccess <<'EOF'
+PassengerMaxPoolSize 6
+PassengerPoolIdleTime 120
+PassengerMaxRequests 5000
+EOF
+cp -f public/.htaccess .htaccess
+
 mkdir -p media/hub_resources media/hub_member_docs uploads data tmp && touch tmp/restart.txt
 echo "Deployed $(git -C "$REPOPATH" rev-parse --short HEAD)"
