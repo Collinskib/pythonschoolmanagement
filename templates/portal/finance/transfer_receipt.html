@@ -1,0 +1,90 @@
+{% extends 'portal/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Transfer Receipt | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background: #f8fafc !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .receipt { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; max-width: 640px; margin: 0 auto; padding: 2rem; }
+    .r-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .r-table th { text-align: left; font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; padding: .5rem .25rem; border-bottom: 2px solid #e2e8f0; }
+    .r-table td { padding: .5rem .25rem; border-bottom: 1px solid #f1f5f9; }
+    @media print {
+        @page { size: A5; margin: 8mm; }
+        * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+        html, body { width: auto !important; height: auto !important; overflow: visible !important; background: #ffffff !important; }
+        body > *:not(#page-content) { display: none !important; }
+        .min-h-screen { min-height: 0 !important; padding: 0 !important; }
+        .receipt { max-width: none !important; margin: 0 !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; }
+        .no-print { display: none !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen py-8">
+    <div class="receipt">
+        <div class="text-center mb-6">
+            {% if branding and branding.logo %}<img src="{{ branding.logo.url }}" alt="" style="height:56px;margin:0 auto .5rem">{% endif %}
+            <h1 class="text-xl font-black text-slate-900">{{ branding.report_card_name|default:school.name }}</h1>
+            <p class="text-[11px] text-slate-500">
+                {% if school.address %}{{ school.address }} &middot; {% endif %}
+                {% if school.phone %}Tel: {{ school.phone }}{% endif %}
+                {% if school|public_email %} &middot; {{ school|public_email }}{% endif %}
+            </p>
+            <p class="text-sm text-slate-500">Official Fee Payment Receipt</p>
+        </div>
+
+        <table style="width:100%;font-size:.85rem;margin-bottom:1rem">
+            <tr><td style="color:#64748b">Receipt</td><td class="text-right font-bold">TRF-{{ transfer.pk|stringformat:"05d" }}</td></tr>
+            <tr><td style="color:#64748b">Student</td><td class="text-right font-bold">{{ student.first_name }} {{ student.last_name }} ({{ student.admission_number }})</td></tr>
+            <tr><td style="color:#64748b">Date</td><td class="text-right">{{ transfer.created_at|date:"d M Y, H:i" }}</td></tr>
+            <tr><td style="color:#64748b">Received by</td><td class="text-right">{{ transfer.recorded_by.get_full_name|default:transfer.recorded_by.username }}</td></tr>
+            <tr><td style="color:#64748b">Initiated by</td><td class="text-right">{{ transfer.initiator_name }}{% if transfer.initiator_relationship %} ({{ transfer.initiator_relationship }}){% endif %}</td></tr>
+        </table>
+
+        <table class="r-table">
+            <thead><tr><th>Invoice / Fee</th><th>Method</th><th>Ref</th><th style="text-align:right">Amount</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td>Credit transfer <span class="text-slate-400">(from {{ transfer.from_student.first_name }} {{ transfer.from_student.last_name }}, {{ transfer.from_student.admission_number }})</span></td>
+                    <td>Credit transfer</td>
+                    <td>{{ transfer.transfer_group|slice:":8" }}</td>
+                    <td style="text-align:right" class="font-bold">KES {{ transfer.amount }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <table style="width:100%;margin-top:1rem;font-size:.9rem">
+            <tr><td class="font-bold">Total received</td><td class="text-right font-black text-emerald-700">KES {{ transfer.amount }}</td></tr>
+        </table>
+
+        <table style="width:100%;margin-top:2.2rem;font-size:.8rem">
+            <tr>
+                <td style="width:50%;padding-right:1rem">
+                    <div style="border-top:1px solid #94a3b8;padding-top:.3rem">
+                        <div class="font-bold">{{ transfer.initiator_name }}</div>
+                        <div style="color:#64748b">Initiator signature &amp; date</div>
+                    </div>
+                </td>
+                <td style="width:50%;padding-left:1rem">
+                    <div style="border-top:1px solid #94a3b8;padding-top:.3rem">
+                        <div class="font-bold">{{ transfer.recorded_by.get_full_name|default:transfer.recorded_by.username }}</div>
+                        <div style="color:#64748b">Received by signature &amp; date</div>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <p class="text-center text-xs text-slate-400 mt-8">Generated {{ transfer.created_at|date:"d/m/Y" }} · Mwalimu Ease</p>
+
+        <div class="no-print flex gap-2 justify-center mt-6">
+            <button onclick="window.print()" class="px-5 py-2 bg-slate-900 text-white rounded-lg font-bold text-sm">Print</button>
+            <a href="{% url 'portal:transfer_documents' transfer.pk %}" class="px-5 py-2 bg-slate-100 text-slate-700 rounded-lg font-bold text-sm">Transfer note</a>
+            <a href="{% url 'portal:record_payment' %}" class="px-5 py-2 bg-slate-100 text-slate-700 rounded-lg font-bold text-sm">Payments</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

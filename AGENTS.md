@@ -47,6 +47,75 @@ venv/bin/python manage.py purge_old_notifications          # delete notification
 venv/bin/python manage.py purge_old_notifications --days 30
 ```
 
+Darasa (virtual classes) reminders + retention — run periodically via cron:
+
+```bash
+venv/bin/python manage.py darasa_reminders                 # every ~15 min: session-soon + task-due notices
+venv/bin/python manage.py darasa_retention                 # daily: purge expired recordings + old access-log rows
+```
+
+## Mwalimu Darasa (`darasa` app) — at `/darasa/`
+
+Virtual-class module (todaysupdate.pdf blueprint): live class scheduling,
+Subject Spaces, notes, assignments, attendance, recordings, parent/secretary
+views.
+
+- **Actors** — staff (admin/teacher) use normal login; learners use the PIN
+  session (`SESSION_STUDENT`/`SESSION_SCHOOL`, same as assessments); parents
+  are `role=PARENT` users; secretaries are `SupportStaffProfile` ops-roles.
+  All gates live in `darasa/access.py` (`darasa_required`, `learner_required`,
+  `staff_required`, `can_manage_space`). Module availability =
+  `DarasaSettings.enabled` + `school.is_paid` (`module_available`).
+- **Routes** — staff under `/darasa/…`, learners `/darasa/learn/…`, parents
+  `/darasa/parent/…`, secretary `/darasa/office/…`, LiveKit webhook
+  `/darasa/media-events/`. `darasa:home` redirects by actor kind.
+- **Live media** — provider abstraction in `darasa/media.py` (LiveKit).
+  Env vars: `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`,
+  `LIVEKIT_WEBHOOK_SECRET` (all optional). Unset → everything works except
+  joining an actual call; the room template shows "media server not
+  configured". `media_events` verifies the webhook HMAC signature.
+- **Attendance** — derived from `VcParticipantLog` join/leave rows by
+  `services.compute_attendance` (rejoin grace + min-present-% + late rules
+  from `DarasaSettings`), written by `finalize_attendance`; teacher can
+  correct until locked.
+- **Subject Spaces** — `ensure_spaces(school)` auto-creates one space per
+  (stream, subject) covered by `SubjectAssignment`s for the active term.
+  Regular spaces are implicitly open to the stream (`space.students()`);
+  only revision spaces (`is_revision=True`) use `SpaceEnrolment` rows.
+- **Notifications** — via `portal.notifications.notify` (in-app only — no
+  SMS/email channel); `dedupe_key` makes cron sends idempotent.
+- **Marks** — `assignment_push_marks` copies released scores into the
+  school markbook on a chosen `portal.Assessment` (weight_pct).
+- **Tests** — `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings
+  venv/bin/python manage.py test darasa`.
+
+## Google SEO data (GSC / GA4 / PageSpeed)
+
+Live Google data for mwalimuease.com is wired up and read-only via
+`scripts/google-seo.sh` (resolves the blog-google runner from the Devin
+plugin cache; credentials in `~/.config/claude-seo/` — service account
+`devin-gsc@mwalimu-ease.iam.gserviceaccount.com` is a Restricted user on
+GSC domain property `sc-domain:mwalimuease.com` and a Viewer on GA4
+property `529259581` = the "kissawaimarks" GA4 property, which owns
+measurement ID `G-4LVGQ5VVW2`):
+
+```bash
+scripts/google-seo.sh gsc                    # queries+pages, last 28d (add --days, --dimensions)
+scripts/google-seo.sh gsc-sites              # which properties the SA can see
+scripts/google-seo.sh inspect <url>          # index status, canonical, last crawl
+scripts/google-seo.sh pagespeed <url>        # Lighthouse + CWV lab metrics
+scripts/google-seo.sh crux <url>             # CrUX field-data history (site has too little traffic yet)
+scripts/google-seo.sh ga4 [organic|top-pages|device|country] [--days N]
+scripts/google-seo.sh auth                   # credential check
+```
+
+Rules: read-only calls only — NEVER run `indexing_notify` (blog posts are
+ineligible for the Indexing API). GSC data lags 2–3 days. A handful of
+calls per run is fine; stop on the first 429. The daily blog job
+(`.devin/daily-blog-prompt.md`) uses `gsc` + `ga4 top-pages` for topic
+selection and `inspect` post-publish; tracker entries record
+`target_query` and `index_verdict`.
+
 ## Assessment Portal (`assessments` app)
 
 Implements the Assessment Portal blueprint (`Mwalimu_Ease_Assessment_Portal_Blueprint.pdf`)

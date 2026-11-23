@@ -383,10 +383,34 @@
         .nw-headline a { transition: color 180ms ease; }
     }
 
-    /* — Print: a newspaper should print like one — */
+    /* — Print: a newspaper should print like one — article only, faint
+       Mwalimu Ease watermark behind the text — */
     @media print {
-        .nw-progress, .nw-tools, .nw-sections, .nw-latest, .nw-cta { display: none !important; }
+        /* Everything outside the article column goes away */
+        body > :not(#page-content),
+        .lp-nav, .nw-progress, .nw-crumb, .nw-article-rail, .nw-cta,
+        .nw-article-foot, .nw-tools, .nw-sections, .nw-latest,
+        #page-loader, #toast-container, #cookie-consent, #mef-root, .orb {
+            display: none !important;
+        }
+        #page-content, .nw-page, .nw-wrap, .nw-article-layout {
+            padding: 0 !important; margin: 0 !important;
+            max-width: 100% !important; display: block !important;
+        }
         .nw-page { background: #fff; }
         .nw-prose { font-size: 11pt; }
+        .nw-prose img { max-width: 100% !important; page-break-inside: avoid; }
+        h1, h2, h3, h4 { page-break-after: avoid; }
+        /* fixed elements repeat on every printed page — cheap watermark */
+        .nw-page::before {
+            content: "MWALIMU EASE";
+            position: fixed; top: 44%; left: 50%;
+            transform: translate(-50%, -50%) rotate(-38deg);
+            font-family: 'Heebo', sans-serif;
+            font-size: 96px; font-weight: 800; letter-spacing: .08em;
+            color: rgba(0, 102, 203, 0.05); white-space: nowrap;
+            z-index: 0; pointer-events: none;
+        }
+        .nw-article-layout { position: relative; z-index: 1; }
     }
 </style>

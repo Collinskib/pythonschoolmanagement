@@ -1,0 +1,135 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Room · {{ s.title }}{% endblock %}
+{% block darasa_content %}
+<div class="grid lg:grid-cols-3 gap-4" x-data="{ tab: 'people' }">
+<div class="lg:col-span-2 space-y-4">
+    {% if join.configured %}
+    <div id="dr-room" class="dr-room-stage">
+        <p class="text-xs font-bold text-slate-400" id="room-status">Connecting…</p>
+        <div id="av-grid" class="dr-av-grid"></div>
+    </div>
+    {% else %}
+    <div class="dr-room-stage">
+        <p class="font-black text-lg">{{ s.title }}</p>
+        <p class="text-xs font-bold text-slate-400">Room is open — learners are counted as they join.</p>
+        <div class="dr-card dr-card-pad !bg-amber-50 !border-amber-200 max-w-md mt-2">
+            <p class="text-xs font-black text-amber-800">Live media is not configured yet.</p>
+            <p class="text-[10px] font-bold text-amber-600 mt-1">Set LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET in the environment — the room controls below already work once media is on. Meanwhile the participant list and chat log update below.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    {# ---- host controls (VC-06) ---- #}
+    {% if is_host %}
+    <div class="as-card p-4">
+        <p class="dr-section-title !mt-0">Host controls</p>
+        <div class="flex flex-wrap gap-2">
+            <form method="post" action="{% url 'darasa:room_action' s.pk %}">{% csrf_token %}
+                <button name="action" value="{% if locked %}unlock{% else %}lock{% endif %}" class="as-mini as-mini-slate">
+                    {% if locked %}🔓 Unlock room{% else %}🔒 Lock room{% endif %}</button></form>
+            <form method="post" action="{% url 'darasa:room_action' s.pk %}">{% csrf_token %}
+                <button name="action" value="{% if chat_off %}chat_on{% else %}chat_off{% endif %}" class="as-mini as-mini-slate">
+                    {% if chat_off %}💬 Chat on{% else %}🚫 Chat off{% endif %}</button></form>
+            {% if recording_allowed %}
+            <form method="post" action="{% url 'darasa:room_action' s.pk %}">{% csrf_token %}
+                <button name="action" value="{% if recording_on %}record_stop{% else %}record_start{% endif %}"
+                        class="as-mini {% if recording_on %}as-mini-rose{% else %}as-mini-slate{% endif %}">
+                    {% if recording_on %}⏹ Stop recording{% else %}⏺ Record{% endif %}</button></form>
+            {% endif %}
+            <form method="post" action="{% url 'darasa:room_action' s.pk %}">{% csrf_token %}
+                <input type="hidden" name="minutes" value="30">
+                <button name="action" value="extend" class="as-mini as-mini-blue">+30 min</button></form>
+            <form method="post" action="{% url 'darasa:room_action' s.pk %}" onsubmit="return confirm('End class for everyone? Attendance is finalised.')">{% csrf_token %}
+                <button name="action" value="end" class="as-mini as-mini-rose">■ End class</button></form>
+        </div>
+    </div>
+    {% endif %}
+
+    {# ---- chat ---- #}
+    <div class="as-card p-4">
+        <p class="dr-section-title !mt-0">Chat log (safeguarding record)</p>
+        <div class="space-y-1 max-h-40 overflow-y-auto">
+            {% for c in chat_logs %}
+            <p class="text-xs"><span class="font-black">{{ c.actor_name }}:</span> {{ c.message }}
+                <span class="text-slate-300">{{ c.created_at|date:'H:i' }}</span></p>
+            {% empty %}<p class="text-xs text-slate-400 italic">No messages yet.</p>{% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="space-y-4">
+    <div class="as-card p-4">
+        <p class="dr-section-title !mt-0">Participants ({{ participants|length }})</p>
+        <div class="space-y-1 max-h-96 overflow-y-auto">
+            {% for p in participants %}
+            <div class="flex items-center gap-2 py-1 border-b border-slate-50">
+                <span class="w-1.5 h-1.5 rounded-full {% if p.left_at %}bg-slate-300{% else %}bg-emerald-500{% endif %}"></span>
+                <span class="flex-1 text-xs font-bold truncate">{{ p.actor_name }}
+                    {% if p.role != 'STUDENT' %}<span class="as-badge as-badge-navy !text-[7px]">{{ p.role }}</span>{% endif %}</span>
+                <span class="text-[9px] font-bold text-slate-400">{{ p.joined_at|date:'H:i' }}{% if p.left_at %}–{{ p.left_at|date:'H:i' }}{% endif %}</span>
+                {% if is_host and not p.left_at %}
+                <form method="post" action="{% url 'darasa:room_action' s.pk %}" class="inline">{% csrf_token %}
+                    <input type="hidden" name="identity" value="{% if p.student_id %}s{{ p.student_id }}{% else %}u{{ p.user_id }}{% endif %}">
+                    <button name="action" value="remove" class="as-mini as-mini-rose" title="Remove">✕</button>
+                </form>
+                {% endif %}
+            </div>
+            {% empty %}
+            <p class="text-xs text-slate-400 italic">Waiting for learners…</p>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="as-card p-4">
+        <p class="dr-section-title !mt-0">Session</p>
+        <p class="text-xs font-bold">{{ s.stream }}{% if s.subject %} · {{ s.subject.name }}{% endif %}</p>
+        <p class="text-[10px] text-slate-400 font-bold">{{ s.start_at|date:'H:i' }}–{{ s.end_at|date:'H:i' }} · auto-end when host leaves</p>
+        <div class="mt-2 space-y-1">
+            <a href="{% url 'darasa:session_attendance' s.pk %}" class="as-mini as-mini-slate">Attendance</a>
+            <a href="{% url 'darasa:session_detail' s.pk %}" class="as-mini as-mini-slate">Session page</a>
+        </div>
+    </div>
+</div>
+</div>
+
+{% if join.configured %}
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.5.4/dist/livekit-client.umd.min.js"></script>
+<script>
+(function(){
+    const room = new LivekitClient.Room({ adaptiveStream: true });
+    const grid = document.getElementById('av-grid');
+    function tile(p, label){
+        let el = document.getElementById('p-' + p.identity);
+        if (el) return el;
+        el = document.createElement('div');
+        el.className = 'dr-av'; el.id = 'p-' + p.identity;
+        el.innerHTML = '<div class="avatar">' + (label || p.name || p.identity).slice(0,2).toUpperCase() + '</div>'
+            + '<span>' + (label || p.name || p.identity) + '</span>';
+        grid.appendChild(el);
+        return el;
+    }
+    room.on(LivekitClient.RoomEvent.ParticipantConnected, p => tile(p));
+    room.on(LivekitClient.RoomEvent.ParticipantDisconnected, p => {
+        const el = document.getElementById('p-' + p.identity); if (el) el.remove(); });
+    room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, pub, p) => {
+        const el = tile(p);
+        if (track.kind === 'video') {
+            const media = track.attach();
+            media.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover';
+            el.appendChild(media);
+        }
+        if (track.kind === 'audio') document.body.appendChild(track.attach());
+    });
+    room.connect("{{ join.ws_url }}", "{{ join.token }}", { autoSubscribe: true })
+        .then(() => {
+            document.getElementById('room-status').textContent = 'Connected — ' + {{ participants|length }} + ' in room';
+            tile(room.localParticipant, 'You (host)');
+            room.localParticipant.setMicrophoneEnabled(true);
+            room.localParticipant.setCameraEnabled(true);
+        })
+        .catch(() => {
+            document.getElementById('room-status').textContent = 'Could not connect to media server.';
+        });
+})();
+</script>
+{% endif %}
+{% endblock %}

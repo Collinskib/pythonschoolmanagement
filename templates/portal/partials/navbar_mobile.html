@@ -327,9 +327,13 @@
         <a href="{% url 'portal:parent_dashboard' %}" class="mn-link {% if request.resolver_match.url_name == 'parent_dashboard' %}font-semibold{% endif %}" {% if request.resolver_match.url_name == 'parent_dashboard' %}aria-current="page"{% endif %}><span class="mg">⌂</span><span class="lbl">Dashboard</span></a>
         <a href="{% url 'portal:parent_activate' %}" class="mn-link" {% if request.resolver_match.url_name == 'parent_activate' %}aria-current="page"{% endif %}><span class="mg">✚</span><span class="lbl">Add Child</span></a>
         <a href="{% url 'portal:timetable_public' %}" class="mn-link" {% if request.resolver_match.url_name == 'timetable_public' %}aria-current="page"{% endif %}><span class="mg">☷</span><span class="lbl">Timetable</span></a>
+        {% if school.is_paid %}
+        <a href="{% url 'darasa:parent_home' %}" class="mn-link" {% if request.resolver_match.namespace == 'darasa' %}aria-current="page"{% endif %}><span class="mg">▶</span><span class="lbl">Mwalimu Darasa</span></a>
+        {% endif %}
         <a href="{% url 'portal:newsletter_list' %}" class="mn-link" {% if request.resolver_match.url_name == 'newsletter_list' %}aria-current="page"{% endif %}><span class="mg">❏</span><span class="lbl">Newsletters</span></a>
         <p class="mn-sec">System</p>
         <a href="{% url 'portal:blog_home' %}" class="mn-link"><span class="mg">✐</span><span class="lbl">Blog</span></a>
+        <a href="{% url 'portal:brochure' %}" class="mn-link"><span class="mg">▣</span><span class="lbl">Brochure</span></a>
         <a href="{% url 'portal:support' %}" class="mn-link"><span class="mg">☏</span><span class="lbl">Support</span></a>
 
     {% elif request.user.role == 'SUPPORT_STAFF' %}
@@ -346,6 +350,10 @@
         <a href="{% url 'staffops:leaveout_list' %}" class="mn-link" {% if request.resolver_match.url_name == 'leaveout_list' %}aria-current="page"{% endif %}><span class="mg">▤</span><span class="lbl">Leave-Out Sheets</span></a>
         <a href="{% url 'staffops:student_directory' %}" class="mn-link" {% if request.resolver_match.url_name == 'secretary_students' %}aria-current="page"{% endif %}><span class="mg">⌕</span><span class="lbl">Student Search</span></a>
         <a href="{% url 'staffops:movement_history' %}" class="mn-link" {% if request.resolver_match.url_name == 'movement_history' %}aria-current="page"{% endif %}><span class="mg">⇄</span><span class="lbl">Gate History</span></a>
+        {% if school.is_paid %}
+        <a href="{% url 'darasa:schedule' %}" class="mn-link" {% if request.resolver_match.url_name == 'schedule' %}aria-current="page"{% endif %}><span class="mg">▶</span><span class="lbl">Darasa Schedule</span></a>
+        <a href="{% url 'darasa:office_summary' %}" class="mn-link" {% if request.resolver_match.url_name == 'office_summary' %}aria-current="page"{% endif %}><span class="mg">▤</span><span class="lbl">Darasa Summary</span></a>
+        {% endif %}
         {% elif user_ops_role == 'BURSAR' %}
         <p class="mn-sec">Bursar</p>
         <a href="{% url 'staffops:dashboard' %}" class="mn-link" {% if request.resolver_match.namespace == 'staffops' %}aria-current="page"{% endif %}><span class="mg">⌂</span><span class="lbl">My Desk</span></a>
@@ -388,6 +396,7 @@
         <a href="{% url 'payroll:leave_list' %}" class="mn-link" {% if request.resolver_match.url_name == 'leave_list' %}aria-current="page"{% endif %}><span class="mg">✈</span><span class="lbl">My Leave</span></a>
         <p class="mn-sec">System</p>
         <a href="{% url 'portal:blog_home' %}" class="mn-link"><span class="mg">✐</span><span class="lbl">Blog</span></a>
+        <a href="{% url 'portal:brochure' %}" class="mn-link"><span class="mg">▣</span><span class="lbl">Brochure</span></a>
         <a href="{% url 'portal:newsletter_list' %}" class="mn-link" {% if request.resolver_match.url_name == 'newsletter_list' %}aria-current="page"{% endif %}><span class="mg">❏</span><span class="lbl">Newsletters</span></a>
         <a href="{% url 'portal:support' %}" class="mn-link"><span class="mg">☏</span><span class="lbl">Support</span></a>
 
@@ -464,6 +473,7 @@
                     <a href="{% url 'portal:alumni_list' %}" class="mn-link" {% if request.resolver_match.url_name == 'alumni_list' %}aria-current="page"{% endif %}><span class="mg">✧</span><span class="lbl">Alumni</span></a>
                     {% if request.user.role == 'ADMIN' %}
                     <a href="{% url 'portal:clearance_dashboard' %}" class="mn-link" {% if request.resolver_match.url_name == 'clearance_dashboard' or request.resolver_match.url_name == 'clearance_initiate' or request.resolver_match.url_name == 'clearance_session_detail' or request.resolver_match.url_name == 'clearance_departments' or request.resolver_match.url_name == 'clearance_print_list' %}aria-current="page"{% endif %}><span class="mg">✓</span><span class="lbl">Clearance</span></a>
+                    <a href="{% url 'staffops:leaveout_list' %}" class="mn-link" {% if request.resolver_match.url_name == 'leaveout_list' or request.resolver_match.url_name == 'leaveout_detail' or request.resolver_match.url_name == 'leaveout_new' %}aria-current="page"{% endif %}><span class="mg">▤</span><span class="lbl">Leave-Out Sheets</span></a>
                     {% else %}
                     <a href="{% url 'portal:clearance_worklist' %}" class="mn-link" {% if request.resolver_match.url_name == 'clearance_worklist' %}aria-current="page"{% endif %}><span class="mg">✓</span><span class="lbl">Clearance Worklist</span></a>
                     {% endif %}
@@ -583,6 +593,29 @@
             </div>
         </div>
 
+        {% if school.is_paid %}
+        <div class="hs-accordion" id="nav-darasa">
+            <button type="button" class="hs-accordion-toggle mn-toggle" aria-expanded="false" aria-controls="nav-darasa-collapse">
+                <span class="mg">▶</span><span class="lbl">Mwalimu Darasa</span>
+                <svg class="mn-chev" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <div id="nav-darasa-collapse" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300">
+                <div class="mn-sub">
+                    <a href="{% url 'darasa:dashboard' %}" class="mn-link" {% if request.resolver_match.namespace == 'darasa' %}aria-current="page"{% endif %}><span class="mg">⌂</span><span class="lbl">Darasa Home</span></a>
+                    <a href="{% url 'darasa:sessions' %}" class="mn-link" {% if request.resolver_match.url_name == 'sessions' or request.resolver_match.url_name == 'session_detail' %}aria-current="page"{% endif %}><span class="mg">▶</span><span class="lbl">Live Classes</span></a>
+                    <a href="{% url 'darasa:spaces' %}" class="mn-link" {% if request.resolver_match.url_name == 'spaces' or request.resolver_match.url_name == 'space_manage' %}aria-current="page"{% endif %}><span class="mg">▦</span><span class="lbl">Subject Spaces</span></a>
+                    <a href="{% url 'darasa:attendance_summary' %}" class="mn-link" {% if request.resolver_match.url_name == 'attendance_summary' %}aria-current="page"{% endif %}><span class="mg">✓</span><span class="lbl">Class Attendance</span></a>
+                    <a href="{% url 'darasa:recordings' %}" class="mn-link" {% if request.resolver_match.url_name == 'recordings' %}aria-current="page"{% endif %}><span class="mg">◉</span><span class="lbl">Recordings</span></a>
+                    <a href="{% url 'darasa:messages' %}" class="mn-link" {% if request.resolver_match.url_name == 'messages' %}aria-current="page"{% endif %}><span class="mg">✉</span><span class="lbl">Learner Messages</span></a>
+                    <a href="{% url 'darasa:reports' %}" class="mn-link" {% if request.resolver_match.url_name == 'reports' %}aria-current="page"{% endif %}><span class="mg">▤</span><span class="lbl">Reports</span></a>
+                    {% if request.user.role == 'ADMIN' %}
+                    <a href="{% url 'darasa:settings' %}" class="mn-link" {% if request.resolver_match.url_name == 'settings' %}aria-current="page"{% endif %}><span class="mg">⚙</span><span class="lbl">Darasa Settings</span></a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
         <p class="mn-sec">Student Portfolios</p>
         <div class="hs-accordion" id="nav-report-cards">
             <button type="button" class="hs-accordion-toggle mn-toggle" aria-expanded="false" aria-controls="nav-report-cards-collapse">
@@ -619,6 +652,7 @@
                     <a href="{% url 'portal:record_payment' %}" class="mn-link" {% if request.resolver_match.url_name == 'record_payment' %}aria-current="page"{% endif %}><span class="mg">▣</span><span class="lbl">Record Payment</span></a>
                     <a href="{% url 'portal:fee_structure' %}" class="mn-link" {% if request.resolver_match.url_name == 'fee_structure' %}aria-current="page"{% endif %}><span class="mg">≡</span><span class="lbl">Fee Structure</span></a>
                     <a href="{% url 'portal:assign_fees_bulk' %}" class="mn-link" {% if request.resolver_match.url_name == 'assign_fees_bulk' %}aria-current="page"{% endif %}><span class="mg">⇪</span><span class="lbl">Bulk Fee Assignment</span></a>
+                    <a href="{% url 'portal:fee_reminder_slips_pdf' %}" class="mn-link" {% if request.resolver_match.url_name == 'fee_reminder_slips_pdf' %}aria-current="page"{% endif %}><span class="mg">✉</span><span class="lbl">Reminder Slips</span></a>
                 </div>
             </div>
         </div>
@@ -660,8 +694,9 @@
                     <a href="{% url 'portal:library_holds' %}" class="mn-link" {% if request.resolver_match.url_name == 'library_holds' %}aria-current="page"{% endif %}><span class="mg">◌</span><span class="lbl">Holds</span></a>
                     <a href="{% url 'portal:borrowing_policies' %}" class="mn-link" {% if request.resolver_match.url_name == 'borrowing_policies' or request.resolver_match.url_name == 'edit_borrow_policy' %}aria-current="page"{% endif %}><span class="mg">⚖</span><span class="lbl">Borrowing Limits</span></a>
                     <a href="{% url 'portal:library_fines' %}" class="mn-link" {% if request.resolver_match.url_name == 'library_fines' %}aria-current="page"{% endif %}><span class="mg">¤</span><span class="lbl">Fines</span></a>
-                    <a href="{% url 'portal:book_list' %}?reports=1" class="mn-link"><span class="mg">▤</span><span class="lbl">Reports</span></a>
+                    <a href="{% url 'portal:book_list' %}?reports=1" class="mn-link"><span class="mg">▤</span><span class="lbl">Library Reports</span></a>
                     <a href="{% url 'portal:borrowing_list' %}?status=OVERDUE" class="mn-link"><span class="mg">✉</span><span class="lbl">Overdue Letters</span></a>
+                    <a href="{% url 'portal:library_letter' %}" class="mn-link" {% if request.resolver_match.url_name == 'library_letter' %}aria-current="page"{% endif %}><span class="mg">✉</span><span class="lbl">Letters</span></a>
                 </div>
             </div>
         </div>
@@ -683,8 +718,12 @@
 
         <p class="mn-sec">System</p>
         <a href="{% url 'portal:blog_home' %}" class="mn-link"><span class="mg">✐</span><span class="lbl">Blog</span></a>
+        <a href="{% url 'portal:brochure' %}" class="mn-link"><span class="mg">▣</span><span class="lbl">Brochure</span></a>
         <a href="{% url 'swap:swap_index' %}" class="mn-link"><span class="mg">⇄</span><span class="lbl">Teacher Swap Marketplace</span></a>
         <a href="{% url 'portal:mwalimu_hub' %}" target="_blank" rel="noopener" class="mn-link"><span class="mg">✦</span><span class="lbl">Mwalimu Hub</span></a>
+        {% if request.user.is_superuser or request.user.role == 'ADMIN' %}
+        <a href="{% url 'portal:hub_manage' %}" class="mn-link" {% if request.resolver_match.url_name == 'hub_manage' %}aria-current="page"{% endif %}><span class="mg">✦</span><span class="lbl">Hub Members</span></a>
+        {% endif %}
         <a href="#" onclick="event.preventDefault(); window.dispatchEvent(new CustomEvent('open-bulk-sms-modal'));" class="mn-link"><span class="mg">✉</span><span class="lbl">Bulk SMS</span></a>
         {% if request.user.role == 'ADMIN' %}
         <a href="{% url 'portal:refer_and_earn' %}" class="mn-link" {% if request.resolver_match.url_name == 'refer_and_earn' %}aria-current="page"{% endif %}><span class="mg">✧</span><span class="lbl">Refer &amp; Earn</span></a>
@@ -717,7 +756,7 @@
         <button type="button"
                 class="mn-close theme-toggle"
                 style="margin-left:0"
-                onclick="const d=document.documentElement.classList.toggle('dark');localStorage.setItem('theme',d?'dark':'light')"
+                onclick="const d=document.documentElement.classList.toggle('dark');localStorage.setItem('theme',d?'dark':'light');localStorage.setItem('theme_v','2')"
                 aria-label="Toggle dark mode">
             <svg class="icon-moon h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
             <svg class="icon-sun h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
@@ -767,6 +806,17 @@
         menuToggle.classList.toggle('attention',
             !panel.classList.contains('open') && window.innerWidth >= 1024);
     }
+
+    {% if nav_intro %}
+    // Just-logged-in intro: open the drawer once so the user discovers the
+    // menu. On phones it auto-closes after a moment — it's a hint, not a wall.
+    setTimeout(() => {
+        window.toggleMobileNav(true);
+        if (window.innerWidth < 1024) {
+            setTimeout(() => window.toggleMobileNav(false), 3200);
+        }
+    }, 350);
+    {% endif %}
 
     // Keep backdrop/push classes consistent if the window crosses the breakpoint.
     window.addEventListener('resize', () => {

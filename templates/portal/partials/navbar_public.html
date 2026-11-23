@@ -5,56 +5,124 @@
     --lp-primary-deep: #4d9dbb;
     --lp-light: #E8F4F8;
     --lp-dark: #103741;
+    --lp-nav-ink: #3d545c;
+    --lp-nav-stroke: #efedec;
+    --lp-nav-divider: #e5e1dd;
   }
   .lp-nav {
     font-family: 'Heebo', sans-serif;
+  }
+  /* Floating rounded bar — vanlo style */
+  .lp-nav-bar {
     background: #ffffff;
-    border-bottom: 1px solid #E8F4F8;
+    border: 1px solid var(--lp-nav-stroke);
+    border-radius: 28px;
+    box-shadow: 0 10px 30px rgba(16, 55, 65, 0.08), 0 2px 4px rgba(16, 55, 65, 0.04);
+    padding: 8px 8px 8px 20px;
   }
-  .lp-nav .nav-link {
-    color: var(--lp-dark);
+  .lp-navlink {
+    color: var(--lp-nav-ink);
     font-weight: 500;
-    padding: 10px 15px;
-    border-radius: 0;
+    font-size: 14px;
+    letter-spacing: -0.01em;
+    padding: 4px 0;
     transition: color .3s;
-    position: relative;
+    text-decoration: none;
+    white-space: nowrap;
   }
-  .lp-nav .nav-link:hover { color: var(--lp-primary); }
-  .lp-nav .dropdown-menu-lp {
-    border: 0;
-    border-radius: 0 0 12px 12px;
-    box-shadow: 0 15px 30px rgba(16, 55, 65, 0.12);
+  .lp-navlink:hover { color: var(--lp-primary-deep); }
+  .lp-nav-divider {
+    width: 1px;
+    height: 14px;
+    background: var(--lp-nav-divider);
+    flex-shrink: 0;
   }
-  .lp-nav .dropdown-menu-lp a {
-    color: var(--lp-dark);
-    font-weight: 500;
-    border-radius: 8px;
+  .lp-brand-mark {
+    width: 40px; height: 40px;
+    background: var(--lp-dark);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(16, 55, 65, 0.25);
+    object-fit: cover;
   }
-  .lp-nav .dropdown-menu-lp a:hover { color: var(--lp-primary); background: var(--lp-light); }
+  /* CTA pill */
   .lp-btn-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     border-radius: 999px;
-    font-weight: 700;
-    font-size: 13px;
-    padding: 9px 22px;
+    font-weight: 500;
+    font-size: 14px;
+    letter-spacing: -0.01em;
+    padding: 10px 20px;
     transition: all .3s;
     text-decoration: none;
     white-space: nowrap;
   }
   .lp-btn-solid {
-    background: var(--lp-primary);
+    background: var(--lp-dark);
     color: #fff !important;
-    box-shadow: 0 4px 14px rgba(125, 200, 232, 0.4);
+    box-shadow: 0 4px 14px rgba(16, 55, 65, 0.28);
   }
-  .lp-btn-solid:hover { background: var(--lp-primary-deep); transform: translateY(-1px); }
-  .lp-btn-outline {
-    background: transparent;
-    color: var(--lp-dark) !important;
-    border: 2px solid var(--lp-primary);
+  .lp-btn-solid:hover { background: #0b2b33; transform: translateY(-1px); }
+  .lp-btn-arrow { transition: transform .25s ease; }
+  .lp-btn-pill:hover .lp-btn-arrow { transform: translateX(3px); }
+  /* Hover dropdown mechanics (trigger + panel share one hover parent) */
+  .hs-dropdown { position: relative; }
+  .hs-dropdown .hs-dropdown-menu {
+    display: block;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition: opacity 160ms ease 120ms, transform 160ms ease 120ms, visibility 0ms 300ms;
   }
-  .lp-btn-outline:hover { background: var(--lp-primary); color: #fff !important; }
+  .hs-dropdown:hover .hs-dropdown-menu,
+  .hs-dropdown .hs-dropdown-menu:not(.hidden) {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    transition: opacity 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0ms;
+  }
+  .hs-dropdown:hover .chevron,
+  .hs-dropdown-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  /* Dropdown panel */
+  .lp-drop {
+    position: absolute;
+    left: 0; top: 100%;
+    padding-top: 14px;
+    z-index: 60;
+    min-width: 230px;
+  }
+  .lp-drop--end { left: auto; right: 0; }
+  .lp-drop-panel {
+    background: #ffffff;
+    border: 1px solid var(--lp-nav-stroke);
+    border-radius: 18px;
+    box-shadow: 0 24px 60px -12px rgba(16, 55, 65, 0.18);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .lp-drop-sub {
+    color: rgba(16, 55, 65, 0.55);
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    padding-bottom: 8px;
+  }
+  .lp-drop-link {
+    color: var(--lp-dark);
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    padding: 5px 0;
+    text-decoration: none;
+    transition: color .25s;
+    white-space: nowrap;
+  }
+  .lp-drop-link:hover { color: var(--lp-primary-deep); }
+  /* Mobile drawer links */
   .lp-drawer-link {
     display: flex;
     align-items: center;
@@ -90,17 +158,7 @@
     background: rgba(125, 200, 232, 0.15);
     color: var(--lp-primary-deep);
   }
-  /* Monochrome sketch glyphs on menu items */
-  .mg {
-    opacity: 0.55;
-    margin-right: 0.55rem;
-    font-weight: 400;
-    display: inline-block;
-    min-width: 1em;
-    text-align: center;
-  }
-  .lp-drawer-link:hover .mg, .lp-drawer-sublink:hover .mg { opacity: 1; }
-  /* Mobile menu: Bootstrap-style height slide-down */
+  /* Mobile menu: height slide-down under the floating bar */
   .lp-mobile-menu {
     max-height: 0;
     overflow: hidden;
@@ -114,162 +172,158 @@
   .lp-mobile-menu nav {
     max-height: calc(75vh - 130px);
   }
-  .lp-brand-mark {
-    width: 40px; height: 40px;
-    background: var(--lp-dark);
-    border-radius: 12px;
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 4px 12px rgba(16, 55, 65, 0.25);
+  @media (prefers-reduced-motion: reduce) {
+    .hs-dropdown .hs-dropdown-menu,
+    .lp-btn-pill, .lp-btn-arrow, .lp-mobile-menu {
+      transition: none !important;
+    }
   }
-  .hs-dropdown .hs-dropdown-menu {
-    display: block;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 120ms ease 300ms, visibility 0ms 420ms;
-  }
-  .hs-dropdown:hover .hs-dropdown-menu,
-  .hs-dropdown .hs-dropdown-menu:not(.hidden) {
-    opacity: 1;
-    visibility: visible;
-    transition: opacity 120ms ease, visibility 0ms;
-  }
-  .hs-dropdown:hover .chevron,
-  .hs-dropdown-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
 </style>
 
-<nav x-data="{ mobileMenu: false, darkMode: document.documentElement.classList.contains('dark'), toggleTheme() { this.darkMode = !this.darkMode; document.documentElement.classList.toggle('dark', this.darkMode); localStorage.setItem('theme', this.darkMode ? 'dark' : 'light'); } }" @click.outside="mobileMenu = false" class="lp-nav fixed top-0 w-full z-[100]">
-    <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-        <a href="{% url 'portal:landing' %}" class="flex items-center gap-2">
-            {% load static %}
-            <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease" class="lp-brand-mark" style="object-fit: cover;">
-            <span class="text-xl font-bold tracking-tight" style="color: var(--lp-dark); font-family: 'Heebo', sans-serif;">Mwalimu Ease</span>
-        </a>
+<nav x-data="{ mobileMenu: false, darkMode: document.documentElement.classList.contains('dark'), toggleTheme() { this.darkMode = !this.darkMode; document.documentElement.classList.toggle('dark', this.darkMode); localStorage.setItem('theme', this.darkMode ? 'dark' : 'light'); localStorage.setItem('theme_v','2'); } }" @click.outside="mobileMenu = false" class="lp-nav fixed top-0 inset-x-0 z-[100]">
+    <div class="max-w-[1528px] mx-auto px-4 sm:px-6 lg:px-[30px] pt-3 sm:pt-4 lg:pt-6">
 
-        <!-- Desktop Nav -->
-        <div class="hidden md:flex items-center gap-1">
-            <a href="{% url 'portal:landing' %}" class="nav-link text-sm"><span class="mg" aria-hidden="true">⌂</span>Home</a>
-            <a href="#features" class="nav-link text-sm"><span class="mg" aria-hidden="true">❖</span>Features</a>
-            <a href="{% url 'portal:pricing' %}" class="nav-link text-sm"><span class="mg" aria-hidden="true">¤</span>Pricing</a>
+        <div class="lp-nav-bar relative flex items-center justify-between" style="gap: 24px;">
+            <!-- Left: brand + divider + links -->
+            <div class="flex items-center" style="gap: 28px; min-width: 0;">
+                <a href="{% url 'portal:landing' %}" class="flex items-center gap-2 shrink-0">
+                    {% load static %}
+                    <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease" class="lp-brand-mark">
+                    <span class="text-lg font-bold tracking-tight" style="font-family: 'Heebo', sans-serif;"><span style="color:#0060C0">Mwalimu</span> <span style="color:#50B030">Ease</span></span>
+                </a>
 
-            <!-- Tools Mega Menu -->
-            <div class="hs-dropdown --trigger:hover relative" data-hs-dropdown>
-                <button type="button" class="hs-dropdown-toggle nav-link inline-flex items-center gap-x-1 text-sm" aria-haspopup="menu" aria-expanded="false">
-                    Tools
-                    <svg class="chevron w-4 h-4 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                </button>
-                <div class="hs-dropdown-menu dropdown-menu-lp hidden absolute top-full left-0 mt-1 w-72 bg-white p-4 z-50" role="menu" aria-orientation="vertical">
-                    <h4 class="text-xs font-bold uppercase tracking-wide mb-3 pl-1" style="color: var(--lp-primary-deep);">Quick Tools</h4>
-                    <div class="space-y-1">
-                        <a href="{% url 'certificates:list' %}" class="block py-2 px-3 text-sm transition-colors"><span class="mg" aria-hidden="true">⚜</span>Certificates</a>
-                        <a href="{% url 'portal:mwalimu_hub' %}" target="_blank" rel="noopener" class="block py-2 px-3 text-sm transition-colors"><span class="mg" aria-hidden="true">✦</span>Mwalimu Hub</a>
-                        <a href="{% url 'swap:swap_index' %}" class="block py-2 px-3 text-sm transition-colors"><span class="mg" aria-hidden="true">⇄</span>Swaps</a>
-                        <a href="{% url 'portal:refer_and_earn' %}" class="block py-2 px-3 text-sm transition-colors"><span class="mg" aria-hidden="true">✧</span>Refer &amp; Earn</a>
+                <div class="lp-nav-divider hidden lg:block"></div>
+
+                <!-- Desktop Nav -->
+                <div class="hidden lg:flex items-center" style="gap: 30px;">
+                    <a href="{% url 'portal:landing' %}" class="lp-navlink">Home</a>
+                    <a href="#features" class="lp-navlink">Features</a>
+                    <a href="{% url 'portal:pricing' %}" class="lp-navlink">Pricing</a>
+
+                    <div class="hs-dropdown" data-hs-dropdown>
+                        <button type="button" class="hs-dropdown-toggle lp-navlink inline-flex items-center gap-x-1.5" aria-haspopup="menu" aria-expanded="false">
+                            Tools
+                            <svg class="chevron w-3.5 h-3.5 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div class="hs-dropdown-menu hidden lp-drop" role="menu">
+                            <div class="lp-drop-panel">
+                                <div class="lp-drop-sub">Quick Tools</div>
+                                <a href="{% url 'certificates:list' %}" class="lp-drop-link">Certificates</a>
+                                <a href="{% url 'portal:mwalimu_hub' %}" target="_blank" rel="noopener" class="lp-drop-link">Mwalimu Hub</a>
+                                <a href="{% url 'swap:swap_index' %}" class="lp-drop-link">Swaps</a>
+                                <a href="{% url 'portal:refer_and_earn' %}" class="lp-drop-link">Refer &amp; Earn</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="hs-dropdown" data-hs-dropdown>
+                        <button type="button" class="hs-dropdown-toggle lp-navlink inline-flex items-center gap-x-1.5" aria-haspopup="menu" aria-expanded="false">
+                            More
+                            <svg class="chevron w-3.5 h-3.5 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div class="hs-dropdown-menu hidden lp-drop lp-drop--end" role="menu">
+                            <div class="lp-drop-panel">
+                                <div class="lp-drop-sub">More</div>
+                                {% if user.is_authenticated %}
+                                <a href="{% url 'portal:docs_index' %}" class="lp-drop-link">Docs &amp; Tutorials</a>
+                                {% endif %}
+                                <a href="{% url 'portal:blog_home' %}" class="lp-drop-link">News</a>
+                                <a href="{% url 'portal:brochure' %}" class="lp-drop-link">Brochure</a>
+                                <a href="{% url 'portal:about' %}" class="lp-drop-link">About Us</a>
+                                <a href="{% url 'portal:support' %}" class="lp-drop-link">Support</a>
+                                <a href="{% url 'portal:contact' %}" class="lp-drop-link">Contact</a>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <!-- More Mega Menu -->
-            <div class="hs-dropdown --trigger:hover relative" data-hs-dropdown>
-                <button type="button" class="hs-dropdown-toggle nav-link inline-flex items-center gap-x-1 text-sm" aria-haspopup="menu" aria-expanded="false">
-                    More
-                    <svg class="chevron w-4 h-4 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            <!-- Right: theme toggle + CTA -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button @click="toggleTheme()"
+                        class="p-2 rounded-full text-slate-500 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-200">
+                    <template x-if="!darkMode">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                    </template>
+                    <template x-if="darkMode">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                    </template>
                 </button>
-                <div class="hs-dropdown-menu dropdown-menu-lp hidden absolute top-full left-0 mt-1 w-72 bg-white p-4 z-50" role="menu" aria-orientation="vertical">
-                    <h4 class="text-xs font-bold uppercase tracking-wide mb-3 pl-1" style="color: var(--lp-primary-deep);">More</h4>
-                    <div class="space-y-1">
-                        {% if user.is_authenticated %}
-                        <a href="{% url 'portal:docs_index' %}" class="block py-2 px-3 text-sm transition-colors"><span class="mg" aria-hidden="true">?</span>Docs &amp; Tutorials</a>
-                        {% endif %}
-                        <a href="{% url 'portal:blog_home' %}" class="block py-2 px-3 text-sm transition-colors"><span class="mg" aria-hidden="true">✐</span>News</a>
-                        <a href="{% url 'portal:about' %}" class="block py-2 px-3 text-sm transition-colors"><span class="mg" aria-hidden="true">ⓘ</span>About Us</a>
-                        <a href="{% url 'portal:support' %}" class="block py-2 px-3 text-sm transition-colors"><span class="mg" aria-hidden="true">☏</span>Support</a>
-                        <a href="{% url 'portal:contact' %}" class="block py-2 px-3 text-sm transition-colors"><span class="mg" aria-hidden="true">✉</span>Contact</a>
-                    </div>
+
+                <div class="hidden lg:flex items-center" style="gap: 18px;">
+                    {% if request.user.is_authenticated %}
+                    <a href="{% url 'portal:dashboard' %}" class="lp-btn-pill lp-btn-solid">
+                        Dashboard
+                        <svg class="lp-btn-arrow w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+                    </a>
+                    {% else %}
+                    <a href="{% url 'portal:login' %}" class="lp-navlink">Sign In</a>
+                    <a href="{% url 'portal:login' %}?mode=register" class="lp-btn-pill lp-btn-solid">
+                        Register School
+                        <svg class="lp-btn-arrow w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+                    </a>
+                    {% endif %}
                 </div>
+
+                <!-- Mobile hamburger -->
+                <button @click="mobileMenu = !mobileMenu" :aria-expanded="mobileMenu" aria-label="Toggle menu" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
+                    <svg x-show="!mobileMenu" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                    <svg x-show="mobileMenu" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
             </div>
         </div>
 
-        <div class="flex items-center gap-3">
-            <!-- Theme Toggle -->
-            <button @click="toggleTheme()"
-                    class="p-2 rounded-full text-slate-500 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-200">
-                <template x-if="!darkMode">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-                </template>
-                <template x-if="darkMode">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
-                </template>
-            </button>
+        <!-- Mobile menu: slides down under the floating bar -->
+        <div :class="mobileMenu ? 'open' : ''"
+             class="lp-mobile-menu lg:hidden mt-2 bg-white border rounded-3xl shadow-lg flex flex-col"
+             style="border-color: var(--lp-nav-stroke);">
 
-            <!-- Auth Buttons (desktop) -->
-            <div class="hidden md:flex items-center gap-2">
+            <nav class="flex-1 overflow-y-auto px-3 py-4">
+                <ul class="flex flex-col gap-1">
+                    <li><a href="{% url 'portal:landing' %}" class="lp-drawer-link">Home</a></li>
+                    <li><a href="#features" @click="mobileMenu = false" class="lp-drawer-link">Features</a></li>
+                    <li><a href="{% url 'portal:pricing' %}" class="lp-drawer-link">Pricing</a></li>
+
+                    <li x-data="{ open: false }">
+                        <button @click="open = !open" class="lp-drawer-link w-full justify-between" :aria-expanded="open">
+                            <span>Tools</span>
+                            <svg class="w-4 h-4 transition-transform duration-300" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <ul x-show="open" x-transition class="ps-3 pt-1 space-y-0.5 border-s ms-4" style="border-color: var(--lp-light); display: none;">
+                            <li><a href="{% url 'certificates:list' %}" class="lp-drawer-sublink">Certificates</a></li>
+                            <li><a href="{% url 'portal:mwalimu_hub' %}" target="_blank" rel="noopener" class="lp-drawer-sublink">Mwalimu Hub</a></li>
+                            <li><a href="{% url 'swap:swap_index' %}" class="lp-drawer-sublink">Swaps</a></li>
+                            <li><a href="{% url 'portal:refer_and_earn' %}" class="lp-drawer-sublink">Refer &amp; Earn</a></li>
+                        </ul>
+                    </li>
+
+                    <li x-data="{ open: false }">
+                        <button @click="open = !open" class="lp-drawer-link w-full justify-between" :aria-expanded="open">
+                            <span>More</span>
+                            <svg class="w-4 h-4 transition-transform duration-300" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <ul x-show="open" x-transition class="ps-3 pt-1 space-y-0.5 border-s ms-4" style="border-color: var(--lp-light); display: none;">
+                            {% if user.is_authenticated %}
+                            <li><a href="{% url 'portal:docs_index' %}" class="lp-drawer-sublink">Docs &amp; Tutorials</a></li>
+                            {% endif %}
+                            <li><a href="{% url 'portal:blog_home' %}" class="lp-drawer-sublink">News</a></li>
+                            <li><a href="{% url 'portal:about' %}" class="lp-drawer-sublink">About Us</a></li>
+                            <li><a href="{% url 'portal:support' %}" class="lp-drawer-sublink">Support</a></li>
+                            <li><a href="{% url 'portal:contact' %}" class="lp-drawer-sublink">Contact</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </nav>
+
+            <!-- Mobile menu footer -->
+            <div class="px-4 py-4 border-t flex flex-col gap-2" style="border-top-color: var(--lp-light);">
                 {% if request.user.is_authenticated %}
-                <a href="{% url 'portal:dashboard' %}" class="lp-btn-pill lp-btn-solid">Dashboard</a>
+                <a href="{% url 'portal:dashboard' %}" class="lp-btn-pill lp-btn-solid w-full justify-center">Dashboard</a>
                 {% else %}
-                <a href="{% url 'portal:login' %}" class="lp-btn-pill lp-btn-outline">Sign In</a>
-                <a href="{% url 'portal:login' %}?mode=register" class="lp-btn-pill lp-btn-solid">Register School</a>
+                <a href="{% url 'portal:login' %}" class="lp-btn-pill w-full justify-center" style="color: var(--lp-dark); border: 1px solid var(--lp-nav-stroke);">Sign In</a>
+                <a href="{% url 'portal:login' %}?mode=register" class="lp-btn-pill lp-btn-solid w-full justify-center">Register School</a>
                 {% endif %}
             </div>
-
-            <!-- Mobile hamburger -->
-            <button @click="mobileMenu = !mobileMenu" :aria-expanded="mobileMenu" aria-label="Toggle menu" class="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100">
-                <svg x-show="!mobileMenu" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
-                <svg x-show="mobileMenu" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="display: none;"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-        </div>
-    </div>
-
-    <!-- Mobile menu: slides down under the navbar -->
-    <div :class="mobileMenu ? 'open' : ''"
-         class="lp-mobile-menu md:hidden bg-white border-t shadow-lg flex flex-col"
-         style="border-top-color: var(--lp-light);">
-
-        <!-- Mobile nav -->
-        <nav class="flex-1 overflow-y-auto px-3 py-4">
-            <ul class="flex flex-col gap-1">
-                <li><a href="{% url 'portal:landing' %}" class="lp-drawer-link"><span class="mg" aria-hidden="true">⌂</span>Home</a></li>
-                <li><a href="#features" @click="mobileMenu = false" class="lp-drawer-link"><span class="mg" aria-hidden="true">❖</span>Features</a></li>
-                <li><a href="{% url 'portal:pricing' %}" class="lp-drawer-link"><span class="mg" aria-hidden="true">¤</span>Pricing</a></li>
-
-                <li x-data="{ open: false }">
-                    <button @click="open = !open" class="lp-drawer-link w-full justify-between" :aria-expanded="open">
-                        <span><span class="mg" aria-hidden="true">⚒</span>Tools</span>
-                        <svg class="w-4 h-4 transition-transform duration-300" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                    </button>
-                    <ul x-show="open" x-transition class="ps-3 pt-1 space-y-0.5 border-s ms-4" style="border-color: var(--lp-light); display: none;">
-                        <li><a href="{% url 'certificates:list' %}" class="lp-drawer-sublink"><span class="mg" aria-hidden="true">⚜</span>Certificates</a></li>
-                        <li><a href="{% url 'portal:mwalimu_hub' %}" target="_blank" rel="noopener" class="lp-drawer-sublink"><span class="mg" aria-hidden="true">✦</span>Mwalimu Hub</a></li>
-                        <li><a href="{% url 'swap:swap_index' %}" class="lp-drawer-sublink"><span class="mg" aria-hidden="true">⇄</span>Swaps</a></li>
-                        <li><a href="{% url 'portal:refer_and_earn' %}" class="lp-drawer-sublink"><span class="mg" aria-hidden="true">✧</span>Refer &amp; Earn</a></li>
-                    </ul>
-                </li>
-
-                <li x-data="{ open: false }">
-                    <button @click="open = !open" class="lp-drawer-link w-full justify-between" :aria-expanded="open">
-                        <span><span class="mg" aria-hidden="true">⚑</span>More</span>
-                        <svg class="w-4 h-4 transition-transform duration-300" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                    </button>
-                    <ul x-show="open" x-transition class="ps-3 pt-1 space-y-0.5 border-s ms-4" style="border-color: var(--lp-light); display: none;">
-                        {% if user.is_authenticated %}
-                        <li><a href="{% url 'portal:docs_index' %}" class="lp-drawer-sublink"><span class="mg" aria-hidden="true">?</span>Docs &amp; Tutorials</a></li>
-                        {% endif %}
-                        <li><a href="{% url 'portal:blog_home' %}" class="lp-drawer-sublink"><span class="mg" aria-hidden="true">✐</span>News</a></li>
-                        <li><a href="{% url 'portal:about' %}" class="lp-drawer-sublink"><span class="mg" aria-hidden="true">ⓘ</span>About Us</a></li>
-                        <li><a href="{% url 'portal:support' %}" class="lp-drawer-sublink"><span class="mg" aria-hidden="true">☏</span>Support</a></li>
-                        <li><a href="{% url 'portal:contact' %}" class="lp-drawer-sublink"><span class="mg" aria-hidden="true">✉</span>Contact</a></li>
-                    </ul>
-                </li>
-            </ul>
-        </nav>
-
-        <!-- Mobile menu footer -->
-        <div class="px-4 py-4 border-t flex flex-col gap-2" style="border-top-color: var(--lp-light);">
-            {% if request.user.is_authenticated %}
-            <a href="{% url 'portal:dashboard' %}" class="lp-btn-pill lp-btn-solid w-full justify-center">Dashboard</a>
-            {% else %}
-            <a href="{% url 'portal:login' %}" class="lp-btn-pill lp-btn-outline w-full justify-center">Sign In</a>
-            <a href="{% url 'portal:login' %}?mode=register" class="lp-btn-pill lp-btn-solid w-full justify-center">Register School</a>
-            {% endif %}
         </div>
     </div>
 </nav>

@@ -43,6 +43,15 @@ def indexnow_verify(request):
     """Serve the IndexNow verification key."""
     return HttpResponse("2efa97311afa4f9c861406c7989e3408", content_type="text/plain")
 
+def favicon(request):
+    """Serve the real favicon.ico at the web root — crawlers fetch it directly."""
+    icon_path = os.path.join(settings.BASE_DIR, 'static', 'icons', 'favicon.ico')
+    try:
+        with open(icon_path, 'rb') as f:
+            return HttpResponse(f.read(), content_type='image/x-icon')
+    except OSError:
+        return HttpResponse(status=404)
+
 def robots_txt(request):
     """Serve the robots.txt file dynamically."""
     content = (
@@ -69,6 +78,7 @@ def robots_txt(request):
         "Allow: /contact/\n"
         "Allow: /upgrade/\n"
         "Allow: /pricing/\n"
+        "Allow: /brochure/\n"
         "Allow: /swap/\n"
         "Allow: /swap/standards/\n"
         "Allow: /news/\n"
@@ -85,6 +95,7 @@ urlpatterns = [
     path('2efa97311afa4f9c861406c7989e3408.txt', indexnow_verify),
     re_path(r'^google9b00928d4752cd62\.html/?$', google_verify),
     path('robots.txt', robots_txt, name='robots_txt'),
+    path('favicon.ico', favicon, name='favicon'),
     
     # SEO & Discoverability Maps
     path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='sitemap'),
@@ -99,6 +110,7 @@ urlpatterns = [
     path('health/', include('health.urls')),
     path('meals/', include('meals.urls')),
     path('ops/', include('staffops.urls')),
+    path('darasa/', include('darasa.urls')),
     path('', include('feedback.urls')),
     # Public exam-link gate: /exam/<token>/ (upgrade blueprint §1)
     path('exam/<str:token>/', link_views.link_entry, name='exam_link_entry'),

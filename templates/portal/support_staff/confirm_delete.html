@@ -1,0 +1,75 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Delete Staff Member | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+    }
+    .animated-bg, .grid-overlay, .orb {
+        display: none !important;
+    }
+    .app-card {
+        background: white !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 1.5rem !important;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8">
+    <div class="max-w-xl mx-auto px-4 sm:px-6 lg:px-8">
+        <a href="{% url 'portal:support_staff_list' %}" class="text-blue-600 hover:text-blue-800 text-sm font-medium mb-6 inline-block">
+            &larr; Back to Staff List
+        </a>
+
+        <div class="app-card overflow-hidden">
+            <div class="bg-red-50 border-b border-red-100 px-8 py-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center text-2xl">⚠</div>
+                    <div>
+                        <h1 class="text-xl font-bold text-red-800">Delete staff member?</h1>
+                        <p class="text-sm text-red-600 font-medium">This action cannot be undone.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-8 py-6">
+                <p class="text-sm text-gray-700 font-medium mb-4">You are about to permanently delete:</p>
+                <div class="flex items-center gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 mb-6">
+                    <div class="w-12 h-12 bg-gray-200 rounded-full flex items-center justify-center">
+                        <span class="text-gray-600 font-bold text-lg">{{ staff.full_name|slice:":1"|upper }}</span>
+                    </div>
+                    <div>
+                        <p class="font-bold text-gray-900">{{ staff.full_name }}</p>
+                        <p class="text-xs text-gray-500">{{ staff.role }}{% if staff.ops_role %} · {{ staff.get_ops_role_display }}{% endif %} · {{ staff.user.username }}</p>
+                    </div>
+                </div>
+
+                <ul class="text-sm text-gray-600 space-y-2 mb-6">
+                    <li>• Their login account <b>{{ staff.user.username }}</b> will be removed and they will no longer be able to sign in.</li>
+                    {% if staff.ops_role %}<li>• The <b>{{ staff.get_ops_role_display }}</b> ops role will become unassigned.</li>{% endif %}
+                    <li>• This is recorded in the staff activity log.</li>
+                </ul>
+                <p class="text-xs text-gray-500 mb-6">If you only want to block access temporarily, use <b>Revoke</b> on the staff list instead — that can be reversed.</p>
+
+                <div class="flex gap-3">
+                    <a href="{% url 'portal:support_staff_list' %}" class="flex-1 text-center px-4 py-3 border border-gray-300 rounded-xl text-gray-700 font-bold hover:bg-gray-50 transition">
+                        Keep Staff Member
+                    </a>
+                    <form method="post" action="{% url 'portal:delete_support_staff' staff.pk %}" class="flex-1">
+                        {% csrf_token %}
+                        <button type="submit" class="w-full px-4 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition">
+                            Yes, Delete Permanently
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

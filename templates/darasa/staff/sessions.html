@@ -1,0 +1,48 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Sessions{% endblock %}
+{% block darasa_content %}
+<div class="as-card p-4 mb-4 flex flex-wrap gap-2 items-center">
+    <a href="?view=upcoming" class="as-tab {% if view == 'upcoming' %}on{% endif %}">Upcoming</a>
+    <a href="?view=past" class="as-tab {% if view == 'past' %}on{% endif %}">Past</a>
+    <a href="?view=all" class="as-tab {% if view == 'all' %}on{% endif %}">All</a>
+    <form method="get" class="flex gap-2 ml-auto items-center">
+        <input type="hidden" name="view" value="{{ view }}">
+        <select name="stream" class="as-input !w-auto !py-2" onchange="this.form.submit()">
+            <option value="">All class groups</option>
+            {% for st in streams %}<option value="{{ st.pk }}" {% if params.stream|add:0 == st.pk %}selected{% endif %}>{{ st }}</option>{% endfor %}
+        </select>
+        <input type="date" name="date" class="as-input !w-auto !py-2" value="{{ params.date }}" onchange="this.form.submit()">
+    </form>
+    <a href="{% url 'darasa:session_new' %}" class="as-btn">+ Schedule</a>
+    <a href="{% url 'darasa:start_now' %}" class="as-btn as-btn-green">▶ Start now</a>
+</div>
+
+<div class="as-card overflow-x-auto">
+    <table class="min-w-full">
+        <thead><tr>
+            <th class="as-th">When</th><th class="as-th">Class</th><th class="as-th">Subject</th>
+            <th class="as-th">Host</th><th class="as-th">Status</th><th class="as-th"></th>
+        </tr></thead>
+        <tbody>
+        {% for s in sessions %}
+        <tr class="border-t border-slate-100">
+            <td class="as-td whitespace-nowrap">
+                <p class="font-black">{{ s.start_at|date:'d M' }}</p>
+                <p class="text-[10px] text-slate-400">{{ s.start_at|date:'H:i' }}–{{ s.end_at|date:'H:i' }}</p></td>
+            <td class="as-td">{{ s.stream }}</td>
+            <td class="as-td">{{ s.subject.name|default:'—' }}</td>
+            <td class="as-td text-xs">{{ s.host }}</td>
+            <td class="as-td"><span class="as-badge {% if s.status == 'LIVE' %}as-badge-rose{% elif s.status == 'SCHEDULED' %}as-badge-sky{% elif s.status == 'CANCELLED' %}as-badge-amber{% elif s.status == 'DRAFT' %}as-badge-slate{% else %}as-badge-green{% endif %}">{{ s.get_status_display }}</span></td>
+            <td class="as-td"><div class="dr-row-actions">
+                {% if s.status == 'SCHEDULED' or s.status == 'LIVE' %}
+                <a href="{% url 'darasa:room' s.pk %}" class="as-mini as-mini-green">Room</a>{% endif %}
+                <a href="{% url 'darasa:session_detail' s.pk %}" class="as-mini as-mini-slate">Open</a>
+            </div></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="as-td text-center text-slate-400 italic py-8">No sessions — schedule your first class.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

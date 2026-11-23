@@ -1,0 +1,97 @@
+{% extends 'assessments/learner/base.html' %}
+{% block title %}My Documents | Mwalimu Ease{% endblock %}
+{% block brand %}{% include 'assessments/partials/brand_header.html' with slim=1 %}{% endblock %}
+{% block brand_footer %}Mwalimu Ease · Build for Kenyan Excellence{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto mt-6">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">My Documents</h1>
+            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">{{ student.first_name }} {{ student.last_name }} · {{ student.admission_number }}</p>
+        </div>
+        <a href="{% url 'portal:student_home' %}" class="as-btn-ghost">← Back</a>
+    </div>
+
+    <div class="as-card p-6 mb-6">
+        <h2 class="font-black text-slate-900 mb-4">Assessment Reports</h2>
+        {% if assessments %}
+        <div class="space-y-2">
+            {% for a in assessments %}
+            <a href="{% url 'portal:student_report' a.pk %}" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                <div>
+                    <p class="font-bold text-slate-900 text-sm">{{ a.name }}</p>
+                    <p class="text-[10px] text-slate-400 font-bold uppercase">{{ a.get_term_display }} · {{ a.academic_year }}</p>
+                </div>
+                <span class="text-xs font-black text-emerald-600">View</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-400 font-semibold italic">No assessment reports yet.</p>
+        {% endif %}
+    </div>
+
+    <div class="as-card p-6 mb-6">
+        <h2 class="font-black text-slate-900 mb-4">Transcript</h2>
+        {% if transcript_years %}
+        <div class="space-y-2">
+            {% for y in transcript_years %}
+            <a href="{% url 'portal:student_transcript' %}?year={{ y }}" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                <p class="font-bold text-slate-900 text-sm">{{ y }} Academic Transcript</p>
+                <span class="text-xs font-black text-emerald-600">View</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-slate-400 font-semibold italic">No transcript available yet.</p>
+        {% endif %}
+    </div>
+
+    <div class="as-card p-6 mb-6">
+        <h2 class="font-black text-slate-900 mb-4">Progress Report</h2>
+        <a href="{% url 'portal:student_progress_pdf' %}" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+            <p class="font-bold text-slate-900 text-sm">My Progress Report</p>
+            <span class="text-xs font-black text-emerald-600">View PDF</span>
+        </a>
+    </div>
+
+    {% if certificates or leaving_certs %}
+    <div class="as-card p-6 mb-6">
+        <h2 class="font-black text-slate-900 mb-4">Certificates</h2>
+        <div class="space-y-2">
+            {% for c in certificates %}
+            <a href="{% url 'portal:student_certificate' c.pk %}" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                <div>
+                    <p class="font-bold text-slate-900 text-sm">{{ c.get_category_display }} Certificate</p>
+                    <p class="text-[10px] text-slate-400 font-bold uppercase">{% if c.number %}{{ c.number }} · {% endif %}Issued {{ c.issue_date|date:'d M Y' }}</p>
+                </div>
+                <span class="text-xs font-black text-emerald-600">View PDF</span>
+            </a>
+            {% endfor %}
+            {% for c in leaving_certs %}
+            <a href="{% url 'portal:student_leaving_cert' c.pk %}" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                <div>
+                    <p class="font-bold text-slate-900 text-sm">{{ c.get_kind_display }}</p>
+                    <p class="text-[10px] text-slate-400 font-bold uppercase">{{ c.serial_no }}</p>
+                </div>
+                <span class="text-xs font-black text-emerald-600">Download</span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if clearance %}
+    <div class="as-card p-6">
+        <h2 class="font-black text-slate-900 mb-4">Clearance</h2>
+        <a href="{% url 'portal:student_clearance_certificate' %}" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+            <div>
+                <p class="font-bold text-slate-900 text-sm">Clearance Certificate</p>
+                <p class="text-[10px] text-slate-400 font-bold uppercase">{{ clearance.get_reason_display }}</p>
+            </div>
+            <span class="text-xs font-black text-emerald-600">View</span>
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

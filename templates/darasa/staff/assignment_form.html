@@ -1,0 +1,82 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}{% if a %}Edit task{% else %}New task{% endif %}{% endblock %}
+{% block darasa_content %}
+<div class="max-w-2xl" x-data="{ atype: '{{ a.atype|default:'UPLOAD' }}', rubric: {{ a.rubric|default:'[]' }} }">
+<div class="as-card p-6">
+    <h2 class="font-black text-[#0B2E63] mb-4">{% if a %}Edit task{% else %}New task{% endif %} — {{ unit.title }}</h2>
+    <form method="post" class="space-y-3">
+        {% csrf_token %}
+        <div><label class="as-label">Title</label><input name="title" class="as-input" maxlength="160" required value="{{ a.item.title }}"></div>
+        <div class="grid grid-cols-2 gap-3">
+            <div><label class="as-label">Type</label>
+                <select name="atype" class="as-input" x-model="atype">
+                    {% for v, l in atype_choices %}<option value="{{ v }}" {% if a.atype == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select></div>
+            <div><label class="as-label">Out of (marks)</label><input type="number" name="max_score" class="as-input" value="{{ a.max_score|default:100 }}"></div>
+        </div>
+        <div><label class="as-label">Instructions</label>
+            <textarea name="instructions" rows="4" class="as-input" placeholder="What should learners do?">{{ a.instructions }}</textarea></div>
+        <div class="grid grid-cols-3 gap-3">
+            <div><label class="as-label">Opens</label><input type="datetime-local" name="opens_at" class="as-input" value="{{ a.opens_at|date:'Y-m-d\TH:i' }}"></div>
+            <div><label class="as-label">Due *</label><input type="datetime-local" name="due_at" class="as-input" required value="{{ a.due_at|date:'Y-m-d\TH:i' }}"></div>
+            <div><label class="as-label">Cut-off</label><input type="datetime-local" name="cutoff_at" class="as-input" value="{{ a.cutoff_at|date:'Y-m-d\TH:i' }}"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+            <div><label class="as-label">Late rule</label>
+                <select name="late_rule" class="as-input">
+                    {% for v, l in late_choices %}<option value="{{ v }}" {% if a.late_rule == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select></div>
+            <div><label class="as-label">Penalty %/day</label><input type="number" name="penalty_pct" class="as-input" value="{{ a.penalty_pct|default:10 }}"></div>
+            <div><label class="as-label">Penalty cap (days)</label><input type="number" name="penalty_max_days" class="as-input" value="{{ a.penalty_max_days|default:3 }}"></div>
+        </div>
+        <div><label class="as-label">Allow resubmit until (optional)</label><input type="datetime-local" name="resubmit_until" class="as-input" value="{{ a.resubmit_until|date:'Y-m-d\TH:i' }}"></div>
+        <div class="grid grid-cols-2 gap-3">
+            <div><label class="as-label">Report assessment (for markbook push)</label>
+                <select name="report_assessment" class="as-input">
+                    <option value="">— pick when pushing —</option>
+                    {% for ra in report_assessments %}<option value="{{ ra.pk }}" {% if a.report_assessment_id == ra.pk %}selected{% endif %}>{{ ra.name }}</option>{% endfor %}
+                </select></div>
+            <div><label class="as-label">Exam link (quiz type)</label>
+                <select name="exam_link" class="as-input">
+                    <option value="">—</option>
+                    {% for l in exam_links %}<option value="{{ l.pk }}" {% if a.exam_link_id == l.pk %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                </select></div>
+        </div>
+        <div class="flex flex-wrap gap-4">
+            <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="counts_to_report" {% if a.counts_to_report %}checked{% endif %}> Counts to report card</label>
+            <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="anonymous_marking" {% if a.anonymous_marking %}checked{% endif %}> Anonymous marking</label>
+        </div>
+        <div><label class="as-label">Weight % (markbook)</label><input type="number" name="weight_pct" class="as-input !w-32" value="{{ a.weight_pct|default:0 }}"></div>
+
+        <div class="grid grid-cols-2 gap-3">
+            <div><label class="as-label">Mark release</label>
+                <select name="release_mode" class="as-input">
+                    <option value="MANUAL" {% if a.release_mode == 'MANUAL' %}selected{% endif %}>Manual — I click Release</option>
+                    <option value="ON_MARK" {% if a.release_mode == 'ON_MARK' %}selected{% endif %}>On marking</option>
+                    <option value="ON_DATE" {% if a.release_mode == 'ON_DATE' %}selected{% endif %}>On a date</option>
+                </select></div>
+            <div><label class="as-label">Release date</label><input type="datetime-local" name="release_at" class="as-input" value="{{ a.release_at|date:'Y-m-d\TH:i' }}"></div>
+        </div>
+
+        <div class="rounded-xl border border-dashed border-slate-300 p-3" x-data="{ rows: [] }">
+            <p class="as-label !mb-1">Rubric (optional — marking becomes tick-the-level)</p>
+            <div id="rubric-rows" class="space-y-2">
+                {% for crit in a.rubric %}
+                <div class="flex gap-2">
+                    <input name="rubric_name" class="as-input" placeholder="Criterion" value="{{ crit.name }}">
+                    <input name="rubric_max" type="number" class="as-input !w-20" placeholder="max" value="{{ crit.max }}">
+                    <input name="rubric_levels" class="as-input" placeholder="levels e.g. Good,Fair,Weak" value="{{ crit.levels|join:',' }}">
+                </div>
+                {% endfor %}
+            </div>
+            <button type="button" class="as-mini as-mini-slate mt-2" onclick="document.getElementById('rubric-rows').insertAdjacentHTML('beforeend','<div class=\'flex gap-2\'><input name=\'rubric_name\' class=\'as-input\' placeholder=\'Criterion\'><input name=\'rubric_max\' type=\'number\' class=\'as-input !w-20\' placeholder=\'max\'><input name=\'rubric_levels\' class=\'as-input\' placeholder=\'levels\'></div>')">+ Criterion</button>
+        </div>
+
+        <div class="flex gap-2 pt-2">
+            <button class="as-btn-ghost flex-1">Save</button>
+            <button name="publish" value="1" class="as-btn flex-1">Save & publish</button>
+        </div>
+    </form>
+</div>
+</div>
+{% endblock %}

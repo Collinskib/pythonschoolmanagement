@@ -1,0 +1,39 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}Ask Mwalimu · {{ space.subject.name }}{% endblock %}
+{% block content %}
+<a href="{% url 'darasa:space' space.pk %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← {{ space.subject.name }}</a>
+<div class="dr-card dr-card-pad mt-2 !bg-[#0B2E63] !border-[#0B2E63] text-white">
+    <p class="font-black text-sm">Ask Mwalimu</p>
+    <p class="text-[10px] font-bold opacity-75">Class Q&A — everyone learns from the answer.</p>
+</div>
+
+<div class="dr-card dr-card-pad mt-3">
+    <form method="post" class="space-y-2">
+        {% csrf_token %}
+        <input name="title" class="as-input" maxlength="180" placeholder="Your question in one line…" required>
+        <textarea name="body" rows="3" class="as-input" placeholder="Add detail — what have you tried?" required></textarea>
+        <button class="dr-btn dr-btn-sm">Post question</button>
+    </form>
+</div>
+
+<div class="mt-3 space-y-2">
+    {% for t in threads %}
+    <a href="{% url 'darasa:learner_thread' t.pk %}" class="dr-card dr-card-pad !p-3 block">
+        <div class="flex items-center gap-2">
+            {% if t.pinned %}<span class="dr-chip dr-chip-soon">Pinned</span>{% endif %}
+            {% if t.closed %}<span class="dr-chip dr-chip-grey">Closed</span>{% endif %}
+            {% if t.has_best_answer %}<span class="dr-chip dr-chip-upd">Answered</span>{% endif %}
+        </div>
+        <p class="font-black text-xs text-slate-800 mt-1">{{ t.title }}</p>
+        <p class="text-[9px] font-bold text-slate-400 mt-0.5">
+            {{ t.actor_name }} · {{ t.created_at|date:'d M' }} · {{ t.posts.count }} repl{{ t.posts.count|pluralize:'y,ies' }}</p>
+    </a>
+    {% empty %}
+    <div class="dr-card dr-empty">
+        <div class="face">💬</div>
+        <h3>No questions yet</h3>
+        <p>Ask the first one — your classmates probably wonder the same thing.</p>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

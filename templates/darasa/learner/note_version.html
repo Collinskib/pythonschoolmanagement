@@ -1,0 +1,14 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}v{{ version.version_no }} · {{ note.item.title }}{% endblock %}
+{% block content %}
+<a href="{% url 'darasa:note_read' note.pk %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← Latest version</a>
+<div class="dr-card dr-card-pad mt-2 !border-amber-300 bg-amber-50">
+    <p class="font-black text-xs text-amber-800">You're reading version {{ version.version_no }} — the newest is v{{ note.current_version }}.</p>
+    {% if version.what_changed %}<p class="text-[10px] font-bold text-amber-600 mt-1">“{{ version.what_changed }}”</p>{% endif %}
+</div>
+<div class="dr-card dr-card-pad mt-2">
+    <h1 class="font-black text-lg text-[#0B2E63] mb-3">{{ note.item.title }}</h1>
+    <div class="dr-note-body">{{ version.body|safe }}</div>
+    <p class="text-[9px] font-bold text-slate-300 mt-4">Saved {{ version.edited_at|date:'d M Y H:i' }}</p>
+</div>
+{% endblock %}

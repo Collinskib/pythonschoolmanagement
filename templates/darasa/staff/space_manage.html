@@ -1,0 +1,212 @@
+{% extends 'darasa/base_staff.html' %}
+{% load darasa_extras %}
+{% block darasa_title %}{{ space.subject.name }} · {{ space.stream }}{% endblock %}
+{% block darasa_content %}
+<div class="grid lg:grid-cols-3 gap-4" x-data="{ tab: 'units' }">
+<div class="lg:col-span-2 space-y-4">
+    {# ---- space header ---- #}
+    <div class="as-card p-0 overflow-hidden">
+        <div class="dr-space-banner !h-20" style="background: {{ space.card_colour }}">
+            {% if space.image %}<img src="{{ space.image.url }}" alt="">{% endif %}
+            <div class="flex items-end justify-between w-full">
+                <div>
+                    <h2 class="font-black text-lg">{{ space.subject.name }} — {{ space.stream }}</h2>
+                    <p class="text-[10px] font-bold opacity-80">{{ space.term }} · {{ students|length }} learners · {{ units|length }} units</p>
+                </div>
+                {% if space.is_revision %}<span class="as-badge as-badge-amber">Revision · code {{ space.enrol_code }}</span>{% endif %}
+            </div>
+        </div>
+        <div class="p-3 flex flex-wrap gap-4 text-center">
+            <div><p class="font-black text-[#0B2E63]">{{ notes_opened }}</p><p class="text-[8px] font-bold text-slate-400">OPENED NOTES</p></div>
+            <div><p class="font-black text-amber-600">{{ to_mark }}</p><p class="text-[8px] font-bold text-slate-400">TO MARK</p></div>
+            <div><p class="font-black text-rose-600">{{ need_check }}</p><p class="text-[8px] font-bold text-slate-400">NEED CHECK-IN</p></div>
+            {% if rating_avg %}<div><p class="font-black text-amber-500">★{{ rating_avg }}</p><p class="text-[8px] font-bold text-slate-400">{{ rating_n }} RATINGS</p></div>{% endif %}
+            <div class="ml-auto flex gap-2">
+                <a href="{% url 'darasa:space_copy' space.pk %}" class="as-mini as-mini-slate">Copy space</a>
+            </div>
+        </div>
+        <div class="px-3 pb-3 flex gap-1.5">
+            <button class="as-tab" :class="{'on': tab==='units'}" @click="tab='units'">Units</button>
+            <button class="as-tab" :class="{'on': tab==='people'}" @click="tab='people'">Learners</button>
+            <button class="as-tab" :class="{'on': tab==='talk'}" @click="tab='talk'">Talk</button>
+            <button class="as-tab" :class="{'on': tab==='setup'}" @click="tab='setup'">Setup</button>
+        </div>
+    </div>
+
+    {# ---- Units tab ---- #}
+    <div x-show="tab==='units'">
+        <form method="post" action="{% url 'darasa:unit_new' space.pk %}" class="as-card p-4 mb-3 flex gap-2 items-end flex-wrap">
+            {% csrf_token %}
+            <div class="flex-1 min-w-[12rem]"><input name="title" class="as-input" placeholder="New unit title — e.g. Unit 3: Fractions" required></div>
+            <input type="number" name="study_minutes" class="as-input !w-24" placeholder="~min">
+            <input type="datetime-local" name="release_at" class="as-input !w-auto" title="Schedule release (blank = now)">
+            <button class="as-btn">+ Unit</button>
+        </form>
+
+        {% for u in units %}
+        <div class="as-card mb-3 overflow-hidden">
+            <div class="flex items-center gap-3 p-3 bg-slate-50/70 border-b border-slate-100">
+                <span class="w-7 h-7 rounded-lg bg-[#0B2E63] text-white flex items-center justify-center font-black text-[10px]">{{ u.position }}</span>
+                <div class="flex-1 min-w-0">
+                    <p class="font-black text-xs text-[#0B2E63] truncate">{{ u.title }}
+                        {% if u.status == 'DRAFT' %}<span class="as-badge as-badge-slate">Draft</span>
+                        {% elif u.status == 'SCHEDULED' %}<span class="as-badge as-badge-amber">Opens {{ u.release_at|date:'d M H:i' }}</span>{% endif %}</p>
+                    <p class="text-[9px] font-bold text-slate-400">{% if u.study_minutes %}~{{ u.study_minutes }} min · {% endif %}{{ u.items.all|length }} items</p>
+                </div>
+                <div class="flex gap-1 flex-wrap justify-end">
+                    <a href="{% url 'darasa:note_new' %}?unit={{ u.pk }}" class="as-mini as-mini-blue">+ Note</a>
+                    <a href="{% url 'darasa:assignment_new' %}?unit={{ u.pk }}" class="as-mini as-mini-amber">+ Task</a>
+                    <form method="post" action="{% url 'darasa:poll_new' %}" class="inline-flex gap-1">{% csrf_token %}
+                        <input type="hidden" name="unit" value="{{ u.pk }}">
+                    </form>
+                    <a href="{% url 'darasa:unit_edit' u.pk %}" class="as-mini as-mini-slate">Edit</a>
+                    <form method="post" action="{% url 'darasa:unit_delete' u.pk %}" class="inline" onsubmit="return confirm('Delete unit and its items?')">{% csrf_token %}
+                        <button class="as-mini as-mini-rose">✕</button></form>
+                </div>
+            </div>
+            {% for i in u.items.all %}
+            <div class="dr-item !py-2">
+                <div class="dr-item-ico {% if i.kind == 'NOTE' %}note{% elif i.kind == 'ASSIGNMENT' %}task{% elif i.kind == 'POLL' %}poll{% else %}sess{% endif %} !w-8 !h-8 !text-sm">
+                    {% if i.kind == 'NOTE' %}📖{% elif i.kind == 'ASSIGNMENT' %}✍️{% elif i.kind == 'POLL' %}🗳️{% else %}🎥{% endif %}</div>
+                <div class="flex-1 min-w-0">
+                    <p class="font-bold text-xs truncate">{{ i.title }}</p>
+                    <p class="text-[9px] font-bold text-slate-400">{{ i.get_kind_display }}
+                        {% if i.note %}{% if i.note.status != 'PUBLISHED' %}· {{ i.note.get_status_display }}{% endif %}{% endif %}
+                        {% if i.assignment %}· due {{ i.assignment.due_at|date:'d M' }}{% endif %}</p>
+                </div>
+                <div class="dr-row-actions">
+                    {% if i.note %}<a href="{% url 'darasa:note_edit' i.note.pk %}" class="as-mini as-mini-slate">Edit</a>
+                        <a href="{% url 'darasa:note_readers' i.note.pk %}" class="as-mini as-mini-slate">Readers</a>
+                    {% elif i.assignment %}<a href="{% url 'darasa:assignment_marking' i.assignment.pk %}" class="as-mini as-mini-blue">Mark</a>
+                        <a href="{% url 'darasa:assignment_edit' i.assignment.pk %}" class="as-mini as-mini-slate">Edit</a>
+                    {% elif i.poll %}<a href="{% url 'darasa:poll_results' i.poll.pk %}" class="as-mini as-mini-slate">Results</a>{% endif %}
+                    <form method="post" action="{% url 'darasa:item_move' i.pk %}" class="inline">{% csrf_token %}<button name="dir" value="up" class="as-mini as-mini-slate">↑</button></form>
+                    <form method="post" action="{% url 'darasa:item_move' i.pk %}" class="inline">{% csrf_token %}<button name="dir" value="down" class="as-mini as-mini-slate">↓</button></form>
+                    <form method="post" action="{% url 'darasa:item_delete' i.pk %}" class="inline" onsubmit="return confirm('Remove this item?')">{% csrf_token %}<button class="as-mini as-mini-rose">✕</button></form>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-[10px] font-semibold text-slate-400 italic p-3">Empty unit — add a note, task or poll.</p>
+            {% endfor %}
+        </div>
+        {% empty %}
+        <div class="as-card p-8 text-center">
+            <p class="text-3xl mb-2">📦</p>
+            <p class="font-black text-[#0B2E63]">No units yet</p>
+            <p class="text-xs font-semibold text-slate-400 mt-1">Add your first unit above — learners see it the moment it's published.</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    {# ---- Learners tab ---- #}
+    <div x-show="tab==='people'" x-cloak>
+        <div class="as-card overflow-x-auto">
+            <table class="min-w-full">
+                <thead><tr><th class="as-th">Learner</th><th class="as-th">Progress</th><th class="as-th">Flag</th></tr></thead>
+                <tbody>
+                {% for s in students %}
+                {% with prog=progress|get_item:s.pk %}
+                <tr class="border-t border-slate-100">
+                    <td class="as-td"><p class="font-bold">{{ s.first_name }} {{ s.last_name }}</p><p class="text-[9px] text-slate-400">{{ s.admission_number }}</p></td>
+                    <td class="as-td">
+                        {% if prog %}<div class="w-24 h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-[#5CB335]" style="width:{{ prog.pct }}%"></div></div>
+                        <span class="text-[9px] font-bold text-slate-400">{{ prog.items_done }}/{{ prog.items_total }}</span>
+                        {% else %}<span class="text-[9px] font-bold text-slate-300">—</span>{% endif %}
+                    </td>
+                    <td class="as-td">{% if prog and prog.at_risk %}<span class="as-badge as-badge-rose">Check in</span>{% endif %}</td>
+                </tr>
+                {% endwith %}
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {# ---- Talk tab: notices + forum + poll ---- #}
+    <div x-show="tab==='talk'" x-cloak>
+        <div class="as-card p-4 mb-3">
+            <p class="dr-section-title !mt-0">Post a notice</p>
+            <form method="post" action="{% url 'darasa:notice_new' space.pk %}" class="space-y-2">
+                {% csrf_token %}
+                <input name="title" class="as-input" maxlength="160" placeholder="Notice title" required>
+                <textarea name="body" rows="2" class="as-input" placeholder="Details…"></textarea>
+                <button class="as-mini as-mini-blue">Post to class</button>
+            </form>
+        </div>
+        <div class="as-card p-4 mb-3">
+            <p class="dr-section-title !mt-0">Notices</p>
+            {% for n in space.notices.all %}
+            <div class="flex items-start gap-2 py-2 border-b border-slate-50">
+                <div class="flex-1"><p class="font-bold text-xs">{{ n.title }}</p><p class="text-[10px] text-slate-500">{{ n.body }}</p></div>
+                <form method="post" action="{% url 'darasa:notice_delete' n.pk %}" class="inline">{% csrf_token %}<button class="as-mini as-mini-rose">✕</button></form>
+            </div>
+            {% empty %}<p class="text-xs text-slate-400 italic">None yet.</p>{% endfor %}
+        </div>
+        <div class="as-card p-4 mb-3">
+            <p class="dr-section-title !mt-0">Ask Mwalimu threads</p>
+            {% for t in space.forum_threads.all %}
+            <a href="{% url 'darasa:forum_thread' t.pk %}" class="flex items-center gap-2 py-2 border-b border-slate-50">
+                <div class="flex-1"><p class="font-bold text-xs">{{ t.title }}</p>
+                <p class="text-[9px] font-bold text-slate-400">{{ t.actor_name }} · {{ t.posts.count }} replies{% if t.closed %} · closed{% endif %}</p></div>
+                {% if t.pinned %}<span class="as-badge as-badge-amber">📌</span>{% endif %}
+            </a>
+            {% empty %}<p class="text-xs text-slate-400 italic">No questions yet.</p>{% endfor %}
+        </div>
+        <div class="as-card p-4">
+            <p class="dr-section-title !mt-0">Quick poll for a unit</p>
+            <form method="post" action="{% url 'darasa:poll_new' %}" class="space-y-2">
+                {% csrf_token %}
+                <select name="unit" class="as-input">{% for u in units %}<option value="{{ u.pk }}">{{ u.title }}</option>{% endfor %}</select>
+                <input name="question" class="as-input" placeholder="Question…" required>
+                <div class="flex gap-2"><input name="option" class="as-input" placeholder="Option A" required><input name="option" class="as-input" placeholder="Option B" required></div>
+                <div class="flex gap-2"><input name="option" class="as-input" placeholder="Option C"><input name="option" class="as-input" placeholder="Option D"></div>
+                <input type="datetime-local" name="closes_at" class="as-input !w-auto" title="Closes at (optional)">
+                <button class="as-mini as-mini-blue">Add poll</button>
+            </form>
+        </div>
+    </div>
+
+    {# ---- Setup tab ---- #}
+    <div x-show="tab==='setup'" x-cloak>
+        <div class="as-card p-5">
+            <p class="dr-section-title !mt-0">Space settings</p>
+            <form method="post" action="{% url 'darasa:space_settings' space.pk %}" enctype="multipart/form-data" class="space-y-3">
+                {% csrf_token %}
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label class="as-label">Banner image</label><input type="file" name="image" accept="image/*" class="as-input !py-1.5 text-xs"></div>
+                    <div><label class="as-label">Colour</label><input type="color" name="colour" class="as-input !p-1 !h-10" value="{{ space.colour|default:'#0B2E63' }}"></div>
+                </div>
+                <div><label class="as-label">"Meet your Mwalimu" video</label><input type="file" name="meet_video" accept="video/*" class="as-input !py-1.5 text-xs"></div>
+                {% for t in space.quick_tiles %}
+                <div class="grid grid-cols-2 gap-2">
+                    <input name="tile{{ forloop.counter0 }}_label" class="as-input" value="{{ t.label }}" placeholder="Tile label">
+                    <input name="tile{{ forloop.counter0 }}_url" class="as-input" value="{{ t.url }}" placeholder="Link (optional)">
+                </div>
+                {% endfor %}
+                <div class="flex flex-wrap gap-4">
+                    <label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="skills_tab" {% if space.skills_tab %}checked{% endif %}> Skills tab (CBC levels)</label>
+                    {% if space.is_revision %}<label class="flex items-center gap-2 text-xs font-bold"><input type="checkbox" name="regen_code"> New enrol code</label>{% endif %}
+                </div>
+                <button class="as-btn">Save space settings</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="space-y-4">
+    <div class="as-card p-4">
+        <p class="dr-section-title !mt-0">Teachers</p>
+        {% for t in teachers %}
+        <p class="text-xs font-bold py-1">👩🏾‍🏫 {{ t.user.get_full_name|default:t }}{% if t.pk == space.owner_id %} <span class="as-badge as-badge-navy !text-[7px]">Owner</span>{% endif %}</p>
+        {% empty %}<p class="text-xs text-slate-400 italic">None assigned.</p>{% endfor %}
+    </div>
+    {% if space.is_revision %}
+    <div class="as-card p-4">
+        <p class="dr-section-title !mt-0">Enrolled learners ({{ enrolments|length }})</p>
+        {% for e in enrolments %}<p class="text-xs font-bold py-0.5">{{ e.student.first_name }} {{ e.student.last_name }}</p>
+        {% empty %}<p class="text-xs text-slate-400 italic">Nobody has joined with the code yet.</p>{% endfor %}
+    </div>
+    {% endif %}
+</div>
+</div>
+{% endblock %}

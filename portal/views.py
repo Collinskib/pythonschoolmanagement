@@ -25,10 +25,12 @@ except Exception:
 from openpyxl.utils import get_column_letter
 
 from types import SimpleNamespace
+from html import escape, unescape
+from html.parser import HTMLParser
 
 from django.http import JsonResponse, HttpResponse, HttpResponseForbidden, Http404
 from django.db import IntegrityError, models, transaction
-from django.db.models import Q, Avg, Sum, Count, F
+from django.db.models import Q, Avg, Sum, Count, F, Max
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib import messages
 from django.core.signing import BadSignature, Signer
@@ -299,12 +301,19 @@ def mwalimu_hub(request):
         return HttpResponse(f.read(), content_type='text/html')
 
 def mwalimu_hub_products(request):
-    """Return the Mwalimu Hub product catalog as JSON."""
-    products_path = settings.BASE_DIR / 'data' / 'products.json'
-    if not products_path.exists():
-        return JsonResponse([], safe=False)
-    with open(products_path, 'r', encoding='utf-8') as f:
-        return JsonResponse(json.load(f), safe=False)
+    """Live product catalog straight from the DB — the products.json snapshot
+    went stale whenever deploy rsync overwrote it."""
+    from mwalimuhub.models import Product
+    products = [{
+        'id': p.id,
+        'name': p.name,
+        'desc': p.description,
+        'price': int(p.price),
+        'image': p.image.name if p.image else '',
+        'category': p.category.name if p.category else '',
+        'grade': p.grade or '',
+    } for p in Product.objects.select_related('category').order_by('id')]
+    return JsonResponse(products, safe=False)
 
 def _finance_admin(user):
     """True for ADMIN or a support-staff member assigned the Bursar role."""
@@ -390,7 +399,7 @@ from .models import (
     SubjectAssignment, GradeCategory, Pathway, Book, BookCategory, Borrowing,
     BorrowPolicy, Hold, Fine,
     FeeCategory, FeeStructure, StudentFee, Transaction, FeeReminder,
-    LedgerEntry, Expense, TransportRoute, RouteRate,
+    LedgerEntry, CreditTransfer, Expense, TransportRoute, RouteRate,
     BlogCategory, BlogPost, Newsletter, UpgradeRequest, AcademicTerm, GradeScale, Track,
     SchoolEnabledPathway, AssessmentSubjectMaxScore, SupportStaffProfile, Announcement, StaffMessage,
     ParentAccessCode, ParentStudentLink, Room, Period,
@@ -411,7 +420,7 @@ from .notifications import (
 
 from reportlab.lib.pagesizes import letter, A4, landscape
 from reportlab.pdfgen import canvas
-from reportlab.lib.units import inch
+from reportlab.lib.units import inch, mm
 from reportlab.lib import colors
 
 def add_pdf_watermark_and_footer(c, school, student=None, verify_url=None):
@@ -985,6 +994,196 @@ def borrowing_letter(request, pk):
         ),
     })
 
+
+# Statuses offered on the manual letter's book rows.
+LETTER_ROW_STATUSES = (
+    ('OVERDUE', 'Overdue'),
+    ('ISSUED', 'Issued'),
+    ('LOST', 'Lost'),
+)
+
+
+class _ManualLetterRow:
+    """Duck-typed stand-in for a Borrowing so the shared letter template can
+    render books that were issued outside the system."""
+
+    def __init__(self, title, author, isbn, issue_date, due_date, status_label, today):
+        self.book = SimpleNamespace(title=title, author=author, isbn=isbn)
+        self.issue_date = issue_date
+        self.due_date = due_date
+        self._status_label = status_label
+        self.letter_days_overdue = max((today - due_date).days, 0) if due_date else 0
+
+    def get_status_display(self):
+        return self._status_label
+
+
+@login_required
+def library_letter(request):
+    """Standalone overdue-book letter generator for manually issued books.
+
+    The librarian picks any student / teacher (or types a free-form name),
+    enters the outstanding books by hand — for books issued on paper rather
+    than through circulation — optionally merges in the borrower's live
+    system borrowings, and the standard letter layout is rendered for
+    print / save-as-PDF.
+    """
+    if not _library_admin(request.user):
+        messages.error(request, "Access Denied: Only administrators can access the library.")
+        return redirect('portal:dashboard')
+
+    school = request.user.school
+    today = timezone.now().date()
+    status_labels = dict(LETTER_ROW_STATUSES)
+
+    blank_rows = [{'title': '', 'author': '', 'isbn': '', 'issue_date': '',
+                   'due_date': '', 'status': 'OVERDUE'} for _ in range(3)]
+
+    def form_context(**overrides):
+        ctx = {
+            'students': Student.objects.filter(school=school).order_by('first_name', 'last_name'),
+            'teachers': TeacherProfile.objects.filter(school=school).order_by('first_name', 'last_name'),
+            'grades': GradeDefinition.objects.filter(school=school),
+            'streams': StreamDefinition.objects.filter(school=school).select_related('grade'),
+            'status_options': LETTER_ROW_STATUSES,
+            'borrower_type': 'student',
+            'form_rows': blank_rows,
+            'default_ref': f"LIB/MAN-{today:%Y%m%d}",
+        }
+        ctx.update(overrides)
+        return ctx
+
+    if request.method != 'POST':
+        return render(request, 'portal/library/library_letter.html', form_context())
+
+    borrower_type = request.POST.get('borrower_type') or 'student'
+    student = teacher = None
+    borrower_name = ''
+    borrower_detail = ''
+
+    def posted_pk(name):
+        try:
+            return int(request.POST.get(name) or '')
+        except (TypeError, ValueError):
+            return None
+
+    if borrower_type == 'student':
+        student = Student.objects.filter(
+            school=school, pk=posted_pk('student_id'),
+        ).select_related('grade', 'stream').first()
+        if student:
+            borrower_name = f"{student.first_name} {student.last_name}"
+            klass = (
+                f"{student.grade.name} {student.stream.name}" if student.stream
+                else (student.grade.name if student.grade else '')
+            )
+            borrower_detail = f"Student — Adm No: {student.admission_number}"
+            if klass:
+                borrower_detail += f" · {klass}"
+    elif borrower_type == 'teacher':
+        teacher = TeacherProfile.objects.filter(
+            school=school, pk=posted_pk('teacher_id'),
+        ).select_related('user').first()
+        if teacher:
+            borrower_name = f"{teacher.first_name} {teacher.last_name}"
+            borrower_detail = "Teaching Staff"
+    else:
+        borrower_type = 'other'
+        borrower_name = (request.POST.get('manual_name') or '').strip()
+        borrower_detail = (request.POST.get('manual_detail') or '').strip()
+
+    titles = request.POST.getlist('book_title')
+    authors = request.POST.getlist('book_author')
+    isbns = request.POST.getlist('book_isbn')
+    issued = request.POST.getlist('book_issued')
+    dues = request.POST.getlist('book_due')
+    statuses = request.POST.getlist('book_status')
+
+    def at(values, i):
+        return values[i] if i < len(values) else ''
+
+    form_rows = []
+    rows = []
+    for i, raw_title in enumerate(titles):
+        title = (raw_title or '').strip()
+        author = (at(authors, i) or '').strip()
+        isbn = (at(isbns, i) or '').strip()
+        issue_d = parse_date(at(issued, i) or '')
+        due_d = parse_date(at(dues, i) or '')
+        status = at(statuses, i)
+        if status not in status_labels:
+            status = 'OVERDUE'
+        form_rows.append({
+            'title': title, 'author': author, 'isbn': isbn,
+            'issue_date': issue_d.isoformat() if issue_d else '',
+            'due_date': due_d.isoformat() if due_d else '',
+            'status': status,
+        })
+        if not title:
+            continue
+        rows.append(_ManualLetterRow(
+            title, author, isbn, issue_d, due_d, status_labels[status], today,
+        ))
+
+    errors = []
+    if not borrower_name:
+        errors.append(
+            "Pick a student or teacher — or switch to 'Other' and type a name.")
+    if not rows:
+        errors.append("Add at least one book title to the letter.")
+
+    if errors:
+        for err in errors:
+            messages.error(request, err)
+        return render(request, 'portal/library/library_letter.html', form_context(
+            borrower_type=borrower_type,
+            selected_student_id=request.POST.get('student_id') or '',
+            selected_teacher_id=request.POST.get('teacher_id') or '',
+            manual_name=request.POST.get('manual_name') or '',
+            manual_detail=request.POST.get('manual_detail') or '',
+            letter_ref=(request.POST.get('letter_ref') or '').strip(),
+            add_system_books=request.POST.get('add_system_books') == '1',
+            form_rows=form_rows or blank_rows,
+        ))
+
+    # Optionally merge the borrower's live system borrowings into the letter.
+    if request.POST.get('add_system_books') == '1' and (student or teacher):
+        Borrowing.objects.filter(
+            school=school, status=Borrowing.Status.ISSUED, due_date__lt=today,
+        ).update(status=Borrowing.Status.OVERDUE)
+        qs = (
+            Borrowing.objects
+            .filter(school=school, status__in=[Borrowing.Status.ISSUED, Borrowing.Status.OVERDUE])
+            .select_related('book').order_by('due_date')
+        )
+        qs = qs.filter(student=student) if student else qs.filter(teacher=teacher)
+        for b in qs:
+            b.letter_days_overdue = max((today - b.due_date).days, 0) if b.due_date else 0
+            rows.append(b)
+
+    branding = SchoolBranding.objects.filter(school=school).first()
+    manual_ref = (request.POST.get('letter_ref') or '').strip() or f"LIB/MAN-{today:%Y%m%d}"
+
+    return render(request, 'portal/library/borrowing_letter.html', {
+        'manual': True,
+        'include_all': True,
+        'outstanding': rows,
+        'manual_ref': manual_ref,
+        'borrower_name': borrower_name,
+        'borrower_detail': borrower_detail,
+        'today': today,
+        'school': school,
+        'branding': branding,
+        'head_title': branding.get_head_designation_display() if branding else "Head of Institution",
+        'librarian_name': request.user.get_full_name() or request.user.username,
+        'librarian_signature': (
+            request.user.teacher_profile.signature
+            if getattr(request.user, 'teacher_profile', None)
+            and request.user.teacher_profile.signature
+            else None
+        ),
+    })
+
 # ----------------------------------------------------------------------
 # 12. Financial Management Views
 # ----------------------------------------------------------------------
@@ -1253,6 +1452,8 @@ def finance_dashboard(request):
         'reminder_stats': reminder_stats,
         'delivery_rate': delivery_rate,
         'recent_reminders': recent_reminders,
+        'slip_grades': GradeDefinition.objects.filter(school=school).order_by('sequence', 'name'),
+        'slip_streams': StreamDefinition.objects.filter(school=school).select_related('grade').order_by('grade__sequence', 'name'),
     }
     return render(request, 'portal/finance/dashboard.html', context)
 
@@ -1296,6 +1497,114 @@ def finance_send_reminders(request):
     else:
         messages.info(request, "No outstanding balances found — nothing to remind.")
     return redirect(reverse('portal:finance_dashboard') + '?tab=operations')
+
+
+@login_required
+def fee_reminder_slips_pdf(request):
+    """Printable take-home fee reminders: one bordered slip per student with an
+    outstanding balance, separated by cut lines. Filter to one grade or one
+    stream via ?grade= / ?stream=."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+
+    if not _finance_admin(request.user):
+        messages.error(request, "Access Denied.")
+        return redirect('portal:finance_dashboard')
+
+    school = request.user.school
+    grade_id = request.GET.get('grade') or ''
+    stream_id = request.GET.get('stream') or ''
+    selected_term = request.GET.get('term', '').strip()
+
+    fees = StudentFee.objects.filter(school=school, status__in=('UNPAID', 'PARTIAL')) \
+        .select_related('student', 'student__grade', 'student__stream', 'fee_structure')
+    if selected_term:
+        fees = fees.filter(fee_structure__term=selected_term)
+    if stream_id.isdigit():
+        fees = fees.filter(student__stream_id=int(stream_id))
+    elif grade_id.isdigit():
+        fees = fees.filter(student__grade_id=int(grade_id))
+
+    per_student = {}
+    for f in fees:
+        bal = f.amount_due - f.amount_paid
+        if bal <= 0 or f.student.is_alumni:
+            continue
+        rec = per_student.setdefault(f.student_id, {'student': f.student, 'bal': Decimal('0'), 'terms': set()})
+        rec['bal'] += bal
+        if f.fee_structure.term:
+            rec['terms'].add(f.fee_structure.term)
+
+    rows = sorted(
+        per_student.values(),
+        key=lambda r: (
+            r['student'].grade.sequence if r['student'].grade else 99,
+            r['student'].stream.name if r['student'].stream else '',
+            r['student'].first_name, r['student'].last_name))
+
+    if not rows:
+        messages.info(request, "No outstanding balances found for that selection.")
+        return redirect(reverse('portal:finance_dashboard') + '?tab=operations')
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='SlipHead', fontSize=9, textColor=colors.HexColor('#5d5f60')))
+    styles.add(ParagraphStyle(name='SlipBody', fontSize=10.5, leading=15))
+    styles.add(ParagraphStyle(name='Cut', fontSize=8, textColor=colors.HexColor('#9aa1a8'), alignment=1))
+
+    scope = "all balances"
+    if stream_id.isdigit():
+        st = StreamDefinition.objects.filter(school=school, pk=int(stream_id)).select_related('grade').first()
+        scope = f"{st.grade.name} — {st.name}" if st else "one stream"
+    elif grade_id.isdigit():
+        g = GradeDefinition.objects.filter(school=school, pk=int(grade_id)).first()
+        scope = g.name if g else "one grade"
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="fee_reminders_{scope.replace(" ", "_")}.pdf"'
+    doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=14*mm, bottomMargin=14*mm,
+                            title=f"Fee reminders — {scope}")
+    from .progress_pdf import _public_email
+    public_email = _public_email(school.contact_email)
+    email_bit = f" · {public_email}" if public_email else ""
+    els = []
+    els.append(Paragraph(
+        f"<b>{school.name}</b>{email_bit} — fee reminder slips ({scope}; {selected_term or 'all terms'})",
+        styles['SlipHead']))
+    els.append(Spacer(1, 10))
+
+    for i, rec in enumerate(rows):
+        st = rec['student']
+        klass = f"{st.grade.name} {st.stream.name}" if st.stream else (st.grade.name if st.grade else '—')
+        term_label = ', '.join(sorted(rec['terms'])) or 'this term'
+        name = f"{st.first_name} {st.last_name}"
+        slip = Table([[ [
+            Paragraph(f"<b>{school.name}</b>{email_bit} — FEE REMINDER &nbsp;&nbsp;&nbsp; Date: {timezone.now():%d/%m/%Y}", styles['SlipHead']),
+            Spacer(1, 8),
+            Paragraph(f"To the Parent/Guardian of: <b>{name}</b> ({st.admission_number} · {klass})", styles['SlipBody']),
+            Spacer(1, 6),
+            Paragraph(
+                f"Dear Parent/Guardian, {name} has an outstanding fee balance of "
+                f"<b>KES {rec['bal']:,.2f}</b> for {term_label}. "
+                "Please pay to avoid inconvenience.", styles['SlipBody']),
+            Spacer(1, 10),
+            Paragraph("Signed: ______________________ (Class teacher / Bursar)", styles['SlipHead']),
+        ] ]], colWidths=[doc.width - 4], rowHeights=[46*mm])
+        slip.setStyle(TableStyle([
+            ('BOX', (0,0), (-1,-1), 0.7, colors.HexColor('#4a4d4f')),
+            ('VALIGN', (0,0), (-1,-1), 'TOP'),
+            ('TOPPADDING', (0,0), (-1,-1), 8), ('LEFTPADDING', (0,0), (-1,-1), 10),
+            ('RIGHTPADDING', (0,0), (-1,-1), 10),
+        ]))
+        els.append(slip)
+        if i != len(rows) - 1:
+            els.append(Spacer(1, 6))
+            els.append(Paragraph("✂ &nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp; cut here", styles['Cut']))
+            els.append(Spacer(1, 6))
+    doc.build(els)
+    return resp
 
 
 @login_required
@@ -1750,15 +2059,22 @@ def finance_student_search(request):
         paid = {row['student']: row['s'] or Decimal('0') for row in
                 StudentFee.objects.filter(student_id__in=ids)
                 .values('student').annotate(s=Sum('amount_paid'))}
+        # Overpayment credit only lives on the ledger — invoice sums floor at 0.
+        last_ids = (LedgerEntry.objects.filter(school=school, student_id__in=ids)
+                    .values('student').annotate(last_id=Max('id'))
+                    .values_list('last_id', flat=True))
+        credit_bal = {e.student_id: e.running_balance
+                      for e in LedgerEntry.objects.filter(id__in=last_ids)}
         for st in students:
             net = billed.get(st.id, Decimal('0')) - paid.get(st.id, Decimal('0'))
+            ledger_bal = credit_bal.get(st.id, Decimal('0'))
             results.append({
                 'id': st.id,
                 'name': f"{st.first_name} {st.last_name}",
                 'admission_number': st.admission_number,
                 'class': f"{st.grade.name} {st.stream.name}" if st.stream else (st.grade.name if st.grade else ''),
-                'balance': float(max(net, Decimal('0'))),
-                'credit': float(max(-net, Decimal('0'))),
+                'balance': float(max(net, ledger_bal, Decimal('0'))),
+                'credit': float(max(-ledger_bal, Decimal('0'))),
             })
     return JsonResponse({'results': results})
 
@@ -1813,27 +2129,39 @@ def record_payment(request):
             'payment_methods': Transaction.Method.choices,
             'grades': GradeDefinition.objects.filter(school=school).order_by('sequence', 'name'),
             'streams': StreamDefinition.objects.filter(school=school).select_related('grade').order_by('grade__sequence', 'name'),
+            'is_admin': is_admin,
         })
 
     # POST — either a split (student_id + pay_<fee_id> amounts) or a single
     # student_fee_id + amount (legacy form on the student detail page).
     student = None
-    legacy_fee_id = request.POST.get('student_fee_id')
-    if legacy_fee_id:
+    legacy_fee_id = (request.POST.get('student_fee_id') or '').strip()
+    if legacy_fee_id and legacy_fee_id.isdigit():
         student_fee = get_object_or_404(StudentFee, id=legacy_fee_id, school=school)
         student = student_fee.student
         payment_rows = [(student_fee, request.POST.get('amount'))]
     else:
-        student = get_object_or_404(Student, id=request.POST.get('student_id'), school=school)
+        student_id = (request.POST.get('student_id') or '').strip()
+        student = (Student.objects.filter(pk=int(student_id), school=school).first()
+                   if student_id.isdigit() else None)
+        if student is None:
+            messages.error(request, "Choose a student from the search results first.")
+            return redirect('portal:record_payment')
         payment_rows = []
         for key, value in request.POST.items():
-            if key.startswith('pay_') and (value or '').strip():
+            if key.startswith('pay_') and key[4:].isdigit() and (value or '').strip():
                 fee = get_object_or_404(StudentFee, id=int(key[4:]), school=school, student=student)
                 payment_rows.append((fee, value))
 
     if not student:
         messages.error(request, "Choose a student first.")
         return redirect('portal:record_payment')
+
+    # Advance deposit: money received with no (or not enough) open invoice.
+    # Applies to the oldest open invoice like any payment; the rest is
+    # carried forward as credit for next term. Students with no invoices at
+    # all get a verified ledger credit and no transaction/receipt.
+    advance_raw = (request.POST.get('pay_advance') or '').strip()
 
     if not is_admin:
         teacher = getattr(request.user, 'teacher_profile', None)
@@ -1891,11 +2219,68 @@ def record_payment(request):
                 term=fee.fee_structure.academic_term, recorded_by=request.user,
             )
 
-    if not recorded:
+    advance_posted = False
+    if advance_raw:
+        try:
+            advance = Decimal(advance_raw)
+        except (TypeError, ValueError, InvalidOperation):
+            advance = Decimal('0')
+        if advance <= 0:
+            messages.error(request, "Advance deposit must be greater than zero.")
+            return redirect(request.POST.get('next') or reverse('portal:record_payment'))
+        anchor = (
+            StudentFee.objects.filter(student=student, school=school)
+            .exclude(status=StudentFee.Status.PAID)
+            .order_by('created_at', 'id').first()
+            or StudentFee.objects.filter(student=student, school=school)
+            .order_by('-created_at', '-id').first()
+        )
+        if anchor is not None:
+            balance = max(anchor.amount_due - anchor.amount_paid, Decimal('0'))
+            applied = min(advance, balance)
+            excess = advance - applied
+            txn = Transaction.objects.create(
+                school=school, student_fee=anchor, amount=applied, method=method,
+                reference=reference, verified=verified, recorded_by=request.user,
+                verified_by=request.user if verified else None,
+                verified_at=timezone.now() if verified else None,
+                credited_amount=excess, payment_group=group,
+            )
+            if verified:
+                if applied:
+                    LedgerEntry.post(
+                        school=school, student=student, kind=LedgerEntry.Kind.PAYMENT,
+                        amount=applied, source=f"transaction:{txn.pk}",
+                        description=f"Advance deposit — {anchor.fee_structure.category.name} ({anchor.fee_structure.term})",
+                        term=anchor.fee_structure.academic_term, recorded_by=request.user,
+                    )
+                if excess > 0:
+                    total_credit += excess
+                    LedgerEntry.post(
+                        school=school, student=student, kind=LedgerEntry.Kind.CREDIT,
+                        amount=excess, source=f"transaction:{txn.pk}",
+                        description="Advance deposit carried forward as credit",
+                        term=anchor.fee_structure.academic_term, recorded_by=request.user,
+                    )
+            recorded.append(txn)
+        elif verified:
+            advance_posted = True
+            total_credit += advance
+            LedgerEntry.post(
+                school=school, student=student, kind=LedgerEntry.Kind.CREDIT,
+                amount=advance, source=f"advance:{group}",
+                description="Advance deposit carried forward as credit",
+                recorded_by=request.user,
+            )
+        else:
+            messages.error(request, "This student has no invoice to hold a pending deposit — verify the payment first.")
+            return redirect(request.POST.get('next') or reverse('portal:record_payment'))
+
+    if not recorded and not advance_posted:
         messages.error(request, "Enter at least one payment amount.")
         return redirect(request.POST.get('next') or reverse('portal:record_payment'))
 
-    total = sum(t.amount for t in recorded)
+    total = sum(t.amount for t in recorded) + (Decimal(advance_raw) if advance_posted else Decimal('0'))
     extra = f" KES {total_credit} carried forward as credit." if total_credit else ""
     messages.success(request, f"Payment of KSH {total} recorded for {student.first_name}.{extra}")
     log_activity(
@@ -1903,7 +2288,319 @@ def record_payment(request):
         details=f"{len(recorded)} transaction(s) · {method} · ref {reference or '—'}",
         category='CREATE',
     )
+    if not recorded:
+        # Ledger-only advance — no transaction exists to print a receipt for.
+        return redirect('portal:student_finance_detail', student_id=student.pk)
     return redirect('portal:payment_receipt_group', group=group)
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def transfer_credit(request):
+    """Move part or all of one student's overpayment credit to another student.
+
+    Books a debit (ADJUSTMENT) on the source and a CREDIT on the target so the
+    running balances stay exact. Admin only.
+    """
+    school = request.user.school
+    if not _finance_admin(request.user):
+        messages.error(request, "Access Denied: Only administrators can transfer credit.")
+        return redirect('portal:record_payment')
+
+    from_id = (request.POST.get('from_student') or '').strip()
+    to_id = (request.POST.get('to_student') or '').strip()
+    if not (from_id.isdigit() and to_id.isdigit()):
+        messages.error(request, "Pick both students from the search results first.")
+        return redirect('portal:record_payment')
+    src = Student.objects.filter(pk=from_id, school=school).first()
+    dst = Student.objects.filter(pk=to_id, school=school).first()
+    if not src or not dst:
+        messages.error(request, "One of the selected students could not be found — pick them again from the search results.")
+        return redirect('portal:record_payment')
+    if src.pk == dst.pk:
+        messages.error(request, "Pick two different students.")
+        return redirect('portal:record_payment')
+    try:
+        amount = Decimal(request.POST.get('amount') or '0')
+    except (TypeError, ValueError, InvalidOperation):
+        amount = Decimal('0')
+    available = max(-LedgerEntry.balance_for(src), Decimal('0'))
+    if amount <= 0:
+        messages.error(request, "Enter an amount greater than zero.")
+        return redirect('portal:record_payment')
+    if amount > available:
+        messages.error(request, f"{src.first_name} only has KES {available} credit available.")
+        return redirect('portal:record_payment')
+
+    # Who came to school to initiate the transfer (FB-2026-00082)
+    initiator_name = (request.POST.get('initiator_name') or '').strip()
+    initiator_id = (request.POST.get('initiator_id') or '').strip()
+    initiator_rel = (request.POST.get('initiator_relationship') or '').strip()
+    if not initiator_name or not initiator_rel:
+        messages.error(request, "Enter the name and relationship of the person initiating the transfer.")
+        return redirect('portal:record_payment')
+    if len(initiator_name) > 150 or len(initiator_id) > 30 or len(initiator_rel) > 60:
+        messages.error(request, "Initiator details are too long — keep name under 150, ID under 30 and relationship under 60 characters.")
+        return redirect('portal:record_payment')
+
+    group = str(uuid.uuid4())
+    term = AcademicTerm.objects.filter(school=school, is_active=True).first()
+    src_name = f"{src.first_name} {src.last_name} ({src.admission_number})"
+    dst_name = f"{dst.first_name} {dst.last_name} ({dst.admission_number})"
+    initiator = f"{initiator_name} ({initiator_rel}" + (f", ID {initiator_id}" if initiator_id else "") + ")"
+    with transaction.atomic():
+        ct = CreditTransfer.objects.create(
+            school=school, from_student=src, to_student=dst, amount=amount,
+            transfer_group=group, initiator_name=initiator_name,
+            initiator_id_number=initiator_id, initiator_relationship=initiator_rel,
+            recorded_by=request.user,
+        )
+        LedgerEntry.post(
+            school=school, student=src, kind=LedgerEntry.Kind.ADJUSTMENT,
+            amount=amount, source=f"transfer:{group}",
+            description=f"Credit transferred to {dst_name} — initiated by {initiator}",
+            term=term, recorded_by=request.user,
+        )
+        LedgerEntry.post(
+            school=school, student=dst, kind=LedgerEntry.Kind.CREDIT,
+            amount=amount, source=f"transfer:{group}",
+            description=f"Credit transferred from {src_name} — initiated by {initiator}",
+            term=term, recorded_by=request.user,
+        )
+    messages.success(request, f"KES {amount} credit moved from {src.first_name} to {dst.first_name}.")
+    log_activity(
+        request, f"Credit transfer: KES {amount} {src_name} → {dst_name} by {initiator_name}",
+        details=f"transfer:{group} | initiator: {initiator}",
+        category='UPDATE',
+    )
+    return redirect('portal:transfer_documents', transfer_id=ct.pk)
+
+
+def _get_transfer_for_request(request, transfer_id):
+    """Fetch a CreditTransfer the caller may see — finance admin, or the class
+    teacher of either student."""
+    transfer = get_object_or_404(
+        CreditTransfer.objects.select_related(
+            'from_student', 'to_student', 'recorded_by'),
+        pk=transfer_id, school=request.user.school)
+    if _finance_admin(request.user):
+        return transfer
+    teacher = getattr(request.user, 'teacher_profile', None)
+    if (_is_class_teacher_of_student(teacher, transfer.from_student)
+            or _is_class_teacher_of_student(teacher, transfer.to_student)):
+        return transfer
+    return None
+
+
+@login_required
+def transfer_documents(request, transfer_id):
+    """Post-transfer landing page — download links for the receipt and the
+    transfer note."""
+    transfer = _get_transfer_for_request(request, transfer_id)
+    if transfer is None:
+        messages.error(request, "Access Denied.")
+        return redirect('portal:dashboard')
+    return render(request, 'portal/finance/transfer_documents.html',
+                  {'transfer': transfer})
+
+
+@login_required
+def transfer_receipt(request, transfer_id):
+    """Normal school fee receipt (school letterhead, A5 print) for the credit
+    the receiving student got — same layout as the record-payment receipt."""
+    transfer = _get_transfer_for_request(request, transfer_id)
+    if transfer is None:
+        messages.error(request, "Access Denied.")
+        return redirect('portal:dashboard')
+    school = request.user.school
+    return render(request, 'portal/finance/transfer_receipt.html', {
+        'transfer': transfer,
+        'student': transfer.to_student,
+        'school': school,
+        'branding': SchoolBranding.objects.filter(school=school).first(),
+    })
+
+
+@login_required
+def transfer_note_pdf(request, transfer_id):
+    """Branded transfer note — full transfer details on the school letterhead."""
+    transfer = _get_transfer_for_request(request, transfer_id)
+    if transfer is None:
+        messages.error(request, "Access Denied.")
+        return redirect('portal:dashboard')
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+    from certificates.receipts import amount_in_words
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import (BaseDocTemplate, Frame, PageTemplate,
+                                    Table, TableStyle, Paragraph, Spacer)
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from .views_portals import _pdf_header
+
+    school = request.user.school
+    branding = SchoolBranding.objects.filter(school=school).first()
+    src = transfer.from_student
+    dst = transfer.to_student
+    src_name = f"{src.first_name} {src.last_name} ({src.admission_number})"
+    dst_name = f"{dst.first_name} {dst.last_name} ({dst.admission_number})"
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = (
+        f'inline; filename="credit_transfer_note_{transfer.pk}.pdf"')
+    doc = BaseDocTemplate(resp, pagesize=A4, topMargin=12*mm,
+                          bottomMargin=30*mm, leftMargin=14*mm,
+                          rightMargin=14*mm)
+    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height,
+                  id='normal')
+
+    def _footer(c, d):
+        _draw_pdf_signature_footer(c, d, branding=branding, user=request.user,
+                                   officer_role='Recorded By')
+
+    doc.addPageTemplates(
+        [PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8,
+                              textColor=colors.HexColor('#5d5f60')))
+    body = ParagraphStyle('TNBody', fontSize=10.5, leading=14)
+    els = []
+    _pdf_header(els, school, branding, 'CREDIT TRANSFER NOTE', styles)
+    els.append(Spacer(1, 4 * mm))
+    els.append(Paragraph(
+        f"This note confirms that <b>KES {transfer.amount:,.2f}</b> "
+        f"({amount_in_words(transfer.amount).capitalize()}) of learner "
+        f"credit was moved between the students below. Both ledger entries "
+        f"were posted on {transfer.created_at.strftime('%d %b %Y')}.", body))
+    els.append(Spacer(1, 5 * mm))
+    label = ParagraphStyle('TNLabel', fontSize=9, leading=12,
+                           textColor=colors.HexColor('#64748b'),
+                           fontName='Helvetica-Bold')
+    value = ParagraphStyle('TNValue', fontSize=10.5, leading=13)
+    rows = [
+        ['Transfer Ref', f"TRF-{transfer.pk:05d}"],
+        ['Date', transfer.created_at.strftime('%d/%m/%Y')],
+        ['From Student (credit moved out)', src_name],
+        ['To Student (credit received)', dst_name],
+        ['Amount', f"KES {transfer.amount:,.2f}"],
+        ['Amount in Words', amount_in_words(transfer.amount).capitalize()],
+        ['Initiated By', transfer.initiator_name],
+        ['ID / Passport No.', transfer.initiator_id_number or '—'],
+        ['Relationship to Student', transfer.initiator_relationship],
+        ['Recorded By', (transfer.recorded_by.get_full_name()
+                         if transfer.recorded_by else '—')],
+    ]
+    table = Table(
+        [[Paragraph(k, label), Paragraph(v, value)] for k, v in rows],
+        colWidths=[doc.width * 0.36, doc.width * 0.64])
+    table.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cdced1')),
+        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f0f1f2')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+    ]))
+    els.append(table)
+    doc.build(els)
+    return resp
+
+
+def _license_certificate_data(school):
+    """Auto-filled values for the school's Certificate of License."""
+    import hashlib
+    from datetime import date
+
+    students = Student.objects.filter(school=school, is_alumni=False)
+    total_students = students.count()
+    total_teachers = TeacherProfile.objects.filter(school=school).count()
+
+    # A learner counts as paid-for only when at least one invoice exists and
+    # every billed amount on their account is fully settled.
+    settled = set()
+    for row in (StudentFee.objects.filter(school=school)
+                .values('student_id')
+                .annotate(due=Sum('amount_due'), paid=Sum('amount_paid'))):
+        if row['due'] and row['paid'] >= row['due']:
+            settled.add(row['student_id'])
+    paid_students = sum(1 for sid in students.values_list('id', flat=True)
+                        if sid in settled)
+    if total_students > 0 and paid_students == total_students:
+        status = 'PAID'
+    elif paid_students == 0:
+        status = 'NOT PAID'
+    else:
+        status = 'PARTIALLY'
+
+    raw = hashlib.sha256(
+        f"license:{school.code}:{school.pk}".encode()).hexdigest().upper()
+    license_key = 'ME-' + '-'.join(raw[i:i + 4] for i in range(0, 12, 4))
+    reg_no = school.registration_code or f"ME-REG-{school.code}-{school.pk:04d}"
+    issue = school.created_at.date() if school.created_at else date.today()
+    expiry = school.pro_expiry_date or date(issue.year + 1, issue.month,
+                                          min(issue.day, 28))
+
+    return {
+        'school_name': school.name,
+        'reg_no': reg_no,
+        'license_key': license_key,
+        'license_type': 'PREMIUM',
+        'issue_date': issue.strftime('%d/%m/%Y'),
+        'expiry_date': expiry.strftime('%d/%m/%Y'),
+        'max_users': str(total_students + total_teachers),
+        'max_students': str(total_students),
+        'max_teachers': str(total_teachers),
+        'status': status,
+        'date_of_issue': date.today().strftime('%d/%m/%Y'),
+    }
+
+
+@login_required
+def license_certificate(request):
+    """Certificate of License page — preview plus PDF download."""
+    if request.user.role != 'ADMIN':
+        messages.error(request, "Access Denied.")
+        return redirect('portal:dashboard')
+    school = request.user.school
+    return render(request, 'portal/license_certificate.html', {
+        'school': school,
+        'cert': _license_certificate_data(school),
+    })
+
+
+@login_required
+def license_certificate_preview(request):
+    if request.user.role != 'ADMIN':
+        raise Http404
+    from certificates.receipts import generate_document_image
+    img = generate_document_image(
+        'license', _license_certificate_data(request.user.school))
+    buffer = io.BytesIO()
+    img.save(buffer, format='PNG')
+    buffer.seek(0)
+    return HttpResponse(buffer.getvalue(), content_type='image/png')
+
+
+@login_required
+def license_certificate_pdf(request):
+    if request.user.role != 'ADMIN':
+        raise Http404
+    from certificates.receipts import generate_document_pdf
+    school = request.user.school
+    pdf = generate_document_pdf(
+        'license', _license_certificate_data(school))
+    pdf_bytes = pdf.getvalue()
+    from certificates.receipts import record_issued_document
+    record_issued_document(
+        'license', school.code,
+        f'{school.name} — Certificate of License', pdf_bytes,
+        school=school, user=request.user)
+    resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+    resp['Content-Disposition'] = (
+        'attachment; filename="certificate_of_license.pdf"')
+    return resp
 
 
 @login_required
@@ -2476,6 +3173,14 @@ def landing_page(request):
     if request.user.is_authenticated:
         return redirect('portal:dashboard')
     return render(request, 'portal/public/landing.html')
+
+def brochure_page(request):
+    # Public marketing brochure — deliberately visible to logged-in users too
+    # (unlike the landing page, it doubles as a feature tour for existing schools).
+    ref = request.GET.get('ref')
+    if ref:
+        request.session['referral_code'] = ref.upper().strip()
+    return render(request, 'portal/public/brochure.html')
 
 def about_page(request):
     return render(request, 'portal/public/about.html')
@@ -5354,6 +6059,10 @@ def _draw_timetable_branding_header(canvas, doc, school, branding):
         detail_parts.append(school.address.replace('\n', ' ').strip())
     if school.phone:
         detail_parts.append(f"Tel: {school.phone}")
+    from .progress_pdf import _public_email
+    public_email = _public_email(school.contact_email)
+    if public_email:
+        detail_parts.append(public_email)
     if detail_parts:
         canvas.setFont("Helvetica", 8)
         canvas.drawCentredString(details_center_x, details_y, "  •  ".join(detail_parts))
@@ -6078,6 +6787,9 @@ def parent_login_redirect(request):
 
 class CustomLoginView(LoginView):
     template_name = 'portal/login.html'
+    # Logged-in users hitting /login/ were shown the form again inside the
+    # app chrome — bounce them straight to their dashboard instead.
+    redirect_authenticated_user = True
 
     def get_success_url(self):
         # Redirect support staff to a custom dashboard
@@ -6087,6 +6799,58 @@ class CustomLoginView(LoginView):
         if self.request.user.role == User.Role.PARENT:
             return reverse('portal:parent_dashboard')
         return super().get_success_url()
+
+    def post(self, request, *args, **kwargs):
+        # Support staff sign in with the school-issued credential —
+        # school code + username + PIN (FB-2026-00092). The PIN field
+        # can't go through AuthenticationForm (it would fail password
+        # auth before reaching form_valid), so it's handled here.
+        if request.POST.get('login_type') == 'support_staff':
+            return self._support_staff_login(request)
+        return super().post(request, *args, **kwargs)
+
+    def _support_staff_login(self, request):
+        from portal.models_portals import PortalAccount
+        tries = request.session.get('portal_pin_tries', 0)
+        if tries >= 5:
+            messages.error(request, 'Too many wrong attempts. Try again later or ask your administrator to reset your PIN.')
+            return redirect(reverse('portal:login') + '?mode=support')
+
+        username = (request.POST.get('username') or '').strip()
+        pin = (request.POST.get('password') or '').strip()
+        code = (request.POST.get('school_code') or '').strip().upper()
+        school = School.objects.filter(code__iexact=code).first()
+        account = None
+        if school and username:
+            account = (PortalAccount.objects
+                       .filter(school=school, status=PortalAccount.Status.ACTIVE,
+                               user__username__iexact=username,
+                               user__is_active=True,
+                               user__role=User.Role.SUPPORT_STAFF)
+                       .select_related('user').first())
+        if account and account.check_pin(pin):
+            request.session.pop('portal_pin_tries', None)
+            login(request, account.user, backend='django.contrib.auth.backends.ModelBackend')
+            log_activity(request, f'Support sign-in via PIN ({account.user.username})', category='AUTH')
+            return redirect('staffops:dashboard')
+
+        # Legacy accounts without a portal credential can still use a password.
+        user = authenticate(request, username=username, password=pin)
+        if user is not None and user.role == User.Role.SUPPORT_STAFF:
+            if user.school and school and user.school_id != school.id:
+                messages.error(request, "Access Denied: School code does not match account.")
+            elif user.school:
+                request.session.pop('portal_pin_tries', None)
+                login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+                return redirect('portal:support_staff_home')
+            else:
+                messages.error(request, "Access Denied: Your account is not linked to any school.")
+        else:
+            request.session['portal_pin_tries'] = tries + 1
+            if account:
+                log_activity(request, f'Failed support PIN sign-in ({username})', category='AUTH')
+            messages.error(request, 'Wrong school code, username or PIN.')
+        return redirect(reverse('portal:login') + '?mode=support')
 
     def form_valid(self, form):
         remember_me = self.request.POST.get('remember_me')
@@ -6116,9 +6880,8 @@ class CustomLoginView(LoginView):
                 else:
                     messages.error(self.request, "Access Denied: This login is for support staff only.")
                     return self.form_invalid(form)
-            
             # Parent Login - Requires school code verification
-            elif login_type == 'parent':
+            if login_type == 'parent':
                 if user.role == User.Role.PARENT:
                     school_code = self.request.POST.get('school_code', '').upper()
                     if user.school and user.school.code == school_code:
@@ -8086,7 +8849,18 @@ def add_student(request):
             student.photo = data
             student.save()
 
-        messages.success(request, f"Student {f_name} enrolled successfully.")
+        # Issue the learner-portal credential on enrollment so every student
+        # can sign in immediately (school code + adm no + PIN, FB-2026-00090).
+        from assessments.models import generate_exam_pin
+        pin = generate_exam_pin()
+        student.set_exam_pin(pin)
+        student.save(update_fields=['exam_pin_hash', 'exam_pin_issued_at'])
+        messages.success(
+            request,
+            f"Student {f_name} enrolled. Portal sign-in — school code: "
+            f"{school.code}, admission no: {student.admission_number}, PIN: {pin} "
+            f"(shown once — write it down or print slips via Students → Portal PINs).",
+        )
         return redirect('portal:student_list')
 
     return render(request, 'portal/students/add_student_form.html', {
@@ -10229,13 +11003,19 @@ def print_student_registry(request):
         c.setFont("Helvetica", 8)
         c.drawCentredString(details_center_x, details_y, f"Phone: {school.phone}")
         details_y -= 0.18 * inch
-    
+    from .progress_pdf import _public_email
+    public_email = _public_email(school.contact_email)
+    if public_email:
+        c.setFont("Helvetica", 8)
+        c.drawCentredString(details_center_x, details_y, f"Email: {public_email}")
+        details_y -= 0.18 * inch
+
     # Position y below the lowest header element
     if logo_drawn:
         y = min(y - logo_height, details_y)
     else:
         y = details_y
-    
+
     # Document title
     y -= 0.25 * inch
     c.setFont("Helvetica-Bold", 10)
@@ -10394,13 +11174,19 @@ def print_student_registry(request):
                 c.setFont("Helvetica", 8)
                 c.drawCentredString(details_center_x, details_y, f"Phone: {school.phone}")
                 details_y -= 0.18 * inch
-            
+            from .progress_pdf import _public_email
+            public_email = _public_email(school.contact_email)
+            if public_email:
+                c.setFont("Helvetica", 8)
+                c.drawCentredString(details_center_x, details_y, f"Email: {public_email}")
+                details_y -= 0.18 * inch
+
             # Position y below the lowest header element
             if logo_drawn:
                 y = min(y - logo_height, details_y)
             else:
                 y = details_y
-            
+
             # Document title
             y -= 0.25 * inch
             c.setFont("Helvetica-Bold", 10)
@@ -15070,7 +15856,14 @@ def download_report_pdf(request):
         y -= 0.25 * inch
         c.setFont("Helvetica", 10)
         c.setFillColor(SLATE_500)
-        c.drawCentredString(width/2, y, school.address or "Official Student Progress Report")
+        contact_line = school.address or "Official Student Progress Report"
+        from .progress_pdf import _public_email
+        public_email = _public_email(school.contact_email)
+        if public_email and school.address:
+            contact_line += f" · {public_email}"
+        elif public_email:
+            contact_line = public_email
+        c.drawCentredString(width/2, y, contact_line)
         y -= 0.15 * inch
         if school.motto:
             c.setFont("Helvetica-Oblique", 9)
@@ -15240,7 +16033,7 @@ def download_report_pdf(request):
             row_idx += 1
 
             if y < 2.5 * inch: # Page break logic
-                add_pdf_watermark_and_footer(c, school, student)
+                add_pdf_watermark_and_footer(c, school, student, verify_url=_verify_urls.get(student.pk))
                 c.showPage()
                 y = height - 1 * inch
                 c.setFont("Helvetica", 9)
@@ -15320,7 +16113,7 @@ def download_report_pdf(request):
             )
             if pw_rec:
                 if y < 4.3 * inch:
-                    add_pdf_watermark_and_footer(c, school, student)
+                    add_pdf_watermark_and_footer(c, school, student, verify_url=_verify_urls.get(student.pk))
                     c.showPage()
                     y = height - 1.5 * inch
                 c.setFillColor(INDIGO)
@@ -15381,7 +16174,7 @@ def download_report_pdf(request):
 
         # --- ENSURE ENOUGH SPACE FOR REMARKS ---
         if y < 3.5 * inch:
-            add_pdf_watermark_and_footer(c, school, student)
+            add_pdf_watermark_and_footer(c, school, student, verify_url=_verify_urls.get(student.pk))
             c.showPage()
             y = height - 1.5 * inch
             c.setFont("Helvetica", 9)
@@ -15444,7 +16237,7 @@ def download_report_pdf(request):
             
             # Safety check after each block
             if y < 1.5 * inch:
-                add_pdf_watermark_and_footer(c, school, student)
+                add_pdf_watermark_and_footer(c, school, student, verify_url=_verify_urls.get(student.pk))
                 c.showPage()
                 y = height - 1.5 * inch
                 c.setFont("Helvetica", 9)
@@ -15460,7 +16253,7 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_500)
         c.drawCentredString(width/2, 0.7 * inch, "This report has been issued without erasure, alteration and is only valid with official school stamp.")
 
-        add_pdf_watermark_and_footer(c, school, student)
+        add_pdf_watermark_and_footer(c, school, student, verify_url=_verify_urls.get(student.pk))
         c.showPage()
     c.save()
     return response
@@ -15906,6 +16699,15 @@ def generate_reports_html(request):
         if not has_activated_parent and not is_sample:
             parent_code = ParentAccessCode.get_or_create_active(student).code
         
+        # Public-verification token + QR for the browser-printed report card
+        # (same authenticity stamp as the ReportLab download path).
+        from .views_loginupdate import mint_verify_token
+        from .verifyqr import qr_data_uri
+        _vtok = mint_verify_token(
+            school, 'assessment-report', f'{getattr(student, "pk", None) or student.id}',
+            f'{student.first_name} {student.last_name} — {assessment_names}')
+        _vurl = request.build_absolute_uri(_vtok.verify_path())
+
         report = {
             'student': student, 'marks': [], 'total_score': 0, 'total_points': 0, 'subject_count': 0,
             'grade_rank': grade_ranks.get(student.id, "-"),
@@ -15921,6 +16723,8 @@ def generate_reports_html(request):
             'marks_incomplete': False,
             'school_code': school.code if school else '',
             'pathway_recommendation': jss_recommendations.get(student.id),
+            'verify_url': _vurl,
+            'verify_qr': qr_data_uri(_vurl + '?m=qr'),
         }
 
         # Marks Rows
@@ -16525,12 +17329,14 @@ def broadsheet_view(request):
                     'papers': papers,
                 })
 
+            from .progress_pdf import _public_email
             json_data = {
                 'school_name': branding.report_card_name if branding and branding.report_card_name else school.name,
                 'logo_url': logo_url,
                 'school_motto': school.motto if school.motto else None,
                 'school_address': school.address if school.address else None,
                 'school_phone': school.phone if school.phone else None,
+                'school_email': _public_email(school.contact_email) or None,
                 'grade_name': selected_grade_name,
                 'stream_name': selected_stream_name,
                 'pathway_name': selected_pathway_name,
@@ -16758,6 +17564,265 @@ class BlogPostDetailView(DetailView):
         ).exclude(id=self.object.id).select_related('category').order_by('-created_at')[:5]
         return context
 
+
+class _BlogHtmlParser(HTMLParser):
+    """Lenient blog-HTML → ReportLab blocks. Emits (style, markup) tuples and
+    ('img', path) entries; inline b/i/u markup is re-escaped safely."""
+
+    BLOCK_TAGS = {'p', 'div', 'section', 'article', 'tr', 'td',
+                  'th', 'figure', 'figcaption', 'table'}
+    INLINE = {'b': 'b', 'strong': 'b', 'i': 'i', 'em': 'i', 'u': 'u'}
+    HEADINGS = {'h1': 'h1', 'h2': 'h2', 'h3': 'h3',
+                'h4': 'h3', 'h5': 'h3', 'h6': 'h3'}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self._buf = []
+        self._style = 'p'
+        self._open = []
+        self._skip = 0
+        self._lists = []
+        self._quote = 0
+
+    def _flush(self):
+        for tag in reversed(self._open):
+            self._buf.append(f'</{tag}>')
+        self._open = []
+        text = ''.join(self._buf).strip()
+        self._buf = []
+        if text and text != '<br/>':
+            style = 'q' if self._quote and self._style == 'p' else self._style
+            self.parts.append((style, text))
+        self._style = 'p'
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ('script', 'style'):
+            self._skip += 1
+            return
+        if self._skip:
+            return
+        attrs = dict(attrs)
+        if tag in self.HEADINGS:
+            self._flush()
+            self._style = self.HEADINGS[tag]
+        elif tag == 'blockquote':
+            self._flush()
+            self._quote += 1
+        elif tag in ('ul', 'ol'):
+            self._flush()
+            self._lists.append([tag, 0])
+        elif tag == 'li':
+            self._flush()
+            if self._lists and self._lists[-1][0] == 'ol':
+                self._lists[-1][1] += 1
+                self._buf.append(f"{self._lists[-1][1]}. ")
+                self._style = 'oli'
+            else:
+                self._style = 'li'
+        elif tag in self.BLOCK_TAGS:
+            self._flush()
+        elif tag == 'br':
+            self._buf.append('<br/>')
+        elif tag == 'hr':
+            self._flush()
+            self.parts.append(('hr', ''))
+        elif tag == 'img':
+            src = attrs.get('src') or ''
+            path = self._resolve_media(src)
+            self._flush()
+            if path:
+                self.parts.append(('img', path))
+        elif tag == 'a':
+            href = (attrs.get('href') or '').replace('"', '%22')
+            if href and not href.startswith(('javascript:', 'data:')):
+                self._buf.append(f'<link href="{href}"><font color="#0066CB"><u>')
+                self._open.extend(['link', 'font', 'u'])
+            else:
+                self._buf.append('<u>')
+                self._open.append('u')
+        elif tag in self.INLINE:
+            mapped = self.INLINE[tag]
+            self._open.append(mapped)
+            self._buf.append(f'<{mapped}>')
+
+    def handle_endtag(self, tag):
+        if tag in ('script', 'style'):
+            self._skip = max(self._skip - 1, 0)
+            return
+        if self._skip:
+            return
+        if tag == 'blockquote':
+            self._flush()
+            self._quote = max(self._quote - 1, 0)
+        elif tag in ('ul', 'ol'):
+            self._flush()
+            if self._lists:
+                self._lists.pop()
+        elif tag in self.HEADINGS or tag in self.BLOCK_TAGS or tag == 'li':
+            self._flush()
+        elif tag == 'a':
+            for t in ('u', 'font', 'link'):
+                if t in self._open:
+                    self._buf.append(f'</{t}>')
+                    self._open.remove(t)
+        elif tag in self.INLINE:
+            mapped = self.INLINE[tag]
+            if mapped in self._open:
+                self._buf.append(f'</{mapped}>')
+                self._open.remove(mapped)
+
+    def handle_data(self, data):
+        if not self._skip:
+            self._buf.append(escape(data))
+
+    def close(self):
+        super().close()
+        self._flush()
+
+    @staticmethod
+    def _resolve_media(src):
+        """Resolve an <img> src to a local path or fetched bytes for ReportLab."""
+        if not src:
+            return ''
+        if src.startswith('/media/'):
+            from django.conf import settings
+            from pathlib import Path
+            path = Path(settings.MEDIA_ROOT) / src[len('/media/'):]
+            return str(path) if path.is_file() else ''
+        if src.startswith('/static/'):
+            from django.contrib.staticfiles import finders
+            return finders.find(src[len('/static/'):]) or ''
+        if src.startswith(('http://', 'https://')):
+            try:
+                import io
+                from urllib.request import Request, urlopen
+                req = Request(src, headers={'User-Agent': 'MwalimuEase-PDF/1.0'})
+                data = urlopen(req, timeout=8).read(8 * 1024 * 1024 + 1)
+                if len(data) > 8 * 1024 * 1024:
+                    return ''
+                from reportlab.lib.utils import ImageReader
+                ImageReader(io.BytesIO(data))          # probe: skip non-images
+                return io.BytesIO(data)
+            except Exception:
+                return ''
+        return ''
+
+
+def blog_post_pdf(request, slug):
+    """Download a published Mwalimu Insights post as a clean PDF."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image, HRFlowable, BaseDocTemplate, Frame, PageTemplate
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.utils import ImageReader
+    from reportlab.lib.units import mm
+
+    post = get_object_or_404(
+        BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED)
+        .select_related('category'), slug=slug)
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='BlogMeta', fontSize=9, textColor=colors.HexColor('#5d5f60')))
+    styles.add(ParagraphStyle(name='BlogLead', fontSize=11.5, leading=16, textColor=colors.HexColor('#3a3d3f')))
+    styles.add(ParagraphStyle(name='BlogBody', fontSize=10.5, leading=16, spaceAfter=8))
+    styles.add(ParagraphStyle(name='BlogH1', parent=styles['Heading2'], spaceBefore=12, spaceAfter=6))
+    styles.add(ParagraphStyle(name='BlogH2', parent=styles['Heading3'], spaceBefore=10, spaceAfter=5))
+    styles.add(ParagraphStyle(name='BlogH3', parent=styles['BlogBody'], fontName='Helvetica-Bold',
+                              fontSize=11.5, spaceBefore=8, spaceAfter=4))
+    styles.add(ParagraphStyle(name='BlogBullet', parent=styles['BlogBody'], leftIndent=14, bulletIndent=4))
+    styles.add(ParagraphStyle(name='BlogQuote', parent=styles['BlogBody'], leftIndent=16,
+                              textColor=colors.HexColor('#475569'), fontName='Helvetica-Oblique',
+                              borderColor=colors.HexColor('#cbd5e1'), borderWidth=0,
+                              borderPadding=0))
+    block_style = {'p': styles['BlogBody'], 'h1': styles['BlogH1'],
+                   'h2': styles['BlogH2'], 'h3': styles['BlogH3'],
+                   'li': styles['BlogBullet'], 'oli': styles['BlogBullet'],
+                   'q': styles['BlogQuote']}
+
+    def _watermark(c, doc_):
+        """Faint diagonal brand mark, drawn under the article text."""
+        c.saveState()
+        try:
+            from django.contrib.staticfiles import finders
+            logo = finders.find('icons/icon-192.png')
+            if logo:
+                sz = 95 * mm
+                try:
+                    c.setFillAlpha(0.04)
+                except Exception:
+                    pass
+                c.drawImage(logo, (A4[0] - sz) / 2, (A4[1] - sz) / 2, sz, sz,
+                            preserveAspectRatio=True, mask='auto')
+        except Exception:
+            pass
+        try:
+            c.setFillAlpha(0.05)
+        except Exception:
+            pass
+        c.setFillColor(colors.HexColor('#0B2E63'))
+        c.setFont('Helvetica-Bold', 58)
+        c.translate(A4[0] / 2, A4[1] / 2)
+        c.rotate(38)
+        c.drawCentredString(0, 0, 'MWALIMU EASE')
+        c.restoreState()
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="{post.slug}.pdf"'
+    doc = BaseDocTemplate(resp, pagesize=A4, topMargin=16*mm, bottomMargin=16*mm, title=post.title)
+    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id='blog')
+    tmpl = PageTemplate(id='blog', frames=[frame])
+    tmpl.beforeDrawPage = _watermark
+    doc.addPageTemplates([tmpl])
+    els = [
+        Paragraph("<b>Mwalimu Ease</b> · Mwalimu Insights", styles['BlogMeta']),
+        Spacer(1, 10),
+        Paragraph(post.title, styles['Title']),
+        Spacer(1, 6),
+        Paragraph(f"{post.category.name} &nbsp;·&nbsp; {post.created_at:%d %b %Y}", styles['BlogMeta']),
+        Spacer(1, 12),
+    ]
+    if post.featured_image:
+        try:
+            w, h = ImageReader(post.featured_image.path).getSize()
+            els.append(Image(post.featured_image.path, width=doc.width,
+                             height=doc.width * h / w))
+            els.append(Spacer(1, 12))
+        except Exception:
+            pass
+    if post.summary:
+        els.append(Paragraph(f"<i>{post.summary}</i>", styles['BlogLead']))
+        els.append(Spacer(1, 10))
+        els.append(HRFlowable(width='100%', thickness=0.6, color=colors.HexColor('#d5d8dc')))
+        els.append(Spacer(1, 10))
+
+    parser = _BlogHtmlParser()
+    parser.feed(unescape(post.content or ''))
+    parser.close()
+    for kind, payload in parser.parts:
+        if kind == 'hr':
+            els.append(HRFlowable(width='100%', thickness=0.4, color=colors.HexColor('#d5d8dc'), spaceBefore=6, spaceAfter=6))
+        elif kind == 'img':
+            try:
+                w, h = ImageReader(payload).getSize()
+                els.append(Image(payload, width=min(doc.width, w), height=min(doc.width, w) * h / w))
+                els.append(Spacer(1, 8))
+            except Exception:
+                pass
+        else:
+            text = f'• {payload}' if kind == 'li' else payload
+            try:
+                els.append(Paragraph(text, block_style[kind]))
+            except Exception:
+                els.append(Paragraph(re.sub(r'<[^>]+>', '', text), block_style[kind]))
+
+    els.append(Spacer(1, 14))
+    els.append(HRFlowable(width='100%', thickness=0.4, color=colors.HexColor('#d5d8dc')))
+    els.append(Paragraph(f"Published {post.created_at:%d %b %Y} · mwalimuease.com/news/{post.slug}/", styles['BlogMeta']))
+
+    doc.build(els)
+    return resp
+
 # ----------------------------------------------------------------------
 # 14. Dynamic Sitemap
 # ----------------------------------------------------------------------
@@ -16791,7 +17856,7 @@ class PortalSitemap(Sitemap):
         return [
             'portal:landing', 'portal:blog_home', 'portal:about',
             'portal:support', 'portal:contact', 'portal:terms', 'portal:privacy',
-            'portal:pricing', 'portal:upgrade',
+            'portal:pricing', 'portal:upgrade', 'portal:brochure',
             'swap:swap_index'
         ]
 
@@ -17106,12 +18171,22 @@ def list_support_staff(request):
 def delete_support_staff(request, pk):
     """
     RESTRICTED: Only administrators can delete support staff.
+
+    GET shows a caution page — the member is only removed on POST, so the
+    action can never fire from a link, prefetch or browser retry.
     """
     if request.user.role != User.Role.ADMIN:
         messages.error(request, "Access Denied: Only administrators can delete support staff.")
         return redirect('portal:dashboard')
 
     staff = get_object_or_404(SupportStaffProfile, pk=pk, school=request.user.school)
+
+    if request.method != 'POST':
+        return render(request, 'portal/support_staff/confirm_delete.html', {
+            'staff': staff,
+            'active': 'support_staff',
+        })
+
     name = staff.full_name
     user = staff.user
     staff.delete()
@@ -17541,8 +18616,134 @@ def download_support_staff_list_excel(request):
     
     # Save workbook to response
     wb.save(response)
-    
+
     return response
+
+
+def _branded_register_pdf(request, title, headers, rows, filename, col_widths=None):
+    """Standard portal-document PDF: school letterhead (logo, name, address,
+    phone, email) + register table + signature footer strip."""
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.platypus import (BaseDocTemplate, Frame, PageTemplate,
+                                    Table, TableStyle, Paragraph)
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from .views_portals import _pdf_header
+
+    school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+    branding = SchoolBranding.objects.filter(school=school).first()
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = f'inline; filename="{filename}"'
+    doc = BaseDocTemplate(resp, pagesize=landscape(A4), topMargin=12*mm,
+                          bottomMargin=30*mm, leftMargin=12*mm, rightMargin=12*mm)
+    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id='normal')
+
+    def _footer(c, d):
+        _draw_pdf_signature_footer(c, d, branding=branding, user=request.user)
+
+    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8,
+                              textColor=colors.HexColor('#5d5f60')))
+    els = []
+    _pdf_header(els, school, branding, title, styles)
+    cell = ParagraphStyle('RCell', fontSize=8.5, leading=10.5)
+    head_cell = ParagraphStyle('RHead', fontSize=8.5, leading=10.5,
+                               fontName='Helvetica-Bold')
+    if col_widths:
+        known = sum(w for w in col_widths if w is not None)
+        n_none = sum(1 for w in col_widths if w is None)
+        col_widths = [(doc.width - known) / n_none if w is None else w
+                      for w in col_widths]
+    data = [[Paragraph(h, head_cell) for h in headers]]
+    data += [[Paragraph(str(v), cell) if isinstance(v, str) else v for v in row]
+             for row in rows]
+    table = Table(data, colWidths=col_widths, repeatRows=1)
+    table.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cdced1')),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f0f1f2')),
+        ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 8.5),
+        ('FONT', (0, 1), (-1, -1), 'Helvetica', 8.5),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1),
+         [colors.white, colors.HexColor('#fafbfc')]),
+    ]))
+    els.append(table)
+    doc.build(els)
+    return resp
+
+
+@login_required
+def teachers_list_pdf(request):
+    """Branded PDF of the teaching staff — same letterhead format as the
+    other portal registers."""
+    if request.user.role == User.Role.SUPPORT_STAFF:
+        messages.error(request, "Access Denied: Support staff cannot access teacher management.")
+        return redirect('portal:support_staff_home')
+    if request.user.role == User.Role.PARENT:
+        messages.error(request, "Access Denied: Parents cannot access teacher management.")
+        return redirect('portal:parent_dashboard')
+
+    school = request.user.school
+    teachers = (TeacherProfile.objects.filter(school=school)
+                .select_related('user', 'assigned_grade', 'assigned_stream')
+                .order_by('first_name', 'last_name'))
+    subjects = defaultdict(set)
+    for a in (SubjectAssignment.objects.filter(school=school)
+              .select_related('subject')):
+        if a.subject_id:
+            subjects[a.teacher_id].add(a.subject.name)
+
+    rows = []
+    for i, t in enumerate(teachers, 1):
+        class_role = ''
+        if t.is_class_teacher and t.assigned_grade:
+            class_role = t.assigned_grade.name
+            if t.assigned_stream:
+                class_role += f' {t.assigned_stream.name}'
+        rows.append([
+            str(i),
+            f'{t.first_name} {t.last_name}'.strip() or t.user.username,
+            t.user.username,
+            t.phone or '—',
+            ', '.join(sorted(subjects.get(t.pk, ()))) or '—',
+            class_role or '—',
+        ])
+    return _branded_register_pdf(
+        request, 'TEACHING STAFF LIST',
+        ['#', 'Teacher', 'Username', 'Phone', 'Subjects', 'Class Teacher'],
+        rows, f'Teachers_List_{school.code}.pdf',
+        col_widths=[10*mm, 55*mm, 40*mm, 32*mm, None, 40*mm])
+
+
+@login_required
+def support_staff_list_pdf(request):
+    """Branded PDF of the support staff list."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can download the staff list.")
+        return redirect('portal:support_staff_dashboard')
+
+    school = request.user.school
+    support_staff = (SupportStaffProfile.objects.filter(school=school)
+                     .select_related('user').order_by('full_name'))
+    rows = [
+        [str(i), s.full_name, s.role, s.phone_number or '—',
+         s.user.username,
+         s.created_at.strftime('%d/%m/%Y') if s.created_at else '—']
+        for i, s in enumerate(support_staff, 1)
+    ]
+    return _branded_register_pdf(
+        request, 'SUPPORT STAFF LIST',
+        ['#', 'Full Name', 'Role', 'Phone Number', 'Username', 'Date Added'],
+        rows, f'Support_Staff_List_{school.code}.pdf',
+        col_widths=[10*mm, 65*mm, 45*mm, 40*mm, 45*mm, None])
 
 
 @login_required
@@ -21424,31 +22625,11 @@ def export_borrow_policies(request):
     log_activity(request, f"Borrowing policies exported ({fmt.upper()})", category='OTHER')
 
     if fmt == 'pdf':
-        from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
-        from reportlab.lib.styles import ParagraphStyle
-        response = HttpResponse(content_type='application/pdf')
-        response['Content-Disposition'] = 'attachment; filename="borrowing_policies.pdf"'
-        doc = SimpleDocTemplate(response, pagesize=landscape(A4),
-                                leftMargin=0.5 * inch, rightMargin=0.5 * inch,
-                                topMargin=0.6 * inch, bottomMargin=0.5 * inch)
-        title_style = ParagraphStyle('t', fontSize=14, fontName='Helvetica-Bold', spaceAfter=8)
-        sub_style = ParagraphStyle('s', fontSize=9, textColor=colors.HexColor('#64748b'), spaceAfter=10)
-        story = [
-            Paragraph(f"{school.name} — Borrowing Limits and Policies", title_style),
-            Paragraph(f"Generated {timezone.now():%d/%m/%Y %H:%M} · Mwalimu Ease", sub_style),
-            Table([headers] + rows, repeatRows=1, style=TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0f172a')),
-                ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-                ('FONTSIZE', (0, 0), (-1, -1), 8),
-                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f1f5f9')]),
-                ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#cbd5e1')),
-                ('TOPPADDING', (0, 0), (-1, -1), 4),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-            ])),
-        ]
-        doc.build(story)
-        return response
+        return _branded_register_pdf(
+            request, 'BORROWING LIMITS AND POLICIES', headers, rows,
+            f'Borrowing_Policies_{school.code}.pdf',
+            col_widths=[30*mm, 34*mm, 20*mm, 20*mm, 26*mm, 20*mm,
+                        20*mm, 28*mm, 26*mm, None])
 
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -22132,17 +23313,26 @@ def download_lesson_grid_pdf(request):
     header = [Paragraph('Day', head)]
     spans = []
     bgs = []
+    break_labels = {}  # column -> label paragraph drawn inside the merged body cell
     for col, p in enumerate(periods, start=1):
         if p.kind != Period.Kind.LESSON:
-            header.append(Paragraph('<br/>'.join(p.name), brk))
+            # Time goes in the allocated header box (like lesson columns);
+            # the merged body cell keeps only the stacked letters.
+            time_txt = f"{p.start_time:%H:%M}-{p.end_time:%H:%M}" if p.start_time and p.end_time else ''
+            header.append(Paragraph(f"<font size='6'>{time_txt}</font>", head))
+            label = f"<b>{'<br/>'.join(p.name)}</b>"
+            break_labels[col] = Paragraph(label, brk)
             spans.append(('SPAN', (col, 1), (col, len(Day.choices))))
             bgs.append(('BACKGROUND', (col, 1), (col, len(Day.choices)), colors.HexColor('#f1f5f9')))
         else:
             label = p.name if p.period_no is None else f"P{p.period_no}"
             header.append(Paragraph(f"<b>{label}</b><br/><font size='6'>{p.start_time:%H:%M}-{p.end_time:%H:%M}</font>", head))
     data = [header]
-    for day_value, day_label in Day.choices:
+    for i, (day_value, day_label) in enumerate(Day.choices):
         row = [Paragraph(day_label, day_style)] + [''] * len(periods)
+        if i == 0:
+            for col, para in break_labels.items():
+                row[col] = para
         data.append(row)
     day_width = 0.8 * inch
     break_cols = sum(1 for p in periods if p.kind != Period.Kind.LESSON)

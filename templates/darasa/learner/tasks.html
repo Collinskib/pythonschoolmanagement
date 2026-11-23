@@ -1,0 +1,40 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}My Tasks{% endblock %}
+{% block content %}
+<h1 class="text-xl font-black text-[#0B2E63] mb-1">My Tasks</h1>
+<p class="text-xs font-semibold text-slate-400 mb-3">All your assignments, quizzes and uploads in one list.</p>
+
+{% if rows %}
+<div class="dr-card overflow-hidden">
+    {% for r in rows %}
+    <a href="{% url 'darasa:assignment' r.a.pk %}" class="dr-item">
+        <div class="dr-item-ico task">
+            {% if r.a.atype == 'TYPED' %}⌨️{% elif r.a.atype == 'QUIZ' %}📝{% elif r.a.atype == 'GROUP' %}👥{% else %}📤{% endif %}
+        </div>
+        <div class="flex-1 min-w-0">
+            <p class="font-bold text-xs truncate">{{ r.a.item.title }}</p>
+            <p class="text-[9px] font-bold text-slate-400">
+                {{ r.a.item.unit.space.subject.name }} · {{ r.a.get_atype_display }}</p>
+            <p class="text-[9px] font-black mt-0.5
+                {% if r.sub and r.sub.released %}text-emerald-600
+                {% elif r.sub and r.sub.status != 'DRAFT' %}text-[#0066CB]
+                {% elif r.late %}text-rose-600
+                {% else %}text-amber-600{% endif %}">
+                {% if r.sub and r.sub.released %}Marked — {{ r.sub.adjusted_score }}/{{ r.a.max_score }}
+                {% elif r.sub and r.sub.status == 'DRAFT' %}Draft saved — submit it
+                {% elif r.sub %}Submitted{% if r.sub.late_minutes %} (late){% endif %}
+                {% elif r.late %}Overdue{% if r.a.cutoff_at %} — closes {{ r.a.cutoff_at|date:'d M' }}{% endif %}
+                {% else %}Due {{ r.due|date:'D d M · H:i' }}{% endif %}</p>
+        </div>
+        <div class="dr-check {% if r.sub and r.sub.status != 'DRAFT' %}done{% endif %}">✓</div>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="dr-card dr-empty">
+    <div class="face">🎉</div>
+    <h3>No tasks yet</h3>
+    <p>When your Mwalimu posts an assignment it lands here — nothing to do right now.</p>
+</div>
+{% endif %}
+{% endblock %}

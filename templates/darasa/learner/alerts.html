@@ -1,0 +1,23 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+<h1 class="text-xl font-black text-[#0B2E63] mb-3">Alerts</h1>
+<div class="dr-card dr-card-pad">
+    {% for a in alerts %}
+    <a href="{{ a.link }}" class="dr-alert">
+        <div class="dr-alert-ico">{{ a.icon }}</div>
+        <div class="flex-1 min-w-0">
+            <p class="font-black text-xs text-slate-800">{{ a.title }}</p>
+            {% if a.body %}<p class="text-[10px] font-semibold text-slate-500 mt-0.5">{{ a.body|truncatechars:90 }}</p>{% endif %}
+            <p class="text-[8px] font-bold text-slate-300 mt-0.5">{{ a.when|date:'d M · H:i' }}</p>
+        </div>
+    </a>
+    {% empty %}
+    <div class="dr-empty">
+        <div class="face">🔕</div>
+        <h3>All quiet</h3>
+        <p>New notes, classes, marks and replies land here.</p>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

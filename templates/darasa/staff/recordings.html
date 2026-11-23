@@ -1,0 +1,33 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Recordings{% endblock %}
+{% block darasa_content %}
+<div class="as-card overflow-x-auto">
+    <table class="min-w-full">
+        <thead><tr>
+            <th class="as-th">Class</th><th class="as-th">Subject</th><th class="as-th">Recorded</th>
+            <th class="as-th">Size</th><th class="as-th">Status</th><th class="as-th">Expires</th><th class="as-th"></th>
+        </tr></thead>
+        <tbody>
+        {% for r in recordings %}
+        <tr class="border-t border-slate-100">
+            <td class="as-td"><p class="font-bold">{{ r.session.title }}</p><p class="text-[9px] text-slate-400">{{ r.session.stream }}</p></td>
+            <td class="as-td">{{ r.session.subject.name|default:'—' }}</td>
+            <td class="as-td">{{ r.session.start_at|date:'d M Y' }}</td>
+            <td class="as-td">{{ r.size_mb }} MB</td>
+            <td class="as-td"><span class="as-badge {% if r.status == 'READY' %}as-badge-green{% elif r.status == 'PROCESSING' %}as-badge-amber{% else %}as-badge-slate{% endif %}">{{ r.get_status_display }}</span></td>
+            <td class="as-td">{{ r.expires_at|date:'d M Y'|default:'—' }}</td>
+            <td class="as-td"><div class="dr-row-actions">
+                {% if r.file %}<a href="{{ r.file.url }}" target="_blank" class="as-mini as-mini-blue">Play</a>
+                {% elif r.url %}<a href="{{ r.url }}" target="_blank" class="as-mini as-mini-blue">Play</a>{% endif %}
+                <form method="post" action="{% url 'darasa:recording_delete' r.pk %}" class="inline" onsubmit="return confirm('Delete this recording permanently?')">
+                    {% csrf_token %}<button class="as-mini as-mini-rose">Delete</button>
+                </form>
+            </div></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="as-td text-center italic text-slate-400 py-8">No recordings yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

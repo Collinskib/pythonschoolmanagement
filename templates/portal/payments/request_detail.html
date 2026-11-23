@@ -55,8 +55,14 @@
                     <button type="submit" class="pay-btn-ghost w-full">Cancel request</button>
                 </form>
                 {% elif req.status == 'PAID' %}
-                <div class="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl text-emerald-700 text-sm font-bold text-center">
+                <div class="p-4 bg-emerald-50 border border-emerald-100 rounded-2xl text-emerald-700 text-sm font-bold text-center mb-3">
                     Payment confirmed — the {{ req.student_count }} selected learner{{ req.student_count|pluralize }} now ha{{ req.student_count|pluralize:"ve,s" }} access.
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <a href="{% url 'portal:payment_request_doc' reference=req.reference kind='receipt' %}" target="_blank"
+                       class="pay-btn-ghost text-center">Receipt PDF</a>
+                    <a href="{% url 'portal:payment_request_doc' reference=req.reference kind='ack' %}" target="_blank"
+                       class="pay-btn-ghost text-center">Acknowledgement</a>
                 </div>
                 {% else %}
                 <div class="p-4 bg-slate-50 border border-slate-100 rounded-2xl text-slate-500 text-sm font-bold text-center">

@@ -81,6 +81,9 @@
                   <a href="{% url 'portal:promote_students' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Promote Students</a>
                   <a href="{% url 'portal:bulk_upload' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Bulk Upload</a>
                   <a href="{% url 'portal:alumni_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Alumni</a>
+                  {% if request.user.role == 'ADMIN' %}
+                  <a href="{% url 'staffops:leaveout_list' %}" class="flex items-center gap-x-3 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-indigo-600 transition-colors">Leave-Out Sheets</a>
+                  {% endif %}
                 </div>
               </div>
               <div>
@@ -314,7 +317,7 @@
 
       <!-- Theme Toggle -->
       <button type="button"
-              onclick="const d=document.documentElement.classList.toggle('dark');localStorage.setItem('theme',d?'dark':'light')"
+              onclick="const d=document.documentElement.classList.toggle('dark');localStorage.setItem('theme',d?'dark':'light');localStorage.setItem('theme_v','2')"
               class="theme-toggle w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-colors"
               title="Toggle dark mode"
               aria-label="Toggle dark mode">

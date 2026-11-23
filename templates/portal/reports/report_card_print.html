@@ -1,4 +1,4 @@
-{% load static %}
+{% load static custom_filters %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -317,7 +317,7 @@
                         {% endif %}
                         <div class="flex justify-center gap-3 mt-0.5">
                             {% if school.phone %}<p class="text-[7.5px] text-slate-500 font-bold uppercase tracking-wider">Tel: {{ school.phone }}</p>{% endif %}
-                            {% if school.email %}<p class="text-[7.5px] text-slate-500 font-bold uppercase tracking-wider">Email: {{ school.email }}</p>{% endif %}
+                            {% with pe=school|public_email %}{% if pe %}<p class="text-[7.5px] text-slate-500 font-bold uppercase tracking-wider">Email: {{ pe }}</p>{% endif %}{% endwith %}
                         </div>
                     </div>
                     <div class="text-right">
@@ -683,6 +683,16 @@
                     <div class="edge-line-lime"></div>
                     <div class="edge-line-blue"></div>
                 </div>
+
+                {% if report.verify_url %}
+                <div class="flex items-center gap-2 px-1 pt-1.5">
+                    <img src="{{ report.verify_qr }}" class="w-10 h-10 shrink-0" alt="Verification QR">
+                    <div class="min-w-0">
+                        <p class="text-[7px] font-black uppercase tracking-widest text-slate-500">Scan or visit to verify authenticity</p>
+                        <p class="text-[7px] font-bold text-indigo-700 break-all">{{ report.verify_url }}</p>
+                    </div>
+                </div>
+                {% endif %}
 
                 <div class="pt-2 pb-2 text-center">
                     <p class="text-[7px] font-black uppercase tracking-wider mb-0.5 text-slate-500">This report has been issued without erasure or alteration and is only valid with an official school stamp.</p>

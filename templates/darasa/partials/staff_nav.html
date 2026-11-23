@@ -1,0 +1,18 @@
+{# Darasa staff sub-navigation — included at the top of every staff page. #}
+<div class="flex flex-wrap items-center gap-1.5 mb-5">
+    <a href="{% url 'darasa:dashboard' %}" class="as-tab {% if request.resolver_match.url_name == 'dashboard' %}on{% endif %}">Dashboard</a>
+    <a href="{% url 'darasa:sessions' %}" class="as-tab {% if 'session' in request.resolver_match.url_name %}on{% endif %}">Sessions</a>
+    <a href="{% url 'darasa:spaces' %}" class="as-tab {% if 'space' in request.resolver_match.url_name or 'unit' in request.resolver_match.url_name or 'note' in request.resolver_match.url_name %}on{% endif %}">Subject Spaces</a>
+    <a href="{% url 'darasa:attendance_summary' %}" class="as-tab {% if 'attendance' in request.resolver_match.url_name %}on{% endif %}">Attendance</a>
+    <a href="{% url 'darasa:recordings' %}" class="as-tab {% if 'recording' in request.resolver_match.url_name %}on{% endif %}">Recordings</a>
+    <a href="{% url 'darasa:library' %}" class="as-tab {% if request.resolver_match.url_name == 'library' %}on{% endif %}">Library</a>
+    <a href="{% url 'darasa:messages' %}" class="as-tab {% if 'message' in request.resolver_match.url_name %}on{% endif %}">Messages</a>
+    <a href="{% url 'darasa:reports' %}" class="as-tab {% if request.resolver_match.url_name == 'reports' %}on{% endif %}">Reports</a>
+    {% if admin %}
+    <a href="{% url 'darasa:access_log' %}" class="as-tab {% if request.resolver_match.url_name == 'access_log' %}on{% endif %}">Access Log</a>
+    <a href="{% url 'darasa:settings' %}" class="as-tab {% if request.resolver_match.url_name == 'settings' %}on{% endif %}">Settings</a>
+    {% endif %}
+    {% if not media.configured %}
+    <span class="as-badge as-badge-amber ml-auto" title="Set LIVEKIT_* env vars">Live media not configured</span>
+    {% endif %}
+</div>

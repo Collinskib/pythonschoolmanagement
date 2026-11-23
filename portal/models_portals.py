@@ -372,17 +372,93 @@ class HubMember(models.Model):
         return f"{self.name} <{self.email}>"
 
 
+def validate_pdf_upload(field_file):
+    """Reject a damaged or truncated PDF upload.
+
+    A truncated upload can still save a file row, but the browser PDF viewer
+    then spins forever because the stream never parses — reported as
+    'document does not open'. Catching it here surfaces a clear error at
+    upload time instead."""
+    from django.core.exceptions import ValidationError
+    name = (getattr(field_file, 'name', '') or '').lower()
+    if not field_file or not name.endswith('.pdf'):
+        return
+    try:
+        head = field_file.read(5)
+        field_file.seek(0)
+    except (OSError, AttributeError):
+        return
+    if head != b'%PDF-':
+        raise ValidationError(
+            'That file is not a valid PDF — please re-upload it.')
+    size = getattr(field_file, 'size', None)
+    if size and size > 1024:
+        try:
+            field_file.seek(max(0, size - 1024))
+            tail = field_file.read()
+            field_file.seek(0)
+        except (OSError, AttributeError):
+            return
+        if b'%%EOF' not in tail:
+            raise ValidationError(
+                'That PDF looks incomplete — please re-upload the full file.')
+
+
 class HubResource(SchoolOwnedModel):
     """A learning resource published to the Mwalimu Hub — e.g. an online
-    assessment, or an external link the platform curates."""
+    assessment, an uploaded document, or an external link the platform curates.
+    Resources are platform-wide: school is kept only as provenance for
+    papers a school published, never as an access scope."""
+    school = models.ForeignKey('School', on_delete=models.CASCADE,
+                               null=True, blank=True)
+
     class Source(models.TextChoices):
         ASSESSMENT = 'ASSESSMENT', 'Online assessment'
+        DOCUMENT = 'DOCUMENT', 'Document'
         LINK = 'LINK', 'External link'
+
+    class Category(models.TextChoices):
+        CLASS_NOTES = 'CLASS_NOTES', 'Class notes'
+        TOPIC_SUMMARY = 'TOPIC_SUMMARY', 'Topic summaries'
+        SCHEME_OF_WORK = 'SCHEME_OF_WORK', 'Schemes of work'
+        LESSON_PLAN = 'LESSON_PLAN', 'Lesson plans'
+        CURRICULUM_DESIGN = 'CURRICULUM_DESIGN', 'Curriculum designs'
+        ACTIVITY_SHEET = 'ACTIVITY_SHEET', 'Learner activity sheets'
+        REVISION_NOTES = 'REVISION_NOTES', 'Revision notes'
+        PRACTICAL_GUIDE = 'PRACTICAL_GUIDE', 'Practical lesson guides'
+        TEACHER_REFERENCE = 'TEACHER_REFERENCE', 'Teacher reference materials'
+        HOMEWORK = 'HOMEWORK', 'Homework exercises'
+        RECORDED_LESSON = 'RECORDED_LESSON', 'Recorded lessons'
+        VIDEO = 'VIDEO', 'Educational videos'
+        AUDIO = 'AUDIO', 'Audio lessons'
+        DEMO_VIDEO = 'DEMO_VIDEO', 'Demonstration videos'
+        EXPERIMENT = 'EXPERIMENT', 'Practical experiments'
+        PRESENTATION = 'PRESENTATION', 'Interactive presentations'
+        POWERPOINT = 'POWERPOINT', 'PowerPoint lessons'
+        ANIMATION = 'ANIMATION', 'Animated learning materials'
+        DOCUMENTARY = 'DOCUMENTARY', 'Educational documentaries'
+        TUTOR = 'TUTOR', 'Subject tutor'
+        OTHER = 'OTHER', 'Other'
+
+    MULTIMEDIA_CATEGORIES = frozenset({
+        Category.RECORDED_LESSON, Category.VIDEO, Category.AUDIO,
+        Category.DEMO_VIDEO, Category.EXPERIMENT, Category.PRESENTATION,
+        Category.POWERPOINT, Category.ANIMATION, Category.DOCUMENTARY,
+        Category.TUTOR,
+    })
 
     title = models.CharField(max_length=160)
     description = models.CharField(max_length=300, blank=True)
+    category = models.CharField(max_length=20, choices=Category.choices, blank=True)
+    subject = models.CharField(max_length=60, blank=True,
+                               help_text='e.g. Mathematics — blank means all subjects')
+    grade = models.CharField(max_length=60, blank=True,
+                             help_text='e.g. Grade 7 — blank means all grades')
+    stream = models.CharField(max_length=60, blank=True,
+                              help_text='e.g. East — blank means all streams')
     source = models.CharField(max_length=12, choices=Source.choices, default=Source.LINK)
-    url = models.CharField(max_length=300)
+    url = models.CharField(max_length=300, blank=True)
+    document = models.FileField(upload_to='hub_resources/', blank=True)
     assessment = models.ForeignKey('assessments.AssessmentPaper', on_delete=models.SET_NULL,
                                    null=True, blank=True, related_name='hub_resources')
     published_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
@@ -392,8 +468,42 @@ class HubResource(SchoolOwnedModel):
     class Meta:
         ordering = ['-published_at']
 
+    def clean(self):
+        super().clean()
+        if self.document and getattr(self.document, '_committed', True) is False:
+            validate_pdf_upload(self.document)
+
+    @property
+    def is_multimedia(self):
+        return self.category in self.MULTIMEDIA_CATEGORIES
+
     def __str__(self):
         return self.title
+
+
+class HubMemberDocument(models.Model):
+    """A document uploaded for Hub members — member blank means it goes to
+    every subscribed (paid) member's Hub home."""
+    member = models.ForeignKey(HubMember, on_delete=models.CASCADE,
+                               null=True, blank=True, related_name='documents',
+                               help_text='Leave blank to share with all subscribed members')
+    title = models.CharField(max_length=160)
+    file = models.FileField(upload_to='hub_member_docs/')
+    uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL,
+                                    null=True, blank=True, related_name='+')
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-uploaded_at']
+
+    def clean(self):
+        super().clean()
+        if self.file and getattr(self.file, '_committed', True) is False:
+            validate_pdf_upload(self.file)
+
+    def __str__(self):
+        who = self.member.name if self.member else 'All members'
+        return f'{self.title} — {who}'
 
 
 class VerifyToken(SchoolOwnedModel):

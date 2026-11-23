@@ -1,0 +1,34 @@
+{% extends 'portal/base.html' %}
+{% block title %}Mwalimu Darasa — My Children{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-6">
+<div class="max-w-3xl mx-auto px-4">
+    <h1 class="text-xl font-black text-[#0B2E63] mb-1">Mwalimu Darasa</h1>
+    <p class="text-xs font-semibold text-slate-400 mb-4">Your children's virtual classes — view only.</p>
+    {% for c in cards %}
+    <a href="{% url 'darasa:parent_child' c.child.pk %}" class="block bg-white rounded-2xl border border-slate-200 p-5 mb-3 hover:shadow-md transition-shadow">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-[#0B2E63] text-white flex items-center justify-center font-black">{{ c.child.first_name|slice:':1' }}{{ c.child.last_name|slice:':1' }}</div>
+            <div class="flex-1">
+                <p class="font-black text-slate-800">{{ c.child.first_name }} {{ c.child.last_name }}</p>
+                <p class="text-[10px] font-bold text-slate-400">{{ c.child.admission_number }} · {{ c.child.grade.name }} {{ c.child.stream.name }}</p>
+            </div>
+            {% if c.pct != None %}
+            <span class="as-badge {% if c.pct >= 70 %}as-badge-green{% else %}as-badge-amber{% endif %}">{{ c.pct }}% class attendance</span>
+            {% endif %}
+        </div>
+        <div class="flex gap-4 mt-3 text-[10px] font-bold text-slate-400">
+            <span>{{ c.spaces|length }} subject spaces</span>
+            {% if c.next %}<span>Next class: {{ c.next.start_at|date:'d M H:i' }}</span>{% endif %}
+        </div>
+    </a>
+    {% empty %}
+    <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+        <p class="text-3xl mb-2">👨‍👩‍👧</p>
+        <p class="font-black text-[#0B2E63]">No children linked</p>
+        <p class="text-xs font-semibold text-slate-400 mt-1">Link your children in the parent portal first.</p>
+    </div>
+    {% endfor %}
+</div>
+</div>
+{% endblock %}

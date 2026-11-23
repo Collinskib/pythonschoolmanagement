@@ -421,6 +421,38 @@
             </div>
         </div>
 
+        <div class="fd-card" style="margin-bottom:22px">
+            <h3>🖨️ Print reminder slips</h3>
+            <p class="hsub">Generate a PDF of take-home reminders — one slip per student, cut along the dashed lines. Pick a whole grade or a single stream.</p>
+            <form method="GET" action="{% url 'portal:fee_reminder_slips_pdf' %}" target="_blank" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-top:14px">
+                <input type="hidden" name="term" value="{{ selected_term }}">
+                <div>
+                    <label class="fd-label" for="slip-grade" style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase">Grade</label>
+                    <select id="slip-grade" name="grade" class="fd-select" style="min-width:140px">
+                        <option value="">All grades</option>
+                        {% for g in slip_grades %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="fd-label" for="slip-stream" style="font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase">Stream</label>
+                    <select id="slip-stream" name="stream" class="fd-select" style="min-width:160px">
+                        <option value="">All streams</option>
+                        {% for s in slip_streams %}<option value="{{ s.id }}" data-grade="{{ s.grade_id }}">{{ s.grade.name }} — {{ s.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="fd-btn fd-btn-purple">Print slips (PDF)</button>
+            </form>
+            <script>
+            document.getElementById('slip-grade').addEventListener('change', function () {
+                var g = this.value, sel = document.getElementById('slip-stream');
+                Array.prototype.forEach.call(sel.options, function (o) {
+                    o.hidden = !!(o.value && g && o.dataset.grade !== g);
+                });
+                if (sel.selectedOptions[0] && sel.selectedOptions[0].hidden) sel.value = '';
+            });
+            </script>
+        </div>
+
         <div class="fd-card">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px">
                 <h3>Recent Reminders</h3>

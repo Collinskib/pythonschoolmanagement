@@ -271,16 +271,16 @@
                     <h2 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight uppercase">
                         {{ branding.report_card_name|default:request.user.school.name }}
                     </h2>
-                    {% if branding.motto %}
+                    {% if request.user.school.motto %}
                         <p class="text-xs font-bold text-amber-600 uppercase tracking-[0.3em] mt-1 italic">
-                            “{{ branding.motto }}”
+                            “{{ request.user.school.motto }}”
                         </p>
                     {% endif %}
 
                     <div class="w-20 h-1 bg-slate-200 rounded-full my-5"></div>
 
                     <div class="text-sm text-slate-500 font-semibold">
-                        {{ request.user.school.address }}
+                        {{ request.user.school.address }}{% if request.user.school|public_email %} · {{ request.user.school|public_email }}{% endif %}
                     </div>
                     <div class="text-[0.6rem] font-bold text-slate-400 uppercase tracking-[0.2em] mt-1">
                         Official Institutional Academic Record
@@ -966,7 +966,8 @@
         "logo": "{% if school.branding and school.branding.logo %}{{ school.branding.logo.url }}{% else %}{% endif %}",
         "report_card_name": "{% if school.branding and school.branding.report_card_name %}{{ school.branding.report_card_name|escapejs }}{% else %}{{ school.name|escapejs }}{% endif %}",
         "motto": "{{ school.motto|default:''|escapejs }}",
-        "address": "{{ school.address|default:''|escapejs }}"
+        "address": "{{ school.address|default:''|escapejs }}",
+        "email": "{{ school|public_email|escapejs }}"
     },
     "has_streams": {{ has_streams|lower }},
     "rankings": [
@@ -1082,8 +1083,9 @@
     "school": {
         "name": "{{ request.user.school.name|escapejs }}",
         "report_card_name": "{{ branding.report_card_name|default:request.user.school.name|escapejs }}",
-        "motto": "{{ branding.motto|escapejs }}",
+        "motto": "{{ request.user.school.motto|escapejs }}",
         "address": "{{ request.user.school.address|escapejs }}",
+        "email": "{{ request.user.school|public_email|escapejs }}",
         "logo": "{% if branding.logo %}{{ branding.logo.url }}{% endif %}"
     },
     "metadata": {
@@ -1515,6 +1517,13 @@
                 doc.setTextColor(100, 116, 139);
                 doc.text(data.school.address.toUpperCase(), pageWidth / 2, currentY, { align: 'center' });
                 currentY += 5;
+                if (data.school.email) {
+                    doc.setFontSize(8);
+                    doc.setFont('helvetica', 'normal');
+                    doc.setTextColor(100, 116, 139);
+                    doc.text(data.school.email, pageWidth / 2, currentY, { align: 'center' });
+                    currentY += 4;
+                }
                 doc.setFontSize(8);
                 doc.setFont('helvetica', 'normal');
                 doc.text('OFFICIAL INSTITUTIONAL ACADEMIC RECORD', pageWidth / 2, currentY, { align: 'center' });

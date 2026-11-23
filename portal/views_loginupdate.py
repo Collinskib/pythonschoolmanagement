@@ -1,11 +1,16 @@
 """Login Update blueprint v1.1 — PIN role portals, student portal,
 Mwalimu Hub member area and public document verification."""
+import contextlib
+import os
 import secrets
 
 from django.contrib import messages
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseNotFound
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.http import FileResponse, HttpResponse, HttpResponseNotFound, QueryDict
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -16,7 +21,8 @@ from assessments.models import ExamAttempt, PaperAssignment
 from portal.middleware import log_activity
 from portal.models import OpsRole, School, Student, User, Newsletter
 from portal.models_portals import (
-    HubMember, HubResource, PortalAccount, VerifyLog, VerifyToken,
+    HubMember, HubMemberDocument, HubResource, PortalAccount, VerifyLog,
+    VerifyToken, validate_pdf_upload,
 )
 
 
@@ -168,6 +174,81 @@ def portal_account_reset_pin(request, pk):
     return redirect('portal:portal_accounts')
 
 
+def _credential_batch(request):
+    """Resolve a session-held staff PIN batch back to profiles."""
+    raw = request.session.get('staff_pin_batch')
+    if not raw:
+        return None
+    from portal.models import SupportStaffProfile
+    by_id = {p.pk: p for p in SupportStaffProfile.objects
+             .filter(pk__in=[r[0] for r in raw]).select_related('user')}
+    return [(by_id[i], pin) for i, pin in raw if i in by_id]
+
+
+@login_required
+def staff_credentials(request):
+    """Bulk-issue school-code + username + PIN credentials for every active
+    support staff member who has an operations role (FB-2026-00091)."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, 'Access Denied: administrators only.')
+        return redirect('portal:dashboard')
+    school = request.user.school
+    from portal.models import SupportStaffProfile
+
+    if request.method == 'POST':
+        from assessments.models import generate_exam_pin
+        generated = []  # [(profile, pin)] — shown once, never stored in plain text
+        profiles = (SupportStaffProfile.objects
+                    .filter(school=school, revoked_at__isnull=True)
+                    .exclude(ops_role='')
+                    .select_related('user'))
+        with transaction.atomic():
+            for profile in profiles:
+                account, _ = PortalAccount.objects.get_or_create(
+                    school=school, user=profile.user,
+                    defaults={'portal_role': profile.ops_role, 'created_by': request.user})
+                account.portal_role = profile.ops_role
+                account.status = PortalAccount.Status.ACTIVE
+                pin = generate_exam_pin()
+                account.set_pin(pin)
+                account.save()
+                generated.append((profile, pin))
+        if generated:
+            request.session['staff_pin_batch'] = [[p.pk, pin] for p, pin in generated]
+            log_activity(request, f'Staff portal credentials generated for {len(generated)} account(s)',
+                         category='CREATE')
+            messages.success(request, f'Credentials generated for {len(generated)} staff — print or copy them now, PINs will not be shown again.')
+        else:
+            messages.info(request, 'No active staff with an operations role yet — assign roles in the staff directory first.')
+        return redirect(f"{reverse('portal:staff_credentials')}?show=1")
+
+    accounts = {a.user_id: a for a in PortalAccount.objects.filter(school=school)}
+    rows = [{'profile': p, 'account': accounts.get(p.user_id)}
+            for p in (SupportStaffProfile.objects.filter(school=school)
+                      .select_related('user').order_by('full_name'))]
+    return render(request, 'portal/staff_credentials.html', {
+        'rows': rows,
+        'batch': _credential_batch(request) if request.GET.get('show') == '1' else None,
+        'active': 'support_staff',
+    })
+
+
+@login_required
+def staff_credentials_print(request):
+    """Printable credential slips for a freshly generated staff PIN batch."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, 'Access Denied: administrators only.')
+        return redirect('portal:dashboard')
+    batch = _credential_batch(request)
+    if not batch:
+        messages.error(request, 'No freshly generated credentials to print — generate first.')
+        return redirect('portal:staff_credentials')
+    request.session.pop('staff_pin_batch', None)
+    return render(request, 'portal/staff_pins_print.html', {
+        'rows': batch, 'school': request.user.school,
+    })
+
+
 # ---------------------------------------------------------------------------
 # 3. Student portal — admission no + PIN (same credential as the exam portal),
 #    landing page with the learner's documents, results and links.
@@ -237,6 +318,198 @@ def student_home(request):
 
 
 # ---------------------------------------------------------------------------
+# 3b. Learner documents — the student's own branded documents
+# ---------------------------------------------------------------------------
+@contextlib.contextmanager
+def _as_school_admin(request, school):
+    """Swap in a real school admin so the branded document generators —
+    which read ``request.user.school``/``.role`` and are rendered through
+    template context processors that filter relations by user — run
+    inside a learner PIN session. Read-only: every generator call stays a
+    GET, and the original user is restored afterwards."""
+    original = request.user
+    request.user = (
+        User.objects.filter(school=school, role=User.Role.ADMIN).first()
+        or User(school=school, role=User.Role.ADMIN, username='learner-docs'))
+    try:
+        yield
+    finally:
+        request.user = original
+
+
+def _learner_pdf_denied(request, student):
+    """Honor the per-learner Pro paywall for PDF documents."""
+    from portal.payments import uncovered_students
+    if uncovered_students(student.school, [student]):
+        messages.error(
+            request,
+            'This document needs a Pro entitlement — please ask the school office.')
+        return redirect('portal:student_documents')
+    return None
+
+
+@_learner_required
+def student_documents(request):
+    """'My Documents' — everything the school has issued for this learner."""
+    from certificates.models import Certificate, LeavingCertificate
+    from portal.models import Assessment, ClearanceSession, Mark
+
+    student = _learner(request)
+    school = student.school
+
+    assessments = list(
+        Assessment.objects.filter(
+            school=school,
+            pk__in=(Mark.objects.filter(school=school, student=student)
+                    .values('assessment_id')))
+        .order_by('-academic_year', 'term', 'name'))
+    transcript_years = sorted({a.academic_year for a in assessments}, reverse=True)
+
+    certificates = (Certificate.objects
+                    .filter(student=student, status=Certificate.Status.ISSUED)
+                    .select_related('template'))
+    leaving_certs = LeavingCertificate.objects.filter(
+        student=student, status=LeavingCertificate.Status.ISSUED)
+    clearance = (ClearanceSession.objects
+                 .filter(student=student, is_deleted=False,
+                         status=ClearanceSession.Status.APPROVED)
+                 .order_by('-initiated_at').first())
+
+    return render(request, 'portal/student_documents.html', {
+        'student': student,
+        'assessments': assessments,
+        'transcript_years': transcript_years,
+        'certificates': certificates,
+        'leaving_certs': leaving_certs,
+        'clearance': clearance,
+    })
+
+
+@_learner_required
+def student_report(request, assessment_id):
+    """The learner's own branded assessment report (report card) as HTML."""
+    from portal.models import Assessment, Mark
+
+    student = _learner(request)
+    assessment = get_object_or_404(
+        Assessment, pk=assessment_id, school=student.school)
+    if not Mark.objects.filter(student=student, assessment=assessment).exists():
+        messages.error(request, 'No report is available for that assessment yet.')
+        return redirect('portal:student_documents')
+
+    params = QueryDict(mutable=True)
+    params.setlist('assessment_id', [str(assessment.pk)])
+    params['student_id'] = str(student.pk)
+    if student.grade_id:
+        params['grade_id'] = str(student.grade_id)
+    if student.stream_id:
+        params['stream_id'] = str(student.stream_id)
+    params['system'] = request.GET.get('system', 'CBC')
+    request.GET = params
+
+    from portal.views import generate_reports_html
+    with _as_school_admin(request, student.school):
+        return generate_reports_html(request)
+
+
+@_learner_required
+def student_transcript(request):
+    """The learner's branded multi-term transcript for a chosen year."""
+    student = _learner(request)
+    year = request.GET.get('year') or timezone.now().year
+
+    params = QueryDict(mutable=True)
+    params['year'] = str(year)
+    params['student_id'] = str(student.pk)
+    params['system'] = 'CBC'
+    request.GET = params
+
+    from portal.views import transcripts_html_view
+    with _as_school_admin(request, student.school):
+        return transcripts_html_view(request)
+
+
+@_learner_required
+def student_progress_pdf(request):
+    """One-page branded progress report PDF."""
+    from portal.models import SchoolBranding
+    from portal.progress_pdf import build_student_progress_pdf
+
+    student = _learner(request)
+    denied = _learner_pdf_denied(request, student)
+    if denied:
+        return denied
+
+    school = student.school
+    branding = SchoolBranding.objects.filter(school=school).first()
+    data = build_student_progress_pdf(
+        school, branding, student,
+        base_url=request.build_absolute_uri('/').rstrip('/'))
+    response = HttpResponse(data, content_type='application/pdf')
+    response['Content-Disposition'] = (
+        f'inline; filename="Progress_Report_{student.admission_number}.pdf"')
+    return response
+
+
+@_learner_required
+def student_certificate(request, pk):
+    """An issued official certificate rendered as PDF for its own learner."""
+    from certificates.models import Certificate
+    from certificates.official import render_certificate_pdf
+
+    student = _learner(request)
+    cert = get_object_or_404(
+        Certificate, pk=pk, student=student, status=Certificate.Status.ISSUED)
+    denied = _learner_pdf_denied(request, student)
+    if denied:
+        return denied
+
+    data = render_certificate_pdf(
+        cert, request.build_absolute_uri('/').rstrip('/'))
+    response = HttpResponse(data, content_type='application/pdf')
+    response['Content-Disposition'] = (
+        f'inline; filename="{cert.number or "certificate"}.pdf"')
+    return response
+
+
+@_learner_required
+def student_leaving_cert(request, pk):
+    """Download the stored PDF of an issued leaving certificate."""
+    from certificates.models import LeavingCertificate
+
+    student = _learner(request)
+    cert = get_object_or_404(
+        LeavingCertificate, pk=pk, student=student,
+        status=LeavingCertificate.Status.ISSUED)
+    if not cert.pdf:
+        messages.error(request, 'That certificate has not been printed yet.')
+        return redirect('portal:student_documents')
+    return FileResponse(cert.pdf.open('rb'),
+                        filename=f'{cert.serial_no}.pdf')
+
+
+@_learner_required
+def student_clearance_certificate(request):
+    """The printable clearance certificate once clearance is fully approved."""
+    from portal.models import ClearanceSession
+
+    student = _learner(request)
+    session = (ClearanceSession.objects
+               .filter(student=student, is_deleted=False,
+                       status=ClearanceSession.Status.APPROVED)
+               .select_related('student__grade', 'student__stream', 'initiated_by')
+               .order_by('-initiated_at').first())
+    if not session:
+        messages.error(request, 'Your clearance is not complete yet.')
+        return redirect('portal:student_documents')
+
+    from portal.views import _clearance_print_context
+    with _as_school_admin(request, student.school):
+        context = _clearance_print_context(request, session)
+    return render(request, 'portal/clearance/print_form.html', context)
+
+
+# ---------------------------------------------------------------------------
 # 4. Mwalimu Hub — public registration, admin approval, Shs. 100 one-time fee,
 #    unlimited learning resources for approved+paid members.
 # ---------------------------------------------------------------------------
@@ -302,10 +575,50 @@ def hub_logout(request):
 @_hub_required
 def hub_home(request):
     member = _hub_member(request)
-    resources = HubResource.objects.all()[:50] if member.has_access else []
+    resources = list(HubResource.objects.all()[:100]) if member.has_access else []
+    resource_groups = [
+        ('Notes & learning documents', [r for r in resources if not r.is_multimedia]),
+        ('Multimedia resources', [r for r in resources if r.is_multimedia]),
+    ]
+    member_docs = (HubMemberDocument.objects
+                   .filter(Q(member=member) | Q(member__isnull=True))[:50]
+                   if member.has_access else [])
     return render(request, 'portal/hub_home.html', {
         'member': member, 'resources': resources, 'fee': HubMember.FEE,
+        'member_docs': member_docs, 'resource_groups': resource_groups,
     })
+
+
+@_hub_required
+def hub_member_document(request, pk):
+    """Serve a personal document uploaded for one Hub member — admins and
+    the owning member only."""
+    from django.http import Http404
+    doc = get_object_or_404(HubMemberDocument.objects.select_related('member'),
+                            pk=pk)
+    member = _hub_member(request)
+    is_admin = request.user.is_authenticated and (
+        request.user.is_superuser or request.user.role == User.Role.ADMIN)
+    owns_or_shared = (doc.member_id is None
+                      or (member and member.pk == doc.member_id))
+    if not (is_admin or (member and member.has_access and owns_or_shared)):
+        raise Http404()
+    if not doc.file or not doc.file.storage.exists(doc.file.name):
+        raise Http404('Document file not found.')
+    fh = doc.file.open('rb')
+    try:
+        validate_pdf_upload(fh)
+    except ValidationError:
+        fh.close()
+        return HttpResponse(
+            'This document file is damaged — the upload was incomplete. '
+            'Please ask the administrator to re-upload it.',
+            status=422, content_type='text/plain')
+    resp = FileResponse(fh)
+    disp = 'attachment' if request.GET.get('dl') == '1' else 'inline'
+    resp['Content-Disposition'] = (
+        f'{disp}; filename="{os.path.basename(doc.file.name)}"')
+    return resp
 
 
 @_hub_required
@@ -328,13 +641,47 @@ def hub_confirm_payment(request):
 
 @login_required
 def hub_manage(request):
-    """Platform desk (site superuser): approve members and confirm payments."""
-    if not request.user.is_superuser:
-        messages.error(request, 'Access Denied: platform administrators only.')
+    """Platform desk (site superuser or school admin): approve members,
+    confirm payments and publish resources for hub members."""
+    if not (request.user.is_superuser or request.user.role == User.Role.ADMIN):
+        messages.error(request, 'Access Denied: administrators only.')
         return redirect('portal:dashboard')
     if request.method == 'POST':
-        member = get_object_or_404(HubMember, pk=request.POST.get('member_id'))
         action = request.POST.get('action')
+        if action == 'add_resource':
+            title = (request.POST.get('title') or '').strip()
+            url = (request.POST.get('url') or '').strip()
+            doc = request.FILES.get('document')
+            if not title or not (doc or url):
+                messages.error(request, 'A title and a file or link are required.')
+            else:
+                try:
+                    validate_pdf_upload(doc)
+                except ValidationError as exc:
+                    messages.error(request, exc.messages[0])
+                else:
+                    try:
+                        HubResource.objects.create(
+                            title=title,
+                            description=(request.POST.get('description') or '').strip(),
+                            category=(request.POST.get('category') or '').strip()[:20],
+                            source=(HubResource.Source.DOCUMENT if doc
+                                    else HubResource.Source.LINK),
+                            document=doc or '', url=url,
+                            published_by=request.user)
+                    except Exception as exc:
+                        messages.error(request, f'Upload failed: {exc}')
+                    else:
+                        messages.success(request, f'"{title}" published to the Hub.')
+            return redirect('portal:hub_manage')
+        if action == 'delete_resource':
+            resource = get_object_or_404(
+                HubResource, pk=request.POST.get('resource_id'))
+            title = resource.title
+            resource.delete()
+            messages.success(request, f'"{title}" removed from the Hub.')
+            return redirect('portal:hub_manage')
+        member = get_object_or_404(HubMember, pk=request.POST.get('member_id'))
         if action == 'approve' and member.status == HubMember.Status.PENDING:
             member.status = HubMember.Status.APPROVED
             member.approved_by = request.user
@@ -352,8 +699,92 @@ def hub_manage(request):
         return redirect('portal:hub_manage')
     return render(request, 'portal/hub_manage.html', {
         'members': HubMember.objects.order_by('-created_at')[:200],
+        'resources': HubResource.objects.select_related('school')[:100],
+        'categories': HubResource.Category.choices,
         'fee': HubMember.FEE,
     })
+
+
+def hub_resource_file(request, pk):
+    """Serve an uploaded hub document — paid members and admins."""
+    from django.http import Http404
+    resource = get_object_or_404(HubResource, pk=pk)
+    member = _hub_member(request)
+    is_admin = request.user.is_authenticated and (
+        request.user.is_superuser or request.user.role == User.Role.ADMIN)
+    if not (is_admin or (member and member.has_access)):
+        if member:
+            messages.error(request, 'Confirm your membership payment to open resources.')
+        return redirect('portal:hub_home' if member else 'portal:hub_landing')
+    if not resource.document:
+        raise Http404('This resource has no file.')
+    try:
+        fh = resource.document.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404('File not found on server.')
+    try:
+        validate_pdf_upload(fh)
+    except ValidationError:
+        fh.close()
+        return HttpResponse(
+            'This document file is damaged — the upload was incomplete. '
+            'Please ask the administrator to re-upload it.',
+            status=422, content_type='text/plain')
+    return FileResponse(fh, as_attachment=request.GET.get('dl') == '1',
+                        filename=resource.document.name.rsplit('/', 1)[-1])
+
+
+def hub_member_doc(request, pk, kind):
+    """Mwalimu Ease-branded payment receipt ('receipt') or acknowledgement
+    note ('ack') PDF for a paid hub member — admin or the member themself."""
+    from django.http import Http404
+    if kind not in ('receipt', 'ack'):
+        raise Http404()
+    member = get_object_or_404(HubMember, pk=pk)
+    me = _hub_member(request)
+    is_admin = request.user.is_authenticated and (
+        request.user.is_superuser or request.user.role == User.Role.ADMIN)
+    if not (is_admin or (me and me.pk == member.pk)):
+        return redirect('portal:hub_landing')
+    if not member.paid_at:
+        messages.error(request, 'Documents are issued once payment is confirmed.')
+        return redirect('portal:hub_manage' if is_admin else 'portal:hub_home')
+
+    from certificates.receipts import generate_document_pdf, amount_in_words
+    confirmer = ''
+    if member.approved_by:
+        confirmer = (member.approved_by.get_full_name()
+                     or member.approved_by.username)
+    amount = member.amount or HubMember.FEE
+    words = amount_in_words(amount)
+    data = {
+        'receipt_no': f'HUB/{member.paid_at:%Y}/{member.pk:04d}',
+        'date': member.paid_at.strftime('%d/%m/%Y'),
+        'received_from': member.name,
+        'school_name': 'Mwalimu Hub member',
+        'address': '',
+        'phone': member.phone,
+        'email': member.email,
+        'payment_for': 'Mwalimu Hub membership fee',
+        'description': (member.email
+                        + (f' · M-Pesa ref {member.payment_reference}'
+                           if member.payment_reference else '')),
+        'payment_method': 'M-Pesa',
+        'amount': f'{amount:,.0f}',
+        'amount_in_words': words,
+        'received_by': confirmer or 'Mwalimu Ease',
+        'authorized_by': 'Mwalimu Ease',
+    }
+    doc_type = 'payment' if kind == 'receipt' else 'acknowledgment'
+    buf = generate_document_pdf(doc_type, data)
+    pdf_bytes = buf.getvalue()
+    from certificates.receipts import record_issued_document
+    record_issued_document(
+        doc_type, data['receipt_no'],
+        f'{member.name} — Mwalimu Hub', pdf_bytes, user=request.user)
+    resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+    resp['Content-Disposition'] = f'attachment; filename="hub_{kind}_{member.pk}.pdf"'
+    return resp
 
 
 @login_required

@@ -10,7 +10,10 @@
                 <h1 class="text-3xl font-black text-slate-900 tracking-tight">Meal Assignments</h1>
                 <p class="text-sm text-slate-500 font-semibold mt-1">Enrol learners on meal plans per term, with allergy flags for the kitchen.</p>
             </div>
-            <a href="{% url 'meals:export' %}" class="cm-btn-ghost">Export CSV</a>
+            <div class="flex gap-2">
+                <a href="{% url 'meals:export' %}" class="cm-btn-ghost">Export CSV</a>
+                <a href="{% url 'meals:pdf_export' 'assignments' %}?plan={{ f_plan }}&term={{ f_term }}&stream={{ f_stream }}&q={{ f_q|urlencode }}" target="_blank" class="cm-btn-ghost">Export PDF</a>
+            </div>
         </div>
 
         {% include 'meals/partials/subnav.html' %}

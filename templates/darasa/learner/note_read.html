@@ -1,0 +1,104 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}{{ note.item.title }}{% endblock %}
+{% block content %}
+<a href="{% url 'darasa:unit' note.item.unit_id %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← {{ note.item.unit.title }}</a>
+
+{% if updated %}
+<div class="dr-card dr-card-pad mt-2 !border-emerald-300 bg-emerald-50">
+    <p class="font-black text-xs text-emerald-800">UPDATED — these notes changed since you last read them.</p>
+    {% if latest_change and latest_change.what_changed %}
+    <p class="text-[10px] font-bold text-emerald-600 mt-1">“{{ latest_change.what_changed }}”</p>{% endif %}
+</div>
+{% endif %}
+
+<div class="dr-card dr-card-pad mt-2" x-data="{ tracking: false }">
+    <div class="flex items-start justify-between gap-2 mb-3">
+        <div>
+            <h1 class="font-black text-lg text-[#0B2E63] leading-tight">{{ note.item.title }}</h1>
+            <p class="text-[9px] font-bold text-slate-400 mt-0.5">
+                {{ note.item.unit.space.subject.name }} · v{{ note.current_version }}
+                {% if note.published_at %} · {{ note.published_at|date:'d M Y' }}{% endif %}</p>
+        </div>
+        <a href="?text=1" class="as-mini as-mini-slate" title="Text-only — saves data">Text only</a>
+    </div>
+
+    {% if text_only %}
+    <div class="dr-note-body whitespace-pre-wrap">{{ body_text }}</div>
+    {% else %}
+    <div class="dr-note-body" id="note-body">{{ note.body|safe }}</div>
+    {% endif %}
+
+    {% if note.files.all %}
+    <p class="dr-section-title !mt-4">Files</p>
+    <div class="space-y-2">
+        {% for f in note.files.all %}
+        <div class="flex items-center gap-2 rounded-xl bg-slate-50 p-3">
+            <div class="dr-item-ico note !w-8 !h-8">📎</div>
+            <p class="flex-1 font-bold text-xs truncate">{{ f.filename }}</p>
+            <a href="{% url 'darasa:note_file' f.pk %}" class="as-mini as-mini-blue">
+                {% if f.allow_download == False or note.allow_download == False and f.allow_download == None %}View{% else %}Save{% endif %}</a>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if old_versions %}
+    <details class="mt-4">
+        <summary class="text-[10px] font-black text-slate-400 uppercase tracking-widest cursor-pointer">Earlier versions (v{{ old_versions.0.version_no }}…)</summary>
+        <div class="mt-2 space-y-1">
+            {% for v in old_versions %}
+            <a href="{% url 'darasa:note_version' note.pk v.version_no %}" class="block text-xs font-bold text-[#0066CB]">
+                Version {{ v.version_no }} · {{ v.edited_at|date:'d M Y' }}{% if v.what_changed %} — {{ v.what_changed }}{% endif %}</a>
+            {% endfor %}
+        </div>
+    </details>
+    {% endif %}
+</div>
+
+{# ---- private bookmark ---- #}
+<div class="dr-card dr-card-pad mt-3">
+    <p class="font-black text-xs text-[#0B2E63] mb-1">My private note on this</p>
+    <form method="post" action="{% url 'darasa:note_bookmark' note.pk %}" class="flex gap-2">
+        {% csrf_token %}
+        <input name="text" class="as-input flex-1" maxlength="255" placeholder="e.g. remember the formula…" value="{% if bookmark %}{{ bookmark.text }}{% endif %}">
+        <button class="as-btn-ghost" type="submit">Save</button>
+    </form>
+</div>
+
+{# ---- mark done + read tracking ---- #}
+<div class="dr-card dr-card-pad mt-3 flex items-center gap-3">
+    <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+        <div id="read-bar" class="h-full bg-[#0066CB] rounded-full" style="width: {{ view.percent_read }}%"></div>
+    </div>
+    <span id="read-pct" class="text-[10px] font-black text-[#0B2E63]">{{ view.percent_read }}%</span>
+</div>
+<form method="post" id="done-form" class="mt-3">
+    {% csrf_token %}
+    <button class="dr-btn {% if view.marked_done %}dr-btn-green{% endif %} w-full" formaction="{% url 'darasa:note_track' note.pk %}" name="done" value="1"
+            onclick="this.form.querySelector('[name=percent]')||(this.form.insertAdjacentHTML('beforeend','<input type=hidden name=percent value=100>'))">
+        {% if view.marked_done %}Done — asante! ✓{% else %}I've finished these notes{% endif %}
+    </button>
+</form>
+
+<script>
+(function(){
+    const bar = document.getElementById('read-bar'), pct = document.getElementById('read-pct');
+    const body = document.getElementById('note-body');
+    if (!body) return;
+    let sent = false, max = {{ view.percent_read }};
+    function update(){
+        const r = body.getBoundingClientRect();
+        const seen = Math.min(1, (window.innerHeight - r.top) / Math.max(1, r.height));
+        const p = Math.max(max, Math.round(seen * 100));
+        if (p > max) { max = p; bar.style.width = p + '%'; pct.textContent = p + '%'; }
+        if (!sent && p >= 90) { sent = true;
+            fetch("{% url 'darasa:note_track' note.pk %}", {method:'POST',
+                headers:{'X-CSRFToken':'{{ csrf_token }}','Content-Type':'application/x-www-form-urlencoded'},
+                body:'percent=' + p});
+        }
+    }
+    window.addEventListener('scroll', update, {passive:true});
+    update();
+})();
+</script>
+{% endblock %}

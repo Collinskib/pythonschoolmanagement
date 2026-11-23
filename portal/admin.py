@@ -1,7 +1,9 @@
+import os
 import re
 from urllib.parse import quote
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
+from django.conf import settings
 from django.urls import path, reverse
 from django.shortcuts import render, get_object_or_404, redirect
 from django.http import HttpResponse
@@ -28,6 +30,7 @@ from .models import (
     Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
     Notification,
     PaidFeature, StudentPaymentRequest, StudentPaymentRequestItem, StudentEntitlement,
+    PortalAccount, HubMember, HubResource, HubMemberDocument,
 )
 
 @admin.register(ActivityLog)
@@ -165,6 +168,7 @@ class SchoolAdmin(admin.ModelAdmin):
             path('<int:school_id>/reject/', self.admin_site.admin_view(self.reject_school_view), name='school_reject'),
             path('broadcast/', self.admin_site.admin_view(self.broadcast_view), name='school_broadcast'),
             path('<int:school_id>/download-pdf/', self.admin_site.admin_view(self.download_school_pdf), name='school_pdf'),
+            path('<int:school_id>/license-pdf/', self.admin_site.admin_view(self.school_license_pdf), name='school_license_pdf'),
             path('download-pdf/', self.admin_site.admin_view(self.download_all_schools_pdf), name='all_schools_pdf'),
             path('download-excel/', self.admin_site.admin_view(self.download_all_schools_excel), name='all_schools_excel'),
         ]
@@ -386,11 +390,43 @@ class SchoolAdmin(admin.ModelAdmin):
         }
         return render(request, 'admin/portal/school/activity_logs.html', context)
 
-    def _pdf_response(self, filename, build_fn):
+    # Official Mwalimu Ease letterhead artwork used as PDF page backgrounds.
+    _LETTERHEAD = os.path.join(settings.BASE_DIR, 'static', 'receipts', 'letterhead.jpg')
+    _LETTERHEAD_TOP = os.path.join(settings.BASE_DIR, 'static', 'receipts', 'letterhead_top.jpg')
+    _LETTERHEAD_BOTTOM = os.path.join(settings.BASE_DIR, 'static', 'receipts', 'letterhead_bottom.jpg')
+
+    def _letterhead_page(self, canvas, doc):
+        """Paint the full official letterhead behind an A4 portrait page."""
+        try:
+            canvas.drawImage(self._LETTERHEAD, 0, 0, width=A4[0], height=A4[1])
+        except Exception:
+            pass
+
+    def _letterhead_bands(self, canvas, doc):
+        """Paint the letterhead's top/bottom bands on a landscape A4 page."""
+        w, h = landscape(A4)
+        try:
+            top_h = w * 240 / 904
+            bot_h = w * 90 / 904
+            canvas.drawImage(self._LETTERHEAD_TOP, 0, h - top_h, width=w, height=top_h)
+            canvas.drawImage(self._LETTERHEAD_BOTTOM, 0, 0, width=w, height=bot_h)
+        except Exception:
+            pass
+
+    def _pdf_response(self, filename, build_fn, portrait=False, on_page=None,
+                      margins=(30, 30, 30, 30)):
         buffer = BytesIO()
-        doc = SimpleDocTemplate(buffer, pagesize=landscape(A4), rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30)
+        if portrait:
+            # Margins keep content inside the letterhead's white body zone.
+            doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=55, leftMargin=55, topMargin=178, bottomMargin=205)
+        else:
+            right, left, top, bottom = margins
+            doc = SimpleDocTemplate(buffer, pagesize=landscape(A4), rightMargin=right, leftMargin=left, topMargin=top, bottomMargin=bottom)
         elements = build_fn()
-        doc.build(elements)
+        if on_page is not None:
+            doc.build(elements, onFirstPage=on_page, onLaterPages=on_page)
+        else:
+            doc.build(elements)
         buffer.seek(0)
         return HttpResponse(buffer.getvalue(), content_type='application/pdf', headers={'Content-Disposition': f'attachment; filename="{filename}"'})
 
@@ -400,7 +436,7 @@ class SchoolAdmin(admin.ModelAdmin):
 
         def build():
             styles = getSampleStyleSheet()
-            title = ParagraphStyle('title', fontSize=18, textColor=colors.HexColor('#0f172a'), spaceAfter=16, fontName='Helvetica-Bold')
+            title = ParagraphStyle('title', fontSize=16, textColor=colors.HexColor('#0f172a'), spaceAfter=10, fontName='Helvetica-Bold')
             label = ParagraphStyle('label', fontSize=10, textColor=colors.HexColor('#475569'), fontName='Helvetica-Bold')
             value = ParagraphStyle('value', fontSize=10, textColor=colors.HexColor('#0f172a'), fontName='Helvetica')
             rows = [
@@ -420,26 +456,43 @@ class SchoolAdmin(admin.ModelAdmin):
                 ['Referral Code', data['referral_code']],
                 ['Referred By', data['referrer']],
             ]
-            t = Table(rows, colWidths=[2.5 * inch, 5 * inch])
+            t = Table(rows, colWidths=[1.8 * inch, 4.9 * inch])
             t.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4f46e5')),
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0e6bd3')),
                 ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
                 ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                 ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
                 ('FONTSIZE', (0, 0), (-1, 0), 11),
-                ('BOTTOMPADDING', (0, 0), (-1, 0), 10),
+                ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
                 ('BACKGROUND', (0, 1), (-1, -1), colors.whitesmoke),
                 ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
                 ('LEFTPADDING', (0, 0), (-1, -1), 12),
                 ('RIGHTPADDING', (0, 0), (-1, -1), 12),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
-                ('TOPPADDING', (0, 0), (-1, -1), 8),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+                ('TOPPADDING', (0, 0), (-1, -1), 4),
                 ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
             ]))
             return [Paragraph(f"{data['school'].name} — School Report", title), Spacer(1, 0.2 * inch), t]
 
-        return self._pdf_response(f"{data['school'].code}_school_report.pdf", build)
+        return self._pdf_response(f"{data['school'].code}_school_report.pdf", build,
+                                  portrait=True, on_page=self._letterhead_page)
+
+    def school_license_pdf(self, request, school_id):
+        """Certificate of License PDF for a school — official letterhead."""
+        school = get_object_or_404(School, id=school_id)
+        from certificates.receipts import generate_document_pdf, record_issued_document
+        from .views import _license_certificate_data
+        pdf = generate_document_pdf('license', _license_certificate_data(school))
+        pdf_bytes = pdf.getvalue()
+        record_issued_document(
+            'license', school.code,
+            f'{school.name} — Certificate of License', pdf_bytes,
+            school=school, user=request.user)
+        resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+        resp['Content-Disposition'] = (
+            f'attachment; filename="{school.code}_certificate_of_license.pdf"')
+        return resp
 
     def download_all_schools_pdf(self, request):
         schools = School.objects.all().order_by('-created_at')
@@ -470,7 +523,7 @@ class SchoolAdmin(admin.ModelAdmin):
                 ])
             t = Table(rows, repeatRows=1, colWidths=[1.4*inch, 0.9*inch, 1.1*inch, 1.2*inch, 0.75*inch, 0.55*inch, 0.55*inch, 0.55*inch, 0.55*inch, 0.75*inch, 0.55*inch, 0.75*inch, 0.75*inch, 0.9*inch])
             t.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4f46e5')),
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0e6bd3')),
                 ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
                 ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                 ('BOTTOMPADDING', (0, 0), (-1, 0), 8),
@@ -482,7 +535,9 @@ class SchoolAdmin(admin.ModelAdmin):
             ]))
             return [Paragraph('Mwalimu Ease — Master Schools Report', title), Spacer(1, 0.2 * inch), t]
 
-        return self._pdf_response('master_schools_report.pdf', build)
+        return self._pdf_response('master_schools_report.pdf', build,
+                                  on_page=self._letterhead_bands,
+                                  margins=(30, 30, 232, 95))
 
     def download_all_schools_excel(self, request):
         schools = School.objects.all().order_by('-created_at')
@@ -953,3 +1008,86 @@ class StudentEntitlementAdmin(_PayAdminMixin, admin.ModelAdmin):
                      'student__admission_number', 'school__name')
     readonly_fields = ('student', 'feature', 'school', 'source_request',
                        'granted_by', 'created_at')
+
+
+@admin.register(HubMember)
+class HubMemberAdmin(admin.ModelAdmin):
+    list_display = ('name', 'email', 'phone', 'status', 'paid_at', 'created_at')
+    list_filter = ('status', 'created_at')
+    search_fields = ('name', 'email', 'phone')
+    readonly_fields = ('created_at', 'approved_at', 'approved_by')
+    actions = ('approve_members', 'suspend_members', 'mark_pending',
+               'confirm_payments')
+
+    @admin.action(description='Confirm payment received')
+    def confirm_payments(self, request, queryset):
+        updated = queryset.filter(
+            status=HubMember.Status.APPROVED, paid_at__isnull=True).update(
+                paid_at=timezone.now(), amount=HubMember.FEE)
+        self.message_user(request, f"{updated} payment(s) confirmed.")
+
+    @admin.action(description='Approve selected members')
+    def approve_members(self, request, queryset):
+        updated = queryset.update(
+            status=HubMember.Status.APPROVED,
+            approved_by=request.user,
+            approved_at=timezone.now())
+        self.message_user(request, f"{updated} member(s) approved.")
+
+    @admin.action(description='Suspend selected members')
+    def suspend_members(self, request, queryset):
+        updated = queryset.update(status=HubMember.Status.SUSPENDED)
+        self.message_user(request, f"{updated} member(s) suspended.")
+
+    @admin.action(description='Return selected members to pending')
+    def mark_pending(self, request, queryset):
+        updated = queryset.update(status=HubMember.Status.PENDING,
+                                  approved_by=None, approved_at=None)
+        self.message_user(request, f"{updated} member(s) set to pending.")
+
+
+@admin.register(PortalAccount)
+class PortalAccountAdmin(admin.ModelAdmin):
+    list_display = ('user', 'portal_role', 'school', 'status', 'created_at')
+    list_filter = ('portal_role', 'status', 'school')
+    search_fields = ('user__username', 'school__name', 'school__code')
+    readonly_fields = ('created_at',)
+
+
+@admin.register(HubResource)
+class HubResourceAdmin(admin.ModelAdmin):
+    list_display = ('title', 'category', 'subject', 'grade', 'stream', 'source', 'published_at')
+    list_filter = ('category', 'source', 'subject', 'grade')
+    search_fields = ('title', 'description', 'subject', 'grade', 'stream')
+    raw_id_fields = ('assessment', 'published_by', 'school')
+    fieldsets = (
+        (None, {'fields': ('title', 'description', 'category')}),
+        ('Audience', {'fields': ('subject', 'grade', 'stream'),
+                      'description': 'Tag who this resource is for — leave blank for all.'}),
+        ('Content', {'fields': ('source', 'document', 'url', 'assessment'),
+                     'description': 'Upload a file, paste an external link, or attach an assessment.'}),
+        ('Meta', {'fields': ('school', 'published_by'), 'classes': ('collapse',)}),
+    )
+
+    def save_model(self, request, obj, form, change):
+        if not obj.published_by_id:
+            obj.published_by = request.user
+        if not obj.school_id:
+            obj.school = getattr(request.user, 'school', None)
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(HubMemberDocument)
+class HubMemberDocumentAdmin(admin.ModelAdmin):
+    """Upload a file straight onto a member's Hub account — it appears on
+    their Hub home under 'My documents'."""
+    list_display = ('title', 'member', 'uploaded_at')
+    list_filter = ('uploaded_at',)
+    search_fields = ('title', 'member__name', 'member__email')
+    autocomplete_fields = ('member',)
+    raw_id_fields = ('uploaded_by',)
+
+    def save_model(self, request, obj, form, change):
+        if not obj.uploaded_by_id:
+            obj.uploaded_by = request.user
+        super().save_model(request, obj, form, change)

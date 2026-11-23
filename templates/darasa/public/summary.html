@@ -1,0 +1,26 @@
+{% extends 'staffops/base_ops.html' %}
+{% block ops_content %}
+<h1 class="text-lg font-black text-[#0B2E63] mb-3">Mwalimu Darasa — summary</h1>
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+    <div class="as-card dr-kpi"><p class="n">{{ spaces }}</p><p class="l">Subject spaces</p></div>
+    <div class="as-card dr-kpi"><p class="n">{{ sessions_held }}</p><p class="l">Classes held</p></div>
+    <div class="as-card dr-kpi"><p class="n text-emerald-600">{{ attendance.PRESENT|default:0 }}</p><p class="l">Present</p></div>
+    <div class="as-card dr-kpi"><p class="n text-rose-600">{{ attendance.ABSENT|default:0 }}</p><p class="l">Absent</p></div>
+</div>
+<div class="as-card overflow-x-auto">
+    <table class="min-w-full">
+        <thead><tr><th class="as-th">Subject</th><th class="as-th">Class</th><th class="as-th">Term</th></tr></thead>
+        <tbody>
+        {% for s in spaces_list %}
+        <tr class="border-t border-slate-100">
+            <td class="as-td font-bold">{{ s.subject.name }}</td>
+            <td class="as-td">{{ s.stream }}</td>
+            <td class="as-td">{{ s.term }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="as-td text-center italic text-slate-400 py-8">No spaces yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

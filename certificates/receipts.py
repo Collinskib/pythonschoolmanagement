@@ -10,7 +10,7 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
-from reportlab.lib.pagesizes import A4, portrait
+from reportlab.lib.pagesizes import A4, A5, portrait
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
@@ -24,6 +24,10 @@ RECEIPT_IMAGES = {
 
 FONT_PATH = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
 BOLD_FONT_PATH = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+
+# The templates are built on the official Mwalimu Ease letterhead — logo,
+# brand artwork and faint watermark are baked into the images themselves,
+# so no runtime overlay is needed.
 
 
 def _get_font(size, bold=False):
@@ -60,50 +64,91 @@ def _draw_text(img, text, x, y, size=24, bold=False, color=(26, 35, 90), align='
     return img
 
 
-# Coordinates are for the original scanned image sizes.
-# Payment receipt (905 x 1280)
+# Coordinates are for the letterhead-based template images (904 x 1280).
+# Payment receipt
 PAYMENT_FIELDS = {
-    'receipt_no': (720, 180, 22, True),
-    'date': (170, 258, 22, False),
-    'received_from': (170, 305, 22, False),
-    'school_name': (170, 398, 22, False),
-    'address': (170, 458, 20, False),
-    'phone': (170, 503, 20, False),
-    'email': (500, 503, 20, False),
-    'payment_for': (170, 549, 20, False),
-    'description': (170, 620, 18, False),
-    'payment_method': (440, 600, 20, False),
-    'amount_in_words': (170, 770, 20, False),
-    'amount': (720, 340, 28, True),
-    'received_by': (170, 820, 20, False),
-    'authorized_by': (570, 820, 20, False),
+    'receipt_no': (777, 302, 14, True),
+    'date': (140, 351, 20, False),
+    'received_from': (185, 395, 20, False),
+    'school_name': (185, 441, 20, False),
+    'address': (170, 486, 20, False),
+    'phone': (175, 532, 20, False),
+    'email': (464, 532, 20, False),
+    'payment_for': (190, 579, 20, False),
+    'description': (185, 626, 18, False),
+    'payment_method': (729, 718, 15, False),
+    'amount_in_words': (200, 764, 20, False),
+    'amount': (761, 448, 24, True),
+    'received_by': (160, 902, 20, False),
+    'authorized_by': (714, 902, 20, False),
 }
 
-# Acknowledgment note (1074 x 1280)
+_ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
+         'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+         'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen',
+         'nineteen']
+_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty',
+         'seventy', 'eighty', 'ninety']
+
+
+def amount_in_words(amount):
+    """'Kenya shillings one hundred and ten only' — receipt wording."""
+    n = int(round(float(amount)))
+
+    def under_thousand(v):
+        parts = []
+        h, rem = divmod(v, 100)
+        if h:
+            parts.append(f'{_ONES[h]} hundred')
+        if rem:
+            if h:
+                parts.append('and')
+            if rem < 20:
+                parts.append(_ONES[rem])
+            else:
+                t, u = divmod(rem, 10)
+                parts.append(_TENS[t] + (f'-{_ONES[u]}' if u else ''))
+        return ' '.join(parts)
+
+    if n <= 0:
+        return 'Kenya shillings zero only'
+    parts = []
+    millions, rem = divmod(n, 1_000_000)
+    thousands, rest = divmod(rem, 1_000)
+    if millions:
+        parts.append(f'{under_thousand(millions)} million')
+    if thousands:
+        parts.append(f'{under_thousand(thousands)} thousand')
+    if rest:
+        parts.append(under_thousand(rest))
+    return 'Kenya shillings ' + ' '.join(parts) + ' only'
+
+
+# Acknowledgment note (904 x 1280 letterhead template)
 ACKNOWLEDGMENT_FIELDS = {
-    'date': (170, 235, 22, False),
-    'received_from': (170, 315, 22, False),
-    'school_name': (170, 380, 22, False),
-    'payment_for': (170, 445, 22, False),
-    'amount': (170, 510, 22, False),
-    'payment_method': (170, 575, 22, False),
-    'received_by': (170, 890, 20, False),
-    'authorized_by': (720, 890, 20, False),
+    'date': (139, 352, 17, False),
+    'received_from': (143, 429, 17, False),
+    'school_name': (164, 474, 17, False),
+    'payment_for': (164, 518, 17, False),
+    'amount': (253, 564, 17, False),
+    'payment_method': (181, 608, 17, False),
+    'received_by': (160, 767, 17, False),
+    'authorized_by': (720, 767, 17, False),
 }
 
-# Certificate of license (1074 x 1280)
+# Certificate of license (904 x 1280 letterhead template)
 LICENSE_FIELDS = {
-    'school_name': (537, 420, 30, True),
-    'reg_no': (537, 470, 20, False),
-    'license_key': (300, 545, 20, False),
-    'license_type': (720, 545, 20, False),
-    'issue_date': (300, 585, 20, False),
-    'expiry_date': (720, 585, 20, False),
-    'max_users': (300, 625, 20, False),
-    'max_students': (720, 625, 20, False),
-    'max_teachers': (300, 665, 20, False),
-    'status': (720, 665, 20, False),
-    'date_of_issue': (720, 895, 20, False),
+    'school_name': (452, 499, 25, True),
+    'reg_no': (433, 543, 15, False),
+    'license_key': (231, 674, 17, False),
+    'license_type': (610, 674, 17, False),
+    'issue_date': (231, 712, 17, False),
+    'expiry_date': (610, 712, 17, False),
+    'max_users': (231, 749, 17, False),
+    'max_students': (610, 749, 17, False),
+    'max_teachers': (231, 788, 17, False),
+    'status': (610, 788, 17, False),
+    'date_of_issue': (657, 873, 17, False),
 }
 
 FIELDS_CONFIG = {
@@ -158,60 +203,61 @@ FIELDS_CONFIG = {
 }
 
 
-# CSS overlay positions (px on original image). The form view converts these to percentages.
+# CSS overlay positions (px on the letterhead template images). The form
+# view converts these to percentages.
 CSS_ORIGINS = {
     'payment': {
         'image': 'IMG-20260811-WA0007.jpg',
-        'width': 905,
+        'width': 904,
         'height': 1280,
         'fields': {
-            'receipt_no': {'x': 720, 'y': 180, 'size': 22, 'bold': True, 'align': 'right', 'width': 160},
-            'date': {'x': 170, 'y': 258, 'size': 22, 'width': 260},
-            'received_from': {'x': 170, 'y': 305, 'size': 22, 'width': 520},
-            'school_name': {'x': 170, 'y': 398, 'size': 22, 'width': 520},
-            'address': {'x': 170, 'y': 458, 'size': 20, 'width': 520},
-            'phone': {'x': 170, 'y': 503, 'size': 20, 'width': 240},
-            'email': {'x': 500, 'y': 503, 'size': 20, 'width': 280},
-            'payment_for': {'x': 170, 'y': 549, 'size': 20, 'width': 520},
-            'description': {'x': 170, 'y': 620, 'size': 18, 'width': 520},
-            'payment_method': {'x': 440, 'y': 600, 'size': 20, 'width': 250},
-            'amount_in_words': {'x': 170, 'y': 770, 'size': 20, 'width': 520},
-            'amount': {'x': 720, 'y': 340, 'size': 30, 'bold': True, 'align': 'right', 'width': 160},
-            'received_by': {'x': 170, 'y': 820, 'size': 20, 'width': 260},
-            'authorized_by': {'x': 570, 'y': 820, 'size': 20, 'width': 260},
+            'receipt_no': {'x': 794, 'y': 312, 'size': 14, 'bold': True, 'width': 100},
+            'date': {'x': 140, 'y': 367, 'size': 20, 'width': 260},
+            'received_from': {'x': 185, 'y': 411, 'size': 20, 'width': 479},
+            'school_name': {'x': 185, 'y': 457, 'size': 20, 'width': 479},
+            'address': {'x': 170, 'y': 502, 'size': 20, 'width': 499},
+            'phone': {'x': 175, 'y': 550, 'size': 20, 'width': 240},
+            'email': {'x': 464, 'y': 550, 'size': 20, 'width': 220},
+            'payment_for': {'x': 190, 'y': 595, 'size': 20, 'width': 479},
+            'description': {'x': 185, 'y': 640, 'size': 18, 'width': 479},
+            'payment_method': {'x': 744, 'y': 728, 'size': 15, 'width': 140},
+            'amount_in_words': {'x': 200, 'y': 780, 'size': 20, 'width': 499},
+            'amount': {'x': 761, 'y': 474, 'size': 24, 'bold': True, 'width': 130},
+            'received_by': {'x': 160, 'y': 902, 'size': 20, 'width': 240},
+            'authorized_by': {'x': 714, 'y': 902, 'size': 20, 'width': 200},
         },
     },
     'acknowledgment': {
         'image': 'IMG-20260811-WA0008.jpg',
-        'width': 1074,
+        'width': 904,
         'height': 1280,
         'fields': {
-            'date': {'x': 170, 'y': 229, 'size': 22, 'width': 260},
-            'received_from': {'x': 170, 'y': 282, 'size': 22, 'width': 600},
-            'school_name': {'x': 170, 'y': 336, 'size': 22, 'width': 600},
-            'payment_for': {'x': 170, 'y': 449, 'size': 22, 'width': 600},
-            'amount': {'x': 170, 'y': 496, 'size': 22, 'width': 600},
-            'payment_method': {'x': 170, 'y': 549, 'size': 22, 'width': 600},
-            'received_by': {'x': 170, 'y': 789, 'size': 20, 'width': 280},
-            'authorized_by': {'x': 720, 'y': 789, 'size': 20, 'width': 280},
+            'date': {'x': 139, 'y': 352, 'size': 17, 'width': 219},
+            'received_from': {'x': 143, 'y': 429, 'size': 17, 'width': 505},
+            'school_name': {'x': 164, 'y': 474, 'size': 17, 'width': 505},
+            'payment_for': {'x': 164, 'y': 518, 'size': 17, 'width': 505},
+            'amount': {'x': 253, 'y': 564, 'size': 17, 'width': 421},
+            'payment_method': {'x': 181, 'y': 608, 'size': 17, 'width': 505},
+            'received_by': {'x': 160, 'y': 767, 'size': 17, 'width': 236},
+            'authorized_by': {'x': 720, 'y': 767, 'size': 17, 'width': 236},
         },
     },
     'license': {
         'image': 'IMG-20260811-WA0009.jpg',
-        'width': 1074,
+        'width': 904,
         'height': 1280,
         'fields': {
-            'school_name': {'x': 537, 'y': 380, 'size': 30, 'bold': True, 'align': 'center', 'width': 500},
-            'reg_no': {'x': 537, 'y': 430, 'size': 20, 'align': 'center', 'width': 500},
-            'license_key': {'x': 300, 'y': 549, 'size': 20, 'width': 240},
-            'license_type': {'x': 720, 'y': 549, 'size': 20, 'width': 240},
-            'issue_date': {'x': 300, 'y': 595, 'size': 20, 'width': 240},
-            'expiry_date': {'x': 720, 'y': 595, 'size': 20, 'width': 240},
-            'max_users': {'x': 300, 'y': 652, 'size': 20, 'width': 240},
-            'max_students': {'x': 720, 'y': 652, 'size': 20, 'width': 240},
-            'max_teachers': {'x': 300, 'y': 720, 'size': 20, 'width': 240},
-            'status': {'x': 720, 'y': 720, 'size': 20, 'width': 240},
-            'date_of_issue': {'x': 720, 'y': 860, 'size': 20, 'width': 240},
+            'school_name': {'x': 452, 'y': 499, 'size': 25, 'bold': True, 'align': 'center', 'width': 463},
+            'reg_no': {'x': 471, 'y': 543, 'size': 15, 'width': 202},
+            'license_key': {'x': 231, 'y': 674, 'size': 17, 'width': 202},
+            'license_type': {'x': 610, 'y': 674, 'size': 17, 'width': 202},
+            'issue_date': {'x': 231, 'y': 712, 'size': 17, 'width': 202},
+            'expiry_date': {'x': 610, 'y': 712, 'size': 17, 'width': 202},
+            'max_users': {'x': 231, 'y': 749, 'size': 17, 'width': 202},
+            'max_students': {'x': 610, 'y': 749, 'size': 17, 'width': 202},
+            'max_teachers': {'x': 231, 'y': 788, 'size': 17, 'width': 202},
+            'status': {'x': 610, 'y': 788, 'size': 17, 'width': 202},
+            'date_of_issue': {'x': 657, 'y': 873, 'size': 17, 'width': 202},
         },
     },
 }
@@ -232,33 +278,63 @@ def _css_positions(doc_type):
     return positions
 
 
-def _fill_payment(img, data, positions=None):
+# Max rendered width (px) per field, so values shrink to fit their printed
+# slot instead of protruding past the letterhead's lines and boxes.
+MAX_WIDTHS = {
+    'payment': {
+        'receipt_no': 118, 'date': 170, 'received_from': 470,
+        'school_name': 470, 'address': 490, 'phone': 230,
+        'email': 215, 'payment_for': 470, 'description': 480,
+        'payment_method': 135, 'amount_in_words': 500,
+        'amount': 120, 'received_by': 240, 'authorized_by': 195,
+    },
+    'acknowledgment': {
+        'date': 215, 'received_from': 500, 'school_name': 500,
+        'payment_for': 500, 'amount': 415, 'payment_method': 500,
+        'received_by': 235, 'authorized_by': 230,
+    },
+    'license': {
+        'school_name': 470, 'reg_no': 148, 'license_key': 190,
+        'license_type': 190, 'issue_date': 190, 'expiry_date': 190,
+        'max_users': 190, 'max_students': 190, 'max_teachers': 190,
+        'status': 190, 'date_of_issue': 190,
+    },
+}
+
+
+def _fit_size(img, text, size, bold, max_w):
+    """Shrink the font until the text fits inside its printed slot."""
+    d = ImageDraw.Draw(img)
+    while size > 8 and d.textlength(text, font=_get_font(size, bold)) > max_w:
+        size -= 1
+    return size
+
+
+def _fill_fields(img, data, fields, widths, positions, centers=()):
     positions = positions or {}
-    for key, (x, y, size, bold) in PAYMENT_FIELDS.items():
+    for key, (x, y, size, bold) in fields.items():
         text = data.get(key, '') or ''
         if key in positions:
             x, y = positions[key]
-        align = 'center' if key == 'amount' else 'left'
+        if text and key in widths:
+            size = _fit_size(img, text, size, bold, widths[key])
+        align = 'center' if key in centers else 'left'
         _draw_text(img, text, x, y, size=size, bold=bold, align=align)
+
+
+def _fill_payment(img, data, positions=None):
+    _fill_fields(img, data, PAYMENT_FIELDS, MAX_WIDTHS['payment'],
+                 positions, centers=('amount',))
 
 
 def _fill_acknowledgment(img, data, positions=None):
-    positions = positions or {}
-    for key, (x, y, size, bold) in ACKNOWLEDGMENT_FIELDS.items():
-        text = data.get(key, '') or ''
-        if key in positions:
-            x, y = positions[key]
-        _draw_text(img, text, x, y, size=size, bold=bold, align='left')
+    _fill_fields(img, data, ACKNOWLEDGMENT_FIELDS,
+                 MAX_WIDTHS['acknowledgment'], positions)
 
 
 def _fill_license(img, data, positions=None):
-    positions = positions or {}
-    for key, (x, y, size, bold) in LICENSE_FIELDS.items():
-        text = data.get(key, '') or ''
-        if key in positions:
-            x, y = positions[key]
-        align = 'center' if key in ('school_name', 'reg_no') else 'left'
-        _draw_text(img, text, x, y, size=size, bold=bold, align=align)
+    _fill_fields(img, data, LICENSE_FIELDS, MAX_WIDTHS['license'],
+                 positions, centers=('school_name', 'date_of_issue'))
 
 
 def generate_document_image(doc_type, data, positions=None):
@@ -272,9 +348,9 @@ def generate_document_image(doc_type, data, positions=None):
     return img
 
 
-def _pdf_buffer_for_image(img):
-    """Fit an RGB image onto a portrait A4 PDF page, centered and scaled."""
-    page_w, page_h = A4
+def _pdf_buffer_for_image(img, page_size):
+    """Fit an RGB image onto a portrait PDF page, centered and scaled."""
+    page_w, page_h = page_size
     img_w, img_h = img.size
     scale = min(page_w / img_w, page_h / img_h)
     draw_w = img_w * scale
@@ -283,7 +359,7 @@ def _pdf_buffer_for_image(img):
     y = (page_h - draw_h) / 2
 
     buffer = io.BytesIO()
-    c = canvas.Canvas(buffer, pagesize=portrait(A4))
+    c = canvas.Canvas(buffer, pagesize=portrait(page_size))
     c.drawImage(ImageReader(img), x, y, width=draw_w, height=draw_h)
     c.showPage()
     c.save()
@@ -293,7 +369,9 @@ def _pdf_buffer_for_image(img):
 
 def generate_document_pdf(doc_type, data, positions=None):
     img = generate_document_image(doc_type, data, positions=positions)
-    return _pdf_buffer_for_image(img)
+    # Payment receipts print on one A5 page; notes and licenses stay A4.
+    page_size = A5 if doc_type == 'payment' else A4
+    return _pdf_buffer_for_image(img, page_size)
 
 
 def _collect_data(doc_type, request):
@@ -369,6 +447,32 @@ def receipt_preview(request, doc_type):
     return HttpResponse(buffer.getvalue(), content_type='image/png')
 
 
+def record_issued_document(doc_type, reference, label, pdf_bytes,
+                           school=None, user=None):
+    """Keep one saved copy per issued document in the admin records tab."""
+    try:
+        import re
+        from django.core.files.base import ContentFile
+        from .models import IssuedDocument
+        obj, _ = IssuedDocument.objects.get_or_create(
+            doc_type=doc_type, reference=str(reference)[:80],
+            defaults={'label': str(label)[:200], 'school': school,
+                      'issued_by': user})
+        if label and obj.label != str(label)[:200]:
+            obj.label = str(label)[:200]
+        if school and not obj.school_id:
+            obj.school = school
+        if user and not obj.issued_by_id:
+            obj.issued_by = user
+        safe = re.sub(r'[^A-Za-z0-9_.-]+', '_', str(reference))[:60]
+        obj.file.save(f'{doc_type}_{safe}.pdf', ContentFile(pdf_bytes),
+                      save=False)
+        obj.save()
+        return obj
+    except Exception:
+        return None
+
+
 @staff_member_required
 def receipt_download(request, doc_type):
     if doc_type not in FIELDS_CONFIG:
@@ -376,9 +480,17 @@ def receipt_download(request, doc_type):
     data = _collect_data(doc_type, request)
     positions = _collect_positions(doc_type, request)
     pdf = generate_document_pdf(doc_type, data, positions=positions)
-    filename = f"{doc_type}_document_{datetime.today().strftime('%Y%m%d_%H%M%S')}.pdf"
+    pdf_bytes = pdf.getvalue()
+    stamp = datetime.today().strftime('%Y%m%d_%H%M%S')
+    record_issued_document(
+        doc_type,
+        data.get('receipt_no') or data.get('reg_no')
+        or f'manual-{doc_type}-{stamp}',
+        f"{data.get('school_name') or 'Manual'} — {doc_type}",
+        pdf_bytes, user=request.user)
+    filename = f"{doc_type}_document_{stamp}.pdf"
     return HttpResponse(
-        pdf.getvalue(),
+        pdf_bytes,
         content_type='application/pdf',
         headers={'Content-Disposition': f'attachment; filename="{filename}"'},
     )

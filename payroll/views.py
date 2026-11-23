@@ -868,6 +868,9 @@ def leave_letter_pdf(request, pk):
     from reportlab.pdfgen import canvas as rl_canvas
 
     school = leave.school
+    from portal.models import SchoolBranding
+    branding = SchoolBranding.objects.filter(school=school).first()
+
     response = HttpResponse(content_type='application/pdf')
     response['Content-Disposition'] = (
         f'inline; filename="leave-{leave.employee.username}-{leave.start_date}.pdf"')
@@ -876,12 +879,41 @@ def leave_letter_pdf(request, pk):
     margin = 22 * mm
     y = h - margin
 
-    c.setFont('Helvetica-Bold', 16)
-    c.drawCentredString(w / 2, y, (school.name or 'School').upper())
-    y -= 8 * mm
-    c.setFont('Helvetica', 9)
-    c.drawCentredString(w / 2, y, f"School Code: {school.code}")
-    y -= 14 * mm
+    # Official letterhead: logo, school name and contact line — same header
+    # the rest of the system's documents use.
+    if branding and branding.logo:
+        try:
+            c.drawImage(branding.logo.path, margin, y - 18 * mm,
+                        width=18 * mm, height=18 * mm,
+                        preserveAspectRatio=True, mask='auto')
+        except Exception:
+            pass
+
+    display_name = (
+        (branding.report_card_name if branding and branding.report_card_name
+         else school.name) or 'School').upper()
+    c.setFont('Helvetica-Bold', 15)
+    c.drawCentredString(w / 2, y - 6 * mm, display_name)
+
+    contact = []
+    if school.motto:
+        contact.append(school.motto)
+    if school.address:
+        contact.append(school.address.replace('\n', ' ').strip())
+    if school.phone:
+        contact.append(f"Tel: {school.phone}")
+    if school.contact_email:
+        contact.append(school.contact_email)
+    if school.website:
+        contact.append(school.website)
+    if contact:
+        c.setFont('Helvetica', 8)
+        c.drawCentredString(w / 2, y - 11 * mm, "  •  ".join(contact))
+    y -= 20 * mm
+    c.setLineWidth(1)
+    c.line(margin, y, w - margin, y)
+    y -= 12 * mm
+
     c.setFont('Helvetica-Bold', 13)
     c.drawCentredString(w / 2, y, 'LEAVE GRANTED')
     c.setLineWidth(0.8)

@@ -101,6 +101,7 @@ INSTALLED_APPS = [
     'staffops',
     'passkeys',
     'feedback',
+    'darasa',
 ]
 
 SITE_ID = 1
@@ -172,6 +173,7 @@ TEMPLATES = [
                 'portal.context_processors.academic_info',
                 'portal.context_processors.school_info',
                 'portal.context_processors.breadcrumbs',
+                'portal.context_processors.nav_intro',
                 'portal.context_processors.page_index',
                 'portal.context_processors.notification_info',
                 'portal.context_processors.show_elective_groups',
@@ -208,6 +210,13 @@ DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Mwalimu Ease Support 
 
 # Optional: Link expiration time in seconds (e.g., 3 days = 259200 seconds)
 PASSWORD_RESET_TIMEOUT = 259200
+
+# Mwalimu Darasa — live-room media provider (LiveKit).
+# Leave unset to run the module without live audio/video.
+LIVEKIT_URL = os.environ.get('LIVEKIT_URL', '')
+LIVEKIT_API_KEY = os.environ.get('LIVEKIT_API_KEY', '')
+LIVEKIT_API_SECRET = os.environ.get('LIVEKIT_API_SECRET', '')
+LIVEKIT_WEBHOOK_SECRET = os.environ.get('LIVEKIT_WEBHOOK_SECRET', '')
 
 # Database Configuration
 # Prefer DATABASE_URL; fall back to DB_* variables if it is missing.
@@ -323,6 +332,9 @@ LOGOUT_REDIRECT_URL = 'portal:login'
 
 # Bulk Upload Settings
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000  # Increase to handle large bulk uploads
+# Allow large document/media uploads (hub resources, bulk imports) — default 2.5MB rejects them
+DATA_UPLOAD_MAX_MEMORY_SIZE = 60 * 1024 * 1024  # 60 MB request body cap
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # stream files >10MB via temp files
 
 # Mwalimu Hub external marketplace URL (set in environment to override the default hub subdomain)
 MWALIMU_HUB_URL = os.environ.get('MWALIMU_HUB_URL', '')

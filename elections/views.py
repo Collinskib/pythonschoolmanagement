@@ -143,6 +143,10 @@ def _draw_branding_header(c, school, branding, width, height):
         detail_parts.append(school.address.replace('\n', ' ').strip())
     if school.phone:
         detail_parts.append(f"Tel: {school.phone}")
+    from portal.progress_pdf import _public_email
+    public_email = _public_email(school.contact_email)
+    if public_email:
+        detail_parts.append(public_email)
     if detail_parts:
         c.setFont("Helvetica", 8)
         c.drawCentredString(width / 2, text_y, "  •  ".join(detail_parts))
@@ -778,6 +782,18 @@ def _vote_gate(request, election):
     if request.method == 'POST' and not locked_out:
         code = request.POST.get('code', '').strip().upper()
         vc = VoterCode.objects.filter(election=election, code__iexact=code).first()
+        if not vc:
+            # Harmonized sign-in (FB-2026-00092): a learner may also enter
+            # their admission number + portal PIN — resolves to their
+            # one-time voter code for this election.
+            adm = (request.POST.get('admission_number') or '').strip()
+            pin = (request.POST.get('pin') or '').strip()
+            if adm and pin:
+                student = Student.objects.filter(
+                    school=election.school, admission_number__iexact=adm,
+                    is_alumni=False).first()
+                if student and student.check_exam_pin(pin):
+                    vc = VoterCode.objects.filter(election=election, student=student).first()
         if not election.is_open:
             messages.error(request, "Voting is not open for this election.")
         elif not vc or vc.is_used:
@@ -787,7 +803,7 @@ def _vote_gate(request, election):
                 locked_out = True
                 messages.error(request, "Too many wrong codes. This device is locked — ask an official for help.")
             elif not vc:
-                messages.error(request, "Invalid voter code. Check the code and try again.")
+                messages.error(request, "Invalid credentials. Check and try again.")
             else:
                 messages.error(request, "This code has already been used to vote.")
         else:

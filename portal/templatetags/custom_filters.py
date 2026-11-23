@@ -244,3 +244,10 @@ def mul(value, arg):
 @register.filter
 def first_word(value):
     return str(value or '').strip().split()[0] if str(value or '').strip() else ''
+
+
+@register.filter
+def public_email(school):
+    """School contact email for document letterheads ('' when unset/invalid)."""
+    from portal.progress_pdf import _public_email
+    return _public_email(getattr(school, 'contact_email', '') or '')

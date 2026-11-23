@@ -82,11 +82,9 @@ _FREEMAIL_DOMAINS = {
 
 
 def _public_email(email):
-    """Only print an address that reads as an institutional one — a staff
-    member's personal freemail must never head a school document."""
+    """The school's configured contact email — whatever the school sets is
+    their official address (many schools legitimately use Gmail)."""
     if not email or '@' not in email:
-        return ''
-    if email.rsplit('@', 1)[1].strip().lower() in _FREEMAIL_DOMAINS:
         return ''
     return email
 

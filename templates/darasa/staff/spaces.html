@@ -1,0 +1,34 @@
+{% extends 'darasa/base_staff.html' %}
+{% block darasa_title %}Subject Spaces{% endblock %}
+{% block darasa_content %}
+<div class="flex justify-between items-center mb-4">
+    <p class="text-xs font-bold text-slate-400">One space per class group + subject + term — auto-created from your assignments.</p>
+    <a href="{% url 'darasa:space_new' %}" class="as-btn">+ New space</a>
+</div>
+
+<div class="grid md:grid-cols-3 gap-3">
+    {% for s in spaces %}
+    <a href="{% url 'darasa:space_manage' s.pk %}" class="as-card hoverable p-0 overflow-hidden block">
+        <div class="dr-space-banner !h-16" style="background: {{ s.card_colour }}">
+            {% if s.image %}<img src="{{ s.image.url }}" alt="">{% endif %}
+            <div class="dr-space-initials">{{ s.initials }}</div>
+        </div>
+        <div class="p-3">
+            <p class="font-black text-sm text-[#0B2E63]">{{ s.subject.name }}</p>
+            <p class="text-[10px] font-bold text-slate-400">{{ s.stream }} · {{ s.term }}{% if s.is_revision %} · revision{% endif %}</p>
+            <div class="flex gap-3 mt-2">
+                <span class="text-[9px] font-bold text-slate-400">{{ s.units_n }} units</span>
+                <span class="text-[9px] font-bold text-slate-400">{{ s.students_n|default:'' }} learners</span>
+                {% if s.enrol_code %}<span class="text-[9px] font-black text-amber-600">code {{ s.enrol_code }}</span>{% endif %}
+            </div>
+        </div>
+    </a>
+    {% empty %}
+    <div class="as-card p-8 text-center col-span-3">
+        <p class="text-3xl mb-2">📚</p>
+        <p class="font-black text-[#0B2E63]">No Subject Spaces yet</p>
+        <p class="text-xs font-semibold text-slate-400 mt-1">They appear automatically for your class+subject assignments, or create one.</p>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

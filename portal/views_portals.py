@@ -22,6 +22,7 @@ from .models import (
     AdmissionEnquiry, AdmissionApplication, ApplicantDocument, AdmissionDecision,
     AdmissionLetter, GradeCapacity, AdmissionTransfer,
     FinalExamSetup, ResultBatch, LearnerFinalResult, FINAL_LEVELS, LEVEL_POINTS,
+    FeeStructure,
     level_from_score,
 )
 
@@ -424,47 +425,71 @@ def schedule_pdf(request, pk):
     els = []
     _pdf_header(els, school, branding, f"{sched.name.upper()} TIMETABLE", styles)
 
-    data = [['Day / date', 'Time'] + [g.name for g in grades]]
-    span_cmds = []
-    sep_rows = []
-    r = 1
-    for d in days:
-        data.append([''] * (2 + len(grades)))
-        sep_rows.append(r)
-        r += 1
-        start = r
-        for i, s in enumerate(sessions):
-            row = [Paragraph(f"<b>{d.date.strftime('%a %d/%m/%Y')}</b>", styles['DayCell']) if i == 0 else '', s.label]
-            for g in grades:
-                p = papers.get(d.id, {}).get(s.id, {}).get(g.id)
-                if p:
-                    names = ', '.join((f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)
-                                      for pt in p.paper_teachers.all())
-                    label = p.display_name
-                    row.append(Paragraph(f"<b>{label}</b><br/><font size=6.5>{names}</font>", styles['Cell']))
-                else:
-                    row.append('')
-            data.append(row)
+    def _build_table(scale):
+        """One table build at a given scale — thin day separators, scaled
+        fonts/padding — so the grid can squeeze onto a single page."""
+        cell = ParagraphStyle('CellS', parent=styles['Cell'],
+                              fontSize=7.5 * scale, leading=9.5 * scale)
+        day_cell = ParagraphStyle('DayCellS', parent=styles['DayCell'],
+                                  fontSize=9 * scale, leading=11 * scale)
+        data = [['Day / date', 'Time'] + [g.name for g in grades]]
+        span_cmds = []
+        sep_rows = set()
+        r = 1
+        for d in days:
+            data.append([''] * (2 + len(grades)))
+            sep_rows.add(r)
             r += 1
-        if len(sessions) > 1:
-            span_cmds.append(('SPAN', (0, start), (0, r - 1)))
-    w = doc.width
-    style_cmds = [
-        ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#cdced1')),
-        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f0f1f2')),
-        ('FONT', (0,0), (-1,0), 'Helvetica-Bold', 8),
-        ('FONT', (0,1), (1,-1), 'Helvetica-Bold', 7.5),
-        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-        ('TOPPADDING', (0,0), (-1,-1), 4), ('BOTTOMPADDING', (0,0), (-1,-1), 4),
-    ] + span_cmds
-    for sr in sep_rows:
-        style_cmds += [
-            ('BACKGROUND', (0,sr), (-1,sr), colors.HexColor('#f4f5f7')),
-            ('TOPPADDING', (0,sr), (-1,sr), 2),
-            ('BOTTOMPADDING', (0,sr), (-1,sr), 2),
-        ]
-    table = Table(data, colWidths=[28*mm, 16*mm] + [(w - 44*mm) / max(len(grades), 1)] * len(grades), repeatRows=1)
-    table.setStyle(TableStyle(style_cmds))
+            start = r
+            for i, s in enumerate(sessions):
+                row = [Paragraph(f"<b>{d.date.strftime('%a %d/%m/%Y')}</b>", day_cell) if i == 0 else '', s.label]
+                for g in grades:
+                    p = papers.get(d.id, {}).get(s.id, {}).get(g.id)
+                    if p:
+                        names = ', '.join((f'{pt.teacher.first_name} {pt.teacher.last_name}'.strip() or pt.teacher.user.username)
+                                          for pt in p.paper_teachers.all())
+                        label = p.display_name
+                        row.append(Paragraph(f"<b>{label}</b><br/><font size={6.5 * scale:.1f}>{names}</font>", cell))
+                    else:
+                        row.append('')
+                data.append(row)
+                r += 1
+            if len(sessions) > 1:
+                span_cmds.append(('SPAN', (0, start), (0, r - 1)))
+        style_cmds = [
+            ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#cdced1')),
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f0f1f2')),
+            ('FONT', (0,0), (-1,0), 'Helvetica-Bold', 8 * scale),
+            ('FONT', (0,1), (1,-1), 'Helvetica-Bold', 7.5 * scale),
+            ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+            ('TOPPADDING', (0,0), (-1,-1), 4 * scale), ('BOTTOMPADDING', (0,0), (-1,-1), 4 * scale),
+        ] + span_cmds
+        for sr in sep_rows:
+            style_cmds += [
+                ('BACKGROUND', (0,sr), (-1,sr), colors.HexColor('#f4f5f7')),
+                ('TOPPADDING', (0,sr), (-1,sr), 0),
+                ('BOTTOMPADDING', (0,sr), (-1,sr), 0),
+            ]
+        row_heights = [None] + [1.6 * mm if i in sep_rows else None
+                                for i in range(1, len(data))]
+        w = doc.width
+        t = Table(data, colWidths=[28*mm, 16*mm] + [(w - 44*mm) / max(len(grades), 1)] * len(grades),
+                  rowHeights=row_heights, repeatRows=1)
+        t.setStyle(TableStyle(style_cmds))
+        return t
+
+    # Shrink stepwise until the grid fits the space left after the
+    # letterhead and motto — the table must squeeze onto one page.
+    header_h = sum(f.wrap(doc.width, doc.height)[1] + f.getSpaceBefore() + f.getSpaceAfter()
+                   for f in els)
+    avail = doc.height - header_h - (10 * mm if school.motto else 2 * mm) - 5 * mm
+    scale = 1.0
+    table = _build_table(scale)
+    _, th = table.wrap(doc.width, doc.height)
+    while th > avail and scale > 0.35:
+        scale = round(scale - 0.05, 2)
+        table = _build_table(scale)
+        _, th = table.wrap(doc.width, doc.height)
     els.append(table)
     if school.motto:
         from reportlab.platypus import Spacer
@@ -679,41 +704,105 @@ def admission_letter_pdf(request, pk):
         school=school, application=app,
         defaults={'ref_no': f"ADM/{app.created_at.year}/{app.pk:04d}"})
 
+    blank = request.GET.get('blank') == '1'
+    FILL = '_____________________'
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name='Small', fontSize=8, textColor=colors.HexColor('#5d5f60')))
-    styles.add(ParagraphStyle(name='Body', fontSize=11, leading=16))
+    styles.add(ParagraphStyle(name='Body', fontSize=11, leading=17))
 
     resp = HttpResponse(content_type='application/pdf')
     resp['Content-Disposition'] = f'inline; filename="admission_letter_{letter.ref_no.replace("/", "_")}.pdf"'
     doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=15*mm, bottomMargin=15*mm)
     els = []
     _pdf_header(els, school, branding, "ADMISSION LETTER", styles)
-    els.append(Paragraph(f"Ref: {letter.ref_no} &nbsp;&nbsp;&nbsp; Date: {datetime.now():%d/%m/%Y}", styles['Small']))
-    els.append(Spacer(1, 14))
-    els.append(Paragraph(f"The Parent / Guardian of {app.full_name}", styles['Body']))
-    els.append(Spacer(1, 10))
+
+    active_term = AcademicTerm.objects.filter(school=school, is_active=True).first()
+    report_date = active_term.start_date.strftime('%d/%m/%Y') if active_term and active_term.start_date else "the school's opening date"
     grade_txt = app.grade_sought.name if app.grade_sought else "—"
     stream_txt = f" ({app.stream_sought.name})" if app.stream_sought else ""
-    els.append(Paragraph(
-        f"We are pleased to offer <b>{app.full_name}</b> admission to "
-        f"<b>{grade_txt}{stream_txt}</b> for {app.created_at.year}. Please report on the school's "
-        f"opening date with the items listed below.", styles['Body']))
-    els.append(Spacer(1, 12))
-    rows = [['Admission no.', 'Assigned on admission'], ['Grade / stream', f"{grade_txt}{stream_txt}"],
-            ['Fees payable', 'As per the current fees structure'], ['Items required', 'School requirements list']]
+
+    fees = list(FeeStructure.objects.filter(
+        school=school, grade=app.grade_sought,
+    ).select_related('category').order_by('academic_term__start_date', 'category__name')) if app.grade_sought else []
+
+    body = []
+    body.append(Paragraph(f"Ref: {letter.ref_no} &nbsp;&nbsp;&nbsp; Date: {datetime.now():%d/%m/%Y}", styles['Small']))
+    body.append(Spacer(1, 16))
+    if blank:
+        body.append(Paragraph(f"The Parent / Guardian: {FILL}<br/>of student: {FILL}", styles['Body']))
+        body.append(Spacer(1, 12))
+        body.append(Paragraph(
+            f"We are pleased to offer {FILL} admission to {FILL} "
+            f"for the academic year {FILL}. Please report on {FILL} "
+            "with the items listed below.", styles['Body']))
+    else:
+        body.append(Paragraph(f"The Parent / Guardian of {app.full_name}", styles['Body']))
+        body.append(Spacer(1, 12))
+        body.append(Paragraph(
+            f"We are pleased to offer <b>{app.full_name}</b> admission to "
+            f"<b>{grade_txt}{stream_txt}</b> for {app.created_at.year}. Please report on "
+            f"<b>{report_date}</b> with the items listed below.", styles['Body']))
+    body.append(Spacer(1, 14))
+    rows = [
+        ['Admission no.', FILL if blank else 'Assigned on admission'],
+        ['Reporting date', FILL if blank else report_date],
+        ['Fees payable', 'As per the fee schedule below' if fees else 'As per the current fees structure'],
+        ['Items required', 'School requirements list'],
+    ]
     t = Table(rows, colWidths=[45*mm, None])
     t.setStyle(TableStyle([('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#e8eaec')),
                            ('FONT', (0,0), (-1,-1), 'Helvetica', 10),
                            ('FONT', (0,0), (0,-1), 'Helvetica-Bold', 10),
                            ('TOPPADDING', (0,0), (-1,-1), 6), ('BOTTOMPADDING', (0,0), (-1,-1), 6)]))
-    els.append(t)
-    els.append(Spacer(1, 30))
+    body.append(t)
+
+    if fees:
+        body.append(Spacer(1, 14))
+        body.append(Paragraph(f"<b>Fee schedule — {grade_txt}</b>", styles['Body']))
+        body.append(Spacer(1, 6))
+        multi_term = len({fs.term for fs in fees}) > 1
+        fee_rows = [['Fee item', 'Amount (KES)'] + (['Term'] if multi_term else [])]
+        for fs in fees:
+            row = [fs.category.name, f"{fs.amount:,.2f}"]
+            if multi_term:
+                row.append(fs.term)
+            fee_rows.append(row)
+        total = sum(fs.amount for fs in fees)
+        fee_rows.append(['Total', f"{total:,.2f}"] + ([''] if multi_term else []))
+        ft = Table(fee_rows, colWidths=[70*mm, 40*mm] + ([None] if multi_term else []))
+        ft.setStyle(TableStyle([
+            ('GRID', (0,0), (-1,-1), 0.4, colors.HexColor('#e8eaec')),
+            ('FONT', (0,0), (-1,-1), 'Helvetica', 10),
+            ('FONT', (0,0), (-1,0), 'Helvetica-Bold', 10),
+            ('FONT', (0,-1), (-1,-1), 'Helvetica-Bold', 10),
+            ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f3f4f6')),
+            ('ALIGN', (1,0), (1,-1), 'RIGHT'),
+            ('TOPPADDING', (0,0), (-1,-1), 5), ('BOTTOMPADDING', (0,0), (-1,-1), 5)]))
+        body.append(ft)
+
+    # One page ONLY (FB-2026-00088/89): the body zone reserves ~55% of the
+    # printable page so the signature block + stamp always land on page 1.
+    body_zone = Table([[body]], colWidths=[doc.width],
+                      rowHeights=[int((A4[1] - 30*mm) * 0.55)])
+    body_zone.setStyle(TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'TOP'),
+        ('LEFTPADDING', (0,0), (-1,-1), 0), ('RIGHTPADDING', (0,0), (-1,-1), 0),
+        ('TOPPADDING', (0,0), (-1,-1), 0), ('BOTTOMPADDING', (0,0), (-1,-1), 0)]))
+    els.append(body_zone)
+    els.append(Spacer(1, 16))
     sig = []
     if branding and branding.head_signature:
         try: sig.append(Image(branding.head_signature.path, width=40*mm, height=15*mm))
         except Exception: pass
     if branding and branding.school_stamp:
-        try: sig.append(Image(branding.school_stamp.path, width=104*mm, height=104*mm, hAlign='RIGHT'))
+        try:
+            # Real-size stamp (~30mm), aspect preserved — the old fixed
+            # 104mm image spilled the letter onto a second page (FB-93).
+            from reportlab.lib.utils import ImageReader
+            iw, ih = ImageReader(branding.school_stamp.path).getSize()
+            side = 30*mm
+            scale = min(side / iw, side / ih)
+            sig.append(Image(branding.school_stamp.path, width=iw*scale, height=ih*scale, hAlign='RIGHT'))
         except Exception: pass
     if sig:
         t2 = Table([sig], colWidths=[doc.width/len(sig)]*len(sig))
@@ -722,7 +811,7 @@ def admission_letter_pdf(request, pk):
     els.append(Paragraph(f"Yours faithfully,<br/><b>{(branding.head_name if branding and branding.head_name else '________________')}</b><br/>"
                          f"{branding.get_head_designation_display() if branding else 'Head of Institution'}", styles['Body']))
     if school.motto:
-        els.append(Spacer(1, 20))
+        els.append(Spacer(1, 14))
         els.append(Paragraph(f"<para alignment='center'><i>{school.motto}</i></para>", styles['Small']))
     doc.build(els)
     return resp
@@ -986,6 +1075,85 @@ def result_slip_pdf(request, pk, student_id):
                          f"{branding.get_head_designation_display() if branding else 'Head of Institution'}", styles['Normal']))
     if school.motto:
         els.append(Paragraph(f"<para alignment='center'><i>{school.motto}</i></para>", styles['Small']))
+    doc.build(els)
+    return resp
+
+
+@login_required
+def analysis_batch_pdf(request, pk):
+    """Whole-batch final analysis as a branded PDF register — rank order,
+    per-subject levels, totals and means."""
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.platypus import (BaseDocTemplate, Frame, PageTemplate,
+                                    Table, TableStyle, Paragraph)
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+
+    school = _school(request)
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+    batch = get_object_or_404(ResultBatch.objects.select_related('setup', 'setup__grade'),
+                              pk=pk, school=school)
+    branding = SchoolBranding.objects.filter(school=school).first()
+    subjects, students, results, ranking, subj_stats, _n = _batch_stats(batch)
+
+    resp = HttpResponse(content_type='application/pdf')
+    resp['Content-Disposition'] = (f'inline; filename="{batch.setup.exam_type}_'
+                                   f'{batch.setup.year}_analysis.pdf"')
+    doc = BaseDocTemplate(resp, pagesize=landscape(A4), topMargin=12*mm,
+                          bottomMargin=30*mm, leftMargin=12*mm, rightMargin=12*mm)
+    frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id='normal')
+
+    def _footer(c, d):
+        from .views import _draw_pdf_signature_footer
+        _draw_pdf_signature_footer(c, d, branding=branding, user=request.user,
+                                   officer_role='Timetabler')
+
+    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name='Small', fontSize=8,
+                              textColor=colors.HexColor('#5d5f60')))
+    els = []
+    _pdf_header(els, school, branding,
+                f"{batch.setup.exam_type} {batch.setup.year} — {batch.setup.grade.name.upper()} FINAL ANALYSIS",
+                styles)
+
+    cell = ParagraphStyle('ACell', fontSize=7.5, leading=9)
+    headers = ['Rank', 'Adm No', 'Learner'] + [s.name for s in subjects] + ['Pts', 'Mean']
+    rows = [headers]
+    for r in ranking:
+        s = r['student']
+        own = results.get(s.id, {})
+        rows.append([str(r['rank']), s.admission_number,
+                     Paragraph(f"{s.first_name} {s.last_name}", cell)]
+                    + [own[sub.id].level if sub.id in own else '—' for sub in subjects]
+                    + [str(r['pts']), f"{r['mean']:.1f}"])
+    # subject-mean summary row
+    rows.append(['', '', Paragraph('<b>Subject mean (pts)</b>', cell)]
+                + [f"{st['mean']:.1f}" if st['n'] else '—' for st in subj_stats]
+                + ['', ''])
+
+    subj_w = (doc.width - 12*mm - 22*mm - 60*mm - 14*mm - 14*mm) / max(len(subjects), 1)
+    table = Table(rows, repeatRows=1,
+                  colWidths=[12*mm, 22*mm, 60*mm] + [subj_w]*len(subjects) + [14*mm, 14*mm])
+    style_cmds = [
+        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cdced1')),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f0f1f2')),
+        ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 7.5),
+        ('FONT', (0, 1), (-1, -1), 'Helvetica', 7.5),
+        ('ALIGN', (0, 0), (1, -1), 'CENTER'),
+        ('ALIGN', (3, 0), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 3),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#f0f1f2')),
+        ('FONT', (0, -1), (-1, -1), 'Helvetica-Bold', 7.5),
+    ]
+    table.setStyle(TableStyle(style_cmds))
+    els.append(table)
     doc.build(els)
     return resp
 

@@ -1,4 +1,5 @@
 {% extends 'staffops/base_ops.html' %}
+{% load custom_filters %}
 {% block title %}{{ sheet.reference }} | Mwalimu Ease{% endblock %}
 {% block extra_css %}
 {% include 'certificates/manage/partials/styles.html' %}
@@ -39,14 +40,28 @@
 
 <div class="cm-card p-8" id="gatePass">
     <div class="text-center border-b-2 border-slate-900 pb-4 mb-6">
-        <h2 class="text-2xl font-black tracking-tight">STUDENT LEAVE-OUT SHEET</h2>
-        <p class="text-sm font-bold text-slate-600 mt-1">{{ school.name|default:"School" }} · Ref: <span class="font-black">{{ sheet.reference }}</span></p>
+        {% if branding and branding.logo %}
+        <img src="{{ branding.logo.url }}" alt="School logo" class="w-16 h-16 object-contain mx-auto mb-2">
+        {% endif %}
+        <h2 class="text-xl font-black tracking-wide">{{ branding.report_card_name|default:school.name|upper }}</h2>
+        <p class="text-[11px] font-semibold text-slate-500 mt-0.5">
+            {% if school.motto %}{{ school.motto }} &middot; {% endif %}
+            {% if school.address %}{{ school.address }} &middot; {% endif %}
+            {% if school.phone %}Tel: {{ school.phone }}{% endif %}
+            {% if school|public_email %} &middot; {{ school|public_email }}{% endif %}
+        </p>
+        <h3 class="text-lg font-black tracking-tight mt-4">STUDENT LEAVE-OUT SHEET</h3>
+        <p class="text-sm font-bold text-slate-600 mt-1">Ref: <span class="font-black">{{ sheet.reference }}</span></p>
     </div>
 
+    <p class="text-sm border-y border-slate-200 py-3 mb-4 whitespace-nowrap overflow-x-auto">
+        <span class="cm-label">Name:</span> <span class="font-black">{{ sheet.student.first_name }} {{ sheet.student.last_name }}</span>
+        &nbsp;&nbsp;&nbsp;<span class="cm-label">Admission No:</span> <span class="font-black">{{ sheet.student.admission_number }}</span>
+        &nbsp;&nbsp;&nbsp;<span class="cm-label">Grade:</span> <span class="font-bold">{{ sheet.student.grade.name|default:"—" }}</span>
+        &nbsp;&nbsp;&nbsp;<span class="cm-label">Stream:</span> <span class="font-bold">{{ sheet.student.stream.name|default:"—" }}</span>
+    </p>
+
     <div class="grid md:grid-cols-2 gap-x-8 gap-y-4 text-sm">
-        <div><span class="cm-label">Student</span><p class="font-black text-lg">{{ sheet.student.first_name }} {{ sheet.student.last_name }}</p></div>
-        <div><span class="cm-label">Admission No</span><p class="font-black text-lg">{{ sheet.student.admission_number }}</p></div>
-        <div><span class="cm-label">Class</span><p class="font-bold">{% if sheet.student.grade %}{{ sheet.student.grade.name }}{% if sheet.student.stream %} {{ sheet.student.stream.name }}{% endif %}{% else %}—{% endif %}</p></div>
         <div><span class="cm-label">Status</span><p class="font-bold">{{ sheet.get_status_display }}</p></div>
         <div><span class="cm-label">Reason for leaving</span><p class="font-bold">{{ sheet.reason }}</p></div>
         <div><span class="cm-label">Departure date &amp; time</span><p class="font-bold">{{ sheet.departure_at|date:"l, M d Y · H:i" }}</p></div>

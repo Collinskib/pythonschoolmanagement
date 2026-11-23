@@ -22,6 +22,7 @@ urlpatterns = [
     # 1. Public / SEO
     path('', views.landing_page, name='landing'),
     path('manifest.json', views.pwa_manifest, name='pwa_manifest'),
+    path('brochure/', views.brochure_page, name='brochure'),
     path('about/', views.about_page, name='about'),
     path('support/', views.support_page, name='support'),
     path('contact/', views.contact_page, name='contact'),
@@ -40,6 +41,7 @@ urlpatterns = [
     path('news/', views.BlogHomeView.as_view(), name='blog_home'),
     path('news/category/<slug:slug>/', views.BlogCategoryListView.as_view(), name='blog_category'),
     path('news/<slug:slug>/', views.BlogPostDetailView.as_view(), name='blog_detail'),
+    path('news/<slug:slug>/pdf/', views.blog_post_pdf, name='blog_post_pdf'),
     path('api/blog/create/', api.blog_api_create, name='blog_api_create'),
 
     # API for the Next.js frontend
@@ -130,6 +132,7 @@ urlpatterns = [
 
     # 5. Teacher Management
     path('teachers/', views.teacher_list, name='teacher_list'),
+    path('teachers/pdf/', views.teachers_list_pdf, name='teachers_list_pdf'),
     path('teachers/add/', views.add_teacher, name='add_teacher'),
     path('teachers/<int:pk>/edit/', views.edit_teacher, name='edit_teacher'),
     path('teachers/<int:pk>/delete/', views.delete_teacher, name='delete_teacher'),
@@ -196,6 +199,7 @@ urlpatterns = [
     path('payments/<slug:feature_code>/select/', payment_views.payment_select_students, name='payment_select'),
     path('payments/<slug:feature_code>/students.json', payment_views.payment_students_json, name='payment_students_json'),
     path('payments/r/<str:reference>/', payment_views.payment_request_detail, name='payment_request_detail'),
+    path('payments/r/<str:reference>/doc/<str:kind>/', payment_views.payment_request_doc, name='payment_request_doc'),
     path('payments/r/<str:reference>/wa-open/', payment_views.payment_whatsapp_open, name='payment_whatsapp_open'),
     path('payments/r/<str:reference>/cancel/', payment_views.payment_request_cancel, name='payment_request_cancel'),
     path('reports/progress/pdf/', views.progress_report_pdf, name='progress_report_pdf'),
@@ -220,6 +224,7 @@ urlpatterns = [
     path('library/borrowings/', views.borrowing_list, name='borrowing_list'),
     path('library/return/<int:pk>/', views.return_book, name='return_book'),
     path('library/borrowings/<int:pk>/letter/', views.borrowing_letter, name='borrowing_letter'),
+    path('library/letters/', views.library_letter, name='library_letter'),
     path('library/borrowings/<int:pk>/renew/', views.renew_borrowing, name='renew_borrowing'),
     path('library/ajax/get-filtered-students/', views.get_filtered_students, name='get_filtered_students'),
     path('library/policies/', views.borrowing_policies, name='borrowing_policies'),
@@ -239,6 +244,7 @@ urlpatterns = [
     path('finance/', views.finance_dashboard, name='finance_dashboard'),
     path('finance/export/', views.finance_dashboard_export, name='finance_dashboard_export'),
     path('finance/reminders/send/', views.finance_send_reminders, name='finance_send_reminders'),
+    path('finance/reminders/slips/', views.fee_reminder_slips_pdf, name='fee_reminder_slips_pdf'),
     path('finance/categories/', views.fee_categories, name='fee_categories'),
     path('finance/categories/delete/<int:pk>/', views.delete_fee_category, name='delete_fee_category'),
     path('finance/categories/<int:pk>/edit/', views.edit_fee_category, name='edit_fee_category'),
@@ -249,6 +255,13 @@ urlpatterns = [
     path('finance/student/<int:student_id>/', views.student_finance_detail, name='student_finance_detail'),
     path('finance/student/<int:student_id>/assign/', views.assign_fee_individual, name='assign_fee_individual'),
     path('finance/payment/record/', views.record_payment, name='record_payment'),
+    path('finance/payment/transfer/', views.transfer_credit, name='transfer_credit'),
+    path('finance/transfer/<int:transfer_id>/', views.transfer_documents, name='transfer_documents'),
+    path('finance/transfer/<int:transfer_id>/receipt/', views.transfer_receipt, name='transfer_receipt'),
+    path('finance/transfer/<int:transfer_id>/note.pdf', views.transfer_note_pdf, name='transfer_note_pdf'),
+    path('license-certificate/', views.license_certificate, name='license_certificate'),
+    path('license-certificate/preview.png', views.license_certificate_preview, name='license_certificate_preview'),
+    path('license-certificate/download.pdf', views.license_certificate_pdf, name='license_certificate_pdf'),
     path('finance/student-search/', views.finance_student_search, name='finance_student_search'),
     path('finance/student-fees/<int:student_id>/', views.finance_student_fees, name='finance_student_fees'),
     path('finance/receipt/<str:group>/', views.payment_receipt_group, name='payment_receipt_group'),
@@ -332,6 +345,7 @@ urlpatterns = [
     path('support-staff/add/', views.add_support_staff, name='add_support_staff'),
     path('support-staff/list/', views.list_support_staff, name='support_staff_list'),
     path('support-staff/list/download/', views.download_support_staff_list_excel, name='download_support_staff_list'),
+    path('support-staff/list/download/pdf/', views.support_staff_list_pdf, name='support_staff_list_pdf'),
     path('support-staff/edit/<int:pk>/', views.edit_support_staff, name='edit_support_staff'),
     path('support-staff/access/<int:pk>/toggle/', views.toggle_support_staff_access, name='toggle_support_staff_access'),
     path('support-staff/delete/<int:pk>/', views.delete_support_staff, name='delete_support_staff'),
@@ -398,16 +412,26 @@ urlpatterns = [
     path('analysis/batch/<int:pk>/template/', views_portals.analysis_excel_template, name='analysis_excel_template'),
     path('analysis/batch/<int:pk>/upload/', views_portals.analysis_excel_upload, name='analysis_excel_upload'),
     path('analysis/batch/<int:pk>/slip/<int:student_id>/', views_portals.result_slip_pdf, name='result_slip_pdf'),
+    path('analysis/batch/<int:pk>/pdf/', views_portals.analysis_batch_pdf, name='analysis_batch_pdf'),
 
     # Login Update blueprint v1.1 — role portals (PIN sign-in)
     path('portals/<str:role>/', views_loginupdate.module_signin, name='module_signin'),
     path('portal-accounts/', views_loginupdate.portal_accounts, name='portal_accounts'),
     path('portal-accounts/<int:pk>/toggle/', views_loginupdate.portal_account_toggle, name='portal_account_toggle'),
     path('portal-accounts/<int:pk>/reset-pin/', views_loginupdate.portal_account_reset_pin, name='portal_account_reset_pin'),
+    path('staff-credentials/', views_loginupdate.staff_credentials, name='staff_credentials'),
+    path('staff-credentials/print/', views_loginupdate.staff_credentials_print, name='staff_credentials_print'),
 
     # Student portal (admission no + PIN)
     path('student-portal/', views_loginupdate.student_signin, name='student_signin'),
     path('student-portal/home/', views_loginupdate.student_home, name='student_home'),
+    path('student-portal/documents/', views_loginupdate.student_documents, name='student_documents'),
+    path('student-portal/documents/report/<int:assessment_id>/', views_loginupdate.student_report, name='student_report'),
+    path('student-portal/documents/transcript/', views_loginupdate.student_transcript, name='student_transcript'),
+    path('student-portal/documents/progress/', views_loginupdate.student_progress_pdf, name='student_progress_pdf'),
+    path('student-portal/documents/certificate/<int:pk>/', views_loginupdate.student_certificate, name='student_certificate'),
+    path('student-portal/documents/leaving/<int:pk>/', views_loginupdate.student_leaving_cert, name='student_leaving_cert'),
+    path('student-portal/documents/clearance/', views_loginupdate.student_clearance_certificate, name='student_clearance_certificate'),
     path('student-portal/logout/', views_loginupdate.student_logout, name='student_logout'),
 
     # Mwalimu Hub member portal
@@ -416,6 +440,9 @@ urlpatterns = [
     path('hub-portal/pay/', views_loginupdate.hub_confirm_payment, name='hub_confirm_payment'),
     path('hub-portal/logout/', views_loginupdate.hub_logout, name='hub_logout'),
     path('hub-portal/manage/', views_loginupdate.hub_manage, name='hub_manage'),
+    path('hub-portal/resources/<int:pk>/file/', views_loginupdate.hub_resource_file, name='hub_resource_file'),
+    path('hub-portal/members/<int:pk>/doc/<str:kind>/', views_loginupdate.hub_member_doc, name='hub_member_doc'),
+    path('hub-portal/docs/<int:pk>/', views_loginupdate.hub_member_document, name='hub_member_document'),
     path('hub-portal/publish/<int:paper_id>/', views_loginupdate.publish_to_hub, name='publish_to_hub'),
 
     # Public document verification

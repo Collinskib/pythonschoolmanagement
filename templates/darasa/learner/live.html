@@ -1,0 +1,68 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}Live Classes{% endblock %}
+{% block content %}
+<h1 class="text-xl font-black text-[#0B2E63] mb-1">Live Classes</h1>
+<p class="text-xs font-semibold text-slate-400 mb-3">Join opens a few minutes before class — tap to test your device first.</p>
+
+{% if rows %}
+<div class="space-y-2">
+    {% for r in rows %}
+    <div class="dr-card dr-card-pad">
+        <div class="flex items-center gap-3">
+            <div class="text-center w-11 flex-shrink-0">
+                <p class="text-[9px] font-black uppercase text-slate-400">{{ r.s.start_at|date:'D' }}</p>
+                <p class="font-black text-[#0B2E63]">{{ r.s.start_at|date:'j' }}</p>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="font-black text-xs text-slate-800 truncate">{{ r.s.title }}</p>
+                <p class="text-[9px] font-bold text-slate-400">
+                    {{ r.s.start_at|date:'H:i' }}–{{ r.s.end_at|date:'H:i' }}
+                    {% if r.s.subject %}· {{ r.s.subject.name }}{% endif %} · {{ r.s.host }}</p>
+                {% if r.attendance %}
+                <p class="text-[9px] font-black mt-0.5 {% if r.attendance.status == 'ABSENT' %}text-rose-600{% else %}text-emerald-600{% endif %}">
+                    {{ r.attendance.get_status_display }}{% if r.attendance.minutes %} · {{ r.attendance.minutes }} min{% endif %}</p>
+                {% endif %}
+            </div>
+            {% if r.s.status == 'LIVE' or r.s.status == 'SCHEDULED' %}
+                {% if r.allowed %}
+                <a href="{% url 'darasa:join' r.s.pk %}" class="dr-btn dr-btn-green dr-btn-sm">
+                    {% if r.s.status == 'LIVE' %}Join now{% else %}Join{% endif %}</a>
+                {% else %}
+                <span class="dr-chip dr-chip-grey" title="{{ r.reason }}">
+                    {% if 'fee' in r.reason|lower %}Fee hold{% else %}Closed{% endif %}</span>
+                {% endif %}
+            {% elif r.s.status == 'CANCELLED' %}
+            <span class="dr-chip dr-chip-grey">Cancelled</span>
+            {% else %}
+            <span class="dr-chip dr-chip-grey">Ended</span>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="dr-card dr-empty">
+    <div class="face">📅</div>
+    <h3>No classes on the schedule</h3>
+    <p>When your Mwalimu plans a live class it will appear here with a Join button.</p>
+</div>
+{% endif %}
+
+{% if recordings %}
+<p class="dr-section-title">Recordings to watch</p>
+<div class="space-y-2">
+    {% for r in recordings %}
+    <a href="{% url 'darasa:recording_watch' r.pk %}" class="dr-card dr-card-pad !p-3 flex items-center gap-3">
+        <div class="dr-item-ico sess">▶️</div>
+        <div class="flex-1 min-w-0">
+            <p class="font-bold text-xs truncate">{{ r.session.title }}</p>
+            <p class="text-[9px] font-bold text-slate-400">
+                {% if r.session.subject %}{{ r.session.subject.name }} · {% endif %}{{ r.session.start_at|date:'d M' }}
+                {% if r.expires_at %} · available until {{ r.expires_at|date:'d M' }}{% endif %}</p>
+        </div>
+        <span class="as-mini as-mini-blue">Watch</span>
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

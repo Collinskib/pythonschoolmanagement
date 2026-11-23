@@ -1,0 +1,18 @@
+{% extends 'darasa/base_staff.html' %}
+{% load darasa_extras %}
+{% block darasa_title %}Poll · {{ poll.question }}{% endblock %}
+{% block darasa_content %}
+<a href="{% url 'darasa:space_manage' space.pk %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← {{ space.subject.name }}</a>
+<div class="as-card p-5 mt-2 max-w-xl">
+    <h2 class="font-black text-[#0B2E63]">{{ poll.question }}</h2>
+    <p class="text-[10px] font-bold text-slate-400 mb-3">{{ total }} vote{{ total|pluralize }} · {{ space.stream }}</p>
+    {% for opt in poll.options %}
+    {% with tally|get_item:forloop.counter0 as n %}
+    <div class="mb-2">
+        <div class="flex justify-between text-xs font-bold mb-0.5"><span>{{ opt }}</span><span>{{ n }} · {% widthratio n total 100 %}%</span></div>
+        <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-[#0066CB]" style="width: {% widthratio n total 100 %}%"></div></div>
+    </div>
+    {% endwith %}
+    {% endfor %}
+</div>
+{% endblock %}

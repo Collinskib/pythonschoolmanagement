@@ -1,0 +1,123 @@
+{% extends 'darasa/base_learner.html' %}
+{% block title %}{{ a.item.title }}{% endblock %}
+{% block content %}
+<a href="{% url 'darasa:unit' a.item.unit_id %}" class="text-[10px] font-black text-[#0066CB] uppercase tracking-widest">← {{ a.item.unit.title }}</a>
+
+<div class="dr-card dr-card-pad mt-2">
+    <div class="flex items-start justify-between gap-2">
+        <div>
+            <h1 class="font-black text-lg text-[#0B2E63] leading-tight">{{ a.item.title }}</h1>
+            <p class="text-[9px] font-bold text-slate-400 mt-0.5">
+                {{ a.item.unit.space.subject.name }} · {{ a.get_atype_display }} · out of {{ a.max_score }}</p>
+        </div>
+        {% if a.late_rule == 'NO_LATE' %}<span class="dr-chip dr-chip-grey">Strict deadline</span>
+        {% elif a.late_rule == 'PENALTY' %}<span class="dr-chip dr-chip-soon">-{{ a.penalty_pct }}%/day late</span>
+        {% else %}<span class="dr-chip dr-chip-new">Free resubmit</span>{% endif %}
+    </div>
+    <div class="mt-2 rounded-xl {% if due and due < now and not allowed %}bg-rose-50{% else %}bg-[#EAF2FD]{% endif %} p-3">
+        <p class="text-xs font-black text-[#0B2E63]">Due {{ due|date:'l d F · H:i' }}</p>
+        {% if a.cutoff_at %}<p class="text-[9px] font-bold text-slate-400">Last chance to submit: {{ a.cutoff_at|date:'d M H:i' }}</p>{% endif %}
+        {% if a.opens_at and a.opens_at > now %}<p class="text-[9px] font-bold text-amber-600">Opens {{ a.opens_at|date:'d M H:i' }}</p>{% endif %}
+    </div>
+    {% if a.instructions %}
+    <div class="dr-note-body mt-3 text-xs">{{ a.instructions|safe }}</div>
+    {% endif %}
+    {% if a.exam_link %}
+    <div class="mt-3 rounded-xl bg-amber-50 p-3 flex items-center gap-3">
+        <div class="dr-item-ico task">📝</div>
+        <div class="flex-1">
+            <p class="font-black text-xs text-amber-900">This task is a timed exam.</p>
+            <p class="text-[9px] font-bold text-amber-600">It opens in your exam portal — Darasa only records that you did it.</p>
+        </div>
+        <a href="/exam/{{ a.exam_link.token }}/" class="as-mini as-mini-amber">Open</a>
+    </div>
+    {% endif %}
+</div>
+
+{# ---- attempts + receipts ---- #}
+{% if attempts %}
+<p class="dr-section-title">Your submissions</p>
+<div class="space-y-2">
+    {% for sub in attempts %}
+    <div class="dr-card dr-card-pad !p-3">
+        <div class="flex items-center gap-3">
+            <div class="dr-item-ico {% if sub.released %}poll{% else %}task{% endif %} !w-9 !h-9">🧾</div>
+            <div class="flex-1 min-w-0">
+                <p class="font-black text-xs">Attempt {{ sub.attempt_no }} — {{ sub.get_status_display }}</p>
+                <p class="text-[9px] font-bold text-slate-400">
+                    {{ sub.submitted_at|date:'d M H:i'|default:'—' }}
+                    {% if sub.late_minutes %} · {{ sub.late_minutes }} min late{% endif %}
+                    {% if sub.receipt_no %} · receipt {{ sub.receipt_no }}{% endif %}</p>
+                {% if sub.released %}
+                <p class="font-black text-sm text-[#0B2E63] mt-1">{{ sub.adjusted_score }} / {{ a.max_score }}
+                    {% if sub.penalty_applied %}<span class="text-[9px] text-rose-500">(incl. late penalty)</span>{% endif %}</p>
+                {% if sub.comment %}<p class="text-[10px] font-semibold text-slate-500 mt-1 bg-slate-50 rounded-lg p-2">“{{ sub.comment }}”</p>{% endif %}
+                {% elif sub.status != 'DRAFT' %}
+                <p class="text-[9px] font-bold text-[#0066CB] mt-1">With your Mwalimu — marks come here when released.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{# ---- submit / draft form ---- #}
+{% if allowed %}
+<div class="dr-card dr-card-pad mt-3">
+    <p class="font-black text-xs text-[#0B2E63] mb-2">
+        {% if draft %}Continue your draft{% else %}Do the work{% endif %}</p>
+    <form method="post" action="{% url 'darasa:submission_save' a.pk %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if a.atype == 'TYPED' or a.atype == 'GROUP' %}
+        <label class="as-label">Your answer</label>
+        <textarea name="text_answer" rows="7" class="as-input mb-2" placeholder="Type your answer here…">{% if draft %}{{ draft.text_answer }}{% endif %}</textarea>
+        {% endif %}
+        {% if a.atype == 'GROUP' %}
+        <label class="as-label">Group members</label>
+        <input name="group_label" class="as-input mb-2" maxlength="60" placeholder="Names of your group" value="{% if draft %}{{ draft.group_label }}{% endif %}">
+        {% endif %}
+        {% if a.atype != 'TYPED' %}
+        <label class="as-label">Attach files (up to {{ settings.submission_file_limit_mb }} MB each)</label>
+        <input type="file" name="files" multiple class="as-input mb-2">
+        {% if draft and draft.files.all %}
+        <div class="space-y-1 mb-2">
+            {% for f in draft.files.all %}
+            <div class="flex items-center gap-2 text-xs font-bold bg-slate-50 rounded-lg p-2">
+                <span class="flex-1 truncate">{{ f.filename }}</span>
+                <button class="as-mini as-mini-rose" formaction="{% url 'darasa:submission_file_delete' a.pk f.pk %}">Remove</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endif %}
+        <div class="flex gap-2 mt-2">
+            <button name="draft" value="1" class="dr-btn dr-btn-ghost flex-1">Save draft</button>
+            <button name="submit" value="1" class="dr-btn dr-btn-green flex-1">Submit</button>
+        </div>
+    </form>
+</div>
+
+{# ---- extension request ---- #}
+<div class="dr-card dr-card-pad mt-3">
+    <p class="font-black text-xs text-[#0B2E63]">Need more time?</p>
+    {% if extension %}
+    <p class="text-[10px] font-bold mt-1 {% if extension.status == 'APPROVED' %}text-emerald-600{% elif extension.status == 'DECLINED' %}text-rose-600{% else %}text-amber-600{% endif %}">
+        {% if extension.status == 'PENDING' %}Request sent — waiting for your Mwalimu.
+        {% elif extension.status == 'APPROVED' %}Approved — new deadline {{ extension.new_due_at|date:'d M H:i' }}
+        {% else %}Declined — submit by the due date.{% endif %}</p>
+    {% else %}
+    <form method="post" action="{% url 'darasa:extension_request' a.pk %}" class="mt-2 space-y-2">
+        {% csrf_token %}
+        <input name="reason" class="as-input" maxlength="255" placeholder="Tell your Mwalimu why…" required>
+        <button class="dr-btn dr-btn-ghost dr-btn-sm">Request extension</button>
+    </form>
+    {% endif %}
+</div>
+{% else %}
+<div class="dr-card dr-card-pad mt-3 text-center">
+    <p class="font-black text-sm text-[#0B2E63]">{{ reason|default:'Submissions are closed.' }}</p>
+    {% if latest and resubmit_open %}<p class="text-[10px] font-bold text-emerald-600 mt-1">You may resubmit until {{ a.resubmit_until|date:'d M H:i' }}.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

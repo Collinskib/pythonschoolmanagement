@@ -1,0 +1,32 @@
+{% extends 'staffops/base_ops.html' %}
+{% block ops_content %}
+<h1 class="text-lg font-black text-[#0B2E63] mb-3">Mwalimu Darasa — schedule</h1>
+<div class="as-card p-4 mb-4 flex flex-wrap gap-3 items-center">
+    <span class="as-badge as-badge-rose">Live now: {{ live_now }}</span>
+    <span class="as-badge as-badge-sky">Scheduled: {{ counts.SCHEDULED|default:0 }}</span>
+    <span class="as-badge as-badge-green">Held: {{ counts.ENDED|default:0 }}</span>
+    <span class="as-badge as-badge-amber">Cancelled: {{ counts.CANCELLED|default:0 }}</span>
+    <form method="get" class="ml-auto flex gap-2">
+        <input type="date" name="date" class="as-input !w-auto !py-2" value="{{ params.date }}">
+        <button class="as-btn-ghost">Filter</button>
+    </form>
+</div>
+<div class="as-card overflow-x-auto">
+    <table class="min-w-full">
+        <thead><tr><th class="as-th">When</th><th class="as-th">Class</th><th class="as-th">Subject</th><th class="as-th">Teacher</th><th class="as-th">Status</th></tr></thead>
+        <tbody>
+        {% for s in sessions %}
+        <tr class="border-t border-slate-100">
+            <td class="as-td whitespace-nowrap"><p class="font-black">{{ s.start_at|date:'d M' }}</p><p class="text-[10px] text-slate-400">{{ s.start_at|date:'H:i' }}</p></td>
+            <td class="as-td">{{ s.stream }}</td>
+            <td class="as-td">{{ s.subject.name|default:'—' }}<p class="text-[9px] text-slate-400">{{ s.title }}</p></td>
+            <td class="as-td text-xs">{{ s.host }}</td>
+            <td class="as-td"><span class="as-badge {% if s.status == 'LIVE' %}as-badge-rose{% elif s.status == 'SCHEDULED' %}as-badge-sky{% elif s.status == 'CANCELLED' %}as-badge-amber{% else %}as-badge-green{% endif %}">{{ s.get_status_display }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="as-td text-center italic text-slate-400 py-8">No sessions scheduled.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
