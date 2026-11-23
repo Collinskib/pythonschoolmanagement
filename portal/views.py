@@ -3193,6 +3193,12 @@ def pricing_page(request):
 def cbe_calculator_page(request):
     return render(request, 'portal/public/cbe_calculator.html')
 
+def tools_index_page(request):
+    return render(request, 'portal/public/tools_index.html')
+
+def cbe_analyzer_page(request):
+    return render(request, 'portal/public/cbe_analyzer.html')
+
 @login_required
 def support_page(request):
     # 0. User-based Rate Limiting (Abuse Prevention)
@@ -17860,7 +17866,7 @@ class PortalSitemap(Sitemap):
             'portal:landing', 'portal:blog_home', 'portal:about',
             'portal:support', 'portal:contact', 'portal:terms', 'portal:privacy',
             'portal:pricing', 'portal:upgrade', 'portal:brochure',
-            'portal:cbe_calculator',
+            'portal:tools_index', 'portal:cbe_calculator', 'portal:cbe_analyzer',
             'swap:swap_index'
         ]
 

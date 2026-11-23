@@ -1,0 +1,119 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Free School Tools for Kenya – Calculators & Analyzers | Mwalimu Ease{% endblock %}
+{% block meta_description %}Free tools for Kenyan teachers, parents and school administrators — CBE points calculator, CBE exam analyzer and more. No sign-up; everything runs in your browser.{% endblock %}
+{% block og_title %}Free School Tools for Kenya | Mwalimu Ease{% endblock %}
+{% block og_description %}CBE points calculator, CBE exam analyzer and other free tools for Kenyan teachers and parents — no sign-up needed.{% endblock %}
+{% block twitter_title %}Free School Tools for Kenya | Mwalimu Ease{% endblock %}
+{% block twitter_description %}Free CBE tools and school utilities from Mwalimu Ease — instant, private, no sign-up.{% endblock %}
+
+{% block extra_css %}
+{% include 'portal/public/partials/tool_styles.html' %}
+<style>
+    .tool-card {
+        display: block; text-decoration: none;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .tool-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(16,55,65,0.12); }
+    }
+    .tool-badge {
+        display: inline-block; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em;
+        text-transform: uppercase; padding: 0.25rem 0.6rem; border-radius: 999px;
+        background: #E8F4F8; color: #1d6a8f;
+    }
+    .tool-badge.soon { background: #eef4f6; color: #7d97a0; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+
+<main class="pt-32 pb-20 px-4 sm:px-6" id="main">
+    <div class="max-w-5xl mx-auto">
+
+        <header class="text-center mb-12">
+            <p class="cbe-eyebrow">Free tools for Kenyan schools</p>
+            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-2" style="color:#103741;">
+                School Tools That Just Work
+            </h1>
+            <p class="mt-4 max-w-2xl mx-auto text-base cbe-hero-sub" style="color:#3d5a64;">
+                Small, fast utilities that solve one school problem properly — no sign-up,
+                nothing you type leaves your browser. Built by the team behind Mwalimu Ease.
+            </p>
+        </header>
+
+        <div class="grid sm:grid-cols-2 gap-5">
+            <a href="{% url 'portal:cbe_calculator' %}" class="cbe-card tool-card p-6">
+                <span class="tool-badge">Calculator</span>
+                <h2 class="text-xl font-extrabold mt-3 mb-2" style="color:#103741;">CBE Points Calculator</h2>
+                <p class="text-sm" style="color:#5b7a84;line-height:1.65;">
+                    Enter the achievement levels on a KJSEA report and get points per learning
+                    area, the total, and a clearly labelled estimate of the 20% KPSEA + 20% SBA +
+                    60% KJSEA placement weighting.
+                </p>
+                <p class="text-sm font-bold mt-4" style="color:#1d6a8f;">For parents &amp; learners — try it →</p>
+            </a>
+
+            <a href="{% url 'portal:cbe_analyzer' %}" class="cbe-card tool-card p-6">
+                <span class="tool-badge">Analyzer</span>
+                <h2 class="text-xl font-extrabold mt-3 mb-2" style="color:#103741;">CBE Exam Analyzer</h2>
+                <p class="text-sm" style="color:#5b7a84;line-height:1.65;">
+                    Paste a class list of marks from your markbook or Excel and get each learner's
+                    CBE level, the class ranking, mean score and the full EE1–BE2 distribution —
+                    copyable and printable.
+                </p>
+                <p class="text-sm font-bold mt-4" style="color:#1d6a8f;">For teachers — analyze a class →</p>
+            </a>
+        </div>
+
+        <section class="mt-14 cbe-prose text-center">
+            <p class="cbe-eyebrow">More on the way</p>
+            <h2 class="text-2xl font-extrabold mb-3" style="color:#103741;">New tools land regularly</h2>
+            <p style="max-width:40rem;margin:0 auto;">
+                We publish a new free tool or practical guide on a regular basis — generators,
+                calculators and templates for the work Kenyan schools actually do. In the
+                meantime, our <a href="{% url 'portal:blog_home' %}">Mwalimu Insights articles</a>
+                cover CBE assessment, school fees, records and school software in depth.
+            </p>
+        </section>
+
+        <section class="mt-10">
+            <div class="cbe-card p-6 sm:p-8 text-center" style="background:linear-gradient(135deg,#103741,#1d5b8f);border:none;">
+                <h2 class="text-xl font-extrabold mb-2" style="color:#fff;">When one-off tools aren't enough</h2>
+                <p class="text-sm mb-5" style="color:#cfe6ef;max-width:40rem;margin:0 auto;line-height:1.7;">
+                    These tools each solve one task. Mwalimu Ease joins the whole office together —
+                    marks to report cards, fees to receipts, timetables, certificates and more.
+                </p>
+                <a href="{% url 'portal:landing' %}#features" class="cbe-btn" style="background:#fff;color:#103741;" onclick="if(typeof gtag==='function'){gtag('event','cta_click',{tool:'tools_index',destination:'features'});}">Explore Mwalimu Ease →</a>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "name": "Free School Tools for Kenya",
+    "url": "https://mwalimuease.com/tools/",
+    "description": "Free calculators and analyzers for Kenyan teachers, parents and school administrators — built by Mwalimu Ease.",
+    "isPartOf": { "@type": "WebSite", "name": "Mwalimu Ease", "url": "https://mwalimuease.com/" },
+    "hasPart": [
+        { "@type": "WebApplication", "name": "CBE Points Calculator", "url": "https://mwalimuease.com/cbe-points-calculator/" },
+        { "@type": "WebApplication", "name": "CBE Exam Analyzer", "url": "https://mwalimuease.com/cbe-analyzer/" }
+    ]
+}
+</script>
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Mwalimu Ease", "item": "https://mwalimuease.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Tools", "item": "https://mwalimuease.com/tools/" }
+    ]
+}
+</script>
+{% endblock %}
