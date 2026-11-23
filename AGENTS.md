@@ -116,6 +116,18 @@ calls per run is fine; stop on the first 429. The daily blog job
 selection and `inspect` post-publish; tracker entries record
 `target_query` and `index_verdict`.
 
+Env note: the blog-google plugin's official `setup_environment.py` installs
+a 50-package hash-pinned lockfile (google-ads, matplotlib, numpy, grpcio)
+that exceeds its 900s timeout on this box. The plugin `.venv` was
+hand-installed with only the subset these read-only ops need
+(`google-api-python-client`, `google-auth*`, `google-analytics-data`,
+`requests`, `httplib2`) and stamped via `.venv/.requirements.stamp`
+(sha256 of `requirements.lock`). If a heavy subcommand
+(`keyword_planner`, `google_report`, `nlp_analyze`, `youtube_search`) is
+ever needed, it will fail on imports — run the official setup with a
+bigger timeout then. `.devin/gseo.py` remains a no-dependency fallback
+for gsc/ga4/inspect.
+
 ## Assessment Portal (`assessments` app)
 
 Implements the Assessment Portal blueprint (`Mwalimu_Ease_Assessment_Portal_Blueprint.pdf`)
