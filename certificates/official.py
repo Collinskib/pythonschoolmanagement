@@ -437,13 +437,16 @@ def draw_certificate(c, cert, base_url=''):
     else:
         _draw_kenya_emblem(c, div_x - 1.05 * inch, hy, badge_r)
 
-    seg_h, seg_w = 0.62 * inch / 3, 4.5
-    c.setFillColor(INK)
-    c.rect(div_x - seg_w / 2, hy + seg_h, seg_w, seg_h, stroke=0, fill=1)
-    c.setFillColor(trim1)
-    c.rect(div_x - seg_w / 2, hy, seg_w, seg_h, stroke=0, fill=1)
-    c.setFillColor(body)
-    c.rect(div_x - seg_w / 2, hy - seg_h, seg_w, seg_h, stroke=0, fill=1)
+    # Divider: the Kenyan flag bar (black / red / green thirds) spanning the
+    # full logo height, thin white gaps between segments — always flag colours.
+    flag_h = badge_r * 2.7
+    seg_h = flag_h / 3
+    seg_w = 5.5
+    flag_top = hy + flag_h / 2
+    for i, col in enumerate((HexColor('#141414'), HexColor('#B01E24'), HexColor('#0B6B3A'))):
+        c.setFillColor(col)
+        c.rect(div_x - seg_w / 2, flag_top - seg_h * (i + 1) + 1.2,
+               seg_w, seg_h - 2.4, stroke=0, fill=1)
 
     lx = div_x + 1.05 * inch
     logo_drawn = False
@@ -483,17 +486,7 @@ def draw_certificate(c, cert, base_url=''):
         c.setStrokeColor(body)
         c.setLineWidth(1.4)
         c.rect(px, py, pw, ph, stroke=1, fill=0)
-    else:
-        c.saveState()
-        c.setStrokeColor(GREY)
-        c.setLineWidth(0.8)
-        c.setDash(3, 3)
-        c.rect(px, py, pw, ph, stroke=1, fill=0)
-        c.restoreState()
-        c.setFillColor(GREY)
-        c.setFont(body_font, 6.5)
-        c.drawCentredString(px + pw / 2, py + ph / 2 + 2, 'PASSPORT')
-        c.drawCentredString(px + pw / 2, py + ph / 2 - 7, 'PHOTO')
+    # Blueprint has no photo placeholder — nothing is drawn without a photo.
 
     # --- Zones B–D: official header lines
     _spaced(c, 'REPUBLIC OF KENYA', W / 2, hy - 0.72 * inch,
@@ -504,18 +497,8 @@ def draw_certificate(c, cert, base_url=''):
     _spaced(c, _school_name(school), W / 2, hy - 1.24 * inch,
             title_bold, name_size, body, tracking=2.0)
 
-    from portal.progress_pdf import _public_email
-    contact_parts = []
-    if school.address:
-        contact_parts.append(school.address.replace('\n', ' ').strip())
-    if school.phone:
-        contact_parts.append(f'Tel: {school.phone}')
-    public_email = _public_email(getattr(school, 'contact_email', ''))
-    if public_email:
-        contact_parts.append(public_email)
-    if contact_parts:
-        _spaced(c, '  •  '.join(contact_parts), W / 2, hy - 1.44 * inch,
-                body_font, 7.5, GREY, tracking=0.8)
+    # No contact line — the blueprint spec drops email/postal/phone from the
+    # certificate face entirely.
 
     # --- Zone G: title block
     ty = H - 3.08 * inch
@@ -528,7 +511,7 @@ def draw_certificate(c, cert, base_url=''):
            W / 2 - sub_w / 2 - 0.15 * inch, ty - 0.28 * inch + 3.5)
     c.line(W / 2 + sub_w / 2 + 0.15 * inch, ty - 0.28 * inch + 3.5,
            W / 2 + sub_w / 2 + 0.85 * inch, ty - 0.28 * inch + 3.5)
-    _spaced(c, subtitle, W / 2, ty - 0.28 * inch, body_font, 10, title_color, tracking=2.2)
+    _spaced(c, subtitle, W / 2, ty - 0.28 * inch, body_font, 10, body, tracking=2.2)
     _spaced(c, 'PROUDLY PRESENTED TO', W / 2, ty - 0.62 * inch,
             body_bold, 9, GREY, tracking=2.6)
 
