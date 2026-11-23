@@ -8,20 +8,22 @@ REPOPATH=/home/jxfkouen/repositories/mwalimu_ease/
 cd "$REPOPATH"
 git pull origin main
 
+# NOTE: leading '/' anchors excludes to the transfer root — bare patterns
+# like 'public/' would also exclude templates/portal/public/ etc.
 rsync -av --delete \
-    --exclude='.git/' \
-    --exclude='.cpanel.yml' \
-    --exclude='deploy.sh' \
-    --exclude='.env' \
-    --exclude='db.sqlite3' \
-    --exclude='media/' \
-    --exclude='uploads/' \
-    --exclude='data/' \
-    --exclude='staticfiles/' \
-    --exclude='public/' \
-    --exclude='tmp/' \
-    --exclude='venv/' \
-    --exclude='env/' \
+    --exclude='/.git/' \
+    --exclude='/.cpanel.yml' \
+    --exclude='/deploy.sh' \
+    --exclude='/.env' \
+    --exclude='/db.sqlite3' \
+    --exclude='/media/' \
+    --exclude='/uploads/' \
+    --exclude='/data/' \
+    --exclude='/staticfiles/' \
+    --exclude='/public/' \
+    --exclude='/tmp/' \
+    --exclude='/venv/' \
+    --exclude='/env/' \
     --exclude='__pycache__/' \
     --exclude='*.pyc' \
     "$REPOPATH" "$DEPLOYPATH"
