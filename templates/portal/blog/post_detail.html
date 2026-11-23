@@ -58,9 +58,17 @@
                     <p class="nw-lede">{{ post.summary }}</p>
                     {% endif %}
 
+                    {% if post.category.slug == 'cbe-assessment' %}
+                    {% include "portal/blog/partials/cbe_calculator_cta.html" with variant='top' %}
+                    {% endif %}
+
                     <div class="nw-prose">
-                        {{ post.content|resolve_static_images|safe }}
+                        {{ post.content|resolve_static_images|inject_cbe_cta:post.slug|safe }}
                     </div>
+
+                    {% if post.category.slug == 'cbe-assessment' %}
+                    {% include "portal/blog/partials/cbe_calculator_cta.html" with variant='bottom' %}
+                    {% endif %}
 
                     <footer class="nw-article-foot">
                         <a href="{% url 'portal:blog_home' %}" class="nw-backlink">← Back to the Blog</a>
