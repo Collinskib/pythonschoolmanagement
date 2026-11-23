@@ -3190,6 +3190,9 @@ def contact_page(request):
 def pricing_page(request):
     return render(request, 'portal/public/pricing.html')
 
+def cbe_calculator_page(request):
+    return render(request, 'portal/public/cbe_calculator.html')
+
 @login_required
 def support_page(request):
     # 0. User-based Rate Limiting (Abuse Prevention)
@@ -17857,6 +17860,7 @@ class PortalSitemap(Sitemap):
             'portal:landing', 'portal:blog_home', 'portal:about',
             'portal:support', 'portal:contact', 'portal:terms', 'portal:privacy',
             'portal:pricing', 'portal:upgrade', 'portal:brochure',
+            'portal:cbe_calculator',
             'swap:swap_index'
         ]
 

@@ -30,6 +30,7 @@ urlpatterns = [
     path('terms/', views.terms_page, name='terms'),
     path('affiliate-terms/', views.affiliate_terms_page, name='affiliate_terms'),
     path('pricing/', views.pricing_page, name='pricing'),
+    path('cbe-points-calculator/', views.cbe_calculator_page, name='cbe_calculator'),
     path('docs/', views.docs_index, name='docs_index'),
     path('docs/<slug:slug>/', views.docs_article, name='docs_article'),
     path('hub/', views.mwalimu_hub, name='mwalimu_hub'),
