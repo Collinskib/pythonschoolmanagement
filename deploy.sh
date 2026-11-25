@@ -34,18 +34,12 @@ cd "$DEPLOYPATH"
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
 
-# sw.js staleness diagnostics — the live file once served an old CACHE_VERSION
-# even after a clean deploy; log every copy on disk so the GH Actions output
-# shows exactly which path Apache is reading.
-echo "--- sw.js diagnostics ---"
-grep -m1 CACHE_VERSION "$REPOPATH/static/sw.js" || true
-git -C "$REPOPATH" status --short static/sw.js || true
-grep -m1 CACHE_VERSION "$DEPLOYPATH/static/sw.js" || true
-grep -m1 CACHE_VERSION "$DEPLOYPATH/public/static/sw.js" || true
-find /home/jxfkouen -maxdepth 4 -name 'sw*.js' 2>/dev/null | while read -r f; do
-    echo "$f -> $(grep -m1 CACHE_VERSION "$f" 2>/dev/null || echo '?')"
-done
-echo "--- end sw.js diagnostics ---"
+# Apache serves /static/* via a legacy Alias to staticfiles/ (the old
+# STATIC_ROOT), not the Passenger docroot public/static/ — keep the alias
+# target in sync with the fresh collectstatic output or stale assets linger.
+mkdir -p staticfiles
+rsync -a --delete public/static/ staticfiles/
+echo "sw.js served version: $(grep -m1 CACHE_VERSION staticfiles/sw.js || echo 'missing')"
 
 # Let Apache serve /static/* and /favicon.ico directly (public/ = Passenger
 # DocumentRoot on cPanel) instead of consuming Passenger entry processes.
