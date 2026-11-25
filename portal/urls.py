@@ -435,6 +435,7 @@ urlpatterns = [
     path('student-portal/documents/certificate/<int:pk>/', views_loginupdate.student_certificate, name='student_certificate'),
     path('student-portal/documents/leaving/<int:pk>/', views_loginupdate.student_leaving_cert, name='student_leaving_cert'),
     path('student-portal/documents/clearance/', views_loginupdate.student_clearance_certificate, name='student_clearance_certificate'),
+    path('student-portal/newsletters/<int:pk>/', views_loginupdate.student_newsletter, name='student_newsletter'),
     path('student-portal/logout/', views_loginupdate.student_logout, name='student_logout'),
 
     # Mwalimu Hub member portal

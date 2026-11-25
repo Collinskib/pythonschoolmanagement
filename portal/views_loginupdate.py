@@ -14,6 +14,7 @@ from django.http import FileResponse, HttpResponse, HttpResponseNotFound, QueryD
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_POST
 
 from assessments.exam_views import SESSION_SCHOOL, SESSION_STUDENT
@@ -265,7 +266,10 @@ def _learner_required(view_func):
     def _wrapped(request, *args, **kwargs):
         if _learner(request) is None:
             return redirect('portal:student_signin')
-        return view_func(request, *args, **kwargs)
+        response = view_func(request, *args, **kwargs)
+        # Learner pages and PDFs are session-scoped — never let a shared
+        # browser/proxy cache hand one learner's documents to another.
+        return add_never_cache_headers(response)
     return _wrapped
 
 
@@ -308,12 +312,31 @@ def student_home(request):
                            paper__status='PUBLISHED',
                            close_at__gte=timezone.now())
                    .select_related('paper')[:10])
-    newsletters = Newsletter.live_qs(student.school)[:5]
+    newsletters = Newsletter.live_qs(student.school).filter(
+        target_audience__in=(
+            Newsletter.Audience.ALL, Newsletter.Audience.STUDENTS))[:5]
     return render(request, 'portal/student_home.html', {
         'student': student,
         'attempts': attempts,
         'assignments': assignments,
         'newsletters': newsletters,
+    })
+
+
+@_learner_required
+def student_newsletter(request, pk):
+    """A live student/all-audience newsletter, read inside the PIN session."""
+    student = _learner(request)
+    newsletter = get_object_or_404(
+        Newsletter.live_qs(student.school).filter(
+            target_audience__in=(
+                Newsletter.Audience.ALL, Newsletter.Audience.STUDENTS)),
+        pk=pk)
+    from portal.models import SchoolBranding
+    return render(request, 'portal/student_newsletter.html', {
+        'student': student,
+        'newsletter': newsletter,
+        'branding': SchoolBranding.objects.filter(school=student.school).first(),
     })
 
 
