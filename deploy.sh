@@ -33,6 +33,20 @@ pip install -r "$DEPLOYPATH/requirements.txt"
 cd "$DEPLOYPATH"
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
+
+# sw.js staleness diagnostics — the live file once served an old CACHE_VERSION
+# even after a clean deploy; log every copy on disk so the GH Actions output
+# shows exactly which path Apache is reading.
+echo "--- sw.js diagnostics ---"
+grep -m1 CACHE_VERSION "$REPOPATH/static/sw.js" || true
+git -C "$REPOPATH" status --short static/sw.js || true
+grep -m1 CACHE_VERSION "$DEPLOYPATH/static/sw.js" || true
+grep -m1 CACHE_VERSION "$DEPLOYPATH/public/static/sw.js" || true
+find /home/jxfkouen -maxdepth 4 -name 'sw*.js' 2>/dev/null | while read -r f; do
+    echo "$f -> $(grep -m1 CACHE_VERSION "$f" 2>/dev/null || echo '?')"
+done
+echo "--- end sw.js diagnostics ---"
+
 # Let Apache serve /static/* and /favicon.ico directly (public/ = Passenger
 # DocumentRoot on cPanel) instead of consuming Passenger entry processes.
 mkdir -p public && cp -f static/icons/favicon.ico public/favicon.ico
