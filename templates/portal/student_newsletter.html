@@ -1,0 +1,67 @@
+{% extends 'assessments/learner/base.html' %}
+{% load custom_filters %}
+{% block title %}{{ newsletter.title }} | Mwalimu Ease{% endblock %}
+{% block brand %}{% include 'assessments/partials/brand_header.html' with slim=1 %}{% endblock %}
+{% block brand_footer %}Mwalimu Ease · Build for Kenyan Excellence{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto mt-6">
+    <a href="{% url 'portal:student_home' %}" class="as-btn-ghost mb-4 inline-block">&larr; Back to my portal</a>
+
+    <div class="as-card p-6 md:p-10">
+        {% if branding and branding.logo %}
+        <img src="{{ branding.logo.url }}" alt="School logo" class="h-16 mx-auto mb-4 object-contain">
+        {% endif %}
+        <p class="text-center text-xs font-black uppercase tracking-widest text-slate-400">
+            {% if branding %}{{ branding.report_card_name|default:student.school.name }}{% else %}{{ student.school.name }}{% endif %}
+        </p>
+
+        <div class="border-t border-slate-100 mt-6 pt-8 text-center">
+            <h1 class="text-2xl md:text-3xl font-black text-slate-900 tracking-tight mb-2">{{ newsletter.title }}</h1>
+            <p class="text-[10px] text-slate-400 font-black uppercase tracking-widest">
+                Newsletter &bull; {{ newsletter.published_at|default:newsletter.created_at|date:"F d, Y" }}
+            </p>
+        </div>
+
+        {% if newsletter.image %}
+        <img src="{{ newsletter.image.url }}" alt="{{ newsletter.title }}" class="w-full rounded-2xl mt-6 object-cover max-h-80">
+        {% endif %}
+
+        <div class="newsletter-body text-slate-700 mt-6 text-sm leading-relaxed">
+            {{ newsletter.content|qhtml }}
+        </div>
+
+        {% if newsletter.attachment %}
+        <div class="mt-6 rounded-2xl border border-indigo-100 bg-indigo-50 p-4 flex items-center justify-between gap-3">
+            <span class="text-xs font-bold text-indigo-900 truncate">Attachment: {{ newsletter.attachment.name|slice:"-40:" }}</span>
+            <a href="{{ newsletter.attachment.url }}" class="as-btn-ghost shrink-0" download>Download</a>
+        </div>
+        {% endif %}
+
+        {% if branding %}
+        <div class="border-t border-slate-100 mt-8 pt-4 flex items-center justify-between">
+            <div class="text-[11px] text-slate-400 font-semibold">
+                <p>Published by {{ branding.report_card_name|default:student.school.name }}</p>
+                <p>{{ newsletter.created_at|date:"F d, Y" }}</p>
+            </div>
+            {% if branding.head_signature or branding.head_name %}
+            <div class="text-center">
+                {% if branding.head_signature %}
+                <img src="{{ branding.head_signature.url }}" alt="Head signature" class="h-12 mb-1 object-contain mx-auto">
+                {% endif %}
+                {% if branding.head_name %}
+                <p class="font-black text-slate-900 text-xs">{{ branding.head_name }}</p>
+                {% endif %}
+                <p class="text-[9px] text-slate-400 uppercase tracking-widest">{{ branding.get_head_designation_display }}</p>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+<style>
+    .newsletter-body p { margin-bottom: 1rem; }
+    .newsletter-body ul, .newsletter-body ol { margin-left: 1.5rem; margin-bottom: 1rem; }
+    .newsletter-body h1, .newsletter-body h2, .newsletter-body h3 { font-weight: 800; margin: 1.25rem 0 0.5rem; }
+    .newsletter-body img { max-width: 100%; border-radius: 0.75rem; }
+</style>
+{% endblock %}

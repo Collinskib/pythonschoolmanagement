@@ -348,6 +348,10 @@ def note_track(request, pk):
         view.version_seen = note.current_version
     view.last_opened_at = timezone.now()
     view.save()
+    if request.POST.get('done') == '1':
+        # The "I've finished" button is a normal form post — send the learner
+        # back to the notes page; raw JSON only makes sense for scroll pings.
+        return redirect('darasa:note_read', pk=pk)
     return JsonResponse({'ok': True})
 
 
