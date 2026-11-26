@@ -1,0 +1,91 @@
+name: Devin post-deploy guard (mwalimuease.com)
+
+# Transferred from Devin Cloud automation "Post-deploy guard for
+# pythonschoolmanagement" (trigger: push to Collinskib/pythonschoolmanagement).
+# NOTE: commits pushed by workflows using the default GITHUB_TOKEN do not
+# retrigger this workflow — only real pushes do.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: "Only verify setup+auth; do not run the guard job"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write        # agent may push a fix branch
+  pull-requests: write   # open the "Post-deploy fix" PR
+  issues: write          # fallback when a fix isn't safe to automate
+  actions: read          # poll the deploy.yml run
+
+concurrency:
+  group: devin-post-deploy-guard
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # agent diffs before..after of the push
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11" # production runtime
+
+      - name: Install Devin CLI
+        run: |
+          # installer ends by launching the interactive `devin setup` wizard,
+          # which fails headless — tolerate it, verify via auth status below
+          curl -fsSL https://cli.devin.ai/install.sh -o /tmp/devin-install.sh
+          bash /tmp/devin-install.sh < /dev/null || true
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          ~/.local/bin/devin --version
+
+      - name: Restore Devin credentials
+        run: |
+          mkdir -p ~/.local/share/devin
+          printf '%s' '${{ secrets.DEVIN_CREDENTIALS_TOML }}' > ~/.local/share/devin/credentials.toml
+          chmod 600 ~/.local/share/devin/credentials.toml
+
+      - name: Git identity for agent branches
+        run: |
+          git config user.name "devin-ai-integration[bot]"
+          git config user.email "158243242+devin-ai-integration[bot]@users.noreply.github.com"
+
+      - name: Verify auth
+        run: devin auth status
+
+      - name: Smoke ping
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.smoke }}
+        run: devin -p "Reply with the single word READY" --respect-workspace-trust false
+
+      - name: Build prompt with push context
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.smoke }}
+        run: |
+          {
+            echo "Triggering push context:"
+            if [ "${{ github.event_name }}" = "push" ]; then
+              echo "- event: push to main"
+              echo "- before: ${{ github.event.before }}"
+              echo "- after: ${{ github.sha }}"
+              echo "- pusher: ${{ github.actor }}"
+              echo "- compare: ${{ github.event.compare }}"
+            else
+              echo "- event: manual dispatch — review the most recent commit on main (HEAD~1..HEAD)"
+              echo "- after: $(git rev-parse HEAD)"
+            fi
+            echo ""
+            cat .devin/post-deploy-guard-prompt-cloud.md
+          } > /tmp/post-deploy-prompt.md
+
+      - name: Run post-deploy guard
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.smoke }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: devin --print --prompt-file /tmp/post-deploy-prompt.md --respect-workspace-trust false
