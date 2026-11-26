@@ -4,13 +4,17 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login as django_login, logout as django_logout
+from django.db import models
+from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from django.utils.text import slugify
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .models import BlogCategory, BlogPost, GradeDefinition, School, Student, TeacherProfile, User
+from .models import BlogCategory, BlogPost, ContentOpportunity, \
+    ContentPerformanceSnapshot, GradeDefinition, School, Student, \
+    TeacherProfile, User
 
 
 @csrf_exempt
@@ -105,6 +109,233 @@ def blog_api_create(request):
         },
         status=201,
     )
+
+
+def _blog_token_ok(request):
+    provided = request.headers.get("Authorization", "").replace("Bearer", "").strip()
+    expected = getattr(settings, "BLOG_API_TOKEN", "")
+    return bool(expected) and provided == expected
+
+
+@require_http_methods(["GET"])
+def blog_api_list(request):
+    """Token-authed list of blog posts for agent dedupe.
+
+    GET /api/blog/posts/            -> [{slug,title,category,status,updated_at}]
+    GET /api/blog/posts/?slug=x     -> single post incl. content (for refresh)
+    """
+    if not _blog_token_ok(request):
+        return JsonResponse({"error": "Unauthorized"}, status=401)
+
+    slug = request.GET.get("slug")
+    if slug:
+        try:
+            p = BlogPost.objects.select_related("category").get(slug=slug)
+        except BlogPost.DoesNotExist:
+            return JsonResponse({"error": "not found"}, status=404)
+        return JsonResponse({"post": {
+            "slug": p.slug, "title": p.title, "content": p.content,
+            "summary": p.summary, "category": p.category.name,
+            "status": p.status,
+            "updated_at": p.updated_at.isoformat(),
+            "url": p.get_absolute_url()}})
+
+    posts = [{
+        "slug": p.slug, "title": p.title, "category": p.category.name,
+        "status": p.status, "updated_at": p.updated_at.isoformat(),
+        "url": p.get_absolute_url(),
+    } for p in BlogPost.objects.select_related("category").order_by("-created_at")]
+    return JsonResponse({"posts": posts})
+
+
+@csrf_exempt
+@require_POST
+def blog_api_update(request, slug):
+    """Update an existing post (refresh workflow). Same auth as create."""
+    if not _blog_token_ok(request):
+        return JsonResponse({"error": "Unauthorized"}, status=401)
+
+    try:
+        post = BlogPost.objects.get(slug=slug)
+    except BlogPost.DoesNotExist:
+        return JsonResponse({"error": "not found"}, status=404)
+
+    try:
+        payload = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
+
+    changed = []
+    if payload.get("title"):
+        post.title = payload["title"].strip()[:255]
+        changed.append("title")
+    if payload.get("content"):
+        post.content = payload["content"].strip()
+        changed.append("content")
+    if payload.get("summary"):
+        post.summary = payload["summary"].strip()[:250]
+        changed.append("summary")
+    if payload.get("category"):
+        post.category, _ = BlogCategory.objects.get_or_create(
+            name=payload["category"].strip(),
+            defaults={"slug": slugify(payload["category"].strip())})
+        changed.append("category")
+    if payload.get("status") in (BlogPost.Status.DRAFT,
+                                 BlogPost.Status.PUBLISHED):
+        post.status = payload["status"]
+        changed.append("status")
+
+    if not changed:
+        return JsonResponse({"error": "nothing to update"}, status=400)
+    post.save()
+    return JsonResponse({"success": True, "slug": post.slug,
+                         "changed": changed,
+                         "url": post.get_absolute_url()})
+
+
+_OPP_FIELDS = (
+    "topic", "proposed_headline", "primary_keyword", "related_keywords",
+    "search_intent", "target_audience", "pillar", "evidence",
+    "competitor_urls", "content_gaps", "work_type", "product_feature",
+    "authoritative_sources", "requires_verification", "scores",
+    "priority_score", "target_url", "discovered_via", "key",
+)
+
+
+@csrf_exempt
+@require_POST
+def content_api_sync(request):
+    """Bulk upsert of opportunities + GSC page snapshots from the engine."""
+    if not _blog_token_ok(request):
+        return JsonResponse({"error": "Unauthorized"}, status=401)
+
+    try:
+        payload = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
+
+    created = updated = skipped = 0
+    for raw in (payload.get("opportunities") or [])[:1000]:
+        key = str(raw.get("key") or "")[:180]
+        if not key:
+            skipped += 1
+            continue
+        defaults = {f: raw[f] for f in _OPP_FIELDS if f in raw and f != "key"}
+        if "work_type" in defaults and \
+                defaults["work_type"] not in ContentOpportunity.WorkType.values:
+            defaults.pop("work_type")
+        _, was_created = ContentOpportunity.objects.update_or_create(
+            key=key, defaults=defaults)
+        created += was_created
+        updated += not was_created
+
+    snaps = 0
+    for s in (payload.get("snapshots") or [])[:2000]:
+        if not s.get("page") or not s.get("date"):
+            continue
+        ContentPerformanceSnapshot.objects.update_or_create(
+            page=s["page"][:255], date=s["date"],
+            defaults={
+                "clicks": int(s.get("clicks", 0)),
+                "impressions": int(s.get("impressions", 0)),
+                "ctr": float(s.get("ctr", 0)),
+                "position": float(s.get("position", 0)),
+                "queries": s.get("queries") or [],
+            })
+        snaps += 1
+
+    return JsonResponse({"success": True, "created": created,
+                         "updated": updated, "skipped": skipped,
+                         "snapshots": snaps})
+
+
+@require_http_methods(["GET"])
+def content_api_next(request):
+    """Best pending opportunity for a run.
+
+    Order: approved first (manual override wins), then priority score.
+    `work_type` filter optional. In-progress items older than a day are
+    considered abandoned and become eligible again.
+    """
+    if not _blog_token_ok(request):
+        return JsonResponse({"error": "Unauthorized"}, status=401)
+
+    stale = timezone.now() - timedelta(hours=24)
+    qs = ContentOpportunity.objects.filter(
+        Q(status=ContentOpportunity.Status.APPROVED) |
+        Q(status=ContentOpportunity.Status.DISCOVERED) |
+        Q(status=ContentOpportunity.Status.IN_PROGRESS,
+          updated_at__lt=stale))
+    wt = request.GET.get("work_type")
+    if wt:
+        qs = qs.filter(work_type=wt)
+    opp = qs.order_by(
+        models.Case(
+            models.When(status=ContentOpportunity.Status.APPROVED, then=0),
+            default=1),
+        "-priority_score").first()
+    if not opp:
+        return JsonResponse({"opportunity": None})
+    return JsonResponse({"opportunity": _opp_payload(opp)})
+
+
+def _opp_payload(o):
+    return {
+        "key": o.key, "topic": o.topic,
+        "proposed_headline": o.proposed_headline,
+        "primary_keyword": o.primary_keyword,
+        "related_keywords": o.related_keywords,
+        "search_intent": o.search_intent,
+        "target_audience": o.target_audience, "pillar": o.pillar,
+        "evidence": o.evidence, "competitor_urls": o.competitor_urls,
+        "content_gaps": o.content_gaps, "work_type": o.work_type,
+        "product_feature": o.product_feature,
+        "authoritative_sources": o.authoritative_sources,
+        "requires_verification": o.requires_verification,
+        "scores": o.scores, "priority_score": o.priority_score,
+        "status": o.status, "target_url": o.target_url,
+        "discovered_via": o.discovered_via,
+    }
+
+
+@csrf_exempt
+@require_POST
+def content_api_mark(request, key):
+    """Transition an opportunity's status and append to its log."""
+    if not _blog_token_ok(request):
+        return JsonResponse({"error": "Unauthorized"}, status=401)
+
+    try:
+        opp = ContentOpportunity.objects.get(key=key)
+    except ContentOpportunity.DoesNotExist:
+        return JsonResponse({"error": "not found"}, status=404)
+
+    try:
+        payload = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
+
+    status_val = payload.get("status")
+    if status_val not in ContentOpportunity.Status.values:
+        return JsonResponse({"error": "bad status"}, status=400)
+
+    opp.status = status_val
+    if payload.get("published_url"):
+        opp.published_url = payload["published_url"][:255]
+    if payload.get("scores"):
+        opp.scores = payload["scores"]
+    if payload.get("priority_score") is not None:
+        opp.priority_score = float(payload["priority_score"])
+
+    entry = {"at": timezone.now().isoformat(),
+             "event": payload.get("event") or status_val,
+             "detail": (payload.get("detail") or "")[:500]}
+    log = list(opp.log or [])
+    log.append(entry)
+    opp.log = log[-50:]
+    opp.save()
+    return JsonResponse({"success": True, "key": opp.key,
+                         "status": opp.status})
 
 
 # CORS helpers for the Next.js frontend

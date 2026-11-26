@@ -68,7 +68,7 @@ def _subject_name_groups(school):
         groups.setdefault((row['name'] or '').strip().casefold(), []).append(row['id'])
     return groups
 
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LoginView, LogoutView, redirect_to_login
 from django.contrib.auth.decorators import login_required
 from .middleware import log_activity, _client_ip
 from .richtext import sanitize_html
@@ -410,6 +410,7 @@ from .models import (
     Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
     Notification, AdminRole, RoleRibbonStyle, role_ribbon_styles,
     ADMIN_ROLE_RIBBON_DEFAULTS, ADMIN_ROLE_ORDER, OpsRole, OPS_SINGLE_ROLES,
+    ContentOpportunity, ContentPerformanceSnapshot,
 )
 from .forms import PasswordResetRequestForm
 from .notifications import (
@@ -23601,3 +23602,105 @@ class DocsSitemap(Sitemap):
         if isinstance(item, tuple):
             return reverse(item[0], args=[item[1]])
         return reverse(item)
+
+
+# ----------------------------------------------------------------------
+# Content Intelligence dashboard (platform admins only)
+# ----------------------------------------------------------------------
+def _content_admin_required(request):
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.path, settings.LOGIN_URL)
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Platform administrators only.")
+    return None
+
+
+def content_dashboard(request):
+    """Internal content-intelligence board: review, approve, reject and
+    reprioritise discovered opportunities; see pipeline + performance."""
+    deny = _content_admin_required(request)
+    if deny:
+        return deny
+
+    if request.method == 'POST':
+        opp = get_object_or_404(ContentOpportunity, pk=request.POST.get('pk'))
+        action = request.POST.get('action')
+        if action == 'approve':
+            opp.status = ContentOpportunity.Status.APPROVED
+        elif action == 'reject':
+            opp.status = ContentOpportunity.Status.REJECTED
+        elif action == 'reopen':
+            opp.status = ContentOpportunity.Status.DISCOVERED
+        elif action == 'priority':
+            try:
+                opp.priority_score = float(request.POST.get('score', 0))
+            except ValueError:
+                pass
+        elif action == 'note':
+            note = (request.POST.get('note') or '').strip()[:500]
+            if note:
+                log = list(opp.log or [])
+                log.append({'at': timezone.now().isoformat(),
+                            'event': 'note',
+                            'detail': f"{request.user.username}: {note}"})
+                opp.log = log[-50:]
+        opp.save()
+        return redirect('portal:content_dashboard')
+
+    S = ContentOpportunity.Status
+    status_counts = dict(
+        ContentOpportunity.objects.values_list('status')
+        .annotate(n=Count('id')))
+    by_pillar = (ContentOpportunity.objects
+                 .exclude(status=S.REJECTED)
+                 .values('pillar', 'status')
+                 .annotate(n=Count('id')))
+
+    funnel = {
+        'total': sum(status_counts.values()),
+        'discovered': status_counts.get(S.DISCOVERED, 0),
+        'approved': status_counts.get(S.APPROVED, 0),
+        'in_progress': status_counts.get(S.IN_PROGRESS, 0),
+        'published': status_counts.get(S.PUBLISHED, 0),
+        'failed': status_counts.get(S.FAILED, 0),
+        'rejected': status_counts.get(S.REJECTED, 0),
+        'awaiting_verification': ContentOpportunity.objects
+            .filter(requires_verification=True)
+            .exclude(status__in=[S.PUBLISHED, S.REJECTED]).count(),
+        'unresearched': ContentOpportunity.objects
+            .filter(status=S.DISCOVERED, evidence={}).count(),
+        'refresh_queue': ContentOpportunity.objects
+            .filter(work_type=ContentOpportunity.WorkType.REFRESH)
+            .exclude(status__in=[S.PUBLISHED, S.REJECTED]).count(),
+        'tools': ContentOpportunity.objects
+            .filter(work_type=ContentOpportunity.WorkType.TOOL,
+                    status=S.PUBLISHED).count(),
+        'resources': ContentOpportunity.objects
+            .filter(work_type=ContentOpportunity.WorkType.RESOURCE,
+                    status=S.PUBLISHED).count(),
+    }
+
+    queue = (ContentOpportunity.objects
+             .exclude(status=S.REJECTED)
+             .order_by('-priority_score')[:60])
+    recent_published = (BlogPost.objects
+                        .filter(status=BlogPost.Status.PUBLISHED)
+                        .order_by('-created_at')[:10])
+    snapshots = (ContentPerformanceSnapshot.objects
+                 .order_by('-date', '-impressions')[:25])
+
+    gaps = defaultdict(lambda: {'discovered': 0, 'published': 0,
+                                'approved': 0})
+    for row in by_pillar:
+        g = gaps[row['pillar'] or 'uncategorised']
+        g[row['status']] = g.get(row['status'], 0) + row['n']
+
+    return render(request, 'portal/content_intel/dashboard.html', {
+        'funnel': funnel,
+        'queue': queue,
+        'recent_published': recent_published,
+        'snapshots': snapshots,
+        'gaps': dict(gaps),
+        'published_count': BlogPost.objects.filter(
+            status=BlogPost.Status.PUBLISHED).count(),
+    })

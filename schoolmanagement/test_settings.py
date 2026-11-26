@@ -12,3 +12,10 @@ DATABASES = {
 # The global rate limiter (100 req/60s per IP) trips during full-suite runs
 # since every test request comes from 127.0.0.1 — effectively disable it here.
 RATE_LIMIT = 1000000
+
+# Manifest staticfiles storage requires a collectstatic run to resolve
+# {% static %} tags; plain storage serves directly from STATICFILES_DIRS.
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}

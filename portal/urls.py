@@ -46,6 +46,17 @@ urlpatterns = [
     path('news/<slug:slug>/', views.BlogPostDetailView.as_view(), name='blog_detail'),
     path('news/<slug:slug>/pdf/', views.blog_post_pdf, name='blog_post_pdf'),
     path('api/blog/create/', api.blog_api_create, name='blog_api_create'),
+    path('api/blog/posts/', api.blog_api_list, name='blog_api_list'),
+    path('api/blog/posts/<slug:slug>/update/', api.blog_api_update,
+         name='blog_api_update'),
+    path('api/content/sync/', api.content_api_sync, name='content_api_sync'),
+    path('api/content/next/', api.content_api_next, name='content_api_next'),
+    path('api/content/<slug:key>/mark/', api.content_api_mark,
+         name='content_api_mark'),
+
+    # Content intelligence dashboard (platform admins only)
+    path('manage/content/', views.content_dashboard,
+         name='content_dashboard'),
 
     # API for the Next.js frontend
     path('api/auth/login/', api.api_login, name='api_login'),
