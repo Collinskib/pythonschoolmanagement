@@ -1,3 +1,5 @@
+Work fully autonomously — NEVER ask the user questions (non-interactive run). Pick the most reasonable option yourself and document your assumptions in the audit report. If prior audit/work output already exists in .devin/ or uncommitted files, continue from it rather than restarting.
+
 Execute the project in content.md: the Mwalimu Ease Content Intelligence and SEO Expansion Revamp.
 
 Work autonomously through the phases. Phase 1 audit first:
