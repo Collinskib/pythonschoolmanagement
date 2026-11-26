@@ -88,6 +88,63 @@ def inspect(target):
     for k in keep:
         if k in res: print(f"{k}: {res[k]}")
 
+def _sc_tok(scope):
+    return token([scope])
+
+
+def gsc_json(days):
+    """Same envelope the blog-google runner emits for `gsc query,page`:
+    {"rows": [{"keys": [query, page], clicks, impressions, ctr,
+    position}]}"""
+    tok = _sc_tok("https://www.googleapis.com/auth/webmasters.readonly")
+    end = datetime.date.today() - datetime.timedelta(days=3)
+    start = end - datetime.timedelta(days=days)
+    site = CONF["default_property"]
+    url = ("https://www.googleapis.com/webmasters/v3/sites/"
+           + requests.utils.quote(site, safe="") + "/searchAnalytics/query")
+    r = requests.post(url, headers={"Authorization": f"Bearer {tok}"}, json={
+        "startDate": start.isoformat(), "endDate": end.isoformat(),
+        "dimensions": ["query", "page"], "rowLimit": 250,
+        "dataState": "all"}, timeout=60)
+    r.raise_for_status()
+    print(json.dumps({"rows": r.json().get("rows", [])}))
+
+
+def ga4_pages_json(days):
+    """{"pages": [{"landing_page", "sessions", "users"}]} — same shape the
+    plugin runner's `ga4 --report top-pages` returns."""
+    tok = _sc_tok("https://www.googleapis.com/auth/analytics.readonly")
+    prop = CONF["ga4_property_id"]
+    url = f"https://analyticsdata.googleapis.com/v1beta/{prop}:runReport"
+    r = requests.post(url, headers={"Authorization": f"Bearer {tok}"}, json={
+        "dateRanges": [{"startDate": f"{days}daysAgo", "endDate": "yesterday"}],
+        "dimensions": [{"name": "landingPagePlusQueryString"}],
+        "metrics": [{"name": "sessions"}, {"name": "totalUsers"}],
+        "dimensionFilter": {"filter": {"fieldName": "sessionDefaultChannelGroup",
+                                     "stringFilter": {"value": "Organic Search"}}},
+        "orderBys": [{"metric": {"metricName": "sessions"}, "desc": True}],
+        "limit": 40}, timeout=60)
+    r.raise_for_status()
+    pages = [{
+        "landing_page": row["dimensionValues"][0]["value"],
+        "sessions": int(row["metricValues"][0]["value"]),
+        "users": int(row["metricValues"][1]["value"]),
+    } for row in r.json().get("rows", [])]
+    print(json.dumps({"pages": pages}))
+
+
+def inspect_json(target):
+    tok = _sc_tok("https://www.googleapis.com/auth/webmasters.readonly")
+    r = requests.post(
+        "https://searchconsole.googleapis.com/v1/urlInspection/index:inspect",
+        headers={"Authorization": f"Bearer {tok}"},
+        json={"inspectionUrl": target, "siteUrl": CONF["default_property"]},
+        timeout=60)
+    r.raise_for_status()
+    res = r.json().get("inspectionResult", {}).get("indexStatusResult", {})
+    print(json.dumps(res))
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     days = 28
@@ -96,4 +153,7 @@ if __name__ == "__main__":
     if cmd == "gsc": gsc(days)
     elif cmd == "ga4": ga4(days)
     elif cmd == "inspect": inspect(sys.argv[2])
+    elif cmd == "gsc-json": gsc_json(days)
+    elif cmd == "ga4-pages-json": ga4_pages_json(days)
+    elif cmd == "inspect-json": inspect_json(sys.argv[2])
     else: print(__doc__)

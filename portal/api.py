@@ -276,6 +276,14 @@ def content_api_next(request):
         "-priority_score").first()
     if not opp:
         return JsonResponse({"opportunity": None})
+    # Claim it so concurrent runs don't pick the same item; claims go
+    # stale after 24h and become eligible again per the filter above.
+    opp.status = ContentOpportunity.Status.IN_PROGRESS
+    log = list(opp.log or [])
+    log.append({"at": timezone.now().isoformat(), "event": "claimed",
+                "detail": ""})
+    opp.log = log[-50:]
+    opp.save()
     return JsonResponse({"opportunity": _opp_payload(opp)})
 
 

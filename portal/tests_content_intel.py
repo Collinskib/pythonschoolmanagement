@@ -135,6 +135,19 @@ class NextAndMarkTests(ContentApiBase):
         r = self.client.get('/api/content/next/', **AUTH)
         self.assertIsNone(r.json()['opportunity'])
 
+    def test_next_claims_opportunity(self):
+        ContentOpportunity.objects.create(**self._opp())
+        r = self.client.get('/api/content/next/', **AUTH)
+        self.assertEqual(
+            r.json()['opportunity']['key'], 'school-fees-calculator')
+        opp = ContentOpportunity.objects.get(key='school-fees-calculator')
+        self.assertEqual(opp.status, 'in_progress')
+        self.assertEqual(opp.log[-1]['event'], 'claimed')
+        # a second run in the same window picks a different item, not
+        # the one just claimed
+        r2 = self.client.get('/api/content/next/', **AUTH)
+        self.assertIsNone(r2.json()['opportunity'])
+
     def test_mark_status_and_log(self):
         ContentOpportunity.objects.create(**self._opp())
         r = self.client.post('/api/content/school-fees-calculator/mark/',
