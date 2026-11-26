@@ -87,5 +87,7 @@ jobs:
         run: |
           PROMPT_FILE="${{ inputs.prompt_file || '.devin/daily-blog-prompt-cloud.md' }}"
           EXTRA=""
-          [ "${{ inputs.permission_mode }}" = "dangerous" ] && EXTRA="--permission-mode dangerous"
+          if [ "${{ inputs.permission_mode }}" = "dangerous" ] || [ "${{ github.event_name }}" = "schedule" ]; then
+            EXTRA="--permission-mode dangerous"
+          fi
           devin --print --prompt-file "$PROMPT_FILE" --respect-workspace-trust false $EXTRA
