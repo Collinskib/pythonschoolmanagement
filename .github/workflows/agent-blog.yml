@@ -17,6 +17,20 @@ on:
         type: choice
         options: [draft, published]
         default: draft
+      prompt_file:
+        description: "Prompt file to run instead of the daily blog prompt"
+        type: string
+        default: ""
+      permission_mode:
+        description: "devin permission mode ('dangerous' auto-approves all tools)"
+        type: choice
+        options: [standard, dangerous]
+        default: standard
+
+permissions:
+  contents: write        # agent commits tracker/drafts back
+  pull-requests: write
+  issues: write
 
 concurrency:
   group: devin-blog-agent
@@ -54,6 +68,11 @@ jobs:
           printf '%s' '${{ secrets.DEVIN_CREDENTIALS_TOML }}' > ~/.local/share/devin/credentials.toml
           chmod 600 ~/.local/share/devin/credentials.toml
 
+      - name: Git identity for agent commits
+        run: |
+          git config user.name "devin-ai-integration[bot]"
+          git config user.email "158243242+devin-ai-integration[bot]@users.noreply.github.com"
+
       - name: Verify auth
         run: devin auth status
 
@@ -63,4 +82,10 @@ jobs:
 
       - name: Run blog agent
         if: ${{ github.event_name != 'workflow_dispatch' || !inputs.smoke }}
-        run: devin --print --prompt-file .devin/daily-blog-prompt-cloud.md --respect-workspace-trust false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PROMPT_FILE="${{ inputs.prompt_file || '.devin/daily-blog-prompt-cloud.md' }}"
+          EXTRA=""
+          [ "${{ inputs.permission_mode }}" = "dangerous" ] && EXTRA="--permission-mode dangerous"
+          devin --print --prompt-file "$PROMPT_FILE" --respect-workspace-trust false $EXTRA
