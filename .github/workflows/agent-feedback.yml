@@ -42,8 +42,11 @@ jobs:
 
       - name: Install Devin CLI
         run: |
-          curl -fsSL https://cli.devin.ai/install.sh | bash
+          # installer ends by launching the interactive `devin setup` wizard,
+          # which fails headless — tolerate it, verify via auth status below
+          curl -fsSL https://cli.devin.ai/install.sh | bash < /dev/null || true
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          ~/.local/bin/devin --version
 
       - name: Restore Devin credentials
         run: |
