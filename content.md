@@ -1,422 +1,210 @@
-# PROJECT: Mwalimu Ease Content Intelligence & SEO Expansion Revamp
+# Mwalimu Ease — Content Intelligence & SEO Strategy
 
-> This document supersedes the previous topic-list content strategy, which is
-> archived at `.devin/archive/content-strategy-v1.md` (audit it per Phase 1 —
-> do not assume it accurately represents the current state of the website).
+> Revamped strategy + system documentation, replacing the
+> implementation spec that commissioned this system (kept in git
+> history) and the original topic-list strategy archived at
+> `.devin/archive/content-strategy-v1.md`.
+> Phase-1 audit of the old system: `.devin/audit/content-intel-audit.md`.
 
-## Objective
-
-Revamp the existing Mwalimu Ease SEO content strategy and its autonomous content-generation agents.
-
-Website: https://mwalimuease.com/
-
+Website: https://mwalimuease.com/ — blog at `/news/`.
 Market: Kenya.
 
-Business objective: Attract relevant organic traffic from Kenyan school owners, directors, principals, headteachers, teachers, bursars and school administrators, and convert that traffic into Mwalimu Ease users and customers.
-
-The current content strategy is documented in `.devin/archive/content-strategy-v1.md`.
-
-The current system is running out of content ideas. This indicates that its topic discovery process is too dependent on a predefined list of article topics.
-
-We need to transform it into an autonomous content intelligence system that continuously discovers, evaluates, prioritises and publishes genuinely useful content.
-
-Do not simply expand the existing list of 15 articles.
-
-Rebuild the underlying content discovery strategy.
+**Business objective:** attract relevant organic traffic from Kenyan
+school owners, directors, principals, headteachers, teachers, bursars
+and administrators, and convert it into Mwalimu Ease users.
 
 ---
 
-## PHASE 1: AUDIT THE EXISTING SYSTEM
-
-Before making changes:
-
-1. Read the existing `.devin/archive/content-strategy-v1.md` strategy.
-2. Inspect the Mwalimu Ease website and all existing published articles.
-3. Inspect the existing content-generation agents and their workflows.
-4. Review the existing content database and publishing history.
-5. Review Google Search Console data, including:
-   - Queries.
-   - Impressions.
-   - Clicks.
-   - CTR.
-   - Average positions.
-   - Pages receiving impressions.
-   - Queries where we appear but are not getting clicks.
-6. Review Google Analytics data to understand which pages attract visitors and how they behave.
-7. Identify keyword cannibalisation, thin content, outdated articles and content gaps.
-
-Do not assume that the existing content strategy accurately represents the current state of the website.
-
-Produce an audit report before implementing the revamp.
-
-## PHASE 2: EXPAND THE CONTENT UNIVERSE
-
-Build a substantially larger topic discovery framework.
-
-Use the following categories as starting points, not limitations.
-
-### A. School management and administration
-- Student admissions.
-- Student records.
-- Staff records.
-- Class management.
-- School registers.
-- School operations.
-- School policies.
-- Parent communication.
-- School administration workflows.
-
-### B. School finance and accounting
-- School fees management.
-- Fee structures.
-- Payment reconciliation.
-- Outstanding balances.
-- Receipts.
-- Financial reporting.
-- School budgeting.
-- Bursar responsibilities.
-- Financial record keeping.
-
-### C. CBC/CBE and academic management
-- Assessment guidance.
-- Assessment recording.
-- Learner progress.
-- Report cards.
-- Performance reporting.
-- Academic records.
-- Curriculum implementation.
-- Relevant education policy changes.
-
-Verify education-related claims against current authoritative Kenyan sources.
-
-### D. School leadership and business
-- Starting a private school in Kenya.
-- Managing school finances.
-- School growth.
-- Staff management.
-- Parent retention.
-- School marketing.
-- Operational efficiency.
-- School budgeting.
-- School improvement.
-
-### E. Educational technology
-- School management software.
-- School automation.
-- Digital records.
-- School technology adoption.
-- Software comparisons.
-- Digital administration.
-- Technology for Kenyan teachers.
-
-### F. Teacher resources
-- Practical classroom resources.
-- Assessment templates.
-- Teaching administration.
-- Digital tools.
-- Professional record keeping.
-
-Keep this category relevant to the Mwalimu Ease audience.
-
-### G. School templates and downloadable resources
-Discover opportunities for:
-- Admission forms.
-- Fee statements.
-- Attendance registers.
-- School budgets.
-- Timetables.
-- Assessment sheets.
-- Report templates.
-- Inventory records.
-- Administrative checklists.
-
-### H. School calculators and interactive tools
-Continuously discover opportunities to build:
-- School fees calculators.
-- Assessment calculators.
-- School budget calculators.
-- Timetable generators.
-- Report generators.
-- Administrative tools.
-- Other useful school-management utilities.
-
-### I. Seasonal and timely content
-Identify relevant opportunities associated with:
-- School opening periods.
-- Academic terms.
-- Assessment periods.
-- School admissions.
-- Education policy updates.
-- Important administrative deadlines.
-
-Only publish time-sensitive information after verifying it.
-
-Do not artificially generate content for every category.
-
-Prioritise topics with genuine user demand and a clear purpose.
-
-## PHASE 3: BUILD AN AUTONOMOUS TOPIC DISCOVERY ENGINE
-
-This is the most important part.
-
-The agents must continuously discover new opportunities instead of relying on manually supplied topics.
-
-Use these research channels:
-
-1. Google Search Console query mining.
-2. Google search result analysis.
-3. Competitor content gap analysis.
-4. Related searches and question discovery.
-5. Official Kenyan education sources.
-6. Existing article performance analysis.
-7. Existing content gap identification.
-8. Emerging search trends.
-9. User questions and recurring school administration problems.
-
-For every discovered opportunity, store:
-
-- Topic.
-- Proposed headline.
-- Primary keyword.
-- Related keywords.
-- Search intent.
-- Target audience.
-- Evidence of demand.
-- Relevant competing pages.
-- Content gaps identified.
-- Proposed article or tool type.
-- Relevant Mwalimu Ease feature.
-- Authoritative sources.
-- Priority score.
-- Discovery date.
-- Publication status.
-
-Use a persistent database rather than relying on temporary agent context.
-
-Implement deduplication and semantic similarity checks.
-
-Do not generate a new article simply because its title differs from an existing article. Compare the underlying search intent.
-
-## PHASE 4: INTRODUCE CONTENT OPPORTUNITY SCORING
-
-Build a scoring mechanism to rank opportunities.
-
-Evaluate:
-
-- Search demand.
-- Search Console evidence.
-- Relevance to Kenyan schools.
-- Commercial intent.
-- Competition.
-- Content gaps.
-- Business relevance.
-- Ability to provide original value.
-- Existing topical coverage.
-
-Store the individual scores and overall priority.
-
-Do not invent search volumes or keyword difficulty metrics. Where reliable data is unavailable, mark it as unknown.
-
-Prioritise high-value opportunities instead of simply choosing the easiest topics.
-
-## PHASE 5: INTRODUCE MULTIPLE CONTENT PRODUCTION WORKFLOWS
-
-The system should not produce articles exclusively.
-
-Create distinct production workflows for:
-
-### 1. SEO articles
-Detailed, useful, original guides that solve specific problems.
-
-### 2. Interactive tools
-Identify opportunities for small, practical web tools that attract organic traffic.
-
-Each tool should:
-- Solve a clearly defined problem.
-- Work well on mobile.
-- Have a clean interface.
-- Explain its calculations or assumptions.
-- Provide usable results without unnecessary registration.
-- Include a relevant Mwalimu Ease conversion pathway.
-
-### 3. Downloadable resources
-Create useful templates, spreadsheets and checklists where appropriate.
-
-### 4. Existing content improvements
-Identify articles that need:
-- Better explanations.
-- Missing sections.
-- Updated facts.
-- Improved screenshots.
-- Better internal links.
-- Improved titles and descriptions.
-- Additional examples.
-
-### 5. Commercial content
-Create useful buying guides, comparison articles and software-selection resources.
-
-Be transparent about Mwalimu Ease being our product. Never fabricate competitor information or testimonials.
-
-## PHASE 6: UPGRADE THE CONTENT QUALITY ENGINE
-
-We must avoid generic AI-generated content.
-
-Every article must:
-
-1. Answer the searcher's actual question.
-2. Provide a useful answer early.
-3. Include practical examples relevant to Kenya.
-4. Explain processes step by step.
-5. Include original insights or useful resources.
-6. Cite authoritative sources where appropriate.
-7. Include relevant screenshots, diagrams or illustrations.
-8. Have descriptive image alt text.
-9. Include relevant internal links.
-10. Have a natural and relevant Mwalimu Ease CTA.
-11. Avoid repetitive introductions and generic conclusions.
-12. Avoid keyword stuffing.
-13. Avoid fabricated statistics, quotations, experiences and policy requirements.
-
-Use screenshots of the actual Mwalimu Ease interface when explaining supported features.
-
-For educational policy and assessment content, verify information against current official sources.
-
-If a claim cannot be verified, do not present it as fact.
-
-### Image requirements
-
-Every article must have at least one relevant image.
-
-Prefer:
-- Original screenshots.
-- Custom illustrations.
-- Relevant educational photography.
-- Original diagrams.
-- Visual explanations.
-
-Do not repeatedly use the same generic stock image across unrelated articles.
-
-Use images that genuinely improve the reader's understanding.
-
-## PHASE 7: INTERNAL LINKING AND TOPICAL AUTHORITY
-
-Build topic clusters automatically.
-
-For example:
-
-Pillar: School Fees Management in Kenya.
-
-Supporting content:
-- How to calculate school fees balances.
-- How to prepare fee statements.
-- How to track partial payments.
-- How to reconcile school payments.
-- School fees calculator.
-- School fee statement template.
-
-Automatically identify appropriate internal linking opportunities.
-
-Do not create artificial links simply to increase link counts.
-
-Create pillar pages where they provide a genuinely useful overview.
-
-Avoid multiple pages competing for the same search intent.
-
-## PHASE 8: AUTONOMOUS DAILY EXECUTION
-
-Preserve the existing agent infrastructure where practical.
-
-The system should:
-
-1. Run daily.
-2. Resume automatically after recoverable failures.
-3. Research new content opportunities.
-4. Update the opportunity database.
-5. Select high-priority opportunities.
-6. Check for duplication and cannibalisation.
-7. Produce useful content or resources.
-8. Verify facts and sources.
-9. Generate relevant images.
-10. Run editorial and technical quality checks.
-11. Publish only when all required checks pass.
-12. Record the published URL and metadata.
-13. Monitor performance after publication.
-
-Do not force daily publication if a topic cannot meet the quality standard.
-
-The objective is sustainable growth, not maximum article count.
-
-## PHASE 9: CONTENT REFRESH AND PERFORMANCE FEEDBACK
-
-The system must learn from published content.
-
-Periodically review:
-
-- Pages gaining impressions.
-- Pages losing impressions.
-- Pages with high impressions but low CTR.
-- Queries where the site ranks but does not adequately answer the search.
-- Articles receiving relevant traffic but little product engagement.
-- Articles with outdated information.
-- Articles with weak internal linking.
-
-Use actual performance data to discover new supporting topics.
-
-Do not rewrite articles that are already performing well without a clear reason.
-
-## PHASE 10: BUILD A CONTENT INTELLIGENCE DASHBOARD
-
-If practical within the existing architecture, create an internal dashboard showing:
-
-- Total discovered opportunities.
-- Unresearched opportunities.
-- Approved topics.
-- Articles published.
-- Tools created.
-- Resources generated.
-- Articles requiring updates.
-- Failed publishing tasks.
-- Topics awaiting verification.
-- Search performance.
-- Top-performing pages.
-- Content gaps by category.
-
-Provide the ability to review, approve, reject and prioritise opportunities manually.
-
----
-
-## IMPORTANT IMPLEMENTATION RULES
-
-- Inspect the existing architecture before modifying it.
-- Preserve working functionality.
-- Do not duplicate existing agents or workflows unnecessarily.
-- Reuse existing Google Search Console and Analytics integrations.
-- Do not hardcode a finite list of topics.
-- Use persistent storage for the content opportunity database.
-- Make agents recoverable and safe to resume.
-- Prevent duplicate publishing.
-- Maintain a clear record of research, generation, verification and publication.
-- Do not publish unverified education policy claims.
-- Never sacrifice content quality to meet a publishing quota.
-
-## FINAL DELIVERABLES
-
-I expect:
-
-1. A complete audit of the current content strategy and agent infrastructure.
-2. A revamped `content.md` strategy.
-3. A continuously expanding topic discovery system.
-4. A content opportunity database.
-5. A topic prioritisation mechanism.
-6. Improved article production workflows.
-7. A tool and downloadable-resource discovery workflow.
-8. A content refresh workflow.
-9. Improved image and editorial quality controls.
-10. A working autonomous execution pipeline.
-11. Documentation explaining how everything works.
-
-Do not stop after writing a proposal or generating a list of ideas.
-
-Implement the improvements in the existing system, test them, and report what is operational, what remains incomplete and why.
-
-The ultimate goal is to make Mwalimu Ease one of the most useful online resources for people running schools in Kenya, while steadily turning relevant organic visitors into actual product users.
+## 1. How the system works
+
+Content is no longer picked from a static topic list. A pipeline runs
+inside the repo and against the live site:
+
+```
+        ┌──────────────────────── runner (agent run) ───────────────────────┐
+        │  python3 -m content_engine sync                                    │
+        │    discover (7 channels) → dedupe → score ──────────┐              │
+        └─────────────────────────────────────────────────────┼────────────┘
+                                                              ▼
+        mwalimuease.com  ContentOpportunity table  (durable queue, site DB)
+              ▲                    │  /api/content/sync|next|mark/ (token)
+              │                    ▼
+        /manage/content/    agent claims best item → produces content →
+        admin dashboard     quality gate → publish/update → mark → inspect
+```
+
+Components:
+
+| Piece | Where | What it does |
+|---|---|---|
+| `content_engine/` | repo, stdlib-only | discovery channels, fingerprint/semantic dedupe, 9-factor scoring, quality gates, site API client, link map, decay scan |
+| `ContentOpportunity` + `ContentPerformanceSnapshot` | site DB (portal app) | persistent queue + daily per-page GSC history |
+| `/api/content/sync|next|<key>/mark/`, `/api/blog/posts*/` | `portal/api.py` | token-authed JSON API (`Authorization: Bearer $BLOG_API_TOKEN`) |
+| `/manage/content/` | `views.content_dashboard` | superuser dashboard: approve/reject/reprioritise opportunities, see funnel + performance |
+| `.github/workflows/agent-blog.yml` | 9×/day | runs `.devin/daily-blog-prompt-cloud.md` via Devin CLI |
+| `scripts/google-seo.sh` / `.devin/gseo.py` | read-only Google | GSC, URL Inspection, PageSpeed, GA4; gseo.py is the no-plugin fallback |
+
+State that must survive the ephemeral runner lives in the **site DB**
+(opportunities, claims, statuses, performance snapshots). `.devin/` files
+(`blog-tracker.json`, `content-intel/`) are per-run scratch only.
+
+## 2. Audience and content universe
+
+Every item must serve a real person running or working in a Kenyan
+school. Pillars (letters = `pillar` field on opportunities; mapped to
+blog categories):
+
+| Pillar | Blog category | Territory |
+|---|---|---|
+| A | CBE Assessment | CBC/CBE assessment guidance, scoring, learner progress, report cards, policy changes (verify against official sources) |
+| B | School Fees | fees management, structures, balances, reconciliation, receipts, budgeting, bursar workflows |
+| C | School Management | admissions, records, staff, registers, operations, policies, parent communication |
+| D | School Software | school management software, automation, digital records, comparisons, adoption |
+| E | Teacher Resources | classroom resources, assessment templates, admin, digital tools, record keeping |
+
+Adjacent territory the discovery engine also mines:
+
+- **Downloadable resources** — admission forms, fee statements,
+  registers, budgets, timetables, assessment sheets, checklists.
+- **Interactive tools** — fees/assessment/budget calculators, timetable
+  and report generators (see `.devin/tools-backlog.md` for the 31-item
+  capability map; `work_type=tool` items queue for code work).
+- **Seasonal/timely** — school opening, terms, assessment windows,
+  admissions deadlines, policy updates — only publish verified dates.
+
+Do not pad every category. Publish where demand and purpose exist.
+
+## 3. Discovery channels (`content_engine.engine.discover`)
+
+Each `sync` run gathers candidates from up to seven channels and records
+`discovered_via` on every opportunity:
+
+1. **gsc-gap** — GSC queries with impressions but no adequately
+   answering page on the site.
+2. **gsc-ctr** — pages with impressions, position ≤12, zero clicks →
+   `work_type=refresh` (title/meta promise mismatch).
+3. **gsc-decay / refresh-scan** — per-page performance vs older windows
+   flags declining posts for refresh (`content_engine refresh-scan`).
+4. **suggest** — Google autocomplete expansion of seed terms; real
+   phrasing people type.
+5. **competitors** — headings/URLs mined from competitor sites
+   (cbeanalyzer.com, zeraki.app, …) for angles we lack.
+6. **policy** — headline scan of official Kenyan education sources for
+   changes worth covering (`.go.ke` sites may be unreachable from some
+   runners — the channel degrades, never blocks).
+7. **coverage** — seed topics from the pillar maps not yet covered.
+
+GA4 top-pages data joins in for demand signals. Missing Google data is
+recorded per-channel as an error and never synthesised — "unknown" is a
+valid evidence state.
+
+## 4. Opportunity record, dedupe, cannibalisation
+
+Every opportunity stores: `key` (deterministic intent slug — re-discovery
+upserts, never duplicates), topic, proposed headline, primary + related
+keywords, search intent, target audience, pillar, evidence (impressions,
+clicks, position, queries, competing pages), competitor URLs, content
+gaps, `work_type`, mapped Mwalimu Ease feature, authoritative sources,
+`requires_verification`, per-factor `scores`, `priority_score`, status,
+target/published URL, and an append-only `log`.
+
+Dedupe (`content_engine.dedupe`) compares **search intent, not titles**:
+normalised fingerprints + token similarity (≥0.55 = duplicate) against
+the live inventory (sitemap + `/news/` listing rebuilt each run) and the
+queue. Two pages must never compete for the same intent.
+
+## 5. Scoring (`content_engine.scoring`)
+
+Nine weighted factors — demand, GSC evidence, Kenyan relevance,
+commercial intent, competition, content gap, business relevance,
+original-value potential, plus a seasonal boost — summed into
+`priority_score` with per-factor detail kept in `scores`. Manual approval
+on the dashboard always outranks score in the claim order.
+
+## 6. Production workflows (`work_type`)
+
+| work_type | Produced by | Notes |
+|---|---|---|
+| `article` | agent writes + publishes | the default |
+| `commercial` | agent | comparison/buying guides; transparent that Mwalimu Ease is ours; never fabricate competitor info or testimonials |
+| `resource` | agent | article containing a genuinely printable template/checklist/table |
+| `refresh` | agent | `show-post` → rewrite → `update-post`; keep slug + intent; fix what the gap analysis flagged |
+| `tool` | **code required** | agent marks `deferred`; surfaced on the dashboard for prioritised dev work from `tools-backlog.md` |
+
+Tools must solve one problem, work on mobile, explain their maths, give
+results without registration, and carry an honest Mwalimu Ease pathway.
+
+## 7. Quality rules — the editorial contract
+
+Every published piece must:
+
+1. Answer the searcher's actual question — early, not after throat-clearing.
+2. Give step-by-step processes with Kenyan examples (KSh, real terms).
+3. Include original insight, a checklist or a worked example.
+4. Cite authoritative sources; verify policy/KNEC/MoE/CBE claims before
+   stating them — unverifiable claims are phrased as suggestion or dropped.
+5. Carry ≥1 relevant verified image with descriptive alt text.
+6. Carry ≥3 relevant internal links (see §8) and a natural, honest
+   Mwalimu Ease CTA limited to features that actually exist.
+7. Avoid AI-slop phrasing, keyword stuffing, fabricated statistics,
+   quotes, testimonials and repetitive intro/conclusion formulas.
+8. Be ~1,200–1,800 words unless the work type says otherwise.
+
+`python3 -m content_engine check-article <file>` enforces the mechanical
+half (length, structure, image+alt, internal links, FAQ, CTA, banned
+phrases, fabrication patterns) — **a post publishes only when the gate
+passes.** Prefer real screenshots/diagrams over stock; never reuse one
+generic image across unrelated posts.
+
+## 8. Internal linking & clusters
+
+`content_engine.linkmap` clusters the live inventory by intent
+(school-fees, cbe-assessment, …) and suggests link targets for a topic
+(`linkmap "<topic>"`). Writers weave ≥3 descriptive-anchor links into
+every post; refresh work specifically repairs weak linking. Pillar pages
+exist only where a genuinely useful overview exists — never artificial
+link churn.
+
+## 9. Daily execution loop
+
+`.github/workflows/agent-blog.yml` fires 9×/day (06:00–22:00 EAT). Each
+run (see `.devin/daily-blog-prompt-cloud.md`; local twin
+`.devin/daily-blog-prompt.md`):
+
+1. `sync` — refresh the queue + push performance snapshots.
+2. `next` — claim the best pending item (claim = `in_progress`; stale
+   claims expire after 24h so crashes don't wedge the queue).
+3. Produce per `work_type`; draft to `.devin/drafts/`.
+4. `check-article` gate — publish only on pass (max 2 fix cycles).
+5. `publish` / `update-post` → `mark published --url` →
+   `inspect` the live URL once.
+6. Report; empty queue = report "queue empty" and stop — never pad.
+
+A failed run leaves a `failed`/`in_progress` item the next run can see;
+the site-side claim log keeps the whole sequence auditable.
+
+## 10. Refresh & feedback loop
+
+`sync` pushes a `ContentPerformanceSnapshot` (clicks, impressions, CTR,
+position, top queries) per news page each run. `ch_performance` turns
+high-impression/zero-click pages into `refresh` opportunities;
+`refresh-scan` catches decay across windows. Performing pages are left
+alone — refresh needs a reason, not a quota.
+
+## 11. Dashboard
+
+`/manage/content/` (superuser only): funnel counts
+(discovered→published/failed/rejected), pillar coverage, pending queue
+with scores + evidence, per-page performance snapshots, verification
+flags. Actions: approve, reject, reopen, set priority, add note — all
+append to the opportunity log. Approved items jump the claim queue.
+
+## 12. Operating principles
+
+- Inspect real data before deciding; mark unknowns unknown — never
+  invent volumes, difficulty or policy.
+- Persistent DB over agent memory; intent dedupe over title matching.
+- Quality gate is a hard stop; no quota-driven publishing.
+- Claims expire; crashes recover; every transition is logged.
+- Google APIs stay read-only; publishing writes go through the
+  token-authed site API only.
