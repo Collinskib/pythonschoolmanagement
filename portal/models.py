@@ -1771,6 +1771,85 @@ class BlogPost(models.Model):
         return reverse('portal:blog_detail', kwargs={'slug': self.slug})
 
 # ----------------------------------------------------------------------
+# 12b. Content Intelligence (platform-level, not school-scoped)
+# ----------------------------------------------------------------------
+class ContentOpportunity(models.Model):
+    """One discovered content opportunity, synced from the runner-side
+    content_engine pipeline. `key` is a deterministic intent slug, so
+    re-discovery upserts instead of duplicating."""
+
+    class Status(models.TextChoices):
+        DISCOVERED = 'discovered', 'Discovered'
+        APPROVED = 'approved', 'Approved'
+        REJECTED = 'rejected', 'Rejected'
+        IN_PROGRESS = 'in_progress', 'In progress'
+        PUBLISHED = 'published', 'Published'
+        FAILED = 'failed', 'Failed'
+
+    class WorkType(models.TextChoices):
+        ARTICLE = 'article', 'SEO article'
+        TOOL = 'tool', 'Interactive tool'
+        RESOURCE = 'resource', 'Downloadable resource'
+        REFRESH = 'refresh', 'Content refresh'
+        COMMERCIAL = 'commercial', 'Commercial/comparison'
+
+    key = models.SlugField(max_length=180, unique=True, db_index=True)
+    topic = models.CharField(max_length=255)
+    proposed_headline = models.CharField(max_length=255, blank=True)
+    primary_keyword = models.CharField(max_length=180, blank=True)
+    related_keywords = models.JSONField(default=list, blank=True)
+    search_intent = models.CharField(max_length=40, blank=True)
+    target_audience = models.CharField(max_length=120, blank=True)
+    pillar = models.CharField(max_length=40, blank=True, db_index=True)
+    evidence = models.JSONField(default=dict, blank=True)
+    competitor_urls = models.JSONField(default=list, blank=True)
+    content_gaps = models.TextField(blank=True)
+    work_type = models.CharField(max_length=20, choices=WorkType.choices,
+                                 default=WorkType.ARTICLE, db_index=True)
+    product_feature = models.CharField(max_length=120, blank=True)
+    authoritative_sources = models.JSONField(default=list, blank=True)
+    requires_verification = models.BooleanField(default=False)
+    scores = models.JSONField(default=dict, blank=True)
+    priority_score = models.FloatField(default=0, db_index=True)
+    status = models.CharField(max_length=20, choices=Status.choices,
+                              default=Status.DISCOVERED, db_index=True)
+    target_url = models.CharField(max_length=255, blank=True)
+    published_url = models.CharField(max_length=255, blank=True)
+    discovered_via = models.CharField(max_length=60, blank=True)
+    log = models.JSONField(default=list, blank=True)
+    discovered_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-priority_score', '-discovered_at']
+        indexes = [
+            models.Index(fields=['status', '-priority_score']),
+            models.Index(fields=['work_type', 'status']),
+        ]
+
+    def __str__(self):
+        return f"[{self.priority_score}] {self.topic}"
+
+
+class ContentPerformanceSnapshot(models.Model):
+    """Daily per-page GSC snapshot — feeds decay/CTR analysis over time."""
+    page = models.CharField(max_length=255)
+    date = models.DateField()
+    clicks = models.IntegerField(default=0)
+    impressions = models.IntegerField(default=0)
+    ctr = models.FloatField(default=0)
+    position = models.FloatField(default=0)
+    queries = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        unique_together = ('page', 'date')
+        ordering = ['-date', '-impressions']
+
+    def __str__(self):
+        return f"{self.page} @ {self.date}"
+
+
+# ----------------------------------------------------------------------
 # 13. IndexNow Automation
 # ----------------------------------------------------------------------
 import threading
