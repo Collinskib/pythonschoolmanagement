@@ -44,7 +44,7 @@ def list_posts():
 
 
 def get_post(slug):
-    return _call("GET", f"/api/blog/posts/{slug}/")
+    return _call("GET", f"/api/blog/posts/?slug={slug}")
 
 
 def create_post(title, content, category, summary, status="published"):
