@@ -43,7 +43,8 @@ jobs:
         run: |
           # installer ends by launching the interactive `devin setup` wizard,
           # which fails headless — tolerate it, verify via auth status below
-          curl -fsSL https://cli.devin.ai/install.sh | bash < /dev/null || true
+          curl -fsSL https://cli.devin.ai/install.sh -o /tmp/devin-install.sh
+          bash /tmp/devin-install.sh < /dev/null || true
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           ~/.local/bin/devin --version
 
