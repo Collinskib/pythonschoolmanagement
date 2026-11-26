@@ -1,0 +1,62 @@
+name: Devin blog agent (mwalimuease.com)
+
+# Transferred from Devin Cloud automation "Daily blog posts for mwalimuease.com"
+# (9x/day 06:00-22:00 EAT = 03:00-19:00 UTC every 2h).
+
+on:
+  schedule:
+    - cron: "0 3,5,7,9,11,13,15,17,19 * * *"
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: "Only verify setup+auth; do not run the blog job"
+        type: boolean
+        default: false
+      post_status:
+        description: "Post status for this manual run"
+        type: choice
+        options: [draft, published]
+        default: draft
+
+concurrency:
+  group: devin-blog-agent
+  cancel-in-progress: false
+
+jobs:
+  blog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BLOG_API_TOKEN: ${{ secrets.BLOG_API_TOKEN }}
+      CLDSEO_GOOGLE_API_JSON: ${{ secrets.CLDSEO_GOOGLE_API_JSON }}
+      CLDSEO_SERVICE_ACCOUNT_JSON: ${{ secrets.CLDSEO_SERVICE_ACCOUNT_JSON }}
+      POST_COUNT: "1"
+      POST_STATUS: ${{ github.event_name == 'workflow_dispatch' && inputs.post_status || 'published' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Devin CLI
+        run: |
+          curl -fsSL https://cli.devin.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Restore Devin credentials
+        run: |
+          mkdir -p ~/.local/share/devin
+          printf '%s' '${{ secrets.DEVIN_CREDENTIALS_TOML }}' > ~/.local/share/devin/credentials.toml
+          chmod 600 ~/.local/share/devin/credentials.toml
+
+      - name: Verify auth
+        run: devin auth status
+
+      - name: Smoke ping
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.smoke }}
+        run: devin -p --respect-workspace-trust false "Reply with the single word READY"
+
+      - name: Run blog agent
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.smoke }}
+        run: devin --print --prompt-file .devin/daily-blog-prompt-cloud.md --respect-workspace-trust false

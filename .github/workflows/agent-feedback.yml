@@ -1,0 +1,68 @@
+name: Devin feedback-sync agent (mwalimuease.com)
+
+# Transferred from Devin Cloud automation "MwalimuEase feedback sync & implement"
+# (4x/day 07:00, 12:00, 17:00, 22:00 EAT = 04:00, 09:00, 14:00, 19:00 UTC).
+
+on:
+  schedule:
+    - cron: "0 4,9,14,19 * * *"
+  workflow_dispatch:
+    inputs:
+      smoke:
+        description: "Only verify setup+auth; do not run the feedback job"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # agent pushes fixes straight to main (deploy.yml then rsyncs to cPanel)
+
+concurrency:
+  group: devin-feedback-agent
+  cancel-in-progress: false
+
+jobs:
+  feedback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FEEDBACK_DEV_API_TOKEN: ${{ secrets.FEEDBACK_DEV_API_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # lets the agent fall back to gh pr create
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Project deps + playwright (Imunify fallback for fb_api.py)
+        run: |
+          python -m venv venv
+          venv/bin/pip install -r requirements.txt playwright
+          venv/bin/playwright install chromium --with-deps
+
+      - name: Install Devin CLI
+        run: |
+          curl -fsSL https://cli.devin.ai/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Restore Devin credentials
+        run: |
+          mkdir -p ~/.local/share/devin
+          printf '%s' '${{ secrets.DEVIN_CREDENTIALS_TOML }}' > ~/.local/share/devin/credentials.toml
+          chmod 600 ~/.local/share/devin/credentials.toml
+
+      - name: Git identity for agent commits
+        run: |
+          git config user.name "devin-feedback-agent"
+          git config user.email "devin-feedback-agent@users.noreply.github.com"
+
+      - name: Verify auth
+        run: devin auth status
+
+      - name: Smoke ping
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.smoke }}
+        run: devin -p --respect-workspace-trust false "Reply with the single word READY"
+
+      - name: Run feedback-sync agent
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.smoke }}
+        run: devin --print --prompt-file .devin/feedback-sync-prompt-cloud.md --respect-workspace-trust false
