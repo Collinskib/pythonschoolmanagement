@@ -1,128 +1,159 @@
-# Daily blog generation run — Mwalimu Ease
+# Content pipeline run — Mwalimu Ease (local cron edition)
 
-You are running unattended via cron. Produce SEO blog posts for
-https://mwalimuease.com/news/ following the editorial strategy in
-`content.md` (read it first — it is the contract, especially sections
-4, 6 and 12).
+You are running unattended via cron. Each run drives the
+content-intelligence pipeline shipped in this repo:
+
+- `content_engine/` — stdlib-only Python package: discovery, dedupe,
+  scoring, quality gates, site API client. CLI: `venv/bin/python -m
+  content_engine`.
+- Site DB (`ContentOpportunity`) is the DURABLE queue — `.devin/` files
+  are scratch. State survives between runs through the API, not files.
+- Live site: https://mwalimuease.com — blog at `/news/`, admin board at
+  `/manage/content/` (superuser only).
+
+Read `content.md` first — it is the editorial contract (audience,
+pillars, quality rules).
 
 ## Configuration
 
-- Article count: run `echo "$POST_COUNT"` (default 5 if empty).
-- Publish status: run `echo "$POST_STATUS"` (default `published`;
+- Item count: `echo "$POST_COUNT"` (default 5 if empty).
+- Publish status: `echo "$POST_STATUS"` (default `published`;
   `draft` creates unpublished drafts for review).
+
+## Environment
+
+`content_engine` needs `BLOG_API_TOKEN` in the environment — load it
+from `.env` first:
+
+```bash
+export BLOG_API_TOKEN="$(grep '^BLOG_API_TOKEN' .env | head -1 | cut -d= -f2- | tr -d '"'"'[:space:]")"
+```
+
+If empty, STOP — report "auth env missing". Google creds are
+preconfigured in `~/.config/claude-seo/`; `scripts/google-seo.sh` uses
+the plugin runner, with `.devin/gseo.py` as automatic fallback.
 
 ## Guardrails — this run is unattended
 
 - Only read files; write under `.devin/` (drafts + tracker); fetch web
-  pages; and POST to the blog API. Do NOT modify project source,
+  pages; call the site's JSON APIs. Do NOT modify project source,
   templates, settings, .env, or the git repo. Do NOT commit, push,
   delete files, or run package installs.
-- `scripts/google-seo.sh` calls are READ-ONLY Google API reads. Never run
-  `indexing_notify` or anything that writes to Google. ~6 calls per run
-  is safe; stop on the first 429/quota error instead of retrying through.
+- Google calls are READ-ONLY. ~6 calls per run is safe; stop on the
+  first 429/quota error instead of retrying.
+- Never invent KNEC/MoE/CBE policy, dates or statistics. Verify claims
+  against the opportunity's `authoritative_sources` (fetch them) or
+  phrase as practical suggestion.
 
-## Live SEO data — use it
+## Pipeline — repeat up to $POST_COUNT times
 
-Real Search Console + GA4 data is available via `scripts/google-seo.sh`
-(credentials preconfigured in `~/.config/claude-seo/`). Before choosing
-topics in step 3, run:
+### 1. Sync the opportunity queue (once per run)
 
-- `scripts/google-seo.sh gsc` — real queries + pages, last 28 days.
-  Prioritise by actual demand: a query with impressions sitting at
-  position 5–20 is a quick win a dedicated article can push to top 3;
-  a query the site already owns (pos 1–3) needs no new page; a query
-  with impressions but no dedicated page is a content gap.
-- `scripts/google-seo.sh ga4 top-pages` — which landing pages actually
-  earn organic sessions; prefer extending what already works over
-  guessing at new ground.
+```bash
+venv/bin/python -m content_engine sync
+```
 
-If a call errors, note it in the report and continue — never fail the
-run over SEO data.
+Discovers via GSC gaps/CTR/refresh, GA4, Google autocomplete, competitor
+crawl, policy calendar and coverage seeds; dedupes against the live
+site; scores; upserts into the site DB; pushes daily per-page
+performance snapshots. On error, note it and continue.
 
-## Steps
+### 2. Claim the next opportunity
 
-1. Read `content.md` in the repo root.
-2. Read `.devin/blog-tracker.json` if it exists (list of posts already
-   created). Also fetch `https://mwalimuease.com/sitemap.xml` and list
-   existing `/news/` slugs and their titles.
-3. Choose `$POST_COUNT` topics, working down the §4 "Initial 15-article
-   publishing plan" first, then the pillar topic lists (§3). Cross-check
-   candidates against the live GSC query data (see "Live SEO data") —
-   prefer topics that map to real queries with impressions, and record
-   the query each post targets.
+```bash
+venv/bin/python -m content_engine next
+```
 
-   This run may be a RETRY: if `.devin/blog-tracker.json` already has
-   entries dated today, count them toward `$POST_COUNT` and only
-   produce the remainder — an earlier attempt was interrupted. Pick up
-   where it stopped; never republish a topic already in the tracker.
+Returns the best pending item and marks it `in_progress` on the site
+(concurrent runs can't double-claim; stale claims expire after 24h).
+Route on `work_type`:
 
-   Dedupe on SEARCH INTENT, not just exact titles — a proposed topic
-   counts as already covered if an existing post answers essentially
-   the same query (e.g. "fees statement" vs "fees balance letter").
-   Never publish two pages that compete for the same intent
-   (content.md §12). Spread today's batch across DIFFERENT pillars —
-   no two articles from the same pillar in one run. If a planned topic
-   is too close to something live, skip it and take the next one.
-   If the §4 backlog and §3 pillar topics are all covered, write FEWER
-   articles than $POST_COUNT — even zero — and say so in the report.
-   Never stretch into generic education content just to hit the count.
-4. For each topic:
-   - Verify any education-policy / KNEC / MoE / grading claims with a
-     quick fetch of an authoritative source; do not invent rules or
-     statistics. If unsure, phrase as practical suggestion, not policy.
-   - Write the article as HTML body content (no <html>/<body> tags —
-     it is injected into the page). Structure per §6: persuasive title,
-     direct answer first, who-it's-for, step-by-step, Kenyan context
-     (KSh, local terms), common mistakes, a checklist or worked
-     example, a short honest Mwalimu Ease connection (only features
-     that actually exist — see the codebase or live site), 3–5 FAQs,
-     sources + today's date. ~1,200–1,800 words. Clear practical
-     English, no AI-slop phrasing.
-   - Include one relevant image near the top:
-     `<img src="URL" alt="descriptive alt text" style="width:100%;height:auto;border-radius:8px;margin:16px 0">`.
-     Find a real direct image URL (e.g. images.unsplash.com or
-     upload.wikimedia.org) and verify it returns HTTP 200 with
-     `curl -sI` before using it. If none verifies, use
-     `https://picsum.photos/seed/<slug>/1200/630`.
-   - Save the HTML to `.devin/drafts/<slug>.html`.
-   - Category by pillar: A→"CBE Assessment", B→"School Fees",
-     C→"School Management", D→"School Software", E→"Teacher Resources".
-   - Write a ≤250-char summary.
-5. Publish each draft to the live site (the python script reads
-   `.env` itself — no shell sourcing needed):
+- `article`, `commercial`, `resource` → write a new post (step 3).
+  `resource` = article containing a printable table/checklist template.
+- `refresh` → fetch + rewrite the existing post (step 3b).
+- `tool` → needs site code, not prose: free it for the dashboard
+  (`venv/bin/python -m content_engine mark <key> discovered --event
+  deferred --detail "tool template not yet built"`) and claim another
+  item (`next --work-type article`, else `refresh`, else `commercial`).
 
-   ```bash
-   venv/bin/python - <<'PY'
-   import os, requests
-   for line in open('.env'):
-       line = line.strip()
-       if '=' in line and not line.startswith('#'):
-           k, v = line.split('=', 1)
-           os.environ.setdefault(k, v.strip('"').strip("'"))
-   html = open('.devin/drafts/SLUG.html').read()
-   r = requests.post('https://mwalimuease.com/api/blog/create/',
-       headers={'Authorization': f"Bearer {os.environ['BLOG_API_TOKEN']}"},
-       json={'title': 'TITLE', 'content': html,
-             'category': 'CATEGORY', 'summary': 'SUMMARY',
-             'status': os.environ.get('POST_STATUS', 'published')},
-       timeout=30)
-   print(r.status_code, r.text[:500])
-   PY
-   ```
+If `opportunity` is null everywhere, report "queue empty" and finish —
+never pad with generic education content.
 
-   A 401 means the local `BLOG_API_TOKEN` doesn't match production —
-   stop, record it in the tracker as `{"error": "auth"}` and finish
-   your report saying auth failed. A 201 returns the post slug/url.
-6. For each published post, check its index status once:
-   `scripts/google-seo.sh inspect <live-url>` and keep the verdict.
-   (Restricted GSC role may not return full detail — that's fine,
-   record whatever the call returns; on 403 skip and note it.)
-7. Append results to `.devin/blog-tracker.json` (create if missing) as
-   a JSON list of objects:
-   `{"date": "YYYY-MM-DD", "title": ..., "slug": ..., "category": ...,
-   "status": ..., "url": ..., "target_query": ..., "index_verdict": ...}`.
-   `target_query` = the GSC query (or planned keyword) the post aims at;
-   `index_verdict` = from step 6, or "skipped".
-8. Finish with a short report: per post — title, category, status,
-   live URL or error, target query, index verdict. Also one line on
-   what the GSC/GA4 data influenced in today's choices.
+### 3a. Write a new post (article / commercial / resource)
+
+Save HTML body (no <html>/<body> tags) to `.devin/drafts/<slug>.html`:
+
+- Persuasive honest title; direct answer in the first paragraph;
+  who-it's-for; step-by-step body; Kenyan context (KSh, real terms);
+  common mistakes; checklist or worked example; one short honest
+  Mwalimu Ease tie-in limited to the opportunity's `product_feature`
+  (verify it exists — codebase or live site); 3–5 FAQs; sources list +
+  today's date. 1,200–1,800 words. Plain practical English, no AI-slop
+  phrasing, no invented testimonials or statistics.
+- Internal links: `venv/bin/python -m content_engine linkmap "<topic>"`
+  and weave in ≥3 relevant targets with descriptive anchors.
+- One image near the top:
+  `<img src="URL" alt="descriptive alt" style="width:100%;height:auto;border-radius:8px;margin:16px 0">`
+  — verify a real direct URL (images.unsplash.com / upload.wikimedia.org)
+  returns HTTP 200 via `curl -sI`; else use
+  `https://picsum.photos/seed/<slug>/1200/630`.
+
+### 3b. Refresh an existing post (refresh)
+
+```bash
+venv/bin/python -m content_engine show-post <slug>  # slug = last segment of target_url
+```
+
+Keep the slug and search intent. Apply the opportunity's `content_gaps`:
+update stale facts/rules, improve structure to step 3a's standard,
+refresh title/meta promise to match the queries in `evidence.queries`,
+add internal links via linkmap. Save to `.devin/drafts/<slug>.html`.
+
+### 4. Quality gate — mandatory before publish
+
+```bash
+venv/bin/python -m content_engine check-article .devin/drafts/<slug>.html \
+    --keyword "<primary_keyword>"
+```
+
+Fix every reported failure and re-run; max 2 edit cycles. Still failing
+→ `mark <key> failed --detail "<reasons>"` and move on (or stop if no
+items remain).
+
+### 5. Publish / update
+
+```bash
+# new post:
+venv/bin/python -m content_engine publish .devin/drafts/<slug>.html \
+    --title "TITLE" --category "CATEGORY" --summary "SUMMARY <=250 chars" \
+    --status "$POST_STATUS"
+# refresh:
+venv/bin/python -m content_engine update-post <slug> .devin/drafts/<slug>.html \
+    --title "TITLE" --summary "SUMMARY"
+```
+
+Category by pillar: A→"CBE Assessment", B→"School Fees", C→"School
+Management", D→"School Software", E→"Teacher Resources". A 401 means
+`BLOG_API_TOKEN` doesn't match production — `mark <key> failed --detail
+"auth"` and stop the run.
+
+### 6. Mark + inspect
+
+```bash
+venv/bin/python -m content_engine mark <key> published --url <live-url>
+scripts/google-seo.sh inspect <live-url>
+```
+
+Record the index verdict (restricted GSC roles return partial data —
+record whatever comes back; on error note "skipped").
+
+### 7. Scratch tracker + report
+
+Append each result to `.devin/blog-tracker.json` (per-run scratch; the
+site DB holds the durable record):
+`{"date", "key", "title", "slug", "category", "status", "url",
+"target_query", "index_verdict"}`.
+
+Finish with a short report: per item — opportunity key, work_type,
+title, category, status, live URL or error, target keyword, index
+verdict. Plus one line on what the GSC/GA4 data influenced.

@@ -4,7 +4,12 @@ Commands:
   sync            discover -> dedupe -> score -> push to site DB
   discover        same as sync --dry (writes .devin/content-intel/last-discovery.json)
   next            print the top pending opportunity from the site DB
+                  (claims it: marks it in_progress on the site)
   posts           list published posts via the site API
+  show-post       print a post's full JSON incl. content
+  mark            mark <key> <status> [--event E] [--detail D] [--url U]
+  publish         publish <file.html> --title T --category C --summary S
+  update-post     update-post <slug> <file.html> [--title T] [--summary S]
   check-article   run editorial quality gates on an HTML file
   linkmap         print internal-link targets for a topic string
   refresh-scan    decay analysis -> refresh work orders
@@ -94,6 +99,78 @@ def cmd_refresh_scan(argv):
     return 0
 
 
+def _flag(argv, name):
+    for i, a in enumerate(argv):
+        if a == name and i + 1 < len(argv):
+            return argv[i + 1]
+    return None
+
+
+def cmd_mark(argv):
+    if len(argv) < 2:
+        print("usage: mark <key> <status> [--event E] [--detail D] "
+              "[--url U]", file=sys.stderr)
+        return 2
+    try:
+        _print_json(api_client.mark_opportunity(
+            argv[0], argv[1], event=_flag(argv, "--event"),
+            detail=_flag(argv, "--detail"),
+            published_url=_flag(argv, "--url")))
+        return 0
+    except api_client.ApiError as e:
+        print(f"API error: {e}", file=sys.stderr)
+        return 1
+
+
+def cmd_publish(argv):
+    if not argv:
+        print("usage: publish <file.html> --title T --category C "
+              "--summary S [--status draft]", file=sys.stderr)
+        return 2
+    title = _flag(argv, "--title")
+    category = _flag(argv, "--category")
+    summary = _flag(argv, "--summary") or ""
+    if not (title and category):
+        print("--title and --category required", file=sys.stderr)
+        return 2
+    try:
+        _print_json(api_client.create_post(
+            title, open(argv[0]).read(), category, summary,
+            status=_flag(argv, "--status") or "published"))
+        return 0
+    except api_client.ApiError as e:
+        print(f"API error: {e}", file=sys.stderr)
+        return 1
+
+
+def cmd_update_post(argv):
+    if len(argv) < 2:
+        print("usage: update-post <slug> <file.html> [--title T] "
+              "[--summary S]", file=sys.stderr)
+        return 2
+    try:
+        _print_json(api_client.update_post(
+            argv[0], title=_flag(argv, "--title"),
+            content=open(argv[1]).read(),
+            summary=_flag(argv, "--summary")))
+        return 0
+    except api_client.ApiError as e:
+        print(f"API error: {e}", file=sys.stderr)
+        return 1
+
+
+def cmd_show_post(argv):
+    if not argv:
+        print("usage: show-post <slug>", file=sys.stderr)
+        return 2
+    try:
+        _print_json(api_client.get_post(argv[0]))
+        return 0
+    except api_client.ApiError as e:
+        print(f"API error: {e}", file=sys.stderr)
+        return 1
+
+
 def cmd_report(argv):
     from .state import load
     data = load("last-discovery.json", None)
@@ -108,7 +185,8 @@ COMMANDS = {
     "sync": cmd_sync, "discover": lambda a: cmd_sync(a + ["--dry"]),
     "next": cmd_next, "posts": cmd_posts, "check-article": cmd_check,
     "linkmap": cmd_linkmap, "refresh-scan": cmd_refresh_scan,
-    "report": cmd_report,
+    "report": cmd_report, "mark": cmd_mark, "publish": cmd_publish,
+    "update-post": cmd_update_post, "show-post": cmd_show_post,
 }
 
 

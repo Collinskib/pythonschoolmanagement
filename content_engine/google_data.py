@@ -9,8 +9,25 @@ import json
 import os
 import subprocess
 
-SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                      "scripts", "google-seo.sh")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT = os.path.join(ROOT, "scripts", "google-seo.sh")
+# Committed stdlib+requests fallback for environments where the
+# blog-google plugin cache isn't installed (e.g. CI runners).
+GSEO = os.path.join(ROOT, ".devin", "gseo.py")
+
+
+def _gseo_args(args):
+    """Map google-seo.sh args onto .devin/gseo.py JSON subcommands."""
+    if not args:
+        return None
+    sub, rest = args[0], args[1:]
+    if sub == "gsc":
+        return ["gsc-json"] + rest
+    if sub == "ga4" and rest and rest[0] == "top-pages":
+        return ["ga4-pages-json"] + rest[1:]
+    if sub == "inspect" and rest:
+        return ["inspect-json", rest[0]]
+    return None
 
 
 def _run(args, timeout=120):
@@ -18,14 +35,30 @@ def _run(args, timeout=120):
         out = subprocess.run(
             ["bash", SCRIPT] + args, capture_output=True, text=True,
             timeout=timeout)
+        if out.returncode == 0:
+            try:
+                return json.loads(out.stdout), None
+            except json.JSONDecodeError:
+                return None, "bad-json-from-runner"
+        plugin_err = (out.stderr or out.stdout or "runner-error")[:200]
     except (subprocess.TimeoutExpired, OSError):
-        return None, "runner-timeout-or-missing"
-    if out.returncode != 0:
-        return None, (out.stderr or out.stdout or "runner-error")[:200]
-    try:
-        return json.loads(out.stdout), None
-    except json.JSONDecodeError:
-        return None, "bad-json-from-runner"
+        plugin_err = "runner-timeout-or-missing"
+
+    fb = _gseo_args(args)
+    if fb and os.path.exists(GSEO):
+        try:
+            out = subprocess.run(
+                ["python3", GSEO] + fb, capture_output=True, text=True,
+                timeout=timeout)
+            if out.returncode == 0:
+                try:
+                    return json.loads(out.stdout), None
+                except json.JSONDecodeError:
+                    pass
+            return None, "gseo-fallback-error"
+        except (subprocess.TimeoutExpired, OSError):
+            return None, "gseo-fallback-missing"
+    return None, plugin_err
 
 
 def gsc_query_pages(days=28, limit=None):
