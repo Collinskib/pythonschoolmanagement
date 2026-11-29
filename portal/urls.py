@@ -334,6 +334,7 @@ urlpatterns = [
     # Timetable Generation & Review
     path('timetable/generate/', views.timetable_generate, name='timetable_generate'),
     path('timetable/data/', views.timetable_data, name='timetable_data'),
+    path('timetable/api-proxy/<path:path>/', views.timetable_api_proxy, name='timetable_api_proxy'),
     path('timetable/save/', views.save_generated_timetable, name='save_generated_timetable'),
     path('timetable/review/', views.timetable_review_latest, name='timetable_review_latest'),
     path('timetable/review/<int:batch_id>/', views.timetable_review, name='timetable_review'),
