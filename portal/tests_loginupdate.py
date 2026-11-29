@@ -128,6 +128,19 @@ class StudentPortalTests(Base):
         resp = self.client.get(reverse('portal:student_home'))
         self.assertEqual(resp.status_code, 302)
 
+    def test_home_sets_no_cache_headers(self):
+        # Regression: _learner_required must return the response it decorates
+        # (add_never_cache_headers returns None — returning it 500'd every
+        # learner page).
+        self.student.set_exam_pin('12345')
+        self.student.save()
+        self.client.post(reverse('portal:student_signin'), {
+            'school_code': 'LU001', 'admission_number': 'LU01', 'pin': '12345'})
+        resp = self.client.get(reverse('portal:student_home'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('no-store', resp['Cache-Control'])
+        self.assertIn('no-cache', resp['Cache-Control'])
+
 
 class HubTests(Base):
     def test_register_approve_pay_flow(self):
