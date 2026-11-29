@@ -5481,6 +5481,53 @@ def save_generated_timetable(request):
         return JsonResponse({'success': False, 'error': str(exc)}, status=500)
 
 
+TIMETABLE_API_URL = os.environ.get('TIMETABLE_API_URL', '').rstrip('/')
+TIMETABLE_API_KEY = os.environ.get('TIMETABLE_API_KEY', '')
+TIMETABLE_API_TIMEOUT = int(os.environ.get('TIMETABLE_API_TIMEOUT', '120'))
+
+
+@admin_required
+def timetable_api_proxy(request, path=''):
+    """Thin server-side proxy to the Render timetable-generation service.
+
+    Keeps TIMETABLE_API_KEY out of the browser; the expensive solving still
+    happens on the dedicated service. The generate page POSTs here, then
+    polls status/result through the same proxy.
+    """
+    if not TIMETABLE_API_URL:
+        return JsonResponse({
+            'error': 'not_configured',
+            'message': 'Timetable generation service is not configured.',
+        }, status=503)
+    path = str(path).strip('/')
+    if path not in ('generate',) and not path.startswith(('status/', 'result/')):
+        return JsonResponse({'error': 'not_found'}, status=404)
+    url = f"{TIMETABLE_API_URL}/api/{path}"
+    headers = {'X-API-Key': TIMETABLE_API_KEY, 'Accept': 'application/json'}
+    client_key = request.META.get('HTTP_X_CLIENT_KEY')
+    if client_key:
+        headers['X-Client-Key'] = client_key[:120]
+    try:
+        if request.method == 'POST':
+            resp = requests.post(url, data=request.body, timeout=TIMETABLE_API_TIMEOUT,
+                                 headers={**headers, 'Content-Type': 'application/json'})
+        else:
+            resp = requests.get(url, headers=headers, timeout=TIMETABLE_API_TIMEOUT)
+    except requests.RequestException as exc:
+        return JsonResponse({
+            'error': 'service_unavailable',
+            'message': 'Timetable service is unreachable (it may be waking up).',
+            'detail': str(exc)[:300],
+        }, status=503)
+    try:
+        return JsonResponse(resp.json(), status=resp.status_code, safe=True)
+    except ValueError:
+        return JsonResponse({
+            'error': 'bad_gateway',
+            'message': f'Timetable service returned HTTP {resp.status_code}.',
+        }, status=502)
+
+
 def _timetable_pdf_paywall(request):
     """Return a paywall response if the school is not on an active paid plan."""
     if not request.user.school.is_paid:
@@ -16057,12 +16104,13 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_900)
         c.setFont("Helvetica-Bold", 10)
         avg_points = total_points_acc / subject_count if subject_count > 0 else 0
-        c.drawString(1 * inch, y, f"AVG POINTS: {avg_points:.1f}")
-        c.drawString(3 * inch, y, f"AVERAGE: {avg:.2f}%")
+        c.drawString(1 * inch, y, f"TOTAL POINTS: {total_points_acc:.0f}")
+        c.drawString(2.85 * inch, y, f"AVG POINTS: {avg_points:.1f}")
+        c.drawString(4.55 * inch, y, f"AVERAGE: {avg:.2f}%")
         
         m_grade = get_844_grade(avg) if system == '844' else get_cbc_grade(avg)[0]
         c.setFillColor(EMERALD)
-        c.drawString(5 * inch, y, f"MEAN GRADE: {m_grade}")
+        c.drawString(6.1 * inch, y, f"MEAN GRADE: {m_grade}")
         
         y -= 0.6 * inch
 
@@ -19437,6 +19485,11 @@ def transcripts_html_view(request):
         else:
             ct_remarks = ht_remarks = ''
 
+        overall_total_points = sum(
+            int(get_grade_points(r['mean'], student_system))
+            for r in subject_rows if r['mean'] is not None
+        ) if overall_mean is not None else None
+
         reports.append({
             'student': student,
             'subject_rows': subject_rows,
@@ -19444,6 +19497,7 @@ def transcripts_html_view(request):
             'overall_mean': overall_mean,
             'overall_grade': overall_grade,
             'overall_points': overall_points,
+            'overall_total_points': overall_total_points,
             'ct_remarks': ct_remarks,
             'ht_remarks': ht_remarks,
             'class_teacher': class_teacher,

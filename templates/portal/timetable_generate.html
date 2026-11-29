@@ -19,7 +19,7 @@
 
     <div class="tt-hero tt-rise">
       <h1>Generate timetable</h1>
-      <p>Pick an academic term and streams — the timetable is built in your browser, then saved to the server.</p>
+      <p>Pick an academic term and streams — the timetable is built on our generation service, then saved here.</p>
     </div>
     {% include 'portal/partials/timetable_nav.html' %}
 
@@ -161,7 +161,7 @@
             <svg class="shrink-0 w-5 h-5 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <span>Generation time depends on your device — it may take a few seconds or several minutes. Please keep this page open until it finishes.</span>
+            <span>Generation runs on a dedicated service — it may take a few seconds or several minutes. You can safely leave this page and come back; the job keeps running.</span>
           </div>
 
           <div class="mt-8 flex flex-wrap items-center gap-3">
@@ -289,7 +289,7 @@
             </button>
             <div id="faq-3-answer" class="hs-accordion-content hidden w-full overflow-hidden transition-[height] duration-300" role="region" aria-labelledby="faq-3">
               <div class="px-4 pb-4 text-sm text-slate-600 leading-relaxed">
-                It depends on the number of streams, subjects and teacher constraints. The work is done in your browser, so the page must stay open. You can stop and resume a run using the Stop and Resume buttons.
+                It depends on the number of streams, subjects and teacher constraints. The work runs on a dedicated generation service, so you can close this page and come back — reopening it re-attaches to the running job. You can stop watching at any time with the Stop button.
               </div>
             </div>
           </div>
@@ -366,20 +366,12 @@
 
     const reviewUrlTemplate = '{% url "portal:timetable_review" 0 %}';
 
-    let workers = [];
-    let pendingStagesQueue = [];
     let stageResults = {};
-    let stagePayloads = {};
-    let activeStages = new Set();
     let generatedBatches = [];
     let totalStages = 0;
     let lastProgressUpdate = 0;
     const PROGRESS_THROTTLE_MS = 200;
     let wakeLock = null;
-
-    function isMobile() {
-        return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-    }
 
     async function requestWakeLock() {
         releaseWakeLock();
@@ -395,60 +387,28 @@
         }
     }
 
-    function createWorker() {
-        const w = new Worker('{% static "js/timetable_worker.min.js" %}?v=' + Date.now());
-        w.busy = false;
-        w.onmessage = function(e) { handleWorkerMessage(e, w); };
-        w.onerror = function(e) {
-            const details = e.message || 'unknown error';
-            const location = e.lineno ? ` (line ${e.lineno}${e.colno ? ':' + e.colno : ''})` : '';
-            setError('Worker error: ' + details + location);
-            terminateAllWorkers();
-            finishGeneration();
-        };
-        return w;
-    }
-
-    function terminateAllWorkers() {
-        for (const w of workers) {
-            try { w.terminate(); } catch (e) {}
-        }
-        workers = [];
-    }
-
-    function assignNextStage(worker) {
-        // If there are still pending stages, take one.
-        if (pendingStagesQueue.length > 0) {
-            const stage = pendingStagesQueue.shift();
-            activeStages.add(stage);
-            worker.busy = true;
-            worker.currentStage = stage;
-            worker.postMessage({ type: 'solve', stage: stage, payload: stagePayloads[stage] });
-            return;
-        }
-        // Otherwise race on any unsolved stage that is still being worked on.
-        for (const stage of activeStages) {
-            if (!stageResults[stage]) {
-                worker.busy = true;
-                worker.currentStage = stage;
-                worker.postMessage({ type: 'solve', stage: stage, payload: stagePayloads[stage] });
-                return;
-            }
-        }
-        worker.busy = false;
-    }
-
     document.addEventListener('DOMContentLoaded', function() {
         const currentTermId = '{{ current_term.id|default:'' }}';
         const saved = JSON.parse(localStorage.getItem(stateKey) || '{}');
         const termSelect = document.getElementById('term-select');
-        if (saved.status === 'generating' && saved.term_id) {
+        if (saved.status === 'generating' && saved.term_id && saved.job_id) {
+            // The job runs on the server — just re-attach the poller.
             termSelect.value = saved.term_id;
             const checkboxes = document.querySelectorAll('.stream-checkbox');
-            checkboxes.forEach(cb => { cb.checked = saved.stream_ids.includes(parseInt(cb.value)); });
+            checkboxes.forEach(cb => { cb.checked = (saved.stream_ids || []).includes(parseInt(cb.value)); });
+            document.getElementById('generate-btn').classList.add('hidden');
+            document.getElementById('stop-btn').classList.remove('hidden');
+            document.getElementById('progress-panel').classList.remove('hidden');
+            document.getElementById('status-text').textContent = 'Reconnected to the generation job running on the server.';
+            startStatusCycling();
+            pollJob(saved.job_id);
+        } else if (saved.status === 'generating' && saved.term_id) {
+            termSelect.value = saved.term_id;
+            const checkboxes = document.querySelectorAll('.stream-checkbox');
+            checkboxes.forEach(cb => { cb.checked = (saved.stream_ids || []).includes(parseInt(cb.value)); });
             document.getElementById('generate-btn').classList.add('hidden');
             document.getElementById('resume-btn').classList.remove('hidden');
-            document.getElementById('status-text').textContent = 'Generation interrupted. Click Resume to continue.';
+            document.getElementById('status-text').textContent = 'Generation interrupted. Click Resume to start a new job.';
             document.getElementById('progress-panel').classList.remove('hidden');
         } else if (currentTermId) {
             termSelect.value = currentTermId;
@@ -507,7 +467,10 @@
             alert('Select at least one stream or grade to generate.');
             return;
         }
-        localStorage.setItem(stateKey, JSON.stringify({ term_id: termId, stream_ids: streamIds, status: 'generating' }));
+        const clientKey = 'tt-' + termId + '-' + Date.now();
+        localStorage.setItem(stateKey, JSON.stringify({
+            term_id: termId, stream_ids: streamIds, status: 'generating', client_key: clientKey
+        }));
         generatedBatches = [];
 
         document.getElementById('generate-btn').disabled = true;
@@ -523,7 +486,7 @@
         document.getElementById('success-panel').classList.add('hidden');
         startStatusCycling();
 
-        terminateAllWorkers();
+        stopPolling();
         requestWakeLock();
         lastProgressUpdate = 0;
 
@@ -552,21 +515,10 @@
                     finishGeneration();
                     return;
                 }
-                pendingStagesQueue = Object.keys(body.stages);
-                totalStages = pendingStagesQueue.length;
+                totalStages = Object.keys(body.stages).length;
                 stageResults = {};
-                stagePayloads = body.stages;
-                activeStages = new Set();
-                setProgress(5, 'Starting solver...', `Stages: ${totalStages}`);
-
-                const cores = isMobile() ? 2 : (navigator.hardwareConcurrency || 2);
-                const workerCount = Math.min(Math.max(pendingStagesQueue.length, 2), cores, 4);
-                for (let i = 0; i < workerCount; i++) {
-                    workers.push(createWorker());
-                }
-                for (const w of workers) {
-                    assignNextStage(w);
-                }
+                setProgress(5, 'Queuing generation job...', `Stages: ${totalStages}`);
+                submitJob(body, clientKey, 0);
             })
             .catch(err => {
                 setError('Could not load timetable data: ' + err);
@@ -574,50 +526,145 @@
             });
     }
 
-    function handleWorkerMessage(e, worker) {
-        const msg = e.data;
-        if (msg.type === 'progress') {
-            const now = Date.now();
-            if (now - lastProgressUpdate < PROGRESS_THROTTLE_MS) {
-                return;
-            }
-            lastProgressUpdate = now;
-            const pct = 5 + Math.round((msg.percent / 100) * 85);
-            setProgress(pct, 'Solving ' + msg.stage + '...', msg.attempt ? `Attempt ${msg.attempt}` : '');
-            if (statusInterval) {
-                clearInterval(statusInterval);
-                statusInterval = null;
-            }
-            const detail = document.getElementById('status-detail');
-            if (detail) {
-                detail.textContent = 'Solving ' + msg.stage + ' timetable...';
-            }
-        } else if (msg.type === 'complete') {
-            const saved = JSON.parse(localStorage.getItem(stateKey) || '{}');
-            if (!saved.term_id) return;
+    const apiProxyBase = '{% url "portal:timetable_api_proxy" "generate" %}'.replace(/generate\/$/, '');
+    const SUBMIT_MAX_TRIES = 6;       // cold-start retries while Render wakes up
+    const SUBMIT_RETRY_MS = 5000;
+    const POLL_INTERVAL_MS = 3000;
+    const POLL_MAX_FAILURES = 10;     // consecutive network failures before giving up
 
-            if (!msg.result) {
-                setError('Solver returned an invalid message. Please hard-refresh and try again.');
-                terminateAllWorkers();
-                finishGeneration();
-                return;
-            }
+    let pollTimer = null;
+    let pollFailures = 0;
+    let stoppedByUser = false;
 
-            if (msg.result.success) {
-                if (!stageResults[msg.stage]) {
-                    stageResults[msg.stage] = msg.result.events;
-                    activeStages.delete(msg.stage);
-                    setProgress(90 + Math.round(Object.keys(stageResults).length / totalStages * 10), 'Saving ' + msg.stage + '...', '');
-                    saveStage(saved.term_id, msg.stage, msg.result.events);
-                }
-                assignNextStage(worker);
+    function stopPolling() {
+        if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+        pollFailures = 0;
+        stoppedByUser = false;
+    }
+
+    function apiFetch(path, opts) {
+        opts = opts || {};
+        opts.headers = Object.assign({ 'X-CSRFToken': getCookie('csrftoken') }, opts.headers || {});
+        return fetch(apiProxyBase + path + '/', opts).then(r =>
+            r.json().then(body => ({ status: r.status, body })));
+    }
+
+    function submitJob(payload, clientKey, attempt) {
+        if (stoppedByUser) return;
+        apiFetch('generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Client-Key': clientKey },
+            body: JSON.stringify(payload)
+        }).then(({ status, body }) => {
+            if (stoppedByUser) return;
+            if (status === 202 && body.job_id) {
+                const saved = JSON.parse(localStorage.getItem(stateKey) || '{}');
+                saved.job_id = body.job_id;
+                localStorage.setItem(stateKey, JSON.stringify(saved));
+                setProgress(8, body.deduplicated
+                    ? 'Re-attached to a generation already in progress.'
+                    : 'Generation job queued on the server.', `Job ${body.job_id.slice(0, 8)}`);
+                pollJob(body.job_id);
+            } else if (status === 503 && attempt < SUBMIT_MAX_TRIES) {
+                // Render free tier waking up — keep retrying, never treat as failure.
+                setProgress(5, 'Timetable service is waking up...',
+                    `Retrying in a few seconds (try ${attempt + 1} of ${SUBMIT_MAX_TRIES})`);
+                document.getElementById('status-detail').textContent =
+                    'The generation service sleeps when idle — waking it up, please hold on.';
+                setTimeout(() => submitJob(payload, clientKey, attempt + 1), SUBMIT_RETRY_MS);
             } else {
-                setError(msg.result.error || ('Could not solve ' + msg.stage), msg.result.diagnostics);
-                terminateAllWorkers();
+                setError(body.message || body.error || 'Could not queue the generation job.');
                 finishGeneration();
             }
+        }).catch(() => {
+            if (stoppedByUser) return;
+            if (attempt < SUBMIT_MAX_TRIES) {
+                setProgress(5, 'Timetable service is waking up...',
+                    `Retrying in a few seconds (try ${attempt + 1} of ${SUBMIT_MAX_TRIES})`);
+                document.getElementById('status-detail').textContent =
+                    'The generation service sleeps when idle — waking it up, please hold on.';
+                setTimeout(() => submitJob(payload, clientKey, attempt + 1), SUBMIT_RETRY_MS);
+            } else {
+                setError('The timetable service is not responding. It may be restarting — try again in a minute.');
+                finishGeneration();
+            }
+        });
+    }
+
+    function pollJob(jobId) {
+        if (stoppedByUser) return;
+        pollTimer = setTimeout(() => {
+            apiFetch('status/' + jobId).then(({ status, body }) => {
+                if (stoppedByUser) return;
+                if (status !== 200) {
+                    handlePollFailure();
+                    return;
+                }
+                pollFailures = 0;
+                const pct = Math.min(90, Math.max(8, body.progress || 8));
+                setProgress(pct, body.message || 'Generating...', `Job ${jobId.slice(0, 8)}`);
+                document.getElementById('status-detail').textContent = body.message || '';
+                if (body.status === 'completed' || body.status === 'failed') {
+                    fetchResult(jobId);
+                } else {
+                    pollJob(jobId);
+                }
+            }).catch(handlePollFailure);
+        }, POLL_INTERVAL_MS);
+    }
+
+    function handlePollFailure() {
+        pollFailures += 1;
+        if (pollFailures >= POLL_MAX_FAILURES) {
+            setError('Lost contact with the timetable service. It may have restarted — check the service is up, then retry.');
+            finishGeneration();
+            return;
         }
-    };
+        document.getElementById('status-detail').textContent =
+            'Connection hiccup — the job is still running on the server. Retrying...';
+        const saved = JSON.parse(localStorage.getItem(stateKey) || '{}');
+        if (saved.job_id) pollJob(saved.job_id);
+    }
+
+    function fetchResult(jobId) {
+        apiFetch('result/' + jobId).then(({ status, body }) => {
+            if (stoppedByUser) return;
+            if (status === 202) { pollJob(jobId); return; }
+            if (status !== 200) {
+                handlePollFailure();
+                return;
+            }
+            const stages = body.stages || {};
+            const names = Object.keys(stages);
+            totalStages = Math.max(totalStages, names.length);
+            const saved = JSON.parse(localStorage.getItem(stateKey) || '{}');
+
+            let firstFailure = null;
+            for (const name of names) {
+                const st = stages[name];
+                if (st && st.success) {
+                    if (!stageResults[name]) {
+                        stageResults[name] = st.events;
+                        setProgress(90 + Math.round(Object.keys(stageResults).length / Math.max(totalStages, 1) * 10),
+                            'Saving ' + name + '...', '');
+                        saveStage(saved.term_id, name, st.events);
+                    }
+                } else if (!firstFailure) {
+                    firstFailure = { name, stage: st };
+                }
+            }
+            if (firstFailure) {
+                const st = firstFailure.stage || {};
+                setError(st.error || body.error || ('Could not solve ' + firstFailure.name), st.diagnostics);
+                finishGeneration();
+                return;
+            }
+            checkAllDone();
+        }).catch(() => {
+            if (stoppedByUser) return;
+            handlePollFailure();
+        });
+    }
 
     function saveStage(termId, stage, events) {
         fetch('{% url "portal:save_generated_timetable" %}', {
@@ -637,13 +684,11 @@
                 checkAllDone();
             } else {
                 setError('Save failed for ' + stage + ': ' + data.error);
-                terminateAllWorkers();
                 finishGeneration();
             }
         })
         .catch(err => {
             setError('Save failed for ' + stage + ': ' + err);
-            terminateAllWorkers();
             finishGeneration();
         });
     }
@@ -669,13 +714,13 @@
             }
             successPanel.innerHTML = html;
             successPanel.classList.remove('hidden');
-            terminateAllWorkers();
             finishGeneration();
         }
     }
 
     function stopGeneration() {
-        terminateAllWorkers();
+        stoppedByUser = true;
+        if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
         finishGeneration();
         setProgress(0, 'Generation stopped', '');
         document.getElementById('progress-bar').classList.remove('bg-indigo-600', 'bg-emerald-600');
@@ -721,11 +766,10 @@
     }
 
     document.addEventListener('visibilitychange', function() {
+        // The solver runs on the server — backgrounding the tab only pauses polling.
         const detail = document.getElementById('status-detail');
-        if (document.hidden && workers.some(w => w.busy)) {
-            if (detail) detail.textContent = 'Generation paused while tab is in background. Keep this page open.';
-        } else if (detail) {
-            detail.textContent = 'Searching for the best timetable...';
+        if (detail && !document.hidden && document.getElementById('stop-btn') && !document.getElementById('stop-btn').classList.contains('hidden')) {
+            detail.textContent = 'Generation continues on the server even if this tab is closed.';
         }
     });
 
