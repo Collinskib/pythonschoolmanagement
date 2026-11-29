@@ -16951,6 +16951,12 @@ def generate_reports_html(request):
                 'deviation': deviation, 'assessment_scores': assessment_scores
             })
 
+        # Show the Code column only when at least one subject has a code set —
+        # schools that haven't filled codes see the table unchanged.
+        report['has_subject_codes'] = any(
+            bool(getattr(m['subject'], 'code', '') or '') for m in report['marks'])
+        report['code_col'] = 1 if report['has_subject_codes'] else 0
+
         if report['marks_incomplete']:
             report['pathway_recommendation'] = None
 
