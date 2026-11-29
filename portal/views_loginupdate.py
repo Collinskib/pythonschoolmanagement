@@ -269,7 +269,8 @@ def _learner_required(view_func):
         response = view_func(request, *args, **kwargs)
         # Learner pages and PDFs are session-scoped — never let a shared
         # browser/proxy cache hand one learner's documents to another.
-        return add_never_cache_headers(response)
+        add_never_cache_headers(response)
+        return response
     return _wrapped
 
 
