@@ -599,16 +599,31 @@ def hub_logout(request):
 def hub_home(request):
     member = _hub_member(request)
     resources = list(HubResource.objects.all()[:100]) if member.has_access else []
-    resource_groups = [
-        ('Notes & learning documents', [r for r in resources if not r.is_multimedia]),
-        ('Multimedia resources', [r for r in resources if r.is_multimedia]),
+    # Group by resource-type category (choice order, uncategorised last) —
+    # drives the "Browse by resource type" card grid + per-category sections.
+    by_cat = {}
+    for r in resources:
+        by_cat.setdefault(r.category or 'OTHER', []).append(r)
+    cat_sections = [
+        {'key': c.value, 'name': c.label, 'items': by_cat.pop(c.value, []),
+         'multimedia': c.value in HubResource.MULTIMEDIA_CATEGORIES}
+        for c in HubResource.Category if by_cat.get(c.value)
     ]
+    for key, items in by_cat.items():
+        cat_sections.append({'key': key, 'name': 'Other', 'items': items,
+                             'multimedia': False})
+    doc_colors = ('blue', 'green', 'amber', 'rose')
+    for i, sec in enumerate(cat_sections):
+        sec['color'] = 'violet' if sec['multimedia'] else doc_colors[i % len(doc_colors)]
+        sec['delay'] = i * 40
+    grades = sorted({r.grade for r in resources if r.grade})
     member_docs = (HubMemberDocument.objects
                    .filter(Q(member=member) | Q(member__isnull=True))[:50]
                    if member.has_access else [])
     return render(request, 'portal/hub_home.html', {
         'member': member, 'resources': resources, 'fee': HubMember.FEE,
-        'member_docs': member_docs, 'resource_groups': resource_groups,
+        'member_docs': member_docs, 'cat_sections': cat_sections,
+        'grades': grades,
     })
 
 
