@@ -215,10 +215,50 @@
             height: 1.75rem;
         }
         .density-compact .trend-box {
-            display: none;
+            padding: 0.2rem;
+        }
+        .density-compact .trend-graph {
+            height: 1.15rem;
+        }
+        .density-compact .trend-labels-row {
+            height: 0.4rem;
         }
         .density-compact .remarks-footer {
             gap: 0.25rem;
+        }
+        /* Last-resort level applied by the auto-fit when a page still
+           overflows in compact — drops the trend box entirely so the
+           remarks footer is never clipped off the printed page. */
+        .density-ultra {
+            padding: 6mm 9mm;
+            --page-pad-x: 9mm;
+        }
+        .density-ultra .school-header {
+            padding: 0.4rem;
+            border-radius: 0.5rem;
+        }
+        .density-ultra .student-panel {
+            padding: 0.3rem;
+        }
+        .density-ultra .marks-table th {
+            padding-top: 0.08rem;
+            padding-bottom: 0.08rem;
+            font-size: 6.5px;
+        }
+        .density-ultra .marks-table td {
+            padding-top: 0.02rem;
+            padding-bottom: 0.02rem;
+            font-size: 7px;
+            line-height: 1;
+        }
+        .density-ultra .trend-box {
+            display: none;
+        }
+        .density-ultra .remarks-footer {
+            gap: 0.15rem;
+        }
+        .density-ultra .remarks-footer p {
+            font-size: 7.5px !important;
         }
 
         .watermark {
@@ -393,7 +433,8 @@
                 <div class="border border-slate-200 rounded-xl">
                     <table class="marks-table min-w-full border-collapse table-fixed">
                         <colgroup>
-                            <col style="width: 20%" />
+                            {% if report.has_subject_codes %}<col style="width: 6%" />{% endif %}
+                            <col style="width: {% if report.has_subject_codes %}17%{% else %}20%{% endif %}" />
                             {% for a in score_assessments %}
                             <col style="width: 5%" />
                             {% endfor %}
@@ -404,7 +445,7 @@
                         </colgroup>
                         <thead>
                             <tr>
-                                <td colspan="{% if include_ranking or ranking_mode == 'deviation' %}{{ score_assessments|length|add:5 }}{% else %}{{ score_assessments|length|add:4 }}{% endif %}" class="p-0">
+                                <td colspan="{% if include_ranking or ranking_mode == 'deviation' %}{{ score_assessments|length|add:5|add:report.code_col }}{% else %}{{ score_assessments|length|add:4|add:report.code_col }}{% endif %}" class="p-0">
                                     <div class="edge-lines edge-lines-in-table">
                                         <div class="edge-line-lime"></div>
                                         <div class="edge-line-blue"></div>
@@ -412,6 +453,7 @@
                                 </td>
                             </tr>
                             <tr class="theme-accent">
+                                {% if report.has_subject_codes %}<th rowspan="2" class="px-1 py-1 text-left text-[8px] font-black uppercase tracking-widest">Code</th>{% endif %}
                                 <th rowspan="2" class="px-2 py-1 text-left text-[8px] font-black uppercase tracking-widest">Learning Area</th>
                                 {% if score_assessments %}
                                 <th colspan="{{ score_assessments|length }}" class="px-2 py-1 text-center text-[8px] font-black uppercase tracking-widest">Score</th>
@@ -427,7 +469,7 @@
                                 {% endfor %}
                             </tr>
                             <tr>
-                                <td colspan="{% if include_ranking or ranking_mode == 'deviation' %}{{ score_assessments|length|add:5 }}{% else %}{{ score_assessments|length|add:4 }}{% endif %}" class="p-0">
+                                <td colspan="{% if include_ranking or ranking_mode == 'deviation' %}{{ score_assessments|length|add:5|add:report.code_col }}{% else %}{{ score_assessments|length|add:4|add:report.code_col }}{% endif %}" class="p-0">
                                     <div class="edge-lines edge-lines-in-table">
                                         <div class="edge-line-blue"></div>
                                     </div>
@@ -437,6 +479,7 @@
                         <tbody class="divide-y divide-slate-100 text-slate-700">
                             {% for mark in report.marks %}
                             <tr class="{% if forloop.counter|divisibleby:2 %}bg-slate-50/40{% endif %}">
+                                {% if report.has_subject_codes %}<td class="px-1 py-0.5 font-black text-[9px] text-slate-600 leading-none">{{ mark.subject.code }}</td>{% endif %}
                                 <td class="px-2 py-0.5 font-bold text-[11px] uppercase text-slate-900 truncate leading-none">{{ mark.subject.name }}</td>
                                 {% for s in mark.assessment_scores %}
                                 <td class="px-1 py-0.5 text-center font-black text-[10px]">
@@ -555,7 +598,7 @@
                             {% endfor %}
                         </div>
                     </div>
-                    <div class="relative h-2.5 ml-4 mt-0.5">
+                    <div class="trend-labels-row relative h-2.5 ml-4 mt-0.5">
                         {% for item in report.trend_stats %}
                         <span class="absolute text-[6px] font-medium text-slate-500 uppercase tracking-tight whitespace-nowrap max-w-[64px] truncate"
                               style="left: {{ item.x }}%; transform: translateX(-50%);">{% if item.label == 'Current' %}{{ assessment_names }}{% else %}{{ item.label }}{% endif %}</span>
@@ -758,6 +801,27 @@
                     h1.appendChild(span);
                 });
             });
+
+            // Auto-fit: a .report-page is a fixed A4 with overflow:hidden, so
+            // content taller than 297mm silently clips the remarks footer.
+            // Step each page through the density levels until everything fits.
+            const DENSITY_LEVELS = ['', 'density-tight', 'density-compact', 'density-ultra'];
+            function fitReportPages() {
+                document.querySelectorAll('.report-page').forEach(page => {
+                    let level = DENSITY_LEVELS.findIndex(l => l && page.classList.contains(l));
+                    if (level < 0) level = 0;
+                    const fits = () => page.scrollHeight <= page.clientHeight + 1;
+                    while (!fits() && level < DENSITY_LEVELS.length - 1) {
+                        if (DENSITY_LEVELS[level]) page.classList.remove(DENSITY_LEVELS[level]);
+                        level++;
+                        page.classList.add(DENSITY_LEVELS[level]);
+                    }
+                });
+            }
+            fitReportPages();
+            // Images (logo/photo/signatures) can change heights once loaded —
+            // re-check after everything has settled.
+            window.addEventListener('load', fitReportPages);
         });
 
         function handlePrint() {
