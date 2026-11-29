@@ -72,6 +72,7 @@ from django.contrib.auth.views import LoginView, LogoutView, redirect_to_login
 from django.contrib.auth.decorators import login_required
 from .middleware import log_activity, _client_ip
 from .richtext import sanitize_html
+from .subject_presets import subject_code_for
 from django.views.decorators.http import require_POST, require_http_methods
 from functools import wraps, partial
 from django.urls import reverse_lazy, reverse
@@ -10354,7 +10355,7 @@ def save_pathway_configuration(request):
                     if subject:
                         break
                 if not subject:
-                    subject = Subject.objects.create(name=name, school=school, system='CBC')
+                    subject = Subject.objects.create(name=name, school=school, system='CBC', code=subject_code_for(name))
                 subject_ids.append(subject.id)
 
             # Make sure these subjects belong to the senior secondary category
@@ -11504,7 +11505,7 @@ def setup_wizard(request):
                         continue
                     system = '844' if cat.code == 'SS_844' else 'CBC'
                     if not subject:
-                        subject = Subject.objects.create(name=name, school=school, system=system)
+                        subject = Subject.objects.create(name=name, school=school, system=system, code=subject_code_for(name, system))
                     if cat not in subject.grade_categories.all():
                         subject.grade_categories.add(cat)
                 return JsonResponse({'success': True})
@@ -11899,7 +11900,7 @@ def subject_setup(request):
             for sub_name in PREDEFINED_SUBJECTS['SS_CBC']:
                 if sub_name.lower() not in existing_subjects_lower:
                     subjects_to_create.append(
-                        Subject(name=sub_name, school=school, system='CBC')
+                        Subject(name=sub_name, school=school, system='CBC', code=subject_code_for(sub_name))
                     )
             
             # Bulk create missing subjects
@@ -11955,7 +11956,7 @@ def subject_setup(request):
                     system=system,
                 ).first()
                 if not subject:
-                    subject = Subject.objects.create(name=sub_name, school=school, system=system)
+                    subject = Subject.objects.create(name=sub_name, school=school, system=system, code=subject_code_for(sub_name, system))
                 elif not subject.is_active:
                     # Re-checking a previously removed standard subject restores it
                     subject.is_active = True
@@ -12018,7 +12019,7 @@ def subject_setup(request):
             # Robustly find or create subject
             subject = Subject.objects.filter(name__iexact=sub_name, school=school).first()
             if not subject:
-                subject = Subject.objects.create(name=sub_name, school=school, system=system)
+                subject = Subject.objects.create(name=sub_name, school=school, system=system, code=subject_code_for(sub_name, system))
             elif not subject.is_active:
                 subject.is_active = True
                 subject.save(update_fields=['is_active'])
@@ -12307,7 +12308,7 @@ def autosave_subject_selections(request):
                 subject, created = Subject.objects.get_or_create(
                     name__iexact=subject_name,
                     school=school,
-                    defaults={'name': subject_name, 'system': system}
+                    defaults={'name': subject_name, 'system': system, 'code': subject_code_for(subject_name, system)}
                 )
                 if created or category not in subject.grade_categories.all():
                     subjects_to_add.append(subject)
