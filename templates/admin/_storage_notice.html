@@ -1,0 +1,33 @@
+{% comment %}
+Storage notice for admin file-upload screens.
+Context: storage_notice (dict|None) from portal.storage_alerts.get_storage_status.
+{% endcomment %}
+{% if storage_notice %}
+{% if storage_notice.over_quota %}
+<div style="margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; font-size: 13px; line-height: 1.5;
+     background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;">
+    <strong>Too many files uploaded to the Hub.</strong>
+    {{ storage_notice.upload_count }} files have been uploaded
+    (advisory limit: {{ storage_notice.upload_warn_count }}). Uploads consume
+    limited server space on shared hosting.
+    Please host files on an external service (Google Drive, Dropbox, OneDrive,
+    YouTube) and paste the link instead. Files on this server can be lost if the
+    disk fills up or the site is compromised.
+    {% if storage_notice.level != 'ok' %}
+    <br><strong>Disk space is also running low:</strong> only {{ storage_notice.free_gb }} GiB
+    free of {{ storage_notice.total_gb }} GiB ({{ storage_notice.used_pct }}% used).
+    {% endif %}
+</div>
+{% elif storage_notice.level != 'ok' %}
+<div style="margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; font-size: 13px; line-height: 1.5;
+     {% if storage_notice.level == 'critical' %}background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;{% else %}background: #fffbeb; border: 1px solid #fde68a; color: #92400e;{% endif %}">
+    <strong>Server storage is running low.</strong>
+    Only <strong>{{ storage_notice.free_gb }} GiB</strong> free of {{ storage_notice.total_gb }} GiB
+    ({{ storage_notice.used_pct }}% used){% if storage_notice.media_gb != None %};
+    uploaded files currently use {{ storage_notice.media_gb }} GiB{% endif %}.
+    Do not upload large files. Host them on an external service
+    (Google Drive, Dropbox, OneDrive, YouTube) and paste the link instead.
+    Files on this server can be lost if the disk fills up or the site is compromised.
+</div>
+{% endif %}
+{% endif %}

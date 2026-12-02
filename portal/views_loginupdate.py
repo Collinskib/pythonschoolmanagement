@@ -25,6 +25,7 @@ from portal.models_portals import (
     HubMember, HubMemberDocument, HubResource, PortalAccount, VerifyLog,
     VerifyToken, validate_pdf_upload,
 )
+from portal.storage_alerts import get_storage_status
 
 
 # ---------------------------------------------------------------------------
@@ -740,6 +741,7 @@ def hub_manage(request):
         'resources': HubResource.objects.select_related('school')[:100],
         'categories': HubResource.Category.choices,
         'fee': HubMember.FEE,
+        'storage_notice': get_storage_status(),
     })
 
 
