@@ -679,10 +679,10 @@ def hub_confirm_payment(request):
 
 @login_required
 def hub_manage(request):
-    """Platform desk (site superuser or school admin): approve members,
+    """Platform desk (site superuser only): approve members,
     confirm payments and publish resources for hub members."""
-    if not (request.user.is_superuser or request.user.role == User.Role.ADMIN):
-        messages.error(request, 'Access Denied: administrators only.')
+    if not request.user.is_superuser:
+        messages.error(request, 'Access Denied.')
         return redirect('portal:dashboard')
     if request.method == 'POST':
         action = request.POST.get('action')
