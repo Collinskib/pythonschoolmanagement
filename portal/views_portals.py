@@ -864,13 +864,21 @@ def admit_transfer(request, pk):
 def analysis_dashboard(request):
     school = _school(request)
     if request.method == 'POST':
+        grade = GradeDefinition.objects.filter(
+            school=school, pk=request.POST.get('grade')).first()
+        if not grade:
+            messages.error(request, "Pick a grade for the exam setup.")
+            return redirect('portal:analysis_dashboard')
         setup = FinalExamSetup.objects.create(
             school=school,
             exam_type=request.POST.get('exam_type', 'KJSEA'),
             year=int(request.POST.get('year') or datetime.now().year),
-            grade_id=request.POST.get('grade'),
+            grade=grade,
             name=request.POST.get('name', '').strip())
-        setup.subjects.set(Subject.objects.filter(school=school, id__in=request.POST.getlist('subjects')))
+        # Learning areas come from the grade's subject setup — no manual pick.
+        from .views import _get_grade_valid_subject_ids
+        setup.subjects.set(Subject.objects.filter(
+            school=school, id__in=_get_grade_valid_subject_ids(grade)))
         ResultBatch.objects.create(school=school, setup=setup,
                                    label=f"{setup} results", source='MANUAL')
         messages.success(request, "Exam setup created — enter results.")
@@ -879,7 +887,6 @@ def analysis_dashboard(request):
     return render(request, 'portal/analysis/dashboard.html', {
         'setups': setups,
         'grades': GradeDefinition.objects.filter(school=school).order_by('id'),
-        'subjects': Subject.objects.filter(school=school).order_by('name'),
         'levels': FINAL_LEVELS,
     })
 
