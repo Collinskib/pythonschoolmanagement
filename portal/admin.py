@@ -32,6 +32,33 @@ from .models import (
     PaidFeature, StudentPaymentRequest, StudentPaymentRequestItem, StudentEntitlement,
     PortalAccount, HubMember, HubResource, HubMemberDocument,
 )
+from .storage_alerts import get_storage_status
+
+
+class StorageNoticeAdminMixin:
+    """Inject the MEDIA_ROOT disk-space / Hub upload-quota status into admin
+    changelist and add/change views so upload screens warn superusers when
+    storage is running low or too many files have been uploaded.
+    Templates: admin/_storage_notice.html."""
+
+    def _storage_context(self, request, extra_context):
+        extra_context = dict(extra_context or {})
+        extra_context['storage_notice'] = get_storage_status()
+        return extra_context
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(
+            request, self._storage_context(request, extra_context))
+
+    def add_view(self, request, form_url='', extra_context=None):
+        return super().add_view(
+            request, form_url,
+            self._storage_context(request, extra_context))
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        return super().change_view(
+            request, object_id, form_url,
+            self._storage_context(request, extra_context))
 
 @admin.register(ActivityLog)
 class ActivityLogAdmin(admin.ModelAdmin):
@@ -1055,7 +1082,7 @@ class PortalAccountAdmin(admin.ModelAdmin):
 
 
 @admin.register(HubResource)
-class HubResourceAdmin(admin.ModelAdmin):
+class HubResourceAdmin(StorageNoticeAdminMixin, admin.ModelAdmin):
     list_display = ('title', 'category', 'subject', 'grade', 'stream', 'source', 'published_at')
     list_filter = ('category', 'source', 'subject', 'grade')
     search_fields = ('title', 'description', 'subject', 'grade', 'stream')
@@ -1078,7 +1105,7 @@ class HubResourceAdmin(admin.ModelAdmin):
 
 
 @admin.register(HubMemberDocument)
-class HubMemberDocumentAdmin(admin.ModelAdmin):
+class HubMemberDocumentAdmin(StorageNoticeAdminMixin, admin.ModelAdmin):
     """Upload a file straight onto a member's Hub account — it appears on
     their Hub home under 'My documents'."""
     list_display = ('title', 'member', 'uploaded_at')
