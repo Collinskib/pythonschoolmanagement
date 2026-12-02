@@ -425,47 +425,12 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.units import inch, mm
 from reportlab.lib import colors
 
-def add_pdf_watermark_and_footer(c, school, student=None, verify_url=None):
-    """
-    Adds a 'TEST ONLY' watermark for free accounts and a marketing footer.
-    For pro accounts, adds a subtle 'Powered by' footer.
-    Pass `student` for learner-scoped documents: an individually paid
-    learner's paperwork prints clean even when the school is not Pro.
-    Pass `verify_url` to stamp the public-verification QR bottom-left.
-    """
-    if verify_url:
-        from .verifyqr import draw_verify_qr
-        draw_verify_qr(c, verify_url, 0.55 * inch, 0.32 * inch, 0.5 * inch)
-    width, height = c._pagesize
-    paid = school.is_paid
-    if not paid and student is not None:
-        from .payments import student_is_pro
-        paid = student_is_pro(student)
-    if not paid:
-        # Watermark
-        c.saveState()
-        c.setFont("Helvetica-Bold", 50)
-        c.setStrokeColor(colors.lightgrey)
-        c.setFillAlpha(0.1)
-        c.translate(width/2, height/2)
-        c.rotate(45)
-        c.drawCentredString(0, 0, "TEST ONLY - FREE ACCOUNT")
-        c.restoreState()
-
-        # Footer message
-        c.saveState()
-        c.setFont("Helvetica-Oblique", 9)
-        c.setFillAlpha(0.8)
-        footer_msg = "Upgrade to Pro at mwalimuease.com to remove this watermark and unlock official reporting."
-        c.drawCentredString(width/2, 0.4 * inch, footer_msg)
-        c.restoreState()
-    else:
-        # Pro Footer
-        c.saveState()
-        c.setFont("Helvetica", 8)
-        c.setFillAlpha(0.6)
-        c.drawCentredString(width/2, 0.4 * inch, "Powered by Mwalimu Ease - The Future of Stress-Free School Management")
-        c.restoreState()
+from .pdf_brand import (
+    add_pdf_watermark_and_footer,
+    draw_school_logo_watermark,
+    logo_watermark_page_fn,
+    pdf_page_fn,
+)
 
 
 def parse_assessment_weights(request, assessment_ids, default_weight=100.0):
@@ -1605,7 +1570,7 @@ def fee_reminder_slips_pdf(request):
             els.append(Spacer(1, 6))
             els.append(Paragraph("✂ &nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp; cut here", styles['Cut']))
             els.append(Spacer(1, 6))
-    doc.build(els)
+    doc.build(els, onFirstPage=pdf_page_fn(school), onLaterPages=pdf_page_fn(school))
     return resp
 
 
@@ -2464,7 +2429,7 @@ def transfer_note_pdf(request, transfer_id):
                                    officer_role='Recorded By')
 
     doc.addPageTemplates(
-        [PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+        [PageTemplate(id='page', frames=[frame], onPage=logo_watermark_page_fn(school), onPageEnd=_footer)])
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name='Small', fontSize=8,
                               textColor=colors.HexColor('#5d5f60')))
@@ -6079,6 +6044,7 @@ def _draw_timetable_branding_header(canvas, doc, school, branding):
     """Draw school logo and name at the top of each timetable PDF page."""
     from reportlab.lib.utils import ImageReader
 
+    draw_school_logo_watermark(canvas, branding=branding)
     width, height = doc.pagesize
     y = height - 0.25 * inch
     logo_height = 0
@@ -15889,6 +15855,20 @@ def download_report_pdf(request):
         for subject in Subject.objects.filter(school=school).exclude(name__icontains="test")
     }
 
+    # Relevant-subject fallbacks: subjects explicitly configured on the grade
+    # (available_subjects M2M) and each senior learner's track combination.
+    _grade_ids = {s.grade_id for s in students if getattr(s, 'grade_id', None)}
+    grade_available_subjects = {
+        g.id: list(g.available_subjects.all())
+        for g in GradeDefinition.objects.filter(
+            id__in=_grade_ids, school=school).prefetch_related('available_subjects')
+    }
+    _track_ids = {s.track_id for s in students if getattr(s, 'track_id', None)}
+    track_subject_ids = {
+        t.id: {int(i) for i in (t.available_subjects or []) if str(i).isdigit()}
+        for t in Track.objects.filter(id__in=_track_ids)
+    }
+
     # PRE-FETCH: Get all class teachers for the school to avoid N+1 in student loop
     class_teachers = TeacherProfile.objects.filter(is_class_teacher=True, school=school).select_related('assigned_stream')
     class_teacher_map = {}
@@ -15988,9 +15968,15 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_900)
 
         # Marks Rows
-        # Build the report subject list from grade subjects, stream assignments, and any subjects with marks.
+        # Build the report subject list from every source of relevant subjects:
+        # pathway/track (senior), grade category + configured grade subjects,
+        # stream assignments, and any subject the learner was marked in.
         grade_subjects_for_student = []
-        if getattr(student, 'grade', None) and getattr(student.grade, 'category', None):
+        senior_pathway_subjects = []
+        is_senior_pathway_grade = getattr(getattr(student, 'grade', None), 'requires_pathway', False)
+        if is_senior_pathway_grade:
+            senior_pathway_subjects = pathway_subjects_by_id.get(student.pathway_id, [])
+        elif getattr(student, 'grade', None) and getattr(student.grade, 'category', None):
             grade_subjects_for_student = subjects_by_category.get(student.grade.category_id, [])
 
         stream_assignments = {ass.subject_id: ass for ass in assignments_lookup.get(student.stream_id, [])}
@@ -16001,7 +15987,13 @@ def download_report_pdf(request):
         marked_subject_ids = student_subject_ids.get(student.id, set())
 
         ordered_subject_ids = []
-        for subject in grade_subjects_for_student:
+        for subject in senior_pathway_subjects or grade_subjects_for_student:
+            if subject.id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject.id)
+        for subject_id in track_subject_ids.get(getattr(student, 'track_id', None), set()):
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
+        for subject in grade_available_subjects.get(student.grade_id, []):
             if subject.id not in ordered_subject_ids:
                 ordered_subject_ids.append(subject.id)
         for subject_id in stream_assignments:
@@ -16125,14 +16117,26 @@ def download_report_pdf(request):
 
             graph_values = [max(0, min(100, float(m['avg_score']))) for m in historical_marks]
             graph_labels = [m['assessment__name'][:10] for m in historical_marks]
-            graph_width = width - 2.5 * inch
-            graph_height = 0.7 * inch
-            graph_x = 0.75 * inch
-            graph_y = y - 0.8 * inch
-            point_radius = 2
+            graph_x = 1.0 * inch
+            graph_width = width - graph_x - 0.85 * inch
+            graph_height = 0.8 * inch
+            graph_y = y - 0.95 * inch
+            point_radius = 2.2
+            GRID = colors.HexColor('#e2e8f0')
 
+            # Horizontal gridlines + y-axis scale labels (0-100%)
+            c.setFont("Helvetica", 5.5)
+            for tick in (0, 25, 50, 75, 100):
+                ty = graph_y + (graph_height * tick / 100)
+                c.setStrokeColor(GRID)
+                c.setLineWidth(0.4)
+                c.line(graph_x, ty, graph_x + graph_width, ty)
+                c.setFillColor(SLATE_500)
+                c.drawRightString(graph_x - 4, ty - 2, str(tick))
+
+            # Axes
             c.setStrokeColor(SLATE_500)
-            c.setLineWidth(0.5)
+            c.setLineWidth(0.6)
             c.line(graph_x, graph_y, graph_x, graph_y + graph_height)
             c.line(graph_x, graph_y, graph_x + graph_width, graph_y)
 
@@ -16147,21 +16151,41 @@ def download_report_pdf(request):
                 py = graph_y + (graph_height * (value / 100))
                 points.append((px, py))
 
+            # Soft area fill under the trend line
+            area = c.beginPath()
+            area.moveTo(points[0][0], graph_y)
+            for px, py in points:
+                area.lineTo(px, py)
+            area.lineTo(points[-1][0], graph_y)
+            area.close()
+            c.saveState()
+            c.setFillColor(SKY)
+            c.setFillAlpha(0.08)
+            c.drawPath(area, fill=1, stroke=0)
+            c.restoreState()
+
             c.setStrokeColor(SKY)
             c.setLineWidth(1.5)
             for start, end in zip(points, points[1:]):
                 c.line(start[0], start[1], end[0], end[1])
 
-            c.setFillColor(SKY)
-            for px, py in points:
-                c.circle(px, py, point_radius, stroke=0, fill=1)
+            # White-core markers + value labels above each point
+            c.setFont("Helvetica-Bold", 6)
+            for (px, py), value in zip(points, graph_values):
+                c.setFillColor(colors.white)
+                c.setStrokeColor(SKY)
+                c.setLineWidth(1)
+                c.circle(px, py, point_radius, stroke=1, fill=1)
+                c.setFillColor(SLATE_900)
+                c.drawCentredString(px, py + 6, f"{value:.0f}")
 
             c.setFont("Helvetica", 6)
+            c.setFillColor(SLATE_500)
             for idx, label in enumerate(graph_labels):
                 px = graph_x + x_step * idx
                 c.drawCentredString(px, graph_y - 0.12 * inch, label)
 
-            y -= 1.0 * inch
+            y -= 1.15 * inch
 
         # --- GRADE 10 PATHWAY RECOMMENDATION (JSS learners) ---
         if not marks_incomplete and getattr(getattr(student, 'grade', None), 'learning_stage', None) == LearningStage.JUNIOR_SCHOOL:
@@ -16529,6 +16553,20 @@ def generate_reports_html(request):
         for subject in Subject.objects.filter(school=school).exclude(name__icontains="test")
     }
 
+    # Relevant-subject fallbacks: subjects explicitly configured on the grade
+    # (available_subjects M2M) and each senior learner's track combination.
+    _grade_ids = {s.grade_id for s in target_students if getattr(s, 'grade_id', None)}
+    grade_available_subjects = {
+        g.id: list(g.available_subjects.all())
+        for g in GradeDefinition.objects.filter(
+            id__in=_grade_ids, school=school).prefetch_related('available_subjects')
+    }
+    _track_ids = {s.track_id for s in target_students if getattr(s, 'track_id', None)}
+    track_subject_ids = {
+        t.id: {int(i) for i in (t.available_subjects or []) if str(i).isdigit()}
+        for t in Track.objects.filter(id__in=_track_ids)
+    }
+
     # 4. Previous assessment history for trend bars
     selected_assessment_ints = [int(aid) for aid in selected_assessment_ids if aid]
     history_assessments = list(Assessment.objects.filter(
@@ -16807,13 +16845,18 @@ def generate_reports_html(request):
         for subject in senior_pathway_subjects or grade_subjects_for_student:
             if subject.id not in ordered_subject_ids:
                 ordered_subject_ids.append(subject.id)
-        if not is_senior_pathway_grade:
-            for subject_id in stream_assignments:
-                if subject_id not in ordered_subject_ids:
-                    ordered_subject_ids.append(subject_id)
-            for subject_id in marked_subject_ids:
-                if subject_id not in ordered_subject_ids:
-                    ordered_subject_ids.append(subject_id)
+        for subject_id in track_subject_ids.get(getattr(student, 'track_id', None), set()):
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
+        for subject in grade_available_subjects.get(student.grade_id, []):
+            if subject.id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject.id)
+        for subject_id in stream_assignments:
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
+        for subject_id in marked_subject_ids:
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
 
         # Merge same-named duplicate subjects into one row; keep all ids for mark lookup
         class ExtraAssignment:
@@ -18715,7 +18758,7 @@ def _branded_register_pdf(request, title, headers, rows, filename, col_widths=No
     def _footer(c, d):
         _draw_pdf_signature_footer(c, d, branding=branding, user=request.user)
 
-    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPage=logo_watermark_page_fn(school), onPageEnd=_footer)])
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name='Small', fontSize=8,
                               textColor=colors.HexColor('#5d5f60')))

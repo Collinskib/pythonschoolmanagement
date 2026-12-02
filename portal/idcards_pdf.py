@@ -21,6 +21,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
+from .pdf_brand import draw_school_logo_watermark
 
 PAGE_W, PAGE_H = A4                       # 210 x 297 mm
 CARD_W, CARD_H = 85.6 * mm, 54 * mm       # CR80
@@ -417,6 +418,7 @@ def build_id_cards_pdf(school, students, branding, *, valid_until,
                         valid_until, primary, secondary)
         draw_card_back(c, x0 + CARD_W + gap, y0, school, student, branding,
                        verify_url_for(student), primary, secondary)
+        draw_school_logo_watermark(c, branding=branding)
         c.showPage()
         c.save()
         return buf.getvalue()
@@ -430,6 +432,7 @@ def build_id_cards_pdf(school, students, branding, *, valid_until,
             draw_card_front(c, slot[0], slot[1], school, student, branding,
                             valid_until, primary, secondary)
         _crop_marks(c, per_sheet)
+        draw_school_logo_watermark(c, branding=branding)
         c.showPage()
 
     def back_page(chunk):
@@ -444,6 +447,7 @@ def build_id_cards_pdf(school, students, branding, *, valid_until,
             draw_card_back(c, slot[0], slot[1], school, student, branding,
                            verify_url_for(student), primary, secondary)
         _crop_marks(c, per_sheet)
+        draw_school_logo_watermark(c, branding=branding)
         c.showPage()
 
     if order == 'separate':
@@ -462,6 +466,7 @@ def build_id_cards_pdf(school, students, branding, *, valid_until,
                                school, student, branding,
                                verify_url_for(student), primary, secondary)
             _crop_marks(c, per_sheet)
+            draw_school_logo_watermark(c, branding=branding)
             c.showPage()
 
     c.save()
@@ -694,6 +699,7 @@ def build_staff_id_cards_pdf(school, teachers, branding, *, valid_until,
                               valid_until, primary, secondary)
         draw_staff_card_back(c, x0 + CARD_W + gap, y0, school, teacher, branding,
                              primary, secondary)
+        draw_school_logo_watermark(c, branding=branding)
         c.showPage()
         c.save()
         return buf.getvalue()
@@ -707,6 +713,7 @@ def build_staff_id_cards_pdf(school, teachers, branding, *, valid_until,
             draw_staff_card_front(c, slot[0], slot[1], school, teacher, branding,
                                   valid_until, primary, secondary)
         _crop_marks(c, per_sheet)
+        draw_school_logo_watermark(c, branding=branding)
         c.showPage()
 
     def back_page(chunk):
@@ -718,6 +725,7 @@ def build_staff_id_cards_pdf(school, teachers, branding, *, valid_until,
             draw_staff_card_back(c, slot[0], slot[1], school, teacher, branding,
                                  primary, secondary)
         _crop_marks(c, per_sheet)
+        draw_school_logo_watermark(c, branding=branding)
         c.showPage()
 
     if order == 'separate':
@@ -735,6 +743,7 @@ def build_staff_id_cards_pdf(school, teachers, branding, *, valid_until,
                                      school, teacher, branding,
                                      primary, secondary)
             _crop_marks(c, per_sheet)
+            draw_school_logo_watermark(c, branding=branding)
             c.showPage()
 
     c.save()

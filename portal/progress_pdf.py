@@ -240,6 +240,8 @@ def _frame_fn(school, branding, title, meta_line, columns=None, verify_url=None)
 
     def draw(c, doc):
         c.saveState()
+        from .pdf_brand import draw_school_logo_watermark
+        draw_school_logo_watermark(c, branding=branding)
         # ---- header ----
         top = h - 14 * mm
         logo = _img(getattr(branding, 'logo', None))

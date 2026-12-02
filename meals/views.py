@@ -467,7 +467,9 @@ def pdf_export(request, kind):
 
     els.append(Spacer(1, 10))
     els.append(Paragraph(f"Generated {timezone.now():%d/%m/%Y %H:%M} · {school.name}", styles['Small']))
-    doc.build(els)
+    from portal.pdf_brand import pdf_page_fn
+    _pdf_page = pdf_page_fn(school)
+    doc.build(els, onFirstPage=_pdf_page, onLaterPages=_pdf_page)
     log_activity(request, f'Exported meals {kind} PDF', category='OTHER')
     return resp
 
