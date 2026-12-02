@@ -261,6 +261,10 @@ def _make_canvas(ctx):
             w, h = A4
             page = self._pageNumber
 
+            # School-logo watermark on every page
+            from portal.pdf_brand import draw_school_logo_watermark
+            draw_school_logo_watermark(self, school=ctx.get('school'))
+
             # Scheme licence watermark — semi-transparent overlay
             if ctx.get('watermark'):
                 self.saveState()
@@ -327,6 +331,7 @@ def build_paper_pdf(paper, school, verify_url, grayscale=False):
     pal = _pal(grayscale)
     buf = io.BytesIO()
     ctx = {'pal': pal, 'code': paper.paper_code, 'qr': qr_reader(verify_url),
+           'school': school,
            'doc_title': f'{paper.title} — {paper.paper_code}'}
     story = [
         _header_flowables(pal),
@@ -394,6 +399,7 @@ def build_scheme_pdf(paper, school, verify_url, teacher_name, watermark_id,
     today = date.today().strftime('%d %b %Y')
     ctx = {
         'pal': pal, 'code': paper.scheme_code, 'qr': qr_reader(verify_url),
+        'school': school,
         'doc_title': f'{paper.title} Marking Scheme — {paper.scheme_code}',
         'watermark': f'Licensed to {teacher_name} — {school.name} | {watermark_id} | {today}',
     }

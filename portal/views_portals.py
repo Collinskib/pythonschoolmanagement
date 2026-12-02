@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .payments import pdf_gate_school, pdf_gate_students
+from .pdf_brand import logo_watermark_page_fn, pdf_page_fn
 from .models import (
     GradeDefinition, StreamDefinition, Subject, TeacherProfile, AcademicTerm,
     Student, SchoolBranding, SubjectAssignment, ElectiveGroupSubject,
@@ -421,7 +422,7 @@ def schedule_pdf(request, pk):
 
     doc = BaseDocTemplate(resp, pagesize=landscape(A4), topMargin=12*mm, bottomMargin=30*mm, leftMargin=12*mm, rightMargin=12*mm)
     frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id='normal')
-    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPage=logo_watermark_page_fn(school), onPageEnd=_footer)])
     els = []
     _pdf_header(els, school, branding, f"{sched.name.upper()} TIMETABLE", styles)
 
@@ -542,7 +543,7 @@ def schedule_duty_pdf(request, pk):
         els.append(t)
     if school.motto:
         els.append(Paragraph(f"<para alignment='center'><font size=8 color='#5d5f60'><i>{school.motto}</i></font></para>", styles['Small']))
-    doc.build(els)
+    doc.build(els, onFirstPage=pdf_page_fn(school), onLaterPages=pdf_page_fn(school))
     return resp
 
 
@@ -813,7 +814,7 @@ def admission_letter_pdf(request, pk):
     if school.motto:
         els.append(Spacer(1, 14))
         els.append(Paragraph(f"<para alignment='center'><i>{school.motto}</i></para>", styles['Small']))
-    doc.build(els)
+    doc.build(els, onFirstPage=pdf_page_fn(school), onLaterPages=pdf_page_fn(school))
     return resp
 
 
@@ -1075,7 +1076,7 @@ def result_slip_pdf(request, pk, student_id):
                          f"{branding.get_head_designation_display() if branding else 'Head of Institution'}", styles['Normal']))
     if school.motto:
         els.append(Paragraph(f"<para alignment='center'><i>{school.motto}</i></para>", styles['Small']))
-    doc.build(els)
+    doc.build(els, onFirstPage=pdf_page_fn(school), onLaterPages=pdf_page_fn(school))
     return resp
 
 
@@ -1111,7 +1112,7 @@ def analysis_batch_pdf(request, pk):
         _draw_pdf_signature_footer(c, d, branding=branding, user=request.user,
                                    officer_role='Timetabler')
 
-    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPage=logo_watermark_page_fn(school), onPageEnd=_footer)])
 
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name='Small', fontSize=8,

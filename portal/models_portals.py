@@ -85,7 +85,7 @@ class ExamPaper(SchoolOwnedModel):
         if self.custom_name:
             return self.custom_name
         if self.subject_id:
-            return getattr(self.subject, 'code', None) or self.subject.name
+            return self.subject.name
         return 'Paper'
 
 
