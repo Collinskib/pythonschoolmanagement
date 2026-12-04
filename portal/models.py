@@ -352,6 +352,11 @@ class Student(SchoolOwnedModel):
     gender = models.CharField(max_length=1, choices=GENDER_CHOICES, blank=True, null=True)
     admission_number = models.CharField(max_length=50)
     assessment_number = models.CharField(max_length=50, blank=True, null=True)
+    guardian_phone = models.CharField(
+        max_length=20, blank=True, default='',
+        validators=[RegexValidator(r"^\+?[0-9 \-]{7,20}$", message="Enter a valid phone number.")],
+        help_text="Optional parent/guardian phone — used for SMS/WhatsApp results alerts",
+    )
     date_of_birth = models.DateField(null=True, blank=True)
     
     grade = models.ForeignKey(GradeDefinition, on_delete=models.SET_NULL, null=True, blank=True)
