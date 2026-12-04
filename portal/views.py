@@ -8843,6 +8843,7 @@ def add_student(request):
                 gender=request.POST.get('gender'),
                 admission_number=request.POST.get('admission_number'),
                 assessment_number=request.POST.get('assessment_number'),
+                guardian_phone=(request.POST.get('guardian_phone') or '').strip()[:20],
                 date_of_birth=parse_date(request.POST.get('date_of_birth', '') or '') or None,
                 grade=target_grade,
                 stream=selected_stream,
@@ -10770,6 +10771,7 @@ def edit_student(request, pk):
         student.gender = request.POST.get('gender')
         student.admission_number = request.POST.get('admission_number')
         student.assessment_number = request.POST.get('assessment_number')
+        student.guardian_phone = (request.POST.get('guardian_phone') or '').strip()[:20]
         student.date_of_birth = parse_date(request.POST.get('date_of_birth', '') or '') or None
 
         stream_id = request.POST.get('stream')
