@@ -418,6 +418,7 @@ from .notifications import (
     notify as notify_users, notify_assessment_event, notify_timetable_published,
     notify_calendar_event, purge_old_notifications,
 )
+from .utils import normalize_ke_phone, sms_link, whatsapp_link
 
 
 from reportlab.lib.pagesizes import letter, A4, landscape
@@ -14953,6 +14954,105 @@ def view_rankings(request):
         'school': school,
         'has_streams': has_streams
     })
+
+
+def _parent_alert_phone(student):
+    """Best phone for parent results alerts: the student's guardian_phone,
+    else the phone-like username of a verified linked parent account.
+    Returns (raw_phone, source_label)."""
+    candidates = []
+    if (student.guardian_phone or '').strip():
+        candidates.append(((student.guardian_phone or '').strip(), 'guardian phone'))
+    for link in student.parent_links.filter(is_verified=True).select_related('parent'):
+        username = (link.parent.username or '').strip()
+        if username and '@' not in username:
+            candidates.append((username, 'parent account'))
+    for raw, label in candidates:
+        if normalize_ke_phone(raw):
+            return raw, label
+    return '', ''
+
+
+@login_required
+def share_results(request):
+    """FB-2026-00128/00129 — share merit-list results with parents via
+    device-level SMS / WhatsApp links (single learner via ?student=<id>,
+    or the whole filtered grade/stream). No SMS gateway — matches the
+    project's WhatsApp-only channel convention."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can share results.")
+        return redirect('portal:dashboard')
+    school = request.user.school
+
+    has_params = request.GET.get('grade') and (
+        request.GET.getlist('assessments') or request.GET.getlist('assessment_id'))
+    if not has_params:
+        messages.info(request, "Pick a grade and assessments on the Merit List page first.")
+        return redirect('portal:view_rankings')
+
+    computed = _rankings_computed(request)
+    if computed['weights_error']:
+        messages.error(request, computed['weights_error'])
+        return redirect('portal:view_rankings')
+
+    rankings = computed['rankings']
+    only_student = request.GET.get('student')
+    single_student = None
+    if only_student:
+        rankings = [r for r in rankings if str(r['student'].id) == str(only_student)]
+        single_student = rankings[0]['student'] if rankings else None
+        if single_student is None:
+            messages.error(request, "That learner is not in the current rankings.")
+            return redirect('portal:view_rankings')
+
+    grade_name = computed['grade'].name
+    rows = []
+    reachable = 0
+    for item in rankings:
+        student = item['student']
+        phone_raw, phone_source = _parent_alert_phone(student)
+        intl = normalize_ke_phone(phone_raw)
+        klass = ''
+        if student.stream_id and student.stream:
+            klass = f"{grade_name} {student.stream.name}"
+        elif student.grade:
+            klass = student.grade.name
+        message = (
+            f"{school.name}: {student.first_name} {student.last_name} "
+            f"(Adm {student.admission_number})"
+            + (f", {klass}" if klass else '')
+            + f" — average {item['total_avg']}%, grade {item.get('grade') or '-'}, "
+            f"position {item.get('stream_rank', '-')} in stream. "
+            f"Full report on the student portal or from the school office. "
+            f"— Mwalimu Ease"
+        )
+        has_phone = bool(intl)
+        reachable += has_phone
+        rows.append({
+            'student': student,
+            'klass': klass,
+            'average': item['total_avg'],
+            'grade_code': item.get('grade') or '-',
+            'stream_rank': item.get('stream_rank', '-'),
+            'phone_raw': phone_raw,
+            'phone_intl': intl,
+            'phone_source': phone_source,
+            'has_phone': has_phone,
+            'sms_url': sms_link(phone_raw, message) if has_phone else '',
+            'wa_url': whatsapp_link(phone_raw, message) if has_phone else '',
+        })
+
+    return render(request, 'portal/reports/share_results.html', {
+        'rows': rows,
+        'reachable': reachable,
+        'missing': len(rows) - reachable,
+        'grade_name': grade_name,
+        'single_student': single_student,
+        'request_get': request.GET,
+        'active': 'rankings',
+        'school': school,
+    })
+
 
 @login_required
 def generate_reports(request):
