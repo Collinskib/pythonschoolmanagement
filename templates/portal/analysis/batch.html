@@ -51,7 +51,7 @@
       {% csrf_token %}
       <div class="anb-grid">
         <table>
-          <thead><tr><th style="text-align:left">Learner</th>{% for s in subjects %}<th>{{ s.code|default:s.name|truncatechars:8 }}</th>{% endfor %}<th>Pts</th><th>Rank</th></tr></thead>
+          <thead><tr><th style="text-align:left">Learner</th>{% for s in subjects %}<th>{% if s.code %}{{ s.code }} {% endif %}{{ s.name|truncatechars:24 }}</th>{% endfor %}<th>Pts</th><th>Rank</th></tr></thead>
           <tbody>
           {% for row in ranking %}
           <tr>

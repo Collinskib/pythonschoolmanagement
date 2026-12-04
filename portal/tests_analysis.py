@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.contrib.auth import get_user_model
 
 from portal.models import (
-    School, GradeDefinition, Subject, FinalExamSetup, ResultBatch,
+    School, GradeDefinition, Subject, Student, FinalExamSetup, ResultBatch,
 )
 
 User = get_user_model()
@@ -84,3 +84,55 @@ class AnalysisDashboardSubjectsTest(TestCase):
         resp = self.client.get(reverse('portal:analysis_dashboard'))
         self.assertEqual(resp.status_code, 200)
         self.assertNotContains(resp, 'name="subjects"')
+
+
+class AnalysisBatchSubjectHeaderTest(TestCase):
+    """FB-2026-00126 — result-entry column headers show the subject code as a
+    prefix to the learning-area name (e.g. '901 Mathematics'), never the bare
+    code on its own."""
+
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Header School", code="HDR001",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        self.admin = User.objects.create_user(
+            username="admin@hdr001", password="password",
+            role=User.Role.ADMIN, school=self.school,
+        )
+        self.grade = GradeDefinition.objects.create(
+            school=self.school, name="Grade 9", sequence=9,
+        )
+        self.math = Subject.objects.create(
+            school=self.school, name="Mathematics", code="901",
+        )
+        self.arts = Subject.objects.create(
+            school=self.school, name="Creative Arts", code="912",
+        )
+        self.setup = FinalExamSetup.objects.create(
+            school=self.school, exam_type='KJSEA', year=2026,
+            grade=self.grade, name="KJSEA 2026",
+        )
+        self.setup.subjects.set([self.math, self.arts])
+        self.batch = ResultBatch.objects.create(
+            school=self.school, setup=self.setup, label="KJSEA 2026 results",
+        )
+        Student.objects.create(
+            school=self.school, first_name="Jane", last_name="Wanjiku",
+            admission_number="ADM200", grade=self.grade,
+        )
+        self.client.force_login(self.admin)
+
+    def test_headers_show_code_prefix_and_name(self):
+        resp = self.client.get(reverse('portal:analysis_batch', args=[self.batch.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "901 Mathematics")
+        self.assertContains(resp, "912 Creative Arts")
+
+    def test_header_without_code_shows_name_only(self):
+        self.math.code = ""
+        self.math.save(update_fields=["code"])
+        resp = self.client.get(reverse('portal:analysis_batch', args=[self.batch.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Mathematics")
+        self.assertNotContains(resp, "901")
