@@ -495,6 +495,13 @@
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                         Export Official Merit List
                     </button>
+                    <a
+                        href="{% url 'portal:share_results' %}?{{ request_get.urlencode }}"
+                        class="px-8 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold uppercase text-[0.6rem] tracking-[0.15em] rounded-2xl transition-all shadow-lg flex items-center gap-3 active:scale-95"
+                    >
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/></svg>
+                        Share with Parents
+                    </a>
                     {% if not is_paid_account %}
                     <div class="px-4 py-2 bg-amber-50 border border-amber-200 rounded-xl">
                         <span class="text-[0.5rem] font-bold text-amber-700 uppercase tracking-widest">PDF Export available on Pro</span>
@@ -634,7 +641,14 @@
                                             <td><span class="rank-badge {% if item.stream_rank <= 3 %}top-{{ item.stream_rank }}{% else %}default{% endif %}">{{ item.stream_rank }}</span></td>
                                             <td><span class="rank-badge {% if item.overall_rank <= 3 %}top-{{ item.overall_rank }}{% else %}default{% endif %}">{{ item.overall_rank }}</span></td>
                                             <td><span class="font-mono text-[0.65rem] font-bold px-2 py-0.5 bg-slate-100 rounded border border-slate-200">{{ item.student.admission_number }}</span></td>
-                                            <td class="font-black text-slate-800 uppercase text-sm">{{ item.student.first_name }} {{ item.student.last_name }}</td>
+                                            <td class="font-black text-slate-800 uppercase text-sm">
+                                                {{ item.student.first_name }} {{ item.student.last_name }}
+                                                <a href="{% url 'portal:share_results' %}?{{ request_get.urlencode }}&student={{ item.student.id }}"
+                                                   title="Share this result with the parent/guardian"
+                                                   class="ml-1 inline-flex align-middle text-emerald-600 hover:text-emerald-500 transition-colors">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z"/></svg>
+                                                </a>
+                                            </td>
                                             {% if has_streams %}<td class="font-bold text-slate-700 text-xs uppercase text-center">{{ item.student.stream.name|default:'-' }}</td>{% endif %}
                                             {% for subject in subjects %}
                                                 <td class="text-center border-l border-slate-100 font-bold">

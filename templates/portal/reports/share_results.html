@@ -1,0 +1,85 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Share Results with Parents | Mwalimu Ease{% endblock %}
+
+{% block content %}
+<div class="min-h-screen py-8 px-4 md:px-10">
+    <div class="max-w-3xl mx-auto space-y-6">
+
+        <!-- Header -->
+        <div class="glass-card p-6 md:p-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">Share Results with Parents</h1>
+                    <p class="text-sm text-slate-500 mt-1">
+                        {{ grade_name }} — {{ rows|length }} learner{{ rows|length|pluralize }} ·
+                        <span class="text-emerald-600 font-bold">{{ reachable }} reachable</span>
+                        {% if missing %}· <span class="text-amber-600 font-bold">{{ missing }} missing a phone</span>{% endif %}
+                    </p>
+                </div>
+                <a href="{% url 'portal:view_rankings' %}?{{ request_get.urlencode }}"
+                   class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-[10px] font-black uppercase tracking-widest hover:bg-slate-50 transition-colors">
+                    ← Back to Merit List
+                </a>
+            </div>
+            <p class="text-xs text-slate-500 mt-4 leading-relaxed">
+                Tap <strong>SMS</strong> or <strong>WhatsApp</strong> next to a learner to open your phone's messaging app
+                with the results message ready to send — nothing is sent automatically.
+                Phone numbers come from the student's <em>Parent/Guardian Phone</em> field, or the linked parent account.
+            </p>
+        </div>
+
+        {% if single_student %}
+        <div class="glass-card p-4 border-l-4 border-indigo-500">
+            <p class="text-xs font-bold text-indigo-700 uppercase tracking-widest">Single learner</p>
+            <p class="text-sm text-slate-700 mt-1">{{ single_student.first_name }} {{ single_student.last_name }} (Adm {{ single_student.admission_number }})</p>
+        </div>
+        {% endif %}
+
+        <!-- Rows -->
+        <div class="space-y-3">
+            {% for row in rows %}
+            <div class="glass-card p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <p class="font-black text-slate-900 uppercase text-sm truncate">{{ row.student.first_name }} {{ row.student.last_name }}</p>
+                        <span class="font-mono text-[0.65rem] font-bold px-2 py-0.5 bg-slate-100 rounded border border-slate-200">{{ row.student.admission_number }}</span>
+                        {% if row.klass %}<span class="text-[0.65rem] font-black text-slate-500 uppercase">{{ row.klass }}</span>{% endif %}
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Avg <span class="font-bold text-slate-700">{{ row.average }}%</span> · Grade
+                        <span class="font-bold text-amber-600">{{ row.grade_code }}</span> · Stream rank #{{ row.stream_rank }}
+                    </p>
+                    {% if row.has_phone %}
+                    <p class="text-[0.7rem] text-slate-400 mt-1">{{ row.phone_intl }} · via {{ row.phone_source }}</p>
+                    {% else %}
+                    <p class="text-[0.7rem] text-amber-600 mt-1">No parent phone on file —
+                        <a href="{% url 'portal:edit_student' row.student.id %}" class="underline font-bold">add one on the student record</a>
+                    </p>
+                    {% endif %}
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    {% if row.has_phone %}
+                    <a href="{{ row.sms_url }}"
+                       class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 text-white text-[10px] font-black uppercase tracking-widest hover:bg-slate-700 transition-colors">
+                        SMS
+                    </a>
+                    <a href="{{ row.wa_url }}" target="_blank" rel="noopener"
+                       class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-500 transition-colors">
+                        WhatsApp
+                    </a>
+                    {% else %}
+                    <span class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-400 text-[10px] font-black uppercase tracking-widest">No phone</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="glass-card p-10 text-center">
+                <p class="text-slate-500 text-sm">No learners in this selection.</p>
+            </div>
+            {% endfor %}
+        </div>
+
+    </div>
+</div>
+{% endblock %}
