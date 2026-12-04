@@ -96,3 +96,17 @@ class ReportCardPointsTest(TestCase):
         self.assertEqual(marks['Mathematics']['deviation'], '-1')
         # English has no previous assessment -> no deviation
         self.assertEqual(marks['English']['deviation'], '-')
+
+    def test_trend_and_compact_remarks_footer_render(self):
+        """FB-2026-00127 — the performance-trend box and the squeezed
+        remarks/signature footer both render on the report card."""
+        response = self._generate()
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn('trend-box', content)
+        self.assertIn('Performance Trend', content)
+        self.assertIn('remarks-footer', content)
+        self.assertIn("Class Teacher", content)
+        # compact footer metrics requested by the school
+        self.assertIn('min-h-[13px]', content)
+        self.assertIn('border-b border-slate-200 relative h-4', content)
