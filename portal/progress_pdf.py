@@ -518,15 +518,25 @@ def student_story(school, branding, student, year=None):
 
     # per-subject × per-assessment matrix (cap: last 6 assessments)
     recent = assessments[-6:]
-    header = [Paragraph('Subject', st['head'])]
+    sub_rows = _subject_rows(student, marks)
+    # Same convention as the report card / transcript: a Code column appears
+    # only when at least one subject has a code set.
+    show_codes = any((r['subject'].code or '') for r in sub_rows)
+    header = []
+    if show_codes:
+        header.append(Paragraph('Code', st['head']))
+    header.append(Paragraph('Subject', st['head']))
     for a in recent:
         header.append(Paragraph(f'{a.name[:14]}', st['head']))
     header += [Paragraph('Mean', st['head']), Paragraph('Level', st['head']),
                Paragraph('Remark', st['head'])]
 
     rows = []
-    for sub in _subject_rows(student, marks):
-        cells = [Paragraph(sub['subject'].name, st['cellL'])]
+    for sub in sub_rows:
+        cells = []
+        if show_codes:
+            cells.append(Paragraph(sub['subject'].code or '—', st['cell']))
+        cells.append(Paragraph(sub['subject'].name, st['cellL']))
         vals = []
         for a in recent:
             p = sub['scores'].get(a.pk)
@@ -542,12 +552,14 @@ def student_story(school, branding, student, year=None):
         rows.append(cells)
 
     avail = 180 * mm
-    subj_w = 38 * mm
+    code_w = 14 * mm if show_codes else 0
+    subj_w = (38 if not show_codes else 24) * mm
     mean_w, level_w, rem_w = 13 * mm, 13 * mm, 30 * mm
-    col_w = (avail - subj_w - mean_w - level_w - rem_w) / max(len(recent), 1)
+    col_w = (avail - subj_w - code_w - mean_w - level_w - rem_w) / max(len(recent), 1)
     story.append(_grade_table(
         header, rows,
-        widths=[subj_w] + [col_w] * len(recent) + [mean_w, level_w, rem_w]))
+        widths=([code_w] if show_codes else []) + [subj_w] +
+        [col_w] * len(recent) + [mean_w, level_w, rem_w]))
 
     # trend chart — mean score per assessment, oldest → newest
     per_a_means = []
@@ -701,26 +713,37 @@ def build_class_summary_pdf(school, branding, students, klass_name, year=None, b
             story.append(Spacer(1, 2 * mm))
             story.append(TrendChart(means))
 
-    # subject means
+    # subject means — Code column mirrors the report card convention:
+    # shown only when at least one subject has a code set.
     subj_acc = defaultdict(list)
+    subj_obj = {}
     for m in all_marks:
         if m.subject_id:
             p = _pct(m)
             if p is not None:
-                subj_acc[m.subject.name].append(p)
+                subj_acc[m.subject_id].append(p)
+                subj_obj[m.subject_id] = m.subject
+    show_codes = any((s.code or '') for s in subj_obj.values())
     rows = []
-    for name, vals in sorted(subj_acc.items()):
+    for sid in sorted(subj_acc, key=lambda k: subj_obj[k].name):
+        vals = subj_acc[sid]
         avg = round(sum(vals) / len(vals), 1)
         code, _ = _band(avg)
-        rows.append([Paragraph(name, st['cellL']),
-                     Paragraph(f'{avg}%', st['cell']),
-                     Paragraph(code, st['cell'])])
+        cells = []
+        if show_codes:
+            cells.append(Paragraph(subj_obj[sid].code or '—', st['cell']))
+        cells += [Paragraph(subj_obj[sid].name, st['cellL']),
+                  Paragraph(f'{avg}%', st['cell']),
+                  Paragraph(code, st['cell'])]
+        rows.append(cells)
     story.append(Spacer(1, 3 * mm))
     story.append(Paragraph('Subject means', st['h2']))
     story.append(_grade_table(
+        ([Paragraph('Code', st['head'])] if show_codes else []) +
         [Paragraph('Subject', st['head']), Paragraph('Mean', st['head']),
          Paragraph('Level', st['head'])],
-        rows, widths=[110 * mm, 35 * mm, 35 * mm]))
+        rows, widths=([14 * mm] if show_codes else []) +
+        [(96 if show_codes else 110) * mm, 35 * mm, 35 * mm]))
 
     # top performers / need support
     ranked = sorted(
@@ -779,7 +802,9 @@ def build_students_zip(school, branding, students, year=None, base_url=''):
 # ----------------------------------------------------------------------
 def build_subject_progress_pdf(school, branding, subject, grade=None, year=None, base_url=''):
     buf = io.BytesIO()
-    scope = f'{subject.name} · {grade.name if grade else "All grades"}'
+    subj_label = (f'{subject.code} — {subject.name}' if subject.code
+                  else subject.name)
+    scope = f'{subj_label} · {grade.name if grade else "All grades"}'
     verify_url = _verify_url(school, f'subject-{subject.pk}-{grade.pk if grade else "all"}',
                              f'{scope} — Subject Progress Report', base_url)
     doc, frame = _doc(buf, school, branding, 'Subject Progress Report',
