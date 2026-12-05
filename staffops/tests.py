@@ -8,7 +8,8 @@ from django.utils import timezone
 
 from portal.models import (
     GradeCategory, GradeDefinition, Newsletter, Notification, OpsRole,
-    School, StreamDefinition, Student, SupportStaffProfile, User,
+    School, SchoolBranding, StreamDefinition, Student, SupportStaffProfile,
+    User,
 )
 from .models import (
     InventoryDepartment, InventoryItem, InventoryTransaction, LeaveOutSheet,
@@ -489,6 +490,26 @@ class NewsletterAccessTests(StaffOpsBase):
         self.assertEqual(n.status_label, 'SCHEDULED')
         self.assertFalse(n.is_live)
         self.assertFalse(Newsletter.live_qs(self.school).filter(pk=n.pk).exists())
+
+    def test_preview_shows_school_logo_watermark(self):
+        """FB-2026-00134 — the printable newsletter watermarks the page with
+        the school logo when SchoolBranding.logo is set."""
+        self.login("sec@opsa1")
+        n = Newsletter.objects.create(
+            school=self.school, title='Watermark Memo',
+            content='<p>body</p>', is_published=True,
+            published_at=timezone.now())
+        url = reverse('portal:newsletter_preview', args=[n.pk])
+
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, '<img class="watermark-logo"')
+
+        SchoolBranding.objects.create(
+            school=self.school, logo='logos/test-logo.png')
+        resp = self.client.get(url)
+        self.assertContains(resp, '<img class="watermark-logo"')
+        self.assertContains(resp, 'test-logo.png')
 
 
 class VisitorRegisterTests(StaffOpsBase):
