@@ -475,6 +475,13 @@ class MenuAndPortfolioTests(UpgradeBase):
         self.assertIn(b'Jane Mwalimu', text)
         self.assertIn(b'Dr. Kamau', text)
 
+    def test_mobile_nav_drawer_is_light_blue(self):
+        """FB-2026-00140 — the slide-in navigation menu is light blue
+        (#add8e6), replacing the 'Ease' green (#50B030) background."""
+        resp = self.client.get(reverse('portal:teacher_list'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'background: #add8e6')
+
     def test_progress_reports_show_subject_codes(self):
         """FB-2026-00136 — progress reports carry the subject code like the
         report card does: a Code column on the PDF matrices (only when a
