@@ -94,6 +94,15 @@ class ParentShareTest(TestCase):
         self.assertIn('https://wa.me/254712345678', body)
         self.assertIn('Ann Chebet', body)
 
+    def test_share_results_sms_lists_subjects_with_scores(self):
+        # FB-2026-00131 — the message should list every learning area with
+        # its score and level, e.g. "Mathematics 80 EE2".
+        resp = self.client.get(self._share_url())
+        body = resp.content.decode()
+        self.assertIn('Subjects%3A', body)
+        self.assertIn('Mathematics%2080%20EE2', body)
+        self.assertIn('English%2060%20ME1', body)
+
     def test_share_results_single_student(self):
         other = Student.objects.create(
             school=self.school, grade=self.grade, stream=self.stream,

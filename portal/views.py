@@ -15017,13 +15017,20 @@ def share_results(request):
             klass = f"{grade_name} {student.stream.name}"
         elif student.grade:
             klass = student.grade.name
+        subject_parts = [
+            f"{subject.name} {item['subject_display'][subject.id]}"
+            for subject in computed['subjects']
+            if item.get('subject_display', {}).get(subject.id)
+        ]
+        subjects_text = ', '.join(subject_parts)
         message = (
             f"{school.name}: {student.first_name} {student.last_name} "
             f"(Adm {student.admission_number})"
             + (f", {klass}" if klass else '')
             + f" — average {item['total_avg']}%, grade {item.get('grade') or '-'}, "
-            f"position {item.get('stream_rank', '-')} in stream. "
-            f"Full report on the student portal or from the school office. "
+            f"position {item.get('stream_rank', '-')} in stream."
+            + (f" Subjects: {subjects_text}." if subjects_text else '')
+            + f" Full report on the student portal or from the school office. "
             f"— Mwalimu Ease"
         )
         has_phone = bool(intl)
