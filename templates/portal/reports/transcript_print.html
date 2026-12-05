@@ -241,6 +241,7 @@
                 <div class="border border-slate-200 rounded-xl overflow-hidden flex-grow">
                     <table class="marks-table min-w-full border-collapse table-fixed">
                         <colgroup>
+                            {% if has_subject_codes %}<col style="width: 6%" />{% endif %}
                             <col style="width: {{ subject_width }}%" />
                             {% for term in terms %}
                                 {% for a in term_assessments|get_item:term %}
@@ -262,6 +263,7 @@
                                 </td>
                             </tr>
                             <tr class="theme-accent">
+                                {% if has_subject_codes %}<th rowspan="2" class="px-1 py-1 text-left text-[8px] font-black uppercase tracking-widest">Code</th>{% endif %}
                                 <th rowspan="2" class="px-2 py-1 text-left text-[8px] font-black uppercase tracking-widest">Learning Area</th>
                                 {% for term in terms %}
                                     {% with term_assessments_list=term_assessments|get_item:term %}
@@ -286,6 +288,7 @@
                         <tbody class="divide-y divide-slate-100 text-slate-700">
                             {% for row in report.subject_rows %}
                             <tr class="{% if forloop.counter|divisibleby:2 %}bg-slate-50/40{% endif %}">
+                                {% if has_subject_codes %}<td class="px-1 py-0.5 font-black text-[9px] text-slate-600 leading-none">{{ row.subject.code }}</td>{% endif %}
                                 <td class="px-2 py-0.5 font-bold text-[10px] uppercase text-slate-900 truncate leading-tight">{{ row.subject.name }}</td>
                                 {% for term in terms %}
                                     {% for a in term_assessments|get_item:term %}
