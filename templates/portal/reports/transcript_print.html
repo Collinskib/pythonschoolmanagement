@@ -96,6 +96,12 @@
             font-size: 42px; color: rgba(239,68,68,0.07);
             pointer-events: none; z-index: 0; white-space: nowrap; font-weight: 900;
         }
+        .watermark-logo {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%) rotate(-25deg);
+            width: 62%; max-height: 55%; object-fit: contain;
+            opacity: 0.09; pointer-events: none; z-index: 0;
+        }
 
         * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; }
 
@@ -146,7 +152,11 @@
     <div id="transcripts-wrapper">
         {% for report in reports %}
         <div class="report-page {% if report.subject_rows|length > 16 %}density-tight{% endif %} flex flex-col justify-between relative">
+            {% if branding and branding.logo %}
+            <img class="watermark-logo" src="{{ branding.logo.url }}" alt="">
+            {% else %}
             <div class="watermark uppercase">{{ school.name }}</div>
+            {% endif %}
 
             {% if not school.is_paid %}
             <div class="watermark-free">TEST ONLY - FREE ACCOUNT</div>
