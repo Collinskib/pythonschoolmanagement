@@ -116,3 +116,21 @@ class TranscriptAssessmentFilterTest(TestCase):
         cells = eng_row['assessment_scores']
         self.assertTrue(any(v['cancelled'] for v in cells.values()))
         self.assertEqual(eng_row['grade'], 'Y')
+
+    def test_subject_code_column(self):
+        """FB-2026-00135 — transcripts show the subject Code column (same
+        field as the report card) only when a subject has a code set."""
+        url = reverse('portal:transcripts_html')
+        params = {'year': 2026, 'grade_id': self.g7.id}
+
+        resp = self.client.get(url, params)
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(resp.context['has_subject_codes'])
+        self.assertNotContains(resp, '>Code<')
+
+        self.math.code = '903'
+        self.math.save(update_fields=['code'])
+        resp = self.client.get(url, params)
+        self.assertTrue(resp.context['has_subject_codes'])
+        self.assertContains(resp, '>Code<')
+        self.assertContains(resp, '>903<')

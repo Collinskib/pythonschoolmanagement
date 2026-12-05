@@ -19537,13 +19537,18 @@ def transcripts_html_view(request):
             return SWAHILI_REMARKS.get(cbc_key, choices[0])
         return choices[seed % len(choices)]
 
-    # Table column width helpers for the template
+    # Table column width helpers for the template. When any subject carries a
+    # KNEC-style code (same field the report card's Code column uses) a 6%
+    # Code column is added and the subject-name column gives up that width.
     total_assessment_cols = sum(len(term_assessments[t]) for t in terms)
+    has_subject_codes = any(
+        bool(getattr(s, 'code', '') or '') for s in all_subjects.values())
+    code_col_width = 6 if has_subject_codes else 0
     if total_assessment_cols:
-        subject_width = 22
+        subject_width = 22 - code_col_width
         assessment_width = round(56 / total_assessment_cols, 2)
     else:
-        subject_width = 100
+        subject_width = 100 - code_col_width
         assessment_width = 0
 
     # Build reports
@@ -19674,6 +19679,7 @@ def transcripts_html_view(request):
         'term_assessments': term_assessments,
         'subject_width': subject_width,
         'assessment_width': assessment_width,
+        'has_subject_codes': has_subject_codes,
         'is_paid_account': school.is_paid if school else False,
     }
     return render(request, 'portal/reports/transcript_print.html', context)
