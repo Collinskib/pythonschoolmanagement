@@ -475,6 +475,43 @@ class MenuAndPortfolioTests(UpgradeBase):
         self.assertIn(b'Jane Mwalimu', text)
         self.assertIn(b'Dr. Kamau', text)
 
+    def test_progress_reports_show_subject_codes(self):
+        """FB-2026-00136 — progress reports carry the subject code like the
+        report card does: a Code column on the PDF matrices (only when a
+        subject has a code) and a code prefix in the subject picker."""
+        from portal.models import Assessment, Mark, Subject
+        from portal.progress_pdf import (
+            build_class_summary_pdf, build_student_progress_pdf,
+            build_subject_progress_pdf)
+        coded = Subject.objects.create(
+            school=self.school, name='Mathematics', code='QZX7')
+        plain = Subject.objects.create(school=self.school, name='History')
+        a = Assessment.objects.create(
+            school=self.school, name='Opener', academic_year=2026,
+            term='TERM_1')
+        for s in self.students[:2]:
+            Mark.objects.create(school=self.school, student=s, assessment=a,
+                                subject=coded, score=70, max_score=100)
+            Mark.objects.create(school=self.school, student=s, assessment=a,
+                                subject=plain, score=60, max_score=100)
+
+        student_pdf = build_student_progress_pdf(
+            self.school, None, self.students[0])
+        student_text = self._pdf_text(student_pdf)
+        self.assertIn(b'QZX7', student_text)
+        self.assertIn(b'Mathematics', student_text)
+
+        class_pdf = build_class_summary_pdf(
+            self.school, None, self.students[:2], 'Grade 9 East')
+        self.assertIn(b'QZX7', self._pdf_text(class_pdf))
+
+        subj_pdf = build_subject_progress_pdf(self.school, None, coded)
+        self.assertIn(b'QZX7', self._pdf_text(subj_pdf))
+
+        resp = self.client.get(reverse('portal:progress_report'), {
+            'type': 'subject'})
+        self.assertContains(resp, 'QZX7 — Mathematics')
+
     def test_school_address_saves_admin_details(self):
         resp = self.client.post(reverse('portal:school_address'), {
             'address': 'P.O. Box 9', 'website': 'https://x.ac.ke',
