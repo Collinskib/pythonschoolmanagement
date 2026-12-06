@@ -120,6 +120,7 @@ def schedule_detail(request, pk):
             teacher_slots[(p.day_id, p.session_id, pt.teacher_id)].add(p.id)
     clashes = {k: v for k, v in teacher_slots.items() if len(v) > 1}
     clash_paper_ids = set().union(*clashes.values()) if clashes else set()
+    branding = SchoolBranding.objects.filter(school=school).first()
 
     subj_teacher_map = defaultdict(set)   # subject_id -> {teacher_id} for "teaches this" flags
     for a in SubjectAssignment.objects.filter(school=school):
@@ -128,6 +129,7 @@ def schedule_detail(request, pk):
     return render(request, 'portal/schedule/detail.html', {
         'sched': sched, 'days': days, 'sessions': sessions, 'grades': grades,
         'papers': papers, 'clash_paper_ids': clash_paper_ids, 'n_clashes': len(clashes),
+        'branding': branding,
         'teachers': TeacherProfile.objects.filter(school=school).select_related('user').order_by('first_name'),
         'subjects': Subject.objects.filter(school=school).order_by('name'),
         'subj_teacher_map': dict(subj_teacher_map),
