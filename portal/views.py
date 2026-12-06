@@ -14904,7 +14904,7 @@ def view_rankings(request):
 
 
     branding = SchoolBranding.objects.filter(school=school).first()
-    selected_assessment_objects = Assessment.objects.filter(id__in=valid_assessment_ids)
+    selected_assessment_objects = Assessment.objects.filter(id__in=valid_assessment_ids, school=school)
 
     grade_scale_844 = [
         {'grade': 'A', 'range': '80 - 100'},
@@ -15008,7 +15008,7 @@ def share_results(request):
     grade_name = computed['grade'].name
     assessment_names = list(
         Assessment.objects
-        .filter(id__in=computed['valid_assessment_ids'])
+        .filter(id__in=computed['valid_assessment_ids'], school=school)
         .order_by('id')
         .values_list('name', flat=True)
     )
