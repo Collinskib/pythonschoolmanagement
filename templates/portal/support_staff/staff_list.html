@@ -34,6 +34,11 @@
                 <p class="mt-2 text-gray-600">View and manage all support staff members</p>
             </div>
             <div class="flex gap-3">
+                {% if msg_targets %}
+                <button type="button" onclick="openStaffMsgModal()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition font-medium">
+                    SMS / WhatsApp
+                </button>
+                {% endif %}
                 <a href="{% url 'portal:download_support_staff_list' %}" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition font-medium flex items-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
@@ -116,6 +121,9 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium sticky right-0 bg-white" style="box-shadow:-8px 0 8px -6px rgba(0,0,0,0.15)">
                             <div class="flex items-center justify-end space-x-3">
+                                {% if staff.msg_phone %}
+                                <button type="button" onclick="openStaffMsgModal({{ staff.pk }})" class="text-emerald-600 hover:text-emerald-900">SMS / WA</button>
+                                {% endif %}
                                 <a href="{% url 'portal:edit_support_staff' staff.pk %}" class="text-blue-600 hover:text-blue-900">Edit / Assign Role</a>
                                 <form method="post" action="{% url 'portal:toggle_support_staff_access' staff.pk %}" onsubmit="return confirm('{% if staff.is_revoked %}Restore access for {{ staff.full_name }}?{% else %}Revoke access for {{ staff.full_name }}? They will no longer be able to log in.{% endif %}');">
                                     {% csrf_token %}
@@ -144,4 +152,6 @@
         </div>
     </div>
 </div>
+
+{% include "portal/partials/staff_message_modal.html" %}
 {% endblock %}

@@ -9071,14 +9071,25 @@ def teacher_list(request):
         messages.error(request, "Access Denied: Parents cannot access teacher management.")
         return redirect('portal:parent_dashboard')
     
-    teachers = TeacherProfile.objects.filter(
-        school=request.user.school).select_related('user')
+    teachers = list(TeacherProfile.objects.filter(
+        school=request.user.school).select_related('user'))
     pending_resets = PasswordResetRequest.objects.filter(
         school=request.user.school, status=PasswordResetRequest.Status.PENDING
     ).count()
+    msg_targets = []
+    if request.user.role == User.Role.ADMIN:
+        for t in teachers:
+            t.msg_phone = normalize_ke_phone(t.phone)
+            if t.msg_phone:
+                msg_targets.append({
+                    'key': t.id,
+                    'name': f'{t.first_name} {t.last_name}',
+                    'phone': t.msg_phone,
+                })
     return render(request, 'portal/teachers/teacher_list.html', {
         'teachers': teachers, 'school': request.user.school,
         'pending_resets': pending_resets,
+        'msg_targets': msg_targets,
     })
 
 
@@ -18387,11 +18398,22 @@ def list_support_staff(request):
         return redirect('portal:dashboard')
 
     school = request.user.school
-    support_staff = SupportStaffProfile.objects.filter(school=school).select_related('user').order_by('-created_at')
+    support_staff = list(SupportStaffProfile.objects.filter(school=school).select_related('user').order_by('-created_at'))
+
+    msg_targets = []
+    for s in support_staff:
+        s.msg_phone = normalize_ke_phone(s.phone_number)
+        if s.msg_phone:
+            msg_targets.append({
+                'key': s.pk,
+                'name': s.full_name,
+                'phone': s.msg_phone,
+            })
 
     return render(request, 'portal/support_staff/staff_list.html', {
         'support_staff': support_staff,
-        'active': 'support_staff'
+        'active': 'support_staff',
+        'msg_targets': msg_targets,
     })
 
 

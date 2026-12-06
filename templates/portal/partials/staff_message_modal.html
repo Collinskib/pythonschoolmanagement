@@ -1,0 +1,82 @@
+{% if msg_targets %}
+<!-- Staff SMS / WhatsApp composer — opens the device messaging app, nothing is sent automatically -->
+<div id="staffMsgModal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeStaffMsgModal()"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg animate-fade-up">
+            <div class="p-6 border-b border-slate-100 bg-slate-50 flex justify-between items-center rounded-t-3xl">
+                <div>
+                    <h3 class="text-xl font-black text-slate-900">Message via SMS / WhatsApp</h3>
+                    <p class="text-sm text-slate-500 mt-1">Opens your messaging app with the text ready to send</p>
+                </div>
+                <button type="button" onclick="closeStaffMsgModal()" class="text-slate-400 hover:text-slate-600 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-5">
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">Send To</label>
+                    <select id="staffMsgSelect"
+                            class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-emerald-500 focus:bg-white outline-none transition-all font-bold text-slate-900">
+                        {% for t in msg_targets %}
+                        <option value="{{ t.phone }}" data-key="{{ t.key }}">{{ t.name }} — {{ t.phone }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">Message</label>
+                    <textarea id="staffMsgBody" rows="4"
+                              class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-emerald-500 focus:bg-white outline-none transition-all font-bold text-slate-900 resize-none"
+                              placeholder="Type your message..."></textarea>
+                </div>
+                <div class="flex gap-4 pt-2">
+                    <button type="button" onclick="staffMsgSms()"
+                            class="flex-1 py-4 bg-slate-800 hover:bg-slate-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all">
+                        SMS
+                    </button>
+                    <button type="button" onclick="staffMsgWhatsApp()"
+                            class="flex-1 py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl font-black text-xs uppercase tracking-widest transition-all">
+                        WhatsApp
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+function openStaffMsgModal(key) {
+    var modal = document.getElementById('staffMsgModal');
+    if (!modal) return;
+    var sel = document.getElementById('staffMsgSelect');
+    if (key && sel) {
+        for (var i = 0; i < sel.options.length; i++) {
+            if (sel.options[i].getAttribute('data-key') === String(key)) { sel.selectedIndex = i; break; }
+        }
+    }
+    modal.classList.remove('hidden');
+}
+function closeStaffMsgModal() {
+    var modal = document.getElementById('staffMsgModal');
+    if (modal) modal.classList.add('hidden');
+}
+function _staffMsgParts() {
+    var sel = document.getElementById('staffMsgSelect');
+    var body = document.getElementById('staffMsgBody');
+    var phone = sel ? sel.value : '';
+    var text = body ? body.value.trim() : '';
+    if (!phone) { alert('Pick a staff member with a phone number first.'); return null; }
+    if (!text) { alert('Type a message first.'); return null; }
+    return { phone: phone, text: encodeURIComponent(text) };
+}
+function staffMsgSms() {
+    var p = _staffMsgParts();
+    if (!p) return;
+    window.location.href = 'sms:' + p.phone + '?body=' + p.text;
+}
+function staffMsgWhatsApp() {
+    var p = _staffMsgParts();
+    if (!p) return;
+    window.open('https://wa.me/' + p.phone + '?text=' + p.text, '_blank', 'noopener');
+}
+</script>
+{% endif %}
