@@ -96,6 +96,16 @@ class BorrowingLetterTests(TestCase):
         self.assertContains(resp, 'signatures/heads/head.png')
         self.assertContains(resp, 'stamps/stamp.png')
 
+    def test_letter_shows_school_logo_watermark(self):
+        # FB-2026-00151 — generated letters carry the school logo as a
+        # faint centred watermark.
+        SchoolBranding.objects.create(
+            school=self.school, logo='branding/logo.png',
+        )
+        resp = self.client.get(reverse('portal:borrowing_letter', args=[self.b1.pk]))
+        self.assertContains(resp, 'watermark-logo')
+        self.assertContains(resp, 'branding/logo.png')
+
     def test_letter_without_signatures_still_renders(self):
         resp = self.client.get(reverse('portal:borrowing_letter', args=[self.b1.pk]))
         self.assertEqual(resp.status_code, 200)
