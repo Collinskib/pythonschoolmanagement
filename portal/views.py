@@ -19475,6 +19475,31 @@ def transcripts_html_view(request):
             _name_canon[_key] = _sid
         _id_alias[_sid] = _name_canon[_key]
 
+    # Fold same-KNEC-code variants into one learning area — e.g. a school
+    # that has both "Agriculture" and "Agriculture & Nutrition" (both code
+    # 910) should print a single row under the catalog name, with marks
+    # from either subject counted on it.
+    _code_groups = {}
+    for _sid in all_subjects:
+        _canon = _id_alias[_sid]
+        _code = (getattr(all_subjects[_canon], 'code', '') or '').strip()
+        if _code:
+            _code_groups.setdefault(_code, set()).add(_canon)
+    for _canon_ids in _code_groups.values():
+        if len(_canon_ids) < 2:
+            continue
+        _win = max(
+            _canon_ids,
+            key=lambda sid: (
+                all_subjects[sid].name.strip().casefold() in PREDEFINED_SUBJECT_NAMES,
+                len(all_subjects[sid].name),
+                -sid,
+            ),
+        )
+        for _sid in all_subjects:
+            if _id_alias[_sid] in _canon_ids and _id_alias[_sid] != _win:
+                _id_alias[_sid] = _win
+
     # Fetch all relevant marks in one query
     all_student_ids = list(students.values_list('id', flat=True))
     marks_qs = Mark.objects.filter(

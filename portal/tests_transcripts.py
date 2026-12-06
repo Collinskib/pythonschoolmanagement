@@ -134,3 +134,34 @@ class TranscriptAssessmentFilterTest(TestCase):
         self.assertTrue(resp.context['has_subject_codes'])
         self.assertContains(resp, '>Code<')
         self.assertContains(resp, '>903<')
+
+    def test_same_knec_code_variants_fold_into_catalog_name(self):
+        """FB-2026-00148 — 'Agriculture' and 'Agriculture & Nutrition' share
+        KNEC code 910; the transcript prints one row under the catalog name
+        with marks from both subjects counted."""
+        agr = Subject.objects.create(
+            school=self.school, name="Agriculture", code="910")
+        agr_nut = Subject.objects.create(
+            school=self.school, name="Agriculture & Nutrition", code="910")
+        t2 = Assessment.objects.create(
+            school=self.school, name="Term 2 Check",
+            academic_year=2026, term='TERM_2', type=Assessment.Type.ALL_CLASSES,
+        )
+        for assessment, sub, score in (
+            (self.all_school, agr, 60), (t2, agr_nut, 80),
+        ):
+            Mark.objects.create(
+                school=self.school, student=self.student,
+                assessment=assessment, subject=sub,
+                score=score, max_score=100,
+            )
+        resp = self.client.get(
+            reverse('portal:transcripts_html'),
+            {'year': 2026, 'grade_id': self.g7.id},
+        )
+        self.assertEqual(resp.status_code, 200)
+        rows = resp.context['reports'][0]['subject_rows']
+        agri_rows = [r for r in rows if 'agriculture' in r['subject'].name.lower()]
+        self.assertEqual(len(agri_rows), 1)
+        self.assertEqual(agri_rows[0]['subject'].name, 'Agriculture & Nutrition')
+        self.assertEqual(agri_rows[0]['mean'], 70.0)
