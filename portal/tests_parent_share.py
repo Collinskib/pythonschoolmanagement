@@ -158,3 +158,26 @@ class ParentShareTest(TestCase):
         self.client.force_login(teacher)
         resp = self.client.get(self._share_url())
         self.assertEqual(resp.status_code, 302)
+
+    def test_share_results_ignores_other_schools_assessment_names(self):
+        # Post-deploy guard - an assessment id belonging to another school
+        # passed via ?assessments= must not leak its name into the message.
+        other_school = School.objects.create(
+            name="Other School", code="OTH001",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        foreign = Assessment.objects.create(
+            school=other_school, name="Foreign Secret Exam", is_active=True,
+        )
+        url = (
+            reverse('portal:share_results')
+            + f'?grade={self.grade.id}&grading_system=CBC'
+            + f'&assessments={self.assessment.id}&weight_{self.assessment.id}=50'
+            + f'&assessments={foreign.id}&weight_{foreign.id}=50'
+        )
+        resp = self.client.get(url)
+        body = resp.content.decode()
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn('Foreign Secret Exam', body)
+        self.assertNotIn('Foreign%20Secret%20Exam', body)
+        self.assertIn('End%20Term%3A%20average', body)
