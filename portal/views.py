@@ -15006,6 +15006,13 @@ def share_results(request):
             return redirect('portal:view_rankings')
 
     grade_name = computed['grade'].name
+    assessment_names = list(
+        Assessment.objects
+        .filter(id__in=computed['valid_assessment_ids'])
+        .order_by('id')
+        .values_list('name', flat=True)
+    )
+    assessment_label = ' + '.join(assessment_names) if assessment_names else ''
     rows = []
     reachable = 0
     for item in rankings:
@@ -15027,7 +15034,7 @@ def share_results(request):
             f"{school.name}: {student.first_name} {student.last_name} "
             f"(Adm {student.admission_number})"
             + (f", {klass}" if klass else '')
-            + f" — average {item['total_avg']}%, grade {item.get('grade') or '-'}, "
+            + f" — {assessment_label + ': ' if assessment_label else ''}average {item['total_avg']}%, grade {item.get('grade') or '-'}, "
             f"position {item.get('stream_rank', '-')} in stream."
             + (f" Subjects: {subjects_text}." if subjects_text else '')
             + f" Full report on the student portal or from the school office. "

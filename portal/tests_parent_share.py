@@ -103,6 +103,13 @@ class ParentShareTest(TestCase):
         self.assertIn('Mathematics%2080%20EE2', body)
         self.assertIn('English%2060%20ME1', body)
 
+    def test_share_results_message_names_the_assessment(self):
+        # FB-2026-00156 — the SMS/WhatsApp text should say which assessment
+        # the result is for (e.g. "End Term: average ...").
+        resp = self.client.get(self._share_url())
+        body = resp.content.decode()
+        self.assertIn('End%20Term%3A%20average', body)
+
     def test_share_results_single_student(self):
         other = Student.objects.create(
             school=self.school, grade=self.grade, stream=self.stream,
