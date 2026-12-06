@@ -386,6 +386,20 @@ async function downloadRawPdf(mode) {
             } catch (err) { console.error('Logo load failed:', err); }
         }
 
+        function drawWatermark(doc) {
+            if (!logoImg) return;
+            const pw = doc.internal.pageSize.width;
+            const ph = doc.internal.pageSize.height;
+            const size = Math.min(pw, ph) * 0.6;
+            const ar = logoImg.width / logoImg.height;
+            const w = ar > 1 ? size : size * ar;
+            const h = ar > 1 ? size / ar : size;
+            doc.saveGraphicsState();
+            doc.setGState(new doc.GState({ opacity: 0.07 }));
+            doc.addImage(logoImg, logoFormat, (pw - w) / 2, (ph - h) / 2, w, h);
+            doc.restoreGraphicsState();
+        }
+
         function drawHeader(doc, subName = '') {
             const pageWidth = doc.internal.pageSize.width;
             let yPos = 10;
@@ -423,6 +437,7 @@ async function downloadRawPdf(mode) {
             doc.setFont('helvetica', 'bold');
             const sub = subName ? ' • ' + subName : '';
             doc.text(`${rawData.grade_name}${rawData.stream_name ? ' - ' + rawData.stream_name : ''} • ${rawData.assessment_name}${sub}`, pageWidth / 2, yPos, { align: 'center' });
+            drawWatermark(doc);
         }
 
         if (mode === 'per_subject') {
