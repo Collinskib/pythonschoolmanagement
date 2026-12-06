@@ -61,12 +61,21 @@
     .paper.dragging { opacity:.4; }
     .cell.drop-ok { background:rgba(79,70,229,.07); outline:2px dashed var(--accent); outline-offset:-3px; }
     .tt-hint { font-size:12px; color:var(--muted); margin-top:12px; display:flex; align-items:center; gap:6px; }
+
+    /* school-logo watermark behind the sheet content */
+    .sched-page .sheet { position: relative; overflow: hidden; }
+    .sched-page .wm-logo { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+        width: 55%; max-height: 70%; object-fit: contain; opacity: .07; pointer-events: none; z-index: 0; }
+    .sched-page .sheet > *:not(.wm-logo) { position: relative; z-index: 1; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="sheet-page sched-page">
   <div class="sheet">
+    {% if branding and branding.logo %}
+    <img class="wm-logo" src="{{ branding.logo.url }}" alt="">
+    {% endif %}
 
     <div class="sched-head rise">
       <div>
