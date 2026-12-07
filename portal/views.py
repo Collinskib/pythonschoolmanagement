@@ -13907,6 +13907,10 @@ def progress_report_view(request):
         
         if student:
             marks = Mark.objects.filter(student=student).select_related('assessment', 'subject').order_by('assessment__academic_year', 'assessment__term', 'assessment__created_at')
+            from .progress_pdf import valid_progress_subject_ids
+            valid_subject_ids = valid_progress_subject_ids(student)
+            if valid_subject_ids:
+                marks = marks.filter(subject_id__in=valid_subject_ids)
             if selected_year:
                 marks = marks.filter(assessment__academic_year=selected_year)
             grading_system = _trend_grading_system(request, marks)
