@@ -32,6 +32,31 @@ def sms_link(phone, message):
     return f'sms:{intl}?body={quote(message)}'
 
 
+def normalized_phone_list(phones):
+    """Normalize + dedupe a phone iterable, preserving order."""
+    out = []
+    seen = set()
+    for phone in phones or []:
+        intl = normalize_ke_phone(phone)
+        if intl and intl not in seen:
+            seen.add(intl)
+            out.append(intl)
+    return out
+
+
+def bulk_sms_link(phones, message):
+    """Device-level multi-recipient SMS compose link.
+
+    Android SMS apps accept comma-separated recipients in an sms: URI. This is
+    still a compose action on the staff member's own phone — the platform does
+    not send SMS server-side or expose one parent's message to another parent.
+    """
+    recipients = normalized_phone_list(phones)
+    if not recipients:
+        return ''
+    return f'sms:{",".join(recipients)}?body={quote(message)}'
+
+
 def whatsapp_link(phone, message):
     """wa.me click-to-chat link, or '' when the number can't be normalized."""
     intl = normalize_ke_phone(phone)

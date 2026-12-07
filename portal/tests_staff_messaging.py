@@ -59,6 +59,8 @@ class StaffMessagingTests(TestCase):
         self.assertIn('https://wa.me/', body)
         self.assertIn('Baraka Mwangi', body)
         self.assertIn('254712345678', body)
+        self.assertIn('All reachable teachers', body)
+        self.assertIn('value="254712345678" data-key="__all__"', body)
 
     def test_teacher_list_modal_skips_staff_without_phone(self):
         resp = self.client.get(reverse('portal:teacher_list'))
@@ -83,6 +85,7 @@ class StaffMessagingTests(TestCase):
         self.assertIn('staffMsgModal', body)
         self.assertIn('Lydia Librarian', body)
         self.assertIn('254722000111', body)
+        self.assertIn('All reachable support staff', body)
         self.assertIn('openStaffMsgModal', body)
 
     def test_support_staff_list_requires_admin(self):

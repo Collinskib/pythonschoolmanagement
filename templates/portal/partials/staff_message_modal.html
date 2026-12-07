@@ -18,10 +18,18 @@
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">Send To</label>
                     <select id="staffMsgSelect"
                             class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-emerald-500 focus:bg-white outline-none transition-all font-bold text-slate-900">
+                        {% if msg_all_phones %}
+                        <option value="{{ msg_all_phones }}" data-key="__all__">All reachable {{ msg_label|default:"staff" }} — {{ msg_targets|length }} recipients</option>
+                        {% endif %}
                         {% for t in msg_targets %}
                         <option value="{{ t.phone }}" data-key="{{ t.key }}">{{ t.name }} — {{ t.phone }}</option>
                         {% endfor %}
                     </select>
+                    {% if msg_all_phones %}
+                    <p class="mt-2 text-[11px] font-bold text-slate-400 leading-relaxed">
+                        SMS can open with everyone prefilled. WhatsApp does not support multi-recipient web links, so choose one recipient for WhatsApp.
+                    </p>
+                    {% endif %}
                 </div>
                 <div>
                     <label class="block text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">Message</label>
@@ -76,6 +84,10 @@ function staffMsgSms() {
 function staffMsgWhatsApp() {
     var p = _staffMsgParts();
     if (!p) return;
+    if (p.phone.indexOf(',') !== -1) {
+        alert('WhatsApp cannot open a multi-recipient chat from the browser. Choose one recipient, or use SMS for the full list.');
+        return;
+    }
     window.open('https://wa.me/' + p.phone + '?text=' + p.text, '_blank', 'noopener');
 }
 </script>

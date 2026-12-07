@@ -418,7 +418,10 @@ from .notifications import (
     notify as notify_users, notify_assessment_event, notify_timetable_published,
     notify_calendar_event, purge_old_notifications,
 )
-from .utils import normalize_ke_phone, sms_link, whatsapp_link
+from .utils import (
+    bulk_sms_link, normalize_ke_phone, normalized_phone_list, sms_link,
+    whatsapp_link,
+)
 
 
 from reportlab.lib.pagesizes import letter, A4, landscape
@@ -8655,20 +8658,135 @@ def delete_teacher(request, pk):
 # ----------------------------------------------------------------------
 # Parent Management Views
 # ----------------------------------------------------------------------
+def _student_label(student):
+    name = f'{student.first_name} {student.last_name}'.strip()
+    grade = student.grade.name if student.grade else ''
+    stream = student.stream.name if student.stream else ''
+    return {
+        'student': student,
+        'name': name,
+        'grade': grade,
+        'stream': stream,
+        'label': f'{name} — {grade} {stream}'.replace('  ', ' ').strip(' —'),
+    }
+
+
+def _parent_contact_rows(school):
+    """SMS directory contacts: active learners grouped by reachable guardian/parent phone.
+
+    Parent accounts do not always have a dedicated phone field — their username
+    is commonly the activation phone number — so a contact is reachable either
+    through Student.guardian_phone or through the verified linked parent's
+    phone-shaped username. Learners with no usable number remain visible as
+    "No phone" rows so the administrator knows who cannot receive bulk SMS.
+    """
+    students = Student.objects.filter(
+        school=school, is_alumni=False,
+    ).select_related('grade', 'stream').prefetch_related(
+        'parent_links__parent',
+    ).order_by('first_name', 'last_name', 'admission_number')
+
+    rows = {}
+    for student in students:
+        entries = []
+        guardian = normalize_ke_phone(student.guardian_phone)
+        if len(guardian) >= 9:
+            entries.append((guardian, None))
+        for link in student.parent_links.all():
+            if not link.is_verified or not link.parent_id:
+                continue
+            phone = normalize_ke_phone(link.parent.username)
+            if len(phone) >= 9 and all(phone != existing for existing, _ in entries):
+                entries.append((phone, link.parent))
+
+        sinfo = _student_label(student)
+        if entries:
+            for phone, parent in entries:
+                row = rows.setdefault(phone, {
+                    'key': phone,
+                    'phone': phone,
+                    'account_names': [],
+                    'account_ids': [],
+                    'students': [],
+                    'source_guardian_count': 0,
+                    'no_phone': False,
+                })
+                row['students'].append(sinfo)
+                if parent:
+                    pname = parent.get_full_name() or parent.username
+                    if pname not in row['account_names']:
+                        row['account_names'].append(pname)
+                    if parent.id not in row['account_ids']:
+                        row['account_ids'].append(parent.id)
+                else:
+                    row['source_guardian_count'] += 1
+        else:
+            key = f'missing-{student.pk}'
+            rows[key] = {
+                'key': key,
+                'phone': '',
+                'account_names': [],
+                'account_ids': [],
+                'students': [sinfo],
+                'source_guardian_count': 0,
+                'no_phone': True,
+            }
+
+    contacts = []
+    for row in rows.values():
+        first = row['students'][0]
+        extra = len(row['students']) - 1
+        if row['account_names']:
+            display = ' / '.join(row['account_names'][:2])
+        else:
+            display = f"Guardian of {first['name']}"
+        if extra:
+            display += f' +{extra}'
+        row['display_name'] = display
+        row['account_id'] = row['account_ids'][0] if row['account_ids'] else None
+        row['student_id'] = first['student'].id
+        row['student_count'] = len(row['students'])
+        row['student_names'] = ', '.join(s['name'] for s in row['students'])
+        bits = display.split()
+        row['initials'] = ''.join(bit[0] for bit in bits[:2]).upper() or 'P'
+        row['search'] = ' '.join([
+            display, row['phone'], row['student_names'],
+            ' '.join(s['grade'] for s in row['students']),
+        ]).lower()
+        contacts.append(row)
+
+    contacts.sort(key=lambda r: (r['no_phone'], r['display_name'].lower()))
+    return contacts
+
+
 @login_required
 def parent_list(request):
-    """List all parents for the school."""
+    """List the parent/guardian SMS directory for the school."""
     if request.user.role != User.Role.ADMIN:
         messages.error(request, "Access Denied: Only administrators can manage parents.")
         return redirect('portal:dashboard')
-    
-    # RESTRICTED: Parents cannot access parent management
+
     if request.user.role == User.Role.PARENT:
         messages.error(request, "Access Denied: Parents cannot access parent management.")
         return redirect('portal:parent_dashboard')
-    
+
     parents = User.objects.filter(school=request.user.school, role=User.Role.PARENT)
-    return render(request, 'portal/parents/parent_list.html', {'parents': parents, 'school': request.user.school, 'active': 'parents'})
+    contacts = _parent_contact_rows(request.user.school)
+    msg_targets = [
+        {'key': row['key'], 'name': row['display_name'], 'phone': row['phone']}
+        for row in contacts if row['phone']
+    ]
+    return render(request, 'portal/parents/parent_list.html', {
+        'parents': parents,
+        'contacts': contacts,
+        'reachable_count': len(msg_targets),
+        'missing_count': len(contacts) - len(msg_targets),
+        'msg_targets': msg_targets,
+        'msg_all_phones': ','.join(normalized_phone_list(t['phone'] for t in msg_targets)),
+        'msg_label': 'parent/guardian',
+        'school': request.user.school,
+        'active': 'parents',
+    })
 
 @login_required
 def edit_parent(request, pk):
@@ -9090,6 +9208,8 @@ def teacher_list(request):
         'teachers': teachers, 'school': request.user.school,
         'pending_resets': pending_resets,
         'msg_targets': msg_targets,
+        'msg_all_phones': ','.join(normalized_phone_list(t['phone'] for t in msg_targets)),
+        'msg_label': 'teachers',
     })
 
 
@@ -15055,7 +15175,7 @@ def share_results(request):
             + f" Full report on the student portal or from the school office. "
             f"— Mwalimu Ease"
         )
-        has_phone = bool(intl)
+        has_phone = len(intl) >= 9
         reachable += has_phone
         rows.append({
             'student': student,
@@ -15071,9 +15191,19 @@ def share_results(request):
             'wa_url': whatsapp_link(phone_raw, message) if has_phone else '',
         })
 
+    bulk_message = (
+        f'{school.name}: {grade_name} results are ready'
+        + (f' for {assessment_label}' if assessment_label else '')
+        + '. Please check the student portal or contact the school office for the full report. — Mwalimu Ease'
+    )
+    bulk_sms_url = bulk_sms_link(
+        [row['phone_intl'] for row in rows if row['has_phone']], bulk_message,
+    )
+
     return render(request, 'portal/reports/share_results.html', {
         'rows': rows,
         'reachable': reachable,
+        'bulk_sms_url': bulk_sms_url,
         'missing': len(rows) - reachable,
         'grade_name': grade_name,
         'single_student': single_student,
@@ -18418,6 +18548,8 @@ def list_support_staff(request):
         'support_staff': support_staff,
         'active': 'support_staff',
         'msg_targets': msg_targets,
+        'msg_all_phones': ','.join(normalized_phone_list(t['phone'] for t in msg_targets)),
+        'msg_label': 'support staff',
     })
 
 
