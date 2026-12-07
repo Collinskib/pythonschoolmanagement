@@ -15214,9 +15214,20 @@ def share_results(request):
             'phone_intl': intl,
             'phone_source': phone_source,
             'has_phone': has_phone,
+            'message': message,
             'sms_url': sms_link(phone_raw, message) if has_phone else '',
             'wa_url': whatsapp_link(phone_raw, message) if has_phone else '',
         })
+
+    detailed_sms_messages = [
+        {
+            'name': f"{row['student'].first_name} {row['student'].last_name}",
+            'admission': row['student'].admission_number,
+            'phone': row['phone_intl'],
+            'message': row['message'],
+        }
+        for row in rows if row['has_phone']
+    ]
 
     bulk_message = (
         f'{school.name}: {grade_name} results are ready'
@@ -15231,6 +15242,7 @@ def share_results(request):
         'rows': rows,
         'reachable': reachable,
         'bulk_sms_url': bulk_sms_url,
+        'detailed_sms_messages': detailed_sms_messages,
         'missing': len(rows) - reachable,
         'grade_name': grade_name,
         'single_student': single_student,

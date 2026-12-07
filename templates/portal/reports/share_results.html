@@ -29,20 +29,26 @@
             </p>
         </div>
 
-        {% if bulk_sms_url and not single_student %}
+        {% if detailed_sms_messages and not single_student %}
         <div class="glass-card p-5 md:p-6 border border-emerald-100 bg-emerald-50/50">
             <div class="flex flex-col sm:flex-row sm:items-center gap-4">
                 <div class="flex-1">
-                    <p class="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-700">Bulk SMS</p>
-                    <h2 class="text-lg font-black text-slate-900 mt-1">Notify all {{ reachable }} reachable parents at once</h2>
+                    <p class="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-700">Personalised bulk SMS</p>
+                    <h2 class="text-lg font-black text-slate-900 mt-1">Send each parent their learner's full result</h2>
                     <p class="text-xs text-slate-500 mt-2 leading-relaxed">
-                        One tap opens your phone's SMS composer with every reachable parent prefilled. For privacy, the bulk message announces that results are ready; use the individual buttons below for each learner's detailed scores.
+                        Phones cannot merge a different SMS body for each recipient in one multi-recipient message.
+                        Start the guided run instead: Mwalimu Ease opens each parent's SMS composer one at a time with their own learner's subjects, scores and grade already filled in. Nothing is sent automatically.
                     </p>
+                    {% if bulk_sms_url %}
+                    <a href="{{ bulk_sms_url }}" class="inline-flex mt-3 text-[10px] font-black uppercase tracking-widest text-slate-500 underline underline-offset-4 hover:text-emerald-700 transition-colors">
+                        Send one generic announcement instead
+                    </a>
+                    {% endif %}
                 </div>
-                <a href="{{ bulk_sms_url }}"
-                   class="inline-flex items-center justify-center px-6 py-3.5 rounded-2xl bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-500 transition-colors shadow-lg shadow-emerald-200 shrink-0">
+                <button type="button" id="start-detailed-sms"
+                   class="inline-flex items-center justify-center px-6 py-3.5 rounded-2xl bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-500 transition-colors shadow-lg shadow-emerald-200 shrink-0 active:scale-95">
                     SMS All Parents
-                </a>
+                </button>
             </div>
         </div>
         {% endif %}
@@ -100,4 +106,107 @@
 
     </div>
 </div>
+
+{% if detailed_sms_messages and not single_student %}
+<style>
+@media (prefers-reduced-motion: reduce) {
+    #detailed-sms-panel { transition-property: opacity; transform: none; }
+}
+</style>
+{{ detailed_sms_messages|json_script:"detailed-sms-data" }}
+<div id="detailed-sms-panel"
+     class="fixed left-4 right-4 bottom-4 z-50 invisible opacity-0 translate-y-2 pointer-events-none transition duration-200 ease-out"
+     aria-live="polite">
+    <div class="max-w-xl mx-auto glass-card p-5 md:p-6 border border-emerald-100 shadow-2xl bg-white/95">
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <p class="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-700" id="detailed-sms-progress">Parent 1 of 1</p>
+                <h3 class="text-lg font-black text-slate-900 mt-1" id="detailed-sms-learner"></h3>
+                <p class="text-xs text-slate-500 mt-1" id="detailed-sms-phone"></p>
+            </div>
+            <button type="button" id="detailed-sms-close"
+                    class="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                    aria-label="Close personalised SMS run">×</button>
+        </div>
+        <pre id="detailed-sms-message" style="max-height:9rem;overflow:auto" class="mt-4 whitespace-pre-wrap rounded-2xl bg-slate-50 border border-slate-100 p-4 text-xs leading-relaxed text-slate-700 font-sans"></pre>
+        <p class="mt-3 text-[0.7rem] text-slate-500 leading-relaxed">
+            Tap <strong>Open SMS composer</strong>, send the message in your phone's SMS app, then return here and move to the next parent.
+        </p>
+        <div class="mt-4 flex flex-col sm:flex-row gap-2">
+            <button type="button" id="detailed-sms-open"
+                    class="inline-flex flex-1 items-center justify-center px-4 py-3 rounded-xl bg-slate-800 text-white text-[10px] font-black uppercase tracking-widest hover:bg-slate-700 transition-colors active:scale-95">
+                Open SMS composer
+            </button>
+            <button type="button" id="detailed-sms-next"
+                    class="inline-flex flex-1 items-center justify-center px-4 py-3 rounded-xl bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest hover:bg-emerald-500 transition-colors active:scale-95">
+                Next parent
+            </button>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var dataNode = document.getElementById('detailed-sms-data');
+    var startBtn = document.getElementById('start-detailed-sms');
+    var panel = document.getElementById('detailed-sms-panel');
+    if (!dataNode || !startBtn || !panel) return;
+
+    var queue = [];
+    try { queue = JSON.parse(dataNode.textContent); } catch (err) { return; }
+    if (!queue.length) return;
+
+    var index = 0;
+    var progress = document.getElementById('detailed-sms-progress');
+    var learner = document.getElementById('detailed-sms-learner');
+    var phone = document.getElementById('detailed-sms-phone');
+    var message = document.getElementById('detailed-sms-message');
+    var openBtn = document.getElementById('detailed-sms-open');
+    var nextBtn = document.getElementById('detailed-sms-next');
+    var closeBtn = document.getElementById('detailed-sms-close');
+
+    function showPanel() {
+        panel.classList.remove('invisible', 'opacity-0', 'translate-y-2', 'pointer-events-none');
+    }
+    function hidePanel() {
+        panel.classList.add('invisible', 'opacity-0', 'translate-y-2', 'pointer-events-none');
+    }
+    function smsUri(item) {
+        return 'sms:' + item.phone + '?body=' + encodeURIComponent(item.message);
+    }
+    function render() {
+        var item = queue[index];
+        if (!item) {
+            progress.textContent = 'Run complete';
+            learner.textContent = 'All reachable parents have been opened or skipped.';
+            phone.textContent = '';
+            message.textContent = 'You can close this panel, or restart the run to review any parent you skipped.';
+            openBtn.classList.add('hidden');
+            nextBtn.classList.add('hidden');
+            return;
+        }
+        progress.textContent = 'Parent ' + (index + 1) + ' of ' + queue.length;
+        learner.textContent = item.name + ' (Adm ' + item.admission + ')';
+        phone.textContent = item.phone;
+        message.textContent = item.message;
+        openBtn.classList.remove('hidden');
+        nextBtn.classList.remove('hidden');
+    }
+
+    startBtn.addEventListener('click', function () {
+        index = 0;
+        render();
+        showPanel();
+    });
+    openBtn.addEventListener('click', function () {
+        var item = queue[index];
+        if (item) window.location.href = smsUri(item);
+    });
+    nextBtn.addEventListener('click', function () {
+        index += 1;
+        render();
+    });
+    closeBtn.addEventListener('click', hidePanel);
+});
+</script>
+{% endif %}
 {% endblock %}
