@@ -5,147 +5,158 @@
 
 {% block extra_css %}
 <style>
-    body {
-        background: #f8fafc !important;
-        color: #0f172a !important;
-    }
-    .animated-bg, .grid-overlay, .orb {
-        display: none !important;
-    }
-    
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
     .parent-card {
         background: white !important;
         border-radius: 1.5rem !important;
         border: 1px solid #e2e8f0 !important;
         box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+        transition: transform .28s cubic-bezier(.4,0,.2,1), box-shadow .28s cubic-bezier(.4,0,.2,1), border-color .28s !important;
     }
     .parent-card:hover {
-        transform: translateY(-4px) !important;
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1) !important;
-        border-color: #6366f1 !important;
+        transform: translateY(-3px) !important;
+        box-shadow: 0 18px 32px -16px rgba(15, 23, 42, .22) !important;
+        border-color: #818cf8 !important;
     }
-
     .status-badge {
-        display: inline-block;
-        padding: 0.25rem 0.75rem;
-        border-radius: 9999px;
-        font-size: 10px;
-        font-weight: 900;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        border: 1px solid transparent;
+        display: inline-flex; align-items: center; gap: .35rem;
+        padding: .25rem .7rem; border-radius: 9999px;
+        font-size: 10px; font-weight: 900; text-transform: uppercase;
+        letter-spacing: .1em; border: 1px solid transparent; white-space: nowrap;
     }
-    .status-active {
-        background-color: #ecfdf5;
-        color: #047857;
-        border-color: #d1fae5;
-    }
-
-    @keyframes fadeInUp {
-        from { opacity: 0; transform: translateY(20px); }
-        to { opacity: 1; transform: translateY(0); }
-    }
-    .animate-fade-up {
-        animation: fadeInUp 0.5s ease-out forwards;
+    .status-active { background: #ecfdf5; color: #047857; border-color: #d1fae5; }
+    .status-missing { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-up { animation: fadeInUp .45s ease-out forwards; }
+    @media (prefers-reduced-motion: reduce) {
+        .animate-fade-up, .parent-card { animation: none !important; transition: none !important; }
     }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="min-h-screen bg-[#f8fafc]">
-    <!-- Main Content (Full Width, No Sidebar) -->
     <main class="w-full p-4 md:p-8 lg:p-12 custom-scrollbar relative">
         <div class="max-w-[1400px] mx-auto animate-fade-up">
-            
-            <!-- Header Section -->
-            <div class="flex flex-col md:flex-row justify-between items-center gap-6 mb-10">
+            <div class="flex flex-col lg:flex-row justify-between lg:items-end gap-6 mb-8">
                 <div>
                     <div class="flex items-center gap-4 mb-2">
                         <div class="w-14 h-14 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200">
-                            <span class="text-2xl text-white">👨‍👩‍👧‍👦</span>
+                            <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6-4a3 3 0 11-3-3"/></svg>
                         </div>
-                        <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Parents Registry</h1>
+                        <h1 class="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">Parents Directory</h1>
                     </div>
-                    <p class="text-slate-500 font-medium ml-1">Managing {{ parents|length }} parents</p>
+                    <p class="text-slate-500 font-medium ml-1">
+                        {{ contacts|length }} contact groups · {{ reachable_count }} reachable by SMS · {{ missing_count }} missing phone numbers
+                    </p>
+                </div>
+                {% if msg_targets %}
+                <button type="button" onclick="openStaffMsgModal('__all__')"
+                        class="inline-flex items-center justify-center gap-3 px-6 py-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-lg shadow-emerald-200 transition-all active:scale-[.98]">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h8m-8 4h5m7 5v2a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2h-2l-4 4v-4z"/></svg>
+                    Bulk SMS / WhatsApp
+                </button>
+                {% endif %}
+            </div>
+
+            <div class="parent-card p-5 md:p-6 mb-8">
+                <div class="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-4 items-center">
+                    <div class="relative w-full">
+                        <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        <input type="text" id="parentSearch" placeholder="Search by guardian, learner, class or phone..."
+                               class="w-full pl-12 pr-6 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold text-slate-900" />
+                    </div>
+                    <div class="text-xs font-bold text-slate-500 leading-relaxed lg:text-right">
+                        SMS opens your phone's messaging app with recipients prefilled.<br class="hidden lg:block">
+                        WhatsApp opens one chat at a time so family replies stay private.
+                    </div>
                 </div>
             </div>
 
-            <!-- Search Bar -->
-            <div class="parent-card p-6 mb-8">
-                <div class="relative w-full">
-                    <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                    <input 
-                        type="text" 
-                        id="parentSearch"
-                        placeholder="Search by name or email..."
-                        class="w-full pl-12 pr-6 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:border-indigo-500 focus:bg-white outline-none transition-all font-bold text-slate-900"
-                    />
-                </div>
-            </div>
-
-            <!-- Parents Grid -->
             <div id="parentGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                {% for parent in parents %}
-                <div class="parent-card p-6 flex flex-col h-full parent-item" data-name="{{ parent.get_full_name }}" data-email="{{ parent.email|default:'' }}">
-                    <div class="flex items-center gap-4 mb-6">
-                        {% with initials=parent.first_name|slice:":1"|add:parent.last_name|slice:":1" %}
-                        <div class="w-14 h-14 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-lg">
-                            {{ initials|upper }}
+                {% for contact in contacts %}
+                <div class="parent-card p-6 flex flex-col h-full parent-item" data-search="{{ contact.search }}">
+                    <div class="flex items-center gap-4 mb-5">
+                        <div class="w-14 h-14 {% if contact.phone %}bg-gradient-to-br from-indigo-500 to-purple-600{% else %}bg-slate-300{% endif %} rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-lg shrink-0">
+                            {{ contact.initials }}
                         </div>
-                        {% endwith %}
                         <div class="flex-1 overflow-hidden">
-                            <h3 class="text-lg font-black text-slate-900 truncate tracking-tight">{{ parent.get_full_name|default:parent.username }}</h3>
-                            <p class="text-[10px] font-mono font-bold text-slate-400 tracking-tight truncate">{{ parent.email|default:'No email' }}</p>
+                            <h3 class="text-lg font-black text-slate-900 truncate tracking-tight">{{ contact.display_name }}</h3>
+                            <p class="text-[11px] font-mono font-bold {% if contact.phone %}text-emerald-600{% else %}text-orange-500{% endif %} tracking-tight truncate">
+                                {% if contact.phone %}+{{ contact.phone }}{% else %}No usable phone number{% endif %}
+                            </p>
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-between mb-8 pb-4 border-b border-slate-50">
-                        <span class="status-badge status-active">{{ parent.get_role_display }}</span>
-                        <div class="flex gap-2">
-                            <a href="{% url 'portal:edit_parent' parent.id %}" 
-                               title="Edit Parent"
-                               class="group relative p-2.5 bg-slate-50 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 rounded-xl transition-all border border-slate-100">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                                <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 bg-slate-900 text-white text-[10px] font-black uppercase rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                                    Edit Parent
-                                </span>
+                    <div class="mb-5 pb-4 border-b border-slate-100 space-y-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="status-badge {% if contact.phone %}status-active{% else %}status-missing{% endif %}">
+                                {% if contact.phone %}Reachable{% else %}No phone{% endif %}
+                            </span>
+                            <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                {{ contact.student_count }} learner{{ contact.student_count|pluralize }}
+                            </span>
+                        </div>
+                        <div class="space-y-2">
+                            {% for s in contact.students %}
+                            <div class="rounded-xl bg-slate-50 px-3 py-2">
+                                <p class="text-sm font-black text-slate-800 truncate">{{ s.name }}</p>
+                                <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400 truncate">{{ s.grade }} · {{ s.stream }}</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="mt-auto space-y-3">
+                        <div class="grid grid-cols-{% if contact.phone %}2{% else %}1{% endif %} gap-2">
+                            {% if contact.account_id %}
+                            <a href="{% url 'portal:edit_parent' contact.account_id %}"
+                               class="py-3 bg-slate-50 hover:bg-indigo-50 text-slate-500 hover:text-indigo-600 border border-slate-100 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all text-center">
+                                Edit Parent
                             </a>
+                            {% else %}
+                            <a href="{% url 'portal:edit_student' contact.student_id %}"
+                               class="py-3 bg-slate-50 hover:bg-indigo-50 text-slate-500 hover:text-indigo-600 border border-slate-100 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all text-center">
+                                Edit Learner
+                            </a>
+                            {% endif %}
+                            {% if contact.phone %}
+                            <button type="button" onclick="openStaffMsgModal('{{ contact.key }}')"
+                                    class="py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-black text-[10px] uppercase tracking-widest transition-all text-center">
+                                Message
+                            </button>
+                            {% endif %}
                         </div>
-                    </div>
-
-                    <div class="mt-auto">
-                        <form action="{% url 'portal:delete_parent' parent.id %}" method="POST" onsubmit="return confirm('Are you sure you want to PERMANENTLY delete this parent and their account? This cannot be undone.');">
+                        {% if contact.account_id %}
+                        <form action="{% url 'portal:delete_parent' contact.account_id %}" method="POST" onsubmit="return confirm('Are you sure you want to PERMANENTLY delete this parent and their account? This cannot be undone.');">
                             {% csrf_token %}
-                            <button 
-                                type="submit"
-                                class="w-full py-3 bg-white border-2 border-slate-100 hover:border-rose-500 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all text-center block"
-                            >
-                                Remove Parent
+                            <button type="submit" class="w-full py-2.5 bg-white border border-slate-100 hover:border-rose-300 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-xl font-black text-[9px] uppercase tracking-widest transition-all text-center block">
+                                Remove Parent Account
                             </button>
                         </form>
+                        {% endif %}
                     </div>
                 </div>
                 {% empty %}
                 <div class="col-span-full py-20 text-center bg-white rounded-[2.5rem] border border-dashed border-slate-200">
                     <div class="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                        <span class="text-4xl opacity-20">👨‍👩‍👧‍👦</span>
+                        <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-3-3.87M9 20H4v-2a4 4 0 013-3.87m6-1.13a4 4 0 10-4-4 4 4 0 004 4zm6-4a3 3 0 11-3-3"/></svg>
                     </div>
-                    <h3 class="text-xl font-black text-slate-900 mb-2">No parents found</h3>
-                    <p class="text-slate-500 max-w-xs mx-auto">Parents will appear here when they activate their accounts using the parent activation codes.</p>
+                    <h3 class="text-xl font-black text-slate-900 mb-2">No active learners found</h3>
+                    <p class="text-slate-500 max-w-md mx-auto">Parent and guardian contacts appear here automatically once learners are registered.</p>
                 </div>
                 {% endfor %}
             </div>
 
-            <div id="noResults" class="hidden col-span-full py-20 text-center bg-white rounded-[2.5rem] border border-dashed border-slate-200">
+            <div id="noResults" class="hidden col-span-full py-20 text-center bg-white rounded-[2.5rem] border border-dashed border-slate-200 mt-6">
                 <div class="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                    <span class="text-4xl opacity-20">🔍</span>
+                    <svg class="w-10 h-10 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                 </div>
                 <h3 class="text-xl font-black text-slate-900 mb-2">No results matching your search</h3>
-                <p class="text-slate-500 max-w-xs mx-auto">Try a different keyword or check the spelling.</p>
+                <p class="text-slate-500 max-w-xs mx-auto">Try a different keyword, learner name, class or phone number.</p>
             </div>
 
-            <!-- Return Home link -->
             <div class="mt-12 text-center">
                 <a href="{% url 'portal:dashboard' %}" class="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] hover:text-indigo-600 transition-colors">
                     ← Return to Dashboard
@@ -155,32 +166,24 @@
     </main>
 </div>
 
+{% include 'portal/partials/staff_message_modal.html' %}
+
 <script>
-    // Search functionality
     document.getElementById('parentSearch').addEventListener('input', function(e) {
         const searchTerm = e.target.value.toLowerCase();
         const parentCards = document.querySelectorAll('.parent-item');
         let hasResults = false;
 
         parentCards.forEach(card => {
-            const name = card.dataset.name.toLowerCase();
-            const email = card.dataset.email.toLowerCase();
-            
-            if (name.includes(searchTerm) || email.includes(searchTerm)) {
-                card.style.display = 'flex';
-                hasResults = true;
-            } else {
-                card.style.display = 'none';
-            }
+            const haystack = (card.dataset.search || '').toLowerCase();
+            const visible = haystack.includes(searchTerm);
+            card.style.display = visible ? 'flex' : 'none';
+            if (visible) hasResults = true;
         });
 
-        // Show/hide no results message
         const noResults = document.getElementById('noResults');
-        if (!hasResults && searchTerm) {
-            noResults.classList.remove('hidden');
-        } else {
-            noResults.classList.add('hidden');
-        }
+        if (!hasResults && searchTerm) noResults.classList.remove('hidden');
+        else noResults.classList.add('hidden');
     });
 </script>
 {% endblock %}

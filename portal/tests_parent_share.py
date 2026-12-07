@@ -146,6 +146,28 @@ class ParentShareTest(TestCase):
         self.assertIn('missing a phone', body)
         self.assertIn('No parent phone on file', body)
 
+
+    def test_share_results_bulk_sms_prefills_all_reachable_parents(self):
+        Student.objects.create(
+            school=self.school, grade=self.grade, stream=self.stream,
+            first_name="Brian", last_name="Kiprop", admission_number="103",
+            guardian_phone="0733444555",
+        )
+        resp = self.client.get(self._share_url())
+        self.assertEqual(resp.status_code, 200)
+        body = resp.content.decode()
+        self.assertIn('SMS All Parents', body)
+        self.assertIn('sms:254712345678,254733444555?body=', body)
+        self.assertIn('results%20are%20ready', body)
+        # Bulk SMS is privacy-safe: detailed per-learner results remain individual.
+        bulk_start = body.index('SMS All Parents')
+        bulk_section = body[max(0, bulk_start - 900):bulk_start]
+        self.assertNotIn('Mathematics%2080', bulk_section)
+
+    def test_share_results_bulk_sms_hidden_for_single_learner(self):
+        resp = self.client.get(self._share_url(student=self.student.id))
+        self.assertNotIn('SMS All Parents', resp.content.decode())
+
     def test_share_results_requires_params(self):
         resp = self.client.get(reverse('portal:share_results'))
         self.assertEqual(resp.status_code, 302)
