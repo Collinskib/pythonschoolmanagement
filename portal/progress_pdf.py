@@ -109,9 +109,39 @@ def _admin_line(school):
     return '  |  '.join(bits) or '—'
 
 
+def valid_progress_subject_ids(student):
+    """Subject IDs that count as registered learning areas for this learner.
+
+    Subject Setup is the source of truth: `_grade_subject_map` resolves the
+    active subjects valid for the learner's grade/category. Marks are often
+    stored against legacy duplicate rows or rows later unlinked in Subject
+    Setup, so the returned set also includes same-named subject rows — those
+    are the same learning area historically, while differently named unregistered
+    subjects stay out of progress reports.
+    """
+    if not student.grade_id:
+        return set()
+    from .views import _grade_subject_map
+    valid_ids = _grade_subject_map(student.school).get(student.grade_id) or []
+    if not valid_ids:
+        return set()
+    names = list(Subject.objects.filter(
+        school_id=student.school_id, id__in=valid_ids, is_active=True,
+    ).values_list('name', flat=True))
+    if not names:
+        return set()
+    ids = set(Subject.objects.filter(
+        school_id=student.school_id, name__in=names,
+    ).values_list('id', flat=True))
+    return ids
+
+
 def _student_marks(student, year=None):
     qs = Mark.objects.filter(student=student).select_related(
         'assessment', 'subject', 'assessment__academic_term')
+    valid_ids = valid_progress_subject_ids(student)
+    if valid_ids:
+        qs = qs.filter(subject_id__in=valid_ids)
     if year:
         qs = qs.filter(assessment__academic_year=year)
     return qs.order_by('assessment__academic_year', 'assessment__term', 'id')
