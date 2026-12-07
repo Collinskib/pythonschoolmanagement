@@ -11,7 +11,7 @@ from portal.models import (
     GradeDefinition, PlatformUpdateEntry, School, StreamDefinition, Student,
     StudentRemovalLog, User,
 )
-from swap.models import OpportunityVacancy
+from swap.models import OpportunityVacancy, SwapperUser, SwapRequest
 
 
 class PlatformUpdateV12Base(TestCase):
@@ -151,3 +151,27 @@ class PlatformUpdateSurfaceTests(PlatformUpdateV12Base):
         resp = self.client.get(reverse('swap:opportunities_home'))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'Mathematics teacher')
+
+    def _make_swap(self):
+        swapper = SwapperUser.objects.create(
+            full_name='Jane Njeri', email='jane@example.com', raw_password='x',
+        )
+        return SwapRequest.objects.create(
+            swapper=swapper, current_county='Nairobi', preferred_county='Kiambu',
+            current_sub_county='Westlands', preferred_sub_county='Kikuyu',
+            subjects='Mathematics/Physics',
+        )
+
+    def test_opportunities_swap_tab_blurs_names_for_anonymous(self):
+        self._make_swap()
+        self.client.logout()
+        resp = self.client.get(reverse('swap:opportunities_home') + '?tab=swap')
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, 'Jane Njeri')
+        self.assertContains(resp, 'Jane *****')
+
+    def test_opportunities_swap_tab_shows_names_when_authenticated(self):
+        self._make_swap()
+        resp = self.client.get(reverse('swap:opportunities_home') + '?tab=swap')
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Jane Njeri')
