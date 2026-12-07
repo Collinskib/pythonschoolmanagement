@@ -1,0 +1,22 @@
+{% extends "portal/base.html" %}
+{% block title %}Upload Fee Statements{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-8">{% include "portal/students/_tabs.html" %}
+<div class="flex gap-2 mb-5"><a class="px-4 py-2 rounded-full bg-emerald-600 text-white text-sm font-black">Upload Fee Balances</a><a href="{% url 'portal:fee_balance_view' %}" class="px-4 py-2 rounded-full bg-white border text-sm font-black text-slate-600">View Fee Balance</a></div>
+<div class="grid lg:grid-cols-3 gap-6">
+<form method="post" enctype="multipart/form-data" class="lg:col-span-2 bg-white rounded-2xl border shadow-sm p-6">{% csrf_token %}
+ <h1 class="text-2xl font-black mb-1">Upload Fee Statements</h1><p class="text-sm text-slate-500 mb-6">Download the template, keep the headers intact, then upload the completed CSV.</p>
+ <div class="grid md:grid-cols-2 gap-4">
+  <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Fee Options *<input required name="fee_option" placeholder="e.g. Term 1 fees" class="mt-1 w-full rounded-xl border-slate-300"></label>
+  <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Fee Summary As At<input type="datetime-local" name="as_at" class="mt-1 w-full rounded-xl border-slate-300"></label>
+  <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Form / Grade<select name="grade" class="mt-1 w-full rounded-xl border-slate-300"><option value="">All forms</option>{% for g in grades %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></label>
+  <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Stream<select name="stream" class="mt-1 w-full rounded-xl border-slate-300"><option value="">All streams</option>{% for st in streams %}<option value="{{ st.id }}">{{ st.grade.name }} — {{ st.name }}</option>{% endfor %}</select></label>
+ </div>
+ <div class="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-200"><a href="{% url 'portal:fee_statement_template' %}" class="font-black text-emerald-700">Download</a><span class="text-sm text-slate-500"> and fill the template, then upload it below. Please leave the column headers intact.</span><input required type="file" name="statement_file" accept=".csv" class="mt-3 block w-full text-sm"></div>
+ <button class="mt-5 px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-black">Review and upload</button>
+</form>
+<div class="space-y-4">
+ {% if result %}<div class="bg-white rounded-2xl border shadow-sm p-5"><h2 class="font-black mb-4">Upload result</h2><div class="grid grid-cols-4 gap-2 text-center"><div class="p-3 bg-slate-50 rounded-xl"><b class="block text-xl">{{ result.rows_read }}</b><span class="text-[10px] uppercase">read</span></div><div class="p-3 bg-emerald-50 rounded-xl"><b class="block text-xl text-emerald-700">{{ result.rows_updated }}</b><span class="text-[10px] uppercase">updated</span></div><div class="p-3 bg-amber-50 rounded-xl"><b class="block text-xl text-amber-700">{{ result.rows_skipped }}</b><span class="text-[10px] uppercase">skipped</span></div><div class="p-3 bg-rose-50 rounded-xl"><b class="block text-xl text-rose-700">{{ result.rows_errors }}</b><span class="text-[10px] uppercase">errors</span></div></div></div>{% endif %}
+ <div class="bg-white rounded-2xl border shadow-sm p-5"><h2 class="font-black mb-4">Upload history</h2><div class="space-y-3">{% for h in history %}<div class="text-sm border-b pb-3 last:border-0"><b>{{ h.fee_option }}</b><p class="text-xs text-slate-500">{{ h.created_at|date:"d M Y H:i" }} · {{ h.uploaded_by.get_full_name|default:h.uploaded_by.username }}</p><p class="text-xs">{{ h.rows_updated }} updated · {{ h.rows_errors }} errors{% if h.rows_errors %} · <a class="font-bold text-rose-700" href="{% url 'portal:fee_statement_errors_csv' h.pk %}">error rows</a>{% endif %}</p></div>{% empty %}<p class="text-sm text-slate-500">No uploads yet.</p>{% endfor %}</div></div>
+</div></div></div>
+{% endblock %}

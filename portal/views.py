@@ -412,6 +412,7 @@ from .models import (
     Notification, AdminRole, RoleRibbonStyle, role_ribbon_styles,
     ADMIN_ROLE_RIBBON_DEFAULTS, ADMIN_ROLE_ORDER, OpsRole, OPS_SINGLE_ROLES,
     ContentOpportunity, ContentPerformanceSnapshot,
+    BoardingHouse, StudentRemovalLog, FeeStatementUpload, FeeBalanceRow, PlatformUpdateEntry,
 )
 from .forms import PasswordResetRequestForm
 from .notifications import (
@@ -2007,7 +2008,7 @@ def finance_student_search(request):
     browsing = bool(request.GET.get('all')) or grade_id.isdigit() or stream_id.isdigit()
     results = []
     if len(q) >= 2 or browsing:
-        students = Student.objects.filter(school=school, is_alumni=False)
+        students = Student.objects.filter(school=school, is_alumni=False, is_removed=False)
         if grade_id.isdigit():
             students = students.filter(grade_id=int(grade_id))
         if stream_id.isdigit():
@@ -2484,7 +2485,7 @@ def _license_certificate_data(school):
     import hashlib
     from datetime import date
 
-    students = Student.objects.filter(school=school, is_alumni=False)
+    students = Student.objects.filter(school=school, is_alumni=False, is_removed=False)
     total_students = students.count()
     total_teachers = TeacherProfile.objects.filter(school=school).count()
 
@@ -2829,7 +2830,7 @@ def promote_students_view(request):
     current_year = timezone.now().year
 
     active_students = list(
-        Student.objects.filter(school=school, is_alumni=False)
+        Student.objects.filter(school=school, is_alumni=False, is_removed=False)
         .select_related('grade', 'stream')
     )
     students_by_group = defaultdict(list)
@@ -5254,12 +5255,12 @@ def timetable_data(request):
             assignment_double_rooms.setdefault(dr['subject_assignment_id'], {})[dr['instance']] = dr['room_id']
 
         student_counts = Student.objects.filter(
-            school=school, is_alumni=False, stream_id__in=real_ids
+            school=school, is_alumni=False, is_removed=False, stream_id__in=real_ids
         ).values('stream_id').annotate(count=Count('id'))
         student_count_by_stream = {sc['stream_id']: sc['count'] for sc in student_counts}
         for gid in pseudo_gids:
             student_count_by_stream[-gid] = Student.objects.filter(
-                school=school, is_alumni=False, grade_id=gid, stream__isnull=True
+                school=school, is_alumni=False, is_removed=False, grade_id=gid, stream__isnull=True
             ).count()
 
         for a in assignments:
@@ -8100,7 +8101,7 @@ def dashboard_view(request):
             return redirect('portal:structure')
 
     # Data for the Summary Cards
-    student_count = Student.objects.filter(school=school, is_alumni=False).count()
+    student_count = Student.objects.filter(school=school, is_alumni=False, is_removed=False).count()
     teacher_count = TeacherProfile.objects.filter(school=school).count()
     grade_count = GradeDefinition.objects.filter(school=school).count()
     
@@ -8128,7 +8129,7 @@ def dashboard_view(request):
         'attention': attention,
         'is_admin': user.role == User.Role.ADMIN,
         # Get recent students added to this school
-        'recent_students': Student.objects.filter(school=school, is_alumni=False).order_by('-id')[:5],
+        'recent_students': Student.objects.filter(school=school, is_alumni=False, is_removed=False).order_by('-id')[:5],
         'pending_reset_count': PasswordResetRequest.objects.filter(
             school=school, status=PasswordResetRequest.Status.PENDING
         ).count() if user.role == User.Role.ADMIN else 0,
@@ -8681,7 +8682,7 @@ def _parent_contact_rows(school):
     "No phone" rows so the administrator knows who cannot receive bulk SMS.
     """
     students = Student.objects.filter(
-        school=school, is_alumni=False,
+        school=school, is_alumni=False, is_removed=False,
     ).select_related('grade', 'stream').prefetch_related(
         'parent_links__parent',
     ).order_by('first_name', 'last_name', 'admission_number')
@@ -9189,8 +9190,16 @@ def teacher_list(request):
         messages.error(request, "Access Denied: Parents cannot access teacher management.")
         return redirect('portal:parent_dashboard')
     
-    teachers = list(TeacherProfile.objects.filter(
-        school=request.user.school).select_related('user'))
+    teacher_query = (request.GET.get('search') or '').strip()
+    teacher_qs = TeacherProfile.objects.filter(
+        school=request.user.school).select_related('user')
+    if teacher_query:
+        teacher_qs = teacher_qs.filter(
+            Q(first_name__icontains=teacher_query) |
+            Q(last_name__icontains=teacher_query) |
+            Q(user__email__icontains=teacher_query)
+        )
+    teachers = list(teacher_qs)
     pending_resets = PasswordResetRequest.objects.filter(
         school=request.user.school, status=PasswordResetRequest.Status.PENDING
     ).count()
@@ -9206,6 +9215,7 @@ def teacher_list(request):
                 })
     return render(request, 'portal/teachers/teacher_list.html', {
         'teachers': teachers, 'school': request.user.school,
+        'teacher_search_query': teacher_query,
         'pending_resets': pending_resets,
         'msg_targets': msg_targets,
         'msg_all_phones': ','.join(normalized_phone_list(t['phone'] for t in msg_targets)),
@@ -9436,7 +9446,7 @@ def bulk_upload_teachers_ai(request):
 def download_student_registry_excel(request):
     """Download student registry as Excel file, respecting the same filters as the list view."""
     school = request.user.school
-    students = Student.objects.filter(school=school, is_alumni=False).select_related('grade', 'stream', 'pathway')
+    students = Student.objects.filter(school=school, is_alumni=False, is_removed=False).select_related('grade', 'stream', 'pathway')
 
     search_query = request.GET.get('search', '').strip()
     if search_query:
@@ -10164,7 +10174,7 @@ def senior_school_pathway_selector(request):
     students = Student.objects.filter(
         school=school,
         grade__requires_pathway=True,
-        is_alumni=False
+        is_alumni=False, is_removed=False
     ).select_related('grade', 'stream', 'pathway')
     
     context = {
@@ -10560,8 +10570,8 @@ def student_list(request):
         return redirect('portal:parent_dashboard')
     
     school = request.user.school
-    # Only show active students (not alumni)
-    students = Student.objects.filter(school=school, is_alumni=False).select_related('grade', 'stream', 'pathway', 'track')
+    # Only show active students (not alumni or removed learners)
+    students = Student.objects.filter(school=school, is_alumni=False, is_removed=False).select_related('grade', 'stream', 'pathway', 'track')
 
     # 1. Search Logic
     search_query = request.GET.get('search', '').strip()
@@ -10639,7 +10649,7 @@ def student_id_cards(request):
 
     school = request.user.school
     students = Student.objects.filter(
-        school=school, is_alumni=False
+        school=school, is_alumni=False, is_removed=False
     ).select_related('grade', 'stream').order_by('first_name', 'last_name')
 
     search_query = request.GET.get('search', '').strip()
@@ -10703,7 +10713,7 @@ def _id_card_students(request):
     """Resolve the learner set from GET params (single / stream / grade /
     explicit selection / whole school), sorted class-then-name for printing."""
     school = request.user.school
-    qs = Student.objects.filter(school=school, is_alumni=False)
+    qs = Student.objects.filter(school=school, is_alumni=False, is_removed=False)
 
     if request.GET.get('student'):
         qs = qs.filter(pk=request.GET['student'])
@@ -10948,7 +10958,7 @@ def edit_student(request, pk):
 @require_POST
 def delete_student(request, pk):
     """
-    RESTRICTED: Admins or the student's Class Teacher can delete a student record.
+    RESTRICTED: Admins or the student's Class Teacher can remove a student record.
     """
     student = get_object_or_404(Student, pk=pk, school=request.user.school)
 
@@ -10956,13 +10966,21 @@ def delete_student(request, pk):
     if request.user.role != User.Role.ADMIN:
         teacher = getattr(request.user, 'teacher_profile', None)
         if not _is_class_teacher_of_student(teacher, student):
-            messages.error(request, "Access Denied: You can only delete students in your own class.")
+            messages.error(request, "Access Denied: You can only remove students in your own class.")
             return redirect('portal:student_list')
 
     name = f"{student.first_name} {student.last_name}"
     adm_no = student.admission_number
-    student.delete()
-    log_activity(request, f"Deleted student {name} (Adm: {adm_no})", category='DELETE')
+    student.is_removed = True
+    student.removed_at = timezone.now()
+    student.removed_by = request.user
+    student.removal_reason = (request.POST.get('reason') or '').strip()[:255]
+    student.save(update_fields=['is_removed', 'removed_at', 'removed_by', 'removal_reason'])
+    StudentRemovalLog.objects.create(
+        school=student.school, student=student, action=StudentRemovalLog.ACTION_REMOVE,
+        actor=request.user, note=student.removal_reason,
+    )
+    log_activity(request, f"Removed student {name} (Adm: {adm_no}) — restorable", category='DELETE')
     
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return JsonResponse({'success': True, 'message': f"Student {name} has been removed."})
@@ -10973,10 +10991,10 @@ def delete_student(request, pk):
 @login_required
 def bulk_delete_students(request):
     """
-    RESTRICTED: Only administrators can perform bulk deletions.
+    RESTRICTED: Only administrators can perform bulk removals.
     """
     if request.user.role != User.Role.ADMIN:
-        messages.error(request, "Access Denied: Only administrators can perform bulk deletions.")
+        messages.error(request, "Access Denied: Only administrators can perform bulk removals.")
         return redirect('portal:student_list')
 
     school = request.user.school
@@ -10987,11 +11005,11 @@ def bulk_delete_students(request):
         stream_ids = request.POST.getlist('stream_ids')
         confirmation = request.POST.get('confirmation_text', '').strip().upper()
 
-        if confirmation != "DELETE":
-            messages.error(request, "Bulk deletion cancelled: Confirmation text 'DELETE' was not entered correctly.")
+        if confirmation != "REMOVE":
+            messages.error(request, "Bulk removal cancelled: Confirmation text 'REMOVE' was not entered correctly.")
             return redirect('portal:student_list')
 
-        queryset = Student.objects.filter(school=school, is_alumni=False)
+        queryset = Student.objects.filter(school=school, is_alumni=False, is_removed=False)
 
         if target == 'grade' and grade_ids:
             queryset = queryset.filter(grade_id__in=grade_ids)
@@ -11010,11 +11028,20 @@ def bulk_delete_students(request):
             messages.info(request, "No students found matching the selected criteria.")
             return redirect('portal:student_list')
 
-        # Perform deletion
+        # Removal is recoverable: records move to Removed Students rather than disappearing.
         with transaction.atomic():
-            queryset.delete()
+            now = timezone.now()
+            for student in queryset:
+                student.is_removed = True
+                student.removed_at = now
+                student.removed_by = request.user
+                student.save(update_fields=['is_removed', 'removed_at', 'removed_by'])
+                StudentRemovalLog.objects.create(
+                    school=school, student=student, action=StudentRemovalLog.ACTION_REMOVE,
+                    actor=request.user, note='Bulk removal',
+                )
 
-        messages.success(request, f"Successfully deleted {count} student records.")
+        messages.success(request, f"Moved {count} student records to Removed Students. They can be restored.")
         return redirect('portal:student_list')
 
     return redirect('portal:student_list')
@@ -12873,7 +12900,7 @@ def marks_completion_view(request):
             
         # Bulk fetch student counts per stream
         from django.db.models import Count
-        student_counts = Student.objects.filter(school=school, is_alumni=False).values('stream_id').annotate(count=Count('id'))
+        student_counts = Student.objects.filter(school=school, is_alumni=False, is_removed=False).values('stream_id').annotate(count=Count('id'))
         stream_student_map = {item['stream_id']: item['count'] for item in student_counts}
 
         # Bulk fetch subject assignments
@@ -14144,7 +14171,7 @@ def progress_student_options(request):
     """JSON learner list feeding the progress-report class picker —
     ?grade_id= or ?stream_id= scopes the returned students."""
     school = request.user.school
-    qs = (Student.objects.filter(school=school, is_alumni=False)
+    qs = (Student.objects.filter(school=school, is_alumni=False, is_removed=False)
           .select_related('grade', 'stream'))
     stream_id, grade_id = request.GET.get('stream_id'), request.GET.get('grade_id')
     if stream_id:
@@ -14188,7 +14215,7 @@ def progress_report_pdf(request):
     elif rtype == 'class':
         grade = get_object_or_404(
             GradeDefinition, pk=request.GET.get('grade_id'), school=school)
-        qs = Student.objects.filter(school=school, grade=grade, is_alumni=False)
+        qs = Student.objects.filter(school=school, grade=grade, is_alumni=False, is_removed=False)
         if request.GET.get('stream_id'):
             qs = qs.filter(stream_id=request.GET['stream_id'])
         students = list(qs.order_by('first_name', 'last_name'))
@@ -16640,7 +16667,7 @@ def generate_reports_html(request):
             all_students = all_students.filter(grade_id=teacher.assigned_grade_id, stream__isnull=True)
     if is_sample:
         # For sample, we only need one student. If none exist, we'll try to find any student in the school.
-        target_students = all_students.filter(is_alumni=False)[:1]
+        target_students = all_students.filter(is_alumni=False, is_removed=False)[:1]
         if not target_students.exists():
             target_students = all_students[:1]
         
@@ -17353,7 +17380,7 @@ def preview_report_pdf(request):
 
     # Try to find a grade that actually has students first
     grade = None
-    student_with_grade = Student.objects.filter(school=school, is_alumni=False).exclude(grade=None).first()
+    student_with_grade = Student.objects.filter(school=school, is_alumni=False, is_removed=False).exclude(grade=None).first()
     if student_with_grade:
         grade = student_with_grade.grade
 
@@ -17507,7 +17534,7 @@ def broadsheet_view(request):
             assessment = get_object_or_404(Assessment, id=assessment_id, school=school)
             selected_assessment_name = assessment.name
 
-            students = Student.objects.filter(grade=grade, school=school, is_alumni=False)
+            students = Student.objects.filter(grade=grade, school=school, is_alumni=False, is_removed=False)
             if stream_id:
                 stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
                 students = students.filter(stream=stream)
@@ -17598,7 +17625,7 @@ def broadsheet_view(request):
                     if pathway_key in seen_names:
                         continue
                     seen_names.add(pathway_key)
-                    p_students = Student.objects.filter(grade=grade, school=school, is_alumni=False, pathway=p)
+                    p_students = Student.objects.filter(grade=grade, school=school, is_alumni=False, is_removed=False, pathway=p)
 
                     # Use configured relevant subjects for this pathway
                     p_subjects = _subjects_for_grade(grade, p)
@@ -19470,7 +19497,7 @@ def transcripts_view(request):
     context = {
         'grades': GradeDefinition.objects.filter(school=school).order_by('name'),
         'streams': StreamDefinition.objects.filter(school=school).order_by('name'),
-        'students': Student.objects.filter(school=school, is_alumni=False).order_by('first_name', 'last_name'),
+        'students': Student.objects.filter(school=school, is_alumni=False, is_removed=False).order_by('first_name', 'last_name'),
         'years': sorted(
             set(AcademicTerm.objects.filter(school=school).values_list('year', flat=True)),
             reverse=True
@@ -19556,7 +19583,7 @@ def transcripts_html_view(request):
         return HttpResponse("Please select at least a grade, stream, or student.", status=400)
 
     # Filter students
-    students = Student.objects.filter(school=school, is_alumni=False)
+    students = Student.objects.filter(school=school, is_alumni=False, is_removed=False)
     if student_id:
         students = students.filter(id=student_id)
     if stream_id:
@@ -21608,7 +21635,7 @@ def initiate_clearance(request):
     stream_id = request.GET.get('stream_id', '').strip()
     query = request.GET.get('q', '').strip()
 
-    students = Student.objects.filter(school=school, is_alumni=False).select_related('grade', 'stream')
+    students = Student.objects.filter(school=school, is_alumni=False, is_removed=False).select_related('grade', 'stream')
     if grade_id:
         students = students.filter(grade_id=grade_id)
     if stream_id:
@@ -23110,7 +23137,7 @@ def library_holds(request):
     return render(request, 'portal/library/holds.html', {
         'holds': holds,
         'books': Book.objects.filter(school=school).order_by('title'),
-        'students': Student.objects.filter(school=school, is_alumni=False).order_by('first_name'),
+        'students': Student.objects.filter(school=school, is_alumni=False, is_removed=False).order_by('first_name'),
         'teachers': TeacherProfile.objects.filter(school=school).order_by('first_name'),
         'library_tab': 'holds',
     })
@@ -24115,4 +24142,346 @@ def content_dashboard(request):
         'gaps': dict(gaps),
         'published_count': BlogPost.objects.filter(
             status=BlogPost.Status.PUBLISHED).count(),
+    })
+
+
+# ----------------------------------------------------------------------
+# Platform Update v1.2 — student administration tools
+# ----------------------------------------------------------------------
+
+def _student_tool_allowed(request):
+    return request.user.is_authenticated and request.user.role in {User.Role.ADMIN, User.Role.TEACHER}
+
+
+def _student_tool_denied(request):
+    messages.error(request, "Access Denied: student administration tools are limited to school staff.")
+    return redirect('portal:dashboard')
+
+
+@login_required
+def move_students(request):
+    if not _student_tool_allowed(request):
+        return _student_tool_denied(request)
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    selected_grade = request.GET.get('grade') or request.POST.get('source_grade') or ''
+    selected_stream = request.GET.get('stream') or request.POST.get('source_stream') or ''
+    students = Student.objects.none()
+
+    if selected_stream:
+        students = Student.objects.filter(
+            school=school, stream_id=selected_stream, is_alumni=False, is_removed=False
+        ).select_related('grade', 'stream').order_by('first_name', 'last_name')
+    elif selected_grade:
+        students = Student.objects.filter(
+            school=school, grade_id=selected_grade, is_alumni=False, is_removed=False
+        ).select_related('grade', 'stream').order_by('first_name', 'last_name')
+
+    if request.method == 'POST':
+        ids = [int(x) for x in request.POST.getlist('student_ids') if str(x).isdigit()]
+        destination = get_object_or_404(StreamDefinition, pk=request.POST.get('destination_stream'), school=school)
+        source_stream = request.POST.get('source_stream') or ''
+        if not ids:
+            messages.error(request, 'Tick at least one student to move.')
+            return redirect(request.path + (f'?stream={source_stream}' if source_stream else ''))
+        if source_stream and str(destination.id) == str(source_stream):
+            messages.error(request, 'Destination stream cannot be the same as the source stream.')
+            return redirect(request.path + f'?stream={source_stream}')
+        movable = Student.objects.filter(school=school, pk__in=ids, is_removed=False, is_alumni=False)
+        count = 0
+        with transaction.atomic():
+            for student in movable.select_for_update():
+                student.previous_stream = student.stream
+                student.previous_grade = student.grade
+                student.stream = destination
+                student.grade = destination.grade
+                student.save(update_fields=['previous_stream', 'previous_grade', 'stream', 'grade'])
+                count += 1
+        log_activity(request, f'Moved {count} students to {destination}', category='UPDATE')
+        messages.success(request, f'Moved {count} student{"s" if count != 1 else ""} to {destination}.')
+        return redirect('portal:move_students')
+
+    return render(request, 'portal/students/move_students.html', {
+        'grades': grades, 'streams': streams, 'students': students,
+        'selected_grade': selected_grade, 'selected_stream': selected_stream,
+    })
+
+
+@login_required
+def boarding_section(request):
+    if not _student_tool_allowed(request):
+        return _student_tool_denied(request)
+    school = request.user.school
+    if request.method == 'POST':
+        name = (request.POST.get('name') or '').strip()
+        supervisor = (request.POST.get('supervisor_name') or '').strip()
+        if not name:
+            messages.error(request, 'Boarding house name is required.')
+        else:
+            house, created = BoardingHouse.objects.get_or_create(
+                school=school, name=name, defaults={'supervisor_name': supervisor}
+            )
+            if not created and supervisor:
+                house.supervisor_name = supervisor
+                house.save(update_fields=['supervisor_name'])
+            messages.success(request, f'Boarding house “{house.name}” saved.')
+        return redirect('portal:boarding_section')
+    houses = BoardingHouse.objects.filter(school=school).annotate(student_total=Count('students', filter=Q(students__is_removed=False)))
+    return render(request, 'portal/students/boarding_section.html', {'houses': houses})
+
+
+@login_required
+def boarding_house_edit(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return _student_tool_denied(request)
+    house = get_object_or_404(BoardingHouse, pk=pk, school=request.user.school)
+    if request.method == 'POST':
+        house.name = (request.POST.get('name') or house.name).strip()[:120]
+        house.supervisor_name = (request.POST.get('supervisor_name') or '').strip()[:160]
+        house.save(update_fields=['name', 'supervisor_name'])
+        messages.success(request, 'Boarding house updated.')
+        return redirect('portal:boarding_house_detail', pk=house.pk)
+    return render(request, 'portal/students/boarding_house_edit.html', {'house': house})
+
+
+@login_required
+def boarding_house_delete(request, pk):
+    if request.user.role != User.Role.ADMIN:
+        return _student_tool_denied(request)
+    house = get_object_or_404(BoardingHouse, pk=pk, school=request.user.school)
+    occupants = Student.objects.filter(school=request.user.school, boarding_house=house, is_removed=False)
+    if request.method == 'POST':
+        if occupants.exists():
+            messages.error(request, 'Reassign the listed students before removing this boarding house.')
+            return redirect('portal:boarding_house_detail', pk=house.pk)
+        name = house.name
+        house.delete()
+        log_activity(request, f'Removed boarding house {name}', category='DELETE')
+        messages.success(request, f'Boarding house “{name}” removed.')
+        return redirect('portal:boarding_section')
+    return render(request, 'portal/students/boarding_house_delete.html', {'house': house, 'occupants': occupants})
+
+
+@login_required
+def boarding_house_detail(request, pk):
+    if not _student_tool_allowed(request):
+        return _student_tool_denied(request)
+    school = request.user.school
+    house = get_object_or_404(BoardingHouse, pk=pk, school=school)
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        ids = [int(x) for x in request.POST.getlist('student_ids') if str(x).isdigit()]
+        targets = Student.objects.filter(school=school, pk__in=ids, is_removed=False, is_alumni=False)
+        if action == 'assign':
+            count = targets.update(boarding_house=house)
+            messages.success(request, f'Assigned {count} student{"s" if count != 1 else ""} to {house.name}.')
+        elif action == 'unassign':
+            count = targets.filter(boarding_house=house).update(boarding_house=None)
+            messages.success(request, f'Removed {count} student{"s" if count != 1 else ""} from {house.name}.')
+        return redirect('portal:boarding_house_detail', pk=house.pk)
+    occupants = Student.objects.filter(school=school, boarding_house=house, is_removed=False).select_related('grade', 'stream').order_by('first_name', 'last_name')
+    candidates = Student.objects.filter(school=school, is_removed=False, is_alumni=False).exclude(boarding_house=house).select_related('grade', 'stream').order_by('first_name', 'last_name')[:300]
+    return render(request, 'portal/students/boarding_house_detail.html', {
+        'house': house, 'occupants': occupants, 'candidates': candidates,
+    })
+
+
+@login_required
+def removed_students(request):
+    if not _student_tool_allowed(request):
+        return _student_tool_denied(request)
+    school = request.user.school
+    students = Student.objects.filter(school=school, is_removed=True).select_related('grade', 'stream', 'removed_by')
+    q = (request.GET.get('q') or '').strip()
+    if q:
+        students = students.filter(
+            Q(first_name__icontains=q) | Q(last_name__icontains=q) | Q(admission_number__icontains=q)
+        )
+    students = students.order_by('-removed_at', 'first_name')
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    return render(request, 'portal/students/removed_students.html', {
+        'students': students, 'q': q, 'streams': streams,
+    })
+
+
+@login_required
+def restore_student(request, pk):
+    if not _student_tool_allowed(request):
+        return _student_tool_denied(request)
+    student = get_object_or_404(Student, pk=pk, school=request.user.school, is_removed=True)
+    if request.method != 'POST':
+        return redirect('portal:removed_students')
+    stream = student.stream if student.stream and student.stream.school_id == student.school_id else None
+    if not stream:
+        stream_id = request.POST.get('stream')
+        stream = get_object_or_404(StreamDefinition, pk=stream_id, school=request.user.school) if stream_id else None
+    if not stream:
+        messages.error(request, 'Choose a valid class/stream before restoring this student.')
+        return redirect('portal:removed_students')
+    student.stream = stream
+    student.grade = stream.grade
+    student.is_removed = False
+    student.restored_at = timezone.now()
+    student.restored_by = request.user
+    student.save(update_fields=['stream', 'grade', 'is_removed', 'restored_at', 'restored_by'])
+    StudentRemovalLog.objects.create(
+        school=student.school, student=student, action=StudentRemovalLog.ACTION_RESTORE,
+        actor=request.user, note='Restored to active register',
+    )
+    log_activity(request, f'Restored student {student.first_name} {student.last_name} (Adm: {student.admission_number})', category='UPDATE')
+    messages.success(request, f'{student.first_name} {student.last_name} restored to {stream}.')
+    return redirect('portal:removed_students')
+
+
+@login_required
+def fee_statement_upload(request):
+    if request.user.role != User.Role.ADMIN:
+        return _student_tool_denied(request)
+    school = request.user.school
+    grades = GradeDefinition.objects.filter(school=school)
+    streams = StreamDefinition.objects.filter(school=school).select_related('grade')
+    result = None
+
+    if request.method == 'POST':
+        fee_option = (request.POST.get('fee_option') or '').strip()
+        as_at_raw = request.POST.get('as_at') or ''
+        grade_id = request.POST.get('grade') or None
+        stream_id = request.POST.get('stream') or None
+        upload_file = request.FILES.get('statement_file')
+        if not fee_option or not upload_file:
+            messages.error(request, 'Fee Options and a CSV file are required.')
+            return redirect('portal:fee_statement_upload')
+        try:
+            as_at = datetime.fromisoformat(as_at_raw) if as_at_raw else timezone.now()
+            if timezone.is_naive(as_at):
+                as_at = timezone.make_aware(as_at)
+        except ValueError:
+            as_at = timezone.now()
+        grade = GradeDefinition.objects.filter(school=school, pk=grade_id).first() if grade_id else None
+        stream = StreamDefinition.objects.filter(school=school, pk=stream_id).first() if stream_id else None
+        batch = FeeStatementUpload.objects.create(
+            school=school, fee_option=fee_option, as_at=as_at, grade=grade, stream=stream,
+            filename=upload_file.name, uploaded_by=request.user,
+        )
+        rows_read = updated = skipped = errors = 0
+        try:
+            text = upload_file.read().decode('utf-8-sig', errors='replace')
+            reader = csv.DictReader(io.StringIO(text))
+            headers = {h.strip().lower() for h in (reader.fieldnames or [])}
+            if 'admission_number' not in headers or 'balance' not in headers:
+                raise ValueError('Template headers must include admission_number and balance.')
+            rows = []
+            for idx, row in enumerate(reader, start=2):
+                rows_read += 1
+                adm = (row.get('admission_number') or row.get('Admission Number') or '').strip()
+                raw_balance = (row.get('balance') or row.get('Balance') or '').strip().replace(',', '')
+                error = ''
+                student = None
+                balance = Decimal('0')
+                if not adm:
+                    error = 'Missing admission number'
+                else:
+                    qs = Student.objects.filter(school=school, admission_number=adm, is_removed=False)
+                    if grade: qs = qs.filter(grade=grade)
+                    if stream: qs = qs.filter(stream=stream)
+                    student = qs.first()
+                    if not student:
+                        error = 'Student not found in the selected scope'
+                if not error:
+                    try:
+                        balance = Decimal(raw_balance or '0')
+                    except InvalidOperation:
+                        error = 'Invalid balance amount'
+                if error:
+                    errors += 1
+                else:
+                    updated += 1
+                rows.append(FeeBalanceRow(
+                    upload=batch, student=student, admission_number=adm,
+                    student_name=f'{student.first_name} {student.last_name}' if student else '',
+                    balance=balance, row_number=idx, error=error,
+                ))
+            if not rows_read:
+                raise ValueError('The file has no data rows.')
+            FeeBalanceRow.objects.bulk_create(rows)
+        except Exception as exc:
+            skipped = rows_read
+            rows_read = rows_read or 0
+            errors = errors or rows_read or 1
+            batch.note = str(exc) if hasattr(batch, 'note') else ''
+            messages.error(request, f'Upload rejected: {exc}')
+        batch.rows_read = rows_read
+        batch.rows_updated = updated
+        batch.rows_skipped = skipped
+        batch.rows_errors = errors
+        batch.save(update_fields=['rows_read', 'rows_updated', 'rows_skipped', 'rows_errors'])
+        log_activity(request, f'Uploaded fee statements: {updated} updated, {errors} errors', category='UPDATE')
+        if updated:
+            messages.success(request, f'Upload reviewed: {updated} rows updated, {errors} rows with errors.')
+        result = batch
+
+    history = FeeStatementUpload.objects.filter(school=school).select_related('uploaded_by', 'grade', 'stream')[:20]
+    return render(request, 'portal/students/fee_statement_upload.html', {
+        'grades': grades, 'streams': streams, 'history': history, 'result': result,
+    })
+
+
+@login_required
+def fee_statement_template(request):
+    if request.user.role != User.Role.ADMIN:
+        return _student_tool_denied(request)
+    response = HttpResponse('admission_number,balance\n0000,0.00\n', content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="fee-statement-template.csv"'
+    return response
+
+
+@login_required
+def fee_statement_errors_csv(request, upload_id):
+    if request.user.role != User.Role.ADMIN:
+        return _student_tool_denied(request)
+    upload = get_object_or_404(FeeStatementUpload, pk=upload_id, school=request.user.school)
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = f'attachment; filename="fee-upload-{upload_id}-errors.csv"'
+    writer = csv.writer(response)
+    writer.writerow(['row_number', 'admission_number', 'balance', 'error'])
+    for row in upload.rows.exclude(error=''):
+        writer.writerow([row.row_number, row.admission_number, row.balance, row.error])
+    return response
+
+
+@login_required
+def fee_balance_view(request):
+    if not _student_tool_allowed(request):
+        return _student_tool_denied(request)
+    school = request.user.school
+    latest = FeeStatementUpload.objects.filter(school=school).first()
+    rows = FeeBalanceRow.objects.filter(upload=latest).select_related('student', 'student__grade', 'student__stream') if latest else []
+    q = (request.GET.get('q') or '').strip()
+    if q:
+        rows = rows.filter(Q(student_name__icontains=q) | Q(admission_number__icontains=q))
+    total = sum((r.balance for r in rows if not r.error), Decimal('0')) if latest else Decimal('0')
+    return render(request, 'portal/students/fee_balance_view.html', {
+        'latest': latest, 'rows': rows, 'q': q, 'total': total,
+    })
+
+
+@login_required
+def platform_updates(request):
+    entries = PlatformUpdateEntry.objects.filter(status=PlatformUpdateEntry.Status.PUBLISHED)
+    q = (request.GET.get('q') or '').strip()
+    if q:
+        entries = entries.filter(Q(title__icontains=q) | Q(summary__icontains=q) | Q(module__icontains=q))
+    entries = entries.select_related('published_by')
+    grouped = []
+    by_month = {}
+    for entry in entries:
+        key = entry.release_date.strftime('%B %Y')
+        if key not in by_month:
+            by_month[key] = {'month': key, 'year': entry.release_date.year, 'entries': []}
+            grouped.append(by_month[key])
+        by_month[key]['entries'].append(entry)
+    latest_id = entries.first().id if entries else None
+    return render(request, 'portal/platform_updates.html', {
+        'grouped': grouped, 'q': q, 'latest_id': latest_id,
     })

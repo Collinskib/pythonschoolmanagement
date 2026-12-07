@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import SwapperUser, SwapRequest, SwapMessage
+from .models import SwapperUser, SwapRequest, SwapMessage, OpportunityVacancy
 
 @admin.register(SwapperUser)
 class SwapperUserAdmin(admin.ModelAdmin):
@@ -15,3 +15,10 @@ class SwapRequestAdmin(admin.ModelAdmin):
 class SwapMessageAdmin(admin.ModelAdmin):
     list_display = ('sender', 'recipient', 'sent_at', 'read')
     search_fields = ('sender__email', 'recipient__email', 'body')
+
+
+@admin.register(OpportunityVacancy)
+class OpportunityVacancyAdmin(admin.ModelAdmin):
+    list_display = ('title', 'category', 'school_name', 'county', 'posted_by', 'closing_date', 'is_active')
+    list_filter = ('category', 'is_active', 'county')
+    search_fields = ('title', 'subjects', 'school_name', 'posted_by', 'county')

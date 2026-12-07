@@ -594,8 +594,8 @@ def admissions_dashboard(request):
         streams = list(g.streams.all()) or [None]
         for s in streams:
             cap = capacities.get(s.id if s else g.id)
-            taken = Student.objects.filter(school=school, grade=g, stream=s, is_alumni=False).count() if s \
-                else Student.objects.filter(school=school, grade=g, is_alumni=False).count()
+            taken = Student.objects.filter(school=school, grade=g, stream=s, is_alumni=False, is_removed=False).count() if s \
+                else Student.objects.filter(school=school, grade=g, is_alumni=False, is_removed=False).count()
             capacity_rows.append({'grade': g, 'stream': s, 'cap': cap, 'taken': taken,
                                   'left': (cap.seats - taken) if cap else None})
 
@@ -847,7 +847,7 @@ def admit_transfer(request, pk):
         student = Student.objects.create(
             school=school, first_name=app.first_name, last_name=app.last_name,
             gender=app.gender or None, admission_number=adm_no,
-            grade=grade, stream=stream, is_alumni=False,
+            grade=grade, stream=stream, is_alumni=False, is_removed=False,
         )
         AdmissionTransfer.objects.create(school=school, application=app, student=student,
                                          transferred_by=request.user)
@@ -896,7 +896,7 @@ def analysis_dashboard(request):
 def _batch_stats(batch):
     subjects = list(batch.setup.subjects.all().order_by('name'))
     students = Student.objects.filter(school=batch.school, grade=batch.setup.grade,
-                                      is_alumni=False).order_by('first_name', 'last_name')
+                                      is_alumni=False, is_removed=False).order_by('first_name', 'last_name')
     results = {}
     for r in batch.results.all():
         results.setdefault(r.student_id, {})[r.subject_id] = r
@@ -978,7 +978,7 @@ def analysis_excel_template(request, pk):
     school = _school(request)
     batch = get_object_or_404(ResultBatch.objects.select_related('setup'), pk=pk, school=school)
     subjects = list(batch.setup.subjects.all().order_by('name'))
-    students = Student.objects.filter(school=school, grade=batch.setup.grade, is_alumni=False).order_by('first_name')
+    students = Student.objects.filter(school=school, grade=batch.setup.grade, is_alumni=False, is_removed=False).order_by('first_name')
     resp = HttpResponse(content_type='text/csv')
     resp['Content-Disposition'] = f'attachment; filename="{batch.setup.exam_type}_{batch.setup.year}_template.csv"'
     w = csv.writer(resp)

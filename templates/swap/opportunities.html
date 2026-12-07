@@ -1,0 +1,70 @@
+{% extends "portal/base.html" %}
+{% block title %}Teacher swap MarketPlace & Opportunities | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-slate-50">
+  <section class="bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-950 text-white">
+    <div class="max-w-7xl mx-auto px-4 py-10 md:py-14">
+      <p class="text-xs font-black uppercase tracking-[.22em] text-emerald-200">Opportunities</p>
+      <div class="flex flex-wrap items-end justify-between gap-5 mt-3">
+        <div class="max-w-2xl">
+          <h1 class="text-3xl md:text-4xl font-black">Teacher swap MarketPlace &amp; Opportunities</h1>
+          <p class="text-emerald-50/85 mt-3">Vacancies and station swaps in one place. BOM teacher vacancies are a distinct category beside Teaching staff.</p>
+        </div>
+        <a href="{% url 'swap:swap_index' %}" class="px-5 py-3 rounded-2xl bg-lime-300 text-emerald-950 font-black shadow-lg shadow-emerald-950/20">Open swap application</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="max-w-7xl mx-auto px-4 py-7">
+    <div class="flex flex-wrap items-center gap-3 mb-6">
+      <a href="?tab=vacancies" class="px-5 py-2.5 rounded-full text-sm font-black {% if tab != 'swap' %}bg-emerald-700 text-white shadow{% else %}bg-white text-slate-600 border{% endif %}">Vacancies</a>
+      <a href="?tab=swap" class="px-5 py-2.5 rounded-full text-sm font-black {% if tab == 'swap' %}bg-emerald-700 text-white shadow{% else %}bg-white text-slate-600 border{% endif %}">Swap</a>
+    </div>
+
+    {% if tab != 'swap' %}
+    <div class="grid lg:grid-cols-[280px_1fr] gap-6">
+      <aside class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 h-fit">
+        <h2 class="font-black text-slate-900">Vacancy categories</h2>
+        <div class="mt-4 space-y-2">
+          <a href="?tab=vacancies&category=ALL&q={{ q|urlencode }}" class="flex justify-between rounded-2xl px-4 py-3 text-sm font-bold {% if category == 'ALL' %}bg-emerald-50 text-emerald-800{% else %}text-slate-600 hover:bg-slate-50{% endif %}"><span>All vacancies</span><span>{{ teaching_count|add:bom_count }}</span></a>
+          <a href="?tab=vacancies&category=TEACHING&q={{ q|urlencode }}" class="flex justify-between rounded-2xl px-4 py-3 text-sm font-bold {% if category == 'TEACHING' %}bg-emerald-50 text-emerald-800{% else %}text-slate-600 hover:bg-slate-50{% endif %}"><span>Teaching staff</span><span>{{ teaching_count }}</span></a>
+          <a href="?tab=vacancies&category=BOM&q={{ q|urlencode }}" class="flex justify-between rounded-2xl px-4 py-3 text-sm font-bold {% if category == 'BOM' %}bg-emerald-50 text-emerald-800{% else %}text-slate-600 hover:bg-slate-50{% endif %}"><span>BOM teacher vacancies</span><span>{{ bom_count }}</span></a>
+        </div>
+      </aside>
+      <main class="min-w-0">
+        <form class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 mb-5 flex gap-3">
+          <input type="hidden" name="tab" value="vacancies"><input type="hidden" name="category" value="{{ category }}">
+          <input name="q" value="{{ q }}" placeholder="Filter by title, subject, school or location" class="w-full rounded-2xl border-slate-300 focus:border-emerald-500 focus:ring-emerald-500">
+          <button class="px-5 rounded-2xl bg-emerald-600 text-white font-black">Filter</button>
+        </form>
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto"><table class="min-w-full text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th class="p-4 text-left">Title</th><th class="p-4 text-left">Subject combination</th><th class="p-4 text-left">School</th><th class="p-4 text-left">Posted by</th><th class="p-4 text-left">Date</th><th class="p-4 text-right">Action</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              {% for v in vacancies %}
+              <tr class="hover:bg-emerald-50/40">
+                <td class="p-4"><div class="font-black text-slate-900">{{ v.title }}</div><span class="inline-flex mt-1 px-2 py-0.5 rounded-full text-[10px] font-black {% if v.category == 'BOM' %}bg-amber-100 text-amber-800{% else %}bg-sky-100 text-sky-800{% endif %}">{{ v.get_category_display }}</span></td>
+                <td class="p-4">{{ v.subjects|default:"—" }}</td>
+                <td class="p-4">{{ v.school_name }}{% if v.county %}<span class="block text-xs text-slate-400">{{ v.county }}</span>{% endif %}</td>
+                <td class="p-4">{{ v.posted_by }}{% if request.user.is_authenticated and v.contact %}<span class="block text-xs text-slate-400">{{ v.contact }}</span>{% endif %}</td>
+                <td class="p-4 whitespace-nowrap">{{ v.created_at|date:"d M Y" }}</td>
+                <td class="p-4 text-right"><details class="relative inline-block text-left"><summary class="list-none cursor-pointer px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">Open</summary><div class="absolute right-0 z-20 mt-2 w-72 rounded-2xl border bg-white p-4 shadow-xl text-left"><p class="font-black">{{ v.title }}</p><p class="text-xs text-slate-500 mt-2 whitespace-pre-line">{{ v.requirements|default:"Apply as instructed by the poster." }}</p>{% if v.closing_date %}<p class="text-xs font-bold text-rose-600 mt-3">Closing {{ v.closing_date|date:"d M Y" }}</p>{% endif %}{% if request.user.is_authenticated %}<p class="text-xs font-bold text-emerald-700 mt-2">Contact: {{ v.contact|default:"Use the poster's listed channel" }}</p>{% else %}<p class="text-xs font-bold text-amber-700 mt-2">Sign in to view contact details.</p>{% endif %}</div></details></td>
+              </tr>
+              {% empty %}<tr><td colspan="6" class="p-10 text-center text-slate-500">No vacancies found.</td></tr>{% endfor %}
+            </tbody>
+          </table></div>
+        </div>
+      </main>
+    </div>
+    {% else %}
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+      <form class="p-4 border-b flex gap-3"><input type="hidden" name="tab" value="swap"><input name="q" value="{{ q }}" placeholder="Search subject, school or county" class="w-full rounded-2xl border-slate-300"><button class="px-5 rounded-2xl bg-emerald-600 text-white font-black">Search</button></form>
+      <div class="overflow-x-auto"><table class="min-w-full text-sm">
+        <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th class="p-4 text-left">#</th><th class="p-4 text-left">Name</th><th class="p-4 text-left">Subject combination</th><th class="p-4 text-left">School</th><th class="p-4 text-left">From</th><th class="p-4 text-left">To</th><th class="p-4 text-left">Date</th><th class="p-4 text-right">Action</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">{% for s in swaps %}<tr class="hover:bg-emerald-50/40"><td class="p-4">{{ forloop.counter }}</td><td class="p-4 font-black">{{ s.swapper.full_name }}</td><td class="p-4">{{ s.subjects|default:"—" }}</td><td class="p-4">{{ s.current_school_name|default:"—" }}</td><td class="p-4">{{ s.current_county }}</td><td class="p-4">{{ s.preferred_county }}</td><td class="p-4">{{ s.created_at|date:"d M Y" }}</td><td class="p-4 text-right"><a class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black" href="{% url 'swap:swap_index' %}">Open</a></td></tr>{% empty %}<tr><td colspan="8" class="p-10 text-center text-slate-500">No swap applications found.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

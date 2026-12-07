@@ -424,7 +424,7 @@ def build_id_cards_pdf(school, students, branding, *, valid_until,
         return buf.getvalue()
 
     origins = _grid_origins(per_sheet)
-    members_ps = per_sheet if order == 'separate' else per_sheet // 2
+    members_ps = per_sheet
     chunks = [students[i:i + members_ps] for i in range(0, len(students), members_ps)]
 
     def front_page(chunk):
@@ -456,18 +456,11 @@ def build_id_cards_pdf(school, students, branding, *, valid_until,
         for chunk in chunks:
             back_page(chunk)
     else:
-        # side-by-side: each member's front (left) + back (right) in a row pair
+        # Duplex pairs: each front sheet is immediately followed by its
+        # mirrored back sheet so long-edge duplex printing lines up.
         for chunk in chunks:
-            for i, student in enumerate(chunk):
-                draw_card_front(c, origins[2 * i][0], origins[2 * i][1],
-                                school, student, branding, valid_until,
-                                primary, secondary)
-                draw_card_back(c, origins[2 * i + 1][0], origins[2 * i + 1][1],
-                               school, student, branding,
-                               verify_url_for(student), primary, secondary)
-            _crop_marks(c, per_sheet)
-            draw_school_logo_watermark(c, branding=branding)
-            c.showPage()
+            front_page(chunk)
+            back_page(chunk)
 
     c.save()
     return buf.getvalue()
@@ -705,7 +698,7 @@ def build_staff_id_cards_pdf(school, teachers, branding, *, valid_until,
         return buf.getvalue()
 
     origins = _grid_origins(per_sheet)
-    members_ps = per_sheet if order == 'separate' else per_sheet // 2
+    members_ps = per_sheet
     chunks = [teachers[i:i + members_ps] for i in range(0, len(teachers), members_ps)]
 
     def front_page(chunk):
@@ -735,16 +728,8 @@ def build_staff_id_cards_pdf(school, teachers, branding, *, valid_until,
             back_page(chunk)
     else:
         for chunk in chunks:
-            for i, teacher in enumerate(chunk):
-                draw_staff_card_front(c, origins[2 * i][0], origins[2 * i][1],
-                                      school, teacher, branding, valid_until,
-                                      primary, secondary)
-                draw_staff_card_back(c, origins[2 * i + 1][0], origins[2 * i + 1][1],
-                                     school, teacher, branding,
-                                     primary, secondary)
-            _crop_marks(c, per_sheet)
-            draw_school_logo_watermark(c, branding=branding)
-            c.showPage()
+            front_page(chunk)
+            back_page(chunk)
 
     c.save()
     return buf.getvalue()

@@ -59,7 +59,7 @@ def _teacher_scope(request):
 
 
 def _scoped_students(request):
-    qs = Student.objects.filter(school=request.user.school, is_alumni=False)
+    qs = Student.objects.filter(school=request.user.school, is_alumni=False, is_removed=False)
     scope = _teacher_scope(request)
     if scope:
         qs = qs.filter(**{k: v for k, v in scope.items() if v})

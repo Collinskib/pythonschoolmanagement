@@ -57,9 +57,23 @@
                 <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5zm0 0v6"/></svg>
                 Alumni
             </a>
+            <a href="{% url 'portal:move_students' %}"
+               class="stab {% if request.resolver_match.url_name == 'move_students' %}active{% endif %}">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h11l-3-3M17 17H6l3 3"/></svg>
+                Move Students
+            </a>
         </nav>
 
         <div class="stab-actions">
+            <details class="relative">
+                <summary class="tab-act list-none cursor-pointer">More ▾</summary>
+                <div class="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                    <a href="{% url 'portal:move_students' %}" class="block rounded-lg px-3 py-2 text-sm font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800">Move Students</a>
+                    <a href="{% url 'portal:fee_statement_upload' %}" class="block rounded-lg px-3 py-2 text-sm font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800">Upload Fee Statements</a>
+                    <a href="{% url 'portal:boarding_section' %}" class="block rounded-lg px-3 py-2 text-sm font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800">Boarding Section</a>
+                    <a href="{% url 'portal:removed_students' %}" class="block rounded-lg px-3 py-2 text-sm font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800">Removed Students</a>
+                </div>
+            </details>
             {% if request.user.role == "ADMIN" or request.user.teacher_profile.is_class_teacher %}
             <a href="{% url 'portal:scan_student_register' %}" class="tab-act">📸 Scan Register</a>
             {% endif %}
@@ -80,9 +94,9 @@
             </form>
 
             {% if request.resolver_match.url_name == 'student_list' %}
-            <button type="button" @click="showDeleteModal = true" class="tab-act danger">🗑️ Bulk Delete</button>
+            <button type="button" @click="showDeleteModal = true" class="tab-act danger">🗑️ Bulk Remove</button>
             {% else %}
-            <a href="{% url 'portal:student_list' %}?bulk_delete=1" class="tab-act danger">🗑️ Bulk Delete</a>
+            <a href="{% url 'portal:student_list' %}?bulk_delete=1" class="tab-act danger">🗑️ Bulk Remove</a>
             {% endif %}
             {% endif %}
         </div>

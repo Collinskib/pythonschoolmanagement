@@ -149,7 +149,7 @@ def pdf_gate_students(request, students):
 
 def coverage_summary(school, feature):
     """Counts driving the picker + dashboard cards."""
-    total = Student.objects.filter(school=school, is_alumni=False).count()
+    total = Student.objects.filter(school=school, is_alumni=False, is_removed=False).count()
     covered = live_entitlement_ids(school, feature)
     pending = open_request_student_ids(school, feature)
     return {
@@ -193,10 +193,10 @@ def create_payment_request(school, feature, user, student_ids,
 
     if select_all_eligible:
         students = list(Student.objects.filter(
-            school=school, is_alumni=False).select_related('grade', 'stream'))
+            school=school, is_alumni=False, is_removed=False).select_related('grade', 'stream'))
     else:
         students = list(Student.objects.filter(
-            school=school, is_alumni=False, pk__in=ids)
+            school=school, is_alumni=False, is_removed=False, pk__in=ids)
             .select_related('grade', 'stream'))
         if len(students) != len(ids):
             raise PaymentValidationError(

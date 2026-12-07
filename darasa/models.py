@@ -449,9 +449,9 @@ class SubjectSpace(SchoolOwnedModel):
         from portal.models import Student
         if self.is_revision:
             return Student.objects.filter(
-                darasa_enrolments__space=self, is_alumni=False)
+                darasa_enrolments__space=self, is_alumni=False, is_removed=False)
         return Student.objects.filter(
-            school=self.school, stream=self.stream, is_alumni=False)
+            school=self.school, stream=self.stream, is_alumni=False, is_removed=False)
 
     def teachers(self):
         from portal.models import SubjectAssignment, TeacherProfile

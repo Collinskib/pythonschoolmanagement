@@ -902,7 +902,7 @@ def learner_pins(request):
                 pk=request.POST.get('stream'), school=school,
             )
             students = Student.objects.filter(
-                school=school, stream=stream, is_alumni=False, exam_pin_hash='',
+                school=school, stream=stream, is_alumni=False, is_removed=False, exam_pin_hash='',
             ).order_by('admission_number')
             generated = []
             with transaction.atomic():
@@ -943,7 +943,7 @@ def learner_pins(request):
         ).select_related('grade').first()
         if selected_stream:
             students = Student.objects.filter(
-                school=school, stream=selected_stream, is_alumni=False,
+                school=school, stream=selected_stream, is_alumni=False, is_removed=False,
             ).order_by('admission_number')
 
     return render(request, 'assessments/learner_pins.html', {

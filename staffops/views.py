@@ -149,7 +149,7 @@ def _student_json(student):
               OpsRole.BURSAR, OpsRole.NURSE, OpsRole.FARM_MANAGER, OpsRole.LIBRARIAN)
 def student_search(request):
     q = request.GET.get('q', '').strip()
-    qs = (Student.objects.filter(school=request.user.school, is_alumni=False)
+    qs = (Student.objects.filter(school=request.user.school, is_alumni=False, is_removed=False)
           .select_related('grade', 'stream').order_by('first_name', 'last_name'))
     if q:
         qs = qs.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q)
@@ -190,7 +190,7 @@ def leaveout_form(request, pk=None):
     preselect = None
     sid = request.GET.get('student')
     if sid and sid.isdigit():
-        st = Student.objects.filter(pk=int(sid), school=school, is_alumni=False).first()
+        st = Student.objects.filter(pk=int(sid), school=school, is_alumni=False, is_removed=False).first()
         if st:
             preselect = _student_json(st)
     if pk:
@@ -205,7 +205,7 @@ def leaveout_form(request, pk=None):
         student = None
         if student_id.isdigit():
             student = Student.objects.filter(pk=int(student_id), school=school,
-                                             is_alumni=False).first()
+                                             is_alumni=False, is_removed=False).first()
         reason = request.POST.get('reason', '').strip()
         departure_at = request.POST.get('departure_at', '').strip()
         expected_return_at = request.POST.get('expected_return_at', '').strip()
@@ -330,7 +330,7 @@ def leaveout_action(request, pk):
               OpsRole.STOREKEEPER, OpsRole.COOK, OpsRole.LIBRARIAN)
 def secretary_students(request):
     q = request.GET.get('q', '').strip()
-    students = (Student.objects.filter(school=request.user.school, is_alumni=False)
+    students = (Student.objects.filter(school=request.user.school, is_alumni=False, is_removed=False)
                 .select_related('grade', 'stream').order_by('first_name', 'last_name'))
     if q:
         students = students.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q)

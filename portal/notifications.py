@@ -128,7 +128,7 @@ def teachers_with_missing_marks(assessment):
     stream_students = defaultdict(list)
     grade_students = defaultdict(list)
     for sid, stream_id, grade_id in Student.objects.filter(
-        school=school, is_alumni=False
+        school=school, is_alumni=False, is_removed=False
     ).values_list('id', 'stream_id', 'grade_id'):
         if stream_id:
             stream_students[stream_id].append(sid)

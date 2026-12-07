@@ -182,7 +182,7 @@ def _student_positions(student, own_mean, year=None):
     """Blueprint §1.1: class AND stream position.
     Returns (stream_pos, stream_total, grade_pos, grade_total)."""
     base = Student.objects.filter(
-        school_id=student.school_id, is_alumni=False).exclude(pk=student.pk)
+        school_id=student.school_id, is_alumni=False, is_removed=False).exclude(pk=student.pk)
     s_pos = s_total = g_pos = g_total = None
     if student.stream_id:
         b, t = _rank_in(list(base.filter(stream_id=student.stream_id)),

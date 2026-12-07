@@ -114,7 +114,7 @@ def movement_register(request):
     sid = request.GET.get('student') or request.POST.get('student_id')
     if sid:
         student = Student.objects.filter(
-            pk=sid, school=school, is_alumni=False
+            pk=sid, school=school, is_alumni=False, is_removed=False
         ).select_related('grade', 'stream').first()
         if student:
             preselect = _student_json(student)

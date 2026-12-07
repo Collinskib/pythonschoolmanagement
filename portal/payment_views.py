@@ -110,7 +110,7 @@ def payment_students_json(request, feature_code):
     school = request.user.school
     feature = _feature_or_404(feature_code)
 
-    qs = (Student.objects.filter(school=school, is_alumni=False)
+    qs = (Student.objects.filter(school=school, is_alumni=False, is_removed=False)
           .select_related('grade', 'stream'))
     q = (request.GET.get('q') or '').strip()
     if q:

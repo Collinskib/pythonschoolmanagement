@@ -122,6 +122,18 @@ urlpatterns = [
     
     # 4. Student Management
     path('students/', views.student_list, name='student_list'),
+    path('students/move/', views.move_students, name='move_students'),
+    path('students/boarding/', views.boarding_section, name='boarding_section'),
+    path('students/boarding/<int:pk>/', views.boarding_house_detail, name='boarding_house_detail'),
+    path('students/boarding/<int:pk>/edit/', views.boarding_house_edit, name='boarding_house_edit'),
+    path('students/boarding/<int:pk>/delete/', views.boarding_house_delete, name='boarding_house_delete'),
+    path('students/fee-statements/', views.fee_statement_upload, name='fee_statement_upload'),
+    path('students/fee-statements/template.csv', views.fee_statement_template, name='fee_statement_template'),
+    path('students/fee-statements/<int:upload_id>/errors.csv', views.fee_statement_errors_csv, name='fee_statement_errors_csv'),
+    path('students/fee-balance/', views.fee_balance_view, name='fee_balance_view'),
+    path('students/removed/', views.removed_students, name='removed_students'),
+    path('students/removed/<int:pk>/restore/', views.restore_student, name='restore_student'),
+    path('updates/', views.platform_updates, name='platform_updates'),
     path('students/add/', views.add_student, name='add_student'),
     path('students/scan-register/', views.scan_student_register, name='scan_student_register'),
     path('students/<int:pk>/edit/', views.edit_student, name='edit_student'),

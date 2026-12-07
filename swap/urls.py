@@ -13,13 +13,15 @@ from .views import (
     swap_api_toggle_block,
     swap_api_toggle_pin,
     swap_api_typing_status,
-    swap_api_report
+    swap_api_report,
+    opportunities_home
 )
 
 app_name = 'swap'
 
 urlpatterns = [
-    path('', swap_index, name='swap_index'),
+    path('', opportunities_home, name='opportunities_home'),
+    path('classic/', swap_index, name='swap_index'),
     path('standards/', swap_standards, name='swap_standards'),
     path('api/login/', swap_api_login, name='swap_api_login'),
     path('api/register/', swap_api_register, name='swap_api_register'),
