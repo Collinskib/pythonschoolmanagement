@@ -287,6 +287,8 @@ class MenuAndPortfolioTests(UpgradeBase):
         self.assertContains(resp, 'Student Portfolios')
         self.assertContains(resp, 'Academic Portfolio')
         self.assertContains(resp, 'Raw Marks')
+        # FB-2026-00165 — Raw Marks is not labelled as “Score sheets”.
+        self.assertNotContains(resp, 'Score sheets')
         self.assertContains(resp, 'Exam Links')
         self.assertContains(resp, 'Availability')
         self.assertContains(resp, 'Borrowing Limits')
