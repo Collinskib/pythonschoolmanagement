@@ -159,10 +159,37 @@ class ParentShareTest(TestCase):
         self.assertIn('SMS All Parents', body)
         self.assertIn('sms:254712345678,254733444555?body=', body)
         self.assertIn('results%20are%20ready', body)
-        # Bulk SMS is privacy-safe: detailed per-learner results remain individual.
-        bulk_start = body.index('SMS All Parents')
-        bulk_section = body[max(0, bulk_start - 900):bulk_start]
-        self.assertNotIn('Mathematics%2080', bulk_section)
+        self.assertIn('Send one generic announcement instead', body)
+
+    def test_share_results_detailed_bulk_run_uses_each_learners_message(self):
+        # FB-2026-00164 — “SMS All Parents” starts a guided personalised run:
+        # each parent's composer carries only their own learner's full result.
+        brian = Student.objects.create(
+            school=self.school, grade=self.grade, stream=self.stream,
+            first_name="Brian", last_name="Kiprop", admission_number="103",
+            guardian_phone="0733444555",
+        )
+        for subject, score in ((self.math, 70), (self.english, 50)):
+            Mark.objects.create(
+                school=self.school, student=brian, subject=subject,
+                assessment=self.assessment, score=score, max_score=100,
+            )
+        resp = self.client.get(self._share_url())
+        self.assertEqual(resp.status_code, 200)
+        messages = {
+            row['phone']: row['message']
+            for row in resp.context['detailed_sms_messages']
+        }
+        self.assertIn('254712345678', messages)
+        self.assertIn('254733444555', messages)
+        self.assertIn('Ann Chebet', messages['254712345678'])
+        self.assertIn('Mathematics 80 EE2', messages['254712345678'])
+        self.assertIn('Brian Kiprop', messages['254733444555'])
+        self.assertIn('Mathematics 70 ME1', messages['254733444555'])
+        self.assertNotIn('Ann Chebet', messages['254733444555'])
+        body = resp.content.decode()
+        self.assertIn('id="detailed-sms-data"', body)
+        self.assertIn('Start the guided run instead', body)
 
     def test_share_results_bulk_sms_hidden_for_single_learner(self):
         resp = self.client.get(self._share_url(student=self.student.id))
