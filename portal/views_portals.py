@@ -15,6 +15,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from .payments import pdf_gate_school, pdf_gate_students
+from .pdf_brand import logo_watermark_page_fn, pdf_page_fn
 from .models import (
     GradeDefinition, StreamDefinition, Subject, TeacherProfile, AcademicTerm,
     Student, SchoolBranding, SubjectAssignment, ElectiveGroupSubject,
@@ -119,6 +120,7 @@ def schedule_detail(request, pk):
             teacher_slots[(p.day_id, p.session_id, pt.teacher_id)].add(p.id)
     clashes = {k: v for k, v in teacher_slots.items() if len(v) > 1}
     clash_paper_ids = set().union(*clashes.values()) if clashes else set()
+    branding = SchoolBranding.objects.filter(school=school).first()
 
     subj_teacher_map = defaultdict(set)   # subject_id -> {teacher_id} for "teaches this" flags
     for a in SubjectAssignment.objects.filter(school=school):
@@ -127,6 +129,7 @@ def schedule_detail(request, pk):
     return render(request, 'portal/schedule/detail.html', {
         'sched': sched, 'days': days, 'sessions': sessions, 'grades': grades,
         'papers': papers, 'clash_paper_ids': clash_paper_ids, 'n_clashes': len(clashes),
+        'branding': branding,
         'teachers': TeacherProfile.objects.filter(school=school).select_related('user').order_by('first_name'),
         'subjects': Subject.objects.filter(school=school).order_by('name'),
         'subj_teacher_map': dict(subj_teacher_map),
@@ -421,7 +424,7 @@ def schedule_pdf(request, pk):
 
     doc = BaseDocTemplate(resp, pagesize=landscape(A4), topMargin=12*mm, bottomMargin=30*mm, leftMargin=12*mm, rightMargin=12*mm)
     frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id='normal')
-    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPage=logo_watermark_page_fn(school), onPageEnd=_footer)])
     els = []
     _pdf_header(els, school, branding, f"{sched.name.upper()} TIMETABLE", styles)
 
@@ -542,7 +545,7 @@ def schedule_duty_pdf(request, pk):
         els.append(t)
     if school.motto:
         els.append(Paragraph(f"<para alignment='center'><font size=8 color='#5d5f60'><i>{school.motto}</i></font></para>", styles['Small']))
-    doc.build(els)
+    doc.build(els, onFirstPage=pdf_page_fn(school), onLaterPages=pdf_page_fn(school))
     return resp
 
 
@@ -813,7 +816,7 @@ def admission_letter_pdf(request, pk):
     if school.motto:
         els.append(Spacer(1, 14))
         els.append(Paragraph(f"<para alignment='center'><i>{school.motto}</i></para>", styles['Small']))
-    doc.build(els)
+    doc.build(els, onFirstPage=pdf_page_fn(school), onLaterPages=pdf_page_fn(school))
     return resp
 
 
@@ -863,13 +866,21 @@ def admit_transfer(request, pk):
 def analysis_dashboard(request):
     school = _school(request)
     if request.method == 'POST':
+        grade = GradeDefinition.objects.filter(
+            school=school, pk=request.POST.get('grade')).first()
+        if not grade:
+            messages.error(request, "Pick a grade for the exam setup.")
+            return redirect('portal:analysis_dashboard')
         setup = FinalExamSetup.objects.create(
             school=school,
             exam_type=request.POST.get('exam_type', 'KJSEA'),
             year=int(request.POST.get('year') or datetime.now().year),
-            grade_id=request.POST.get('grade'),
+            grade=grade,
             name=request.POST.get('name', '').strip())
-        setup.subjects.set(Subject.objects.filter(school=school, id__in=request.POST.getlist('subjects')))
+        # Learning areas come from the grade's subject setup — no manual pick.
+        from .views import _get_grade_valid_subject_ids
+        setup.subjects.set(Subject.objects.filter(
+            school=school, id__in=_get_grade_valid_subject_ids(grade)))
         ResultBatch.objects.create(school=school, setup=setup,
                                    label=f"{setup} results", source='MANUAL')
         messages.success(request, "Exam setup created — enter results.")
@@ -878,7 +889,6 @@ def analysis_dashboard(request):
     return render(request, 'portal/analysis/dashboard.html', {
         'setups': setups,
         'grades': GradeDefinition.objects.filter(school=school).order_by('id'),
-        'subjects': Subject.objects.filter(school=school).order_by('name'),
         'levels': FINAL_LEVELS,
     })
 
@@ -1075,7 +1085,7 @@ def result_slip_pdf(request, pk, student_id):
                          f"{branding.get_head_designation_display() if branding else 'Head of Institution'}", styles['Normal']))
     if school.motto:
         els.append(Paragraph(f"<para alignment='center'><i>{school.motto}</i></para>", styles['Small']))
-    doc.build(els)
+    doc.build(els, onFirstPage=pdf_page_fn(school), onLaterPages=pdf_page_fn(school))
     return resp
 
 
@@ -1111,7 +1121,7 @@ def analysis_batch_pdf(request, pk):
         _draw_pdf_signature_footer(c, d, branding=branding, user=request.user,
                                    officer_role='Timetabler')
 
-    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPage=logo_watermark_page_fn(school), onPageEnd=_footer)])
 
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name='Small', fontSize=8,

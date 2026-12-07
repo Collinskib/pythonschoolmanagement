@@ -1,4 +1,5 @@
 """Regression tests for the feedback-sync batch:
+FB-2026-00123 sections nav on article pages,
 FB-45 Gazette→Blog rename, FB-44 /news/ pagination,
 FB-25 class-picker learner endpoint, FB-19 freemail suppression,
 FB-18 certificate logo containment / photo box / real emblem."""
@@ -64,6 +65,39 @@ class BlogHomeTests(TestCase):
             self.assertEqual(resp.status_code, 200)
             self.assertNotContains(resp, 'Gazette')
             self.assertNotContains(resp, 'gazette')
+
+
+class BlogDetailSectionsNavTests(TestCase):
+    """FB-2026-00123: the nw-sections nav must appear on article pages too."""
+
+    def setUp(self):
+        self.cat = BlogCategory.objects.create(name='Updates', slug='updates')
+        self.other = BlogCategory.objects.create(name='Guides', slug='guides')
+        BlogPost.objects.create(
+            title='Post', slug='post-1', category=self.cat,
+            content='Body', summary='Sum',
+            status=BlogPost.Status.PUBLISHED)
+        BlogPost.objects.create(
+            title='Guide', slug='guide-1', category=self.other,
+            content='Body', summary='Sum',
+            status=BlogPost.Status.PUBLISHED)
+
+    def test_detail_page_shows_sections_nav(self):
+        resp = self.client.get(
+            reverse('portal:blog_detail', kwargs={'slug': 'post-1'}))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'class="nw-sections"')
+        self.assertContains(resp, reverse('portal:blog_home'))
+        self.assertContains(
+            resp, reverse('portal:blog_category', kwargs={'slug': 'guides'}))
+        self.assertIn('categories', resp.context)
+
+    def test_detail_nav_marks_current_category(self):
+        resp = self.client.get(
+            reverse('portal:blog_detail', kwargs={'slug': 'post-1'}))
+        self.assertEqual(resp.status_code, 200)
+        updates_url = reverse('portal:blog_category', kwargs={'slug': 'updates'})
+        self.assertContains(resp, f'href="{updates_url}" aria-current="page"')
 
 
 class ProgressStudentOptionsTests(TestCase):

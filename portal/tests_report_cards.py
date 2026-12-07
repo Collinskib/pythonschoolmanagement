@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 
 from portal.models import (
     School, GradeDefinition, StreamDefinition, Student, Subject, Assessment, Mark,
+    SchoolBranding,
 )
 from portal.views import get_grade_points
 
@@ -96,3 +97,45 @@ class ReportCardPointsTest(TestCase):
         self.assertEqual(marks['Mathematics']['deviation'], '-1')
         # English has no previous assessment -> no deviation
         self.assertEqual(marks['English']['deviation'], '-')
+
+    def test_trend_and_compact_remarks_footer_render(self):
+        """FB-2026-00127 — the performance-trend box and the squeezed
+        remarks/signature footer both render on the report card."""
+        response = self._generate()
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn('trend-box', content)
+        self.assertIn('Performance Trend', content)
+        self.assertIn('remarks-footer', content)
+        self.assertIn("Class Teacher", content)
+        # compact footer metrics requested by the school
+        self.assertIn('min-h-[13px]', content)
+        self.assertIn('border-b border-slate-200 relative h-4', content)
+
+    def test_report_card_uses_school_logo_watermark(self):
+        """FB-2026-00132/00133 — the printed report card watermarks with the
+        school logo (falling back to the school name when no logo is set)."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        logo = SimpleUploadedFile(
+            name='logo.gif',
+            content=b'\x47\x49\x46\x38\x39\x61\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff\x21\xf9\x04\x01\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00\x3b',
+            content_type='image/gif',
+        )
+        branding = SchoolBranding.objects.create(school=self.school, logo=logo)
+        try:
+            response = self._generate()
+            self.assertEqual(response.status_code, 200)
+            content = response.content.decode()
+            self.assertIn('watermark-logo', content)
+            self.assertIn(branding.logo.url, content)
+        finally:
+            branding.logo.delete(save=False)
+            branding.delete()
+
+    def test_report_card_watermark_falls_back_to_school_name(self):
+        response = self._generate()
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode()
+        self.assertIn('class="watermark uppercase"', content)
+        self.assertIn(self.school.name, content)

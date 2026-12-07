@@ -8,19 +8,22 @@ REPOPATH=/home/jxfkouen/repositories/mwalimu_ease/
 cd "$REPOPATH"
 git pull origin main
 
+# NOTE: leading '/' anchors excludes to the transfer root — bare patterns
+# like 'public/' would also exclude templates/portal/public/ etc.
 rsync -av --delete \
-    --exclude='.git/' \
-    --exclude='.cpanel.yml' \
-    --exclude='deploy.sh' \
-    --exclude='.env' \
-    --exclude='db.sqlite3' \
-    --exclude='media/' \
-    --exclude='uploads/' \
-    --exclude='data/' \
-    --exclude='staticfiles/' \
-    --exclude='tmp/' \
-    --exclude='venv/' \
-    --exclude='env/' \
+    --exclude='/.git/' \
+    --exclude='/.cpanel.yml' \
+    --exclude='/deploy.sh' \
+    --exclude='/.env' \
+    --exclude='/db.sqlite3' \
+    --exclude='/media/' \
+    --exclude='/uploads/' \
+    --exclude='/data/' \
+    --exclude='/staticfiles/' \
+    --exclude='/public/' \
+    --exclude='/tmp/' \
+    --exclude='/venv/' \
+    --exclude='/env/' \
     --exclude='__pycache__/' \
     --exclude='*.pyc' \
     "$REPOPATH" "$DEPLOYPATH"
@@ -30,5 +33,27 @@ pip install -r "$DEPLOYPATH/requirements.txt"
 cd "$DEPLOYPATH"
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
+
+# Apache serves /static/* via a legacy Alias to staticfiles/ (the old
+# STATIC_ROOT), not the Passenger docroot public/static/ — keep the alias
+# target in sync with the fresh collectstatic output or stale assets linger.
+mkdir -p staticfiles
+rsync -a --delete public/static/ staticfiles/
+echo "sw.js served version: $(grep -m1 CACHE_VERSION staticfiles/sw.js || echo 'missing')"
+
+# Let Apache serve /static/* and /favicon.ico directly (public/ = Passenger
+# DocumentRoot on cPanel) instead of consuming Passenger entry processes.
+mkdir -p public && cp -f static/icons/favicon.ico public/favicon.ico
+
+# Cap the Passenger worker pool well below the account's 20-process EPROC
+# limit so a burst of page loads/uploads can never trip the cap and take the
+# whole site down. Write to both possible docroots (cPanel layouts differ).
+cat > public/.htaccess <<'EOF'
+PassengerMaxPoolSize 6
+PassengerPoolIdleTime 120
+PassengerMaxRequests 5000
+EOF
+cp -f public/.htaccess .htaccess
+
 mkdir -p media/hub_resources media/hub_member_docs uploads data tmp && touch tmp/restart.txt
 echo "Deployed $(git -C "$REPOPATH" rev-parse --short HEAD)"

@@ -30,6 +30,9 @@ urlpatterns = [
     path('terms/', views.terms_page, name='terms'),
     path('affiliate-terms/', views.affiliate_terms_page, name='affiliate_terms'),
     path('pricing/', views.pricing_page, name='pricing'),
+    path('tools/', views.tools_index_page, name='tools_index'),
+    path('cbe-points-calculator/', views.cbe_calculator_page, name='cbe_calculator'),
+    path('cbe-analyzer/', views.cbe_analyzer_page, name='cbe_analyzer'),
     path('docs/', views.docs_index, name='docs_index'),
     path('docs/<slug:slug>/', views.docs_article, name='docs_article'),
     path('hub/', views.mwalimu_hub, name='mwalimu_hub'),
@@ -43,6 +46,17 @@ urlpatterns = [
     path('news/<slug:slug>/', views.BlogPostDetailView.as_view(), name='blog_detail'),
     path('news/<slug:slug>/pdf/', views.blog_post_pdf, name='blog_post_pdf'),
     path('api/blog/create/', api.blog_api_create, name='blog_api_create'),
+    path('api/blog/posts/', api.blog_api_list, name='blog_api_list'),
+    path('api/blog/posts/<slug:slug>/update/', api.blog_api_update,
+         name='blog_api_update'),
+    path('api/content/sync/', api.content_api_sync, name='content_api_sync'),
+    path('api/content/next/', api.content_api_next, name='content_api_next'),
+    path('api/content/<slug:key>/mark/', api.content_api_mark,
+         name='content_api_mark'),
+
+    # Content intelligence dashboard (platform admins only)
+    path('manage/content/', views.content_dashboard,
+         name='content_dashboard'),
 
     # API for the Next.js frontend
     path('api/auth/login/', api.api_login, name='api_login'),
@@ -192,6 +206,7 @@ urlpatterns = [
     path('reports/branding/', views.branding_setup, name='branding_setup'),
     path('reports/broadsheet/', views.broadsheet_view, name='broadsheet'),
     path('reports/view-rankings/', views.view_rankings, name='view_rankings'),
+    path('reports/share-results/', views.share_results, name='share_results'),
     path('reports/completion/', views.marks_completion_view, name='marks_completion'),
     path('reports/progress/', views.progress_report_view, name='progress_report'),
     path('reports/progress/students/', views.progress_student_options, name='progress_student_options'),
@@ -320,6 +335,7 @@ urlpatterns = [
     # Timetable Generation & Review
     path('timetable/generate/', views.timetable_generate, name='timetable_generate'),
     path('timetable/data/', views.timetable_data, name='timetable_data'),
+    path('timetable/api-proxy/<path:path>/', views.timetable_api_proxy, name='timetable_api_proxy'),
     path('timetable/save/', views.save_generated_timetable, name='save_generated_timetable'),
     path('timetable/review/', views.timetable_review_latest, name='timetable_review_latest'),
     path('timetable/review/<int:batch_id>/', views.timetable_review, name='timetable_review'),
@@ -432,6 +448,7 @@ urlpatterns = [
     path('student-portal/documents/certificate/<int:pk>/', views_loginupdate.student_certificate, name='student_certificate'),
     path('student-portal/documents/leaving/<int:pk>/', views_loginupdate.student_leaving_cert, name='student_leaving_cert'),
     path('student-portal/documents/clearance/', views_loginupdate.student_clearance_certificate, name='student_clearance_certificate'),
+    path('student-portal/newsletters/<int:pk>/', views_loginupdate.student_newsletter, name='student_newsletter'),
     path('student-portal/logout/', views_loginupdate.student_logout, name='student_logout'),
 
     # Mwalimu Hub member portal

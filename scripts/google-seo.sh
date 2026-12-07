@@ -17,8 +17,9 @@
 set -u
 
 RUN="$(
-  ls -d "$HOME"/.local/share/devin/cli/plugins/cache/github.com_AgriciDaniel_claude-blog-b3daf4b8/*/skills/blog-google/scripts/run.py 2>/dev/null \
-    | sort -V | tail -1
+  ls -d "$HOME"/.local/share/devin/cli/plugins_cache/cache/github.com_AgriciDaniel_claude-blog-b3daf4b8/*/skills/blog-google/scripts/run.py \
+        "$HOME"/.local/share/devin/cli/plugins/cache/github.com_AgriciDaniel_claude-blog-b3daf4b8/*/skills/blog-google/scripts/run.py \
+        2>/dev/null | sort -V | tail -1
 )"
 if [ -z "$RUN" ]; then
   echo "google-seo: blog-google runner not found in plugin cache" >&2

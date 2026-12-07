@@ -14,6 +14,7 @@ from django.http import FileResponse, HttpResponse, HttpResponseNotFound, QueryD
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_POST
 
 from assessments.exam_views import SESSION_SCHOOL, SESSION_STUDENT
@@ -24,6 +25,7 @@ from portal.models_portals import (
     HubMember, HubMemberDocument, HubResource, PortalAccount, VerifyLog,
     VerifyToken, validate_pdf_upload,
 )
+from portal.storage_alerts import get_storage_status
 
 
 # ---------------------------------------------------------------------------
@@ -265,7 +267,10 @@ def _learner_required(view_func):
     def _wrapped(request, *args, **kwargs):
         if _learner(request) is None:
             return redirect('portal:student_signin')
-        return view_func(request, *args, **kwargs)
+        response = view_func(request, *args, **kwargs)
+        # Learner pages and PDFs are session-scoped — never let a shared
+        # browser/proxy cache hand one learner's documents to another.
+        return add_never_cache_headers(response)
     return _wrapped
 
 
@@ -308,12 +313,31 @@ def student_home(request):
                            paper__status='PUBLISHED',
                            close_at__gte=timezone.now())
                    .select_related('paper')[:10])
-    newsletters = Newsletter.live_qs(student.school)[:5]
+    newsletters = Newsletter.live_qs(student.school).filter(
+        target_audience__in=(
+            Newsletter.Audience.ALL, Newsletter.Audience.STUDENTS))[:5]
     return render(request, 'portal/student_home.html', {
         'student': student,
         'attempts': attempts,
         'assignments': assignments,
         'newsletters': newsletters,
+    })
+
+
+@_learner_required
+def student_newsletter(request, pk):
+    """A live student/all-audience newsletter, read inside the PIN session."""
+    student = _learner(request)
+    newsletter = get_object_or_404(
+        Newsletter.live_qs(student.school).filter(
+            target_audience__in=(
+                Newsletter.Audience.ALL, Newsletter.Audience.STUDENTS)),
+        pk=pk)
+    from portal.models import SchoolBranding
+    return render(request, 'portal/student_newsletter.html', {
+        'student': student,
+        'newsletter': newsletter,
+        'branding': SchoolBranding.objects.filter(school=student.school).first(),
     })
 
 
@@ -576,16 +600,31 @@ def hub_logout(request):
 def hub_home(request):
     member = _hub_member(request)
     resources = list(HubResource.objects.all()[:100]) if member.has_access else []
-    resource_groups = [
-        ('Notes & learning documents', [r for r in resources if not r.is_multimedia]),
-        ('Multimedia resources', [r for r in resources if r.is_multimedia]),
+    # Group by resource-type category (choice order, uncategorised last) —
+    # drives the "Browse by resource type" card grid + per-category sections.
+    by_cat = {}
+    for r in resources:
+        by_cat.setdefault(r.category or 'OTHER', []).append(r)
+    cat_sections = [
+        {'key': c.value, 'name': c.label, 'items': by_cat.pop(c.value, []),
+         'multimedia': c.value in HubResource.MULTIMEDIA_CATEGORIES}
+        for c in HubResource.Category if by_cat.get(c.value)
     ]
+    for key, items in by_cat.items():
+        cat_sections.append({'key': key, 'name': 'Other', 'items': items,
+                             'multimedia': False})
+    doc_colors = ('blue', 'green', 'amber', 'rose')
+    for i, sec in enumerate(cat_sections):
+        sec['color'] = 'violet' if sec['multimedia'] else doc_colors[i % len(doc_colors)]
+        sec['delay'] = i * 40
+    grades = sorted({r.grade for r in resources if r.grade})
     member_docs = (HubMemberDocument.objects
                    .filter(Q(member=member) | Q(member__isnull=True))[:50]
                    if member.has_access else [])
     return render(request, 'portal/hub_home.html', {
         'member': member, 'resources': resources, 'fee': HubMember.FEE,
-        'member_docs': member_docs, 'resource_groups': resource_groups,
+        'member_docs': member_docs, 'cat_sections': cat_sections,
+        'grades': grades,
     })
 
 
@@ -641,10 +680,10 @@ def hub_confirm_payment(request):
 
 @login_required
 def hub_manage(request):
-    """Platform desk (site superuser or school admin): approve members,
+    """Platform desk (site superuser only): approve members,
     confirm payments and publish resources for hub members."""
-    if not (request.user.is_superuser or request.user.role == User.Role.ADMIN):
-        messages.error(request, 'Access Denied: administrators only.')
+    if not request.user.is_superuser:
+        messages.error(request, 'Access Denied.')
         return redirect('portal:dashboard')
     if request.method == 'POST':
         action = request.POST.get('action')
@@ -702,6 +741,7 @@ def hub_manage(request):
         'resources': HubResource.objects.select_related('school')[:100],
         'categories': HubResource.Category.choices,
         'fee': HubMember.FEE,
+        'storage_notice': get_storage_status(),
     })
 
 

@@ -68,10 +68,11 @@ def _subject_name_groups(school):
         groups.setdefault((row['name'] or '').strip().casefold(), []).append(row['id'])
     return groups
 
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LoginView, LogoutView, redirect_to_login
 from django.contrib.auth.decorators import login_required
 from .middleware import log_activity, _client_ip
 from .richtext import sanitize_html
+from .subject_presets import subject_code_for
 from django.views.decorators.http import require_POST, require_http_methods
 from functools import wraps, partial
 from django.urls import reverse_lazy, reverse
@@ -410,12 +411,14 @@ from .models import (
     Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
     Notification, AdminRole, RoleRibbonStyle, role_ribbon_styles,
     ADMIN_ROLE_RIBBON_DEFAULTS, ADMIN_ROLE_ORDER, OpsRole, OPS_SINGLE_ROLES,
+    ContentOpportunity, ContentPerformanceSnapshot,
 )
 from .forms import PasswordResetRequestForm
 from .notifications import (
     notify as notify_users, notify_assessment_event, notify_timetable_published,
     notify_calendar_event, purge_old_notifications,
 )
+from .utils import normalize_ke_phone, sms_link, whatsapp_link
 
 
 from reportlab.lib.pagesizes import letter, A4, landscape
@@ -423,47 +426,12 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.units import inch, mm
 from reportlab.lib import colors
 
-def add_pdf_watermark_and_footer(c, school, student=None, verify_url=None):
-    """
-    Adds a 'TEST ONLY' watermark for free accounts and a marketing footer.
-    For pro accounts, adds a subtle 'Powered by' footer.
-    Pass `student` for learner-scoped documents: an individually paid
-    learner's paperwork prints clean even when the school is not Pro.
-    Pass `verify_url` to stamp the public-verification QR bottom-left.
-    """
-    if verify_url:
-        from .verifyqr import draw_verify_qr
-        draw_verify_qr(c, verify_url, 0.55 * inch, 0.32 * inch, 0.5 * inch)
-    width, height = c._pagesize
-    paid = school.is_paid
-    if not paid and student is not None:
-        from .payments import student_is_pro
-        paid = student_is_pro(student)
-    if not paid:
-        # Watermark
-        c.saveState()
-        c.setFont("Helvetica-Bold", 50)
-        c.setStrokeColor(colors.lightgrey)
-        c.setFillAlpha(0.1)
-        c.translate(width/2, height/2)
-        c.rotate(45)
-        c.drawCentredString(0, 0, "TEST ONLY - FREE ACCOUNT")
-        c.restoreState()
-
-        # Footer message
-        c.saveState()
-        c.setFont("Helvetica-Oblique", 9)
-        c.setFillAlpha(0.8)
-        footer_msg = "Upgrade to Pro at mwalimuease.com to remove this watermark and unlock official reporting."
-        c.drawCentredString(width/2, 0.4 * inch, footer_msg)
-        c.restoreState()
-    else:
-        # Pro Footer
-        c.saveState()
-        c.setFont("Helvetica", 8)
-        c.setFillAlpha(0.6)
-        c.drawCentredString(width/2, 0.4 * inch, "Powered by Mwalimu Ease - The Future of Stress-Free School Management")
-        c.restoreState()
+from .pdf_brand import (
+    add_pdf_watermark_and_footer,
+    draw_school_logo_watermark,
+    logo_watermark_page_fn,
+    pdf_page_fn,
+)
 
 
 def parse_assessment_weights(request, assessment_ids, default_weight=100.0):
@@ -1603,7 +1571,7 @@ def fee_reminder_slips_pdf(request):
             els.append(Spacer(1, 6))
             els.append(Paragraph("✂ &nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp;-&nbsp; cut here", styles['Cut']))
             els.append(Spacer(1, 6))
-    doc.build(els)
+    doc.build(els, onFirstPage=pdf_page_fn(school), onLaterPages=pdf_page_fn(school))
     return resp
 
 
@@ -2462,7 +2430,7 @@ def transfer_note_pdf(request, transfer_id):
                                    officer_role='Recorded By')
 
     doc.addPageTemplates(
-        [PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+        [PageTemplate(id='page', frames=[frame], onPage=logo_watermark_page_fn(school), onPageEnd=_footer)])
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name='Small', fontSize=8,
                               textColor=colors.HexColor('#5d5f60')))
@@ -3189,6 +3157,15 @@ def contact_page(request):
 
 def pricing_page(request):
     return render(request, 'portal/public/pricing.html')
+
+def cbe_calculator_page(request):
+    return render(request, 'portal/public/cbe_calculator.html')
+
+def tools_index_page(request):
+    return render(request, 'portal/public/tools_index.html')
+
+def cbe_analyzer_page(request):
+    return render(request, 'portal/public/cbe_analyzer.html')
 
 @login_required
 def support_page(request):
@@ -5471,6 +5448,53 @@ def save_generated_timetable(request):
         return JsonResponse({'success': False, 'error': str(exc)}, status=500)
 
 
+TIMETABLE_API_URL = os.environ.get('TIMETABLE_API_URL', '').rstrip('/')
+TIMETABLE_API_KEY = os.environ.get('TIMETABLE_API_KEY', '')
+TIMETABLE_API_TIMEOUT = int(os.environ.get('TIMETABLE_API_TIMEOUT', '120'))
+
+
+@admin_required
+def timetable_api_proxy(request, path=''):
+    """Thin server-side proxy to the Render timetable-generation service.
+
+    Keeps TIMETABLE_API_KEY out of the browser; the expensive solving still
+    happens on the dedicated service. The generate page POSTs here, then
+    polls status/result through the same proxy.
+    """
+    if not TIMETABLE_API_URL:
+        return JsonResponse({
+            'error': 'not_configured',
+            'message': 'Timetable generation service is not configured.',
+        }, status=503)
+    path = str(path).strip('/')
+    if path not in ('generate',) and not path.startswith(('status/', 'result/')):
+        return JsonResponse({'error': 'not_found'}, status=404)
+    url = f"{TIMETABLE_API_URL}/api/{path}"
+    headers = {'X-API-Key': TIMETABLE_API_KEY, 'Accept': 'application/json'}
+    client_key = request.META.get('HTTP_X_CLIENT_KEY')
+    if client_key:
+        headers['X-Client-Key'] = client_key[:120]
+    try:
+        if request.method == 'POST':
+            resp = requests.post(url, data=request.body, timeout=TIMETABLE_API_TIMEOUT,
+                                 headers={**headers, 'Content-Type': 'application/json'})
+        else:
+            resp = requests.get(url, headers=headers, timeout=TIMETABLE_API_TIMEOUT)
+    except requests.RequestException as exc:
+        return JsonResponse({
+            'error': 'service_unavailable',
+            'message': 'Timetable service is unreachable (it may be waking up).',
+            'detail': str(exc)[:300],
+        }, status=503)
+    try:
+        return JsonResponse(resp.json(), status=resp.status_code, safe=True)
+    except ValueError:
+        return JsonResponse({
+            'error': 'bad_gateway',
+            'message': f'Timetable service returned HTTP {resp.status_code}.',
+        }, status=502)
+
+
 def _timetable_pdf_paywall(request):
     """Return a paywall response if the school is not on an active paid plan."""
     if not request.user.school.is_paid:
@@ -6021,6 +6045,7 @@ def _draw_timetable_branding_header(canvas, doc, school, branding):
     """Draw school logo and name at the top of each timetable PDF page."""
     from reportlab.lib.utils import ImageReader
 
+    draw_school_logo_watermark(canvas, branding=branding)
     width, height = doc.pagesize
     y = height - 0.25 * inch
     logo_height = 0
@@ -8819,6 +8844,7 @@ def add_student(request):
                 gender=request.POST.get('gender'),
                 admission_number=request.POST.get('admission_number'),
                 assessment_number=request.POST.get('assessment_number'),
+                guardian_phone=(request.POST.get('guardian_phone') or '').strip()[:20],
                 date_of_birth=parse_date(request.POST.get('date_of_birth', '') or '') or None,
                 grade=target_grade,
                 stream=selected_stream,
@@ -9045,14 +9071,25 @@ def teacher_list(request):
         messages.error(request, "Access Denied: Parents cannot access teacher management.")
         return redirect('portal:parent_dashboard')
     
-    teachers = TeacherProfile.objects.filter(
-        school=request.user.school).select_related('user')
+    teachers = list(TeacherProfile.objects.filter(
+        school=request.user.school).select_related('user'))
     pending_resets = PasswordResetRequest.objects.filter(
         school=request.user.school, status=PasswordResetRequest.Status.PENDING
     ).count()
+    msg_targets = []
+    if request.user.role == User.Role.ADMIN:
+        for t in teachers:
+            t.msg_phone = normalize_ke_phone(t.phone)
+            if t.msg_phone:
+                msg_targets.append({
+                    'key': t.id,
+                    'name': f'{t.first_name} {t.last_name}',
+                    'phone': t.msg_phone,
+                })
     return render(request, 'portal/teachers/teacher_list.html', {
         'teachers': teachers, 'school': request.user.school,
         'pending_resets': pending_resets,
+        'msg_targets': msg_targets,
     })
 
 
@@ -10297,7 +10334,7 @@ def save_pathway_configuration(request):
                     if subject:
                         break
                 if not subject:
-                    subject = Subject.objects.create(name=name, school=school, system='CBC')
+                    subject = Subject.objects.create(name=name, school=school, system='CBC', code=subject_code_for(name))
                 subject_ids.append(subject.id)
 
             # Make sure these subjects belong to the senior secondary category
@@ -10746,6 +10783,7 @@ def edit_student(request, pk):
         student.gender = request.POST.get('gender')
         student.admission_number = request.POST.get('admission_number')
         student.assessment_number = request.POST.get('assessment_number')
+        student.guardian_phone = (request.POST.get('guardian_phone') or '').strip()[:20]
         student.date_of_birth = parse_date(request.POST.get('date_of_birth', '') or '') or None
 
         stream_id = request.POST.get('stream')
@@ -11447,7 +11485,7 @@ def setup_wizard(request):
                         continue
                     system = '844' if cat.code == 'SS_844' else 'CBC'
                     if not subject:
-                        subject = Subject.objects.create(name=name, school=school, system=system)
+                        subject = Subject.objects.create(name=name, school=school, system=system, code=subject_code_for(name, system))
                     if cat not in subject.grade_categories.all():
                         subject.grade_categories.add(cat)
                 return JsonResponse({'success': True})
@@ -11842,7 +11880,7 @@ def subject_setup(request):
             for sub_name in PREDEFINED_SUBJECTS['SS_CBC']:
                 if sub_name.lower() not in existing_subjects_lower:
                     subjects_to_create.append(
-                        Subject(name=sub_name, school=school, system='CBC')
+                        Subject(name=sub_name, school=school, system='CBC', code=subject_code_for(sub_name))
                     )
             
             # Bulk create missing subjects
@@ -11898,7 +11936,7 @@ def subject_setup(request):
                     system=system,
                 ).first()
                 if not subject:
-                    subject = Subject.objects.create(name=sub_name, school=school, system=system)
+                    subject = Subject.objects.create(name=sub_name, school=school, system=system, code=subject_code_for(sub_name, system))
                 elif not subject.is_active:
                     # Re-checking a previously removed standard subject restores it
                     subject.is_active = True
@@ -11961,7 +11999,7 @@ def subject_setup(request):
             # Robustly find or create subject
             subject = Subject.objects.filter(name__iexact=sub_name, school=school).first()
             if not subject:
-                subject = Subject.objects.create(name=sub_name, school=school, system=system)
+                subject = Subject.objects.create(name=sub_name, school=school, system=system, code=subject_code_for(sub_name, system))
             elif not subject.is_active:
                 subject.is_active = True
                 subject.save(update_fields=['is_active'])
@@ -12250,7 +12288,7 @@ def autosave_subject_selections(request):
                 subject, created = Subject.objects.get_or_create(
                     name__iexact=subject_name,
                     school=school,
-                    defaults={'name': subject_name, 'system': system}
+                    defaults={'name': subject_name, 'system': system, 'code': subject_code_for(subject_name, system)}
                 )
                 if created or category not in subject.grade_categories.all():
                     subjects_to_add.append(subject)
@@ -14928,6 +14966,119 @@ def view_rankings(request):
         'has_streams': has_streams
     })
 
+
+def _parent_alert_phone(student):
+    """Best phone for parent results alerts: the student's guardian_phone,
+    else the phone-like username of a verified linked parent account.
+    Returns (raw_phone, source_label)."""
+    candidates = []
+    if (student.guardian_phone or '').strip():
+        candidates.append(((student.guardian_phone or '').strip(), 'guardian phone'))
+    for link in student.parent_links.filter(is_verified=True).select_related('parent'):
+        username = (link.parent.username or '').strip()
+        if username and '@' not in username:
+            candidates.append((username, 'parent account'))
+    for raw, label in candidates:
+        if normalize_ke_phone(raw):
+            return raw, label
+    return '', ''
+
+
+@login_required
+def share_results(request):
+    """FB-2026-00128/00129 — share merit-list results with parents via
+    device-level SMS / WhatsApp links (single learner via ?student=<id>,
+    or the whole filtered grade/stream). No SMS gateway — matches the
+    project's WhatsApp-only channel convention."""
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can share results.")
+        return redirect('portal:dashboard')
+    school = request.user.school
+
+    has_params = request.GET.get('grade') and (
+        request.GET.getlist('assessments') or request.GET.getlist('assessment_id'))
+    if not has_params:
+        messages.info(request, "Pick a grade and assessments on the Merit List page first.")
+        return redirect('portal:view_rankings')
+
+    computed = _rankings_computed(request)
+    if computed['weights_error']:
+        messages.error(request, computed['weights_error'])
+        return redirect('portal:view_rankings')
+
+    rankings = computed['rankings']
+    only_student = request.GET.get('student')
+    single_student = None
+    if only_student:
+        rankings = [r for r in rankings if str(r['student'].id) == str(only_student)]
+        single_student = rankings[0]['student'] if rankings else None
+        if single_student is None:
+            messages.error(request, "That learner is not in the current rankings.")
+            return redirect('portal:view_rankings')
+
+    grade_name = computed['grade'].name
+    assessment_names = list(
+        Assessment.objects
+        .filter(id__in=computed['valid_assessment_ids'])
+        .order_by('id')
+        .values_list('name', flat=True)
+    )
+    assessment_label = ' + '.join(assessment_names) if assessment_names else ''
+    rows = []
+    reachable = 0
+    for item in rankings:
+        student = item['student']
+        phone_raw, phone_source = _parent_alert_phone(student)
+        intl = normalize_ke_phone(phone_raw)
+        klass = ''
+        if student.stream_id and student.stream:
+            klass = f"{grade_name} {student.stream.name}"
+        elif student.grade:
+            klass = student.grade.name
+        subject_parts = [
+            f"{subject.name} {item['subject_display'][subject.id]}"
+            for subject in computed['subjects']
+            if item.get('subject_display', {}).get(subject.id)
+        ]
+        subjects_text = ', '.join(subject_parts)
+        message = (
+            f"{school.name}: {student.first_name} {student.last_name} "
+            f"(Adm {student.admission_number})"
+            + (f", {klass}" if klass else '')
+            + f" — {assessment_label + ': ' if assessment_label else ''}average {item['total_avg']}%, grade {item.get('grade') or '-'}, "
+            f"position {item.get('stream_rank', '-')} in stream."
+            + (f" Subjects: {subjects_text}." if subjects_text else '')
+            + f" Full report on the student portal or from the school office. "
+            f"— Mwalimu Ease"
+        )
+        has_phone = bool(intl)
+        reachable += has_phone
+        rows.append({
+            'student': student,
+            'klass': klass,
+            'average': item['total_avg'],
+            'grade_code': item.get('grade') or '-',
+            'stream_rank': item.get('stream_rank', '-'),
+            'phone_raw': phone_raw,
+            'phone_intl': intl,
+            'phone_source': phone_source,
+            'has_phone': has_phone,
+            'sms_url': sms_link(phone_raw, message) if has_phone else '',
+            'wa_url': whatsapp_link(phone_raw, message) if has_phone else '',
+        })
+
+    return render(request, 'portal/reports/share_results.html', {
+        'rows': rows,
+        'reachable': reachable,
+        'missing': len(rows) - reachable,
+        'grade_name': grade_name,
+        'single_student': single_student,
+        'request_get': request.GET,
+        'active': 'rankings',
+        'school': school,
+    })
+
+
 @login_required
 def generate_reports(request):
     school = request.user.school
@@ -15831,6 +15982,20 @@ def download_report_pdf(request):
         for subject in Subject.objects.filter(school=school).exclude(name__icontains="test")
     }
 
+    # Relevant-subject fallbacks: subjects explicitly configured on the grade
+    # (available_subjects M2M) and each senior learner's track combination.
+    _grade_ids = {s.grade_id for s in students if getattr(s, 'grade_id', None)}
+    grade_available_subjects = {
+        g.id: list(g.available_subjects.all())
+        for g in GradeDefinition.objects.filter(
+            id__in=_grade_ids, school=school).prefetch_related('available_subjects')
+    }
+    _track_ids = {s.track_id for s in students if getattr(s, 'track_id', None)}
+    track_subject_ids = {
+        t.id: {int(i) for i in (t.available_subjects or []) if str(i).isdigit()}
+        for t in Track.objects.filter(id__in=_track_ids)
+    }
+
     # PRE-FETCH: Get all class teachers for the school to avoid N+1 in student loop
     class_teachers = TeacherProfile.objects.filter(is_class_teacher=True, school=school).select_related('assigned_stream')
     class_teacher_map = {}
@@ -15930,9 +16095,15 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_900)
 
         # Marks Rows
-        # Build the report subject list from grade subjects, stream assignments, and any subjects with marks.
+        # Build the report subject list from every source of relevant subjects:
+        # pathway/track (senior), grade category + configured grade subjects,
+        # stream assignments, and any subject the learner was marked in.
         grade_subjects_for_student = []
-        if getattr(student, 'grade', None) and getattr(student.grade, 'category', None):
+        senior_pathway_subjects = []
+        is_senior_pathway_grade = getattr(getattr(student, 'grade', None), 'requires_pathway', False)
+        if is_senior_pathway_grade:
+            senior_pathway_subjects = pathway_subjects_by_id.get(student.pathway_id, [])
+        elif getattr(student, 'grade', None) and getattr(student.grade, 'category', None):
             grade_subjects_for_student = subjects_by_category.get(student.grade.category_id, [])
 
         stream_assignments = {ass.subject_id: ass for ass in assignments_lookup.get(student.stream_id, [])}
@@ -15943,7 +16114,13 @@ def download_report_pdf(request):
         marked_subject_ids = student_subject_ids.get(student.id, set())
 
         ordered_subject_ids = []
-        for subject in grade_subjects_for_student:
+        for subject in senior_pathway_subjects or grade_subjects_for_student:
+            if subject.id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject.id)
+        for subject_id in track_subject_ids.get(getattr(student, 'track_id', None), set()):
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
+        for subject in grade_available_subjects.get(student.grade_id, []):
             if subject.id not in ordered_subject_ids:
                 ordered_subject_ids.append(subject.id)
         for subject_id in stream_assignments:
@@ -16047,12 +16224,13 @@ def download_report_pdf(request):
         c.setFillColor(SLATE_900)
         c.setFont("Helvetica-Bold", 10)
         avg_points = total_points_acc / subject_count if subject_count > 0 else 0
-        c.drawString(1 * inch, y, f"AVG POINTS: {avg_points:.1f}")
-        c.drawString(3 * inch, y, f"AVERAGE: {avg:.2f}%")
+        c.drawString(1 * inch, y, f"TOTAL POINTS: {total_points_acc:.0f}")
+        c.drawString(2.85 * inch, y, f"AVG POINTS: {avg_points:.1f}")
+        c.drawString(4.55 * inch, y, f"AVERAGE: {avg:.2f}%")
         
         m_grade = get_844_grade(avg) if system == '844' else get_cbc_grade(avg)[0]
         c.setFillColor(EMERALD)
-        c.drawString(5 * inch, y, f"MEAN GRADE: {m_grade}")
+        c.drawString(6.1 * inch, y, f"MEAN GRADE: {m_grade}")
         
         y -= 0.6 * inch
 
@@ -16066,14 +16244,26 @@ def download_report_pdf(request):
 
             graph_values = [max(0, min(100, float(m['avg_score']))) for m in historical_marks]
             graph_labels = [m['assessment__name'][:10] for m in historical_marks]
-            graph_width = width - 2.5 * inch
-            graph_height = 0.7 * inch
-            graph_x = 0.75 * inch
-            graph_y = y - 0.8 * inch
-            point_radius = 2
+            graph_x = 1.0 * inch
+            graph_width = width - graph_x - 0.85 * inch
+            graph_height = 0.8 * inch
+            graph_y = y - 0.95 * inch
+            point_radius = 2.2
+            GRID = colors.HexColor('#e2e8f0')
 
+            # Horizontal gridlines + y-axis scale labels (0-100%)
+            c.setFont("Helvetica", 5.5)
+            for tick in (0, 25, 50, 75, 100):
+                ty = graph_y + (graph_height * tick / 100)
+                c.setStrokeColor(GRID)
+                c.setLineWidth(0.4)
+                c.line(graph_x, ty, graph_x + graph_width, ty)
+                c.setFillColor(SLATE_500)
+                c.drawRightString(graph_x - 4, ty - 2, str(tick))
+
+            # Axes
             c.setStrokeColor(SLATE_500)
-            c.setLineWidth(0.5)
+            c.setLineWidth(0.6)
             c.line(graph_x, graph_y, graph_x, graph_y + graph_height)
             c.line(graph_x, graph_y, graph_x + graph_width, graph_y)
 
@@ -16088,21 +16278,41 @@ def download_report_pdf(request):
                 py = graph_y + (graph_height * (value / 100))
                 points.append((px, py))
 
+            # Soft area fill under the trend line
+            area = c.beginPath()
+            area.moveTo(points[0][0], graph_y)
+            for px, py in points:
+                area.lineTo(px, py)
+            area.lineTo(points[-1][0], graph_y)
+            area.close()
+            c.saveState()
+            c.setFillColor(SKY)
+            c.setFillAlpha(0.08)
+            c.drawPath(area, fill=1, stroke=0)
+            c.restoreState()
+
             c.setStrokeColor(SKY)
             c.setLineWidth(1.5)
             for start, end in zip(points, points[1:]):
                 c.line(start[0], start[1], end[0], end[1])
 
-            c.setFillColor(SKY)
-            for px, py in points:
-                c.circle(px, py, point_radius, stroke=0, fill=1)
+            # White-core markers + value labels above each point
+            c.setFont("Helvetica-Bold", 6)
+            for (px, py), value in zip(points, graph_values):
+                c.setFillColor(colors.white)
+                c.setStrokeColor(SKY)
+                c.setLineWidth(1)
+                c.circle(px, py, point_radius, stroke=1, fill=1)
+                c.setFillColor(SLATE_900)
+                c.drawCentredString(px, py + 6, f"{value:.0f}")
 
             c.setFont("Helvetica", 6)
+            c.setFillColor(SLATE_500)
             for idx, label in enumerate(graph_labels):
                 px = graph_x + x_step * idx
                 c.drawCentredString(px, graph_y - 0.12 * inch, label)
 
-            y -= 1.0 * inch
+            y -= 1.15 * inch
 
         # --- GRADE 10 PATHWAY RECOMMENDATION (JSS learners) ---
         if not marks_incomplete and getattr(getattr(student, 'grade', None), 'learning_stage', None) == LearningStage.JUNIOR_SCHOOL:
@@ -16470,6 +16680,20 @@ def generate_reports_html(request):
         for subject in Subject.objects.filter(school=school).exclude(name__icontains="test")
     }
 
+    # Relevant-subject fallbacks: subjects explicitly configured on the grade
+    # (available_subjects M2M) and each senior learner's track combination.
+    _grade_ids = {s.grade_id for s in target_students if getattr(s, 'grade_id', None)}
+    grade_available_subjects = {
+        g.id: list(g.available_subjects.all())
+        for g in GradeDefinition.objects.filter(
+            id__in=_grade_ids, school=school).prefetch_related('available_subjects')
+    }
+    _track_ids = {s.track_id for s in target_students if getattr(s, 'track_id', None)}
+    track_subject_ids = {
+        t.id: {int(i) for i in (t.available_subjects or []) if str(i).isdigit()}
+        for t in Track.objects.filter(id__in=_track_ids)
+    }
+
     # 4. Previous assessment history for trend bars
     selected_assessment_ints = [int(aid) for aid in selected_assessment_ids if aid]
     history_assessments = list(Assessment.objects.filter(
@@ -16748,13 +16972,18 @@ def generate_reports_html(request):
         for subject in senior_pathway_subjects or grade_subjects_for_student:
             if subject.id not in ordered_subject_ids:
                 ordered_subject_ids.append(subject.id)
-        if not is_senior_pathway_grade:
-            for subject_id in stream_assignments:
-                if subject_id not in ordered_subject_ids:
-                    ordered_subject_ids.append(subject_id)
-            for subject_id in marked_subject_ids:
-                if subject_id not in ordered_subject_ids:
-                    ordered_subject_ids.append(subject_id)
+        for subject_id in track_subject_ids.get(getattr(student, 'track_id', None), set()):
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
+        for subject in grade_available_subjects.get(student.grade_id, []):
+            if subject.id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject.id)
+        for subject_id in stream_assignments:
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
+        for subject_id in marked_subject_ids:
+            if subject_id not in ordered_subject_ids:
+                ordered_subject_ids.append(subject_id)
 
         # Merge same-named duplicate subjects into one row; keep all ids for mark lookup
         class ExtraAssignment:
@@ -16892,6 +17121,12 @@ def generate_reports_html(request):
                 'comment': comment_val, 'teacher': ass.teacher, 'rank': rank_val,
                 'deviation': deviation, 'assessment_scores': assessment_scores
             })
+
+        # Show the Code column only when at least one subject has a code set —
+        # schools that haven't filled codes see the table unchanged.
+        report['has_subject_codes'] = any(
+            bool(getattr(m['subject'], 'code', '') or '') for m in report['marks'])
+        report['code_col'] = 1 if report['has_subject_codes'] else 0
 
         if report['marks_incomplete']:
             report['pathway_recommendation'] = None
@@ -17559,6 +17794,9 @@ class BlogPostDetailView(DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context['categories'] = BlogCategory.objects.annotate(
+            published_count=Count('posts', filter=Q(posts__status=BlogPost.Status.PUBLISHED))
+        ).filter(published_count__gt=0)
         context['recent_posts'] = BlogPost.objects.filter(
             status=BlogPost.Status.PUBLISHED
         ).exclude(id=self.object.id).select_related('category').order_by('-created_at')[:5]
@@ -17857,6 +18095,7 @@ class PortalSitemap(Sitemap):
             'portal:landing', 'portal:blog_home', 'portal:about',
             'portal:support', 'portal:contact', 'portal:terms', 'portal:privacy',
             'portal:pricing', 'portal:upgrade', 'portal:brochure',
+            'portal:tools_index', 'portal:cbe_calculator', 'portal:cbe_analyzer',
             'swap:swap_index'
         ]
 
@@ -18159,11 +18398,22 @@ def list_support_staff(request):
         return redirect('portal:dashboard')
 
     school = request.user.school
-    support_staff = SupportStaffProfile.objects.filter(school=school).select_related('user').order_by('-created_at')
+    support_staff = list(SupportStaffProfile.objects.filter(school=school).select_related('user').order_by('-created_at'))
+
+    msg_targets = []
+    for s in support_staff:
+        s.msg_phone = normalize_ke_phone(s.phone_number)
+        if s.msg_phone:
+            msg_targets.append({
+                'key': s.pk,
+                'name': s.full_name,
+                'phone': s.msg_phone,
+            })
 
     return render(request, 'portal/support_staff/staff_list.html', {
         'support_staff': support_staff,
-        'active': 'support_staff'
+        'active': 'support_staff',
+        'msg_targets': msg_targets,
     })
 
 
@@ -18646,7 +18896,7 @@ def _branded_register_pdf(request, title, headers, rows, filename, col_widths=No
     def _footer(c, d):
         _draw_pdf_signature_footer(c, d, branding=branding, user=request.user)
 
-    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPageEnd=_footer)])
+    doc.addPageTemplates([PageTemplate(id='page', frames=[frame], onPage=logo_watermark_page_fn(school), onPageEnd=_footer)])
     styles = getSampleStyleSheet()
     styles.add(ParagraphStyle(name='Small', fontSize=8,
                               textColor=colors.HexColor('#5d5f60')))
@@ -19254,6 +19504,31 @@ def transcripts_html_view(request):
             _name_canon[_key] = _sid
         _id_alias[_sid] = _name_canon[_key]
 
+    # Fold same-KNEC-code variants into one learning area — e.g. a school
+    # that has both "Agriculture" and "Agriculture & Nutrition" (both code
+    # 910) should print a single row under the catalog name, with marks
+    # from either subject counted on it.
+    _code_groups = {}
+    for _sid in all_subjects:
+        _canon = _id_alias[_sid]
+        _code = (getattr(all_subjects[_canon], 'code', '') or '').strip()
+        if _code:
+            _code_groups.setdefault(_code, set()).add(_canon)
+    for _canon_ids in _code_groups.values():
+        if len(_canon_ids) < 2:
+            continue
+        _win = max(
+            _canon_ids,
+            key=lambda sid: (
+                all_subjects[sid].name.strip().casefold() in PREDEFINED_SUBJECT_NAMES,
+                len(all_subjects[sid].name),
+                -sid,
+            ),
+        )
+        for _sid in all_subjects:
+            if _id_alias[_sid] in _canon_ids and _id_alias[_sid] != _win:
+                _id_alias[_sid] = _win
+
     # Fetch all relevant marks in one query
     all_student_ids = list(students.values_list('id', flat=True))
     marks_qs = Mark.objects.filter(
@@ -19316,13 +19591,18 @@ def transcripts_html_view(request):
             return SWAHILI_REMARKS.get(cbc_key, choices[0])
         return choices[seed % len(choices)]
 
-    # Table column width helpers for the template
+    # Table column width helpers for the template. When any subject carries a
+    # KNEC-style code (same field the report card's Code column uses) a 6%
+    # Code column is added and the subject-name column gives up that width.
     total_assessment_cols = sum(len(term_assessments[t]) for t in terms)
+    has_subject_codes = any(
+        bool(getattr(s, 'code', '') or '') for s in all_subjects.values())
+    code_col_width = 6 if has_subject_codes else 0
     if total_assessment_cols:
-        subject_width = 22
+        subject_width = 22 - code_col_width
         assessment_width = round(56 / total_assessment_cols, 2)
     else:
-        subject_width = 100
+        subject_width = 100 - code_col_width
         assessment_width = 0
 
     # Build reports
@@ -19423,6 +19703,11 @@ def transcripts_html_view(request):
         else:
             ct_remarks = ht_remarks = ''
 
+        overall_total_points = sum(
+            int(get_grade_points(r['mean'], student_system))
+            for r in subject_rows if r['mean'] is not None
+        ) if overall_mean is not None else None
+
         reports.append({
             'student': student,
             'subject_rows': subject_rows,
@@ -19430,6 +19715,7 @@ def transcripts_html_view(request):
             'overall_mean': overall_mean,
             'overall_grade': overall_grade,
             'overall_points': overall_points,
+            'overall_total_points': overall_total_points,
             'ct_remarks': ct_remarks,
             'ht_remarks': ht_remarks,
             'class_teacher': class_teacher,
@@ -19447,6 +19733,7 @@ def transcripts_html_view(request):
         'term_assessments': term_assessments,
         'subject_width': subject_width,
         'assessment_width': assessment_width,
+        'has_subject_codes': has_subject_codes,
         'is_paid_account': school.is_paid if school else False,
     }
     return render(request, 'portal/reports/transcript_print.html', context)
@@ -23591,3 +23878,105 @@ class DocsSitemap(Sitemap):
         if isinstance(item, tuple):
             return reverse(item[0], args=[item[1]])
         return reverse(item)
+
+
+# ----------------------------------------------------------------------
+# Content Intelligence dashboard (platform admins only)
+# ----------------------------------------------------------------------
+def _content_admin_required(request):
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.path, settings.LOGIN_URL)
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Platform administrators only.")
+    return None
+
+
+def content_dashboard(request):
+    """Internal content-intelligence board: review, approve, reject and
+    reprioritise discovered opportunities; see pipeline + performance."""
+    deny = _content_admin_required(request)
+    if deny:
+        return deny
+
+    if request.method == 'POST':
+        opp = get_object_or_404(ContentOpportunity, pk=request.POST.get('pk'))
+        action = request.POST.get('action')
+        if action == 'approve':
+            opp.status = ContentOpportunity.Status.APPROVED
+        elif action == 'reject':
+            opp.status = ContentOpportunity.Status.REJECTED
+        elif action == 'reopen':
+            opp.status = ContentOpportunity.Status.DISCOVERED
+        elif action == 'priority':
+            try:
+                opp.priority_score = float(request.POST.get('score', 0))
+            except ValueError:
+                pass
+        elif action == 'note':
+            note = (request.POST.get('note') or '').strip()[:500]
+            if note:
+                log = list(opp.log or [])
+                log.append({'at': timezone.now().isoformat(),
+                            'event': 'note',
+                            'detail': f"{request.user.username}: {note}"})
+                opp.log = log[-50:]
+        opp.save()
+        return redirect('portal:content_dashboard')
+
+    S = ContentOpportunity.Status
+    status_counts = dict(
+        ContentOpportunity.objects.values_list('status')
+        .annotate(n=Count('id')))
+    by_pillar = (ContentOpportunity.objects
+                 .exclude(status=S.REJECTED)
+                 .values('pillar', 'status')
+                 .annotate(n=Count('id')))
+
+    funnel = {
+        'total': sum(status_counts.values()),
+        'discovered': status_counts.get(S.DISCOVERED, 0),
+        'approved': status_counts.get(S.APPROVED, 0),
+        'in_progress': status_counts.get(S.IN_PROGRESS, 0),
+        'published': status_counts.get(S.PUBLISHED, 0),
+        'failed': status_counts.get(S.FAILED, 0),
+        'rejected': status_counts.get(S.REJECTED, 0),
+        'awaiting_verification': ContentOpportunity.objects
+            .filter(requires_verification=True)
+            .exclude(status__in=[S.PUBLISHED, S.REJECTED]).count(),
+        'unresearched': ContentOpportunity.objects
+            .filter(status=S.DISCOVERED, evidence={}).count(),
+        'refresh_queue': ContentOpportunity.objects
+            .filter(work_type=ContentOpportunity.WorkType.REFRESH)
+            .exclude(status__in=[S.PUBLISHED, S.REJECTED]).count(),
+        'tools': ContentOpportunity.objects
+            .filter(work_type=ContentOpportunity.WorkType.TOOL,
+                    status=S.PUBLISHED).count(),
+        'resources': ContentOpportunity.objects
+            .filter(work_type=ContentOpportunity.WorkType.RESOURCE,
+                    status=S.PUBLISHED).count(),
+    }
+
+    queue = (ContentOpportunity.objects
+             .exclude(status=S.REJECTED)
+             .order_by('-priority_score')[:60])
+    recent_published = (BlogPost.objects
+                        .filter(status=BlogPost.Status.PUBLISHED)
+                        .order_by('-created_at')[:10])
+    snapshots = (ContentPerformanceSnapshot.objects
+                 .order_by('-date', '-impressions')[:25])
+
+    gaps = defaultdict(lambda: {'discovered': 0, 'published': 0,
+                                'approved': 0})
+    for row in by_pillar:
+        g = gaps[row['pillar'] or 'uncategorised']
+        g[row['status']] = g.get(row['status'], 0) + row['n']
+
+    return render(request, 'portal/content_intel/dashboard.html', {
+        'funnel': funnel,
+        'queue': queue,
+        'recent_published': recent_published,
+        'snapshots': snapshots,
+        'gaps': dict(gaps),
+        'published_count': BlogPost.objects.filter(
+            status=BlogPost.Status.PUBLISHED).count(),
+    })

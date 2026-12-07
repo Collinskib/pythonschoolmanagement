@@ -215,10 +215,50 @@
             height: 1.75rem;
         }
         .density-compact .trend-box {
-            display: none;
+            padding: 0.2rem;
+        }
+        .density-compact .trend-graph {
+            height: 1.15rem;
+        }
+        .density-compact .trend-labels-row {
+            height: 0.4rem;
         }
         .density-compact .remarks-footer {
             gap: 0.25rem;
+        }
+        /* Last-resort level applied by the auto-fit when a page still
+           overflows in compact — drops the trend box entirely so the
+           remarks footer is never clipped off the printed page. */
+        .density-ultra {
+            padding: 6mm 9mm;
+            --page-pad-x: 9mm;
+        }
+        .density-ultra .school-header {
+            padding: 0.4rem;
+            border-radius: 0.5rem;
+        }
+        .density-ultra .student-panel {
+            padding: 0.3rem;
+        }
+        .density-ultra .marks-table th {
+            padding-top: 0.08rem;
+            padding-bottom: 0.08rem;
+            font-size: 6.5px;
+        }
+        .density-ultra .marks-table td {
+            padding-top: 0.02rem;
+            padding-bottom: 0.02rem;
+            font-size: 7px;
+            line-height: 1;
+        }
+        .density-ultra .trend-box {
+            display: none;
+        }
+        .density-ultra .remarks-footer {
+            gap: 0.15rem;
+        }
+        .density-ultra .remarks-footer p {
+            font-size: 7.5px !important;
         }
 
         .watermark {
@@ -232,6 +272,19 @@
             z-index: 0;
             white-space: nowrap;
             font-weight: 900;
+        }
+
+        .watermark-logo {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 62%;
+            max-height: 55%;
+            object-fit: contain;
+            opacity: 0.09;
+            pointer-events: none;
+            z-index: 0;
         }
 
         * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; }
@@ -296,7 +349,11 @@
     <div id="reports-wrapper">
         {% for report in reports %}
         <div class="report-page {% if report.marks|length > 16 %}density-compact{% elif report.marks|length > 12 %}density-tight{% endif %} flex flex-col justify-between relative">
+            {% if branding.logo %}
+            <img class="watermark-logo" src="{{ branding.logo.url }}" alt="">
+            {% else %}
             <div class="watermark uppercase">{{ school.name }}</div>
+            {% endif %}
             
             {% if not school.is_paid %}
             <div class="watermark-free">TEST ONLY - FREE ACCOUNT</div>
@@ -393,7 +450,8 @@
                 <div class="border border-slate-200 rounded-xl">
                     <table class="marks-table min-w-full border-collapse table-fixed">
                         <colgroup>
-                            <col style="width: 20%" />
+                            {% if report.has_subject_codes %}<col style="width: 6%" />{% endif %}
+                            <col style="width: {% if report.has_subject_codes %}17%{% else %}20%{% endif %}" />
                             {% for a in score_assessments %}
                             <col style="width: 5%" />
                             {% endfor %}
@@ -404,7 +462,7 @@
                         </colgroup>
                         <thead>
                             <tr>
-                                <td colspan="{% if include_ranking or ranking_mode == 'deviation' %}{{ score_assessments|length|add:5 }}{% else %}{{ score_assessments|length|add:4 }}{% endif %}" class="p-0">
+                                <td colspan="{% if include_ranking or ranking_mode == 'deviation' %}{{ score_assessments|length|add:5|add:report.code_col }}{% else %}{{ score_assessments|length|add:4|add:report.code_col }}{% endif %}" class="p-0">
                                     <div class="edge-lines edge-lines-in-table">
                                         <div class="edge-line-lime"></div>
                                         <div class="edge-line-blue"></div>
@@ -412,6 +470,7 @@
                                 </td>
                             </tr>
                             <tr class="theme-accent">
+                                {% if report.has_subject_codes %}<th rowspan="2" class="px-1 py-1 text-left text-[8px] font-black uppercase tracking-widest">Code</th>{% endif %}
                                 <th rowspan="2" class="px-2 py-1 text-left text-[8px] font-black uppercase tracking-widest">Learning Area</th>
                                 {% if score_assessments %}
                                 <th colspan="{{ score_assessments|length }}" class="px-2 py-1 text-center text-[8px] font-black uppercase tracking-widest">Score</th>
@@ -427,7 +486,7 @@
                                 {% endfor %}
                             </tr>
                             <tr>
-                                <td colspan="{% if include_ranking or ranking_mode == 'deviation' %}{{ score_assessments|length|add:5 }}{% else %}{{ score_assessments|length|add:4 }}{% endif %}" class="p-0">
+                                <td colspan="{% if include_ranking or ranking_mode == 'deviation' %}{{ score_assessments|length|add:5|add:report.code_col }}{% else %}{{ score_assessments|length|add:4|add:report.code_col }}{% endif %}" class="p-0">
                                     <div class="edge-lines edge-lines-in-table">
                                         <div class="edge-line-blue"></div>
                                     </div>
@@ -437,6 +496,7 @@
                         <tbody class="divide-y divide-slate-100 text-slate-700">
                             {% for mark in report.marks %}
                             <tr class="{% if forloop.counter|divisibleby:2 %}bg-slate-50/40{% endif %}">
+                                {% if report.has_subject_codes %}<td class="px-1 py-0.5 font-black text-[9px] text-slate-600 leading-none">{{ mark.subject.code }}</td>{% endif %}
                                 <td class="px-2 py-0.5 font-bold text-[11px] uppercase text-slate-900 truncate leading-none">{{ mark.subject.name }}</td>
                                 {% for s in mark.assessment_scores %}
                                 <td class="px-1 py-0.5 text-center font-black text-[10px]">
@@ -508,6 +568,10 @@
                     <span class="text-[8px] font-black text-slate-500 uppercase tracking-[0.1em] mx-auto">Awaiting Complete Marks</span>
                     {% else %}
                     <div class="flex items-baseline gap-1.5">
+                        <span class="text-[7.5px] font-black text-slate-600 uppercase tracking-[0.1em]">Total Points</span>
+                        <span class="text-[11px] font-black theme-accent">{{ report.total_points }}</span>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
                         <span class="text-[7.5px] font-black text-slate-600 uppercase tracking-[0.1em]">Average Points</span>
                         <span class="text-[11px] font-black theme-accent">{{ report.avg_points_display }}</span>
                     </div>
@@ -519,7 +583,7 @@
                 </div>
 
                 {% if report.trend_stats %}
-                <div class="trend-box px-1.5 py-0.5">
+                <div class="trend-box py-0.5">
                     <div class="flex items-center justify-between px-1">
                         <span class="text-[6px] font-black uppercase tracking-[0.15em] text-slate-600">Performance Trend</span>
                         <span class="text-[6px] uppercase tracking-[0.15em] text-slate-500">
@@ -551,7 +615,7 @@
                             {% endfor %}
                         </div>
                     </div>
-                    <div class="relative h-2.5 ml-4 mt-0.5">
+                    <div class="trend-labels-row relative h-2.5 ml-4 mt-0.5">
                         {% for item in report.trend_stats %}
                         <span class="absolute text-[6px] font-medium text-slate-500 uppercase tracking-tight whitespace-nowrap max-w-[64px] truncate"
                               style="left: {{ item.x }}%; transform: translateX(-50%);">{% if item.label == 'Current' %}{{ assessment_names }}{% else %}{{ item.label }}{% endif %}</span>
@@ -561,18 +625,18 @@
                 {% endif %}
             </div>
 
-            <div class="remarks-footer mt-2 flex flex-col gap-1.5">
-                <div class="grid grid-cols-2 gap-4 relative pb-2">
+            <div class="remarks-footer mt-1.5 flex flex-col gap-1">
+                <div class="grid grid-cols-2 gap-3 relative pb-1">
                     <div class="space-y-1 flex flex-col justify-between">
                         <div class="relative">
                             <span class="text-[7.5px] font-black theme-accent uppercase tracking-widest block ml-1">Class Teacher's Remarks</span>
-                            <div class="bg-slate-50 p-1.5 rounded-lg border border-slate-100 flex-grow flex items-center justify-center">
+                            <div class="bg-slate-50 p-1 rounded-lg border border-slate-100 flex-grow flex items-center justify-center">
                                 <p class="text-[8.5px] font-bold text-slate-900 italic leading-tight text-center">{{ report.ct_remarks }}</p>
                             </div>
                         </div>
                         
                         <div class="space-y-0.5 pt-0.5 border-t border-slate-200">
-                            <div class="flex items-end gap-1.5 min-h-[16px]">
+                            <div class="flex items-end gap-1.5 min-h-[13px]">
                                 <span class="text-[7px] font-black text-slate-400 uppercase tracking-widest">Name:</span>
                                 <div class="flex-grow border-b border-slate-200 pb-0.5 flex items-end">
                                     {% if report.class_teacher %}
@@ -580,11 +644,11 @@
                                     {% endif %}
                                 </div>
                             </div>
-                            <div class="flex items-end gap-1.5 relative min-h-[16px]">
+                            <div class="flex items-end gap-1.5 relative min-h-[13px]">
                                 <span class="text-[7px] font-black text-slate-400 uppercase tracking-widest">Signature:</span>
-                                <div class="flex-grow border-b border-slate-200 relative h-5">
+                                <div class="flex-grow border-b border-slate-200 relative h-4">
                                     {% if report.class_teacher.signature %}
-                                        <img src="{{ report.class_teacher.signature.url }}" class="absolute bottom-0.5 left-1 h-5 object-contain" alt="Signature">
+                                        <img src="{{ report.class_teacher.signature.url }}" class="absolute bottom-0.5 left-1 h-4 object-contain" alt="Signature">
                                     {% endif %}
                                 </div>
                             </div>
@@ -594,13 +658,13 @@
                     <div class="space-y-1 flex flex-col justify-between">
                         <div class="relative">
                             <span class="text-[7.5px] font-black theme-accent uppercase tracking-widest block ml-1">{{ branding.get_head_designation_display|default:"Head of Institution" }}'s Remarks</span>
-                            <div class="bg-slate-50 p-1.5 rounded-lg border border-slate-100 flex-grow flex items-center justify-center">
+                            <div class="bg-slate-50 p-1 rounded-lg border border-slate-100 flex-grow flex items-center justify-center">
                                 <p class="text-[8.5px] font-bold text-slate-900 italic leading-tight text-center">{{ report.ht_remarks }}</p>
                             </div>
                         </div>
                         
                         <div class="space-y-0.5 pt-0.5 border-t border-slate-200">
-                            <div class="flex items-end gap-1.5 min-h-[16px]">
+                            <div class="flex items-end gap-1.5 min-h-[13px]">
                                 <span class="text-[7px] font-black text-slate-400 uppercase tracking-widest">Name:</span>
                                 <div class="flex-grow border-b border-slate-200 pb-0.5 flex items-end">
                                     {% if branding.head_name %}
@@ -608,11 +672,11 @@
                                     {% endif %}
                                 </div>
                             </div>
-                            <div class="flex items-end gap-1.5 relative min-h-[16px]">
+                            <div class="flex items-end gap-1.5 relative min-h-[13px]">
                                 <span class="text-[7px] font-black text-slate-400 uppercase tracking-widest">Signature:</span>
-                                <div class="flex-grow border-b border-slate-200 relative h-5">
+                                <div class="flex-grow border-b border-slate-200 relative h-4">
                                     {% if branding.head_signature %}
-                                        <img src="{{ branding.head_signature.url }}" class="absolute bottom-0.5 left-1 h-5 object-contain" alt="Signature">
+                                        <img src="{{ branding.head_signature.url }}" class="absolute bottom-0.5 left-1 h-4 object-contain" alt="Signature">
                                     {% endif %}
                                 </div>
                             </div>
@@ -620,8 +684,8 @@
                     </div>
 
                     {% if branding.school_stamp %}
-                    <div class="absolute bottom-1 right-2 flex flex-col items-center">
-                        <img src="{{ branding.school_stamp.url }}" class="w-12 h-12 object-contain opacity-80" alt="Stamp">
+                    <div class="absolute bottom-0.5 right-1.5 flex flex-col items-center">
+                        <img src="{{ branding.school_stamp.url }}" class="w-10 h-10 object-contain opacity-80" alt="Stamp">
                     </div>
                     {% endif %}
                 </div>
@@ -631,7 +695,7 @@
                     <div class="edge-lines">
                         <div class="edge-line-lime"></div>
                     </div>
-                    <div class="px-3 py-1.5">
+                    <div class="px-2.5 py-1">
                         <span style="font-size:8px" class="font-black text-violet-700 uppercase tracking-widest">Grade 10 Pathway Recommendation:</span>
                         <span style="font-size:8px" class="font-bold text-slate-900">
                             <span class="font-black text-slate-900">{{ report.pathway_recommendation.pathway_name }}</span>{% if report.pathway_recommendation.track %} — {{ report.pathway_recommendation.track }} track{% endif %}{% if report.pathway_recommendation.combination %}; suggested subjects: <span class="font-black text-slate-900">{{ report.pathway_recommendation.combination.subjects|join:", " }}</span>{% if report.pathway_recommendation.combination.code %} ({{ report.pathway_recommendation.combination.code }}){% endif %}{% endif %}.
@@ -642,7 +706,7 @@
                 {% endif %}
 
                 {% if report.include_fee_balances %}
-                <div class="bg-amber-50 border border-amber-100 rounded-xl px-3 py-1.5 flex items-center justify-between">
+                <div class="bg-amber-50 border border-amber-100 rounded-xl px-2.5 py-1 flex items-center justify-between">
                     <span class="text-[7.5px] font-black text-amber-700 uppercase tracking-widest">Outstanding Fee Balance{% if report.fee_balance_label %} - {{ report.fee_balance_label }}{% endif %}</span>
                     <span class="text-[10px] font-black text-amber-950">KES {{ report.fee_balance|floatformat:2 }}</span>
                 </div>
@@ -669,11 +733,11 @@
                 {% endif %}
 
                 <div class="grid grid-cols-2 gap-2 text-[9px] uppercase tracking-widest">
-                    <div class="bg-white p-1.5 rounded-lg border border-slate-100 flex items-center justify-between">
+                    <div class="bg-white p-1 rounded-lg border border-slate-100 flex items-center justify-between">
                         <span class="text-[7.5px] text-slate-500 font-black">Closing Date:</span>
                         <span class="text-[10px] font-black text-slate-900">{{ report.closing_date|default:"-" }}</span>
                     </div>
-                    <div class="bg-white p-1.5 rounded-lg border border-slate-100 flex items-center justify-between">
+                    <div class="bg-white p-1 rounded-lg border border-slate-100 flex items-center justify-between">
                         <span class="text-[7.5px] text-slate-500 font-black">Next Term Opening:</span>
                         <span class="text-[10px] font-black text-slate-900">{{ report.opening_date|default:"-" }}</span>
                     </div>
@@ -685,8 +749,8 @@
                 </div>
 
                 {% if report.verify_url %}
-                <div class="flex items-center gap-2 px-1 pt-1.5">
-                    <img src="{{ report.verify_qr }}" class="w-10 h-10 shrink-0" alt="Verification QR">
+                <div class="flex items-center gap-2 px-1 pt-1">
+                    <img src="{{ report.verify_qr }}" class="w-9 h-9 shrink-0" alt="Verification QR">
                     <div class="min-w-0">
                         <p class="text-[7px] font-black uppercase tracking-widest text-slate-500">Scan or visit to verify authenticity</p>
                         <p class="text-[7px] font-bold text-indigo-700 break-all">{{ report.verify_url }}</p>
@@ -694,7 +758,7 @@
                 </div>
                 {% endif %}
 
-                <div class="pt-2 pb-2 text-center">
+                <div class="pt-1.5 pb-1.5 text-center">
                     <p class="text-[7px] font-black uppercase tracking-wider mb-0.5 text-slate-500">This report has been issued without erasure or alteration and is only valid with an official school stamp.</p>
                     <p class="text-[6px] font-black uppercase tracking-[0.4em] text-slate-400">Official Academic Document • Mwalimu Ease Excellence</p>
                 </div>
@@ -754,6 +818,27 @@
                     h1.appendChild(span);
                 });
             });
+
+            // Auto-fit: a .report-page is a fixed A4 with overflow:hidden, so
+            // content taller than 297mm silently clips the remarks footer.
+            // Step each page through the density levels until everything fits.
+            const DENSITY_LEVELS = ['', 'density-tight', 'density-compact', 'density-ultra'];
+            function fitReportPages() {
+                document.querySelectorAll('.report-page').forEach(page => {
+                    let level = DENSITY_LEVELS.findIndex(l => l && page.classList.contains(l));
+                    if (level < 0) level = 0;
+                    const fits = () => page.scrollHeight <= page.clientHeight + 1;
+                    while (!fits() && level < DENSITY_LEVELS.length - 1) {
+                        if (DENSITY_LEVELS[level]) page.classList.remove(DENSITY_LEVELS[level]);
+                        level++;
+                        page.classList.add(DENSITY_LEVELS[level]);
+                    }
+                });
+            }
+            fitReportPages();
+            // Images (logo/photo/signatures) can change heights once loaded —
+            // re-check after everything has settled.
+            window.addEventListener('load', fitReportPages);
         });
 
         function handlePrint() {

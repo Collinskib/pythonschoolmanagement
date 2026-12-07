@@ -113,6 +113,81 @@ def _arc_line(c, cx, cy, r, a0, a1, width, color):
     c.drawPath(p, stroke=1, fill=0)
 
 
+def _bez(p0, p1, p2, p3, steps=72):
+    pts = []
+    for i in range(steps + 1):
+        t = i / steps
+        mt = 1 - t
+        pts.append((
+            mt ** 3 * p0[0] + 3 * mt * mt * t * p1[0] +
+            3 * mt * t * t * p2[0] + t ** 3 * p3[0],
+            mt ** 3 * p0[1] + 3 * mt * mt * t * p1[1] +
+            3 * mt * t * t * p2[1] + t ** 3 * p3[1],
+        ))
+    return pts
+
+
+def _tapered_ribbon(c, p0, p1, p2, p3, width, fill, taper_frac=0.22):
+    """Filled ribbon along a cubic bezier, tapering to a point at p0."""
+    pts = _bez(p0, p1, p2, p3)
+    n = len(pts) - 1
+    up, dn = [], []
+    for i, pt in enumerate(pts):
+        if i == 0:
+            d = (pts[1][0] - pt[0], pts[1][1] - pt[1])
+        elif i == n:
+            d = (pt[0] - pts[i - 1][0], pt[1] - pts[i - 1][1])
+        else:
+            d = (pts[i + 1][0] - pts[i - 1][0], pts[i + 1][1] - pts[i - 1][1])
+        L = math.hypot(*d) or 1
+        nx, ny = -d[1] / L, d[0] / L
+        w = width * min(1.0, (i / n) / taper_frac) / 2
+        up.append((pt[0] + nx * w, pt[1] + ny * w))
+        dn.append((pt[0] - nx * w, pt[1] - ny * w))
+    p = c.beginPath()
+    p.moveTo(*up[0])
+    for pt in up[1:]:
+        p.lineTo(*pt)
+    for pt in reversed(dn):
+        p.lineTo(*pt)
+    p.close()
+    c.setFillColor(fill)
+    c.drawPath(p, stroke=0, fill=1)
+
+
+def _corner_swoosh(c, side, sx, sy, body, trim1, trim2, W, H):
+    """Blueprint corner ornament (Certmanager.pdf design mockup): a green
+    block hugging the corner whose outer edge is a broad diagonal swoosh,
+    followed by widely-spaced red / black / green ribbons that fan out and
+    taper to points near the page edges. Geometry is defined in a
+    corner-local frame (+x along one edge, +y along the other) and scaled
+    to keep the blueprint's page proportions on either orientation."""
+    def P(x, y):
+        if side == 'tl':
+            return (x * inch * sx, H - y * inch * sy)
+        return (W - x * inch * sx, y * inch * sy)
+
+    # Green corner block: page edges + swoosh edge curve.
+    edge = [(0.0, 0.0), (2.10, 0.0)]
+    p = c.beginPath()
+    p.moveTo(*P(*edge[0]))
+    p.lineTo(*P(*edge[1]))
+    for pt in _bez((2.10, 0.0), (1.30, 0.55), (0.42, 1.55), (0.0, 2.23))[1:]:
+        p.lineTo(*P(*pt))
+    p.close()
+    c.setFillColor(body)
+    c.drawPath(p, stroke=0, fill=1)
+
+    # Ribbons, innermost (red, thickest) to outermost (green, thinnest).
+    for p0, p1, p2, p3, w_in, col in (
+        ((0.05, 2.40), (0.85, 1.90), (1.45, 0.85), (2.35, 0.02), 0.14, trim1),
+        ((0.22, 2.52), (0.95, 1.95), (1.62, 0.95), (2.65, 0.03), 0.055, trim2),
+        ((0.38, 2.58), (1.08, 2.00), (1.80, 1.00), (2.90, 0.04), 0.035, body),
+    ):
+        _tapered_ribbon(c, P(*p0), P(*p1), P(*p2), P(*p3),
+                        w_in * inch * (sx + sy) / 2, col)
+
+
 def _draw_ribbon_frame(c, W, H, body, trim1, trim2):
     """Zone F: full-width tricolor bands + curved ribbon corners."""
     band = 0.17 * inch
@@ -126,20 +201,13 @@ def _draw_ribbon_frame(c, W, H, body, trim1, trim2):
     c.rect(0, H - band - 5.5, W, 2, stroke=0, fill=1)
     c.rect(0, band + 3.5, W, 2, stroke=0, fill=1)
 
-    # Top-left large ribbon: green quarter-annulus + sweeping accent curves.
-    cx, cy = 0, H
-    _ring(c, cx, cy, 3.15 * inch, 2.45 * inch, 270, 360, body)
-    _arc_line(c, cx, cy, 2.32 * inch, 270, 361, 4.5, trim1)
-    _arc_line(c, cx, cy, 2.18 * inch, 270, 362, 3, trim2)
-    _arc_line(c, cx, cy, 2.06 * inch, 270, 363, 2, body)
-    _arc_line(c, cx, cy, 1.96 * inch, 270, 364, 1.2, trim2)
-
-    # Bottom-right smaller ribbon, mirrored.
-    cx, cy = W, 0
-    _ring(c, cx, cy, 1.6 * inch, 1.18 * inch, 90, 180, body)
-    _arc_line(c, cx, cy, 1.08 * inch, 89, 180, 4, trim1)
-    _arc_line(c, cx, cy, 0.98 * inch, 88, 180, 2.6, trim2)
-    _arc_line(c, cx, cy, 0.9 * inch, 87, 180, 1.8, body)
+    # Scale corner geometry from the landscape blueprint page (11.69x8.27in)
+    # so the ornament keeps its proportions on portrait too. The bottom-right
+    # ornament is flatter/wider than the top-left one and leaves room for the
+    # QR + certificate number.
+    sx, sy = W / (11.69 * inch), H / (8.27 * inch)
+    _corner_swoosh(c, 'tl', sx, sy, body, trim1, trim2, W, H)
+    _corner_swoosh(c, 'br', sx * 1.19, sy * 0.73, body, trim1, trim2, W, H)
 
 
 def _draw_kenya_emblem(c, x, y, r):
@@ -437,13 +505,16 @@ def draw_certificate(c, cert, base_url=''):
     else:
         _draw_kenya_emblem(c, div_x - 1.05 * inch, hy, badge_r)
 
-    seg_h, seg_w = 0.62 * inch / 3, 4.5
-    c.setFillColor(INK)
-    c.rect(div_x - seg_w / 2, hy + seg_h, seg_w, seg_h, stroke=0, fill=1)
-    c.setFillColor(trim1)
-    c.rect(div_x - seg_w / 2, hy, seg_w, seg_h, stroke=0, fill=1)
-    c.setFillColor(body)
-    c.rect(div_x - seg_w / 2, hy - seg_h, seg_w, seg_h, stroke=0, fill=1)
+    # Divider: the Kenyan flag bar (black / red / green thirds) spanning the
+    # full logo height, thin white gaps between segments — always flag colours.
+    flag_h = badge_r * 2.7
+    seg_h = flag_h / 3
+    seg_w = 5.5
+    flag_top = hy + flag_h / 2
+    for i, col in enumerate((HexColor('#141414'), HexColor('#B01E24'), HexColor('#0B6B3A'))):
+        c.setFillColor(col)
+        c.rect(div_x - seg_w / 2, flag_top - seg_h * (i + 1) + 1.2,
+               seg_w, seg_h - 2.4, stroke=0, fill=1)
 
     lx = div_x + 1.05 * inch
     logo_drawn = False
@@ -483,17 +554,7 @@ def draw_certificate(c, cert, base_url=''):
         c.setStrokeColor(body)
         c.setLineWidth(1.4)
         c.rect(px, py, pw, ph, stroke=1, fill=0)
-    else:
-        c.saveState()
-        c.setStrokeColor(GREY)
-        c.setLineWidth(0.8)
-        c.setDash(3, 3)
-        c.rect(px, py, pw, ph, stroke=1, fill=0)
-        c.restoreState()
-        c.setFillColor(GREY)
-        c.setFont(body_font, 6.5)
-        c.drawCentredString(px + pw / 2, py + ph / 2 + 2, 'PASSPORT')
-        c.drawCentredString(px + pw / 2, py + ph / 2 - 7, 'PHOTO')
+    # Blueprint has no photo placeholder — nothing is drawn without a photo.
 
     # --- Zones B–D: official header lines
     _spaced(c, 'REPUBLIC OF KENYA', W / 2, hy - 0.72 * inch,
@@ -504,18 +565,8 @@ def draw_certificate(c, cert, base_url=''):
     _spaced(c, _school_name(school), W / 2, hy - 1.24 * inch,
             title_bold, name_size, body, tracking=2.0)
 
-    from portal.progress_pdf import _public_email
-    contact_parts = []
-    if school.address:
-        contact_parts.append(school.address.replace('\n', ' ').strip())
-    if school.phone:
-        contact_parts.append(f'Tel: {school.phone}')
-    public_email = _public_email(getattr(school, 'contact_email', ''))
-    if public_email:
-        contact_parts.append(public_email)
-    if contact_parts:
-        _spaced(c, '  •  '.join(contact_parts), W / 2, hy - 1.44 * inch,
-                body_font, 7.5, GREY, tracking=0.8)
+    # No contact line — the blueprint spec drops email/postal/phone from the
+    # certificate face entirely.
 
     # --- Zone G: title block
     ty = H - 3.08 * inch
@@ -528,7 +579,7 @@ def draw_certificate(c, cert, base_url=''):
            W / 2 - sub_w / 2 - 0.15 * inch, ty - 0.28 * inch + 3.5)
     c.line(W / 2 + sub_w / 2 + 0.15 * inch, ty - 0.28 * inch + 3.5,
            W / 2 + sub_w / 2 + 0.85 * inch, ty - 0.28 * inch + 3.5)
-    _spaced(c, subtitle, W / 2, ty - 0.28 * inch, body_font, 10, title_color, tracking=2.2)
+    _spaced(c, subtitle, W / 2, ty - 0.28 * inch, body_font, 10, body, tracking=2.2)
     _spaced(c, 'PROUDLY PRESENTED TO', W / 2, ty - 0.62 * inch,
             body_bold, 9, GREY, tracking=2.6)
 
@@ -571,7 +622,7 @@ def draw_certificate(c, cert, base_url=''):
     if not signatories and template.pk:
         signatories = list(template.signatories.filter(active=True)[:3])
     if signatories:
-        span_l, span_r = W * 0.42, W * 0.72
+        span_l, span_r = W * 0.42, W * 0.62
         step = (span_r - span_l) / max(len(signatories) - 1, 1) if len(signatories) > 1 else 0
         for i, sig in enumerate(signatories):
             sx = span_l + i * step if len(signatories) > 1 else (span_l + span_r) / 2
@@ -602,11 +653,12 @@ def draw_certificate(c, cert, base_url=''):
             c.drawCentredString(sx, line_y - 20, sig.title)
             _spaced(c, 'SIGNATURE', sx, line_y - 30, body_bold, 6.5, GREY, tracking=1.6)
 
-    # --- Zone K: QR + certificate number (bottom right)
+    # --- Zone K: QR + certificate number — blueprint floats it right of the
+    # signatory lines, just above the bottom-right swoosh.
     number = cert.number or f"SCH-{(cert.issue_date or date.today()).year}-{template.code}-PREVIEW"
-    qr_x = W * 0.83
+    qr_x = W * 0.78
     qr_size = 0.6 * inch
-    qr_y = 0.55 * inch  # bottom edge, just above the bottom band
+    qr_y = 1.45 * inch
     c.drawImage(_qr_reader(verify_url(cert, base_url)), qr_x - qr_size / 2, qr_y,
                 width=qr_size, height=qr_size)
     c.setFillColor(GREY)

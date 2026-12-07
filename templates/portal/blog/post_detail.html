@@ -27,6 +27,13 @@
     <div class="nw-progress" aria-hidden="true"><div id="scroll-progress"></div></div>
 
     <div class="nw-wrap" style="padding-top:2.5rem; padding-bottom:4rem">
+        <nav class="nw-sections" style="margin-bottom:2.5rem" aria-label="News sections">
+            <a href="{% url 'portal:blog_home' %}">All News</a>
+            {% for cat in categories %}
+            <a href="{% url 'portal:blog_category' cat.slug %}"{% if cat.slug == post.category.slug %} aria-current="page"{% endif %}>{{ cat.name }}</a>
+            {% endfor %}
+        </nav>
+
         <div class="nw-article-layout">
             <article>
                 <header class="nw-article-head nw-enter">
@@ -58,9 +65,17 @@
                     <p class="nw-lede">{{ post.summary }}</p>
                     {% endif %}
 
+                    {% if post.category.slug == 'cbe-assessment' %}
+                    {% include post.slug|cbe_cta_partial with variant='top' %}
+                    {% endif %}
+
                     <div class="nw-prose">
-                        {{ post.content|resolve_static_images|safe }}
+                        {{ post.content|resolve_static_images|inject_cbe_cta:post.slug|safe }}
                     </div>
+
+                    {% if post.category.slug == 'cbe-assessment' %}
+                    {% include post.slug|cbe_cta_partial with variant='bottom' %}
+                    {% endif %}
 
                     <footer class="nw-article-foot">
                         <a href="{% url 'portal:blog_home' %}" class="nw-backlink">← Back to the Blog</a>

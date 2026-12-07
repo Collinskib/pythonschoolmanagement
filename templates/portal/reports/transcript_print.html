@@ -96,6 +96,12 @@
             font-size: 42px; color: rgba(239,68,68,0.07);
             pointer-events: none; z-index: 0; white-space: nowrap; font-weight: 900;
         }
+        .watermark-logo {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 62%; max-height: 55%; object-fit: contain;
+            opacity: 0.09; pointer-events: none; z-index: 0;
+        }
 
         * { -webkit-print-color-adjust: exact !important; color-adjust: exact !important; }
 
@@ -146,7 +152,11 @@
     <div id="transcripts-wrapper">
         {% for report in reports %}
         <div class="report-page {% if report.subject_rows|length > 16 %}density-tight{% endif %} flex flex-col justify-between relative">
+            {% if branding and branding.logo %}
+            <img class="watermark-logo" src="{{ branding.logo.url }}" alt="">
+            {% else %}
             <div class="watermark uppercase">{{ school.name }}</div>
+            {% endif %}
 
             {% if not school.is_paid %}
             <div class="watermark-free">TEST ONLY - FREE ACCOUNT</div>
@@ -231,6 +241,7 @@
                 <div class="border border-slate-200 rounded-xl overflow-hidden flex-grow">
                     <table class="marks-table min-w-full border-collapse table-fixed">
                         <colgroup>
+                            {% if has_subject_codes %}<col style="width: 6%" />{% endif %}
                             <col style="width: {{ subject_width }}%" />
                             {% for term in terms %}
                                 {% for a in term_assessments|get_item:term %}
@@ -252,6 +263,7 @@
                                 </td>
                             </tr>
                             <tr class="theme-accent">
+                                {% if has_subject_codes %}<th rowspan="2" class="px-1 py-1 text-left text-[8px] font-black uppercase tracking-widest">Code</th>{% endif %}
                                 <th rowspan="2" class="px-2 py-1 text-left text-[8px] font-black uppercase tracking-widest">Learning Area</th>
                                 {% for term in terms %}
                                     {% with term_assessments_list=term_assessments|get_item:term %}
@@ -276,6 +288,7 @@
                         <tbody class="divide-y divide-slate-100 text-slate-700">
                             {% for row in report.subject_rows %}
                             <tr class="{% if forloop.counter|divisibleby:2 %}bg-slate-50/40{% endif %}">
+                                {% if has_subject_codes %}<td class="px-1 py-0.5 font-black text-[9px] text-slate-600 leading-none">{{ row.subject.code }}</td>{% endif %}
                                 <td class="px-2 py-0.5 font-bold text-[10px] uppercase text-slate-900 truncate leading-tight">{{ row.subject.name }}</td>
                                 {% for term in terms %}
                                     {% for a in term_assessments|get_item:term %}
@@ -326,6 +339,10 @@
 
                 <!-- Points + mean summary bar (same as report card) -->
                 <div class="theme-bg-light px-2 py-0.5 rounded-lg border theme-border-light flex items-center justify-between">
+                    <div class="flex items-baseline gap-1.5">
+                        <span class="text-[7.5px] font-black text-slate-600 uppercase tracking-[0.1em]">Total Points</span>
+                        <span class="text-[11px] font-black theme-accent">{{ report.overall_total_points|default:"—" }}</span>
+                    </div>
                     <div class="flex items-baseline gap-1.5">
                         <span class="text-[7.5px] font-black text-slate-600 uppercase tracking-[0.1em]">Average Points</span>
                         <span class="text-[11px] font-black theme-accent">{{ report.overall_points }}</span>

@@ -7,7 +7,6 @@
     .anl-page .s-kpis { grid-template-columns: repeat(3, 1fr); }
     .anl-levels { display:flex; gap:4px; flex-wrap:wrap; }
     .anl-lv { font-size:11px; border:1px solid var(--border); border-radius:4px; padding:2px 7px; color:var(--muted); }
-    .anl-subjbox { max-height:140px; overflow-y:auto; border:1px solid var(--border); border-radius:6px; padding:6px; }
     .anl-twrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .anl-twrap .s-table { min-width: 560px; }
     @media (max-width: 640px) {
@@ -40,12 +39,8 @@
           <div class="s-field"><label>Grade</label><select name="grade" required class="s-select" style="max-width:none;width:100%"><option value="">—</option>{% for g in grades %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select></div>
           <div class="s-field"><label>Label</label><input name="name" class="s-input" placeholder="KJSEA 2026"></div>
         </div>
-        <div class="s-field"><label>Learning areas</label>
-          <div class="anl-subjbox">
-            {% for s in subjects %}<label style="display:flex;align-items:center;gap:8px;padding:5px 8px;font-size:13px;cursor:pointer"><input type="checkbox" name="subjects" value="{{ s.id }}" style="accent-color:var(--accent)"> {{ s.name }}</label>{% endfor %}
-          </div>
-        </div>
-        <button class="s-btn s-btn-primary" type="submit">Create setup &amp; results batch</button>
+        <p class="s-cell-muted" style="font-size:12px;margin:10px 0 0">Learning areas are taken automatically from the grade's subject setup — adjust them under Subject Setup if needed.</p>
+        <button class="s-btn s-btn-primary" type="submit" style="margin-top:12px">Create setup &amp; results batch</button>
       </form>
     </details>
 
@@ -68,7 +63,7 @@
     </table>
     </div>
     {% else %}
-    <div class="s-empty"><p>No exam setups yet.</p><p class="s-empty-sub">Create one above — pick the exam type, grade and learning areas.</p></div>
+    <div class="s-empty"><p>No exam setups yet.</p><p class="s-empty-sub">Create one above — pick the exam type and grade; learning areas come from the grade's subject setup.</p></div>
     {% endif %}
   </div>
 </div>

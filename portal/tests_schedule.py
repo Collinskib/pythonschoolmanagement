@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from .models import (
     ExamDay, ExamPaper, ExamSchedule, ExamSession, GradeCategory,
-    GradeDefinition, School, Subject, User,
+    GradeDefinition, School, SchoolBranding, Subject, User,
 )
 
 
@@ -82,6 +82,17 @@ class CustomPaperTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "English Paper 1")
         self.assertContains(resp, "custom")
+
+    def test_detail_page_shows_school_logo_watermark(self):
+        # FB-2026-00153 — the schedule sheet carries the school logo as a
+        # faint watermark behind the timetable.
+        SchoolBranding.objects.create(
+            school=self.school, logo='branding/logo.png')
+        resp = self.client.get(
+            reverse("portal:schedule_detail", args=[self.sched.pk]),
+            HTTP_HOST="127.0.0.1")
+        self.assertContains(resp, "wm-logo")
+        self.assertContains(resp, "branding/logo.png")
 
     def test_timetable_pdf_includes_custom_paper(self):
         """FB-2026-00016: a custom paper's name must appear in the

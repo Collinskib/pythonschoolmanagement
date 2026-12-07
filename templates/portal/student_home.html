@@ -51,11 +51,13 @@
         <h2 class="font-black text-slate-900 mb-4">School Newsletters</h2>
         <div class="space-y-2">
             {% for n in newsletters %}
-            <div class="p-3 rounded-xl bg-slate-50">
-                <p class="font-bold text-slate-900 text-sm">{{ n.title }}</p>
-                <p class="text-[10px] text-slate-400 font-bold">{{ n.published_at|date:'d M Y' }}</p>
-                {% if n.body %}<p class="text-xs text-slate-500 font-semibold mt-1">{{ n.body|truncatewords:40 }}</p>{% endif %}
-            </div>
+            <a href="{% url 'portal:student_newsletter' n.pk %}" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
+                <div>
+                    <p class="font-bold text-slate-900 text-sm">{{ n.title }}</p>
+                    <p class="text-[10px] text-slate-400 font-bold">{{ n.published_at|date:'d M Y' }}</p>
+                </div>
+                <span class="text-xs font-black text-emerald-600">Read</span>
+            </a>
             {% endfor %}
         </div>
     </div>

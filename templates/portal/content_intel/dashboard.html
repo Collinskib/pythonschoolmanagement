@@ -1,0 +1,117 @@
+{% extends "portal/base.html" %}
+{% block title %}Content Intelligence | Mwalimu Ease{% endblock %}
+{% block meta_description %}Internal content pipeline dashboard.{% endblock %}
+{% block extra_css %}
+<style>
+.ci-wrap{max-width:1200px;margin:0 auto;padding:2rem 1rem 4rem;font-family:inherit}
+.ci-h1{font-size:1.6rem;font-weight:700;margin-bottom:.25rem}
+.ci-sub{color:#6b7280;font-size:.9rem;margin-bottom:1.75rem}
+.ci-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.75rem;margin-bottom:2rem}
+.ci-card{border:1px solid #e5e7eb;border-radius:10px;padding:.9rem 1rem;background:#fff}
+.ci-card .n{font-size:1.5rem;font-weight:700}
+.ci-card .l{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280}
+.ci-table{width:100%;border-collapse:collapse;font-size:.85rem;background:#fff}
+.ci-table th,.ci-table td{padding:.55rem .6rem;border-bottom:1px solid #eef0f2;text-align:left;vertical-align:top}
+.ci-table th{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:#6b7280}
+.ci-badge{display:inline-block;padding:.1rem .5rem;border-radius:99px;font-size:.72rem;font-weight:600}
+.ci-b-disc{background:#eef2ff;color:#3730a3}.ci-b-appr{background:#dcfce7;color:#166534}
+.ci-b-prog{background:#fef9c3;color:#854d0e}.ci-b-pub{background:#d1fae5;color:#065f46}
+.ci-b-fail{background:#fee2e2;color:#991b1b}.ci-b-rej{background:#f3f4f6;color:#6b7280}
+.ci-score{font-variant-numeric:tabular-nums;font-weight:700}
+.ci-actions form{display:inline}
+.ci-btn{border:1px solid #d1d5db;background:#fff;border-radius:6px;padding:.15rem .5rem;font-size:.75rem;cursor:pointer;margin-right:.25rem}
+.ci-btn:hover{background:#f3f4f6}
+.ci-grid2{display:grid;grid-template-columns:2fr 1fr;gap:2rem}
+@media(max-width:900px){.ci-grid2{grid-template-columns:1fr}}
+.ci-h2{font-size:1.05rem;font-weight:700;margin:2rem 0 .75rem}
+.ci-ev{color:#6b7280;font-size:.78rem}
+</style>
+{% endblock %}
+{% block content %}
+<div class="ci-wrap">
+  <h1 class="ci-h1">Content Intelligence</h1>
+  <p class="ci-sub">Discovery → scoring → production → publish pipeline. {{ published_count }} posts live on /news/.</p>
+
+  <div class="ci-cards">
+    <div class="ci-card"><div class="n">{{ funnel.total }}</div><div class="l">Opportunities</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.discovered }}</div><div class="l">Discovered</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.unresearched }}</div><div class="l">Unresearched</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.approved }}</div><div class="l">Approved</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.in_progress }}</div><div class="l">In progress</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.published }}</div><div class="l">Published</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.tools }}</div><div class="l">Tools shipped</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.resources }}</div><div class="l">Resources</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.refresh_queue }}</div><div class="l">Need updates</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.awaiting_verification }}</div><div class="l">Verify first</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.failed }}</div><div class="l">Failed</div></div>
+    <div class="ci-card"><div class="n">{{ funnel.rejected }}</div><div class="l">Rejected</div></div>
+  </div>
+
+  <div class="ci-grid2">
+    <div>
+      <h2 class="ci-h2">Opportunity queue (top 60)</h2>
+      <table class="ci-table">
+        <thead><tr><th>Score</th><th>Topic / evidence</th><th>Type</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for o in queue %}
+          <tr>
+            <td class="ci-score">{{ o.priority_score|floatformat:1 }}</td>
+            <td>
+              <strong>{{ o.proposed_headline|default:o.topic }}</strong><br>
+              <span class="ci-ev">
+                kw: {{ o.primary_keyword }} · intent: {{ o.search_intent }}
+                {% if o.evidence.gsc_impressions %}· {{ o.evidence.gsc_impressions }} imp{% if o.evidence.position %} @ pos {{ o.evidence.position|floatformat:0 }}{% endif %}{% endif %}
+                {% if o.discovered_via %}· via {{ o.discovered_via }}{% endif %}
+                {% if o.requires_verification %}· ⚠ verify facts{% endif %}
+              </span>
+              {% if o.content_gaps %}<br><span class="ci-ev">{{ o.content_gaps|truncatewords:18 }}</span>{% endif %}
+            </td>
+            <td>{{ o.get_work_type_display }}</td>
+            <td><span class="ci-badge ci-b-{{ o.status|slice:':4' }}">{{ o.get_status_display }}</span></td>
+            <td class="ci-actions">
+              {% if o.status == 'discovered' %}
+              <form method="post">{% csrf_token %}<input type="hidden" name="pk" value="{{ o.pk }}"><button class="ci-btn" name="action" value="approve">Approve</button></form>
+              <form method="post">{% csrf_token %}<input type="hidden" name="pk" value="{{ o.pk }}"><button class="ci-btn" name="action" value="reject">Reject</button></form>
+              {% elif o.status == 'rejected' or o.status == 'failed' %}
+              <form method="post">{% csrf_token %}<input type="hidden" name="pk" value="{{ o.pk }}"><button class="ci-btn" name="action" value="reopen">Reopen</button></form>
+              {% endif %}
+              <form method="post">{% csrf_token %}<input type="hidden" name="pk" value="{{ o.pk }}"><input type="number" name="score" value="{{ o.priority_score|floatformat:0 }}" step="1" style="width:3.2rem;font-size:.75rem"><button class="ci-btn" name="action" value="priority">Set</button></form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h2 class="ci-h2">Gaps by pillar</h2>
+      <table class="ci-table">
+        <thead><tr><th>Pillar</th><th>Queue</th><th>Published</th></tr></thead>
+        <tbody>
+        {% for name, g in gaps.items %}
+          <tr><td>{{ name }}</td><td>{{ g.discovered|add:g.approved|default:0 }}</td><td>{{ g.published|default:0 }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+
+      <h2 class="ci-h2">Top pages (latest GSC snapshot)</h2>
+      <table class="ci-table">
+        <thead><tr><th>Page</th><th>Imp</th><th>Clk</th><th>Pos</th></tr></thead>
+        <tbody>
+        {% for s in snapshots %}
+          <tr><td class="ci-ev" style="word-break:break-all">{{ s.page|truncatechars:60 }}</td><td>{{ s.impressions }}</td><td>{{ s.clicks }}</td><td>{{ s.position|floatformat:0 }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+
+      <h2 class="ci-h2">Recently published</h2>
+      <table class="ci-table">
+        <tbody>
+        {% for p in recent_published %}
+          <tr><td><a href="{{ p.get_absolute_url }}" target="_blank">{{ p.title|truncatechars:52 }}</a><br><span class="ci-ev">{{ p.created_at|date:"M j" }} · {{ p.category.name }}</span></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% comment %}
+Storage notice for portal upload screens (Tailwind).
+Context: storage_notice (dict|None).
+{% endcomment %}
+{% if storage_notice %}
+{% if storage_notice.over_quota %}
+<div class="mb-5 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-800">
+    <p class="font-black uppercase tracking-widest text-[11px] mb-1">Too many files uploaded to the Hub</p>
+    <p><strong>{{ storage_notice.upload_count }} files</strong> have been uploaded
+    (advisory limit: {{ storage_notice.upload_warn_count }}). Uploads consume
+    limited server space on shared hosting. Please host
+    files externally and paste the link instead. Files on this server can be lost
+    if the disk fills up or the site is compromised.
+    {% if storage_notice.level != 'ok' %}
+    Disk space is also running low: only {{ storage_notice.free_gb }} GiB free of
+    {{ storage_notice.total_gb }} GiB ({{ storage_notice.used_pct }}% used).
+    {% endif %}</p>
+</div>
+{% elif storage_notice.level != 'ok' %}
+<div class="mb-5 rounded-2xl border px-5 py-4 text-sm font-semibold {% if storage_notice.level == 'critical' %}bg-rose-50 border-rose-200 text-rose-800{% else %}bg-amber-50 border-amber-200 text-amber-800{% endif %}">
+    <p class="font-black uppercase tracking-widest text-[11px] mb-1">Server storage running low</p>
+    <p>Only <strong>{{ storage_notice.free_gb }} GiB</strong> free of {{ storage_notice.total_gb }} GiB
+    ({{ storage_notice.used_pct }}% used){% if storage_notice.media_gb != None %}; uploaded files use {{ storage_notice.media_gb }} GiB{% endif %}.
+    Do not upload large files. Host them externally and paste the link instead. Files on this
+    server can be lost if the disk fills up or the site is compromised.</p>
+</div>
+{% endif %}
+{% endif %}

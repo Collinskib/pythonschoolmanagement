@@ -1,0 +1,669 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}CBE Points Calculator Kenya 2026/2027 – KJSEA Calculator | Mwalimu Ease{% endblock %}
+{% block meta_description %}Free CBE points calculator for Kenyan parents and learners. Convert KJSEA achievement levels (EE1–BE2) to points, see your subject breakdown and estimate the 20/20/60 placement weighting — instantly, in your browser.{% endblock %}
+{% block og_title %}CBE Points Calculator Kenya – Calculate Your KJSEA Points | Mwalimu Ease{% endblock %}
+{% block og_description %}Enter your KJSEA achievement levels and instantly see points per learning area, your total, and how the 20% KPSEA + 20% SBA + 60% KJSEA weighting works for senior school placement.{% endblock %}
+{% block twitter_title %}CBE Points Calculator Kenya | Mwalimu Ease{% endblock %}
+{% block twitter_description %}Convert KJSEA achievement levels to CBE points instantly — free, private, no sign-up.{% endblock %}
+
+{% block extra_css %}
+{% include 'portal/public/partials/tool_styles.html' %}
+<style>
+    /* Calculator layout — defined here because the Tailwind build is static. */
+    @media (min-width: 1024px) {
+        .cbe-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 1.5rem; align-items: start; }
+        .cbe-sticky { position: sticky; top: 6rem; }
+        .cbe-h1 { font-size: 3rem; line-height: 1.08; }
+    }
+
+    @media print {
+        .lp-nav, .no-print, .animated-bg, footer, .lp-mobile-menu { display: none !important; }
+        body { background: #fff !important; }
+        /* Show only the printable results table. */
+        #main > .max-w-5xl > :not(#print-results) { display: none !important; }
+        #print-results { display: block !important; }
+    }
+    #print-results { display: none; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+
+<main class="pt-32 pb-20 px-4 sm:px-6" id="main">
+    <div class="max-w-5xl mx-auto">
+
+        <!-- ============ HERO ============ -->
+        <header class="text-center mb-10">
+            <p class="cbe-eyebrow">Free tool for Kenyan parents &amp; learners</p>
+            <h1 class="text-3xl sm:text-4xl cbe-h1 font-extrabold tracking-tight mt-2" style="color:#103741;">
+                CBE Points Calculator Kenya — Calculate Your KJSEA Points
+            </h1>
+            <p class="mt-4 max-w-2xl mx-auto text-base cbe-hero-sub" style="color:#3d5a64;">
+                Enter the achievement levels on your learner's KJSEA report and instantly convert
+                them to points — per learning area, in total, and with the official
+                20&#8202;%&#8202;KPSEA + 20&#8202;%&#8202;SBA + 60&#8202;%&#8202;KJSEA weighting explained.
+            </p>
+            <p class="mt-3 text-xs" style="color:#7d97a0;">
+                Runs entirely in your browser — no sign-up, nothing you type is sent anywhere.
+            </p>
+        </header>
+
+        <!-- ============ CALCULATOR ============ -->
+        <section id="calculator" aria-label="KJSEA points calculator">
+            <div class="cbe-grid">
+
+                <!-- Input card -->
+                <div class="cbe-card p-5 sm:p-6">
+                    <div class="flex items-center justify-between gap-3 flex-wrap mb-1">
+                        <h2 class="text-lg font-extrabold" style="color:#103741;">1. Enter achievement levels</h2>
+                        <span id="entered-count" class="text-xs font-bold px-2.5 py-1 rounded-full" style="background:#E8F4F8;color:#1d6a8f;">0 of 9 entered</span>
+                    </div>
+                    <p class="text-sm mb-4" style="color:#5b7a84;">
+                        Pick the level printed next to each learning area on the KJSEA report
+                        (for example <strong>EE2</strong> or <strong>ME1</strong>).
+                    </p>
+
+                    <form id="cbe-form" onsubmit="return false;">
+                        <div class="space-y-2.5" id="subject-rows"></div>
+
+                        <div class="mt-5 pt-4 flex flex-wrap gap-2.5 no-print" style="border-top:1px solid #eef4f6;">
+                            <button type="button" id="btn-sample" class="cbe-btn cbe-btn-ghost">Try a sample learner</button>
+                            <button type="button" id="btn-reset" class="cbe-btn cbe-btn-ghost">Reset</button>
+                            <button type="button" id="btn-print" class="cbe-btn cbe-btn-primary">
+                                <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                                Print / save PDF
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Results card -->
+                <div class="cbe-card p-5 sm:p-6 cbe-sticky" aria-live="polite">
+                    <h2 class="text-lg font-extrabold mb-4" style="color:#103741;">2. Your results</h2>
+                    <div id="results-empty" class="text-sm py-8 text-center" style="color:#7d97a0;">
+                        Select an achievement level above to see points here.
+                    </div>
+                    <div id="results-panel" style="display:none;">
+                        <div class="text-center py-4 rounded-xl mb-4" style="background:linear-gradient(135deg,#E8F4F8,#fdfefe);border:1px solid #dcebef;">
+                            <div class="text-xs font-bold uppercase tracking-widest mb-1" style="color:#4d9dbb;">Total points</div>
+                            <div class="text-4xl font-extrabold" style="color:#103741;"><span id="total-points">0</span><span class="text-lg font-bold" style="color:#7d97a0;"> / <span id="total-max">72</span></span></div>
+                            <div id="total-note" class="text-xs mt-1" style="color:#7d97a0;"></div>
+                        </div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-sm font-bold" style="color:#103741;">Average per learning area</span>
+                            <span class="text-sm font-extrabold" id="avg-points" style="color:#103741;">—</span>
+                        </div>
+                        <div class="text-xs mb-4" id="avg-note" style="color:#7d97a0;"></div>
+                        <div class="mb-1.5 text-xs font-bold uppercase tracking-wider" style="color:#4d9dbb;">Level mix</div>
+                        <div class="dist-bar mb-2" role="img" aria-label="Distribution of achievement levels">
+                            <div id="dist-ee" style="background:#3d9e6b;width:0%"></div>
+                            <div id="dist-me" style="background:#5b9bd5;width:0%"></div>
+                            <div id="dist-ae" style="background:#e8b23a;width:0%"></div>
+                            <div id="dist-be" style="background:#d96a6a;width:0%"></div>
+                        </div>
+                        <div id="dist-legend" class="text-xs mb-4" style="color:#5b7a84;"></div>
+                        <div class="mb-1.5 text-xs font-bold uppercase tracking-wider" style="color:#4d9dbb;">Breakdown</div>
+                        <ul id="breakdown" class="text-sm divide-y" style="border-color:#eef4f6;"></ul>
+                        <p class="text-xs mt-4 leading-relaxed" style="color:#7d97a0;">
+                            KNEC reports each learning area separately — a summed total is for your
+                            personal reference, not an official aggregate score.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Placement weighting estimator -->
+            <div class="cbe-card p-5 sm:p-6 mt-6">
+                <h2 class="text-lg font-extrabold mb-1" style="color:#103741;">3. Placement weighting estimate <span class="text-xs font-bold ml-1 px-2 py-0.5 rounded-full" style="vertical-align:middle;background:#fdf0d7;color:#935f0e;">unofficial</span></h2>
+                <p class="text-sm mb-4" style="color:#5b7a84;">
+                    The Ministry of Education combines <strong>20% KPSEA</strong> (Grade 6),
+                    <strong>20% school-based assessments</strong> (Grades 7–8) and
+                    <strong>60% KJSEA</strong> (Grade 9) for senior school placement.
+                    Enter the level on each report to see the weighted estimate.
+                </p>
+                <div class="grid sm:grid-cols-3 gap-4">
+                    <div>
+                        <label for="w-kpsea" class="text-xs font-bold block mb-1.5" style="color:#103741;">KPSEA result (Grade 6) <span class="font-normal" style="color:#7d97a0;">— 20%</span></label>
+                        <select id="w-kpsea" class="cbe-level-select">
+                            <option value="">Not selected</option>
+                            <option value="7.5">EE — Exceeding Expectation</option>
+                            <option value="5.5">ME — Meeting Expectation</option>
+                            <option value="3.5">AE — Approaching Expectation</option>
+                            <option value="1.5">BE — Below Expectation</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="w-sba" class="text-xs font-bold block mb-1.5" style="color:#103741;">School assessments (Grades 7–8) <span class="font-normal" style="color:#7d97a0;">— 20%</span></label>
+                        <select id="w-sba" class="cbe-level-select">
+                            <option value="">Not selected</option>
+                            <option value="7.5">EE — Exceeding Expectation</option>
+                            <option value="5.5">ME — Meeting Expectation</option>
+                            <option value="3.5">AE — Approaching Expectation</option>
+                            <option value="1.5">BE — Below Expectation</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="w-kjsea" class="text-xs font-bold block mb-1.5" style="color:#103741;">KJSEA average (Grade 9) <span class="font-normal" style="color:#7d97a0;">— 60%</span></label>
+                        <div class="cbe-level-select" style="background-color:#f6fafc;">
+                            <span id="w-kjsea-val">— auto from step 1 —</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="w-result" class="mt-5 pt-4" style="border-top:1px solid #eef4f6;display:none;">
+                    <div class="flex flex-wrap items-baseline gap-x-3">
+                        <span class="text-sm font-bold" style="color:#103741;">Weighted estimate:</span>
+                        <span class="text-2xl font-extrabold" style="color:#1d6a8f;"><span id="w-score">0</span> / 8</span>
+                        <span id="w-level" class="text-sm font-bold" style="color:#4d9dbb;"></span>
+                    </div>
+                    <p id="w-parts" class="text-xs mt-1.5" style="color:#7d97a0;"></p>
+                </div>
+                <p class="text-xs mt-4 leading-relaxed p-3 rounded-lg" style="background:#fdf8ee;color:#7a621f;border:1px solid #f0e3bb;">
+                    <strong>Please note:</strong> this is a personal estimate only. KNEC does not publish the
+                    exact method used to combine the three components, and senior school placement also
+                    considers pathway choices, subject performance and school capacity. This figure does not
+                    predict or guarantee placement — always rely on the official report and the Ministry of
+                    Education placement outcome.
+                </p>
+            </div>
+        </section>
+
+        <!-- Print-only results -->
+        <section id="print-results" aria-label="Printable results">
+            <h2 style="font-size:1.2rem;font-weight:800;margin-bottom:0.5rem;">CBE Points Summary — Mwalimu Ease</h2>
+            <p style="font-size:0.8rem;color:#555;margin-bottom:1rem;">Generated on <span id="print-date"></span> at mwalimuease.com/cbe-points-calculator/</p>
+            <table style="width:100%;border-collapse:collapse;font-size:0.85rem;">
+                <thead><tr>
+                    <th style="text-align:left;border-bottom:2px solid #103741;padding:6px 4px;">Learning area</th>
+                    <th style="text-align:left;border-bottom:2px solid #103741;padding:6px 4px;">Level</th>
+                    <th style="text-align:right;border-bottom:2px solid #103741;padding:6px 4px;">Points</th>
+                </tr></thead>
+                <tbody id="print-tbody"></tbody>
+                <tfoot><tr>
+                    <td colspan="2" style="font-weight:800;border-top:2px solid #103741;padding:8px 4px;">Total (personal reference)</td>
+                    <td id="print-total" style="font-weight:800;border-top:2px solid #103741;padding:8px 4px;text-align:right;"></td>
+                </tr></tfoot>
+            </table>
+            <p style="font-size:0.75rem;color:#666;margin-top:1rem;">This summary is for personal reference. KNEC reports each learning area separately; placement is determined by the Ministry of Education.</p>
+        </section>
+
+        <!-- ============ SECTION 2: GRADING SYSTEM ============ -->
+        <section id="grading-system" class="mt-16 cbe-prose">
+            <p class="cbe-eyebrow">The basics</p>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-4" style="color:#103741;">Understanding the CBE grading system</h2>
+            <p>
+                Under Competency-Based Education, KNEC no longer reports a single mark per subject.
+                Every learning area is scored on an <strong>eight-point scale</strong>: the four
+                familiar CBE bands — Exceeding, Meeting, Approaching and Below Expectation — each
+                split into two levels. Point 8 (EE1) is the highest, point 1 (BE2) the lowest.
+            </p>
+            <div class="cbe-card overflow-hidden mt-5">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr style="background:#103741;color:#fff;">
+                            <th class="text-left px-4 py-3 font-bold">Level</th>
+                            <th class="text-left px-4 py-3 font-bold">Descriptor</th>
+                            <th class="text-right px-4 py-3 font-bold">Points</th>
+                            <th class="text-right px-4 py-3 font-bold hidden cbe-show-sm">Reported mark range*</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y" style="border-color:#eef4f6;">
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1c6b41;">EE1</td><td class="px-4 py-2.5">Exceeding Expectation</td><td class="px-4 py-2.5 text-right font-bold">8</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">90–100%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1c6b41;">EE2</td><td class="px-4 py-2.5">Exceeding Expectation</td><td class="px-4 py-2.5 text-right font-bold">7</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">75–89%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1d5b8f;">ME1</td><td class="px-4 py-2.5">Meeting Expectation</td><td class="px-4 py-2.5 text-right font-bold">6</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">58–74%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#1d5b8f;">ME2</td><td class="px-4 py-2.5">Meeting Expectation</td><td class="px-4 py-2.5 text-right font-bold">5</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">41–57%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#935f0e;">AE1</td><td class="px-4 py-2.5">Approaching Expectation</td><td class="px-4 py-2.5 text-right font-bold">4</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">31–40%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#935f0e;">AE2</td><td class="px-4 py-2.5">Approaching Expectation</td><td class="px-4 py-2.5 text-right font-bold">3</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">21–30%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#a02c2c;">BE1</td><td class="px-4 py-2.5">Below Expectation</td><td class="px-4 py-2.5 text-right font-bold">2</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">11–20%</td></tr>
+                        <tr><td class="px-4 py-2.5 font-extrabold" style="color:#a02c2c;">BE2</td><td class="px-4 py-2.5">Below Expectation</td><td class="px-4 py-2.5 text-right font-bold">1</td><td class="px-4 py-2.5 text-right hidden cbe-show-sm" style="color:#5b7a84;">0–10%</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-xs mt-2" style="color:#7d97a0;">
+                * The points and descriptors come from KNEC's official KJSEA results communication
+                (circular KNEC/EA/EM/KJSEA/KPLEA/RSLT/2025/001). The percentage ranges were reported in
+                Kenyan press coverage of the December 2025 results release — treat them as a guide, not
+                an official cut-off table.
+            </p>
+        </section>
+
+        <!-- ============ SECTION 3: HOW POINTS ARE CALCULATED ============ -->
+        <section id="how-it-works" class="mt-16 cbe-prose">
+            <p class="cbe-eyebrow">Step by step</p>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-4" style="color:#103741;">How CBE points are calculated</h2>
+            <h3>Step 1 — read the level on each learning area</h3>
+            <p>
+                A KJSEA report lists every learning area with a descriptor and a point, for example
+                <em>"English — 7 (EE2)"</em>. The point is the only number you need: it already
+                reflects the learner's raw score converted to the eight-point scale.
+            </p>
+            <h3>Step 2 — check per-learning-area performance</h3>
+            <p>
+                Points tell you where the learner is strongest. A 7 or 8 (EE) means they exceeded
+                grade expectations; 5–6 (ME) means they are solidly on track; 3–4 (AE) means parts
+                are secure but more practice is needed; 1–2 (BE) flags an area that needs targeted
+                support.
+            </p>
+            <h3>Step 3 — the placement weighting (20 / 20 / 60)</h3>
+            <p>
+                For senior school (Grade 10) placement, the Ministry of Education combines three
+                assessment stages — as confirmed in the Ministry's December 2025 placement statement
+                and the Cabinet Secretary's KJSEA release speech:
+            </p>
+            <ul>
+                <li><strong>20%</strong> — KPSEA result from Grade 6</li>
+                <li><strong>20%</strong> — school-based assessments (SBA) recorded in Grades 7 and 8</li>
+                <li><strong>60%</strong> — the KJSEA summative assessment in Grade 9</li>
+            </ul>
+            <h3>Step 4 — understand what the "total" is (and isn't)</h3>
+            <p>
+                Adding the nine learning-area points gives a figure out of 72 — useful for comparing
+                a learner's own progress over time. But KNEC is explicit that this sum is
+                <strong>not an official aggregate score</strong>: official reports describe performance
+                per learning area and per pathway, and placement uses the weighted components above
+                together with pathway choices and school capacity.
+            </p>
+            <h3>A worked example</h3>
+            <p>
+                A learner who gets ME1 (6 pts) in every one of the nine learning areas finishes with
+                9 × 6 = <strong>54 of 72</strong> points — a steady, on-track profile. A learner with
+                EE2, EE1, ME1, ME1, ME2, ME1, AE1, ME1, EE2 collects 56 of 72, with visible strengths
+                in Mathematics and the sciences — relevant when weighing a STEM pathway.
+            </p>
+        </section>
+
+        <!-- ============ SECTION 4: UNDERSTANDING RESULTS ============ -->
+        <section id="understanding-results" class="mt-16 cbe-prose">
+            <p class="cbe-eyebrow">Making sense of the report</p>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-4" style="color:#103741;">Understanding your results</h2>
+            <p>
+                CBE reports are deliberately descriptive. There is no "pass mark", no class position
+                and no mean grade — the report describes what a learner can do, which is what senior
+                schools and parents actually need.
+            </p>
+            <ul>
+                <li><strong>EE (7–8):</strong> the learner exceeds grade expectations and can apply skills in new situations.</li>
+                <li><strong>ME (5–6):</strong> the learner does what the grade expects, consistently — a healthy, on-track result.</li>
+                <li><strong>AE (3–4):</strong> some competencies are secure; targeted practice will move the learner up.</li>
+                <li><strong>BE (1–2):</strong> the learner needs structured support in that learning area — not a "fail", but a flag to act on.</li>
+            </ul>
+            <p>
+                When comparing two learners, look at the <em>pattern</em> of levels rather than a
+                single total: a strong pathway fit matters more than an extra point overall.
+            </p>
+        </section>
+
+        <!-- ============ SECTION 5: PATHWAYS ============ -->
+        <section id="pathways" class="mt-16">
+            <p class="cbe-eyebrow">Grade 10 and beyond</p>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-4" style="color:#103741;">Understanding senior school pathways</h2>
+            <p class="cbe-prose" style="color:#3d5a64;">
+                In Grade 9 every learner selects one of three pathways, then picks a three-subject
+                combination and up to 12 senior school choices. Placement weighs assessment
+                performance alongside interests and each school's capacity.
+            </p>
+            <div class="grid sm:grid-cols-3 gap-4 mt-5">
+                <div class="cbe-card p-5" style="border-top:4px solid #3d9e6b;">
+                    <h3 class="font-extrabold mb-1.5" style="color:#103741;">STEM</h3>
+                    <p class="text-sm" style="color:#3d5a64;">Science, Technology, Engineering and Mathematics — for learners strong in Integrated Science, Mathematics and Pre-Technical Studies, heading toward engineering, health, ICT and applied-science careers.</p>
+                </div>
+                <div class="cbe-card p-5" style="border-top:4px solid #5b9bd5;">
+                    <h3 class="font-extrabold mb-1.5" style="color:#103741;">Social Sciences</h3>
+                    <p class="text-sm" style="color:#3d5a64;">Languages, humanities and business — suits learners strong in English, Kiswahili and Social Studies, toward law, education, business and public-service careers.</p>
+                </div>
+                <div class="cbe-card p-5" style="border-top:4px solid #e8b23a;">
+                    <h3 class="font-extrabold mb-1.5" style="color:#103741;">Arts &amp; Sports Science</h3>
+                    <p class="text-sm" style="color:#3d5a64;">Creative and physical disciplines — for learners strong in Creative Arts &amp; Sports, toward media, design, performing arts and sports-science careers.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ SECTION 6: FAQ ============ -->
+        <section id="faq" class="mt-16">
+            <p class="cbe-eyebrow">Quick answers</p>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-4" style="color:#103741;">Frequently asked questions</h2>
+            <div class="cbe-card px-5">
+                <details class="cbe-faq">
+                    <summary>How do I calculate CBE points in Kenya?</summary>
+                    <div class="faq-body">Read the achievement level printed beside each learning area on the KJSEA report and convert it to points using the eight-point scale (EE1 = 8 down to BE2 = 1). Add the points for a personal-reference total out of 72. Our calculator above does the conversion and breakdown for you.</div>
+                </details>
+                <details class="cbe-faq">
+                    <summary>How many points is EE1 in CBE?</summary>
+                    <div class="faq-body">EE1 is <strong>8 points</strong> — the highest achievement level, meaning the learner exceeded expectations at the top of the band (reported as roughly 90–100%).</div>
+                </details>
+                <details class="cbe-faq">
+                    <summary>What is the highest CBE achievement level?</summary>
+                    <div class="faq-body">EE1 (Exceeding Expectation 1), worth 8 points. A learner scoring EE1 in all nine learning areas would total 72 of 72.</div>
+                </details>
+                <details class="cbe-faq">
+                    <summary>What is the difference between EE1 and EE2?</summary>
+                    <div class="faq-body">Both sit inside Exceeding Expectation. EE1 (8 points) is the upper half of the band — reported around 90–100% — while EE2 (7 points) is the lower half, around 75–89%.</div>
+                </details>
+                <details class="cbe-faq">
+                    <summary>How are KJSEA points calculated?</summary>
+                    <div class="faq-body">KNEC converts each learner's raw score in every learning area into one of eight achievement levels, then reports the corresponding point (1–8). The final Grade 9 outcome also blends the KJSEA with earlier assessment stages for placement purposes.</div>
+                </details>
+                <details class="cbe-faq">
+                    <summary>How does KPSEA contribute to senior school placement?</summary>
+                    <div class="faq-body">The Grade 6 KPSEA contributes <strong>20%</strong> of the assessment used for Grade 10 placement. KPSEA itself did not select junior schools — every learner transitioned to Grade 7 — but it now forms part of the weighted senior-school assessment.</div>
+                </details>
+                <details class="cbe-faq">
+                    <summary>How much do Grade 7 and Grade 8 assessments contribute?</summary>
+                    <div class="faq-body">School-based assessments recorded by teachers across Grades 7 and 8 contribute <strong>20%</strong> of the placement assessment, alongside KPSEA's 20% and KJSEA's 60%.</div>
+                </details>
+                <details class="cbe-faq">
+                    <summary>How does KJSEA affect Grade 10 placement?</summary>
+                    <div class="faq-body">KJSEA is the largest single component — <strong>60%</strong> of the weighted assessment. Placement also factors in the pathway a learner selected (STEM, Social Sciences or Arts &amp; Sports), their three-subject combination, their ranked school choices and each school's capacity.</div>
+                </details>
+                <details class="cbe-faq">
+                    <summary>What are the CBE pathways in Kenya?</summary>
+                    <div class="faq-body">Three pathways begin in Grade 10: <strong>STEM</strong> (science, technology, engineering, mathematics), <strong>Social Sciences</strong> (humanities, languages, business) and <strong>Arts &amp; Sports Science</strong> (creative and physical disciplines). Learners choose a pathway in Grade 9 with guidance from teachers and parents.</div>
+                </details>
+                <details class="cbe-faq">
+                    <summary>Can I calculate my child's CBE points online?</summary>
+                    <div class="faq-body">Yes — that is exactly what this page does. Enter the levels from the report above; the points, total and breakdown update instantly. Nothing is uploaded or stored, so the learner's results stay private.</div>
+                </details>
+            </div>
+            <p class="text-xs mt-4 cbe-prose" style="color:#7d97a0;">
+                Sources: <a href="https://www.education.go.ke/" rel="noopener" target="_blank">Ministry of Education, Kenya</a>;
+                <a href="https://kjsea.knec.ac.ke/" rel="noopener" target="_blank">KNEC KJSEA portal</a>;
+                KNEC circular on issuance of 2025 KJSEA results; Ministry of Education press statement on Grade 9 placement (December 2025);
+                <a href="https://nation.africa/kenya/news/education/how-to-interpret-kjsea-scores--5295992" rel="noopener" target="_blank">Daily Nation — How to interpret KJSEA scores</a>.
+            </p>
+        </section>
+
+        <!-- ============ SECTION 7: MORE FROM MWALIMU EASE ============ -->
+        <section id="more-resources" class="mt-16">
+            <div class="cbe-card p-6 sm:p-8" style="background:linear-gradient(135deg,#f0f8fb,#fff);">
+                <p class="cbe-eyebrow">Keep exploring</p>
+                <h2 class="text-2xl font-extrabold mb-2" style="color:#103741;">More learning resources from Mwalimu Ease</h2>
+                <p class="text-sm mb-5" style="color:#3d5a64;">
+                    Mwalimu Ease is designed to make learning, teaching and educational information
+                    easier to access. Explore our educational resources and useful tools for
+                    learners, parents and teachers. Marking a whole class? Our free
+                    <a href="{% url 'portal:cbe_analyzer' %}" class="res-link">CBE exam analyzer</a>
+                    turns a list of raw marks into rankings, means and the EE1–BE2 distribution.
+                </p>
+                <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <a href="{% url 'portal:blog_home' %}" class="cbe-card p-4 block" style="text-decoration:none;">
+                        <div class="font-bold text-sm mb-1" style="color:#103741;">Mwalimu Insights</div>
+                        <p class="text-xs" style="color:#5b7a84;">CBE guides, school-fee processes and school-operations explainers — including <span class="res-link">how EE1–BE2 points really work</span>.</p>
+                    </a>
+                    <a href="{% url 'portal:mwalimu_hub' %}" class="cbe-card p-4 block" style="text-decoration:none;">
+                        <div class="font-bold text-sm mb-1" style="color:#103741;">Mwalimu Hub</div>
+                        <p class="text-xs" style="color:#5b7a84;">Shared revision papers, notes, videos and assessments uploaded by Kenyan teachers.</p>
+                    </a>
+                    <a href="{% url 'certificates:list' %}" class="cbe-card p-4 block" style="text-decoration:none;">
+                        <div class="font-bold text-sm mb-1" style="color:#103741;">Certificates &amp; verification</div>
+                        <p class="text-xs" style="color:#5b7a84;">Official certificate templates with QR verification and KPSEA/KJSEA document registers.</p>
+                    </a>
+                    <a href="{% url 'portal:landing' %}#features" class="cbe-card p-4 block" style="text-decoration:none;">
+                        <div class="font-bold text-sm mb-1" style="color:#103741;">The whole school office</div>
+                        <p class="text-xs" style="color:#5b7a84;">Marks entry, CBE report cards, fees, timetables and more — see every module on one desk.</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "CBE Points Calculator Kenya",
+    "url": "https://mwalimuease.com/cbe-points-calculator/",
+    "description": "Free calculator that converts KJSEA achievement levels (EE1–BE2) to CBE points, shows a per-subject breakdown and explains the 20% KPSEA + 20% SBA + 60% KJSEA placement weighting.",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KES" },
+    "provider": {
+        "@type": "Organization",
+        "name": "Mwalimu Ease",
+        "url": "https://mwalimuease.com/"
+    }
+}
+</script>
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Mwalimu Ease", "item": "https://mwalimuease.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Tools", "item": "https://mwalimuease.com/tools/" },
+        { "@type": "ListItem", "position": 3, "name": "CBE Points Calculator", "item": "https://mwalimuease.com/cbe-points-calculator/" }
+    ]
+}
+</script>
+
+<script>
+(function () {
+    "use strict";
+
+    // Eight KJSEA achievement levels (KNEC circular KNEC/EA/EM/KJSEA/KPLEA/RSLT/2025/001).
+    var LEVELS = {
+        EE1: { pts: 8, band: 'ee', desc: 'Exceeding Expectation' },
+        EE2: { pts: 7, band: 'ee', desc: 'Exceeding Expectation' },
+        ME1: { pts: 6, band: 'me', desc: 'Meeting Expectation' },
+        ME2: { pts: 5, band: 'me', desc: 'Meeting Expectation' },
+        AE1: { pts: 4, band: 'ae', desc: 'Approaching Expectation' },
+        AE2: { pts: 3, band: 'ae', desc: 'Approaching Expectation' },
+        BE1: { pts: 2, band: 'be', desc: 'Below Expectation' },
+        BE2: { pts: 1, band: 'be', desc: 'Below Expectation' }
+    };
+    var ORDER = ['EE1', 'EE2', 'ME1', 'ME2', 'AE1', 'AE2', 'BE1', 'BE2'];
+
+    // The nine learning areas examined in the 2025 KJSEA.
+    var SUBJECTS = [
+        'English',
+        'Kiswahili / Kenya Sign Language',
+        'Mathematics',
+        'Integrated Science',
+        'Social Studies',
+        'Pre-Technical Studies',
+        'Agriculture & Nutrition',
+        'Creative Arts & Sports',
+        'Religious Education (CRE / IRE / HRE)'
+    ];
+
+    var rowsEl = document.getElementById('subject-rows');
+
+    // Build one labelled row per learning area (semantic form controls — no framework).
+    SUBJECTS.forEach(function (name, i) {
+        var row = document.createElement('div');
+        row.className = 'flex items-center gap-3 py-2 px-3 rounded-lg';
+        row.style.background = i % 2 ? '#f8fbfc' : '#fff';
+
+        var label = document.createElement('label');
+        label.htmlFor = 'subj-' + i;
+        label.className = 'flex-1 text-sm font-semibold';
+        label.style.color = '#103741';
+        label.textContent = name;
+
+        var sel = document.createElement('select');
+        sel.id = 'subj-' + i;
+        sel.className = 'cbe-level-select';
+        sel.style.width = '8.5rem';
+        sel.setAttribute('data-idx', i);
+        var blank = document.createElement('option');
+        blank.value = '';
+        blank.textContent = '— level —';
+        sel.appendChild(blank);
+        ORDER.forEach(function (code) {
+            var o = document.createElement('option');
+            o.value = code;
+            o.textContent = code;
+            sel.appendChild(o);
+        });
+        sel.addEventListener('change', recalc);
+
+        var chip = document.createElement('span');
+        chip.className = 'pts-chip';
+        chip.id = 'chip-' + i;
+        chip.textContent = '—';
+
+        row.appendChild(label);
+        row.appendChild(sel);
+        row.appendChild(chip);
+        rowsEl.appendChild(row);
+    });
+
+    function bandFromAvg(avg) {
+        if (avg >= 6.5) return 'Exceeding Expectation (EE)';
+        if (avg >= 4.5) return 'Meeting Expectation (ME)';
+        if (avg >= 2.5) return 'Approaching Expectation (AE)';
+        return 'Below Expectation (BE)';
+    }
+
+    function recalc() {
+        var total = 0, entered = 0;
+        var dist = { ee: 0, me: 0, ae: 0, be: 0 };
+        var breakdown = [];
+
+        SUBJECTS.forEach(function (name, i) {
+            var sel = document.getElementById('subj-' + i);
+            var chip = document.getElementById('chip-' + i);
+            var code = sel.value;
+            if (code && LEVELS[code]) {
+                var lv = LEVELS[code];
+                total += lv.pts;
+                entered++;
+                dist[lv.band]++;
+                chip.textContent = lv.pts + ' pts';
+                chip.className = 'pts-chip ' + lv.band;
+                breakdown.push({ name: name, code: code, pts: lv.pts, band: lv.band });
+            } else {
+                chip.textContent = '—';
+                chip.className = 'pts-chip';
+            }
+        });
+
+        var countEl = document.getElementById('entered-count');
+        countEl.textContent = entered + ' of ' + SUBJECTS.length + ' entered';
+
+        var panel = document.getElementById('results-panel');
+        var empty = document.getElementById('results-empty');
+        if (!entered) {
+            panel.style.display = 'none';
+            empty.style.display = '';
+        } else {
+            empty.style.display = 'none';
+            panel.style.display = '';
+            document.getElementById('total-points').textContent = total;
+            var maxPts = entered * 8;
+            document.getElementById('total-max').textContent = maxPts;
+            document.getElementById('total-note').textContent =
+                entered === SUBJECTS.length
+                    ? 'All nine learning areas — full KJSEA profile.'
+                    : entered + ' of ' + SUBJECTS.length + ' learning areas entered — add the rest for the full picture.';
+
+            var avg = total / entered;
+            document.getElementById('avg-points').textContent = avg.toFixed(1) + ' / 8';
+            document.getElementById('avg-note').textContent = 'On average the learner is ' + bandFromAvg(avg) + '.';
+
+            var pct = function (n) { return (n / entered * 100).toFixed(1) + '%'; };
+            document.getElementById('dist-ee').style.width = pct(dist.ee);
+            document.getElementById('dist-me').style.width = pct(dist.me);
+            document.getElementById('dist-ae').style.width = pct(dist.ae);
+            document.getElementById('dist-be').style.width = pct(dist.be);
+            var legend = [];
+            if (dist.ee) legend.push(dist.ee + ' EE');
+            if (dist.me) legend.push(dist.me + ' ME');
+            if (dist.ae) legend.push(dist.ae + ' AE');
+            if (dist.be) legend.push(dist.be + ' BE');
+            document.getElementById('dist-legend').textContent = legend.join(' · ');
+
+            var ul = document.getElementById('breakdown');
+            ul.innerHTML = '';
+            breakdown.forEach(function (b) {
+                var li = document.createElement('li');
+                li.className = 'flex items-center justify-between py-2';
+                li.innerHTML = '<span style="color:#103741;">' + b.name + '</span>' +
+                    '<span class="flex items-center gap-2"><span class="level-tag pts-chip ' + b.band + '">' +
+                    b.code + ' · ' + b.pts + ' pts</span></span>';
+                ul.appendChild(li);
+            });
+        }
+
+        // Feed the KJSEA component (60%) of the weighting estimator.
+        var wKjsea = document.getElementById('w-kjsea-val');
+        if (entered) {
+            window._kjseaAvg = total / entered;
+            wKjsea.textContent = window._kjseaAvg.toFixed(1) + ' / 8 (from ' + entered + ' areas)';
+        } else {
+            window._kjseaAvg = null;
+            wKjsea.textContent = '— auto from step 1 —';
+        }
+        recalcWeighting();
+    }
+
+    function recalcWeighting() {
+        var k = parseFloat(document.getElementById('w-kpsea').value);
+        var s = parseFloat(document.getElementById('w-sba').value);
+        var j = window._kjseaAvg;
+        var box = document.getElementById('w-result');
+        if (isNaN(k) || isNaN(s) || j == null) {
+            box.style.display = 'none';
+            return;
+        }
+        // MoE weighting: 20% KPSEA + 20% SBA (Grades 7–8) + 60% KJSEA.
+        // KPSEA/SBA are reported on the four-level scale; the midpoint of each
+        // band's two sub-points (EE 7.5, ME 5.5, AE 3.5, BE 1.5) is used as the
+        // representative point. This is an unofficial approximation — KNEC does
+        // not publish the exact combination method.
+        var composite = 0.2 * k + 0.2 * s + 0.6 * j;
+        box.style.display = '';
+        document.getElementById('w-score').textContent = composite.toFixed(2);
+        document.getElementById('w-level').textContent = '≈ ' + bandFromAvg(composite);
+        document.getElementById('w-parts').textContent =
+            'KPSEA ' + k.toFixed(1) + ' × 20% + SBA ' + s.toFixed(1) + ' × 20% + KJSEA ' + j.toFixed(1) + ' × 60%';
+    }
+
+    document.getElementById('w-kpsea').addEventListener('change', recalcWeighting);
+    document.getElementById('w-sba').addEventListener('change', recalcWeighting);
+
+    document.getElementById('btn-sample').addEventListener('click', function () {
+        var sample = ['EE2', 'ME1', 'EE1', 'ME1', 'ME2', 'ME1', 'ME2', 'AE1', 'EE2'];
+        sample.forEach(function (code, i) { document.getElementById('subj-' + i).value = code; });
+        document.getElementById('w-kpsea').value = '7.5';
+        document.getElementById('w-sba').value = '5.5';
+        recalc();
+        document.getElementById('results-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', function () {
+        SUBJECTS.forEach(function (_, i) { document.getElementById('subj-' + i).value = ''; });
+        document.getElementById('w-kpsea').value = '';
+        document.getElementById('w-sba').value = '';
+        recalc();
+    });
+
+    document.getElementById('btn-print').addEventListener('click', function () {
+        var tbody = document.getElementById('print-tbody');
+        tbody.innerHTML = '';
+        var total = 0;
+        SUBJECTS.forEach(function (name, i) {
+            var code = document.getElementById('subj-' + i).value;
+            var tr = document.createElement('tr');
+            if (code && LEVELS[code]) {
+                total += LEVELS[code].pts;
+                tr.innerHTML = '<td style="padding:5px 4px;border-bottom:1px solid #ddd;">' + name +
+                    '</td><td style="padding:5px 4px;border-bottom:1px solid #ddd;">' + code + ' — ' + LEVELS[code].desc +
+                    '</td><td style="padding:5px 4px;border-bottom:1px solid #ddd;text-align:right;">' + LEVELS[code].pts + '</td>';
+            } else {
+                tr.innerHTML = '<td style="padding:5px 4px;border-bottom:1px solid #ddd;">' + name +
+                    '</td><td style="padding:5px 4px;border-bottom:1px solid #ddd;color:#999;">not entered</td>' +
+                    '<td style="padding:5px 4px;border-bottom:1px solid #ddd;text-align:right;color:#999;">—</td>';
+            }
+            tbody.appendChild(tr);
+        });
+        document.getElementById('print-total').textContent = total;
+        document.getElementById('print-date').textContent = new Date().toLocaleDateString('en-KE', { year: 'numeric', month: 'long', day: 'numeric' });
+        window.print();
+    });
+})();
+</script>
+{% endblock %}

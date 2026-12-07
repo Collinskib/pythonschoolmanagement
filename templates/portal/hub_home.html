@@ -1,91 +1,269 @@
 {% extends 'assessments/learner/base.html' %}
 {% block title %}Mwalimu Hub | Mwalimu Ease{% endblock %}
-{% block brand %}{% include 'assessments/partials/brand_header.html' with slim=1 %}{% endblock %}
-{% block brand_footer %}Mwalimu Ease · Build for Kenyan Excellence{% endblock %}
+
+{% block extra_css %}
+<style>
+    .hub-cat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+    @media (min-width: 640px) { .hub-cat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 900px) { .hub-cat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+    .hub-res-grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
+    @media (min-width: 640px) { .hub-res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    .hub-cat-card {
+        display: block; padding: 0.9rem 1rem; border-radius: 1rem;
+        text-decoration: none; color: inherit; position: relative;
+    }
+    .hub-cat-card .cat-tile {
+        width: 2.5rem; height: 2.5rem; border-radius: 0.75rem;
+        display: inline-flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 1rem; color: #fff; margin-bottom: 0.6rem;
+    }
+    .hub-cat-card .cat-count {
+        position: absolute; top: 0.8rem; right: 0.9rem;
+        font-size: 10px; font-weight: 800; color: #64748b;
+        background: rgba(255,255,255,0.75); border-radius: 999px; padding: 0.15rem 0.55rem;
+    }
+    .hub-cat-card .cat-name { display: block; font-size: 11px; font-weight: 800; color: #1e293b; line-height: 1.35; }
+
+    .tile-blue   { background: #0066CB; } .tile-green  { background: #5CB335; }
+    .tile-amber  { background: #E09A00; } .tile-rose   { background: #e11d48; }
+    .tile-navy   { background: #0B2E63; } .tile-violet { background: #7c3aed; }
+
+    .hub-label {
+        display: block; font-size: 10px; font-weight: 800; text-transform: uppercase;
+        letter-spacing: 0.1em; color: #64748b; margin-bottom: 0.5rem;
+    }
+    .hub-section-head {
+        display: flex; align-items: center; gap: 0.6rem;
+        margin-top: 1.5rem; margin-bottom: 0.6rem;
+    }
+    .hub-section-head .cat-tile {
+        width: 1.9rem; height: 1.9rem; border-radius: 0.55rem;
+        display: inline-flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 0.8rem; color: #fff; flex: none;
+    }
+    .hub-section-head h3 { font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.09em; color: #1F2937; margin: 0; }
+    .hub-section-head .head-count { font-size: 10px; font-weight: 700; color: #94a3b8; margin-left: auto; }
+
+    .grade-pill {
+        padding: 0.4rem 0.95rem; border-radius: 999px; border: 1px solid #e2e8f0;
+        background: #fff; color: #475569; font-weight: 800; font-size: 0.7rem;
+        text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer;
+        transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+    }
+    .grade-pill.on { background: #0066CB; border-color: #0066CB; color: #fff; }
+    .hub-search { flex: 1 1 10rem; min-width: 10rem; padding-top: 0.5rem; padding-bottom: 0.5rem; }
+
+    .res-card { display: flex; flex-direction: column; gap: 0.55rem; }
+    .res-card .res-title { font-size: 0.85rem; font-weight: 800; color: #1F2937; line-height: 1.35; margin: 0; }
+    .res-card .res-meta { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+    .res-card .res-desc { font-size: 0.75rem; color: #64748b; font-weight: 500; line-height: 1.5; margin: 0; }
+    .res-card .res-actions { display: flex; align-items: center; gap: 0.5rem; margin-top: auto; padding-top: 0.25rem; }
+
+    .doc-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; }
+    .doc-row + .doc-row { border-top: 1px solid #f1f5f9; }
+    .doc-row .doc-title { font-size: 0.8rem; font-weight: 800; color: #1F2937; margin: 0;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .doc-row .doc-meta { font-size: 10px; font-weight: 700; color: #94a3b8; margin: 0; }
+    .doc-row .doc-body { flex: 1 1 0; min-width: 0; }
+
+    @keyframes hubRise { from { opacity: 0; transform: translateY(10px); } }
+    .hub-cat-card, .res-card { animation: hubRise 300ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+    @media (prefers-reduced-motion: reduce) {
+        .hub-cat-card, .res-card { animation: none; }
+    }
+</style>
+{% endblock %}
+
+{% block brand %}{% include 'assessments/partials/brand_header.html' with slim=1 label='Mwalimu Hub' %}{% endblock %}
+{% block brand_footer %}Mwalimu Ease · Teacher Resource Hub{% endblock %}
+
 {% block content %}
-<div class="max-w-4xl mx-auto mt-6">
-    <div class="flex items-center justify-between mb-6">
-        <div>
-            <h1 class="text-2xl font-black text-slate-900">{{ member.name }}</h1>
-            <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Mwalimu Hub Member</p>
-        </div>
-        <a href="{% url 'portal:hub_logout' %}" class="as-btn-ghost">Log out</a>
+<div class="flex items-center justify-between mb-5">
+    <div>
+        <h1 class="text-2xl font-black text-slate-900">{{ member.name }}</h1>
+        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Mwalimu Hub Member</p>
     </div>
+    <a href="{% url 'portal:hub_logout' %}" class="as-btn-ghost">Log out</a>
+</div>
 
-    {% if member.status == 'PENDING' %}
-    <div class="as-card card-amber p-6 mb-6">
-        <h2 class="font-black text-amber-900 mb-1">Membership pending approval</h2>
-        <p class="text-sm font-semibold text-amber-800">Our team will confirm your membership shortly. You'll then pay the one-time Shs. {{ fee }} fee to unlock all resources.</p>
-    </div>
-    {% elif member.status == 'SUSPENDED' %}
-    <div class="as-card p-6 mb-6 border-l-4 border-rose-400">
-        <h2 class="font-black text-rose-700 mb-1">Membership suspended</h2>
-        <p class="text-sm font-semibold text-slate-600">Contact Mwalimu Ease support at info@mwalimuease.com or 0746677888.</p>
-    </div>
-    {% elif not member.paid_at %}
-    <div class="as-card p-6 mb-6">
-        <h2 class="font-black text-slate-900 mb-2">Approved — pay your one-time fee</h2>
-        <p class="text-sm font-semibold text-slate-600 mb-4">Pay <span class="font-black">Shs. {{ fee }}</span> via M-Pesa or bank using the details on your approval notice, then enter the payment reference below.</p>
-        <form method="POST" action="{% url 'portal:hub_confirm_payment' %}" class="flex gap-2">
-            {% csrf_token %}
-            <input type="text" name="reference" required class="as-input" placeholder="Payment reference e.g. M-Pesa code">
-            <button type="submit" class="as-btn whitespace-nowrap">Confirm</button>
-        </form>
-        {% if member.payment_reference %}<p class="text-[11px] font-bold text-amber-700 mt-3">Reference {{ member.payment_reference }} received — awaiting confirmation.</p>{% endif %}
-    </div>
-    {% endif %}
+{% if member.status == 'PENDING' %}
+<div class="as-card card-amber p-6 mb-6">
+    <h2 class="font-black text-amber-900 mb-1">Membership pending approval</h2>
+    <p class="text-sm font-semibold text-amber-800">Our team will confirm your membership shortly. You'll then pay the one-time Shs. {{ fee }} fee to unlock all resources.</p>
+</div>
+{% elif member.status == 'SUSPENDED' %}
+<div class="as-card p-6 mb-6 border-l-4 border-rose-400">
+    <h2 class="font-black text-rose-700 mb-1">Membership suspended</h2>
+    <p class="text-sm font-semibold text-slate-600">Contact Mwalimu Ease support at info@mwalimuease.com or 0746677888.</p>
+</div>
+{% elif not member.paid_at %}
+<div class="as-card p-6 mb-6">
+    <h2 class="font-black text-slate-900 mb-2">Approved — pay your one-time fee</h2>
+    <p class="text-sm font-semibold text-slate-600 mb-4">Pay <span class="font-black">Shs. {{ fee }}</span> via M-Pesa or bank using the details on your approval notice, then enter the payment reference below.</p>
+    <form method="POST" action="{% url 'portal:hub_confirm_payment' %}" class="flex gap-2">
+        {% csrf_token %}
+        <input type="text" name="reference" required class="as-input" placeholder="Payment reference e.g. M-Pesa code">
+        <button type="submit" class="as-btn whitespace-nowrap">Confirm</button>
+    </form>
+    {% if member.payment_reference %}<p class="text-[11px] font-bold text-amber-700 mt-3">Reference {{ member.payment_reference }} received — awaiting confirmation.</p>{% endif %}
+</div>
+{% endif %}
 
-    {% if member.has_access %}
-    <div class="flex gap-2 mb-4">
-        <a href="{% url 'portal:hub_member_doc' member.pk 'receipt' %}" target="_blank" class="as-btn-ghost text-xs">⬇ Payment receipt</a>
-        <a href="{% url 'portal:hub_member_doc' member.pk 'ack' %}" target="_blank" class="as-btn-ghost text-xs">⬇ Acknowledgement note</a>
+{% if member.has_access %}
+
+{# ————— Member strip ————— #}
+<div class="as-card card-navy p-5 mb-5">
+    <p class="text-[10px] font-black uppercase tracking-[0.2em] text-sky-200">Members area</p>
+    <h2 class="text-lg font-black mt-1">Karibu, {{ member.name }}</h2>
+    <p class="text-xs text-sky-100 mt-1 font-semibold">
+        Member since {{ member.paid_at|date:'d M Y' }} · {{ resources|length }} resources available
+    </p>
+    <div class="flex flex-wrap gap-2 mt-3">
+        <a href="{% url 'portal:hub_member_doc' member.pk 'receipt' %}" target="_blank" class="as-mini as-mini-amber">⬇ Payment receipt</a>
+        <a href="{% url 'portal:hub_member_doc' member.pk 'ack' %}" target="_blank" class="as-mini as-mini-amber">⬇ Acknowledgement note</a>
+        {% if request.user.is_authenticated %}
+            {% if request.user.is_superuser %}
+            <a href="{% url 'portal:hub_manage' %}" class="as-mini as-mini-slate">Manage resources</a>
+            {% endif %}
+        {% endif %}
     </div>
-    <div class="as-card p-6">
-        <h2 class="font-black text-slate-900 mb-4">Learning Resources</h2>
-        {% if resources %}
-        {% for heading, group in resource_groups %}
-        {% if group %}
-        <h3 class="text-[11px] font-black uppercase tracking-widest text-slate-400 {% if forloop.first %}mb-2{% else %}mt-5 mb-2{% endif %}">{{ heading }}</h3>
-        <div class="space-y-2">
-            {% for r in group %}
-            {% if r.document or r.url %}
-            <div class="flex items-center justify-between gap-2 p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
-                <a href="{% if r.document %}{% url 'portal:hub_resource_file' r.pk %}{% else %}{{ r.url }}{% endif %}" target="_blank" rel="noopener" class="flex-1 min-w-0">
-                    <p class="font-bold text-slate-900 text-sm">{{ r.title }}</p>
-                    <p class="text-xs text-slate-500 font-semibold">{% if r.category %}{{ r.get_category_display }} · {% endif %}{% if r.subject %}{{ r.subject }}{% else %}All subjects{% endif %}{% if r.grade %} · {{ r.grade }}{% endif %}{% if r.stream %} · {{ r.stream }}{% endif %}</p>
-                    {% if r.description %}<p class="text-xs text-slate-400 font-semibold mt-0.5">{{ r.description }}</p>{% endif %}
-                </a>
-                <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg shrink-0 {% if r.source == 'ASSESSMENT' %}bg-indigo-100 text-indigo-700{% else %}bg-sky-100 text-sky-700{% endif %}">{{ r.get_source_display }}</span>
+</div>
+
+{% if cat_sections %}
+{# ————— Browse by resource type ————— #}
+<p class="hub-label">Browse by resource type</p>
+<div class="hub-cat-grid">
+    {% for sec in cat_sections %}
+    <a href="#cat-{{ sec.key }}" class="as-card hoverable hub-cat-card" style="animation-delay: {{ sec.delay }}ms;">
+        <span class="cat-count">{{ sec.items|length }}</span>
+        <span class="cat-tile tile-{{ sec.color }}">{{ sec.name|first }}</span>
+        <span class="cat-name">{{ sec.name }}</span>
+    </a>
+    {% endfor %}
+</div>
+
+{# ————— Browse by level + search ————— #}
+<p class="hub-label" style="margin-top: 1.5rem;">Browse by level</p>
+<div class="flex flex-wrap items-center gap-2 mb-2" id="hubFilters">
+    <button type="button" class="grade-pill on" data-grade="">All</button>
+    {% for g in grades %}<button type="button" class="grade-pill" data-grade="{{ g }}">{{ g }}</button>{% endfor %}
+    <input type="search" id="hubSearch" class="as-input hub-search" placeholder="Search title or subject…">
+</div>
+
+{# ————— Resource sections ————— #}
+{% for sec in cat_sections %}
+<section id="cat-{{ sec.key }}" data-cat="{{ sec.key }}" class="hub-cat-section">
+    <div class="hub-section-head">
+        <span class="cat-tile tile-{{ sec.color }}">{{ sec.name|first }}</span>
+        <h3>{{ sec.name }}</h3>
+        <span class="head-count"><span class="vis-count">{{ sec.items|length }}</span> resources</span>
+    </div>
+    <div class="hub-res-grid">
+        {% for r in sec.items %}
+        {% if r.document or r.url or r.assessment %}
+        <div class="as-card hoverable res-card p-4" data-grade="{{ r.grade }}" data-search="{{ r.title|lower }} {{ r.subject|lower }}">
+            <p class="res-title">{{ r.title }}</p>
+            <div class="res-meta">
+                <span class="as-badge as-badge-slate">{{ r.get_source_display }}</span>
+                {% if r.subject %}<span class="as-badge as-badge-sky">{{ r.subject }}</span>{% else %}<span class="as-badge as-badge-sky">All subjects</span>{% endif %}
+                {% if r.grade %}<span class="as-badge as-badge-green">{{ r.grade }}</span>{% endif %}
+                {% if r.stream %}<span class="as-badge as-badge-slate">{{ r.stream }}</span>{% endif %}
+            </div>
+            {% if r.description %}<p class="res-desc">{{ r.description|truncatewords:25 }}</p>{% endif %}
+            <div class="res-actions">
                 {% if r.document %}
-                <a href="{% url 'portal:hub_resource_file' r.pk %}?dl=1" class="shrink-0 text-[10px] font-black uppercase tracking-widest px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700" title="Download to your device">⬇ Download</a>
+                <a class="as-mini as-mini-blue" href="{% url 'portal:hub_resource_file' r.pk %}" target="_blank" rel="noopener">View</a>
+                <a class="as-mini as-mini-green" href="{% url 'portal:hub_resource_file' r.pk %}?dl=1">⬇ Download</a>
+                {% endif %}
+                {% if r.url %}
+                <a class="as-mini as-mini-amber" href="{{ r.url }}" target="_blank" rel="noopener">Open link ↗</a>
                 {% endif %}
             </div>
-            {% endif %}
-            {% endfor %}
         </div>
         {% endif %}
         {% endfor %}
-        {% else %}
-        <p class="text-sm text-slate-400 font-semibold italic">No resources published yet — check back soon.</p>
-        {% endif %}
     </div>
-    {% if member_docs %}
-    <div class="as-card p-6 mt-4">
-        <h2 class="font-black text-slate-900 mb-4">My Documents</h2>
-        <div class="space-y-2">
-            {% for d in member_docs %}
-            <div class="flex items-center justify-between gap-2 p-4 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors">
-                <a href="{% url 'portal:hub_member_document' d.pk %}" target="_blank" rel="noopener" class="flex-1 min-w-0">
-                    <p class="font-bold text-slate-900 text-sm">{{ d.title }}</p>
-                    <p class="text-xs text-slate-500 font-semibold">{{ d.uploaded_at|date:"d M Y" }}</p>
-                </a>
-                <span class="text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700 shrink-0">Document</span>
-                <a href="{% url 'portal:hub_member_document' d.pk %}?dl=1" class="shrink-0 text-[10px] font-black uppercase tracking-widest px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700" title="Download to your device">⬇ Download</a>
-            </div>
-            {% endfor %}
-        </div>
-    </div>
-    {% endif %}
-    {% endif %}
+</section>
+{% endfor %}
+<p id="hubEmpty" class="as-card p-5 text-center text-xs font-bold text-slate-400 hidden">No resources match that filter.</p>
+
+{% else %}
+<div class="as-card p-6 text-center">
+    <p class="text-sm text-slate-400 font-semibold italic">No resources published yet — check back soon.</p>
 </div>
+{% endif %}
+
+{# ————— My Documents ————— #}
+{% if member_docs %}
+<div class="hub-section-head">
+    <span class="cat-tile tile-navy">D</span>
+    <h3>My Documents</h3>
+    <span class="head-count">{{ member_docs|length }} files</span>
+</div>
+<div class="as-card" style="overflow: hidden;">
+    {% for d in member_docs %}
+    <div class="doc-row">
+        <span class="text-base">📄</span>
+        <div class="doc-body">
+            <p class="doc-title">{{ d.title }}</p>
+            <p class="doc-meta">{{ d.uploaded_at|date:'d M Y' }}{% if not d.member_id %} · shared with all members{% endif %}</p>
+        </div>
+        <a class="as-mini as-mini-blue" href="{% url 'portal:hub_member_document' d.pk %}" target="_blank" rel="noopener">View</a>
+        <a class="as-mini as-mini-green" href="{% url 'portal:hub_member_document' d.pk %}?dl=1">⬇ Download</a>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var pills = document.querySelectorAll('.grade-pill'),
+        search = document.getElementById('hubSearch'),
+        empty = document.getElementById('hubEmpty'),
+        state = { grade: '', q: '' };
+
+    function matches(card) {
+        var g = card.getAttribute('data-grade') || '';
+        if (state.grade && g && g !== state.grade) return false;
+        if (state.q && card.getAttribute('data-search').indexOf(state.q) === -1) return false;
+        return true;
+    }
+
+    function apply() {
+        var anyVisible = false;
+        document.querySelectorAll('.hub-cat-section').forEach(function (sec) {
+            var visible = 0;
+            sec.querySelectorAll('.res-card').forEach(function (card) {
+                var ok = matches(card);
+                card.style.display = ok ? '' : 'none';
+                if (ok) visible++;
+            });
+            sec.style.display = visible ? '' : 'none';
+            var badge = sec.querySelector('.vis-count');
+            if (badge) badge.textContent = visible;
+            if (visible) anyVisible = true;
+        });
+        if (empty) empty.classList.toggle('hidden', anyVisible);
+    }
+
+    pills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+            pills.forEach(function (p) { p.classList.remove('on'); });
+            pill.classList.add('on');
+            state.grade = pill.getAttribute('data-grade');
+            apply();
+        });
+    });
+    if (search) search.addEventListener('input', function () {
+        state.q = search.value.trim().toLowerCase();
+        apply();
+    });
+})();
+</script>
 {% endblock %}
