@@ -508,6 +508,11 @@ def opportunities_home(request):
             Q(current_county__icontains=q) | Q(preferred_county__icontains=q) |
             Q(swapper__full_name__icontains=q)
         )
+    swaps = list(swaps)
+    # Same privacy rule as swap_api_requests: surnames stay blurred for
+    # anonymous visitors on this crawlable page.
+    for s in swaps:
+        s.display_name = s.swapper.full_name if request.user.is_authenticated else blur_name(s.swapper.full_name)
     return render(request, 'swap/opportunities.html', {
         'tab': tab, 'q': q, 'category': category,
         'vacancies': vacancies[:100], 'swaps': swaps,
