@@ -13,6 +13,7 @@ from django.core.validators import MinValueValidator, MaxValueValidator, RegexVa
 from django.utils import timezone
 from datetime import timedelta
 from .image_utils import optimize_avatar_upload, optimize_image_upload
+from .blog_images import sanitize_blog_images
 
 # ----------------------------------------------------------------------
 # 1. Tenant Base Model
@@ -1764,6 +1765,7 @@ class BlogPost(models.Model):
         ]
 
     def save(self, *args, **kwargs):
+        self.content = sanitize_blog_images(self.content)
         optimized = optimize_image_upload(self.featured_image)
         if optimized:
             self.featured_image = optimized
