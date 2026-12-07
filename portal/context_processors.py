@@ -1,6 +1,8 @@
 from django.utils import timezone
+from django.conf import settings
 from django.urls import get_resolver, reverse, NoReverseMatch, URLPattern, URLResolver
 from django.core.cache import cache
+from urllib.parse import urlencode
 import logging
 
 logger = logging.getLogger(__name__)
@@ -68,7 +70,10 @@ def nav_intro(request):
     # One-shot flag set on login — the first page rendered afterwards opens
     # the nav drawer once so a fresh user discovers the menu.
     shown = request.user.is_authenticated and request.session.pop('nav_intro', False)
-    return {'nav_intro': bool(shown)}
+    return {
+        'nav_intro': bool(shown),
+        'KEMI_GUIDANCE_URL': getattr(settings, 'KEMI_GUIDANCE_URL', 'https://guidance.kemi.ac.ke'),
+    }
 
 
 def page_index(request):
@@ -76,7 +81,43 @@ def page_index(request):
     if _search_pages is None:
         _search_pages = _walk_url_patterns(get_resolver().url_patterns)
         _search_pages.sort(key=lambda x: x['title'])
-    return {'SEARCH_PAGES': _search_pages}
+    people = []
+    school = getattr(request.user, 'school', None) if request.user.is_authenticated else None
+    role = getattr(request.user, 'role', '')
+    if school and role in {'ADMIN', 'TEACHER'}:
+        cache_key = f'global-search-people:{school.id}:{role}'
+        people = cache.get(cache_key)
+        if people is None:
+            people = []
+            from .models import Student, TeacherProfile
+            students = Student.objects.filter(
+                school=school, is_alumni=False, is_removed=False
+            ).only('first_name', 'last_name', 'admission_number').order_by('first_name', 'last_name')[:400]
+            for st in students:
+                name = f'{st.first_name} {st.last_name}'.strip()
+                query = urlencode({'search': st.admission_number or name})
+                people.append({
+                    'title': name,
+                    'name': f'{st.admission_number} {name}',
+                    'meta': f'Student · {st.admission_number}',
+                    'kind': 'Student',
+                    'url': reverse('portal:student_list') + '?' + query,
+                })
+            teachers = TeacherProfile.objects.filter(
+                school=school
+            ).only('first_name', 'last_name').order_by('first_name', 'last_name')[:200]
+            for teacher in teachers:
+                name = f'{teacher.first_name} {teacher.last_name}'.strip()
+                people.append({
+                    'title': name,
+                    'name': name,
+                    'meta': 'Staff member',
+                    'kind': 'Staff',
+                    'url': reverse('portal:teacher_list') + '?' + urlencode({'search': name}),
+                })
+            cache.set(cache_key, people, 300)
+
+    return {'SEARCH_PAGES': _search_pages, 'SEARCH_PEOPLE': people}
 
 def academic_info(request):
     """

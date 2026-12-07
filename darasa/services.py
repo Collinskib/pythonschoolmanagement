@@ -195,7 +195,7 @@ def compute_attendance(session):
         logs.setdefault(row.student_id, []).append(row)
 
     out = {}
-    for student in session.stream.student_set.filter(is_alumni=False):
+    for student in session.stream.student_set.filter(is_alumni=False, is_removed=False):
         rows = sorted(logs.get(student.pk, []), key=lambda r: r.joined_at)
         minutes = 0
         grace = timedelta(minutes=settings.rejoin_grace_minutes)

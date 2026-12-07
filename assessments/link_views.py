@@ -342,7 +342,7 @@ def link_pin_data(request, pk):
     have = set(ExamLinkPin.objects.filter(link=link).values_list('student_id', flat=True))
     learners = list(
         Student.objects.filter(school=link.school, stream__in=link.streams.all(),
-                               is_alumni=False)
+                               is_alumni=False, is_removed=False)
         .exclude(id__in=have).order_by('stream__name', 'admission_number')
         .values('id', 'admission_number', 'first_name', 'last_name', 'stream__name'))
     return JsonResponse({'learners': learners})

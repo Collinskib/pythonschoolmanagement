@@ -259,7 +259,7 @@ def _learner(request):
     sid = request.session.get(SESSION_STUDENT)
     if not sid or request.session.get(SESSION_SCHOOL) is None:
         return None
-    return (Student.objects.filter(pk=sid, is_alumni=False)
+    return (Student.objects.filter(pk=sid, is_alumni=False, is_removed=False)
             .select_related('school', 'grade', 'stream').first())
 
 
@@ -285,7 +285,7 @@ def student_signin(request):
         student = None
         if school and adm and pin:
             student = Student.objects.filter(
-                school=school, admission_number__iexact=adm, is_alumni=False).first()
+                school=school, admission_number__iexact=adm, is_alumni=False, is_removed=False).first()
         if student and student.check_exam_pin(pin):
             request.session.cycle_key()
             request.session[SESSION_STUDENT] = student.pk

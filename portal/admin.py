@@ -30,7 +30,7 @@ from .models import (
     Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
     Notification,
     PaidFeature, StudentPaymentRequest, StudentPaymentRequestItem, StudentEntitlement,
-    PortalAccount, HubMember, HubResource, HubMemberDocument,
+    PortalAccount, HubMember, HubResource, HubMemberDocument, PlatformUpdateEntry,
 )
 from .storage_alerts import get_storage_status
 
@@ -294,7 +294,7 @@ class SchoolAdmin(admin.ModelAdmin):
         phone_clean = re.sub(r'[^\d+]', '', school.phone or '')
         phone_wa = self._whatsapp_number(school.phone)
         parent_count = User.objects.filter(school=school, role=User.Role.PARENT).count()
-        student_count = Student.objects.filter(school=school, is_alumni=False).count()
+        student_count = Student.objects.filter(school=school, is_alumni=False, is_removed=False).count()
         teacher_count = TeacherProfile.objects.filter(school=school).count()
         mark_count = Mark.objects.filter(school=school).count()
         referral = Referral.objects.filter(referred_school=school).select_related('referrer').first()
@@ -1118,3 +1118,25 @@ class HubMemberDocumentAdmin(StorageNoticeAdminMixin, admin.ModelAdmin):
         if not obj.uploaded_by_id:
             obj.uploaded_by = request.user
         super().save_model(request, obj, form, change)
+
+
+@admin.register(PlatformUpdateEntry)
+class PlatformUpdateEntryAdmin(admin.ModelAdmin):
+    list_display = ('release_date', 'title', 'module', 'category', 'status', 'published_at')
+    list_filter = ('status', 'category', 'release_date')
+    search_fields = ('title', 'summary', 'module', 'auto_key')
+    readonly_fields = ('created_at', 'updated_at', 'published_at', 'published_by')
+    actions = ('publish_entries', 'mark_draft')
+
+    @admin.action(description='Publish selected updates')
+    def publish_entries(self, request, queryset):
+        count = 0
+        for entry in queryset.exclude(status=PlatformUpdateEntry.Status.PUBLISHED):
+            entry.publish(request.user)
+            count += 1
+        self.message_user(request, f'{count} update(s) published.')
+
+    @admin.action(description='Return selected updates to draft')
+    def mark_draft(self, request, queryset):
+        count = queryset.update(status=PlatformUpdateEntry.Status.DRAFT, published_by=None, published_at=None)
+        self.message_user(request, f'{count} update(s) returned to draft.')

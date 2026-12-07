@@ -178,7 +178,7 @@ def _results_data(election, station_key=None):
     if not codes:
         # Registry = whole student registry when codes were never generated
         students = Student.objects.filter(
-            school=election.school, is_alumni=False
+            school=election.school, is_alumni=False, is_removed=False
         ).select_related('stream__grade', 'grade')
         codes = [{'student': s, 'is_used': False} for s in students]
 
@@ -262,7 +262,7 @@ def _station_stats(election):
         # Fall back to the raw student registry before codes are generated
         codes = [
             {'student': s, 'is_used': False}
-            for s in Student.objects.filter(school=election.school, is_alumni=False)
+            for s in Student.objects.filter(school=election.school, is_alumni=False, is_removed=False)
             .select_related('stream__grade', 'grade')
         ]
 
@@ -381,7 +381,7 @@ def election_detail(request, pk):
         vetting_at__isnull=False
     ).exclude(status=ElectionCandidate.Status.REJECTED).order_by('vetting_at')
 
-    students = Student.objects.filter(school=school, is_alumni=False).select_related('grade', 'stream').order_by('first_name', 'last_name')
+    students = Student.objects.filter(school=school, is_alumni=False, is_removed=False).select_related('grade', 'stream').order_by('first_name', 'last_name')
     codes = VoterCode.objects.filter(election=election)
     stations = _school_stations(school)
 
@@ -592,7 +592,7 @@ def candidate_add(request, pk):
         return redirect_resp
     election = _election_or_404(request, pk)
     position = get_object_or_404(ElectionPosition, pk=request.POST.get('position'), election=election)
-    student = get_object_or_404(Student, pk=request.POST.get('student'), school=request.user.school, is_alumni=False)
+    student = get_object_or_404(Student, pk=request.POST.get('student'), school=request.user.school, is_alumni=False, is_removed=False)
 
     if position.scope == ElectionPosition.Scope.STATION and not (student.stream_id or student.grade_id):
         messages.error(request, "This student has no polling station (stream or grade).")
@@ -710,7 +710,7 @@ def codes_generate(request, pk):
     school = request.user.school
 
     existing = set(VoterCode.objects.filter(election=election).values_list('student_id', flat=True))
-    students = Student.objects.filter(school=school, is_alumni=False).exclude(id__in=existing)
+    students = Student.objects.filter(school=school, is_alumni=False, is_removed=False).exclude(id__in=existing)
 
     used_codes = set(VoterCode.objects.values_list('code', flat=True))
     created = 0
@@ -792,7 +792,7 @@ def _vote_gate(request, election):
             if adm and pin:
                 student = Student.objects.filter(
                     school=election.school, admission_number__iexact=adm,
-                    is_alumni=False).first()
+                    is_alumni=False, is_removed=False).first()
                 if student and student.check_exam_pin(pin):
                     vc = VoterCode.objects.filter(election=election, student=student).first()
         if not election.is_open:

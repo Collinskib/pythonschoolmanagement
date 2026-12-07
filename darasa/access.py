@@ -31,7 +31,7 @@ def learner(request):
         return None
     return (Student.objects
             .filter(pk=sid, school_id=request.session.get(SESSION_SCHOOL),
-                    is_alumni=False)
+                    is_alumni=False, is_removed=False)
             .select_related('school', 'grade', 'stream').first())
 
 
@@ -208,7 +208,7 @@ def parent_children(request):
     return Student.objects.filter(
         parent_links__parent=request.user,
         parent_links__is_verified=True,
-        is_alumni=False,
+        is_alumni=False, is_removed=False,
     ).select_related('grade', 'stream', 'school')
 
 

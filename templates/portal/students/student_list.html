@@ -247,7 +247,7 @@
             <a href="{% url 'portal:edit_student' student.id %}" class="s-icon-btn" title="Edit student" aria-label="Edit student">
               <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.9 4.1a2.1 2.1 0 013 3L8 19l-4 1 1-4L16.9 4.1z"/></svg>
             </a>
-            <form class="inline" style="display:inline" onsubmit="return deleteStudent(event, {{ student.id }})">
+            <form class="inline" style="display:inline" onsubmit="return removeStudent(event, {{ student.id }})">
               {% csrf_token %}
               <button type="submit" class="s-icon-btn danger" title="Delete student" aria-label="Delete student">
                 <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m3 0l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
@@ -310,20 +310,20 @@
     </div>
   </div>
 
-  <!-- Bulk delete modal -->
+  <!-- Bulk remove modal -->
   <div x-show="showDeleteModal" x-cloak class="s-modal-backdrop">
     <div @click.outside="showDeleteModal = false" class="s-modal">
       <div class="s-modal-head">
-        <h3>Bulk delete students</h3>
-        <p>This permanently removes records including marks and finance history.</p>
+        <h3>Bulk remove students</h3>
+        <p>This moves records to Removed Students. Marks, identity and finance history are kept, and students can be restored.</p>
       </div>
       <form action="{% url 'portal:bulk_delete' %}" method="POST" class="s-modal-body" x-data="{ target: 'all' }">
         {% csrf_token %}
         <div class="s-notice" style="margin-bottom:16px">
-          <span>This action cannot be undone.</span>
+          <span>Removed students stay recoverable from the Removed Students tab.</span>
         </div>
         <div class="s-field">
-          <label for="delTarget">Delete</label>
+          <label for="delTarget">Remove</label>
           <select name="target" id="delTarget" x-model="target" class="s-select" style="max-width:none;width:100%">
             <option value="all">Every student on the register</option>
             <option value="grade">Specific grades</option>
@@ -343,12 +343,12 @@
           {% endfor %}
         </div>
         <div class="s-field">
-          <label for="delConfirm" style="color:var(--negative)">Type DELETE to confirm</label>
-          <input type="text" name="confirmation_text" id="delConfirm" required placeholder="DELETE" class="s-input" autocomplete="off">
+          <label for="delConfirm" style="color:var(--negative)">Type REMOVE to confirm</label>
+          <input type="text" name="confirmation_text" id="delConfirm" required placeholder="REMOVE" class="s-input" autocomplete="off">
         </div>
         <div class="s-modal-foot" style="padding:0">
           <button type="button" @click="showDeleteModal = false" class="s-btn">Cancel</button>
-          <button type="submit" class="s-btn s-btn-danger">Delete permanently</button>
+          <button type="submit" class="s-btn s-btn-danger">Move to Removed Students</button>
         </div>
       </form>
     </div>
@@ -445,9 +445,9 @@
         .finally(() => { selectElement.disabled = false; });
     }
 
-    function deleteStudent(event, studentId) {
+    function removeStudent(event, studentId) {
         event.preventDefault();
-        if (!confirm('Delete this student permanently?')) return false;
+        if (!confirm('Move this student to Removed Students? You can restore them later.')) return false;
         fetch(`/students/${studentId}/delete/`, {
             method: 'POST',
             headers: { 'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest' }
@@ -462,10 +462,10 @@
                     if (!isNaN(n) && n > 0) el.textContent = n - 1;
                 });
             } else {
-                alert(data.error || 'Failed to delete student');
+                alert(data.error || 'Failed to remove student');
             }
         })
-        .catch(() => alert('Failed to delete student. Please try again.'));
+        .catch(() => alert('Failed to remove student. Please try again.'));
         return false;
     }
 

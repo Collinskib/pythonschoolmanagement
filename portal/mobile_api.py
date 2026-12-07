@@ -365,7 +365,7 @@ class _Scope:
         ) if self.teacher else []
 
     def students(self):
-        qs = Student.objects.filter(school=self.school, is_alumni=False)
+        qs = Student.objects.filter(school=self.school, is_alumni=False, is_removed=False)
         if self.is_admin:
             return qs
         if not self.teacher:
@@ -1167,7 +1167,7 @@ def _learner_report_denied(request):
         return None
     from .models import Student
     from .payments import uncovered_students
-    students = Student.objects.filter(school=school, is_alumni=False)
+    students = Student.objects.filter(school=school, is_alumni=False, is_removed=False)
     sid = request.GET.get("student_id") or ""
     if sid.isdigit():
         students = students.filter(pk=int(sid))
@@ -1448,14 +1448,14 @@ def mobile_marks_bulk(request):
             if row.get("student_id") is not None:
                 try:
                     student = Student.objects.get(
-                        school=school, pk=int(row["student_id"]), is_alumni=False)
+                        school=school, pk=int(row["student_id"]), is_alumni=False, is_removed=False)
                 except (Student.DoesNotExist, ValueError, TypeError):
                     pass
             elif row.get("admission_number"):
                 student = Student.objects.filter(
                     school=school,
                     admission_number__iexact=str(row["admission_number"]).strip(),
-                    is_alumni=False,
+                    is_alumni=False, is_removed=False,
                 ).first()
             if not student:
                 skipped.append({"row": str(tag), "reason": "learner not found"})

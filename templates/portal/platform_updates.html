@@ -1,0 +1,56 @@
+{% extends "portal/base.html" %}
+{% block title %}Mwalimu Ease Updates{% endblock %}
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-10">
+  <section class="rounded-[2rem] bg-gradient-to-br from-emerald-700 via-emerald-800 to-slate-950 text-white p-8 md:p-10 mb-8 relative overflow-hidden">
+    <div class="relative z-10 max-w-2xl">
+      <p class="text-xs font-black uppercase tracking-[.22em] text-emerald-200">System · Product changelog</p>
+      <h1 class="text-3xl md:text-4xl font-black mt-3">Mwalimu Ease Updates</h1>
+      <p class="text-emerald-50/85 mt-3">Monthly records of new modules, improvements and fixes. Entries are published only after editorial review.</p>
+    </div>
+    <div class="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-lime-300/20 blur-3xl"></div>
+  </section>
+
+  <form method="get" class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 mb-6 flex gap-3">
+    <input name="q" value="{{ q }}" placeholder="Search updates" class="w-full rounded-2xl border-slate-300 focus:border-emerald-500 focus:ring-emerald-500">
+    <button class="px-5 rounded-2xl bg-emerald-600 text-white font-black">Search</button>
+  </form>
+
+  <div class="space-y-6">
+    {% for group in grouped %}
+    <section class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+      <header class="px-6 py-4 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
+        <h2 class="font-black text-slate-900">{{ group.month }}</h2>
+        <span class="text-xs font-black uppercase tracking-widest text-slate-400">{{ group.entries|length }} update{{ group.entries|length|pluralize }}</span>
+      </header>
+      <div class="divide-y divide-slate-100">
+        {% for e in group.entries %}
+        <article class="p-6 grid md:grid-cols-[190px_1fr] gap-4">
+          <div>
+            <span class="inline-flex px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-black">{{ e.get_category_display }}</span>
+            {% if e.id == latest_id %}<span class="ml-2 inline-flex px-2.5 py-1 rounded-full bg-lime-100 text-lime-800 text-[10px] font-black uppercase">New</span>{% endif %}
+            <p class="text-xs text-slate-400 font-bold mt-3">{{ e.release_date|date:"d M Y" }}{% if e.version %} · v{{ e.version }}{% endif %}</p>
+          </div>
+          <div>
+            <h3 class="text-lg font-black text-slate-900">{{ e.title }}</h3>
+            <p class="text-sm leading-6 text-slate-600 mt-2">{{ e.summary }}</p>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs font-bold text-slate-400">
+              <span>{{ e.module }}</span>
+              {% if e.author_source %}<span>Source: {{ e.author_source }}</span>{% endif %}
+              {% if e.published_at %}<span>Published {{ e.published_at|date:"d M Y H:i" }}</span>{% endif %}
+              {% if e.detail_link %}<a class="text-emerald-700 hover:text-emerald-900" href="{{ e.detail_link }}">Details</a>{% endif %}
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% empty %}
+    <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center">
+      <h2 class="font-black text-slate-900">No updates found</h2>
+      <p class="text-sm text-slate-500 mt-2">Try a different search term.</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -85,7 +85,7 @@ def learner_login(request):
         student = None
         if school and adm and pin:
             student = Student.objects.filter(
-                school=school, admission_number__iexact=adm, is_alumni=False,
+                school=school, admission_number__iexact=adm, is_alumni=False, is_removed=False,
             ).select_related('school', 'grade', 'stream').first()
 
         if student and student.check_exam_pin(pin):

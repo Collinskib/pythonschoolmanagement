@@ -102,6 +102,7 @@ INSTALLED_APPS = [
     'passkeys',
     'feedback',
     'darasa',
+    'learning',
 ]
 
 SITE_ID = 1
@@ -210,6 +211,9 @@ DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Mwalimu Ease Support 
 
 # Optional: Link expiration time in seconds (e.g., 3 days = 259200 seconds)
 PASSWORD_RESET_TIMEOUT = 259200
+
+# External services linked from the portal navigation.
+KEMI_GUIDANCE_URL = os.environ.get('KEMI_GUIDANCE_URL', 'https://guidance.kemi.ac.ke')
 
 # Mwalimu Darasa — live-room media provider (LiveKit).
 # Leave unset to run the module without live audio/video.

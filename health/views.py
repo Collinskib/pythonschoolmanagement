@@ -20,7 +20,7 @@ from .models import (
 
 
 def _students(request):
-    return (Student.objects.filter(school=request.user.school, is_alumni=False)
+    return (Student.objects.filter(school=request.user.school, is_alumni=False, is_removed=False)
             .select_related('grade', 'stream').order_by('first_name', 'last_name'))
 
 

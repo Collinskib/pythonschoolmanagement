@@ -368,6 +368,13 @@ class Student(SchoolOwnedModel):
     
     # Life-cycle and Safeguards
     is_alumni = models.BooleanField(default=False)
+    is_removed = models.BooleanField(default=False, help_text="Removed from the active register; can be restored")
+    removed_at = models.DateTimeField(null=True, blank=True)
+    removed_by = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True, related_name='students_removed')
+    removal_reason = models.CharField(max_length=255, blank=True, default='')
+    restored_at = models.DateTimeField(null=True, blank=True)
+    restored_by = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True, related_name='students_restored')
+    boarding_house = models.ForeignKey('BoardingHouse', on_delete=models.SET_NULL, null=True, blank=True, related_name='students')
     graduation_year = models.IntegerField(null=True, blank=True)
     
     previous_grade = models.ForeignKey(GradeDefinition, on_delete=models.SET_NULL, null=True, blank=True, related_name='promoted_from')
@@ -2578,4 +2585,125 @@ class MobileSyncOp(SchoolOwnedModel):
 
     def __str__(self):
         return f"{self.op_type} {self.op_id}"
+
+
+class BoardingHouse(SchoolOwnedModel):
+    """A school residence/hostel shown in Students > Boarding Section."""
+    name = models.CharField(max_length=120)
+    supervisor_name = models.CharField(max_length=160, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = (('school', 'name'),)
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class StudentRemovalLog(SchoolOwnedModel):
+    ACTION_REMOVE = 'REMOVE'
+    ACTION_RESTORE = 'RESTORE'
+    ACTION_CHOICES = ((ACTION_REMOVE, 'Removed'), (ACTION_RESTORE, 'Restored'))
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='removal_logs')
+    action = models.CharField(max_length=10, choices=ACTION_CHOICES)
+    actor = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True)
+    note = models.CharField(max_length=255, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+
+class FeeStatementUpload(SchoolOwnedModel):
+    """One uploaded fee-statement/balance batch."""
+    fee_option = models.CharField(max_length=120)
+    as_at = models.DateTimeField()
+    grade = models.ForeignKey(GradeDefinition, on_delete=models.SET_NULL, null=True, blank=True)
+    stream = models.ForeignKey(StreamDefinition, on_delete=models.SET_NULL, null=True, blank=True)
+    filename = models.CharField(max_length=255, blank=True, default='')
+    rows_read = models.PositiveIntegerField(default=0)
+    rows_updated = models.PositiveIntegerField(default=0)
+    rows_skipped = models.PositiveIntegerField(default=0)
+    rows_errors = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+
+class FeeBalanceRow(models.Model):
+    upload = models.ForeignKey(FeeStatementUpload, on_delete=models.CASCADE, related_name='rows')
+    student = models.ForeignKey(Student, on_delete=models.SET_NULL, null=True, blank=True)
+    admission_number = models.CharField(max_length=50)
+    student_name = models.CharField(max_length=220, blank=True, default='')
+    balance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    row_number = models.PositiveIntegerField(default=0)
+    error = models.CharField(max_length=255, blank=True, default='')
+
+    class Meta:
+        ordering = ['admission_number']
+
+    @property
+    def ok(self):
+        return not self.error
+
+
+class PlatformUpdateEntry(models.Model):
+    """Editorial changelog entry shown as Mwalimu Ease Updates."""
+    class Category(models.TextChoices):
+        NEW_MODULE = 'NEW_MODULE', 'New modules'
+        APP_IMPROVEMENT = 'APP_IMPROVEMENT', 'App improvements'
+        GENERAL_FIX = 'GENERAL_FIX', 'General fixes'
+        GRADING_RESULTS = 'GRADING_RESULTS', 'Grading and results'
+        STUDENTS_FEES = 'STUDENTS_FEES', 'Students and fees'
+        OPPORTUNITIES = 'OPPORTUNITIES', 'Opportunities'
+
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Draft'
+        INTERNAL = 'INTERNAL', 'Internal'
+        PUBLISHED = 'PUBLISHED', 'Published'
+
+    release_date = models.DateField()
+    version = models.CharField(max_length=40, blank=True, default='')
+    module = models.CharField(max_length=120)
+    category = models.CharField(max_length=30, choices=Category.choices)
+    title = models.CharField(max_length=220)
+    summary = models.TextField()
+    detail_link = models.URLField(blank=True, default='')
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    author_source = models.CharField(max_length=160, blank=True, default='')
+    auto_key = models.CharField(max_length=120, unique=True, null=True, blank=True,
+                                help_text='Stable key used when a release job creates a draft automatically')
+    published_by = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True, related_name='platform_updates_published')
+    published_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-release_date', '-published_at', '-id']
+
+    def publish(self, actor=None):
+        self.status = self.Status.PUBLISHED
+        self.published_by = actor
+        self.published_at = timezone.now()
+        self.save(update_fields=['status', 'published_by', 'published_at', 'updated_at'])
+
+    @classmethod
+    def record_change(cls, auto_key, *, module, category, title, summary, release_date=None, version=''):
+        """Idempotently create the draft row a release job can later review/publish."""
+        return cls.objects.get_or_create(
+            auto_key=auto_key,
+            defaults={
+                'release_date': release_date or timezone.localdate(),
+                'version': version, 'module': module, 'category': category,
+                'title': title, 'summary': summary, 'status': cls.Status.DRAFT,
+            },
+        )[0]
+
+    def __str__(self):
+        return self.title
+
+
 from .models_portals import *  # blueprint v1.0 portals

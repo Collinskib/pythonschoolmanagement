@@ -653,3 +653,32 @@ lines + a body block — no new template.
   per-grade (`download_grade_timetable_pdf`) and per-subject/per-teacher
   PDFs. Parents get a "Class Timetable" link per child on
   `portal:parent_dashboard` → `timetable_stream` (published batches only).
+
+## Platform Update v1.2
+
+- **Mwalimu Ease Learning** — `learning` app at `/learning/` groups dashboard,
+  Learn, Assignments, Notes, Mwalimu Ease Academy, Examinations, My School and
+  Saved Items behind staff login. It reuses school-scoped Darasa/assessment
+  data; learner bookmarks remain private and are not exposed to staff.
+- **Student administration** — deleting a learner is now a recoverable removal:
+  `Student.is_removed`, removal metadata and `StudentRemovalLog` preserve the
+  record, hide the learner from active registers, and power
+  `/students/removed/` restore flows. `/students/move/` moves selected active
+  learners to another stream and updates grade/previous-stream fields.
+- **Boarding** — `BoardingHouse` plus `/students/boarding/` manages houses,
+  supervisors, occupancy assignment and safe deletion (occupied houses cannot
+  be removed).
+- **Fee statement uploads** — `/students/fee-statements/` accepts the
+  `admission_number,balance` CSV template, records a `FeeStatementUpload` batch
+  and per-row `FeeBalanceRow` review outcomes, and exposes error CSVs plus the
+  latest balance view at `/students/fee-balance/`.
+- **Platform updates** — `PlatformUpdateEntry` is a platform-wide editorial
+  changelog managed in Django admin and shown at `/updates/`; migration `0130`
+  seeds the published v1.2 entries. Use `record_change(auto_key=...)` for
+  idempotent draft creation from future release automation.
+- **Opportunities** — `/swap/` now opens the opportunities marketplace
+  (`swap:opportunities_home`) with teaching/BOM vacancy listings; the classic
+  swap interface moved to `/swap/classic/`.
+- Tests: `portal/tests_platform_update_v12.py` — run with
+  `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
+  manage.py test portal.tests_platform_update_v12`.

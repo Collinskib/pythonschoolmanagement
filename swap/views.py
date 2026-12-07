@@ -4,7 +4,7 @@ from django.http import JsonResponse, HttpResponse
 from django.db.models import Q, Count
 from django.utils import timezone
 
-from .models import SwapperUser, SwapRequest, SwapMessage
+from .models import SwapperUser, SwapRequest, SwapMessage, OpportunityVacancy
 from .auth import issue_swap_token, require_swapper_auth
 from .locations import KENYA_LOCATIONS
 
@@ -482,4 +482,35 @@ def swap_profile(request):
         'phone': swapper.phone,
         'current_sub_county': swapper.current_sub_county,
         'preferred_sub_county': swapper.preferred_sub_county
+    })
+
+def opportunities_home(request):
+    """Vacancies + swap opportunities under the renamed marketplace entry."""
+    from django.db.models import Q
+    from django.shortcuts import render
+
+    tab = request.GET.get('tab', 'vacancies')
+    q = (request.GET.get('q') or '').strip()
+    category = request.GET.get('category', 'ALL')
+    vacancies = OpportunityVacancy.objects.filter(is_active=True)
+    if category in (OpportunityVacancy.Category.TEACHING, OpportunityVacancy.Category.BOM):
+        vacancies = vacancies.filter(category=category)
+    if q:
+        vacancies = vacancies.filter(
+            Q(title__icontains=q) | Q(subjects__icontains=q) |
+            Q(school_name__icontains=q) | Q(county__icontains=q) |
+            Q(posted_by__icontains=q)
+        )
+    swaps = SwapRequest.objects.select_related('swapper').order_by('-created_at')[:100]
+    if tab == 'swap' and q:
+        swaps = swaps.filter(
+            Q(subjects__icontains=q) | Q(current_school_name__icontains=q) |
+            Q(current_county__icontains=q) | Q(preferred_county__icontains=q) |
+            Q(swapper__full_name__icontains=q)
+        )
+    return render(request, 'swap/opportunities.html', {
+        'tab': tab, 'q': q, 'category': category,
+        'vacancies': vacancies[:100], 'swaps': swaps,
+        'teaching_count': OpportunityVacancy.objects.filter(is_active=True, category=OpportunityVacancy.Category.TEACHING).count(),
+        'bom_count': OpportunityVacancy.objects.filter(is_active=True, category=OpportunityVacancy.Category.BOM).count(),
     })

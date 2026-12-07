@@ -480,7 +480,7 @@ class MenuAndPortfolioTests(UpgradeBase):
         (#add8e6), replacing the 'Ease' green (#50B030) background."""
         resp = self.client.get(reverse('portal:teacher_list'))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'background: #add8e6')
+        self.assertContains(resp, '--mw-panel:#add8e6')
 
     def test_progress_reports_show_subject_codes(self):
         """FB-2026-00136 — progress reports carry the subject code like the
@@ -552,8 +552,8 @@ class MenuAndPortfolioTests(UpgradeBase):
         resp = self.client.get(reverse('portal:timetable_public'))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'Dashboard')
-        self.assertNotContains(resp, 'School Structure')
-        self.assertNotContains(resp, 'Parent Portal')
+        self.assertNotContains(resp, f'href="{reverse("portal:structure")}"')
+        self.assertNotContains(resp, f'href="{reverse("portal:parent_list")}"')
         # teacher still sees their own schedule link
         self.assertContains(resp, 'My Schedule')
         # no Elections management link or access for teachers

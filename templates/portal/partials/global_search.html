@@ -1,29 +1,24 @@
-<!-- Global Search Bar -->
+<!-- Global Search — compact header pill -->
 <div x-data="{
-    query: '',
-    pages: [],
-    recentSearches: [],
-    showDropdown: false,
-    highlighted: -1,
-    get filtered() {
+    query: '', pages: [], people: [], recentSearches: [], showDropdown: false, highlighted: -1, expanded: false,
+    get results() {
         const q = this.query.trim().toLowerCase();
         if (!q) return [];
-        return this.pages.filter(p =>
-            p.title.toLowerCase().includes(q) ||
-            p.name.toLowerCase().includes(q)
-        ).slice(0, 10);
+        const match = p => p.title.toLowerCase().includes(q) || (p.name || '').toLowerCase().includes(q);
+        return [
+            ...this.people.filter(match).slice(0, 4).map(p => ({...p, group: p.kind || 'Person'})),
+            ...this.pages.filter(match).slice(0, 7).map(p => ({...p, group: 'Page'}))
+        ].slice(0, 10);
     },
-    go(page) {
-        if (!page) return;
-        this.saveRecent(page);
-        this.showDropdown = false;
-        this.query = '';
-        this.highlighted = -1;
-        window.location.href = page.url;
+    go(item) {
+        if (!item) return;
+        this.saveRecent(item);
+        this.showDropdown = false; this.expanded = false; this.query = ''; this.highlighted = -1;
+        window.location.href = item.url;
     },
-    saveRecent(page) {
-        this.recentSearches = this.recentSearches.filter(s => s.url !== page.url);
-        this.recentSearches.unshift({ title: page.title, url: page.url });
+    saveRecent(item) {
+        this.recentSearches = this.recentSearches.filter(s => s.url !== item.url);
+        this.recentSearches.unshift({ title: item.title, url: item.url });
         this.recentSearches = this.recentSearches.slice(0, 5);
         try { localStorage.setItem('mw_global_recent', JSON.stringify(this.recentSearches)); } catch (e) {}
     },
@@ -32,87 +27,79 @@
             const raw = localStorage.getItem('mw_global_recent');
             this.recentSearches = raw ? JSON.parse(raw) : [];
             if (!Array.isArray(this.recentSearches)) this.recentSearches = [];
-        } catch (e) {
-            this.recentSearches = [];
-        }
+        } catch (e) { this.recentSearches = []; }
     },
     reset() { this.query = ''; this.showDropdown = false; this.highlighted = -1; },
     onInput() { this.showDropdown = true; this.highlighted = -1; },
     onKeydown(e) {
-        if (!this.showDropdown || !this.filtered.length) return;
-        if (e.key === 'Escape') { this.showDropdown = false; this.highlighted = -1; }
-        if (e.key === 'ArrowDown') { e.preventDefault(); this.highlighted = Math.min(this.highlighted + 1, this.filtered.length - 1); }
+        if (e.key === 'Escape') { this.showDropdown = false; this.expanded = false; this.highlighted = -1; return; }
+        if (!this.showDropdown || !this.results.length) return;
+        if (e.key === 'ArrowDown') { e.preventDefault(); this.highlighted = Math.min(this.highlighted + 1, this.results.length - 1); }
         if (e.key === 'ArrowUp') { e.preventDefault(); this.highlighted = Math.max(this.highlighted - 1, 0); }
-        if (e.key === 'Enter' && this.highlighted >= 0 && this.filtered[this.highlighted]) {
-            e.preventDefault();
-            this.go(this.filtered[this.highlighted]);
+        if (e.key === 'Enter' && this.highlighted >= 0 && this.results[this.highlighted]) {
+            e.preventDefault(); this.go(this.results[this.highlighted]);
         }
     },
+    parseJSON(id) {
+        const el = document.getElementById(id);
+        try { return el && el.textContent.trim() ? JSON.parse(el.textContent) : []; } catch (e) { return []; }
+    },
     init() {
-        const data = document.getElementById('global-search-data');
-        try {
-            this.pages = data && data.textContent.trim() ? JSON.parse(data.textContent) : [];
-        } catch (e) {
-            this.pages = [];
-        }
+        this.pages = this.parseJSON('global-search-data');
+        this.people = this.parseJSON('global-search-people');
         if (!Array.isArray(this.pages)) this.pages = [];
+        if (!Array.isArray(this.people)) this.people = [];
         this.loadRecent();
     }
 }"
-@keydown.window="if (event.key === 'Escape' && showDropdown) { showDropdown = false; highlighted = -1; }"
-class="no-print max-w-7xl mx-auto px-4 md:px-6 mt-4 mb-6 relative z-40"
-x-cloak>
+@click.outside="showDropdown = false; expanded = false; highlighted = -1"
+class="mw-global-search no-print relative z-[120]">
+    <button type="button" class="mw-search-mobile-toggle" aria-label="Open search"
+            @click.stop="expanded = true; $nextTick(() => $refs.searchInput.focus())">
+        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+    </button>
 
-    <div class="relative">
-        <div class="absolute inset-y-0 start-0 flex items-center pointer-events-none ps-4">
-            <svg class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-            </svg>
-        </div>
-        <input x-ref="searchInput"
-               x-model="query"
-               @input="onInput()"
-               @keydown="onKeydown($event)"
-               @focus="showDropdown = true"
-               @click.away="showDropdown = false; highlighted = -1"
-               type="text"
-               placeholder="Search for any page... (e.g. Add Student)"
-               class="py-3 px-4 ps-11 pe-10 block w-full border-slate-200 rounded-lg text-sm font-medium text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:ring-indigo-500 disabled:opacity-50 disabled:pointer-events-none dark:bg-slate-900 dark:border-slate-700 dark:text-slate-400 dark:placeholder-slate-500"
-               autocomplete="off">
-        <div class="absolute inset-y-0 end-0 flex items-center pe-3">
-            <button type="button" x-show="query" @click="reset()" class="text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
-
-        <div x-show="showDropdown && filtered.length" x-cloak
-             class="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden max-h-80 overflow-y-auto custom-scrollbar z-50">
-            <template x-for="(page, index) in filtered" :key="page.url">
-                <a href="#"
-                   @click.prevent="go(page)"
-                   @mouseenter="highlighted = index"
-                   :class="index === highlighted ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-50'"
-                   class="flex items-center justify-between px-4 py-3 transition-colors border-b border-slate-50 last:border-0">
-                    <span class="font-bold" x-text="page.title"></span>
-                    <span class="text-xs text-slate-400 font-medium uppercase tracking-widest hidden sm:block" x-text="page.name.replace('portal:', '')"></span>
-                </a>
-            </template>
-        </div>
+    <div class="mw-search-shell" :class="{ 'shell-open': expanded }">
+        <svg class="mw-search-lead h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input x-ref="searchInput" x-model="query" @input="onInput()" @keydown="onKeydown($event)" @focus="showDropdown = true"
+               type="search" placeholder="Search students, staff, pages" aria-label="Search students, staff and pages"
+               class="mw-search-input" autocomplete="off">
+        <button type="button" x-show="query" @click="reset()" class="mw-search-clear" aria-label="Clear search">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
     </div>
 
-    <div x-show="!query.trim() && recentSearches.length" x-cloak class="mt-3">
-        <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Recent</span>
-            <template x-for="(search, index) in recentSearches" :key="search.url">
-                <a :href="search.url"
-                   x-text="search.title"
-                   class="inline-flex items-center px-3 py-1.5 bg-white/70 hover:bg-indigo-50 border border-slate-200/60 hover:border-indigo-200 rounded-full text-xs font-bold text-slate-700 hover:text-indigo-700 transition-all shadow-sm">
-                </a>
-            </template>
-        </div>
+    <div x-show="showDropdown && (results.length || (!query.trim() && recentSearches.length))" x-cloak
+         class="mw-search-dropdown custom-scrollbar">
+        <template x-if="query.trim() && results.length">
+            <div>
+                <template x-for="(item, index) in results" :key="item.url + item.title">
+                    <a href="#" @click.prevent="go(item)" @mouseenter="highlighted = index"
+                       :class="index === highlighted ? 'bg-emerald-50 text-emerald-900' : 'text-slate-700 hover:bg-slate-50'"
+                       class="flex items-center justify-between gap-3 px-4 py-3 transition-colors border-b border-slate-50 last:border-0">
+                        <span class="min-w-0">
+                            <span class="block truncate text-sm font-bold" x-text="item.title"></span>
+                            <span class="block truncate text-[11px] font-medium text-slate-400" x-text="item.meta || item.name"></span>
+                        </span>
+                        <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-500" x-text="item.group"></span>
+                    </a>
+                </template>
+            </div>
+        </template>
+        <template x-if="!query.trim() && recentSearches.length">
+            <div class="p-3">
+                <p class="px-1 pb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Recent searches</p>
+                <div class="flex flex-wrap gap-2">
+                    <template x-for="search in recentSearches" :key="search.url">
+                        <a :href="search.url" x-text="search.title" class="inline-flex max-w-full items-center truncate rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800"></a>
+                    </template>
+                </div>
+            </div>
+        </template>
     </div>
 </div>
 
 {{ SEARCH_PAGES|json_script:"global-search-data" }}
+{{ SEARCH_PEOPLE|json_script:"global-search-people" }}

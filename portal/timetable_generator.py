@@ -158,7 +158,7 @@ def generate_timetable(school, academic_term, stream_ids=None, learning_stage=No
     involved_stream_ids = {a.stream_id for a in assignments}
     for stream_id in involved_stream_ids:
         stream_student_count[stream_id] = Student.objects.filter(
-            school=school, stream_id=stream_id, is_alumni=False
+            school=school, stream_id=stream_id, is_alumni=False, is_removed=False
         ).count()
 
     # Validate assignments and build events

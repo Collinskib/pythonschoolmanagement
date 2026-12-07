@@ -95,7 +95,7 @@ def leaving_dashboard(request, kind='KPSEA'):
              .select_related('student', 'student__grade', 'student__stream'))
     exit_g = exit_grade(school, kind)
     leavers = Student.objects.filter(
-        school=school, grade=exit_g, is_alumni=False
+        school=school, grade=exit_g, is_alumni=False, is_removed=False
     ).select_related('grade', 'stream').order_by('first_name', 'last_name') if exit_g else Student.objects.none()
     by_student = {c.student_id: c for c in certs}
     issues = [(s, eligibility(s, kind)[0]) for s in leavers

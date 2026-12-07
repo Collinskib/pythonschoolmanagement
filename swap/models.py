@@ -117,3 +117,28 @@ class ReportedMessage(models.Model):
 
     def __str__(self):
         return f"Report({self.reporter_id} reported {self.message_id})"
+
+
+class OpportunityVacancy(models.Model):
+    """School opportunity listing shown beside teacher swaps."""
+    class Category(models.TextChoices):
+        TEACHING = 'TEACHING', 'Teaching staff'
+        BOM = 'BOM', 'BOM teacher vacancies'
+
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.TEACHING, db_index=True)
+    title = models.CharField(max_length=180)
+    subjects = models.CharField(max_length=180, blank=True)
+    school_name = models.CharField(max_length=180)
+    county = models.CharField(max_length=120, blank=True)
+    posted_by = models.CharField(max_length=160)
+    contact = models.CharField(max_length=160, blank=True)
+    requirements = models.TextField(blank=True)
+    closing_date = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.title

@@ -465,12 +465,12 @@ def api_dashboard(request):
     if not school:
         return _cors_json({"error": "No school linked"}, request, 403)
 
-    student_count = Student.objects.filter(school=school, is_alumni=False).count()
+    student_count = Student.objects.filter(school=school, is_alumni=False, is_removed=False).count()
     teacher_count = TeacherProfile.objects.filter(school=school).count()
     grade_count = GradeDefinition.objects.filter(school=school).count()
 
     recent_students = list(
-        Student.objects.filter(school=school, is_alumni=False)
+        Student.objects.filter(school=school, is_alumni=False, is_removed=False)
         .order_by("-id")[:5]
         .values("first_name", "last_name", "admission_number", "gender")
     )
