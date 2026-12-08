@@ -1,0 +1,285 @@
+# Current sidebar visual summary — Mwalimu Ease school portal
+
+Redesign and animate this sidebar while preserving its structure, navigation hierarchy, Django template logic, and role-based menu visibility.
+
+## Overall layout
+
+- Desktop-only sidebar: hidden below the `lg` breakpoint.
+- Fixed-height application sidebar: `position: sticky`, `top: 0`, `height: 100vh`.
+- Width: `288px` / Tailwind `w-72`.
+- Vertical layout with three regions:
+  1. School identity header
+  2. Scrollable navigation area
+  3. Academic session footer
+- The navigation is the only scrollable region; header and footer remain visually anchored.
+- Overall mood: clean SaaS admin panel, soft glassmorphism, light academic/productivity aesthetic.
+
+## Surface and container styling
+
+- Background: translucent white, approximately `rgba(255,255,255,0.90)`.
+- Backdrop blur: heavy frosted-glass blur.
+- Right border: very light slate border, `slate-200/60`.
+- Subtle shadow: soft slate shadow, not dark or dramatic.
+- The surrounding application background is a pale blue-grey canvas with faint grid lines and soft floating indigo/emerald/amber gradient orbs.
+- Typeface: Inter.
+
+## Header
+
+- Padding: generous, approximately `32px`.
+- Bottom border: extremely subtle.
+- Contains a horizontal school identity lockup:
+  - School logo or fallback icon.
+  - Logo dimensions: `48px × 48px`.
+  - Logo shape: rounded square with `16px` corner radius.
+  - Fallback logo: indigo-to-sky gradient tile with a school emoji.
+- School name:
+  - Small but bold.
+  - Dark slate.
+  - Tight line-height and slight negative letter spacing.
+- School code:
+  - Very small, around `10px`.
+  - Indigo.
+  - Uppercase.
+  - Wide tracking, approximately `0.2em`.
+
+## Navigation structure
+
+The navigation uses large pill-shaped rows. Most rows have:
+
+- Horizontal flex layout.
+- Emoji or simple SVG icon on the left.
+- Text label after the icon.
+- Padding: roughly `20px` horizontal and `16px` vertical.
+- Fully rounded pill/card shape, around `16px` radius.
+- Font size: `12px`.
+- Font weight: bold.
+- Uppercase labels.
+- Wide letter spacing.
+- Text default color: muted slate.
+- Transition duration currently around `300ms`.
+
+Top-level navigation varies by user role. The fullest admin navigation contains:
+
+- Dashboard
+- Teachers, expandable
+  - Add Teacher
+  - Bulk Upload Teachers
+  - Setup Class Teachers
+  - Teacher Signatures
+  - View Teachers
+  - Subject Teachers
+  - Subject Allocations
+  - Password Resets
+- Students, expandable
+  - Add Student
+  - Bulk Upload Students
+  - ID Cards
+  - Promotions
+  - Alumni
+  - Admissions
+  - Clearance
+  - Leave-Out Sheets
+  - Portal PINs
+  - View Students
+- Support Staff, expandable
+  - Overview
+  - Staff Directory
+  - Add Staff
+  - Bulk Upload
+  - Portal Credentials
+  - Portal Accounts
+  - Announcements
+  - Messages
+- Upgrade
+- Parents
+- Structure
+- Exams
+- Terms
+- Pathways
+- Assessment Setup
+- Marks, expandable
+  - Marks Entry
+  - Assessment Schedule
+  - Final Analysis
+  - Assessment Reports
+  - Bulk Upload Marks with AI
+  - Raw Marks
+  - Completion Status
+  - Rankings
+- Assessment Reports
+- Activity Log
+- News
+- Library, expandable
+  - Overview
+  - Book Catalog
+  - Circulation
+  - Letters
+  - Holds
+  - Fines
+- Mwalimu Hub
+- Finance, expandable
+  - Fee Dashboard
+  - Record Payment
+  - Fee Structure
+  - Reminder Slips
+- Branding
+- Certificate of License
+- Logout
+
+Important information-architecture notes:
+
+- “Exams” and “Assessment Setup” currently point to the same destination.
+- “Assessment Reports” appears both inside Marks and as a top-level item.
+- The menu is long and depends heavily on scrolling.
+
+## Navigation state styling
+
+Default state:
+
+- Muted slate text.
+- Transparent background.
+
+Hover state:
+
+- Very light slate background.
+- Text changes to dark slate.
+- Entire row translates about `4px` to the right.
+- Icon scales up to approximately `110%`.
+- Hover feel is playful but somewhat generic.
+
+Active top-level item:
+
+- Solid indigo background, approximately `#6366F1` / `indigo-500`.
+- White text.
+- Large soft indigo shadow.
+- Shape remains a rounded pill.
+
+Special active state:
+
+- Upgrade uses amber instead of indigo.
+- Logout uses rose/red styling and is separated by a top border.
+
+## Expandable groups
+
+- Built with native HTML `<details>` and `<summary>`.
+- Parent rows look like normal navigation rows.
+- A small chevron appears at the right edge.
+- When the group opens, the chevron rotates `90deg` over roughly `250ms`.
+- If the current page belongs to a group, that group is server-rendered open.
+- Active parent state:
+  - Light indigo background.
+  - Indigo text.
+  - No solid dark fill.
+
+Submenus:
+
+- Indented about `34px` from the main navigation edge.
+- Have a thin pale vertical guide line on the left.
+- Submenu links are smaller than parent rows.
+- Font size around `10–11px`.
+- Very bold, uppercase, wide tracking.
+- Muted slate default color.
+- Rounded rectangular hover/active pills.
+- Active submenu item:
+  - Light indigo background.
+  - Indigo text.
+- Hover submenu item:
+  - Very light slate background.
+  - Dark slate text.
+
+## Footer card
+
+- Footer padding approximately `32px`.
+- Separated with a subtle top border.
+- Contains a compact rounded card:
+  - Pale slate background.
+  - Thin border.
+  - Corner radius approximately `24px`.
+- Label: “Academic Session”
+  - Tiny uppercase text.
+  - Very wide letter spacing.
+  - Muted slate.
+- Value:
+  - Bold dark-slate text.
+  - Displays the current academic term/session.
+- Card border subtly shifts toward indigo on hover.
+
+## Current animation inventory
+
+Existing motion is minimal and conventional:
+
+- Navigation rows transition color/background/transform over about `300ms`.
+- Hover rows move slightly right.
+- Icons scale on hover.
+- Expandable chevrons rotate over about `250ms`.
+- Submenu links transition over about `150ms`.
+- The native `<details>` disclosure itself is not smoothly height-animated; it opens and closes instantly except for the chevron.
+- No active indicator movement.
+- No submenu stagger.
+- No sidebar entrance animation.
+- No animated width/collapse behavior.
+
+## Redesign direction
+
+Restyle this as a premium, modern school-operations sidebar. Keep it calm and productivity-focused rather than flashy. Improve hierarchy, density, scanning, and active-state clarity.
+
+Desired qualities:
+
+- More refined spacing and typography.
+- Replace or reduce emoji inconsistency with a coherent icon system.
+- Cleaner separation between primary navigation, grouped navigation, utility navigation, and destructive logout.
+- Stronger visual hierarchy for active pages.
+- Better collapsed/expanded group behavior.
+- More polished active indication, such as a slim accent rail, soft gradient pill, or animated indicator.
+- Submenus should feel connected to their parent through indentation, guide lines, and motion.
+- Keep the interface light, professional, and suitable for school administrators who use it daily.
+
+## Animation requirements
+
+Use purposeful, fast interface motion only. This is a high-frequency operational sidebar, so animations must be subtle and never slow down navigation.
+
+Use motion for:
+
+1. Hover feedback
+   - Very fast, around `100–160ms`.
+   - Background/color change and slight icon movement only.
+   - Avoid exaggerated lateral movement.
+
+2. Accordion/group expansion
+   - Smooth height/opacity transition.
+   - Duration around `180–240ms`.
+   - Submenu items may stagger by `20–35ms` each.
+   - Chevron rotates smoothly.
+   - Do not use slow or bouncy expansion.
+
+3. Active state changes
+   - Use a small accent indicator or pill transition.
+   - Duration around `150–220ms`.
+   - Animate transform/opacity rather than layout properties.
+
+4. Optional sidebar first-load entrance
+   - Very subtle fade and small horizontal translate.
+   - Maximum `200–250ms`.
+   - Only once on page load; avoid repeating it on every interaction.
+
+5. Reduced motion
+   - Respect `prefers-reduced-motion`.
+   - Remove translation and stagger for reduced-motion users.
+   - Keep only essential opacity/color state changes.
+
+## Technical constraints
+
+- This is a Django server-rendered template, not a React component.
+- Existing styling is mainly Tailwind utility classes plus a small local `<style>` block.
+- Do not require a large JavaScript animation library.
+- Prefer CSS transitions, CSS custom properties, and small progressive-enhancement JavaScript only if necessary.
+- Animate `transform` and `opacity`; avoid animating width, margin, padding, top, or left.
+- Avoid `transition: all`; specify exact transition properties.
+- Preserve all existing Django URL tags, role conditionals, active-state conditionals, and `<details>` open logic.
+- Maintain keyboard and screen-reader accessibility.
+- Do not break the existing mobile navigation; this sidebar is desktop-only.
+
+
+# Short DeepSeek prompt
+
+Redesign this sidebar into a refined premium SaaS navigation panel for a school-management system. Preserve the existing navigation structure, Django template logic, role-based visibility, and desktop-only behavior. Improve spacing, typography, grouping, icon consistency, active states, and submenu hierarchy. Replace the current playful hover shift with subtle professional motion. Add fast accordion expansion, gentle submenu stagger, a clear animated active indicator, and reduced-motion support. Keep the visual direction light, calm, clean, and suitable for daily administrative use. Use CSS/Tailwind-friendly implementation ideas; avoid heavy JavaScript animation dependencies.

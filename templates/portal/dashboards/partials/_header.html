@@ -1,0 +1,41 @@
+{% load static %}
+<header class="dsh-header">
+  <div class="dsh-header-inner">
+    <div class="dsh-greet">
+      <div class="dsh-greet-title">{{ greeting }}, {{ request.user.first_name|default:request.user.username }}</div>
+      <div class="dsh-greet-chips">
+        {% if active_term %}<span class="dsh-chip">{{ active_term.name }} · {{ active_term.year }}</span>{% endif %}
+        <span class="dsh-chip">{{ today|date:"D d M Y" }}</span>
+        {% if school.is_paid %}
+          <span class="dsh-chip dsh-chip--pro">
+            {% include "portal/dashboards/partials/_icon.html" with name="sparkle" size=10 %}
+            Pro{% if pro_days_left is not None %} · {{ pro_days_left }}d left{% endif %}
+          </span>
+        {% else %}
+          <span class="dsh-chip dsh-chip--trial">Free plan</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="dsh-search">
+      <button type="button" class="dsh-search-btn" aria-label="Open command palette">
+        {% include "portal/dashboards/partials/_icon.html" with name="search" size=15 %}
+        <span class="dsh-search-label">Search actions, pages…</span>
+        <span class="dsh-search-kbd">⌘K</span>
+      </button>
+    </div>
+
+    <div class="dsh-header-actions">
+      <a href="{% url 'portal:notifications' %}" class="dsh-iconbtn" aria-label="Notifications">
+        {% include "portal/dashboards/partials/_icon.html" with name="bell" size=18 %}
+        {% if unread_notifications %}
+        <span class="dsh-bell-dot">{{ unread_notifications }}</span>
+        {% endif %}
+      </a>
+      <a href="{% url 'portal:add_student' %}" class="dsh-primary-btn">
+        {% include "portal/dashboards/partials/_icon.html" with name="plus" size=15 %}
+        <span>Add Student</span>
+      </a>
+    </div>
+  </div>
+</header>

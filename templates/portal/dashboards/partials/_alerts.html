@@ -1,0 +1,18 @@
+{% if attention_items %}
+<div class="dsh-alerts" role="status" aria-label="Items needing attention">
+  {% for item in attention_items|slice:":5" %}
+  <a href="{{ item.url }}" class="dsh-alert-chip dsh-alert-chip--{{ item.severity }}"
+     style="animation-delay: {% widthratio forloop.counter0 1 40 %}ms">
+    <span class="dot"></span>
+    {% if item.count %}{{ item.count }}{% endif %} {{ item.label }}
+    <svg class="arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+  </a>
+  {% endfor %}
+  {% if attention_items|length > 5 %}
+  <button type="button" class="dsh-alert-chip dsh-alert-more" style="animation-delay: 220ms"
+          onclick="document.getElementById('dsh-needs-attention').scrollIntoView({behavior:'smooth',block:'center'})">
+    +{{ attention_items|length|add:"-5" }} more
+  </button>
+  {% endif %}
+</div>
+{% endif %}

@@ -1,0 +1,88 @@
+<section class="dsh-panel" aria-label="Finance overview">
+  <div class="dsh-panel-head">
+    <span class="dsh-panel-title">Finance</span>
+    <a href="{% url 'portal:finance_dashboard' %}" class="dsh-panel-link">
+      View all
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </a>
+  </div>
+
+  {% if finance.has_data %}
+  <div class="dsh-fin-hero">
+    <div class="dsh-fin-big">
+      <small>KES</small> {{ finance.collected_month_display }} <small>collected this month</small>
+    </div>
+    <div class="dsh-fin-out">KES {{ finance.outstanding_display }} outstanding</div>
+  </div>
+
+  <div class="dsh-chart" data-fin-chart='{{ finance.chart_json|safe }}'>
+    <svg viewBox="0 0 {{ finance.chart.width }} {{ finance.chart.height }}" preserveAspectRatio="none" role="img" aria-label="Monthly fee collections trend">
+      <defs>
+        <linearGradient id="dshFinGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4f46e5" stop-opacity=".18"/>
+          <stop offset="100%" stop-color="#4f46e5" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path class="dsh-chart-area" d="{{ finance.chart.area }}"/>
+      <path class="dsh-chart-line" d="{{ finance.chart.line }}"/>
+      <circle class="dsh-chart-dot" r="4" cx="0" cy="0"/>
+    </svg>
+    <div class="dsh-chart-tip" aria-hidden="true"></div>
+  </div>
+  <div class="dsh-chart-labels">
+    {% for label in finance.trend_labels %}<span>{{ label }}</span>{% endfor %}
+  </div>
+
+  <div class="dsh-fin-minis">
+    <div class="dsh-ring" title="Collection rate">
+      <svg width="68" height="68" viewBox="0 0 68 68">
+        <circle class="dsh-ring-track" cx="34" cy="34" r="28"/>
+        <circle class="dsh-ring-val" cx="34" cy="34" r="28"
+                stroke-dasharray="176" stroke-dashoffset="176"
+                data-ring="{{ finance.ring_dash }}"/>
+      </svg>
+      <div class="dsh-ring-label">
+        <b class="dsh-num">{{ finance.collection_rate|floatformat:0 }}%</b>
+        <span>collected</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="dsh-mini-title">Outstanding aging</div>
+      <div class="dsh-aging-bar">
+        {% for a in finance.aging %}
+        <div class="dsh-aging-seg" data-width="{{ a.pct }}" style="background: {{ a.color }}" title="{{ a.label }}"></div>
+        {% endfor %}
+      </div>
+      <div class="dsh-aging-legend">
+        {% for a in finance.aging %}
+        <span class="dsh-aging-key"><i style="background: {{ a.color }}"></i>{{ a.label }} · {{ a.pct }}%</span>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div>
+      <div class="dsh-mini-title">Largest balances</div>
+      {% for d in finance.top_debtors %}
+      <div class="dsh-debtor">
+        <span class="dsh-debtor-name">{{ d.name }}</span>
+        <span class="dsh-debtor-adm">{{ d.adm }}</span>
+        <span class="dsh-debtor-bal">{{ d.bal_display }}</span>
+      </div>
+      {% empty %}
+      <div style="font-size: 11.5px; color: var(--dsh-text-3)">No open balances.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% else %}
+  <div class="dsh-empty">
+    <div class="dsh-empty-icon">
+      {% include "portal/dashboards/partials/_icon.html" with name="cash" size=20 %}
+    </div>
+    <p>No fee data yet</p>
+    <span>Assign fees to students and record payments to see collections, aging and balances here.</span>
+    <a href="{% url 'portal:finance_dashboard' %}" class="dsh-empty-link">Open finance →</a>
+  </div>
+  {% endif %}
+</section>

@@ -1,0 +1,30 @@
+<section class="dsh-panel" aria-label="Today and upcoming">
+  <div class="dsh-panel-head">
+    <span class="dsh-panel-title">Today &amp; Upcoming</span>
+    <a href="{% url 'portal:academic_calendar' %}" class="dsh-panel-link">
+      Calendar
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </a>
+  </div>
+
+  {% if timeline %}
+  <div class="dsh-timeline">
+    {% for item in timeline %}
+    <div class="dsh-tl-item dsh-tl-item--{{ item.kind }}{% if item.live %} dsh-tl-item--live{% endif %}">
+      <div class="dsh-tl-when">
+        {{ item.when }}
+        {% if item.live %}<span class="dsh-live-chip">LIVE</span>{% endif %}
+      </div>
+      <div class="dsh-tl-title">{{ item.title }}</div>
+      <div class="dsh-tl-meta">{{ item.meta }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="dsh-tl-empty">
+    Nothing scheduled today. Add events to the
+    <a href="{% url 'portal:academic_calendar' %}" style="color: var(--dsh-indigo); text-decoration: none; font-weight: 600">school calendar</a>
+    to see them here.
+  </div>
+  {% endif %}
+</section>

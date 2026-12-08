@@ -1,0 +1,35 @@
+<section class="dsh-panel" id="dsh-needs-attention" aria-label="Needs attention">
+  <div class="dsh-panel-head">
+    <span class="dsh-panel-title">Needs Attention</span>
+    {% if attention_count %}
+    <span class="dsh-chip" style="background: var(--dsh-amber-soft); color: #b45309">{{ attention_count }}</span>
+    {% endif %}
+  </div>
+
+  {% if attention_items %}
+  <div class="dsh-queue">
+    {% for item in attention_items %}
+    <a href="{{ item.url }}" class="dsh-queue-item">
+      <span class="dsh-queue-icon dsh-queue-icon--{{ item.severity }}">
+        {% include "portal/dashboards/partials/_icon.html" with name=item.icon size=15 %}
+      </span>
+      <span class="dsh-queue-body">
+        <span class="dsh-queue-label">
+          {{ item.label }}{% if item.count %}<span class="count">{{ item.count }}</span>{% endif %}
+        </span>
+        <span class="dsh-queue-detail" style="display: block">{{ item.detail }}</span>
+      </span>
+      <svg class="dsh-queue-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="dsh-queue-empty">
+    <div class="tick">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <p>All clear</p>
+    <span>Nothing needs your attention right now.</span>
+  </div>
+  {% endif %}
+</section>

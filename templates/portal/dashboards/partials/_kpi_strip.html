@@ -1,0 +1,34 @@
+{% if kpis %}
+<div class="dsh-kpis" role="region" aria-label="Key metrics">
+  {% for kpi in kpis %}
+  <a href="{{ kpi.url }}" class="dsh-kpi" style="animation-delay: {% widthratio forloop.counter0 1 40 %}ms">
+    <div class="dsh-kpi-top">
+      <span class="dsh-kpi-label">{{ kpi.label }}</span>
+      <span class="dsh-kpi-icon" style="background: {{ kpi.color }}14; color: {{ kpi.color }}">
+        {% include "portal/dashboards/partials/_icon.html" with name=kpi.icon size=14 %}
+      </span>
+    </div>
+    <div class="dsh-kpi-value dsh-num">
+      {% if kpi.raw is not None %}
+      <span data-countup="{{ kpi.raw }}"{% if kpi.fmt %} data-countup-fmt="{{ kpi.fmt }}"{% endif %}{% if kpi.suffix %} data-countup-suffix="{{ kpi.suffix }}"{% endif %}>{{ kpi.value }}</span>
+      {% else %}
+      {{ kpi.value }}{% if kpi.suffix %}<span class="suffix">{{ kpi.suffix }}</span>{% endif %}
+      {% endif %}
+    </div>
+    <div class="dsh-kpi-bottom">
+      <span class="dsh-kpi-sub">{{ kpi.subtext }}</span>
+      {% if kpi.delta is not None %}
+      <span class="dsh-delta dsh-delta--{{ kpi.delta_dir }}">
+        {% if kpi.delta_dir == 'up' %}▲{% else %}▼{% endif %}{{ kpi.delta|floatformat:0|cut:"-" }}%
+      </span>
+      {% endif %}
+    </div>
+    {% if kpi.spark %}
+    <svg class="dsh-spark" width="64" height="24" viewBox="0 0 64 24" aria-hidden="true">
+      <polyline points="{{ kpi.spark }}" stroke="{{ kpi.color }}" opacity=".55"/>
+    </svg>
+    {% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
