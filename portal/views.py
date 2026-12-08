@@ -8100,42 +8100,21 @@ def dashboard_view(request):
             messages.info(request, "Welcome! Let's start by defining which grades are in your school.")
             return redirect('portal:structure')
 
-    # Data for the Summary Cards
-    student_count = Student.objects.filter(school=school, is_alumni=False, is_removed=False).count()
-    teacher_count = TeacherProfile.objects.filter(school=school).count()
-    grade_count = GradeDefinition.objects.filter(school=school).count()
-    
-    # Context for the UI
-    # command-center attention metrics
-    attention = {}
-    try:
-        from .models_portals import AdmissionEnquiry, AdmissionApplication, ExamSchedule
-        attention['enquiries'] = AdmissionEnquiry.objects.filter(school=school, status='NEW').count()
-        attention['applications'] = AdmissionApplication.objects.filter(
-            school=school, status__in=['APPLIED', 'APPROVED']).count()
-        attention['draft_schedules'] = ExamSchedule.objects.filter(school=school, status='DRAFT').count()
-    except Exception:
-        pass
-    attention['marks_missing'] = Mark.objects.filter(school=school, score__isnull=True).count()
-    attention['unpaid'] = Invoice.objects.filter(school=school, status__in=['UNPAID', 'PARTIAL']).count()         if 'Invoice' in dir() else 0
-    attention['upcoming_evals'] = Assessment.objects.filter(
-        school=school, start_date__gte=timezone.now().date()).count() if hasattr(Assessment, 'start_date') else 0
-
-    context = {
-        'school': school,
-        'student_count': student_count,
-        'teacher_count': teacher_count,
-        'grade_count': grade_count,
-        'attention': attention,
-        'is_admin': user.role == User.Role.ADMIN,
-        # Get recent students added to this school
-        'recent_students': Student.objects.filter(school=school, is_alumni=False, is_removed=False).order_by('-id')[:5],
-        'pending_reset_count': PasswordResetRequest.objects.filter(
-            school=school, status=PasswordResetRequest.Status.PENDING
-        ).count() if user.role == User.Role.ADMIN else 0,
-    }
-
+    from .dashboard_utils import build_dashboard_context
+    context = build_dashboard_context(user, school)
     return render(request, 'portal/dashboards/dashboard_main.html', context)
+
+
+@login_required
+def dashboard_activity_feed(request):
+    """HTMX polling endpoint — renders the recent-activity feed rows."""
+    school = request.user.school
+    if not school:
+        return HttpResponse('')
+    from .dashboard_utils import _activities
+    return render(request, 'portal/dashboards/partials/_activity_items.html', {
+        'activities': _activities(school),
+    })
 
 @login_required
 def download_student_template(request):

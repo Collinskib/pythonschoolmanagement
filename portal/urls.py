@@ -105,6 +105,7 @@ urlpatterns = [
 
     # 3. Core Dashboards
     path('dashboard/', views.dashboard_view, name='dashboard'),
+    path('dashboard/activity/', views.dashboard_activity_feed, name='dashboard_activity'),
     path('refer-and-earn/', views.refer_and_earn, name='refer_and_earn'),
     path('refer-and-earn/accept-terms/', views.accept_affiliate_terms, name='accept_affiliate_terms'),
     path('refer-and-earn/record-payment/', views.record_referral_payment, name='record_referral_payment'),

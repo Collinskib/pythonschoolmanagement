@@ -1,0 +1,877 @@
+MWALIMU EASE MAIN DASHBOARD — VISUAL + AVAILABLE-DATA BRIEF FOR DEEPSEEK
+Generated: 2026-12-08
+Purpose: summarize the current dashboard visually, then summarize the data available in this Django codebase so a much sleeker dashboard can be designed.
+
+Primary implementation files:
+- Main dashboard route/view: portal/views.py -> dashboard_view(), rendered at /dashboard/
+- Main dashboard template: templates/portal/dashboards/dashboard_main.html
+- Shared app shell: templates/portal/base.html
+- Navigation drawer/topbar: templates/portal/partials/navbar_mobile.html
+- Older screenshot references in repo: static/screenshot/dashboard.png and static/screenshot/dashboard1.png; these show earlier iterations and are not exact representations of the current template.
+
+================================================================================
+1. WHAT IS VISUALLY ON THE CURRENT DASHBOARD
+================================================================================
+
+A. Shared application frame around the dashboard
+
+1. Loading experience
+- Full-screen light loader with the Mwalimu Ease logo and a spinning indigo ring.
+- Loader appears on page navigation and form submission.
+
+2. Top application bar
+- Bright blue gradient horizontal bar.
+- Contains hamburger menu, school/logo identity, a central global search pill, notification/user-related icons, and compact action icons.
+- On mobile, the search collapses behind a search icon.
+
+3. Navigation drawer / sidebar
+- Left slide-in drawer; on desktop it can remain open and push the page content.
+- Desktop sidebar is predominantly green; mobile drawer is light blue.
+- Navigation entries are dark rounded cards with outline icons and nested accordion groups.
+- The nav covers many modules: Dashboard, Students, Teachers, Support Staff, Parent Portal, Staff Activity Log, Assessment Setup, Marks, Assessment Portal, Exams/Schedules, Timetable, Finance, Library, Certificates, Darasa/virtual learning, Meals, Health, Elections, Payroll, Operations, Settings, Support, and more.
+- There is a lock/unlock behavior on desktop that can collapse the sidebar into an icon rail.
+- The sidebar has a user card at the bottom with avatar/initials, username, role, and logout.
+
+4. Page background
+- Light slate background.
+- Subtle animated line-grid overlay.
+- Soft blurred pastel color orbs in the background.
+- The dashboard template hides some of the base animated orbs/canvas and uses a cleaner grid, but still adds its own pastel blobs.
+
+5. Footer
+- Simple centered footer with links: About, Pricing, Support, Contact, Terms, Privacy, Sitemap.
+- Copyright line: “© 2026 Mwalimu Ease. Built for Kenyan Excellence.”
+
+B. Dashboard-specific content, top to bottom
+
+1. Upper “command strip” / quick-action hero strip
+This is the first dashboard-specific section before the normal content container.
+
+- A lime-green horizontal band with one centered dark-green button: “Add Student”.
+- Below it, a white area contains a narrow centered grid of glossy blue action buttons:
+  - Marks Entry
+  - Exam Schedule
+  - Admissions
+  - Assessment Reports
+  - Record Payment, spanning wider/full width
+- Buttons have light-blue glossy gradients, rounded corners, small circular white icon chips, and hover lift/press effects.
+- Below that is a deep navy band with a circular teal downward scroll cue. Clicking it smooth-scrolls to the main dashboard content.
+- On small screens the quick-action grid becomes one column.
+
+2. Main content wrapper
+- Centered max-width container, roughly max-w-7xl.
+- Light, spacious layout with large rounded cards.
+
+3. Conditional password-reset alert
+- Shown only to admins when pending staff password reset requests exist.
+- Amber rounded alert/card with key icon.
+- Text says how many staff password reset requests are pending and instructs the admin to verify the requester in person before approving.
+- Clicking goes to the password-reset request queue.
+
+4. Attention/notification pills
+Conditional row of small pill links when there are items needing attention:
+- New admission enquiries
+- Admission applications in review
+- Draft exam schedules to publish
+- Unpaid invoices
+
+Visual style: small rounded pastel pills in amber, indigo, sky, or rose.
+Important caveat: the unpaid-invoice metric is effectively always zero because there is no Invoice model in the current codebase; the view only uses this value through a defensive fallback. Missing marks and upcoming evaluations are computed into the attention dictionary but are not displayed in the template.
+
+5. Welcome banner
+- Very large white rounded card with heavy soft shadow.
+- Top portion is a tall animated gradient band: indigo/violet/rose.
+- Decorative animated liquid blobs float inside the gradient.
+- Decorative orbital SVG appears at the right: dashed circles, a pulsing center dot, and an orbiting small dot.
+- A white SVG wave cuts across the bottom of the gradient into the card body.
+- Main greeting: “Hello, [user first name/username]!”
+  - “Hello” is a purple gradient text.
+  - The user name is a rainbow/multi-color animated gradient text.
+- Subtitle: “You are managing [school name].”
+  - School name is indigo and underlined.
+- Small badge chips:
+  - School code
+  - User role
+  - Pro Account / expiry chip when the school is paid
+- Overall effect is colorful, playful, and highly decorated.
+
+6. Three metric cards
+Grid of three large cards, responsive 1/2/3 columns:
+- Total Students
+- Teaching Staff
+- Active Classes
+
+Each card has:
+- White rounded body with very large border radius and heavy soft shadow.
+- Tall colored gradient header/art area.
+- Decorative animated orbital SVG and white wave, repeated on each card.
+- Small translucent white icon chip at upper right.
+- Label in uppercase micro typography.
+- Large count-up animated number.
+
+Colors:
+- Students: emerald/teal
+- Teachers: sky/blue
+- Classes: amber/orange
+
+7. Mobile app install collapsible chip/card
+- Slim gradient indigo/violet details/summary disclosure.
+- Title: “Get the Mwalimu Ease mobile app”.
+- Subtitle says marks, attendance, and timetables work offline/on the go.
+- Expands to show Android APK download instructions and sign-in instructions.
+
+8. “Command Center” action grid
+Large white rounded card containing a grid of small square/rectangular action tiles:
+- Biometric Setup
+- Students
+- Teachers
+- Enter Marks
+- Assessment Reports
+- Timetable
+- Finance
+- Library
+- Alumni
+- Support
+
+Each tile has:
+- Centered gradient icon block
+- Uppercase label
+- Hover lift and slight icon scaling/rotation
+- Mostly light slate tile background
+- Support is visually emphasized as a bright emerald/teal/cyan gradient tile.
+
+9. Recently Added Students card
+- Large white rounded card with another gradient art header and decorative orbital SVG/wave.
+- Header row: “Recently Added Students” plus “View all” link.
+- Table columns:
+  - Name
+  - Admission
+  - Gender
+- Gender appears as a colored pill: sky for male, rose for female.
+- Empty state prompts the user to enroll the first student.
+
+10. Right-hand column: School Distribution donut
+- White rounded card titled “School Distribution”.
+- Donut is a CSS conic-gradient based only on:
+  - student_count
+  - teacher_count
+  - grade_count
+- Center shows the arithmetic total of those three numbers.
+- Legend uses green for Students, blue for Staff, amber for Classes.
+- This is a distribution of unrelated entity counts rather than a true educational metric, so it looks like analytics but is not very meaningful.
+
+11. Pro Account card
+- Shown only if school.is_paid is true.
+- White rounded card with Mwalimu Ease icon.
+- Says the school is on Pro and shows renewal/expiry date if available.
+
+12. Guided tour / onboarding
+- Uses Shepherd.js.
+- First visit starts a guided tour after a delay.
+- Tour copy is mixed English/Swahili/Sheng.
+- Steps point to welcome, stats, tools, and recent-student areas.
+- Local storage key prevents repeated display.
+
+13. Animation and motion behavior
+- AOS scroll-reveal library is loaded.
+- Cards fade/rise in with staggered entrances.
+- Numbers count up on load.
+- Animated grid background, animated gradient headers, liquid blobs, orbital rings, pulsing dots, hover lifts, emoji bounce utilities, floating utilities, glow effects.
+- Some reduced-motion handling exists and disables key animations for users preferring reduced motion.
+
+C. Overall visual impression
+
+Strengths:
+- Friendly and colorful.
+- Clear quick actions.
+- Strong visual personality.
+- Responsive layout foundation already exists.
+- Good use of badges/pills for attention items.
+- Reduced-motion support is present at least partially.
+
+Weaknesses / design problems to solve in a redesign:
+- Information density is low: only three meaningful counts and a small recent-student table are actually shown.
+- Visual decoration dominates the data. Large areas are gradient art, waves, rings, blobs, and shadows.
+- The dashboard is not yet a true operational command center: no finance trend, academic performance, attendance, admissions funnel, workload, risk list, calendar, or actionable operational queues.
+- Several visual languages compete: blue/green navigation, lime/navy/glossy command strip, pastel gradient welcome/stat cards, bright command-center tiles.
+- Many animations are decorative rather than informational.
+- Repeated orbital SVGs and waves feel templated.
+- The “School Distribution” donut is mathematically meaningless because it combines students, teachers, and class-count entities as if they were parts of one population.
+- Quick actions are duplicated in multiple places: top strip, command center, and sidebar.
+- Important computed context values are unused or broken: marks_missing, upcoming_evals, unpaid invoices.
+- The current dashboard does not prioritize what a principal/admin needs to know first: money, attendance, assessment completion, risk, admissions, staffing, today’s events, and pending approvals.
+
+================================================================================
+2. DATA ACTUALLY PASSED TO THE CURRENT MAIN DASHBOARD
+================================================================================
+
+The dashboard view currently passes only this context:
+
+- school: full School object for the signed-in user’s school
+- student_count: active students where is_alumni=False and is_removed=False
+- teacher_count: count of TeacherProfile rows for the school
+- grade_count: count of GradeDefinition rows for the school
+- attention: dictionary with:
+  - enquiries: AdmissionEnquiry rows with status NEW
+  - applications: AdmissionApplication rows with status APPLIED or APPROVED
+  - draft_schedules: ExamSchedule rows with status DRAFT
+  - marks_missing: Mark rows with score NULL, but Mark.score is non-nullable in the model, so this is not a useful missing-marks measure
+  - unpaid: intended unpaid/partial invoice count, but there is no Invoice model, so this is effectively zero
+  - upcoming_evals: count of Assessment rows with future start_date only if Assessment has start_date; Assessment currently has deadline, not start_date, so this is generally zero/unused
+- is_admin: whether user.role == ADMIN
+- recent_students: latest 5 active students ordered by descending id
+- pending_reset_count: count of PENDING PasswordResetRequest rows, admins only
+
+Additional behavior in dashboard_view:
+- Parents are redirected to parent dashboard.
+- Support staff are redirected away from the main dashboard.
+- Users without schools are pushed toward setup/login.
+- A 40-day Pro trial is activated on first dashboard sign-in if the school is unpaid and has no pro_expiry_date.
+- Admins with no grade definitions are redirected to school structure setup.
+
+================================================================================
+3. CORE DATA AVAILABLE IN THE CODEBASE FOR A MUCH RICHER DASHBOARD
+================================================================================
+
+All school operational data is multi-tenant and must be filtered by request.user.school unless explicitly platform-level. The dashboard should respect user roles: ADMIN sees everything; TEACHER should see scoped/limited data; SUPPORT_STAFF and PARENT are redirected to their own dashboards.
+
+A. School, users, structure, and enrollment
+
+Relevant models:
+- School: name, code, address, motto, phone, website, contact_email, county, sub_county, registration_code, is_paid, approval_status, pro_expiry_date, created_at
+- User: username, names, email, role, school, last_login, is_active, referral/affiliate fields
+- GradeDefinition: name, sequence, category, learning_stage, pathway, min/max subjects, requires_pathway
+- StreamDefinition: name, grade, school
+- Subject: name, code, system, learning_stage, pathway, compulsory/active flags, grade categories
+- Student: names, gender, admission_number, assessment_number, guardian_phone, date_of_birth, grade, stream, pathway, track, subject_combination, alumni/removed flags, boarding_house, graduation_year, previous grade/stream, upi, promoted_at, transport route/way, photo, exam PIN metadata
+- TeacherProfile: names, user, class-teacher flag, assigned grade/stream/level, admin_role, extra_duties, phone, photo
+- SupportStaffProfile: full_name, role, ops_role, phone, revoked status
+- ParentStudentLink: parent, student, relationship, verified
+- BoardingHouse: name, supervisor
+- AcademicTerm: name, year, active flag, start/end dates
+
+Dashboard-ready metrics:
+- Active students, alumni, removed/withdrawn students, new students this week/month/term
+- Gender distribution overall and per grade/stream
+- Enrollment by grade, stream, learning stage, pathway, track
+- Class sizes and average class size
+- Student-teacher ratio
+- Students without stream, grade, photo, guardian phone, UPI, assessment number, or exam PIN
+- Boarding vs day distribution if boarding_house is populated
+- Transport usage by route and one-way/two-way
+- Teacher count, class-teacher coverage, teachers without assignments, support-staff count
+- Parent linkage coverage: students with verified parent links vs unlinked
+- Setup completeness: missing grades, streams, subjects, assignments, branding, term dates
+- Pro trial/paid status and days remaining
+
+B. Attendance
+
+Relevant model:
+- Attendance: student, stream, date, status
+- Statuses: P = Present, A = Absent, L = Late
+
+Dashboard-ready metrics:
+- Today’s present/absent/late counts and attendance rate
+- Attendance trend by day/week/month
+- Stream/grade attendance heatmap
+- Chronic absentee list: students with repeated absences
+- Late arrivals trend
+- Attendance completion: whether all streams have been marked today
+- Comparison of attendance vs enrollment by class
+
+C. Marks, report-card assessments, and academic performance
+
+Relevant models:
+- Assessment: name, academic_term, academic_year, term, type, deadline, active flag, applicable grades
+- Mark: student, assessment, subject, max_score, score, paper_scores JSON, date_modified
+- AssessmentSubjectMaxScore: per-assessment subject max score, multi-paper mode, calculation mode, papers config
+- GradeScale: grade letter and score ranges
+- SubjectAssignment: teacher, subject, grade, stream, room, lessons per week, constraints
+
+Dashboard-ready metrics:
+- Current active assessment and marks-entry deadline countdown
+- Marks completion percentage by assessment, grade, stream, subject, teacher
+- Missing marks queues by teacher/class/subject
+- Recently entered marks/activity
+- Mean score by grade/subject/assessment
+- Grade distribution using GradeScale
+- Top/bottom performing subjects and classes
+- Learners at academic risk based on low average or missing marks
+- Assessment coverage: classes with no marks entered
+- Teacher workload: number of assigned classes/subjects and pending marks
+
+D. Assessment Portal / online exam engine
+
+Relevant models:
+- Question: qtype, text, subject, grade, marks, difficulty, strand, topic, term, status, central-library or school-owned
+- AssessmentPaper: title, subject, grade, term, year, type, duration, instructions, status, paper_code, review metadata
+- PaperSection / PaperItem: paper structure, item order and marks
+- PaperAssignment: paper, stream, open/close window, max attempts, shuffle flags
+- ExamAttempt: student, assignment, status, started/deadline/submitted times, score, release time, tab switches, IP/device metadata
+- ExamResponse: per-item answer data, marks awarded, needs_marking, marker comments
+- ExamGrant: per-student extra attempts/minutes
+- PaperDownload: paper/scheme download logs and watermark IDs
+- ExamLink / ExamLinkPin: link-based assessments and learner PIN access
+
+Existing analytics already implemented:
+- Mean, median, highest, lowest score per assignment
+- CBC performance levels: EE >= 80, ME 60-79, AE 40-59, BE < 40
+- Class ranking
+- Item analysis: average marks, percent full marks, Easy/Moderate/Hard, MCQ distractor distribution
+- In-progress attempt count
+- Marking queue and release status
+
+Dashboard-ready metrics:
+- Question bank size by subject/grade/difficulty/status
+- Paper counts by lifecycle state: Draft, In Review, Published, Closed
+- Papers awaiting moderation/review
+- Assignments open now and closing soon
+- Active attempts, submitted attempts, auto-submitted attempts
+- Marking queue count
+- Results awaiting release
+- CBC performance distribution for latest assignment/term
+- Integrity flags: tab switches, multiple devices, unusual attempts
+- Download activity for branded papers/schemes
+
+E. Exam scheduling and final exam analysis
+
+Relevant models:
+- ExamSchedule: name, schedule type, academic term, week label, teachers per paper, max papers per day, status, grades
+- ExamDay: date, blocked flag, week label
+- ExamSession: label, start/end times, order
+- ExamPaper: schedule/day/session/grade/subject/custom paper, assigned teachers
+- ExamPaperTeacher: paper, teacher, role
+- FinalExamSetup, ResultBatch, LearnerFinalResult
+
+Existing computed data:
+- Schedule counts: draft/published, number of papers
+- Teacher clash detection in schedule detail
+- Final exam ranking by total points
+- Subject means, performance-level distributions, ME+ percentages
+- Result-entry counts
+
+Dashboard-ready metrics:
+- Draft schedules awaiting publication
+- Upcoming exam days/sessions
+- Papers without enough invigilators
+- Teacher invigilation load and clashes
+- Exam completion by day/session/grade
+- Final exam mean points, rankings, subject-level performance distribution
+
+F. Timetable and scheduling
+
+Relevant models:
+- TimetableBatch: academic term, learning stage, status, generated/published times, score
+- TimetableEntry: batch, day, period, stream, grade, assignment/elective, room, double-lesson metadata, locked
+- Period: name, start/end time, break/kind, sequence, learning stage
+- Room: name, capacity, lab flag
+- TeacherAvailability / Availability / SubjectConstraint
+
+Dashboard-ready metrics:
+- Timetable status: draft/generated/published
+- Lessons happening today/now
+- Teacher workload distribution and free periods
+- Room utilization
+- Classes without published timetables
+- Unassigned subject loads or scheduling conflicts
+- Lab demand vs lab availability
+
+G. Finance, fees, payments, and expenses
+
+Relevant models:
+- FeeCategory: name/description
+- FeeStructure: category, grade, amount, term/academic term
+- StudentFee: student, fee_structure, amount_due, amount_paid, status, due_date
+  - statuses: UNPAID, PARTIAL, PAID, OVERPAID
+- Transaction: student_fee, amount, date, method, reference, verified, credited_amount, payment_group
+  - methods: CASH, MPESA, BANK, CHEQUE
+- LedgerEntry: student, academic term, kind, amount, running_balance, description, source
+- CreditTransfer: transfer between students
+- Expense: category, amount, date, vendor, note
+- FeeReminder: student_fee, message, channel, status
+- TransportRoute / RouteRate: transport fee data
+
+Very important: the finance dashboard already computes a rich set of reusable metrics:
+- total_billed
+- total_collected
+- outstanding, using positive invoice balances only
+- total_credits, for overpayments/credit balances
+- unverified_total
+- reconciliation_gap
+- collection_rate
+- counts and balances by status: unpaid/partial/paid
+- monthly collection trend labels/values
+- collection by fee category
+- collection by payment method
+- recent payments
+- top outstanding balances
+- aging buckets: current 0-30, 31-60, 61-90, 90+ days
+- open invoice count
+- payment velocity average/median and buckets
+- billed vs collected by grade
+- forecast next month and trend direction
+- payer segments: excellent, good, moderate, at-risk
+- fee reminder stats and delivery rate
+
+Dashboard-ready metrics:
+- Total billed/collected/outstanding/credits for current term or all terms
+- Collection-rate KPI with monthly trend sparkline
+- Unverified payments requiring reconciliation
+- Aging-of-debt chart and top debtor list
+- Today/this week/this month collections
+- Payment-method mix
+- Fee-category mix
+- Grade-level collection comparison
+- Reminder delivery performance
+- Expense totals and net cash position if expenses are included
+
+H. Admissions and enrollment pipeline
+
+Relevant models:
+- AdmissionEnquiry: learner/guardian names, phone, grade sought, status, form fee, notes, created_at
+- AdmissionApplication: learner demographics, guardian contacts, grade/stream sought, status, photo, sibling admission number, timestamps
+- ApplicantDocument: document type, file, verified, uploaded_at
+- AdmissionDecision: outcome, decision maker, notes, timestamp
+- AdmissionLetter: reference, PDF, sent/created timestamps
+- GradeCapacity: grade/stream seats
+- AdmissionTransfer: application converted to enrolled student
+
+Existing admissions dashboard metrics:
+- enquiries count
+- applications count excluding NEW
+- offered count
+- admitted count
+- total form fees
+- capacity rows: seats, taken, seats left
+- duplicate-application detection by name + DOB + guardian phone
+
+Dashboard-ready metrics:
+- Admissions funnel: enquiry -> applied -> approved -> offered -> accepted -> admitted
+- New enquiries/applications this week
+- Conversion rate
+- Capacity utilization by grade/stream
+- Applications missing documents or verified documents
+- Duplicate warnings
+- Form-fee revenue
+- Upcoming admission decisions needed
+
+I. Student lifecycle, promotions, clearance, and alumni
+
+Relevant models:
+- Student previous_grade, previous_stream, promoted_at, graduation_year, alumni/removed fields
+- StudentRemovalLog
+- ClearanceSession: student, year, term, reason, status, initiated/completed
+- DepartmentalClearance / RoleClearance: checkpoint statuses, remarks, cleared_by
+- ClearanceAuditLog
+
+Dashboard-ready metrics:
+- Recently admitted/enrolled students
+- Recent removals/withdrawals and reasons
+- Promotion activity after promotion wizard runs
+- Students approaching graduation
+- Active clearance sessions and percent complete
+- Clearances blocked by finance/library/department flags
+- Alumni counts by graduation year
+
+J. Library
+
+Relevant models:
+- BookCategory: hierarchical categories
+- Book: title, author, ISBN, category, total/available copies, location, price
+- BorrowPolicy: borrower type, max books, loan days, fines, renewals, grace
+- Borrowing: book, student/teacher, issue/due/return dates, status, renewals
+- Hold: pending/ready holds and expiry
+- Fine: amount, status, reason, waived metadata
+
+Existing library dashboard metrics:
+- book_count
+- borrowed_count
+- overdue_count
+- categories
+- recent_borrowings
+- fines_count
+- holds_count
+
+Dashboard-ready metrics:
+- Total titles/copies and availability rate
+- Books issued today/this week
+- Overdue loans and aging
+- Active holds
+- Fine totals and unpaid/waived status
+- Most borrowed books/categories
+- Students/teachers with most overdue items
+
+K. Mwalimu Darasa / virtual learning
+
+Relevant models:
+- DarasaSettings: enabled, attendance rules, chat, retention, limits, alerts
+- VcSession: stream, subject, host/cohost, space, title, start/end, repeat, status, mode
+- VcRoom / VcJoinToken / VcParticipantLog / VcAttendance
+- VcMaterial / VcRecording / VcChatLog / VcAccessLog
+- SubjectSpace / SpaceEnrolment / Unit / Item / SpaceProgress / SpaceRating
+- Note / NoteFile / NoteVersion / NoteView / PersonalBookmark
+- Assignment / Submission / ExtensionRequest
+- ForumThread / ForumPost / Notice / MessageThread / Message / Poll / AssessmentLink
+
+Existing Darasa dashboard data:
+- today’s sessions
+- upcoming sessions
+- visible subject spaces
+- submissions awaiting marking
+- at-risk learners from SpaceProgress
+- media server status
+- Darasa settings
+
+Dashboard-ready metrics:
+- Live/upcoming/today’s virtual classes
+- Attendance rate and minutes present per session
+- Learners at risk in subject spaces
+- Assignments due soon/overdue
+- Submission marking queue
+- Notes read/progress percentages
+- Recording/publishing status
+- Engagement: forum posts, messages, note views, bookmarks, ratings
+
+L. Certificates and official documents
+
+Relevant models:
+- Signatory, OfficialTemplate, CertificateBatch, Certificate
+- Certificate statuses include draft/pending/approved/issued/revoked style workflow
+- AssessmentCohort / AssessmentRecord / Discrepancy for KPSEA/KJSEA/KSSEA document registers
+- LeavingCertificate / LeavingCertTemplate / LeavingCertPrintLog / IssuedDocument
+
+Dashboard-ready metrics:
+- Certificates pending approval
+- Approved but not issued
+- Issued this term/year
+- Revoked/reissued counts
+- Bulk batch progress
+- National assessment records received/verified/issued/uncollected
+- Discrepancies awaiting resolution
+- Replacement requests
+
+M. Health / school clinic
+
+Relevant models:
+- MedicalProfile: blood group, genotype, allergies, chronic conditions, emergency notes
+- HealthRecord: type, severity, incident time, complaint, symptoms, diagnosis, treatment, outcome, hospital, follow-up, parent notification
+- Vital: temperature, pulse, blood pressure, weight, height, SpO2
+- MedicationLog
+- ClinicSupply: quantity, reorder level
+- Immunization
+
+Existing health dashboard metrics:
+- today_visits
+- active_cases
+- followups_due
+- critical cases
+- this_month visits
+- vitals_total
+- meds_today
+- immunizations
+- emergencies
+- checkups_month
+- referrals
+- total_records
+- recent critical cases
+- low-stock supplies
+- upcoming follow-ups
+
+Dashboard-ready metrics:
+- Clinic visits today/week/month
+- Open severe/critical cases
+- Follow-ups due now
+- Students with allergies/chronic conditions count, without exposing details unnecessarily
+- Low medication/supply stock
+- Immunization due/overdue counts
+- Referrals and emergencies trend
+
+N. Meals / kitchen
+
+Relevant models:
+- MealPlan: name, code, type, custom meals, term fee, daily rate, active
+- MealAssignment: student, plan, term, allergy flag/details, active
+- MealAttendance: student, plan, date, meal type, served_by, notes
+
+Existing meals dashboard metrics:
+- active meal plan count
+- assigned student count
+- meals served today by meal type
+- allergic student count
+- meal revenue
+- recent served meals
+- assignment count per plan
+
+Dashboard-ready metrics:
+- Today’s breakfast/lunch/supper service counts
+- Meal-plan uptake rate
+- Students with allergies needing attention
+- Meal revenue by term/plan
+- Daily serving trend and expected-vs-served variance
+
+O. Support operations / security / inventory
+
+Relevant models:
+- LeaveOutSheet: student, reason, departure/expected return, collector, status, approvals/release/return
+- Visitor: visitor identity, person visiting, purpose, vehicle, time in/out
+- StudentMovement: student, direction in/out, timestamp, authorization links
+- MovementCorrection
+- InventoryDepartment / InventoryItem / InventoryTransaction / ShortageRequest
+
+Dashboard-ready metrics:
+- Students currently out of school
+- Leave-out sheets pending approval/release/return
+- Overdue returns
+- Visitors currently inside
+- Student movement today
+- Low inventory stock and urgent shortage requests
+- Inventory issue/receipt activity
+
+P. Payroll and staff HR
+
+Relevant models:
+- StaffDepartment
+- StaffEmployment: employee number, department, job title, employment type, salary, joining date, bank/statutory details, face enrollment metadata
+- StaffAttendance: date, status, hours, clock in/out, method
+- LeaveRequest: type, dates, reason, status
+- PayrollRecord / PayrollItem / PayrollApprover / PayrollNotification
+
+Existing payroll admin dashboard metrics:
+- staff_count
+- active_employments
+- current month payroll total and record count
+- pending leave requests
+- payroll records pending approval
+- today’s staff attendance summary
+- recent payroll records
+- 6-month payroll trend
+- department employee counts and salary totals
+- unread payroll notifications
+
+Dashboard-ready metrics:
+- Staff present/absent/late today
+- Pending leave approvals
+- Payroll pending approval/release/payment
+- Monthly payroll cost trend
+- Department staffing and salary distribution
+- Employees missing employment records or face enrollment
+
+Q. Communications, calendar, and notifications
+
+Relevant models:
+- Announcement: title, content, active, priority, created_by/at
+- StaffMessage: sender/recipient/support staff, type, subject, content, read flag
+- Newsletter: title, content, audience, published/archived/scheduled dates, target grades
+- SchoolEvent: title, event_type, start/end, description, academic term
+- Notification: recipient, actor, kind, title, body, link, read flag, created_at
+  - kinds include assessment, assessment deadline, clearance, event, timetable, election
+
+Dashboard-ready metrics:
+- Unread notification count
+- Active/high-priority announcements
+- Unread staff messages
+- Today/this week school events
+- Upcoming holidays, exams, parent days, meetings, closures
+- Newsletter publishing queue
+
+R. Elections
+
+Relevant models:
+- Election: title, term, returning officer, status, voting opens/closes
+- ElectionPosition: name, scope, order
+- ElectionCandidate: student, status, manifesto, campaign data
+- VoterCode: student code used/unused
+- Vote: election/position/candidate, station stream/grade, timestamp
+- VotingLink / CampaignComment
+
+Dashboard-ready metrics:
+- Active/upcoming elections
+- Candidate counts by position
+- Voting turnout percentage
+- Votes by grade/stream/station
+- Election closing countdown
+- Hidden/flagged campaign comments
+
+S. Selective student payments / entitlements
+
+Relevant models:
+- PaidFeature: code, name, unit price, billing days, active, enforce_paywall
+- StudentPaymentRequest: reference, feature, student count, total amount, status, verification metadata
+- StudentPaymentRequestItem
+- StudentEntitlement: student, feature, status, start/expiry
+
+Existing payments dashboard metrics:
+- per-feature coverage summaries
+- live entitlement count
+- open request count
+- paid total
+- recent payment requests
+
+Dashboard-ready metrics:
+- Number of learners with paid Pro entitlement
+- Coverage rate by feature
+- Pending verification requests and amounts
+- Paid revenue from selective learner purchases
+- Expiring entitlements if billing_days is used
+
+T. Feedback and platform improvement
+
+Relevant models:
+- FeedbackSubmission: reference, category, title, description, priority/status, page metadata, screenshot
+- FeedbackComment / FeedbackDeveloperMetadata / FeedbackAuditLog
+
+Dashboard-ready metrics:
+- Open feedback count by status/priority/category
+- Recent feedback from staff
+- Feedback needing triage
+
+U. Activity, audit, referrals, and system use
+
+Relevant models:
+- ActivityLog: user/action/category/method/path/details/IP/time
+- Referral: referrer, referred school, payment/commission status
+- UpgradeRequest
+- PlatformUpdateEntry
+- MobileAuthToken / MobileSyncOp
+
+Dashboard-ready metrics:
+- Recent staff activity feed
+- Most active users/modules
+- Pending upgrade requests
+- Referral conversion/commission totals
+- Mobile sync activity/failures
+- Platform update announcements
+
+================================================================================
+4. BEST HIGH-VALUE DASHBOARD WIDGETS TO BUILD FROM THIS DATA
+================================================================================
+
+For an “ultra sleek” operational dashboard, the highest-value widgets are:
+
+1. KPI strip
+- Students active today/enrolled
+- Staff present or total teachers
+- Today’s attendance rate
+- Fees collected this month
+- Outstanding fees
+- Marks completion percentage
+- Open admissions applications
+- Pending approvals/reset requests
+
+2. “Needs attention” command queue
+Prioritize actionable items over decoration:
+- Unverified payments
+- Missing marks by teacher/subject/class
+- Draft exam schedules
+- Applications awaiting review
+- Pending password resets
+- Pending certificate approvals
+- Critical health follow-ups
+- Overdue leave-out returns
+- Low inventory/clinic stock
+- Unread high-priority announcements/messages
+
+3. Finance panel
+- Collection rate ring/gauge
+- Monthly collections trend
+- Outstanding and credit amounts
+- Aging buckets
+- Payment-method mix
+- Top outstanding balances
+
+4. Academic performance panel
+- Current term average
+- Subject performance bars
+- CBC EE/ME/AE/BE distribution
+- Marks-entry completion heatmap by grade/stream/subject
+- At-risk learners count
+- Ranking/top performers if appropriate for the school context
+
+5. Attendance panel
+- Today present/late/absent split
+- 14/30-day trend line
+- Class attendance heatmap
+- Chronic absentee list
+
+6. Admissions funnel
+- Enquiry -> application -> offer -> admitted
+- Capacity utilization bars
+- New applications this week
+- Seats left by grade/stream
+
+7. Today / operations timeline
+- Lessons happening now
+- Exam sessions today
+- Darasa live/upcoming sessions
+- School events today/this week
+- Visitors inside/students out
+
+8. Recent activity feed
+- Recent enrollments
+- Recent payments
+- Recent marks entries
+- Recent certificate/document issuance
+- Recent administrative actions
+
+9. Learning/Darasa engagement panel
+- Live/upcoming virtual classes
+- At-risk learners
+- Assignments due soon
+- Marking queue
+- Notes/content engagement
+
+10. Workforce/HR panel for admins
+- Staff attendance today
+- Pending leaves
+- Payroll approval status
+- Payroll trend
+
+================================================================================
+5. TECHNICAL / UX CONSTRAINTS DEEPSEEK SHOULD RESPECT
+================================================================================
+
+- This is a Django server-rendered app, not a React app.
+- Templates use Tailwind-style utility classes from precompiled static/css/tailwind.css; there is no obvious frontend build step in the page template.
+- Existing JS libraries already used: Alpine.js, HTMX, Preline, AOS, Shepherd.js.
+- Fonts: self-hosted Inter.
+- Dark mode exists in the base/nav using the `dark` class and localStorage theme keys.
+- Mobile responsiveness matters; many users are school staff on phones.
+- Use Kenya-specific terminology and context: CBC/CBE, grades/streams, KPSEA/KJSEA/KSSEA, M-Pesa, KES currency.
+- Do not expose sensitive fields on a dashboard: exam PIN hashes, temp passwords, face descriptors, bank account/KRA/NSSF/SHIF details, guardian phone numbers, medical details, exact student health notes. Use aggregate counts or role-appropriate links instead.
+- Keep data strictly school-scoped.
+- ADMIN can see broad operational data. TEACHER should see their classes, assignments, marking, attendance, and limited school KPIs. Parents/support staff have separate dashboards.
+- Avoid querying huge datasets recklessly: use aggregate(), select_related(), prefetch_related(), date-bounded queries, and small “top N” lists.
+- The current dashboard already has too much decorative animation; a sleek redesign should use motion sparingly and prioritize clarity.
+
+================================================================================
+6. DESIGN DIRECTION RECOMMENDATION FOR THE NEW DASHBOARD
+================================================================================
+
+The new dashboard should feel like a premium school operations command center, not a colorful marketing page.
+
+Recommended character:
+- Calm, precise, data-dense, modern SaaS
+- Light neutral background with one strong brand accent, not many competing gradients
+- Clear hierarchy: critical alerts first, KPI strip second, analytics panels third, operational queues fourth
+- Compact cards, consistent radii, subtle borders, restrained shadows
+- Small sparklines and charts instead of oversized decorative art
+- Use color semantically: emerald = healthy/collected/present, amber = attention/pending, rose = risk/overdue/critical, sky/indigo = neutral information
+- Animations should be fast and purposeful: count-up only for hero KPIs, subtle hover states, smooth drawer/disclosure transitions
+- Respect prefers-reduced-motion
+
+Suggested layout:
+1. Slim greeting/header row with date, term, school, Pro status, global actions
+2. Critical alert ribbon or stacked alert cards if anything needs action
+3. KPI strip with 6-8 real metrics and sparklines/deltas
+4. Main grid:
+   - Left/center: finance trend, attendance trend, academic completion/performance
+   - Right: needs-attention queue, today timeline, upcoming deadlines/events
+5. Secondary grid:
+   - admissions funnel
+   - assessment/exam operations
+   - Darasa/learning engagement
+   - operations/HR/library/health/meals summaries depending on role
+6. Recent activity table/feed at bottom
+
+Most important product change:
+Move away from decorative “dashboard as welcome page” toward “dashboard as the school’s daily operating picture.”

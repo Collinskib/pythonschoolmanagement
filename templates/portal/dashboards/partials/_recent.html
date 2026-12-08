@@ -1,0 +1,79 @@
+<div class="dsh-split">
+  <section class="dsh-panel" aria-label="Recently added students">
+    <div class="dsh-panel-head">
+      <span class="dsh-panel-title">Recently Added Students</span>
+      <a href="{% url 'portal:student_list' %}" class="dsh-panel-link">
+        View all
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+    </div>
+
+    {% if recent_students %}
+    <div style="overflow-x: auto; margin: 0 -8px">
+      <table class="dsh-table">
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Admission</th>
+            <th>Class</th>
+            <th>Gender</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in recent_students %}
+          <tr>
+            <td>
+              <div class="dsh-student-cell">
+                <span class="dsh-avatar" style="background: {% cycle '#4f46e5' '#0ea5e9' '#10b981' '#8b5cf6' '#f59e0b' '#f43f5e' %}">
+                  {{ s.first_name|first|upper }}{{ s.last_name|first|upper }}
+                </span>
+                <div style="min-width: 0">
+                  <div class="dsh-student-name">{{ s.first_name }} {{ s.last_name }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="dsh-student-adm">{{ s.admission_number }}</td>
+            <td class="dsh-grade-cell">
+              {% if s.grade %}{{ s.grade.name }}{% if s.stream %} · {{ s.stream.name }}{% endif %}{% else %}—{% endif %}
+            </td>
+            <td>
+              {% if s.gender == 'M' %}<span class="dsh-gender-pill dsh-gender-pill--m">Male</span>
+              {% elif s.gender == 'F' %}<span class="dsh-gender-pill dsh-gender-pill--f">Female</span>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="dsh-empty">
+      <div class="dsh-empty-icon">
+        {% include "portal/dashboards/partials/_icon.html" with name="students" size=20 %}
+      </div>
+      <p>No students enrolled yet</p>
+      <span>Enroll your first learner and they will appear here.</span>
+      <a href="{% url 'portal:add_student' %}" class="dsh-empty-link">Add a student →</a>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="dsh-panel" aria-label="Recent activity">
+    <div class="dsh-panel-head">
+      <span class="dsh-panel-title">Recent Activity</span>
+      {% if is_admin %}
+      <a href="{% url 'portal:activity_logs' %}" class="dsh-panel-link">
+        Full log
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+      {% endif %}
+    </div>
+    <div class="dsh-feed"
+         hx-get="{% url 'portal:dashboard_activity' %}"
+         hx-trigger="every 60s"
+         hx-swap="innerHTML"
+         aria-live="polite">
+      {% include "portal/dashboards/partials/_activity_items.html" %}
+    </div>
+  </section>
+</div>

@@ -1,0 +1,160 @@
+{% if panels %}
+<div class="dsh-minis">
+
+  {% if panels.admissions.has_data %}
+  <section class="dsh-panel" aria-label="Admissions funnel">
+    <div class="dsh-panel-head">
+      <span class="dsh-panel-title">Admissions</span>
+      <a href="{% url 'portal:admissions_dashboard' %}" class="dsh-panel-link">
+        Pipeline
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+    </div>
+    {% for stage in panels.admissions.funnel %}
+    <div class="dsh-funnel-row">
+      <span class="dsh-funnel-label">{{ stage.label }}</span>
+      <div class="dsh-funnel-track">
+        <div class="dsh-funnel-fill" data-width="{{ stage.pct }}"></div>
+      </div>
+      <span class="dsh-funnel-count dsh-num">{{ stage.count }}</span>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if panels.exams.has_data %}
+  <section class="dsh-panel" aria-label="Exam operations">
+    <div class="dsh-panel-head">
+      <span class="dsh-panel-title">Exam Operations</span>
+      <a href="{% url 'portal:schedule_list' %}" class="dsh-panel-link">
+        Schedules
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+    </div>
+    <div class="dsh-mini-stats">
+      <div class="dsh-mini-stat{% if panels.exams.drafts %} dsh-mini-stat--warn{% endif %}">
+        <b class="dsh-num">{{ panels.exams.drafts }}</b><span>drafts</span>
+      </div>
+      <div class="dsh-mini-stat dsh-mini-stat--good">
+        <b class="dsh-num">{{ panels.exams.published }}</b><span>published</span>
+      </div>
+      <div class="dsh-mini-stat{% if panels.exams.marking %} dsh-mini-stat--warn{% endif %}">
+        <b class="dsh-num">{{ panels.exams.marking|default:0 }}</b><span>to mark</span>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if panels.darasa.has_data %}
+  <section class="dsh-panel" aria-label="Darasa virtual classes">
+    <div class="dsh-panel-head">
+      <span class="dsh-panel-title">Darasa Today</span>
+      <a href="{% url 'darasa:dashboard' %}" class="dsh-panel-link">
+        Open
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+    </div>
+    <div class="dsh-mini-stats">
+      <div class="dsh-mini-stat{% if panels.darasa.live %} dsh-mini-stat--good{% endif %}">
+        <b class="dsh-num">{{ panels.darasa.live }}</b><span>live now</span>
+      </div>
+      <div class="dsh-mini-stat">
+        <b class="dsh-num">{{ panels.darasa.upcoming }}</b><span>upcoming</span>
+      </div>
+      <div class="dsh-mini-stat">
+        <b class="dsh-num">{{ panels.darasa.today }}</b><span>total</span>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if panels.library.has_data %}
+  <section class="dsh-panel" aria-label="Library">
+    <div class="dsh-panel-head">
+      <span class="dsh-panel-title">Library</span>
+      <a href="{% url 'portal:book_list' %}" class="dsh-panel-link">
+        Books
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+    </div>
+    <div class="dsh-mini-stats">
+      <div class="dsh-mini-stat">
+        <b class="dsh-num">{{ panels.library.borrowed }}</b><span>books out</span>
+      </div>
+      <div class="dsh-mini-stat{% if panels.library.overdue %} dsh-mini-stat--risk{% endif %}">
+        <b class="dsh-num">{{ panels.library.overdue }}</b><span>overdue</span>
+      </div>
+      <div class="dsh-mini-stat">
+        <b class="dsh-num">{{ panels.library.fines_display }}</b><span>fines</span>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if panels.meals.has_data %}
+  <section class="dsh-panel" aria-label="Meals">
+    <div class="dsh-panel-head">
+      <span class="dsh-panel-title">Meals Today</span>
+      <a href="{% url 'meals:dashboard' %}" class="dsh-panel-link">
+        Kitchen
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+    </div>
+    <div class="dsh-mini-stats">
+      <div class="dsh-mini-stat dsh-mini-stat--good" style="grid-column: span 3">
+        <b class="dsh-num">{{ panels.meals.served_today }}</b><span>meals served today</span>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if is_admin and panels.hr.has_data %}
+  <section class="dsh-panel" aria-label="Staff and payroll">
+    <div class="dsh-panel-head">
+      <span class="dsh-panel-title">Staff &amp; Payroll</span>
+      <a href="{% url 'payroll:payroll_home' %}" class="dsh-panel-link">
+        Payroll
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+    </div>
+    <div class="dsh-mini-stats">
+      <div class="dsh-mini-stat dsh-mini-stat--good">
+        <b class="dsh-num">{{ panels.hr.present }}</b><span>present</span>
+      </div>
+      <div class="dsh-mini-stat{% if panels.hr.leaves %} dsh-mini-stat--warn{% endif %}">
+        <b class="dsh-num">{{ panels.hr.leaves }}</b><span>leaves</span>
+      </div>
+      <div class="dsh-mini-stat{% if panels.hr.payroll_pending %} dsh-mini-stat--risk{% endif %}">
+        <b class="dsh-num">{{ panels.hr.payroll_pending }}</b><span>payroll</span>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if is_admin and panels.ops %}
+  {% if panels.ops.visitors_inside or panels.ops.students_out or panels.ops.leaveout_pending %}
+  <section class="dsh-panel" aria-label="Gate and operations">
+    <div class="dsh-panel-head">
+      <span class="dsh-panel-title">Gate &amp; Ops</span>
+      <a href="{% url 'staffops:gate_visitors' %}" class="dsh-panel-link">
+        Gate
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </a>
+    </div>
+    <div class="dsh-mini-stats">
+      <div class="dsh-mini-stat">
+        <b class="dsh-num">{{ panels.ops.visitors_inside }}</b><span>visitors in</span>
+      </div>
+      <div class="dsh-mini-stat{% if panels.ops.students_out %} dsh-mini-stat--warn{% endif %}">
+        <b class="dsh-num">{{ panels.ops.students_out }}</b><span>students out</span>
+      </div>
+      <div class="dsh-mini-stat{% if panels.ops.leaveout_pending %} dsh-mini-stat--risk{% endif %}">
+        <b class="dsh-num">{{ panels.ops.leaveout_pending }}</b><span>pending</span>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+  {% endif %}
+
+</div>
+{% endif %}

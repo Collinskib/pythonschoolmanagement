@@ -1,0 +1,57 @@
+<section class="dsh-panel" aria-label="Attendance overview">
+  <div class="dsh-panel-head">
+    <span class="dsh-panel-title">Attendance</span>
+    {% if attendance.has_data and not attendance.is_today %}
+    <span class="dsh-chip" style="margin-left: 2px">{{ attendance.date|date:"d M" }}</span>
+    {% endif %}
+    <a href="{% url 'portal:student_list' %}" class="dsh-panel-link">
+      Register
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </a>
+  </div>
+
+  {% if attendance.has_data %}
+  <div class="dsh-att-pills">
+    <span class="dsh-att-pill dsh-att-pill--p">{{ attendance.present }} <small>present</small></span>
+    <span class="dsh-att-pill dsh-att-pill--l">{{ attendance.late }} <small>late</small></span>
+    <span class="dsh-att-pill dsh-att-pill--a">{{ attendance.absent }} <small>absent</small></span>
+  </div>
+
+  <div class="dsh-att-trend">
+    <svg width="72" height="30" viewBox="0 0 64 24" aria-hidden="true">
+      <polyline points="{{ attendance.spark }}" fill="none" stroke="#10b981" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="dsh-att-trend-note">
+      <b class="dsh-num">{{ attendance.rate }}%</b> attendance{% if attendance.is_today %} today{% endif %}
+      {% if attendance.delta is not None %}
+        — {% if attendance.delta >= 0 %}up{% else %}down{% endif %} {{ attendance.delta|floatformat:1|cut:"-" }}pts vs previous day
+      {% endif %}
+      {% if attendance.unmarked_streams %}
+        <br><span style="color: var(--dsh-amber); font-weight: 600">{{ attendance.unmarked_streams }} class{{ attendance.unmarked_streams|pluralize:"es" }} not yet marked</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if attendance.heatmap %}
+  <div class="dsh-mini-title" style="margin-top: 14px">By class · % present</div>
+  <div class="dsh-heat">
+    {% for cell in attendance.heatmap %}
+    <div class="dsh-heat-cell dsh-heat-cell--{{ cell.level }}" style="animation-delay: {% widthratio forloop.counter0 1 25 %}ms"
+         title="{{ cell.label }} — {{ cell.pct }}% present">
+      <span class="hname">{{ cell.label }}</span>
+      <span class="hpct dsh-num">{{ cell.pct }}%</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="dsh-empty">
+    <div class="dsh-empty-icon">
+      {% include "portal/dashboards/partials/_icon.html" with name="check" size=20 %}
+    </div>
+    <p>No attendance marked yet</p>
+    <span>Daily presence, class heatmaps and chronic-absence signals appear once teachers start marking the register.</span>
+  </div>
+  {% endif %}
+</section>

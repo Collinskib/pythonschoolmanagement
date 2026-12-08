@@ -1,0 +1,65 @@
+<section class="dsh-panel" aria-label="Academic completion">
+  <div class="dsh-panel-head">
+    <span class="dsh-panel-title">Academics</span>
+    {% if academics.days_left is not None %}
+    <span class="dsh-deadline-chip{% if academics.deadline_soon %} dsh-deadline-chip--soon{% endif %}">
+      {% include "portal/dashboards/partials/_icon.html" with name="clock" size=11 %}
+      {% if academics.days_left == 0 %}deadline today{% else %}{{ academics.days_left }}d left{% endif %}
+    </span>
+    {% endif %}
+    <a href="{% url 'portal:marks_completion' %}" class="dsh-panel-link">
+      Reports
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </a>
+  </div>
+
+  {% if academics.has_data %}
+  <div style="font-size: 12px; color: var(--dsh-text-2); margin-bottom: 8px">
+    <b style="color: var(--dsh-text)">{{ academics.assessment.name }}</b> · marks entry completion
+    <b class="dsh-num" style="color: var(--dsh-indigo)">{{ academics.overall_pct }}%</b>
+  </div>
+
+  {% if academics.rows %}
+    {% for row in academics.rows %}
+    <div class="dsh-prog-row">
+      <span class="dsh-prog-label">{{ row.label }}</span>
+      <div class="dsh-prog-track">
+        <div class="dsh-prog-fill{% if row.pct >= 80 %} dsh-prog-fill--high{% elif row.pct >= 50 %} dsh-prog-fill--mid{% elif row.pct < 30 %} dsh-prog-fill--low{% endif %}"
+             data-width="{{ row.pct }}"></div>
+      </div>
+      <span class="dsh-prog-pct dsh-num">{{ row.pct }}%</span>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div style="font-size: 12px; color: var(--dsh-text-3); padding: 8px 0">
+      No subject assignments yet — completion tracking starts once teachers are assigned to subjects.
+    </div>
+  {% endif %}
+
+  {% if academics.has_cbc %}
+  <div class="dsh-cbc">
+    <div class="dsh-mini-title">CBC performance levels · this assessment</div>
+    <div class="dsh-cbc-bar">
+      {% for band in academics.cbc %}
+      <div class="dsh-cbc-seg" data-width="{{ band.pct }}" style="background: {{ band.color }}" title="{{ band.band }} — {{ band.pct }}%"></div>
+      {% endfor %}
+    </div>
+    <div class="dsh-cbc-legend">
+      {% for band in academics.cbc %}
+      <span class="dsh-cbc-key"><i style="background: {{ band.color }}"></i>{{ band.band }} <b class="dsh-num">{{ band.count }}</b></span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="dsh-empty">
+    <div class="dsh-empty-icon">
+      {% include "portal/dashboards/partials/_icon.html" with name="pencil" size=20 %}
+    </div>
+    <p>No active assessment</p>
+    <span>Create an assessment to track marks-entry completion, deadlines and CBC performance levels here.</span>
+    <a href="{% url 'portal:assessment_settings' %}" class="dsh-empty-link">Set up assessments →</a>
+  </div>
+  {% endif %}
+</section>
