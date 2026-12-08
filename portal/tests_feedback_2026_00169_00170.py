@@ -23,3 +23,9 @@ class FeedbackNavBrandingTests(TestCase):
         html = self._nav_html()
         self.assertIn("'Student Payments':'Learner Pro subscription'", html)
         self.assertNotIn("'Student Payments':'Learner purchases'", html)
+
+    def test_topbar_uses_mwalimu_logo_blue_not_green(self):
+        html = self._nav_html()
+        self.assertIn('--mw-blue-800:#003df0', html)
+        self.assertIn('linear-gradient(135deg,var(--mw-blue-900)', html)
+        self.assertNotIn('linear-gradient(135deg,var(--mw-green-900)', html)
