@@ -151,3 +151,5 @@ class PlatformUpdateSurfaceTests(PlatformUpdateV12Base):
         resp = self.client.get(reverse('swap:opportunities_home'))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'Mathematics teacher')
+        self.assertContains(resp, 'lime-hero')
+        self.assertContains(resp, 'text-emerald-900')
