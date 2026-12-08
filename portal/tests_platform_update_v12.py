@@ -136,6 +136,8 @@ class PlatformUpdateSurfaceTests(PlatformUpdateV12Base):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'Removed students can be restored')
         self.assertNotContains(resp, 'Unpublished internal note')
+        self.assertContains(resp, 'lime-hero')
+        self.assertContains(resp, 'text-emerald-900')
 
     def test_learning_dashboard_smoke(self):
         resp = self.client.get(reverse('learning:dashboard'))
