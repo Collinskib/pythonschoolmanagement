@@ -8108,9 +8108,12 @@ def dashboard_view(request):
 @login_required
 def dashboard_activity_feed(request):
     """HTMX polling endpoint — renders the recent-activity feed rows."""
-    school = request.user.school
+    user = request.user
+    school = user.school
     if not school:
         return HttpResponse('')
+    if user.role in (User.Role.PARENT, User.Role.SUPPORT_STAFF):
+        return HttpResponseForbidden('')
     from .dashboard_utils import _activities
     return render(request, 'portal/dashboards/partials/_activity_items.html', {
         'activities': _activities(school),
