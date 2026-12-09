@@ -17,11 +17,40 @@ class LogoWatermarkFeedbackTests(ClearanceTestBase):
     """Regression coverage for FB-2026-00173 / FB-2026-00175."""
 
 
+    def _open_session(self):
+        self.login_admin()
+        self.initiate(self.student)
+        self.client.logout()
+        return ClearanceSession.objects.get(student=self.student)
+
     def _branding(self):
         logo = SimpleUploadedFile('logo.gif', _GIF, content_type='image/gif')
         branding = SchoolBranding.objects.create(school=self.school, logo=logo)
         self.addCleanup(lambda: branding.logo.delete(save=False))
         return branding
+
+    def test_clearance_certificate_has_school_logo_watermark(self):
+        branding = self._branding()
+        session = self._open_session()
+        self.login_admin()
+
+        resp = self.client.get(reverse('portal:clearance_print', args=[session.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'watermark-logo')
+        self.assertContains(resp, branding.logo.url)
+        self.assertContains(resp, 'opacity:.065')
+
+    def test_bulk_clearance_certificates_have_school_logo_watermark(self):
+        branding = self._branding()
+        session = self._open_session()
+        session.status = 'APPROVED'
+        session.save(update_fields=['status'])
+        self.login_admin()
+
+        resp = self.client.get(reverse('portal:clearance_certificates_all'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'watermark-logo')
+        self.assertContains(resp, branding.logo.url)
 
     def test_merit_list_pdf_generator_draws_logo_watermark_on_pages(self):
         branding = self._branding()
