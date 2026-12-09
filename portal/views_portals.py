@@ -91,6 +91,31 @@ def schedule_list(request):
     })
 
 
+def _serious_delete_confirmed(request):
+    """Server-side backstop for the serious delete prompt: the teacher must
+    type DELETE, so a stray click or scriptless form post can never remove data."""
+    return request.POST.get('confirm_text', '') == 'DELETE'
+
+
+@login_required
+@require_POST
+def schedule_delete(request, pk):
+    """Permanently delete an exam schedule and its generated days, sessions,
+    papers and invigilation assignments. Admin-only and explicitly confirmed."""
+    school = _school(request)
+    if not _admin_only(request):
+        return redirect('portal:schedule_list')
+    sched = get_object_or_404(ExamSchedule, pk=pk, school=school)
+    if not _serious_delete_confirmed(request):
+        messages.error(request, "Deletion cancelled — type DELETE in capital letters to confirm.")
+        return redirect('portal:schedule_list')
+    name = sched.name
+    n_papers = sched.papers.count()
+    sched.delete()
+    messages.warning(request, f"Schedule “{name}” and {n_papers} paper(s) were permanently deleted.")
+    return redirect('portal:schedule_list')
+
+
 def _grade_subjects(school, grade):
     """Subjects applicable to a grade — via grade_categories, else all school subjects."""
     cat = getattr(grade, 'category', None)

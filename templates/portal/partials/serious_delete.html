@@ -1,0 +1,23 @@
+<script>
+(function () {
+    document.querySelectorAll('form.js-serious-delete').forEach(function (form) {
+        form.addEventListener('submit', function (ev) {
+            if (form.dataset.confirmed === 'yes') return;
+            ev.preventDefault();
+            var objectName = form.dataset.object || 'this record';
+            var consequences = form.dataset.consequences || 'All linked data will be permanently removed.';
+            var warning = 'FINAL WARNING\n\nYou are about to permanently delete ' + objectName + '.\n' +
+                consequences + '\n\nThis action cannot be undone.';
+            if (!window.confirm(warning)) return;
+            var typed = window.prompt('Type DELETE in capital letters to permanently delete ' + objectName + ':');
+            if (typed !== 'DELETE') {
+                window.alert('Deletion cancelled. Nothing was deleted.');
+                return;
+            }
+            form.querySelector('input[name="confirm_text"]').value = typed;
+            form.dataset.confirmed = 'yes';
+            form.submit();
+        });
+    });
+})();
+</script>
