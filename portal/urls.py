@@ -422,6 +422,7 @@ urlpatterns = [
     path('schedule/<int:pk>/move/', views_portals.schedule_move, name='schedule_move'),
     path('schedule/<int:pk>/add-paper/', views_portals.schedule_add_paper, name='schedule_add_paper'),
     path('schedule/<int:pk>/delete-paper/', views_portals.schedule_delete_paper, name='schedule_delete_paper'),
+    path('schedule/<int:pk>/delete/', views_portals.schedule_delete, name='schedule_delete'),
     path('schedule/<int:pk>/assign-teachers/', views_portals.schedule_assign_teachers, name='schedule_assign_teachers'),
     path('schedule/<int:pk>/publish/', views_portals.schedule_publish, name='schedule_publish'),
     path('schedule/<int:pk>/pdf/', views_portals.schedule_pdf, name='schedule_pdf'),

@@ -112,3 +112,73 @@ class CustomPaperTests(TestCase):
             except Exception:
                 pass
         self.assertIn(b"English Paper 1", text)
+
+
+class ScheduleDeleteTests(TestCase):
+    """FB-2026-00176 — admins can permanently delete an assessment schedule,
+    but only after typing DELETE through the serious confirmation flow."""
+
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Delete Sched School", code="SCHDEL",
+            approval_status=School.ApprovalStatus.APPROVED, is_paid=True)
+        self.admin = User.objects.create_user(
+            username="admin@schdel", password="pw",
+            role=User.Role.ADMIN, school=self.school)
+        self.grade = GradeDefinition.objects.create(
+            school=self.school, name="Grade 9", sequence=9)
+        self.subject = Subject.objects.create(
+            school=self.school, name="Mathematics", code="MAT")
+        self.sched = ExamSchedule.objects.create(
+            school=self.school, name="End Term", teachers_per_paper=1)
+        self.sched.grades.set([self.grade])
+        self.day = ExamDay.objects.create(
+            school=self.school, schedule=self.sched, date="2026-12-01")
+        self.sess = ExamSession.objects.create(
+            school=self.school, schedule=self.sched, label="8.00", order=0)
+        self.paper = ExamPaper.objects.create(
+            school=self.school, schedule=self.sched, day=self.day,
+            session=self.sess, grade=self.grade, subject=self.subject)
+        self.client.force_login(self.admin)
+        self.url = reverse("portal:schedule_delete", args=[self.sched.pk])
+
+    def test_list_shows_admin_delete_action_with_serious_prompt(self):
+        resp = self.client.get(reverse("portal:schedule_list"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, self.url)
+        self.assertContains(resp, "js-serious-delete")
+        self.assertContains(resp, "FINAL WARNING")
+        self.assertContains(resp, "Type DELETE in capital letters")
+
+    def test_delete_requires_exact_confirmation_text(self):
+        resp = self.client.post(self.url, {"confirm_text": "delete"})
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(ExamSchedule.objects.filter(pk=self.sched.pk).exists())
+
+    def test_confirmed_delete_cascades_schedule_children(self):
+        resp = self.client.post(self.url, {"confirm_text": "DELETE"})
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(ExamSchedule.objects.filter(pk=self.sched.pk).exists())
+        self.assertFalse(ExamDay.objects.filter(pk=self.day.pk).exists())
+        self.assertFalse(ExamSession.objects.filter(pk=self.sess.pk).exists())
+        self.assertFalse(ExamPaper.objects.filter(pk=self.paper.pk).exists())
+
+    def test_non_admin_cannot_delete_schedule(self):
+        teacher = User.objects.create_user(
+            username="teacher@schdel", password="pw",
+            role=User.Role.TEACHER, school=self.school)
+        self.client.force_login(teacher)
+        resp = self.client.post(self.url, {"confirm_text": "DELETE"})
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(ExamSchedule.objects.filter(pk=self.sched.pk).exists())
+
+    def test_cannot_delete_other_schools_schedule(self):
+        other_school = School.objects.create(
+            name="Other School", code="OTH001",
+            approval_status=School.ApprovalStatus.APPROVED)
+        other = ExamSchedule.objects.create(school=other_school, name="Other")
+        resp = self.client.post(
+            reverse("portal:schedule_delete", args=[other.pk]),
+            {"confirm_text": "DELETE"})
+        self.assertEqual(resp.status_code, 404)
+        self.assertTrue(ExamSchedule.objects.filter(pk=other.pk).exists())
