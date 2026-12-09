@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 
 from portal.models import (
     School, GradeDefinition, Subject, Student, FinalExamSetup, ResultBatch,
+    LearnerFinalResult,
 )
 
 User = get_user_model()
@@ -136,3 +137,91 @@ class AnalysisBatchSubjectHeaderTest(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Mathematics")
         self.assertNotContains(resp, "901")
+
+
+class AnalysisSetupDeleteTests(TestCase):
+    """FB-2026-00177 — admins can delete an exam setup only after the very
+    explicit DELETE confirmation; results cascade with the setup."""
+
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Delete Analysis School", code="ANLDEL",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        self.admin = User.objects.create_user(
+            username="admin@anldel", password="password",
+            role=User.Role.ADMIN, school=self.school,
+        )
+        self.grade = GradeDefinition.objects.create(
+            school=self.school, name="Grade 9", sequence=9,
+        )
+        self.subject = Subject.objects.create(
+            school=self.school, name="Mathematics", code="901",
+        )
+        self.student = Student.objects.create(
+            school=self.school, first_name="Jane", last_name="Wanjiku",
+            admission_number="ADM900", grade=self.grade,
+        )
+        self.setup = FinalExamSetup.objects.create(
+            school=self.school, exam_type='KJSEA', year=2026,
+            grade=self.grade, name="KJSEA 2026",
+        )
+        self.setup.subjects.set([self.subject])
+        self.batch = ResultBatch.objects.create(
+            school=self.school, setup=self.setup, label="KJSEA 2026 results",
+        )
+        self.result = LearnerFinalResult.objects.create(
+            school=self.school, batch=self.batch, student=self.student,
+            subject=self.subject, level='EE1',
+        )
+        self.client.force_login(self.admin)
+        self.url = reverse('portal:analysis_setup_delete', args=[self.setup.pk])
+
+    def test_dashboard_shows_admin_delete_action_with_serious_prompt(self):
+        resp = self.client.get(reverse('portal:analysis_dashboard'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, self.url)
+        self.assertContains(resp, 'js-serious-delete')
+        self.assertContains(resp, 'FINAL WARNING')
+        self.assertContains(resp, 'Type DELETE in capital letters')
+
+    def test_delete_requires_exact_confirmation_text(self):
+        resp = self.client.post(self.url, {'confirm_text': 'yes'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(FinalExamSetup.objects.filter(pk=self.setup.pk).exists())
+        self.assertTrue(ResultBatch.objects.filter(pk=self.batch.pk).exists())
+        self.assertTrue(LearnerFinalResult.objects.filter(pk=self.result.pk).exists())
+
+    def test_confirmed_delete_cascades_batches_and_results(self):
+        resp = self.client.post(self.url, {'confirm_text': 'DELETE'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(FinalExamSetup.objects.filter(pk=self.setup.pk).exists())
+        self.assertFalse(ResultBatch.objects.filter(pk=self.batch.pk).exists())
+        self.assertFalse(LearnerFinalResult.objects.filter(pk=self.result.pk).exists())
+
+    def test_non_admin_cannot_delete_exam_setup(self):
+        teacher = User.objects.create_user(
+            username="teacher@anldel", password="password",
+            role=User.Role.TEACHER, school=self.school,
+        )
+        self.client.force_login(teacher)
+        resp = self.client.post(self.url, {'confirm_text': 'DELETE'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(FinalExamSetup.objects.filter(pk=self.setup.pk).exists())
+
+    def test_cannot_delete_other_schools_exam_setup(self):
+        other_school = School.objects.create(
+            name="Other Analysis School", code="OTHANL",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        other_grade = GradeDefinition.objects.create(
+            school=other_school, name="Grade 9", sequence=9,
+        )
+        other = FinalExamSetup.objects.create(
+            school=other_school, exam_type='KJSEA', year=2026, grade=other_grade,
+        )
+        resp = self.client.post(
+            reverse('portal:analysis_setup_delete', args=[other.pk]),
+            {'confirm_text': 'DELETE'})
+        self.assertEqual(resp.status_code, 404)
+        self.assertTrue(FinalExamSetup.objects.filter(pk=other.pk).exists())

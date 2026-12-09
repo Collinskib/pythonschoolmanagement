@@ -438,6 +438,7 @@ urlpatterns = [
 
     # Blueprint v1.0 — Final Assessment Analysis
     path('analysis/', views_portals.analysis_dashboard, name='analysis_dashboard'),
+    path('analysis/setup/<int:pk>/delete/', views_portals.analysis_setup_delete, name='analysis_setup_delete'),
     path('analysis/batch/<int:pk>/', views_portals.analysis_batch, name='analysis_batch'),
     path('analysis/batch/<int:pk>/template/', views_portals.analysis_excel_template, name='analysis_excel_template'),
     path('analysis/batch/<int:pk>/upload/', views_portals.analysis_excel_upload, name='analysis_excel_upload'),
