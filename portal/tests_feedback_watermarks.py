@@ -1,0 +1,37 @@
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+
+from portal.models import ClearanceSession, SchoolBranding
+from portal.tests_clearance import ClearanceTestBase
+
+
+_GIF = (
+    b'\x47\x49\x46\x38\x39\x61\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00'
+    b'\xff\xff\xff\x21\xf9\x04\x01\x00\x00\x00\x00\x2c\x00\x00\x00\x00'
+    b'\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00\x3b'
+)
+
+
+class LogoWatermarkFeedbackTests(ClearanceTestBase):
+    """Regression coverage for FB-2026-00173 / FB-2026-00175."""
+
+
+    def _branding(self):
+        logo = SimpleUploadedFile('logo.gif', _GIF, content_type='image/gif')
+        branding = SchoolBranding.objects.create(school=self.school, logo=logo)
+        self.addCleanup(lambda: branding.logo.delete(save=False))
+        return branding
+
+    def test_merit_list_pdf_generator_draws_logo_watermark_on_pages(self):
+        branding = self._branding()
+        self.login_admin()
+
+        resp = self.client.get(reverse('portal:view_rankings'))
+        self.assertEqual(resp.status_code, 200)
+        content = resp.content.decode()
+        self.assertIn(branding.logo.url, content)
+        self.assertIn('const addWatermark = () =>', content)
+        self.assertIn('opacity: 0.07', content)
+        self.assertIn('didDrawPage: (dataArg) =>', content)
+        self.assertIn('addWatermark();', content)

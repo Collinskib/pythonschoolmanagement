@@ -1428,6 +1428,9 @@
                 });
                 const pageWidth = doc.internal.pageSize.width;
                 const pageHeight = doc.internal.pageSize.height;
+                let logoImg = null;
+                const logoFormat = 'PNG';
+                const watermarkedPages = new Set();
 
                 const loadImage = (url) => {
                     return new Promise((resolve, reject) => {
@@ -1447,6 +1450,23 @@
                     return null;
                 };
 
+                const addWatermark = () => {
+                    if (!logoImg) return;
+                    const pageInfo = doc.internal.getCurrentPageInfo ? doc.internal.getCurrentPageInfo() : null;
+                    const pageNumber = pageInfo ? pageInfo.pageNumber : doc.internal.getNumberOfPages();
+                    if (watermarkedPages.has(pageNumber)) return;
+                    watermarkedPages.add(pageNumber);
+
+                    const size = Math.min(pageWidth, pageHeight) * 0.62;
+                    const ratio = logoImg.width && logoImg.height ? logoImg.width / logoImg.height : 1;
+                    const width = ratio >= 1 ? size : size * ratio;
+                    const height = ratio >= 1 ? size / ratio : size;
+                    doc.saveGraphicsState();
+                    doc.setGState(new doc.GState({ opacity: 0.07 }));
+                    doc.addImage(logoImg, logoFormat, (pageWidth - width) / 2, (pageHeight - height) / 2, width, height);
+                    doc.restoreGraphicsState();
+                };
+
                 const addFooter = (pageNumber) => {
                     doc.setFontSize(8);
                     doc.setFont('helvetica', 'normal');
@@ -1458,6 +1478,7 @@
                 const addChartPage = (charts) => {
                     if (!charts.length) return;
                     doc.addPage();
+                    addWatermark();
                     let y = 18;
                     doc.setFontSize(16);
                     doc.setFont('helvetica', 'bold');
@@ -1484,6 +1505,7 @@
                         if (rowY + chartHeight + 24 > pageHeight - 20 && index < charts.length - 1) {
                             addFooter(doc.internal.getNumberOfPages());
                             doc.addPage();
+                            addWatermark();
                             x = 20;
                             rowY = 18;
                             doc.setFontSize(16);
@@ -1500,11 +1522,12 @@
                 // Branding with enhanced logo
                 if (data.school.logo && data.school.logo.trim() !== '') {
                     try {
-                        const logoImg = await loadImage(data.school.logo);
+                        logoImg = await loadImage(data.school.logo);
+                        addWatermark();
                         // Add logo with better positioning and size
                         const logoSize = 40;
                         const logoX = pageWidth / 2 - logoSize / 2;
-                        doc.addImage(logoImg, 'PNG', logoX, currentY, logoSize, logoSize);
+                        doc.addImage(logoImg, logoFormat, logoX, currentY, logoSize, logoSize);
                         currentY += logoSize + 10;
                     } catch (error) {
                         console.log('Logo load error:', error);
@@ -1623,7 +1646,10 @@
                         },
                         columnStyles: columnStyles,
                         alternateRowStyles: { fillColor: [248, 250, 252] },
-                        didDrawPage: (dataArg) => addFooter(dataArg.pageNumber)
+                        didDrawPage: (dataArg) => {
+                            addWatermark();
+                            addFooter(dataArg.pageNumber);
+                        }
                     });
                 };
 
@@ -1631,6 +1657,7 @@
                     pathwayTables.filter(tbl => tbl.rankings && tbl.rankings.length > 0).forEach((tbl, index) => {
                         if (index > 0) {
                             doc.addPage();
+                            addWatermark();
                             currentY = 20;
                         }
                         addRankingTable(`Pathway: ${tbl.pathway.name}`, tbl.enabled_subjects || [], tbl.rankings || [], currentY);
@@ -1642,6 +1669,7 @@
                 // Subject Champions page
                 if (data.summary && data.summary.subject_stats) {
                     doc.addPage();
+                    addWatermark();
                     let yPos = 20;
                     doc.setFontSize(16);
                     doc.setFont('helvetica', 'bold');
@@ -1680,7 +1708,10 @@
                             3: { halign: 'left' },
                             5: { halign: 'left' }
                         },
-                        didDrawPage: (dataArg) => addFooter(dataArg.pageNumber)
+                        didDrawPage: (dataArg) => {
+                            addWatermark();
+                            addFooter(dataArg.pageNumber);
+                        }
                     });
 
                     if (data.summary.most_improved_overall) {
@@ -1693,7 +1724,10 @@
                             headStyles: { fillColor: [16, 185, 129], textColor: 255, fontSize: 8 },
                             styles: { fontSize: 8, cellPadding: 2.5, halign: 'center', fontStyle: 'bold' },
                             columnStyles: { 0: { halign: 'left' } },
-                            didDrawPage: (dataArg) => addFooter(dataArg.pageNumber)
+                            didDrawPage: (dataArg) => {
+                                addWatermark();
+                                addFooter(dataArg.pageNumber);
+                            }
                         });
                     }
                 }
@@ -1715,6 +1749,7 @@
 
                 // Subject Merit page
                 doc.addPage();
+                addWatermark();
                 let yPos = 20;
                 doc.setFontSize(16);
                 doc.setFont('helvetica', 'bold');
@@ -1730,7 +1765,10 @@
                     headStyles: { fillColor: [79, 70, 229], textColor: 255, fontSize: 8 },
                     styles: { fontSize: 8, cellPadding: 2, halign: 'center' },
                     columnStyles: { 1: { halign: 'left' } },
-                    didDrawPage: (dataArg) => addFooter(dataArg.pageNumber)
+                    didDrawPage: (dataArg) => {
+                        addWatermark();
+                        addFooter(dataArg.pageNumber);
+                    }
                 });
 
                 // Grade distribution
@@ -1741,6 +1779,7 @@
                 });
                 const gradeDistBody = Object.entries(gradeCounts).map(([grade, count]) => [grade, count]);
                 doc.addPage();
+                addWatermark();
                 yPos = 20;
                 doc.setFontSize(16);
                 doc.text('GRADE DISTRIBUTION', pageWidth / 2, yPos, { align: 'center' });
@@ -1752,7 +1791,10 @@
                     theme: 'grid',
                     headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 8 },
                     styles: { fontSize: 8, cellPadding: 2, halign: 'center' },
-                    didDrawPage: (dataArg) => addFooter(dataArg.pageNumber)
+                    didDrawPage: (dataArg) => {
+                        addWatermark();
+                        addFooter(dataArg.pageNumber);
+                    }
                 });
 
                 // Charts page
