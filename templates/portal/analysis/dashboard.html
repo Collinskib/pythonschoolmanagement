@@ -56,7 +56,18 @@
           <td class="num">{{ s.subjects.count }}</td>
           <td class="num">{{ s.subjects.count|mul:8 }}</td>
           <td class="s-cell-muted">{{ s.batches.count }}</td>
-          <td class="s-act">{% if s.batches.first %}<a class="anl-go" href="{% url 'portal:analysis_batch' s.batches.first.pk %}">Enter results →</a>{% endif %}</td>
+          <td class="s-act" style="white-space:nowrap">
+            {% if s.batches.first %}<a class="anl-go" href="{% url 'portal:analysis_batch' s.batches.first.pk %}">Enter results →</a>{% endif %}
+            {% if request.user.role == 'ADMIN' %}
+            <form method="post" action="{% url 'portal:analysis_setup_delete' s.pk %}" class="js-serious-delete" style="display:inline;margin-left:6px"
+                  data-object="exam setup {{ s }}"
+                  data-consequences="All result batches and every learner result entered under this setup will also be deleted.">
+              {% csrf_token %}
+              <input type="hidden" name="confirm_text" value="">
+              <button type="submit" class="s-btn s-btn-danger" style="padding:7px 11px;font-size:12px">Delete</button>
+            </form>
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -67,4 +78,5 @@
     {% endif %}
   </div>
 </div>
+{% include "portal/partials/serious_delete.html" %}
 {% endblock %}

@@ -918,6 +918,28 @@ def analysis_dashboard(request):
     })
 
 
+@login_required
+@require_POST
+def analysis_setup_delete(request, pk):
+    """Permanently delete an exam setup, its result batches and every entered
+    learner result. Admin-only and explicitly confirmed."""
+    school = _school(request)
+    if not _admin_only(request):
+        return redirect('portal:analysis_dashboard')
+    setup = get_object_or_404(FinalExamSetup, pk=pk, school=school)
+    if not _serious_delete_confirmed(request):
+        messages.error(request, "Deletion cancelled — type DELETE in capital letters to confirm.")
+        return redirect('portal:analysis_dashboard')
+    label = str(setup)
+    n_batches = setup.batches.count()
+    n_results = sum(batch.results.count() for batch in setup.batches.all())
+    setup.delete()
+    messages.warning(
+        request,
+        f"Exam setup “{label}”, {n_batches} result batch(es) and {n_results} entered result(s) were permanently deleted.")
+    return redirect('portal:analysis_dashboard')
+
+
 def _batch_stats(batch):
     subjects = list(batch.setup.subjects.all().order_by('name'))
     students = Student.objects.filter(school=batch.school, grade=batch.setup.grade,
