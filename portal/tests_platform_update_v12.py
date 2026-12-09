@@ -143,6 +143,9 @@ class PlatformUpdateSurfaceTests(PlatformUpdateV12Base):
         resp = self.client.get(reverse('learning:dashboard'))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'Mwalimu Ease')
+        self.assertContains(resp, 'linear-gradient(135deg,#047857 0%,#022c22 100%)')
+        self.assertNotContains(resp, 'from-emerald-700')
+        self.assertNotContains(resp, 'to-emerald-950')
 
     def test_opportunities_home_lists_active_vacancies(self):
         OpportunityVacancy.objects.create(
