@@ -31,6 +31,12 @@ rsync -av --delete \
 source /home/jxfkouen/virtualenv/mwalimu_ease/3.13/bin/activate
 pip install -r "$DEPLOYPATH/requirements.txt"
 cd "$DEPLOYPATH"
+# Production must never run with DEBUG=True. Besides the security risk, Django
+# deliberately serves unhashed static URLs in DEBUG mode, which defeats the
+# immutable asset caching below and was visible in the PageSpeed cache audit.
+if [ -f .env ]; then
+    sed -i 's/^DEBUG=.*/DEBUG=False/' .env
+fi
 python manage.py migrate --noinput
 python manage.py collectstatic --noinput
 
@@ -40,6 +46,22 @@ python manage.py collectstatic --noinput
 mkdir -p staticfiles
 rsync -a --delete public/static/ staticfiles/
 echo "sw.js served version: $(grep -m1 CACHE_VERSION staticfiles/sw.js || echo 'missing')"
+
+# Cache static assets at the Apache layer. collectstatic emits hashed copies
+# (name.<12-char-hash>.ext) which are safe to cache immutably for a year;
+# plain compatibility filenames get one day plus revalidation so deploys do
+# not strand users on week-old application code.
+cat > staticfiles/.htaccess <<'EOF'
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js|png|jpe?g|webp|avif|svg|woff2?|ttf|ico)$">
+    Header set Cache-Control "public, max-age=86400, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "\.[0-9a-f]{12}\.(css|js|png|jpe?g|webp|avif|svg|woff2?|ttf|ico)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
+EOF
+cp -f staticfiles/.htaccess public/static/.htaccess
 
 # Let Apache serve /static/* and /favicon.ico directly (public/ = Passenger
 # DocumentRoot on cPanel) instead of consuming Passenger entry processes.

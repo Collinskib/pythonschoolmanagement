@@ -6,13 +6,22 @@
 
 {% block meta_description %}Mwalimu Ease helps Kenyan schools stop report-card panic, avoid lost fee receipts, and find any record in seconds.{% endblock %}
 
+{% block tailwind_css %}<link rel="stylesheet" href="{% static 'css/landing-tailwind.css' %}">{% endblock %}
+{% block portal_base_css %}<link rel="stylesheet" href="{% static 'css/landing-base.css' %}">{% endblock %}
+{% block vendor_js %}
+<script defer src="{% static 'vendor/alpine-collapse.min.js' %}"></script>
+<script defer src="{% static 'vendor/alpine.min.js' %}"></script>
+{% endblock %}
+
 {% block extra_css %}
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=Lobster+Two:wght@700&display=swap" rel="stylesheet">
-<link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=Lobster+Two:wght@700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=Lobster+Two:wght@700&display=swap" rel="stylesheet"></noscript>
 <style>
     :root {
         --lp-primary: #7DC8E8;
-        --lp-primary-deep: #4d9dbb;
+        --lp-primary-deep: #26768b;
         --lp-light: #E8F4F8;
         --lp-dark: #103741;
     }
@@ -66,10 +75,10 @@
     }
     .btn-lp-primary {
         background: var(--lp-primary);
-        color: #ffffff !important;
+        color: var(--lp-dark) !important;
         box-shadow: 0 8px 20px rgba(125, 200, 232, 0.4);
     }
-    .btn-lp-primary:hover { background: var(--lp-primary-deep); transform: translateY(-2px); }
+    .btn-lp-primary:hover { background: #6fbcd9; transform: translateY(-2px); }
     .btn-lp-outline {
         background: transparent;
         color: var(--lp-dark) !important;
@@ -115,7 +124,7 @@
     }
 
     .text-gradient {
-        background: linear-gradient(to right, var(--lp-primary-deep), var(--lp-primary));
+        background: linear-gradient(to right, var(--lp-primary-deep), #4594b2);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
     }
@@ -126,7 +135,7 @@
         gap: 0.5rem;
         padding: 0.75rem 1.4rem;
         background: var(--lp-primary);
-        color: #ffffff !important;
+        color: var(--lp-dark) !important;
         border-radius: 999px;
         font-weight: 700;
         font-size: 0.875rem;
@@ -136,6 +145,7 @@
     }
     .cta-join:hover {
         background: var(--lp-primary-deep);
+        color: #ffffff !important;
         transform: translateY(-2px);
     }
     .cta-join:focus {
@@ -179,7 +189,20 @@
         }
     }
 
-    /* Preline accordion icons */
+    /* Lightweight scroll reveals (replaces the external AOS library) */
+    .lp-reveal {
+        opacity: 0;
+        transform: translateY(24px);
+        transition: opacity 700ms ease, transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .lp-reveal[data-aos="fade-left"] { transform: translateX(28px); }
+    .lp-reveal[data-aos="fade-right"] { transform: translateX(-28px); }
+    .lp-reveal.lp-in { opacity: 1; transform: translate(0, 0); }
+    @media (prefers-reduced-motion: reduce) {
+        .lp-reveal { opacity: 1; transform: none; transition: none; }
+    }
+
+    /* Accordion icons */
     .hs-accordion-toggle[aria-expanded="true"] .icon-plus { display: none; }
     .hs-accordion-toggle[aria-expanded="true"] .icon-minus { display: inline; }
     .icon-minus { display: none; }
@@ -220,7 +243,7 @@
                 <div class="flex items-center justify-center lg:justify-start space-x-4 pt-8 border-t border-brand" data-aos="fade-up" data-aos-delay="600" style="border-top-color: var(--lp-light);">
                     <div class="flex -space-x-2">
                         <div class="w-10 h-10 rounded-full ring-2 ring-white bg-brand-light flex items-center justify-center text-xs font-bold text-brand-dark">A</div>
-                        <div class="w-10 h-10 rounded-full ring-2 ring-white bg-brand flex items-center justify-center text-xs font-bold text-white">B</div>
+                        <div class="w-10 h-10 rounded-full ring-2 ring-white bg-brand flex items-center justify-center text-xs font-bold text-brand-dark">B</div>
                         <div class="w-10 h-10 rounded-full ring-2 ring-white bg-brand-deep flex items-center justify-center text-xs font-bold text-white">C</div>
                     </div>
                     <p class="text-sm font-medium text-slate-500">
@@ -231,7 +254,7 @@
 
             <div class="relative mt-8 lg:mt-0" data-aos="fade-left" data-aos-duration="1200" data-aos-delay="200">
                 <div class="screenshot-wrapper animate-float max-w-2xl mx-auto lg:max-w-none">
-                    <img loading="lazy" decoding="async" src="{% static 'screenshot/dashboard1.png' %}" alt="Mwalimu Ease dashboard with marks, fees, and reports" class="w-full">
+                    <img loading="eager" decoding="async" src="{% static 'screenshot/dashboard1-960.webp' %}" srcset="{% static 'screenshot/dashboard1-640.webp' %} 640w, {% static 'screenshot/dashboard1-960.webp' %} 960w, {% static 'screenshot/dashboard1-1440.webp' %} 1440w" sizes="(max-width: 1024px) 100vw, 50vw" width="960" height="497" alt="Mwalimu Ease dashboard with marks, fees, and reports" class="w-full" fetchpriority="high">
                 </div>
                 <div class="absolute -top-6 -right-6 w-24 h-24 rounded-full blur-2xl hidden sm:block" style="background: rgba(125,200,232,0.35);"></div>
                 <div class="absolute -bottom-10 -left-10 w-32 h-32 rounded-full blur-3xl hidden sm:block" style="background: rgba(125,200,232,0.4);"></div>
@@ -284,7 +307,7 @@
                 <!-- Dashboard -->
                 <div class="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
                     <div class="order-1" data-aos="fade-right">
-                        <div class="w-12 h-12 bg-brand text-white rounded-xl flex items-center justify-center mb-6 shadow-lg shadow-brand">
+                        <div class="w-12 h-12 bg-brand-deep text-white rounded-xl flex items-center justify-center mb-6 shadow-lg shadow-brand">
                             <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
                         </div>
                         <h3 class="text-2xl sm:text-3xl font-bold text-brand-dark mb-6">One Place for Every Department</h3>
@@ -307,7 +330,7 @@
                         </ul>
                     </div>
                     <div class="screenshot-wrapper order-2" data-aos="fade-left">
-                        <img loading="lazy" decoding="async" src="{% static 'screenshot/dashboard1.png' %}" alt="Mwalimu Ease dashboard with marks, fees, and reports" class="w-full">
+                        <img loading="lazy" decoding="async" src="{% static 'screenshot/dashboard1-960.webp' %}" srcset="{% static 'screenshot/dashboard1-640.webp' %} 640w, {% static 'screenshot/dashboard1-960.webp' %} 960w, {% static 'screenshot/dashboard1-1440.webp' %} 1440w" sizes="(max-width: 1024px) 100vw, 50vw" width="960" height="497" alt="Mwalimu Ease dashboard with marks, fees, and reports" class="w-full">
                         <p class="mt-4 text-center text-sm text-slate-600">1. Log in &rarr; 2. See alerts &rarr; 3. Jump to marks, fees, or reports</p>
                     </div>
                 </div>
@@ -316,7 +339,7 @@
                 <div class="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
                     <div class="order-2 lg:order-1" data-aos="fade-right">
                         <div class="screenshot-wrapper">
-                            <img loading="lazy" decoding="async" src="{% static 'screenshot/students.png' %}" alt="Student registry with search and bulk tools" class="w-full">
+                            <img loading="lazy" decoding="async" src="{% static 'screenshot/students-960.webp' %}" srcset="{% static 'screenshot/students-640.webp' %} 640w, {% static 'screenshot/students-960.webp' %} 960w, {% static 'screenshot/students-1440.webp' %} 1440w" sizes="(max-width: 1024px) 100vw, 50vw" width="960" height="497" alt="Student registry with search and bulk tools" class="w-full">
                             <p class="mt-4 text-center text-sm text-slate-600">1. Search &rarr; 2. Promote &rarr; 3. Export class lists</p>
                         </div>
                     </div>
@@ -379,7 +402,7 @@
                         </a>
                     </div>
                     <div class="screenshot-wrapper order-2" data-aos="fade-left">
-                        <img loading="lazy" decoding="async" src="{% static 'screenshot/marks_entry.png' %}" alt="Marks entry and auto-generated report cards" class="w-full">
+                        <img loading="lazy" decoding="async" src="{% static 'screenshot/marks_entry-960.webp' %}" srcset="{% static 'screenshot/marks_entry-640.webp' %} 640w, {% static 'screenshot/marks_entry-960.webp' %} 960w, {% static 'screenshot/marks_entry-1440.webp' %} 1440w" sizes="(max-width: 1024px) 100vw, 50vw" width="960" height="497" alt="Marks entry and auto-generated report cards" class="w-full">
                         <p class="mt-4 text-center text-sm text-slate-600">1. Enter marks &rarr; 2. Validate &rarr; 3. Print report cards</p>
                     </div>
                 </div>
@@ -388,7 +411,7 @@
                 <div class="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
                     <div class="order-2 lg:order-1" data-aos="fade-right">
                         <div class="screenshot-wrapper">
-                            <img loading="lazy" decoding="async" src="{% static 'screenshot/finances.png' %}" alt="Fee tracking and arrears dashboard" class="w-full">
+                            <img loading="lazy" decoding="async" src="{% static 'screenshot/finances-960.webp' %}" srcset="{% static 'screenshot/finances-640.webp' %} 640w, {% static 'screenshot/finances-960.webp' %} 960w, {% static 'screenshot/finances-1440.webp' %} 1440w" sizes="(max-width: 1024px) 100vw, 50vw" width="960" height="497" alt="Fee tracking and arrears dashboard" class="w-full">
                             <p class="mt-4 text-center text-sm text-slate-600">1. Record payment &rarr; 2. Auto-receipt &rarr; 3. View arrears</p>
                         </div>
                     </div>
@@ -452,7 +475,7 @@
                     </a>
                 </div>
                 <div class="screenshot-wrapper order-2" data-aos="fade-left">
-                    <img loading="lazy" decoding="async" src="{% static 'screenshot/timetable_generate.png' %}" alt="Mwalimu Ease timetable generation — pick a term and the streams to generate" class="w-full">
+                    <img loading="lazy" decoding="async" src="{% static 'screenshot/timetable_generate-960.webp' %}" srcset="{% static 'screenshot/timetable_generate-640.webp' %} 640w, {% static 'screenshot/timetable_generate-960.webp' %} 960w, {% static 'screenshot/timetable_generate-1440.webp' %} 1440w" sizes="(max-width: 1024px) 100vw, 50vw" width="960" height="497" alt="Mwalimu Ease timetable generation — pick a term and the streams to generate" class="w-full">
                     <p class="mt-4 text-center text-sm text-slate-600">1. Set rules &rarr; 2. Generate &rarr; 3. Publish timetables</p>
                 </div>
             </div>
@@ -492,7 +515,7 @@
                     </ul>
                 </div>
                 <div class="screenshot-wrapper order-2" data-aos="fade-left">
-                    <img loading="lazy" decoding="async" src="{% static 'screenshot/students.png' %}" alt="Register scan to student list" class="w-full">
+                    <img loading="lazy" decoding="async" src="{% static 'screenshot/students-960.webp' %}" srcset="{% static 'screenshot/students-640.webp' %} 640w, {% static 'screenshot/students-960.webp' %} 960w, {% static 'screenshot/students-1440.webp' %} 1440w" sizes="(max-width: 1024px) 100vw, 50vw" width="960" height="497" alt="Register scan to student list" class="w-full">
                     <p class="mt-4 text-center text-sm text-slate-600">1. Snap the register &rarr; 2. Review names &rarr; 3. Add the class</p>
                 </div>
             </div>
@@ -503,7 +526,7 @@
     <section class="bg-white border-y border-brand-light">
         <div class="grid lg:grid-cols-2 items-stretch border-b border-brand-light">
             <div class="relative min-h-[280px] sm:min-h-[360px] lg:min-h-[460px]" data-aos="fade-right">
-                <img loading="lazy" decoding="async" src="{% static 'screenshot/marksheet.png' %}" alt="A Mwalimu Ease report card ready to print" class="absolute inset-0 w-full h-full object-cover object-top">
+                <img loading="lazy" decoding="async" src="{% static 'screenshot/marksheet-960.webp' %}" srcset="{% static 'screenshot/marksheet-640.webp' %} 640w, {% static 'screenshot/marksheet-960.webp' %} 960w, {% static 'screenshot/marksheet-1186.webp' %} 1186w" sizes="(max-width: 1024px) 100vw, 50vw" width="960" height="572" alt="A Mwalimu Ease report card ready to print" class="absolute inset-0 w-full h-full object-cover object-top">
             </div>
             <div class="px-6 py-14 sm:px-12 sm:py-20 lg:p-24 flex flex-col justify-center" data-aos="fade-left">
                 <span class="lp-eyebrow">Report Cards</span>
@@ -531,13 +554,13 @@
                 </a>
             </div>
             <div class="relative min-h-[280px] sm:min-h-[360px] lg:min-h-[460px] order-1 lg:order-2" data-aos="fade-left">
-                <img loading="lazy" decoding="async" src="{% static 'screenshot/reports.png' %}" alt="Mwalimu Ease reports generated on the school letterhead" class="absolute inset-0 w-full h-full object-cover object-top">
+                <img loading="lazy" decoding="async" src="{% static 'screenshot/reports-960.webp' %}" srcset="{% static 'screenshot/reports-640.webp' %} 640w, {% static 'screenshot/reports-960.webp' %} 960w, {% static 'screenshot/reports-1440.webp' %} 1440w" sizes="(max-width: 1024px) 100vw, 50vw" width="960" height="497" alt="Mwalimu Ease reports generated on the school letterhead" class="absolute inset-0 w-full h-full object-cover object-top">
             </div>
         </div>
 
         <div class="grid lg:grid-cols-2 items-stretch">
             <div class="relative min-h-[280px] sm:min-h-[360px] lg:min-h-[460px]" data-aos="fade-right">
-                <img loading="lazy" decoding="async" src="{% static 'screenshot/library.png' %}" alt="Mwalimu Ease library catalog and resource hub" class="absolute inset-0 w-full h-full object-cover object-top">
+                <img loading="lazy" decoding="async" src="{% static 'screenshot/library-960.webp' %}" srcset="{% static 'screenshot/library-640.webp' %} 640w, {% static 'screenshot/library-960.webp' %} 960w, {% static 'screenshot/library-1440.webp' %} 1440w" sizes="(max-width: 1024px) 100vw, 50vw" width="960" height="497" alt="Mwalimu Ease library catalog and resource hub" class="absolute inset-0 w-full h-full object-cover object-top">
             </div>
             <div class="px-6 py-14 sm:px-12 sm:py-20 lg:p-24 flex flex-col justify-center" data-aos="fade-left">
                 <span class="lp-eyebrow">Library &amp; Hub</span>
@@ -563,7 +586,7 @@
                     <div class="w-12 h-12 bg-brand-light text-brand-deep rounded-xl flex items-center justify-center mb-4">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                     </div>
-                    <h4 class="text-lg font-bold text-brand-dark mb-2">No More Lost Library Cards</h4>
+                    <h3 class="text-lg font-bold text-brand-dark mb-2">No More Lost Library Cards</h3>
                     <p class="text-slate-600 text-sm">Catalog books, see who has what, and flag overdue returns before the books go missing.</p>
                 </div>
 
@@ -571,7 +594,7 @@
                     <div class="w-12 h-12 bg-sky-100 text-sky-600 rounded-xl flex items-center justify-center mb-4">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                     </div>
-                    <h4 class="text-lg font-bold text-brand-dark mb-2">Timetables That Don’t Clash</h4>
+                    <h3 class="text-lg font-bold text-brand-dark mb-2">Timetables That Don’t Clash</h3>
                     <p class="text-slate-600 text-sm">Generate timetables that respect teachers, streams, and rooms—no more double-booked classrooms.</p>
                 </div>
 
@@ -579,7 +602,7 @@
                     <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-xl flex items-center justify-center mb-4">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     </div>
-                    <h4 class="text-lg font-bold text-brand-dark mb-2">Reports That Look Official Instantly</h4>
+                    <h3 class="text-lg font-bold text-brand-dark mb-2">Reports That Look Official Instantly</h3>
                     <p class="text-slate-600 text-sm">Upload your logo, signature, and colors so every report and fee statement looks official from the first print.</p>
                 </div>
 
@@ -587,7 +610,7 @@
                     <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center mb-4">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                     </div>
-                    <h4 class="text-lg font-bold text-brand-dark mb-2">Let Staff and Parents Help Themselves</h4>
+                    <h3 class="text-lg font-bold text-brand-dark mb-2">Let Staff and Parents Help Themselves</h3>
                     <p class="text-slate-600 text-sm">Give teachers and parents secure access to marks, fees, and notices—fewer interruptions for you.</p>
                 </div>
             </div>
@@ -608,7 +631,7 @@
                     <div class="w-12 h-12 bg-brand-light text-brand-deep rounded-xl flex items-center justify-center mb-6">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                     </div>
-                    <h4 class="text-xl font-bold text-brand-dark mb-3">Mwalimu Darasa — Live Classes</h4>
+                    <h3 class="text-xl font-bold text-brand-dark mb-3">Mwalimu Darasa — Live Classes</h3>
                     <p class="text-slate-600 leading-relaxed mb-6">Schedule and hold virtual classes with attendance, assignments, and recordings — inside the same system that already knows your students.</p>
                     <a href="{% url 'portal:about' %}" class="learn-more">
                         Learn about live virtual classes
@@ -620,7 +643,7 @@
                     <div class="w-12 h-12 bg-brand-light text-brand-deep rounded-xl flex items-center justify-center mb-6">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
                     </div>
-                    <h4 class="text-xl font-bold text-brand-dark mb-3">Assessment Portal — Exams That Mark Themselves</h4>
+                    <h3 class="text-xl font-bold text-brand-dark mb-3">Assessment Portal — Exams That Mark Themselves</h3>
                     <p class="text-slate-600 leading-relaxed mb-6">Compose papers from a curated question bank, let learners sit them securely with a PIN, and get auto-marked results and analytics.</p>
                     <a href="{% url 'portal:about' %}" class="learn-more">
                         Learn about the assessment portal
@@ -632,7 +655,7 @@
                     <div class="w-12 h-12 bg-brand-light text-brand-deep rounded-xl flex items-center justify-center mb-6">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/></svg>
                     </div>
-                    <h4 class="text-xl font-bold text-brand-dark mb-3">Certificates That Verify Anywhere</h4>
+                    <h3 class="text-xl font-bold text-brand-dark mb-3">Certificates That Verify Anywhere</h3>
                     <p class="text-slate-600 leading-relaxed mb-6">Issue official certificates with QR verification and KPSEA/KJSEA registers — every one numbered, recorded, and verifiable in seconds.</p>
                     <a href="{% url 'portal:about' %}" class="learn-more">
                         Learn about certificate verification
@@ -644,7 +667,7 @@
                     <div class="w-12 h-12 bg-brand-light text-brand-deep rounded-xl flex items-center justify-center mb-6">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
                     </div>
-                    <h4 class="text-xl font-bold text-brand-dark mb-3">Mwalimu Hub — Shared Teaching Resources</h4>
+                    <h3 class="text-xl font-bold text-brand-dark mb-3">Mwalimu Hub — Shared Teaching Resources</h3>
                     <p class="text-slate-600 leading-relaxed mb-6">Publish and download revision papers, notes, videos, and assessments — a resource pool built by teachers, for teachers.</p>
                     <a href="{% url 'portal:about' %}" class="learn-more">
                         Learn about shared teaching resources
@@ -843,16 +866,43 @@
     </section>
 </div>
 
-<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        AOS.init({
-            duration: 800,
-            offset: 100,
-            once: true,
-            easing: 'ease-out-cubic'
+    (function () {
+        // FAQ accordion — the only widgets this page used from the 435KB Preline bundle.
+        document.querySelectorAll('.hs-accordion-toggle').forEach(function (button) {
+            button.addEventListener('click', function () {
+                var panel = document.getElementById(button.getAttribute('aria-controls'));
+                if (!panel) return;
+                var willOpen = button.getAttribute('aria-expanded') !== 'true';
+                button.setAttribute('aria-expanded', String(willOpen));
+                panel.classList.toggle('hidden', !willOpen);
+            });
         });
-    });
+
+        // Small one-way scroll reveal; honours reduced-motion and leaves content visible without JS.
+        var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var items = document.querySelectorAll('[data-aos]');
+        if (reduceMotion || !('IntersectionObserver' in window)) {
+            items.forEach(function (el) { el.classList.add('lp-in'); });
+            return;
+        }
+        var observer = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (!entry.isIntersecting) return;
+                entry.target.classList.add('lp-in');
+                observer.unobserve(entry.target);
+            });
+        }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+        items.forEach(function (el) {
+            // Above-the-fold hero content must paint immediately; animating it
+            // delays the LCP image/text behind JavaScript.
+            if (el.closest('.hero-gradient')) return;
+            var delay = parseInt(el.getAttribute('data-aos-delay') || '0', 10);
+            if (delay) el.style.transitionDelay = Math.min(delay, 600) + 'ms';
+            el.classList.add('lp-reveal');
+            observer.observe(el);
+        });
+    })();
 </script>
 {% endblock %}
 
@@ -860,7 +910,7 @@
 <footer class="py-12 bg-brand-dark text-slate-400">
     <div class="max-w-7xl mx-auto px-6 text-center">
         <div class="flex items-center justify-center space-x-2 mb-8">
-            <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease" class="w-10 h-10 rounded-xl">
+            <img src="{% static 'icons/icon-96.png' %}" alt="Mwalimu Ease" width="96" height="96" class="w-10 h-10 rounded-xl">
             <span class="text-2xl font-bold text-white tracking-tight">Mwalimu Ease</span>
         </div>
         <p class="mb-8 px-4">Built for Kenyan schools that are ready to stop dreading report day and start going home on time.</p>
