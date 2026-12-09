@@ -20,16 +20,20 @@
     .tab-act.danger:hover { background:#fff1f2; }
     .tab-act.go { color:#047857; border-color:#a7f3d0; }
     .tab-act.go:hover { background:#ecfdf5; }
-    .stab-bar { border-bottom:1px solid #e2e8f0; margin-bottom:1.5rem; }
+    .stab-bar { border-bottom:1px solid #e2e8f0; margin-bottom:1.5rem; position:relative; z-index:20; overflow:visible; }
     .stab-inner { display:flex; align-items:center; flex-wrap:wrap; gap:2px; }
+    .stab-nav { min-width:0; max-width:100%; overflow-x:auto; }
     .stab-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-left:auto; padding:6px 0; }
     .stab-actions form { display:inline; }
+    .stab-more { position:relative; }
+    .stab-more > summary::-webkit-details-marker { display:none; }
+    .stab-more-menu { position:absolute; top:calc(100% + 6px); left:0; z-index:60; width:14rem; }
     @media (min-width:1280px) { .stab-inner { flex-wrap:nowrap; } }
 </style>
 
-<div class="stab-bar overflow-x-auto custom-scrollbar">
-    <div class="stab-inner min-w-max">
-        <nav class="flex items-center gap-1" aria-label="Students sections">
+<div class="stab-bar">
+    <div class="stab-inner">
+        <nav class="stab-nav flex items-center gap-1 custom-scrollbar" aria-label="Students sections">
             <a href="{% url 'portal:student_list' %}"
                class="stab {% if request.resolver_match.url_name == 'student_list' %}active{% endif %}">
                 <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h3a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1h3a1 1 0 001-1V10"/></svg>
@@ -65,9 +69,9 @@
         </nav>
 
         <div class="stab-actions">
-            <details class="relative">
+            <details class="stab-more">
                 <summary class="tab-act list-none cursor-pointer">More ▾</summary>
-                <div class="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                <div class="stab-more-menu rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
                     <a href="{% url 'portal:move_students' %}" class="block rounded-lg px-3 py-2 text-sm font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800">Move Students</a>
                     <a href="{% url 'portal:fee_statement_upload' %}" class="block rounded-lg px-3 py-2 text-sm font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800">Upload Fee Statements</a>
                     <a href="{% url 'portal:boarding_section' %}" class="block rounded-lg px-3 py-2 text-sm font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800">Boarding Section</a>
@@ -102,3 +106,27 @@
         </div>
     </div>
 </div>
+<script>
+(function(){
+    if (window.__stabMoreBound) return;
+    window.__stabMoreBound = true;
+    document.addEventListener('toggle', function(e) {
+        var d = e.target;
+        if (!d || !d.classList || !d.classList.contains('stab-more') || !d.open) return;
+        var menu = d.querySelector('.stab-more-menu');
+        if (!menu) return;
+        menu.style.left = '0';
+        menu.style.right = 'auto';
+        var rect = menu.getBoundingClientRect();
+        if (rect.right > window.innerWidth - 8) {
+            menu.style.left = 'auto';
+            menu.style.right = '0';
+        }
+    }, true);
+    document.addEventListener('click', function(e) {
+        document.querySelectorAll('details.stab-more[open]').forEach(function(d) {
+            if (!d.contains(e.target)) d.open = false;
+        });
+    });
+})();
+</script>
