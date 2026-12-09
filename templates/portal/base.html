@@ -47,8 +47,8 @@
     </script>
 
     <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
-    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
-    <link rel="stylesheet" href="{% static 'css/portal-base.css' %}">
+    {% block tailwind_css %}<link rel="stylesheet" href="{% static 'css/tailwind.css' %}">{% endblock %}
+    {% block portal_base_css %}<link rel="stylesheet" href="{% static 'css/portal-base.css' %}">{% endblock %}
 
     <style>
         /* Page loader */
@@ -65,10 +65,12 @@
     {% block extra_css %}{% endblock %}
 
     {% block head_js %}{% endblock %}
+    {% block vendor_js %}
     <script defer src="{% static 'vendor/htmx.min.js' %}"></script>
     <script defer src="{% static 'vendor/alpine-collapse.min.js' %}"></script>
     <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
     <script defer src="{% static 'vendor/preline.js' %}"></script>
+    {% endblock %}
 
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-4LVGQ5VVW2"></script>
@@ -84,13 +86,13 @@
 <body class="h-full text-slate-800 custom-scrollbar">
 
     <!-- ===== PAGE LOADER ===== -->
-    <div id="page-loader" class="fixed inset-0 z-[300] flex items-center justify-center bg-[#f6f8fc]" role="status" aria-label="Loading page">
+    <div id="page-loader" class="pl-hide fixed inset-0 z-[300] flex items-center justify-center bg-[#f6f8fc]" role="status" aria-label="Loading page">
         <div class="relative flex items-center justify-center">
             <svg class="page-loader-ring" width="96" height="96" viewBox="0 0 96 96" aria-hidden="true">
                 <circle cx="48" cy="48" r="42" fill="none" stroke="#e0e7ff" stroke-width="5"/>
                 <circle cx="48" cy="48" r="42" fill="none" stroke="#4f46e5" stroke-width="5" stroke-linecap="round" stroke-dasharray="70 194"/>
             </svg>
-            <img src="{% static 'icons/icon-192.png' %}" alt="Mwalimu Ease" class="page-loader-logo absolute w-12 h-12 rounded-xl">
+            <img src="{% static 'icons/icon-96.png' %}" alt="Mwalimu Ease" width="96" height="96" loading="lazy" fetchpriority="low" class="page-loader-logo absolute w-12 h-12 rounded-xl">
         </div>
     </div>
 
@@ -235,7 +237,7 @@ class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors rou
 </div>
 <div class="text-left">
     <p class="text-sm font-semibold text-slate-800 leading-none">Install Portal App</p>
-    <p class="text-xs mt-1 leading-none font-semibold"><span style="color:#0060C0">Mwalimu</span> <span style="color:#50B030">Ease</span></p>
+    <p class="text-xs mt-1 leading-none font-semibold"><span style="color:#0060C0">Mwalimu</span> <span style="color:#2f7d1d">Ease</span></p>
 </div>
 </button>
 </div>
