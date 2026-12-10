@@ -53,6 +53,10 @@
         .bar > div { height:100%; background:linear-gradient(90deg,#4f46e5,#7c3aed); }
         .bar.full > div { background:linear-gradient(90deg,#10b981,#059669); }
 
+        .watermark-logo { position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); width:55%; max-height:62%; object-fit:contain; opacity:.065; pointer-events:none; z-index:0; }
+        .page > *:not(.watermark-logo) { position:relative; z-index:1; }
+        @media print { .watermark-logo { position:fixed; top:50vh; } }
+
         .empty { text-align:center; padding:40px 0; color:var(--muted); font-size:12px; }
 
         .signoff { display:flex; justify-content:flex-end; gap:24px; margin-top:24px; }
@@ -74,6 +78,7 @@
 </div>
 
 <div class="page">
+    {% if branding and branding.logo %}<img class="watermark-logo" src="{{ branding.logo.url }}" alt="">{% endif %}
 
     <!-- School header -->
     <div class="doc-head">
