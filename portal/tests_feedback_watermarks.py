@@ -64,3 +64,29 @@ class LogoWatermarkFeedbackTests(ClearanceTestBase):
         self.assertIn('opacity: 0.07', content)
         self.assertIn('didDrawPage: (dataArg) =>', content)
         self.assertIn('addWatermark();', content)
+
+    # FB-2026-00184 — every clearance-page document carries the logo watermark.
+    def test_printable_clearance_register_has_school_logo_watermark(self):
+        branding = self._branding()
+        self._open_session()
+        self.login_admin()
+
+        resp = self.client.get(reverse('portal:clearance_print_list'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'class="watermark-logo"')
+        self.assertContains(resp, branding.logo.url)
+
+    def test_clearance_register_pdf_draws_school_logo_watermark(self):
+        from unittest import mock
+        branding = self._branding()
+        self._open_session()
+        self.school.is_paid = True
+        self.school.save(update_fields=['is_paid'])
+        self.login_admin()
+
+        with mock.patch('portal.views.draw_school_logo_watermark') as wm:
+            resp = self.client.get(reverse('portal:clearance_pdf'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+        self.assertTrue(wm.called)
+        self.assertEqual(wm.call_args.kwargs.get('branding'), branding)
