@@ -333,6 +333,37 @@ class MenuAndPortfolioTests(UpgradeBase):
         self.assertEqual(resp['Content-Type'], 'application/zip')
         self.assertTrue(resp.content.startswith(b'PK'))
 
+    def test_progress_pdf_stream_only_scope(self):
+        """FB-2026-00185: a stream is enough to generate whole-class PDFs;
+        the stream scope excludes learners from sibling streams."""
+        import io
+        import zipfile
+        from portal.models import Assessment, Mark, Subject
+        west = StreamDefinition.objects.create(
+            school=self.school, grade=self.grade, name='West')
+        west_student = Student.objects.create(
+            school=self.school, first_name='West', last_name='Learner',
+            admission_number='UPGW01', gender='M',
+            grade=self.grade, stream=west)
+        sub = Subject.objects.create(school=self.school, name='SciS', code='SS')
+        a = Assessment.objects.create(
+            school=self.school, name='StreamMid', academic_year=2026, term='TERM_1')
+        for st in self.students + [west_student]:
+            Mark.objects.create(school=self.school, student=st, assessment=a,
+                                subject=sub, score=65, max_score=100)
+
+        resp = self.client.get(reverse('portal:progress_report_pdf'), {
+            'type': 'class', 'stream_id': self.stream.pk})
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+
+        resp = self.client.get(reverse('portal:progress_report_pdf'), {
+            'type': 'class', 'stream_id': self.stream.pk, 'zip': '1'})
+        self.assertEqual(resp['Content-Type'], 'application/zip')
+        names = zipfile.ZipFile(io.BytesIO(resp.content)).namelist()
+        self.assertEqual(len(names), len(self.students))
+        self.assertFalse(any('UPGW01' in name for name in names))
+
     def test_progress_pdf_subject_and_preview(self):
         from portal.models import Assessment, Mark, Subject
         sub = Subject.objects.create(school=self.school, name='Eng', code='E')
