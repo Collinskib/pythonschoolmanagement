@@ -682,3 +682,14 @@ lines + a body block — no new template.
 - Tests: `portal/tests_platform_update_v12.py` — run with
   `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
   manage.py test portal.tests_platform_update_v12`.
+
+## SEO canonicals
+
+One canonical host: `mwalimuease.com` (apex, https). `CanonicalHostMiddleware`
+301s www/subdomain variants in production (inert in DEBUG and for unrelated
+hosts). `portal.seo.canonical_url` — exposed to all templates as
+`{{ canonical_url }}` via context processor — is canonical host + path with the
+query string dropped except `?page=`; use it (never
+`request.build_absolute_uri`) for canonical/og:url/twitter:url tags.
+Tests: `portal.tests_canonical`. After deploying SEO fixes, click
+"Validate fix" in GSC Page-indexing drilldowns.
