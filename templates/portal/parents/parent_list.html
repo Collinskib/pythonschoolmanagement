@@ -74,6 +74,30 @@
                 </div>
             </div>
 
+            <form method="get" action="{% url 'portal:parent_list_pdf' %}" id="parentPdfForm"
+                  class="parent-card p-5 md:p-6 mb-8 flex flex-col md:flex-row md:items-center gap-4">
+                <div class="flex-1">
+                    <h2 class="text-sm font-black text-slate-900 uppercase tracking-widest">Parents List PDF</h2>
+                    <p class="text-xs font-bold text-slate-500 mt-1">Guardian names, phone numbers and learners with 3 blank columns — on the official letterhead.</p>
+                </div>
+                <select name="scope" aria-label="PDF scope"
+                        class="px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-2xl font-bold text-slate-900 focus:border-indigo-500 outline-none">
+                    <option value="">Whole school</option>
+                    {% for grade in pdf_grades %}
+                    <optgroup label="{{ grade.name }}">
+                        <option value="g{{ grade.pk }}">{{ grade.name }} — whole grade</option>
+                        {% for stream in grade.streams.all %}
+                        <option value="s{{ stream.pk }}">{{ grade.name }} {{ stream.name }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endfor %}
+                </select>
+                <button type="submit"
+                        class="inline-flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl font-black text-xs uppercase tracking-[0.2em] transition-all">
+                    Download PDF
+                </button>
+            </form>
+
             <div id="parentGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {% for contact in contacts %}
                 <div class="parent-card p-6 flex flex-col h-full parent-item" data-search="{{ contact.search }}">

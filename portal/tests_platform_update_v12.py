@@ -143,6 +143,17 @@ class PlatformUpdateSurfaceTests(PlatformUpdateV12Base):
         resp = self.client.get(reverse('learning:dashboard'))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'Mwalimu Ease')
+        self.assertContains(resp, 'linear-gradient(135deg,#047857 0%,#022c22 100%)')
+        self.assertNotContains(resp, 'from-emerald-700')
+        self.assertNotContains(resp, 'to-emerald-950')
+
+    def test_add_student_more_dropdown_unclipped_and_links_boarding(self):
+        resp = self.client.get(reverse('portal:add_student'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'class="stab-bar"')
+        self.assertNotContains(resp, 'stab-bar overflow-x-auto')
+        self.assertContains(resp, 'class="stab-more"')
+        self.assertContains(resp, reverse('portal:boarding_section'))
 
     def test_opportunities_home_lists_active_vacancies(self):
         OpportunityVacancy.objects.create(

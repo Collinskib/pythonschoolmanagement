@@ -82,3 +82,74 @@ class ParentDirectoryTests(TestCase):
         self.client.force_login(teacher)
         resp = self.client.get(reverse('portal:parent_list'))
         self.assertEqual(resp.status_code, 302)
+
+
+class ParentListPdfTests(TestCase):
+    """FB-2026-00183 — parents list PDF scoped to school / grade / stream."""
+
+    def setUp(self):
+        self.school = School.objects.create(
+            name='Pdf School', code='PDF183', is_paid=True,
+            approval_status=School.ApprovalStatus.APPROVED)
+        self.admin = User.objects.create_user(
+            username='admin@pdf183', password='password',
+            role=User.Role.ADMIN, school=self.school)
+        self.g7 = GradeDefinition.objects.create(school=self.school, name='Grade 7', sequence=7)
+        self.g8 = GradeDefinition.objects.create(school=self.school, name='Grade 8', sequence=8)
+        self.east = StreamDefinition.objects.create(school=self.school, grade=self.g7, name='East')
+        self.west = StreamDefinition.objects.create(school=self.school, grade=self.g7, name='West')
+        self.ann = Student.objects.create(
+            school=self.school, grade=self.g7, stream=self.east,
+            first_name='Ann', last_name='East', admission_number='1',
+            guardian_phone='0712 345 678')
+        self.ben = Student.objects.create(
+            school=self.school, grade=self.g7, stream=self.west,
+            first_name='Ben', last_name='West', admission_number='2')
+        self.cara = Student.objects.create(
+            school=self.school, grade=self.g8,
+            first_name='Cara', last_name='Eight', admission_number='3')
+        other = School.objects.create(
+            name='Other', code='OTH183', approval_status=School.ApprovalStatus.APPROVED)
+        self.other_grade = GradeDefinition.objects.create(school=other, name='Grade 7', sequence=7)
+        Student.objects.create(school=other, grade=self.other_grade,
+                               first_name='Zed', last_name='Leak', admission_number='9')
+        self.client.force_login(self.admin)
+
+    def _names(self, scope):
+        from portal.views import _parent_pdf_scope
+        qs, label = _parent_pdf_scope(self.school, scope)
+        return {s.first_name for s in qs}, label
+
+    def test_scope_filters_are_tenant_scoped(self):
+        self.assertEqual(self._names(''), ({'Ann', 'Ben', 'Cara'}, 'Whole School'))
+        self.assertEqual(self._names(f'g{self.g7.pk}'), ({'Ann', 'Ben'}, 'Grade 7'))
+        self.assertEqual(self._names(f's{self.east.pk}'), ({'Ann'}, 'Grade 7 EAST'))
+        # Another school's grade id falls back to this school only.
+        names, label = self._names(f'g{self.other_grade.pk}')
+        self.assertNotIn('Zed', names)
+        self.assertEqual(label, 'Whole School')
+
+    def test_pdf_download_draws_letterhead_with_watermark(self):
+        from unittest import mock
+        with mock.patch('portal.views.draw_school_logo_watermark') as wm:
+            resp = self.client.get(
+                reverse('portal:parent_list_pdf') + f'?scope=s{self.east.pk}')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+        self.assertIn('Grade_7_EAST', resp['Content-Disposition'])
+        self.assertTrue(wm.called)
+
+    def test_parent_list_page_offers_pdf_scopes(self):
+        resp = self.client.get(reverse('portal:parent_list'))
+        self.assertContains(resp, reverse('portal:parent_list_pdf'))
+        self.assertContains(resp, f'value="g{self.g7.pk}"')
+        self.assertContains(resp, f'value="s{self.west.pk}"')
+
+    def test_pdf_requires_admin(self):
+        teacher = User.objects.create_user(
+            username='teacher@pdf183', password='password',
+            role=User.Role.TEACHER, school=self.school)
+        self.client.force_login(teacher)
+        resp = self.client.get(reverse('portal:parent_list_pdf'))
+        self.assertNotEqual(resp.status_code, 200)
