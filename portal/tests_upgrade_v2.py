@@ -364,6 +364,38 @@ class MenuAndPortfolioTests(UpgradeBase):
         self.assertEqual(len(names), len(self.students))
         self.assertFalse(any('UPGW01' in name for name in names))
 
+    def test_progress_report_class_stream_filter(self):
+        """FB-2026-00186: the class report can narrow a grade to one stream,
+        and the printable report links carry that stream through."""
+        from portal.models import Assessment, Mark, Subject
+        west = StreamDefinition.objects.create(
+            school=self.school, grade=self.grade, name='West')
+        west_student = Student.objects.create(
+            school=self.school, first_name='West', last_name='Learner',
+            admission_number='UPGW02', gender='M',
+            grade=self.grade, stream=west)
+        sub = Subject.objects.create(school=self.school, name='MathsS', code='MS')
+        a = Assessment.objects.create(
+            school=self.school, name='StreamOpener', academic_year=2026, term='TERM_1')
+        Mark.objects.create(school=self.school, student=self.students[0],
+                            assessment=a, subject=sub, score=80, max_score=100)
+        Mark.objects.create(school=self.school, student=west_student,
+                            assessment=a, subject=sub, score=40, max_score=100)
+
+        resp = self.client.get(reverse('portal:progress_report'), {
+            'type': 'class', 'stream_id': self.stream.pk})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context['selected_stream'], self.stream)
+        self.assertEqual(resp.context['selected_grade_id'], str(self.grade.pk))
+        self.assertEqual(len(resp.context['data']), 1)
+        self.assertEqual(resp.context['data'][0]['avg'], 80.0)
+        self.assertContains(resp, 'name="stream_id"')
+        self.assertContains(resp, f'stream_id={self.stream.pk}')
+
+        resp = self.client.get(reverse('portal:progress_report'), {
+            'type': 'class', 'grade_id': self.grade.pk})
+        self.assertEqual(resp.context['data'][0]['avg'], 60.0)
+
     def test_progress_pdf_subject_and_preview(self):
         from portal.models import Assessment, Mark, Subject
         sub = Subject.objects.create(school=self.school, name='Eng', code='E')

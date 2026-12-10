@@ -14012,10 +14012,19 @@ def progress_report_view(request):
     years = Assessment.objects.filter(school=school).values_list('academic_year', flat=True).distinct().order_by('-academic_year')
     
     selected_grade_id = request.GET.get('grade_id')
+    selected_stream_id = request.GET.get('stream_id')
     selected_subject_id = request.GET.get('subject_id')
     selected_year = request.GET.get('year')
     student_query = request.GET.get('student_query', '')
-    
+
+    selected_stream = None
+    if selected_stream_id:
+        selected_stream = (StreamDefinition.objects
+                           .filter(school=school, pk=selected_stream_id)
+                           .select_related('grade').first())
+        if selected_stream and not selected_grade_id:
+            selected_grade_id = str(selected_stream.grade_id)
+
     data = []
     table_data = []
     error = None
@@ -14071,8 +14080,10 @@ def progress_report_view(request):
         else:
             error = "Student not found."
 
-    elif report_type == 'class' and selected_grade_id:
+    elif report_type == 'class' and (selected_grade_id or selected_stream):
         marks = Mark.objects.filter(student__grade_id=selected_grade_id, school=school).select_related('assessment', 'subject').order_by('assessment__academic_year', 'assessment__term', 'assessment__created_at')
+        if selected_stream:
+            marks = marks.filter(student__stream=selected_stream)
         if selected_year:
             marks = marks.filter(assessment__academic_year=selected_year)
         grading_system = _trend_grading_system(request, marks)
@@ -14131,6 +14142,8 @@ def progress_report_view(request):
         'grade_subject_map': _grade_subject_map(school),
         'years': years,
         'selected_grade_id': selected_grade_id,
+        'selected_stream_id': selected_stream_id if selected_stream else '',
+        'selected_stream': selected_stream,
         'selected_subject_id': selected_subject_id,
         'selected_year': selected_year,
         'student_query': student_query,
