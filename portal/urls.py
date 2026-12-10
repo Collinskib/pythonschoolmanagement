@@ -173,6 +173,7 @@ urlpatterns = [
 
     # 5.5 Parent Management
     path('parents/', views.parent_list, name='parent_list'),
+    path('parents/pdf/', views.parent_list_pdf, name='parent_list_pdf'),
     path('parents/<int:pk>/edit/', views.edit_parent, name='edit_parent'),
     path('parents/<int:pk>/delete/', views.delete_parent, name='delete_parent'),
     
