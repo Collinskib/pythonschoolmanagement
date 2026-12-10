@@ -258,3 +258,21 @@ class RateLimitMiddleware:
                             '172.25.', '172.26.', '172.27.', '172.28.', '172.29.', 
                             '172.30.', '172.31.', '192.168.', '127.')
         return any(ip.startswith(prefix) for prefix in private_prefixes)
+
+
+class CanonicalHostMiddleware:
+    """301-redirect host variants (www, or any subdomain of the canonical
+    host) onto the single canonical host so search engines index exactly
+    one copy of every page. Inert in DEBUG and for unrelated hosts (local
+    IPs used in testing)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if not getattr(settings, 'DEBUG', False):
+            canonical = getattr(settings, 'CANONICAL_HOST', 'mwalimuease.com').lower()
+            host = request.get_host().split(':')[0].lower()
+            if host != canonical and (host == f'www.{canonical}' or host.endswith(f'.{canonical}')):
+                return redirect(f'https://{canonical}{request.get_full_path()}', permanent=True)
+        return self.get_response(request)
