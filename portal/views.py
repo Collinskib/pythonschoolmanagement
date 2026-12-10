@@ -8765,8 +8765,121 @@ def parent_list(request):
         'msg_all_phones': ','.join(normalized_phone_list(t['phone'] for t in msg_targets)),
         'msg_label': 'parent/guardian',
         'school': request.user.school,
+        'pdf_grades': GradeDefinition.objects.filter(
+            school=request.user.school).prefetch_related('streams').order_by('sequence'),
         'active': 'parents',
     })
+
+def _parent_pdf_scope(school, scope):
+    """Resolve the Parents PDF scope param: '' = whole school,
+    'g<id>' = whole grade, 's<id>' = single stream (tenant-scoped)."""
+    students = Student.objects.filter(school=school, is_alumni=False, is_removed=False)
+    label = 'Whole School'
+    if scope.startswith('g') and scope[1:].isdigit():
+        grade = GradeDefinition.objects.filter(school=school, pk=scope[1:]).first()
+        if grade:
+            return students.filter(grade=grade), grade.name
+    elif scope.startswith('s') and scope[1:].isdigit():
+        stream = StreamDefinition.objects.filter(
+            school=school, pk=scope[1:]).select_related('grade').first()
+        if stream:
+            return students.filter(stream=stream), f'{stream.grade.name} {stream.name}'
+    return students, label
+
+
+def _display_phone(raw):
+    phone = normalize_ke_phone(raw)
+    if phone.startswith('254') and len(phone) == 12:
+        return '0' + phone[3:]
+    return phone
+
+
+@admin_required
+def parent_list_pdf(request):
+    """Printable parents list (guardian, phone, learner + 3 blank columns)
+    for the whole school, a grade or a stream — official letterhead and
+    school-logo watermark on every page."""
+    school = request.user.school
+    denied = pdf_gate_school(request)
+    if denied:
+        return denied
+
+    students, scope_label = _parent_pdf_scope(school, request.GET.get('scope', '').strip())
+    students = students.select_related('grade', 'stream').prefetch_related(
+        'parent_links__parent',
+    ).order_by('grade__sequence', 'stream__name', 'first_name', 'last_name')
+
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
+
+    st_title = ParagraphStyle('t', fontSize=14, leading=17, alignment=1,
+                              fontName='Helvetica-Bold', textColor=colors.HexColor('#0f172a'))
+    st_sub = ParagraphStyle('s', fontSize=9, leading=12, alignment=1,
+                            textColor=colors.HexColor('#64748b'), spaceAfter=10)
+    st_cell = ParagraphStyle('c', fontSize=8.5, leading=10.5, textColor=colors.HexColor('#334155'))
+    st_head = ParagraphStyle('h', fontSize=8, leading=10, textColor=colors.white,
+                             fontName='Helvetica-Bold')
+
+    data = [[Paragraph(h, st_head) for h in
+             ['#', 'Parent / Guardian', 'Phone', 'Student', 'Adm No', 'Grade / Stream', '', '', '']]]
+    for idx, student in enumerate(students[:3000], 1):
+        names, phones = [], []
+        guardian = _display_phone(student.guardian_phone)
+        if len(guardian) >= 9:
+            phones.append(guardian)
+        for link in student.parent_links.all():
+            if not link.is_verified or not link.parent_id:
+                continue
+            names.append(link.parent.get_full_name() or link.parent.username)
+            phone = _display_phone(link.parent.username)
+            if len(phone) >= 9 and phone not in phones:
+                phones.append(phone)
+        data.append([
+            str(idx),
+            Paragraph(escape(', '.join(dict.fromkeys(names))) or '—', st_cell),
+            Paragraph(escape(', '.join(phones)) or '—', st_cell),
+            Paragraph(f"<b>{escape(f'{student.first_name} {student.last_name}')}</b>", st_cell),
+            Paragraph(escape(student.admission_number or ''), st_cell),
+            Paragraph(escape(
+                (student.grade.name if student.grade else '')
+                + (f' · {student.stream.name}' if student.stream else '')), st_cell),
+            '', '', '',
+        ])
+
+    response = HttpResponse(content_type='application/pdf')
+    fname = 'parents_' + (scope_label.replace(' ', '_') if scope_label else 'school')
+    response['Content-Disposition'] = f'attachment; filename="{fname}.pdf"'
+    doc = SimpleDocTemplate(
+        response, pagesize=landscape(A4),
+        rightMargin=0.4 * inch, leftMargin=0.4 * inch,
+        topMargin=1.2 * inch, bottomMargin=0.6 * inch,
+    )
+    fixed = [0.35, 1.9, 1.2, 1.8, 0.75, 1.2]
+    blank = (doc.width - sum(fixed) * inch) / 3
+    table = Table(data, colWidths=[w * inch for w in fixed] + [blank] * 3, repeatRows=1)
+    table.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.25, colors.HexColor('#94a3b8')),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#4f46e5')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('TOPPADDING', (0, 0), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ('LEFTPADDING', (0, 0), (-1, -1), 4),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    story = [
+        Paragraph('Parents / Guardians List', st_title),
+        Paragraph(
+            f"{escape(scope_label)} &nbsp;·&nbsp; {len(data) - 1} learner"
+            f"{'s' if len(data) != 2 else ''} &nbsp;·&nbsp; Generated {timezone.now():%d %b %Y}",
+            st_sub),
+        table,
+    ]
+    branding = SchoolBranding.objects.filter(school=school).first()
+    page = partial(_draw_timetable_branding_header, school=school, branding=branding)
+    doc.build(story, onFirstPage=page, onLaterPages=page)
+    log_activity(request, f"Parents list PDF generated ({scope_label})", category='OTHER')
+    return response
+
 
 @login_required
 def edit_parent(request, pk):
