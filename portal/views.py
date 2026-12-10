@@ -14185,18 +14185,25 @@ def progress_report_pdf(request):
     year = request.GET.get('year') or None
 
     students = []
-    subject = grade = None
+    subject = grade = stream = None
     title = 'Progress Report'
     if rtype == 'student':
         students = [get_object_or_404(
             Student, pk=request.GET.get('student'), school=school)]
         title = 'Student Progress Report'
     elif rtype == 'class':
-        grade = get_object_or_404(
-            GradeDefinition, pk=request.GET.get('grade_id'), school=school)
-        qs = Student.objects.filter(school=school, grade=grade, is_alumni=False, is_removed=False)
+        # A stream is a complete class target on its own; when present it
+        # determines the grade, so whole-stream PDFs do not require grade_id.
         if request.GET.get('stream_id'):
-            qs = qs.filter(stream_id=request.GET['stream_id'])
+            stream = get_object_or_404(
+                StreamDefinition, pk=request.GET['stream_id'], school=school)
+            grade = stream.grade
+        else:
+            grade = get_object_or_404(
+                GradeDefinition, pk=request.GET.get('grade_id'), school=school)
+        qs = Student.objects.filter(school=school, grade=grade, is_alumni=False, is_removed=False)
+        if stream:
+            qs = qs.filter(stream=stream)
         students = list(qs.order_by('first_name', 'last_name'))
         title = 'Class Progress Report'
     elif rtype == 'subject':
@@ -14221,7 +14228,7 @@ def progress_report_pdf(request):
     if request.GET.get('preview') == '1':
         return render(request, 'portal/reports/progress_pdf_confirm.html', {
             'rtype': rtype, 'students': students, 'subject': subject,
-            'grade': grade, 'title': title,
+            'grade': grade, 'stream': stream, 'title': title,
             'missing_branding': not (branding and branding.logo),
             'missing_details': not (school.address or school.phone),
             'query': request.GET.urlencode().replace('preview=1', '').replace('&&', '&').strip('&'),
@@ -14239,24 +14246,22 @@ def progress_report_pdf(request):
         if not students:
             messages.error(request, "No learners found for that class.")
             return redirect('portal:progress_report')
+        scope_name = f'{grade.name} {stream.name}' if stream else grade.name
         if request.GET.get('zip') == '1':
             blob = build_students_zip(school, branding, students, year, base_url=base_url)
             resp = HttpResponse(blob, content_type='application/zip')
             resp['Content-Disposition'] = (
-                f'attachment; filename="progress-{grade.name}.zip"')
-            log_activity(request, f"Downloaded class progress ZIP ({grade.name})",
+                f'attachment; filename="progress-{scope_name}.zip"')
+            log_activity(request, f"Downloaded class progress ZIP ({scope_name})",
                          category='OTHER')
             return resp
         if request.GET.get('bulk') == '1':
             pdf = build_bulk_students_pdf(school, branding, students, year)
-            fname = f'progress-{grade.name}-all.pdf'
+            fname = f'progress-{scope_name}-all.pdf'
         else:
             pdf = build_class_summary_pdf(
-                school, branding, students,
-                f'{grade.name}' + (f" {students[0].stream.name}"
-                                   if request.GET.get('stream_id') and students and students[0].stream else ''),
-                year)
-            fname = f'progress-class-{grade.name}.pdf'
+                school, branding, students, scope_name, year)
+            fname = f'progress-class-{scope_name}.pdf'
         resp = HttpResponse(pdf, content_type='application/pdf')
         resp['Content-Disposition'] = f'attachment; filename="{fname}"'
         log_activity(request, f"Downloaded {title} ({grade.name})", category='OTHER')
