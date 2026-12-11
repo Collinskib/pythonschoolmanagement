@@ -1729,6 +1729,102 @@ def fee_structure(request):
         'active_term': active_term
     })
 
+
+@login_required
+def fee_structure_pdf(request):
+    """Comprehensive branded fee-structure PDF, grouped by grade."""
+    if not _finance_admin(request.user):
+        messages.error(request, "Access Denied: Only administrators can download the fee structure.")
+        return redirect('portal:dashboard')
+
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
+
+    from .pdf_official import begin_official_pdf
+
+    school = request.user.school
+    active_term = AcademicTerm.objects.filter(school=school, is_active=True).first()
+    all_structures = (FeeStructure.objects.filter(school=school)
+                      .select_related('category', 'grade')
+                      .order_by('grade__sequence', 'grade__name', 'category__name', 'term'))
+    term_label = 'all recorded terms'
+    structures = all_structures
+    if active_term:
+        active_label = str(active_term)
+        current = all_structures.filter(term=active_label)
+        if current.exists():
+            structures = current
+            term_label = active_label
+        else:
+            term_label = f'all recorded terms (no entries matched active term {active_label})'
+
+    response, doc, elements, styles, _branding = begin_official_pdf(
+        'fee_structure.pdf', 'OFFICIAL FEE STRUCTURE', school, request.user)
+    elements.append(Paragraph(
+        f'<b>Coverage:</b> {escape(term_label)} &nbsp;&nbsp;|&nbsp;&nbsp; '
+        f'<b>Generated:</b> {timezone.now():%d %b %Y}', styles['Small']))
+    elements.append(Spacer(1, 4*mm))
+
+    by_grade = {}
+    for structure in structures:
+        by_grade.setdefault(structure.grade, []).append(structure)
+
+    if not by_grade:
+        elements.append(Spacer(1, 8*mm))
+        elements.append(Paragraph(
+            'No fee-structure entries have been defined yet.', styles['OfficialBody']))
+    else:
+        summary_rows = [['Grade', 'Entries', 'Total per learner']]
+        for grade, rows in by_grade.items():
+            elements.append(Paragraph(escape(grade.name), styles['OfficialSection']))
+            data = [['Fee category', 'Term / period', 'Amount (KES)']]
+            total = Decimal('0')
+            for structure in rows:
+                total += structure.amount
+                data.append([
+                    structure.category.name,
+                    structure.term or '—',
+                    f'{structure.amount:,.2f}',
+                ])
+            data.append(['Total expected per learner', '', f'{total:,.2f}'])
+            table = Table(data, colWidths=[72*mm, 62*mm, doc.width - 134*mm],
+                          repeatRows=1)
+            table.setStyle(TableStyle([
+                ('GRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#cbd5e1')),
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e2e8f0')),
+                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+                ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#f8fafc')),
+                ('ALIGN', (2, 1), (2, -1), 'RIGHT'),
+                ('FONTSIZE', (0, 0), (-1, -1), 8.5),
+                ('TOPPADDING', (0, 0), (-1, -1), 5),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+            ]))
+            elements.append(table)
+            elements.append(Spacer(1, 5*mm))
+            summary_rows.append([grade.name, str(len(rows)), f'{total:,.2f}'])
+
+        elements.append(Paragraph('Grade summary', styles['OfficialSection']))
+        summary = Table(summary_rows, colWidths=[82*mm, 30*mm, doc.width - 112*mm],
+                        repeatRows=1)
+        summary.setStyle(TableStyle([
+            ('GRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#cbd5e1')),
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e2e8f0')),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('ALIGN', (1, 1), (-1, -1), 'RIGHT'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8.5),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ]))
+        elements.append(summary)
+
+    doc.build(elements)
+    log_activity(request, 'Downloaded fee structure PDF',
+                 details=term_label, category='EXPORT')
+    return response
+
+
 @login_required
 def assign_fees_bulk(request):
     """
