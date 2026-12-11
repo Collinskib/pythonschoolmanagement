@@ -54,7 +54,10 @@
                         <td class="cm-td"><span class="cm-badge {% if r.severity == 'CRITICAL' or r.severity == 'SEVERE' %}cm-badge-rose{% elif r.severity == 'MODERATE' %}cm-badge-amber{% else %}cm-badge-green{% endif %}">{{ r.get_severity_display }}</span></td>
                         <td class="cm-td text-xs">{{ r.get_outcome_display }}</td>
                         <td class="cm-td text-xs text-slate-400">{{ r.incident_at|date:'d M Y H:i' }}</td>
-                        <td class="cm-td"><a href="{% url 'health:record_detail' r.pk %}" class="cm-mini cm-mini-slate">Open</a></td>
+                        <td class="cm-td whitespace-nowrap">
+                            <a href="{% url 'health:record_detail' r.pk %}" class="cm-mini cm-mini-slate">Open</a>
+                            <a href="{% url 'health:record_pdf' r.pk %}" class="cm-mini cm-mini-slate">PDF</a>
+                        </td>
                     </tr>
                     {% empty %}
                     <tr><td colspan="7" class="p-8 text-center text-sm text-slate-400 font-semibold">No health records match.</td></tr>

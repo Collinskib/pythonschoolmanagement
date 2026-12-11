@@ -1,5 +1,7 @@
 from datetime import date, timedelta
 
+from unittest import mock
+
 from django.test import TestCase
 from django.urls import reverse
 
@@ -75,6 +77,51 @@ class HealthRecordTests(HealthBase):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(
             reverse('health:record_detail', args=[rec.pk])).status_code, 404)
+
+    def test_record_pdf_downloads_branded_pdf(self):
+        """FB-2026-00187 — one health record can be downloaded as an official PDF."""
+        rec = HealthRecord.objects.create(
+            school=self.school, student=self.student, complaint='Fever',
+            symptoms='High temperature', treatment_provided='Rest and fluids',
+            attended_by='Nurse Mary')
+        Vital.objects.create(
+            school=self.school, student=self.student, record=rec,
+            temperature_c='38.2', pulse_bpm=96)
+        self.client.force_login(self.admin)
+        with mock.patch('portal.pdf_brand.add_pdf_watermark_and_footer') as watermark:
+            resp = self.client.get(reverse('health:record_pdf', args=[rec.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+        self.assertIn('health_record_ADM-1', resp['Content-Disposition'])
+        self.assertTrue(watermark.called)
+        from io import BytesIO
+        from pypdf import PdfReader
+        text = ''.join(page.extract_text() or ''
+                       for page in PdfReader(BytesIO(resp.content)).pages)
+        self.assertIn('OFFICIAL HEALTH RECORD', text)
+        self.assertIn('Amina Kamau', text)
+        self.assertIn('Fever', text)
+
+    def test_record_pdf_links_and_permissions(self):
+        rec = HealthRecord.objects.create(
+            school=self.school, student=self.student, complaint='Fever')
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse('health:records'))
+        self.assertContains(page, reverse('health:record_pdf', args=[rec.pk]))
+        detail = self.client.get(reverse('health:record_detail', args=[rec.pk]))
+        self.assertContains(detail, 'Download PDF')
+
+        self.client.force_login(self.parent)
+        self.assertEqual(self.client.get(
+            reverse('health:record_pdf', args=[rec.pk])).status_code, 302)
+
+    def test_record_pdf_school_isolation(self):
+        rec = HealthRecord.objects.create(
+            school=self.other, student=self.student, complaint='X')
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(
+            reverse('health:record_pdf', args=[rec.pk])).status_code, 404)
 
     def test_vital_new(self):
         self.client.force_login(self.admin)
