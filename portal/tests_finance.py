@@ -150,6 +150,123 @@ class FeeStructurePdfTests(TestCase):
         self.assertEqual(resp.status_code, 302)
 
 
+class StreamFinancePdfTests(TestCase):
+    """FB-2026-00189 — stream fee records download as a branded official PDF."""
+
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Records School", code="RECPDF",
+            approval_status=School.ApprovalStatus.APPROVED)
+        self.admin = User.objects.create_user(
+            username="admin@recpdf", password="password",
+            role=User.Role.ADMIN, school=self.school)
+        self.parent = User.objects.create_user(
+            username="parent@recpdf", password="password",
+            role=User.Role.PARENT, school=self.school)
+        self.grade = GradeDefinition.objects.create(
+            school=self.school, name="Grade 7", sequence=7)
+        self.stream = StreamDefinition.objects.create(
+            school=self.school, grade=self.grade, name="East")
+        self.other_stream = StreamDefinition.objects.create(
+            school=self.school, grade=self.grade, name="West")
+        self.student = Student.objects.create(
+            school=self.school, first_name="Amina", last_name="Records",
+            admission_number="REC001", grade=self.grade, stream=self.stream)
+        fee_cat = FeeCategory.objects.create(school=self.school, name="Tuition")
+        structure = FeeStructure.objects.create(
+            school=self.school, category=fee_cat, grade=self.grade,
+            amount=Decimal("5000"), term="Term 1 2026")
+        fee = StudentFee.objects.create(
+            school=self.school, student=self.student,
+            fee_structure=structure, amount_due=Decimal("5000"))
+        activity_cat = FeeCategory.objects.create(
+            school=self.school, name="Activity")
+        activity_structure = FeeStructure.objects.create(
+            school=self.school, category=activity_cat, grade=self.grade,
+            amount=Decimal("2000"), term="Term 1 2026")
+        activity_fee = StudentFee.objects.create(
+            school=self.school, student=self.student,
+            fee_structure=activity_structure, amount_due=Decimal("2000"))
+        Transaction.objects.create(
+            school=self.school, student_fee=fee,
+            amount=Decimal("2000"), method=Transaction.Method.MPESA,
+            reference="REC123", recorded_by=self.admin)
+        Transaction.objects.create(
+            school=self.school, student_fee=fee,
+            amount=Decimal("1000"), method=Transaction.Method.CASH,
+            reference="REC124", recorded_by=self.admin)
+        Transaction.objects.create(
+            school=self.school, student_fee=activity_fee,
+            amount=Decimal("500"), method=Transaction.Method.CASH,
+            reference="REC125", recorded_by=self.admin)
+
+    def test_pdf_downloads_branded_fee_records(self):
+        from unittest import mock
+        self.client.force_login(self.admin)
+        with mock.patch('portal.pdf_brand.add_pdf_watermark_and_footer') as watermark:
+            resp = self.client.get(reverse(
+                "portal:download_stream_finance_pdf", args=[self.stream.pk]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+        self.assertIn("Fee_Records_Grade_7_EAST.pdf", resp["Content-Disposition"])
+        self.assertTrue(watermark.called)
+
+        from io import BytesIO
+        from pypdf import PdfReader
+        text = ''.join(page.extract_text() or ''
+                       for page in PdfReader(BytesIO(resp.content)).pages)
+        self.assertIn('OFFICIAL FEE RECORDS', text)
+        self.assertIn('Grade 7 - EAST', text)
+        self.assertIn('Amina Records', text)
+        self.assertIn('7,000.00', text)
+        self.assertIn('3,500.00', text)
+
+    def test_stream_page_links_pdf_and_parent_is_denied(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(
+            reverse("portal:stream_finance_view") + f"?stream={self.stream.pk}")
+        self.assertContains(page, reverse(
+            "portal:download_stream_finance_pdf", args=[self.stream.pk]))
+        self.assertContains(page, "Download PDF")
+
+        self.client.force_login(self.parent)
+        resp = self.client.get(reverse(
+            "portal:download_stream_finance_pdf", args=[self.stream.pk]))
+        self.assertEqual(resp.status_code, 302)
+
+    def test_class_teacher_limited_to_assigned_stream(self):
+        teacher_user = User.objects.create_user(
+            username="teacher@recpdf", password="password",
+            role=User.Role.TEACHER, school=self.school)
+        TeacherProfile.objects.create(
+            school=self.school, user=teacher_user,
+            first_name="Ted", last_name="Teacher",
+            is_class_teacher=True, assigned_grade=self.grade,
+            assigned_stream=self.stream)
+        self.client.force_login(teacher_user)
+
+        own = self.client.get(reverse(
+            "portal:download_stream_finance_pdf", args=[self.stream.pk]))
+        self.assertEqual(own.status_code, 200)
+        other = self.client.get(reverse(
+            "portal:download_stream_finance_pdf", args=[self.other_stream.pk]))
+        self.assertEqual(other.status_code, 302)
+
+    def test_other_school_stream_is_not_found(self):
+        other_school = School.objects.create(
+            name="Other Records", code="OTHREC",
+            approval_status=School.ApprovalStatus.APPROVED)
+        other_grade = GradeDefinition.objects.create(
+            school=other_school, name="Grade 7", sequence=7)
+        other_stream = StreamDefinition.objects.create(
+            school=other_school, grade=other_grade, name="East")
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse(
+            "portal:download_stream_finance_pdf", args=[other_stream.pk]))
+        self.assertEqual(resp.status_code, 404)
+
+
 class PaymentPickerTests(TestCase):
     """The record-payment picker browses by grade/stream and keeps
     search, permissions and tenant isolation intact."""

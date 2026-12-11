@@ -1929,7 +1929,7 @@ def stream_finance_view(request):
         # Optimized: Use annotate to fetch totals in one query
         students = students.order_by('first_name', 'last_name').annotate(
             total_due_annotated=Sum('fees__amount_due'),
-            total_paid_annotated=Sum('fees__transactions__amount')
+            total_paid_annotated=Sum('fees__amount_paid')
         )
         
         for student in students:
@@ -1970,7 +1970,7 @@ def download_stream_finance_xlsx(request, stream_id):
     # Data (Optimized with annotations)
     students = Student.objects.filter(school=school, stream=stream).order_by('first_name', 'last_name').annotate(
         total_due_annotated=Sum('fees__amount_due'),
-        total_paid_annotated=Sum('fees__transactions__amount')
+        total_paid_annotated=Sum('fees__amount_paid')
     )
     for student in students:
         total_due = student.total_due_annotated or 0
@@ -1998,6 +1998,145 @@ def download_stream_finance_xlsx(request, stream_id):
     response = HttpResponse(buffer.getvalue(), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
+
+
+@login_required
+def download_stream_finance_pdf(request, stream_id):
+    """Branded official PDF of the stream fee records shown on the stream
+    finance page. Finance admins/bursars can download any stream; class
+    teachers are limited to their assigned stream."""
+    school = request.user.school
+    stream = get_object_or_404(StreamDefinition, id=stream_id, school=school)
+
+    if not _finance_admin(request.user):
+        teacher = getattr(request.user, 'teacher_profile', None)
+        allowed = bool(
+            teacher and teacher.is_class_teacher and
+            teacher.assigned_stream_id == stream.id
+        )
+        if not allowed:
+            messages.error(
+                request,
+                "Access Denied: You cannot download fee records for this class.")
+            return redirect('portal:stream_finance_view')
+
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
+
+    from .pdf_official import begin_official_pdf
+
+    students = (Student.objects.filter(school=school, stream=stream)
+                .order_by('first_name', 'last_name')
+                .annotate(
+                    total_due_annotated=Sum('fees__amount_due'),
+                    total_paid_annotated=Sum('fees__amount_paid')))
+
+    class_label = f"{stream.grade.name} - {stream.name}"
+    filename = (
+        f"Fee_Records_{stream.grade.name}_{stream.name}.pdf".replace(" ", "_"))
+    response, doc, elements, styles, _branding = begin_official_pdf(
+        filename, 'OFFICIAL FEE RECORDS', school, request.user)
+    elements.append(Paragraph(
+        f'<b>Class:</b> {escape(class_label)} &nbsp;&nbsp;|&nbsp;&nbsp; '
+        f'<b>Generated:</b> {timezone.now():%d %b %Y}',
+        styles['Small']))
+    elements.append(Spacer(1, 4*mm))
+
+    rows = []
+    total_due_sum = Decimal('0')
+    total_paid_sum = Decimal('0')
+    for student in students:
+        total_due = student.total_due_annotated or Decimal('0')
+        total_paid = student.total_paid_annotated or Decimal('0')
+        balance = total_due - total_paid
+        total_due_sum += total_due
+        total_paid_sum += total_paid
+        rows.append({
+            'student': student,
+            'total_due': total_due,
+            'total_paid': total_paid,
+            'balance': balance,
+        })
+
+    if not rows:
+        elements.append(Spacer(1, 8*mm))
+        elements.append(Paragraph(
+            'No learners are currently enrolled in this class.',
+            styles['OfficialBody']))
+    else:
+        data = [[
+            'Adm. no.', 'Learner', 'Total due (KES)',
+            'Total paid (KES)', 'Balance (KES)',
+        ]]
+        for item in rows:
+            student = item['student']
+            learner = escape(
+                f"{student.first_name} {student.last_name}".strip())
+            data.append([
+                student.admission_number,
+                Paragraph(learner, styles['OfficialBody']),
+                f"{item['total_due']:,.2f}",
+                f"{item['total_paid']:,.2f}",
+                f"{item['balance']:,.2f}",
+            ])
+
+        total_balance = total_due_sum - total_paid_sum
+        data.append([
+            '', Paragraph('<b>Totals</b>', styles['OfficialBody']),
+            f'{total_due_sum:,.2f}', f'{total_paid_sum:,.2f}',
+            f'{total_balance:,.2f}',
+        ])
+        table = Table(
+            data,
+            colWidths=[25*mm, 72*mm, 30*mm, 30*mm, doc.width - 157*mm],
+            repeatRows=1)
+        table.setStyle(TableStyle([
+            ('GRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#cbd5e1')),
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e2e8f0')),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#f8fafc')),
+            ('ALIGN', (2, 1), (-1, -1), 'RIGHT'),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8.5),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ]))
+        elements.append(table)
+        elements.append(Spacer(1, 5*mm))
+
+        collection_rate = (
+            (total_paid_sum / total_due_sum * Decimal('100'))
+            if total_due_sum else Decimal('0'))
+        summary = Table([
+            ['Learners', 'Expected', 'Collected', 'Outstanding', 'Collection rate'],
+            [
+                str(len(rows)), f'KES {total_due_sum:,.2f}',
+                f'KES {total_paid_sum:,.2f}',
+                f'KES {total_balance:,.2f}',
+                f'{collection_rate:.1f}%',
+            ],
+        ], colWidths=[24*mm, 38*mm, 38*mm, 38*mm, doc.width - 138*mm],
+            repeatRows=1)
+        summary.setStyle(TableStyle([
+            ('GRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#cbd5e1')),
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e2e8f0')),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTNAME', (0, -1), (-1, -1), 'Helvetica-Bold'),
+            ('ALIGN', (1, 1), (-1, -1), 'RIGHT'),
+            ('FONTSIZE', (0, 0), (-1, -1), 8.5),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ]))
+        elements.append(Paragraph('Collection summary', styles['OfficialSection']))
+        elements.append(summary)
+
+    doc.build(elements)
+    log_activity(request, 'Downloaded stream fee records PDF',
+                 details=class_label, category='EXPORT')
+    return response
+
 
 @login_required
 def student_finance_detail(request, student_id):
