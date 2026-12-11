@@ -4,9 +4,9 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import (
-    CreditTransfer, FeeCategory, FeeStructure, GradeCategory, GradeDefinition,
-    LedgerEntry, School, StreamDefinition, Student, StudentFee, TeacherProfile,
-    Transaction, User,
+    AcademicTerm, CreditTransfer, FeeCategory, FeeStructure, GradeCategory,
+    GradeDefinition, LedgerEntry, School, StreamDefinition, Student, StudentFee,
+    TeacherProfile, Transaction, User,
 )
 
 
@@ -86,6 +86,67 @@ class ReceiptPrintTests(TestCase):
         )
         # Transactions are scoped by request.user.school — cross-school
         # access redirects with "Receipt not found."
+        self.assertEqual(resp.status_code, 302)
+
+
+class FeeStructurePdfTests(TestCase):
+    """FB-2026-00188 — the full fee structure downloads as one branded PDF."""
+
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Structure School", code="FSPDF",
+            approval_status=School.ApprovalStatus.APPROVED)
+        self.admin = User.objects.create_user(
+            username="admin@fspdf", password="password",
+            role=User.Role.ADMIN, school=self.school)
+        self.parent = User.objects.create_user(
+            username="parent@fspdf", password="password",
+            role=User.Role.PARENT, school=self.school)
+        self.term = AcademicTerm.objects.create(
+            school=self.school, name="Term 1", year=2026, is_active=True)
+        self.g7 = GradeDefinition.objects.create(
+            school=self.school, name="Grade 7", sequence=7)
+        self.g8 = GradeDefinition.objects.create(
+            school=self.school, name="Grade 8", sequence=8)
+        tuition = FeeCategory.objects.create(school=self.school, name="Tuition")
+        lunch = FeeCategory.objects.create(school=self.school, name="Lunch")
+        FeeStructure.objects.create(
+            school=self.school, category=tuition, grade=self.g7,
+            amount=Decimal("12000"), term="Term 1 2026")
+        FeeStructure.objects.create(
+            school=self.school, category=lunch, grade=self.g7,
+            amount=Decimal("3000"), term="Term 1 2026")
+        FeeStructure.objects.create(
+            school=self.school, category=tuition, grade=self.g8,
+            amount=Decimal("13500"), term="Term 1 2026")
+
+    def test_pdf_downloads_with_shared_watermark_pipeline(self):
+        from unittest import mock
+        self.client.force_login(self.admin)
+        with mock.patch('portal.pdf_brand.add_pdf_watermark_and_footer') as watermark:
+            resp = self.client.get(reverse("portal:fee_structure_pdf"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+        self.assertIn('filename="fee_structure.pdf"', resp["Content-Disposition"])
+        self.assertTrue(watermark.called)
+        from io import BytesIO
+        from pypdf import PdfReader
+        text = ''.join(page.extract_text() or ''
+                       for page in PdfReader(BytesIO(resp.content)).pages)
+        self.assertIn('OFFICIAL FEE STRUCTURE', text)
+        self.assertIn('Grade 7', text)
+        self.assertIn('Tuition', text)
+        self.assertIn('15,000.00', text)
+
+    def test_structure_page_links_pdf_and_parent_is_denied(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("portal:fee_structure"))
+        self.assertContains(page, reverse("portal:fee_structure_pdf"))
+        self.assertContains(page, "Download PDF")
+
+        self.client.force_login(self.parent)
+        resp = self.client.get(reverse("portal:fee_structure_pdf"))
         self.assertEqual(resp.status_code, 302)
 
 

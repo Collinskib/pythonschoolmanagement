@@ -278,6 +278,7 @@ urlpatterns = [
     path('finance/categories/delete/<int:pk>/', views.delete_fee_category, name='delete_fee_category'),
     path('finance/categories/<int:pk>/edit/', views.edit_fee_category, name='edit_fee_category'),
     path('finance/structure/', views.fee_structure, name='fee_structure'),
+    path('finance/structure/pdf/', views.fee_structure_pdf, name='fee_structure_pdf'),
     path('finance/assign-bulk/', views.assign_fees_bulk, name='assign_fees_bulk'),
     path('finance/stream-view/', views.stream_finance_view, name='stream_finance_view'),
     path('finance/stream-view/download/<int:stream_id>/', views.download_stream_finance_xlsx, name='download_stream_finance_xlsx'),
