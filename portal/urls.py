@@ -282,6 +282,7 @@ urlpatterns = [
     path('finance/assign-bulk/', views.assign_fees_bulk, name='assign_fees_bulk'),
     path('finance/stream-view/', views.stream_finance_view, name='stream_finance_view'),
     path('finance/stream-view/download/<int:stream_id>/', views.download_stream_finance_xlsx, name='download_stream_finance_xlsx'),
+    path('finance/stream-view/download/<int:stream_id>/pdf/', views.download_stream_finance_pdf, name='download_stream_finance_pdf'),
     path('finance/student/<int:student_id>/', views.student_finance_detail, name='student_finance_detail'),
     path('finance/student/<int:student_id>/assign/', views.assign_fee_individual, name='assign_fee_individual'),
     path('finance/payment/record/', views.record_payment, name='record_payment'),
