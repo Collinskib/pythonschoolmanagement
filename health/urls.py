@@ -8,6 +8,7 @@ urlpatterns = [
     path('records/', views.records, name='records'),
     path('records/new/', views.record_form, name='record_new'),
     path('records/<int:pk>/', views.record_detail, name='record_detail'),
+    path('records/<int:pk>/pdf/', views.record_pdf, name='record_pdf'),
     path('records/<int:pk>/edit/', views.record_form, name='record_edit'),
     path('records/<int:pk>/delete/', views.record_delete, name='record_delete'),
     path('vitals/', views.vitals, name='vitals'),

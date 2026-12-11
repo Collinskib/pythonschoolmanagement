@@ -194,6 +194,157 @@ def record_detail(request, pk):
     })
 
 
+@health_required
+def record_pdf(request, pk):
+    """Official branded PDF for one clinic visit / health record."""
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
+
+    from portal.pdf_official import begin_official_pdf, safe_paragraph
+
+    school = request.user.school
+    record = get_object_or_404(
+        HealthRecord.objects.select_related('student', 'student__grade', 'student__stream'),
+        pk=pk, school=school)
+    student = record.student
+    student_name = f'{student.first_name} {student.last_name}'
+    safe_admission = ''.join(
+        ch if ch.isalnum() or ch in '-_' else '_'
+        for ch in str(student.admission_number))
+    filename = f"health_record_{safe_admission}_{record.pk}.pdf"
+    response, doc, elements, styles, _branding = begin_official_pdf(
+        filename, 'OFFICIAL HEALTH RECORD', school, request.user)
+
+    def _kv_table(rows):
+        data = [[Paragraph(f'<b>{label}</b>', styles['Small']),
+                 safe_paragraph(value, styles['OfficialBody'])]
+                for label, value in rows]
+        table = Table(data, colWidths=[42*mm, doc.width - 42*mm])
+        table.setStyle(TableStyle([
+            ('GRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#cbd5e1')),
+            ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#f8fafc')),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+        ]))
+        return table
+
+    klass = ''
+    if student.grade:
+        klass = str(student.grade)
+        if student.stream:
+            klass += f' — {student.stream.name}'
+    incident_at = timezone.localtime(record.incident_at).strftime('%d %b %Y, %H:%M')
+    elements.append(Paragraph('Learner &amp; visit details', styles['OfficialSection']))
+    elements.append(_kv_table([
+        ('Record reference', f'HR-{record.pk:05d}'),
+        ('Learner', student_name),
+        ('Admission number', student.admission_number),
+        ('Class', klass or '—'),
+        ('Record type', record.get_record_type_display()),
+        ('Severity', record.get_severity_display()),
+        ('Outcome', record.get_outcome_display()),
+        ('Date & time', incident_at),
+        ('Attended by', record.attended_by or '—'),
+    ]))
+
+    elements.append(Paragraph('Clinical notes', styles['OfficialSection']))
+    elements.append(_kv_table([
+        ('Chief complaint', record.complaint),
+        ('Symptoms', record.symptoms),
+        ('Diagnosis', record.diagnosis),
+        ('Treatment provided', record.treatment_provided),
+        ('Medication given', record.medication_given),
+        ('Hospital referral', record.hospital_name or 'None'),
+    ]))
+
+    vitals = list(record.vitals.all())
+    if vitals:
+        elements.append(Paragraph('Linked vitals', styles['OfficialSection']))
+        rows = [['Time', 'Temp', 'Pulse', 'BP', 'SpO2', 'Weight', 'Notes']]
+        for vital in vitals:
+            rows.append([
+                timezone.localtime(vital.recorded_at).strftime('%d %b %H:%M'),
+                f'{vital.temperature_c}°C' if vital.temperature_c is not None else '—',
+                str(vital.pulse_bpm) if vital.pulse_bpm else '—',
+                f'{vital.bp_systolic}/{vital.bp_diastolic}'
+                if vital.bp_systolic and vital.bp_diastolic else '—',
+                f'{vital.spo2}%' if vital.spo2 else '—',
+                f'{vital.weight_kg}kg' if vital.weight_kg is not None else '—',
+                vital.notes or '—',
+            ])
+        table = Table(rows, colWidths=[25*mm, 17*mm, 16*mm, 20*mm, 16*mm, 18*mm, None],
+                      repeatRows=1)
+        table.setStyle(TableStyle([
+            ('GRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#cbd5e1')),
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e2e8f0')),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 7.5),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+        elements.append(table)
+
+    medications = list(record.medication_logs.select_related('given_by'))
+    if medications:
+        elements.append(Paragraph('Medication administered', styles['OfficialSection']))
+        rows = [['Time', 'Medication', 'Dosage', 'Given by', 'Notes']]
+        for med in medications:
+            giver = ''
+            if med.given_by:
+                giver = med.given_by.get_full_name() or med.given_by.username
+            rows.append([
+                timezone.localtime(med.given_at).strftime('%d %b %H:%M'),
+                med.medication_name,
+                med.dosage or '—',
+                giver or '—',
+                med.notes or '—',
+            ])
+        table = Table(rows, colWidths=[27*mm, 45*mm, 25*mm, 35*mm, None],
+                      repeatRows=1)
+        table.setStyle(TableStyle([
+            ('GRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#cbd5e1')),
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#e2e8f0')),
+            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTSIZE', (0, 0), (-1, -1), 7.5),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+        elements.append(table)
+
+    elements.append(Paragraph('Follow-up &amp; parent communication', styles['OfficialSection']))
+    follow_up = 'No follow-up required.'
+    if record.follow_up_required:
+        due = record.follow_up_date.strftime('%d %b %Y') if record.follow_up_date else 'date not set'
+        follow_up = f'Follow-up due: {due}'
+        if record.follow_up_notes:
+            follow_up += f' — {record.follow_up_notes}'
+    parent_note = 'Parent/guardian not yet notified.'
+    if record.parent_notified:
+        when = timezone.localtime(record.notified_at).strftime('%d %b %Y, %H:%M') if record.notified_at else 'time not recorded'
+        parent_note = f'Parent/guardian notified on {when}'
+        if record.contacted_by:
+            parent_note += f' by {record.contacted_by}'
+        if record.parent_response:
+            parent_note += f'. Response: {record.parent_response}'
+    elements.append(_kv_table([
+        ('Follow-up', follow_up),
+        ('Parent communication', parent_note),
+    ]))
+
+    elements.append(Spacer(1, 8*mm))
+    elements.append(Paragraph(
+        '<i>Confidential medical document — handle according to the school\'s '
+        'learner-health privacy procedures.</i>', styles['Small']))
+    doc.build(elements)
+    log_activity(request, f'Downloaded health record PDF for {student_name}',
+                 details=f'HR-{record.pk:05d}', category='EXPORT')
+    return response
+
+
 @require_POST
 @health_required
 def record_delete(request, pk):
