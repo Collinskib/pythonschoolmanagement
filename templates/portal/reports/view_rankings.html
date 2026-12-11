@@ -1429,7 +1429,7 @@
                 const pageWidth = doc.internal.pageSize.width;
                 const pageHeight = doc.internal.pageSize.height;
                 let logoImg = null;
-                const logoFormat = 'PNG';
+                let logoDataUrl = null;
                 const watermarkedPages = new Set();
 
                 const loadImage = (url) => {
@@ -1442,6 +1442,20 @@
                     });
                 };
 
+                const rasterizeImageAsPng = (img) => {
+                    const width = img.naturalWidth || img.width;
+                    const height = img.naturalHeight || img.height;
+                    if (!width || !height) {
+                        throw new Error('School logo has invalid dimensions');
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const context = canvas.getContext('2d');
+                    context.drawImage(img, 0, 0, width, height);
+                    return canvas.toDataURL('image/png');
+                };
+
                 const getChartImage = (chartKey) => {
                     const canvas = document.getElementById(chartKey);
                     if (canvas && typeof canvas.toDataURL === 'function') {
@@ -1451,7 +1465,7 @@
                 };
 
                 const addWatermark = () => {
-                    if (!logoImg) return;
+                    if (!logoImg || !logoDataUrl) return;
                     const pageInfo = doc.internal.getCurrentPageInfo ? doc.internal.getCurrentPageInfo() : null;
                     const pageNumber = pageInfo ? pageInfo.pageNumber : doc.internal.getNumberOfPages();
                     if (watermarkedPages.has(pageNumber)) return;
@@ -1463,7 +1477,7 @@
                     const height = ratio >= 1 ? size / ratio : size;
                     doc.saveGraphicsState();
                     doc.setGState(new doc.GState({ opacity: 0.07 }));
-                    doc.addImage(logoImg, logoFormat, (pageWidth - width) / 2, (pageHeight - height) / 2, width, height);
+                    doc.addImage(logoDataUrl, 'PNG', (pageWidth - width) / 2, (pageHeight - height) / 2, width, height);
                     doc.restoreGraphicsState();
                 };
 
@@ -1523,11 +1537,12 @@
                 if (data.school.logo && data.school.logo.trim() !== '') {
                     try {
                         logoImg = await loadImage(data.school.logo);
+                        logoDataUrl = rasterizeImageAsPng(logoImg);
                         addWatermark();
                         // Add logo with better positioning and size
                         const logoSize = 40;
                         const logoX = pageWidth / 2 - logoSize / 2;
-                        doc.addImage(logoImg, logoFormat, logoX, currentY, logoSize, logoSize);
+                        doc.addImage(logoDataUrl, 'PNG', logoX, currentY, logoSize, logoSize);
                         currentY += logoSize + 10;
                     } catch (error) {
                         console.log('Logo load error:', error);
