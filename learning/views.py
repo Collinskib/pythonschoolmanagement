@@ -35,9 +35,23 @@ def dashboard(request):
 @login_required
 def learn(request):
     school = request.user.school
-    subjects = Subject.objects.filter(school=school, is_active=True).order_by('name') if school else []
+    grades = GradeDefinition.objects.filter(school=school).order_by('sequence') if school else []
+    subjects = Subject.objects.none()
+    grade_list = list(grades)
+    if school and grade_list:
+        # Subject Setup is the source of truth. The grade→subject map applies
+        # the same category/pathway/legacy rules used by marks and reporting,
+        # so unselected or unrelated active subjects do not appear here.
+        from portal.views import _grade_subject_map
+        subject_map = _grade_subject_map(school)
+        subject_ids = set()
+        for grade in grade_list:
+            subject_ids.update(subject_map.get(grade.id, []))
+        subjects = Subject.objects.filter(
+            school=school, is_active=True, id__in=subject_ids,
+        ).order_by('name')
     ctx = base_context(request, 'learn')
-    ctx.update({'subjects': subjects, 'grades': GradeDefinition.objects.filter(school=school).order_by('sequence')})
+    ctx.update({'subjects': subjects, 'grades': grades})
     return render(request, 'learning/learn.html', ctx)
 
 @login_required
