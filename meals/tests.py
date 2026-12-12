@@ -102,6 +102,36 @@ class MealPlanTests(MealsBase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'Nuts')
 
+    def test_kitchen_report_has_pdf_tab(self):
+        self.client.force_login(self.admin)
+        day = str(date.today())
+        r = self.client.get(reverse('meals:kitchen_report'), {'date': day})
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'PDF Report')
+        self.assertContains(r, reverse('meals:pdf_export', args=['kitchen']))
+
+    def test_kitchen_pdf_uses_official_branded_layout(self):
+        from io import BytesIO
+        from unittest import mock
+
+        from pypdf import PdfReader
+
+        MealAssignment.objects.create(school=self.school, student=self.student,
+                                      plan=self.plan, term=self.term)
+        self.client.force_login(self.admin)
+        with mock.patch('portal.pdf_brand.add_pdf_watermark_and_footer') as watermark:
+            r = self.client.get(reverse('meals:pdf_export', args=['kitchen']))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertTrue(r.content.startswith(b'%PDF'))
+        self.assertIn('kitchen_report_', r['Content-Disposition'])
+        self.assertTrue(watermark.called)
+        text = ''.join(page.extract_text() or ''
+                       for page in PdfReader(BytesIO(r.content)).pages)
+        self.assertIn('Meals School', text)
+        self.assertIn('Kitchen report', text)
+        self.assertIn('Brian Otieno', text)
+
     def test_export_csv(self):
         MealAssignment.objects.create(school=self.school, student=self.student,
                                       plan=self.plan, term=self.term)
