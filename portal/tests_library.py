@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from portal.models import (
-    School, Student, Book, Borrowing, TeacherProfile, SchoolBranding,
+    School, Student, Book, Borrowing, Fine, TeacherProfile, SchoolBranding,
 )
 
 User = get_user_model()
@@ -254,4 +254,78 @@ class ManualLibraryLetterTests(TestCase):
     def test_non_library_user_denied(self):
         self.client.login(username="teacher@lib001", password="password")
         resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 302)
+
+
+class LibraryOverviewReportTests(TestCase):
+    """FB-2026-00192 — the Library Reports tab produces a school-scoped
+    overview page and branded PDF export."""
+
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Report Lib School", code="LIB192",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        self.other_school = School.objects.create(
+            name="Other Lib School", code="LIB193",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        self.admin = User.objects.create_user(
+            username="admin@lib192", password="password",
+            role=User.Role.ADMIN, school=self.school,
+        )
+        self.student = Student.objects.create(
+            school=self.school, first_name="Jane", last_name="Wanjiku",
+            admission_number="ADM192",
+        )
+        self.book = Book.objects.create(
+            school=self.school, title="Things Fall Apart", author="Chinua Achebe",
+            total_copies=3, available_copies=2, location="Shelf A1",
+        )
+        self.foreign_book = Book.objects.create(
+            school=self.other_school, title="Foreign Library Book", author="Outsider",
+        )
+        today = timezone.now().date()
+        self.borrowing = Borrowing.objects.create(
+            school=self.school, book=self.book, student=self.student,
+            due_date=today - timedelta(days=4), status=Borrowing.Status.OVERDUE,
+        )
+        Fine.objects.create(
+            school=self.school, borrowing=self.borrowing, amount=40,
+            reason="4 overdue days",
+        )
+        self.client.force_login(self.admin)
+
+    def test_reports_query_renders_overview(self):
+        resp = self.client.get(reverse('portal:book_list') + '?reports=1')
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Library Overview Report')
+        self.assertContains(resp, 'Librarian introduction')
+        self.assertContains(resp, 'Things Fall Apart')
+        self.assertContains(resp, 'Jane Wanjiku')
+        self.assertContains(resp, 'KES 40.00')
+        self.assertContains(resp, 'How the library sections fit together')
+        self.assertContains(resp, reverse('portal:library_report_pdf'))
+        self.assertNotContains(resp, 'Foreign Library Book')
+
+    def test_dedicated_reports_route_uses_reports_tab(self):
+        resp = self.client.get(reverse('portal:library_reports'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Library Reports')
+        self.assertContains(resp, 'Complete circulation record')
+
+    def test_pdf_export_returns_branded_pdf(self):
+        resp = self.client.get(reverse('portal:library_report_pdf'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertIn('Library_Report_LIB192.pdf', resp['Content-Disposition'])
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+
+    def test_non_library_user_denied(self):
+        teacher_user = User.objects.create_user(
+            username="teacher@lib192", password="password",
+            role=User.Role.TEACHER, school=self.school,
+        )
+        self.client.force_login(teacher_user)
+        resp = self.client.get(reverse('portal:library_reports'))
         self.assertEqual(resp.status_code, 302)

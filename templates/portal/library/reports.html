@@ -1,0 +1,148 @@
+{% extends 'portal/base.html' %}
+
+{% block title %}Library Reports | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    body { background: #f8fafc !important; color: #0f172a !important; }
+    .animated-bg, .grid-overlay, .orb { display: none !important; }
+    .report-card { background: white; border: 1px solid #e2e8f0; border-radius: 1.25rem; box-shadow: 0 2px 8px rgba(15, 23, 42, .04); }
+    .report-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .report-table th { background: #f1f5f9; color: #475569; text-align: left; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; }
+    .report-table th, .report-table td { padding: .65rem .75rem; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    .report-table tr:last-child td { border-bottom: 0; }
+    .report-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .report-wrap .report-table { min-width: 44rem; }
+    @media print {
+        header, nav, .no-print { display: none !important; }
+        main { padding: 0 !important; }
+        .report-card { box-shadow: none; break-inside: avoid; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-transparent">
+    <div class="px-6 py-5 lg:px-8 bg-white border-b border-slate-200 report-heading">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+                <p class="text-xs font-black uppercase tracking-[.18em] text-slate-400">Library</p>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight mt-1">Library Overview Report</h1>
+                <p class="text-sm text-slate-500 mt-1">Generated {{ generated_at|date:"d M Y, H:i" }} · covers catalogue, circulation, holds, policies and fines.</p>
+            </div>
+            <div class="flex flex-wrap gap-2 no-print">
+                <a href="{% url 'portal:library_report_pdf' %}" class="px-5 py-2.5 bg-indigo-600 text-white rounded-xl font-black shadow-sm hover:bg-indigo-700 transition-colors">Download official PDF</a>
+                <button type="button" onclick="window.print()" class="px-5 py-2.5 bg-slate-100 text-slate-700 rounded-xl font-black hover:bg-slate-200 transition-colors">Print view</button>
+            </div>
+        </div>
+    </div>
+
+    <main class="p-4 lg:p-8 space-y-6">
+        {% include 'portal/library/tabs.html' with active='reports' %}
+
+        <section class="report-card p-5 lg:p-6">
+            <h2 class="text-lg font-black text-slate-900">Librarian introduction</h2>
+            <p class="mt-3 text-sm leading-6 text-slate-600">
+                This report provides a whole-library overview for {{ request.user.school.name }}. The catalogue currently contains
+                <strong>{{ summary.titles }}</strong> {% if summary.titles == 1 %}title{% else %}titles{% endif %} and
+                <strong>{{ summary.total_copies }}</strong> {% if summary.total_copies == 1 %}copy{% else %}copies{% endif %}, with
+                <strong>{{ summary.available_copies }}</strong> {% if summary.available_copies == 1 %}copy{% else %}copies{% endif %} available for borrowing. Circulation shows
+                <strong>{{ summary.active_issues }}</strong> active {% if summary.active_issues == 1 %}issue{% else %}issues{% endif %},
+                <strong>{{ summary.overdue_issues }}</strong> overdue {% if summary.overdue_issues == 1 %}issue{% else %}issues{% endif %} and
+                <strong>{{ summary.returned_issues }}</strong> returned {% if summary.returned_issues == 1 %}loan{% else %}loans{% endif %}. Fine records total
+                <strong>KES {{ summary.pending_fine_amount|floatformat:2 }}</strong> pending and
+                <strong>KES {{ summary.posted_fine_amount|floatformat:2 }}</strong> posted to learner accounts.
+            </p>
+        </section>
+
+        <section class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
+            <div class="report-card p-4"><p class="text-[10px] uppercase tracking-widest font-black text-slate-400">Titles</p><p class="text-2xl font-black mt-1">{{ summary.titles }}</p></div>
+            <div class="report-card p-4"><p class="text-[10px] uppercase tracking-widest font-black text-slate-400">Copies</p><p class="text-2xl font-black mt-1">{{ summary.total_copies }}</p></div>
+            <div class="report-card p-4"><p class="text-[10px] uppercase tracking-widest font-black text-slate-400">Available</p><p class="text-2xl font-black mt-1 text-emerald-700">{{ summary.available_copies }}</p></div>
+            <div class="report-card p-4"><p class="text-[10px] uppercase tracking-widest font-black text-slate-400">Active</p><p class="text-2xl font-black mt-1">{{ summary.active_issues }}</p></div>
+            <div class="report-card p-4"><p class="text-[10px] uppercase tracking-widest font-black text-slate-400">Overdue</p><p class="text-2xl font-black mt-1 text-rose-700">{{ summary.overdue_issues }}</p></div>
+            <div class="report-card p-4"><p class="text-[10px] uppercase tracking-widest font-black text-slate-400">Returned</p><p class="text-2xl font-black mt-1">{{ summary.returned_issues }}</p></div>
+            <div class="report-card p-4"><p class="text-[10px] uppercase tracking-widest font-black text-slate-400">Holds</p><p class="text-2xl font-black mt-1">{{ summary.active_holds }}</p></div>
+            <div class="report-card p-4"><p class="text-[10px] uppercase tracking-widest font-black text-slate-400">Fines</p><p class="text-2xl font-black mt-1">{{ summary.fine_count }}</p></div>
+        </section>
+
+        <section class="report-card p-5 lg:p-6">
+            <h2 class="text-lg font-black text-slate-900 mb-4">How the library sections fit together</h2>
+            <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+                {% for section in section_guide %}
+                <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <h3 class="font-black text-slate-900 text-sm">{{ section.0 }}</h3>
+                    <p class="text-xs leading-5 text-slate-600 mt-1">{{ section.1 }}</p>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="report-card p-5 lg:p-6">
+            <h2 class="text-lg font-black text-slate-900 mb-4">Complete book inventory</h2>
+            <div class="report-wrap">
+                <table class="report-table">
+                    <thead><tr><th>Title</th><th>Author</th><th>Category</th><th>Shelf</th><th>Copies</th><th>Available</th><th>Out</th><th>Overdue</th></tr></thead>
+                    <tbody>
+                    {% for book in books %}
+                        <tr>
+                            <td class="font-bold">{{ book.title }}</td><td>{{ book.author }}</td><td>{{ book.category.name|default:"Uncategorized" }}</td><td>{{ book.location|default:"—" }}</td>
+                            <td>{{ book.total_copies }}</td><td>{{ book.available_copies }}</td><td>{{ book.report_active }}</td><td>{{ book.report_overdue }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="8" class="text-center text-slate-400 py-8">No books have been catalogued yet.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="report-card p-5 lg:p-6">
+            <h2 class="text-lg font-black text-slate-900 mb-4">Complete circulation record</h2>
+            <div class="report-wrap">
+                <table class="report-table">
+                    <thead><tr><th>Book</th><th>Borrower</th><th>Issued</th><th>Due</th><th>Returned</th><th>Status</th></tr></thead>
+                    <tbody>
+                    {% for loan in borrowings %}
+                        <tr>
+                            <td class="font-bold">{{ loan.book.title }}</td>
+                            <td>{% if loan.student %}{{ loan.student.first_name }} {{ loan.student.last_name }} ({{ loan.student.admission_number }}){% elif loan.teacher %}{{ loan.teacher.first_name }} {{ loan.teacher.last_name }} (Teacher){% else %}Unknown borrower{% endif %}</td>
+                            <td>{{ loan.issue_date|date:"d M Y" }}</td><td>{{ loan.due_date|date:"d M Y" }}</td><td>{{ loan.return_date|date:"d M Y"|default:"—" }}</td>
+                            <td><span class="px-2 py-1 rounded-full text-[11px] font-black {% if loan.status == 'OVERDUE' %}bg-rose-50 text-rose-700{% elif loan.status == 'RETURNED' %}bg-emerald-50 text-emerald-700{% else %}bg-sky-50 text-sky-700{% endif %}">{{ loan.get_status_display }}</span></td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6" class="text-center text-slate-400 py-8">No circulation activity has been recorded yet.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="report-card p-5 lg:p-6">
+            <h2 class="text-lg font-black text-slate-900 mb-4">Fines imposed</h2>
+            <div class="report-wrap">
+                <table class="report-table">
+                    <thead><tr><th>Book / borrower</th><th>Amount</th><th>Status</th><th>Reason</th><th>Recorded</th></tr></thead>
+                    <tbody>
+                    {% for fine in fines %}
+                        <tr>
+                            <td class="font-bold">{{ fine.borrowing.book.title }} — {% if fine.borrowing.student %}{{ fine.borrowing.student.first_name }} {{ fine.borrowing.student.last_name }}{% elif fine.borrowing.teacher %}{{ fine.borrowing.teacher.first_name }} {{ fine.borrowing.teacher.last_name }}{% endif %}</td>
+                            <td>KES {{ fine.amount|floatformat:2 }}</td><td>{{ fine.get_status_display }}</td><td>{{ fine.reason|default:"—" }}</td><td>{{ fine.created_at|date:"d M Y" }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="text-center text-slate-400 py-8">No fines have been imposed.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="report-card p-5 lg:p-6">
+            <h2 class="text-lg font-black text-slate-900 mb-3">Librarian recommendations</h2>
+            <ul class="space-y-2 text-sm leading-6 text-slate-600 list-disc pl-5">
+                {% for recommendation in recommendations %}<li>{{ recommendation }}</li>{% endfor %}
+            </ul>
+        </section>
+    </main>
+</div>
+{% endblock %}

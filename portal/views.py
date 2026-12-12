@@ -557,6 +557,9 @@ def book_list(request):
         messages.error(request, "Access Denied: Only administrators can access the library.")
         return redirect('portal:dashboard')
 
+    if request.GET.get('reports'):
+        return library_reports(request)
+
     school = request.user.school
     books = Book.objects.filter(school=school).select_related('category')
     
@@ -580,6 +583,34 @@ def book_list(request):
         'search_query': search_query,
         'selected_category': category_id,
     })
+
+
+@login_required
+def library_reports(request):
+    """School-scoped library overview with a branded PDF export."""
+    if not _library_admin(request.user):
+        messages.error(request, "Access Denied: Only administrators or the librarian can access library reports.")
+        return redirect('portal:dashboard')
+
+    from .library_reports import collect_library_report
+
+    report = collect_library_report(request.user.school)
+    return render(request, 'portal/library/reports.html', report)
+
+
+@login_required
+def library_report_pdf(request):
+    """Branded official PDF of the complete library overview."""
+    if not _library_admin(request.user):
+        messages.error(request, "Access Denied: Only administrators or the librarian can download library reports.")
+        return redirect('portal:dashboard')
+
+    from .library_reports import build_library_report_pdf
+
+    response = build_library_report_pdf(request.user.school, request.user)
+    log_activity(request, 'Downloaded library overview report PDF', category='EXPORT')
+    return response
+
 
 @login_required
 def add_book(request):
@@ -6417,7 +6448,7 @@ def _draw_pdf_signature_footer(canvas, doc, branding=None, user=None,
 
     canvas.setFont('Helvetica-Oblique', 8)
     canvas.setFillColor(colors.HexColor('#94a3b8'))
-    canvas.drawCentredString(width / 2, 0.45 * inch, 'Official Institutional Document')
+    canvas.drawCentredString(width / 2, 0.56 * inch, 'Official Institutional Document')
 
 
 def _timetable_page(canvas, doc, school=None, branding=None, timetabler=None):
