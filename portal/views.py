@@ -11956,10 +11956,14 @@ def setup_wizard(request):
                         # Chip deselected — unlink the subject from this category
                         if subject and cat in subject.grade_categories.all():
                             subject.grade_categories.remove(cat)
+                            _deactivate_subject_if_orphaned(subject)
                         continue
                     system = '844' if cat.code == 'SS_844' else 'CBC'
                     if not subject:
                         subject = Subject.objects.create(name=name, school=school, system=system, code=subject_code_for(name, system))
+                    elif not subject.is_active:
+                        subject.is_active = True
+                        subject.save(update_fields=['is_active'])
                     if cat not in subject.grade_categories.all():
                         subject.grade_categories.add(cat)
                 return JsonResponse({'success': True})
@@ -12429,12 +12433,14 @@ def subject_setup(request):
                     grade_categories=category,
                 ).exclude(system=system):
                     wrong.grade_categories.remove(category)
+                    _deactivate_subject_if_orphaned(wrong)
                     removed_count += 1
 
             # Remove unselected subjects from this category
             for subject in Subject.objects.filter(school=school, grade_categories=category):
                 if subject.name not in selected_set:
                     subject.grade_categories.remove(category)
+                    _deactivate_subject_if_orphaned(subject)
                     removed_count += 1
             
             if added_count > 0 or removed_count > 0:
@@ -12707,6 +12713,21 @@ def subject_setup(request):
         'subjects_added': request.GET.get('added') == '1',
     })
 
+def _deactivate_subject_if_orphaned(subject):
+    """Deactivate a subject after Subject Setup removes its final category.
+
+    Orphaned rows otherwise fall back into legacy grade matching and keep
+    appearing in teaching/learning tools even though the school unchecked
+    them. The row itself is retained for marks history; selecting it again
+    reactivates it.
+    """
+    if subject.is_active and not subject.grade_categories.exists():
+        subject.is_active = False
+        subject.save(update_fields=['is_active'])
+        return True
+    return False
+
+
 @login_required
 @require_POST
 def autosave_subject_selections(request):
@@ -12786,6 +12807,7 @@ def autosave_subject_selections(request):
             # Remove subjects from category
             for subject in subjects_to_remove:
                 subject.grade_categories.remove(category)
+                _deactivate_subject_if_orphaned(subject)
 
         invalidate_grade_subject_map(school)
 
