@@ -1790,8 +1790,15 @@ def fee_structure_pdf(request):
         else:
             term_label = f'all recorded terms (no entries matched active term {active_label})'
 
+    bursar = (SupportStaffProfile.objects
+              .filter(school=school, ops_role=OpsRole.BURSAR,
+                      revoked_at__isnull=True)
+              .order_by('created_at').first())
     response, doc, elements, styles, _branding = begin_official_pdf(
-        'fee_structure.pdf', 'OFFICIAL FEE STRUCTURE', school, request.user)
+        'fee_structure.pdf', 'OFFICIAL FEE STRUCTURE', school, request.user,
+        officer_role='Bursar',
+        officer_name=bursar.full_name if bursar else '',
+        officer_user_fallback=False)
     elements.append(Paragraph(
         f'<b>Coverage:</b> {escape(term_label)} &nbsp;&nbsp;|&nbsp;&nbsp; '
         f'<b>Generated:</b> {timezone.now():%d %b %Y}', styles['Small']))
