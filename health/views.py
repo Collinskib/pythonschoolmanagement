@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from portal.middleware import log_activity
-from portal.models import Notification, Student
+from portal.models import Notification, OpsRole, Student, SupportStaffProfile
 from portal.notifications import notify
 from staffops.permissions import health_required
 
@@ -213,8 +213,15 @@ def record_pdf(request, pk):
         ch if ch.isalnum() or ch in '-_' else '_'
         for ch in str(student.admission_number))
     filename = f"health_record_{safe_admission}_{record.pk}.pdf"
+    nurse = (SupportStaffProfile.objects
+             .filter(school=school, ops_role=OpsRole.NURSE,
+                     revoked_at__isnull=True)
+             .order_by('created_at').first())
+    nurse_name = nurse.full_name if nurse else record.attended_by
     response, doc, elements, styles, _branding = begin_official_pdf(
-        filename, 'OFFICIAL HEALTH RECORD', school, request.user)
+        filename, 'OFFICIAL HEALTH RECORD', school, request.user,
+        officer_role='Nurse', officer_name=nurse_name,
+        officer_user_fallback=False)
 
     def _kv_table(rows):
         data = [[Paragraph(f'<b>{label}</b>', styles['Small']),
