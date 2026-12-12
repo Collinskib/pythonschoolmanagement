@@ -131,13 +131,19 @@ class ParentListPdfTests(TestCase):
 
     def test_pdf_download_draws_letterhead_with_watermark(self):
         from unittest import mock
-        with mock.patch('portal.views.draw_school_logo_watermark') as wm:
-            resp = self.client.get(
-                reverse('portal:parent_list_pdf') + f'?scope=s{self.east.pk}')
+        from portal import views as portal_views
+        real_header = portal_views._draw_timetable_branding_header
+        with mock.patch.object(portal_views, '_draw_timetable_branding_header') as header:
+            header.side_effect = real_header
+            with mock.patch('portal.views.draw_school_logo_watermark') as wm:
+                resp = self.client.get(
+                    reverse('portal:parent_list_pdf') + f'?scope=s{self.east.pk}')
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp['Content-Type'], 'application/pdf')
         self.assertTrue(resp.content.startswith(b'%PDF'))
         self.assertIn('Grade_7_EAST', resp['Content-Disposition'])
+        self.assertTrue(header.called)
+        self.assertFalse(header.call_args.kwargs.get('include_logo', True))
         self.assertTrue(wm.called)
 
     def test_parent_list_page_offers_pdf_scopes(self):
