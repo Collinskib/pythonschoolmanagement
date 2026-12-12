@@ -3,7 +3,9 @@ from datetime import date
 from decimal import Decimal
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import HttpResponse
 from django.test import TestCase
+from unittest import mock
 from django.urls import reverse
 
 from portal.models import (
@@ -96,6 +98,72 @@ class StudentAdministrationTests(PlatformUpdateV12Base):
         self.assertEqual(resp.status_code, 302)
         self.student.refresh_from_db()
         self.assertIsNone(self.student.boarding_house)
+
+    def test_boarding_register_page_filters_students_by_grade_stream_and_house(self):
+        house = BoardingHouse.objects.create(school=self.school, name='Kilimanjaro')
+        other_house = BoardingHouse.objects.create(school=self.school, name='Kenya')
+        self.student.boarding_house = house
+        self.student.save(update_fields=['boarding_house'])
+        Student.objects.create(
+            school=self.school, first_name='Brian', last_name='Otieno',
+            admission_number='PL002', gender='M', grade=self.grade,
+            stream=self.stream, boarding_house=other_house,
+        )
+        Student.objects.create(
+            school=self.school, first_name='Cynthia', last_name='Wanjiku',
+            admission_number='PL003', gender='F', grade=self.grade2,
+            stream=self.stream2,
+        )
+
+        resp = self.client.get(reverse('portal:boarding_section'), {
+            'grade': self.grade.pk,
+            'stream': self.stream.pk,
+            'house': house.pk,
+        })
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Student house register')
+        self.assertEqual(
+            [st.admission_number for st in resp.context['students']],
+            ['PL001'],
+        )
+        self.assertContains(resp, 'Download PDF')
+
+    def test_boarding_pdf_uses_shared_branded_register_and_filtered_rows(self):
+        house = BoardingHouse.objects.create(
+            school=self.school, name='Kilimanjaro', supervisor_name='Mrs. Odhiambo',
+        )
+        other_house = BoardingHouse.objects.create(school=self.school, name='Kenya')
+        self.student.boarding_house = house
+        self.student.save(update_fields=['boarding_house'])
+        Student.objects.create(
+            school=self.school, first_name='Brian', last_name='Otieno',
+            admission_number='PL002', gender='M', grade=self.grade,
+            stream=self.stream, boarding_house=other_house,
+        )
+
+        with mock.patch('portal.views._branded_register_pdf') as branded_pdf:
+            branded_pdf.return_value = HttpResponse(content_type='application/pdf')
+            resp = self.client.get(reverse('portal:boarding_students_pdf'), {
+                'grade': self.grade.pk,
+                'stream': self.stream.pk,
+                'house': house.pk,
+            })
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(branded_pdf.called)
+        args = branded_pdf.call_args.args
+        self.assertEqual(args[1], 'BOARDING HOUSE STUDENT LIST')
+        rows = args[3]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][1], 'PL001')
+        self.assertEqual(rows[0][2], 'Amina Njoroge')
+        self.assertEqual(rows[0][6], 'Kilimanjaro')
+        self.assertEqual(rows[0][7], 'Mrs. Odhiambo')
+
+    def test_boarding_pdf_downloads_as_pdf(self):
+        resp = self.client.get(reverse('portal:boarding_students_pdf'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp['Content-Type'], 'application/pdf')
+        self.assertTrue(resp.content.startswith(b'%PDF'))
 
     def test_fee_statement_upload_records_review_rows(self):
         upload = SimpleUploadedFile(
