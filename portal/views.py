@@ -6311,8 +6311,8 @@ def _build_timetable_pdf_table(doc, context, title, subtitle, mode='color'):
     return story
 
 
-def _draw_timetable_branding_header(canvas, doc, school, branding):
-    """Draw school logo and name at the top of each timetable PDF page."""
+def _draw_timetable_branding_header(canvas, doc, school, branding, include_logo=True):
+    """Draw optional school logo and name at the top of each branded PDF page."""
     from reportlab.lib.utils import ImageReader
 
     draw_school_logo_watermark(canvas, branding=branding)
@@ -6320,7 +6320,7 @@ def _draw_timetable_branding_header(canvas, doc, school, branding):
     y = height - 0.25 * inch
     logo_height = 0
 
-    if branding and branding.logo:
+    if include_logo and branding and branding.logo:
         try:
             logo_path = branding.logo.path
             if logo_path and os.path.exists(logo_path):
@@ -9141,7 +9141,9 @@ def parent_list_pdf(request):
         table,
     ]
     branding = SchoolBranding.objects.filter(school=school).first()
-    page = partial(_draw_timetable_branding_header, school=school, branding=branding)
+    page = partial(
+        _draw_timetable_branding_header, school=school, branding=branding,
+        include_logo=False)
     doc.build(story, onFirstPage=page, onLaterPages=page)
     log_activity(request, f"Parents list PDF generated ({scope_label})", category='OTHER')
     return response
