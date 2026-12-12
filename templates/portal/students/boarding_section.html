@@ -1,18 +1,104 @@
 {% extends "portal/base.html" %}
 {% block title %}Boarding Section{% endblock %}
 {% block content %}
-<div class="max-w-6xl mx-auto px-4 py-8">{% include "portal/students/_tabs.html" %}
-<div class="grid lg:grid-cols-3 gap-6">
- <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-  <div class="p-6 border-b border-slate-100"><h1 class="text-2xl font-black text-slate-900">Boarding Section</h1><p class="text-sm text-slate-500">Residence list, supervisors and student allocations.</p></div>
-  <table class="min-w-full text-sm"><thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500"><tr><th class="p-3 text-left">#</th><th class="p-3 text-left">Boarding house</th><th class="p-3 text-left">Supervisor</th><th class="p-3 text-left">Students</th><th class="p-3 text-right">Actions</th></tr></thead>
-  <tbody class="divide-y divide-slate-100">{% for h in houses %}<tr class="hover:bg-slate-50"><td class="p-3">{{ forloop.counter }}</td><td class="p-3 font-bold text-slate-900">{{ h.name }}</td><td class="p-3">{{ h.supervisor_name|default:"—" }}</td><td class="p-3">{{ h.student_total }}</td><td class="p-3 text-right whitespace-nowrap"><a class="text-emerald-700 font-bold mr-3" href="{% url 'portal:boarding_house_detail' h.pk %}">View Students</a><a class="text-sky-700 font-bold mr-3" href="{% url 'portal:boarding_house_edit' h.pk %}">Edit</a><a class="text-rose-700 font-bold" href="{% url 'portal:boarding_house_delete' h.pk %}">Remove</a></td></tr>{% empty %}<tr><td colspan="5" class="p-10 text-center text-slate-500">No boarding houses yet.</td></tr>{% endfor %}</tbody></table>
- </div>
- <form method="post" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 h-fit">{% csrf_token %}
-  <h2 class="font-black text-slate-900 mb-4">Add boarding house</h2>
-  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Name<input required name="name" class="mt-1 w-full rounded-xl border-slate-300"></label>
-  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">Supervisor<input name="supervisor_name" class="mt-1 w-full rounded-xl border-slate-300"></label>
-  <button class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-black">Save house</button>
- </form>
-</div></div>
+<div class="max-w-6xl mx-auto px-4 py-8">
+  {% include "portal/students/_tabs.html" %}
+  <div class="grid lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-6 border-b border-slate-100">
+        <h1 class="text-2xl font-black text-slate-900">Boarding Section</h1>
+        <p class="text-sm text-slate-500">Residence list, supervisors and student allocations.</p>
+      </div>
+      <table class="min-w-full text-sm">
+        <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+          <tr><th class="p-3 text-left">#</th><th class="p-3 text-left">Boarding house</th><th class="p-3 text-left">Supervisor</th><th class="p-3 text-left">Students</th><th class="p-3 text-right">Actions</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for h in houses %}
+            <tr class="hover:bg-slate-50">
+              <td class="p-3">{{ forloop.counter }}</td>
+              <td class="p-3 font-bold text-slate-900">{{ h.name }}</td>
+              <td class="p-3">{{ h.supervisor_name|default:"—" }}</td>
+              <td class="p-3">{{ h.student_total }}</td>
+              <td class="p-3 text-right whitespace-nowrap">
+                <a class="text-emerald-700 font-bold mr-3" href="{% url 'portal:boarding_house_detail' h.pk %}">View Students</a>
+                <a class="text-sky-700 font-bold mr-3" href="{% url 'portal:boarding_house_edit' h.pk %}">Edit</a>
+                <a class="text-rose-700 font-bold" href="{% url 'portal:boarding_house_delete' h.pk %}">Remove</a>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="p-10 text-center text-slate-500">No boarding houses yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form method="post" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 h-fit">
+      {% csrf_token %}
+      <h2 class="font-black text-slate-900 mb-4">Add boarding house</h2>
+      <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Name<input required name="name" class="mt-1 w-full rounded-xl border-slate-300"></label>
+      <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">Supervisor<input name="supervisor_name" class="mt-1 w-full rounded-xl border-slate-300"></label>
+      <button class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-black">Save house</button>
+    </form>
+  </div>
+
+  <section class="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-black text-slate-900">Student house register</h2>
+        <p class="text-sm text-slate-500">Filter the full student list by grade, stream and boarding house.</p>
+      </div>
+      <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-black">{{ students.count }} student{{ students.count|pluralize }}</span>
+    </div>
+
+    <form method="get" class="grid md:grid-cols-5 gap-3 p-4 bg-slate-50 border-b border-slate-100">
+      <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Grade
+        <select name="grade" class="mt-1 w-full rounded-xl border-slate-300 text-sm normal-case font-semibold">
+          <option value="">All grades</option>
+          {% for grade in grades %}<option value="{{ grade.pk }}" {% if selected_grade == grade.pk %}selected{% endif %}>{{ grade.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Stream
+        <select name="stream" class="mt-1 w-full rounded-xl border-slate-300 text-sm normal-case font-semibold">
+          <option value="">All streams</option>
+          {% for stream in streams %}<option value="{{ stream.pk }}" {% if selected_stream == stream.pk %}selected{% endif %}>{{ stream.grade.name }} {{ stream.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="text-xs font-bold uppercase tracking-wider text-slate-500">House
+        <select name="house" class="mt-1 w-full rounded-xl border-slate-300 text-sm normal-case font-semibold">
+          <option value="">All houses</option>
+          <option value="unassigned" {% if selected_house == 'unassigned' %}selected{% endif %}>Unassigned</option>
+          {% for house in houses %}<option value="{{ house.pk }}" {% if selected_house == house.pk %}selected{% endif %}>{{ house.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <div class="flex items-end gap-2 md:col-span-2">
+        <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-black uppercase tracking-wider">Filter</button>
+        <a href="{% url 'portal:boarding_section' %}" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 text-xs font-black uppercase tracking-wider">Reset</a>
+        <button type="submit" formaction="{% url 'portal:boarding_students_pdf' %}" class="ml-auto px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black uppercase tracking-wider">Download PDF</button>
+      </div>
+    </form>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-sm">
+        <thead class="bg-white text-xs uppercase tracking-wider text-slate-500 border-b border-slate-100">
+          <tr><th class="p-3 text-left">Adm No</th><th class="p-3 text-left">Student</th><th class="p-3 text-left">Gender</th><th class="p-3 text-left">Grade</th><th class="p-3 text-left">Stream</th><th class="p-3 text-left">House</th><th class="p-3 text-left">Supervisor</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for st in students %}
+            <tr class="hover:bg-slate-50">
+              <td class="p-3 font-bold text-slate-900">{{ st.admission_number }}</td>
+              <td class="p-3">{{ st.first_name }} {{ st.last_name }}</td>
+              <td class="p-3">{{ st.get_gender_display|default:"—" }}</td>
+              <td class="p-3">{{ st.grade.name|default:"—" }}</td>
+              <td class="p-3">{{ st.stream.name|default:"—" }}</td>
+              <td class="p-3 font-bold {% if st.boarding_house %}text-emerald-700{% else %}text-slate-400{% endif %}">{{ st.boarding_house.name|default:"Unassigned" }}</td>
+              <td class="p-3">{{ st.boarding_house.supervisor_name|default:"—" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="p-10 text-center text-slate-500">No students match these filters.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
 {% endblock %}

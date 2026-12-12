@@ -24618,6 +24618,40 @@ def move_students(request):
     })
 
 
+def _boarding_filter_state(school, params):
+    """Shared grade/stream/house filters for the boarding register page and PDF."""
+    def clean_id(value):
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return None
+
+    selected_grade = clean_id(params.get('grade'))
+    selected_stream = clean_id(params.get('stream'))
+    raw_house = params.get('house')
+    selected_house = 'unassigned' if raw_house == 'unassigned' else clean_id(raw_house)
+
+    students = (Student.objects
+                .filter(school=school, is_removed=False, is_alumni=False)
+                .select_related('grade', 'stream', 'boarding_house'))
+    if selected_grade:
+        students = students.filter(grade_id=selected_grade)
+    if selected_stream:
+        students = students.filter(stream_id=selected_stream)
+    if selected_house == 'unassigned':
+        students = students.filter(boarding_house__isnull=True)
+    elif selected_house:
+        students = students.filter(boarding_house_id=selected_house)
+    students = students.order_by(
+        'boarding_house__name', 'grade__sequence', 'stream__name',
+        'first_name', 'last_name')
+    return students, {
+        'selected_grade': selected_grade,
+        'selected_stream': selected_stream,
+        'selected_house': selected_house,
+    }
+
+
 @login_required
 def boarding_section(request):
     if not _student_tool_allowed(request):
@@ -24638,7 +24672,41 @@ def boarding_section(request):
             messages.success(request, f'Boarding house “{house.name}” saved.')
         return redirect('portal:boarding_section')
     houses = BoardingHouse.objects.filter(school=school).annotate(student_total=Count('students', filter=Q(students__is_removed=False)))
-    return render(request, 'portal/students/boarding_section.html', {'houses': houses})
+    students, filters = _boarding_filter_state(school, request.GET)
+    return render(request, 'portal/students/boarding_section.html', {
+        'houses': houses,
+        'students': students,
+        'grades': GradeDefinition.objects.filter(school=school).order_by('sequence'),
+        'streams': StreamDefinition.objects.filter(school=school).select_related('grade').order_by('grade__sequence', 'name'),
+        **filters,
+    })
+
+
+@login_required
+def boarding_students_pdf(request):
+    """Branded PDF register of learners and their boarding-house allocation."""
+    if not _student_tool_allowed(request):
+        return _student_tool_denied(request)
+    school = request.user.school
+    students, _filters = _boarding_filter_state(school, request.GET)
+    rows = []
+    for i, st in enumerate(students, 1):
+        rows.append([
+            str(i),
+            st.admission_number,
+            f'{st.first_name} {st.last_name}'.strip(),
+            st.get_gender_display() if st.gender else '—',
+            st.grade.name if st.grade else '—',
+            st.stream.name if st.stream else '—',
+            st.boarding_house.name if st.boarding_house else 'Unassigned',
+            (st.boarding_house.supervisor_name or '—') if st.boarding_house else '—',
+        ])
+    log_activity(request, 'Exported boarding student list PDF', category='OTHER')
+    return _branded_register_pdf(
+        request, 'BOARDING HOUSE STUDENT LIST',
+        ['#', 'Adm No', 'Student', 'Gender', 'Grade', 'Stream', 'House', 'Supervisor'],
+        rows, f'Boarding_Students_{school.code}.pdf',
+        col_widths=[10*mm, 22*mm, 58*mm, 18*mm, 25*mm, 25*mm, 45*mm, None])
 
 
 @login_required

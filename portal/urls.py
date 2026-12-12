@@ -125,6 +125,7 @@ urlpatterns = [
     path('students/', views.student_list, name='student_list'),
     path('students/move/', views.move_students, name='move_students'),
     path('students/boarding/', views.boarding_section, name='boarding_section'),
+    path('students/boarding/pdf/', views.boarding_students_pdf, name='boarding_students_pdf'),
     path('students/boarding/<int:pk>/', views.boarding_house_detail, name='boarding_house_detail'),
     path('students/boarding/<int:pk>/edit/', views.boarding_house_edit, name='boarding_house_edit'),
     path('students/boarding/<int:pk>/delete/', views.boarding_house_delete, name='boarding_house_delete'),
