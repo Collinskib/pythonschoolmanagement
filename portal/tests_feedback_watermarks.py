@@ -65,6 +65,7 @@ class LogoWatermarkFeedbackTests(ClearanceTestBase):
         self.assertIn('const addWatermark = () =>', content)
         self.assertIn("doc.addImage(logoDataUrl, 'PNG'", content)
         self.assertIn('opacity: 0.07', content)
+        self.assertNotIn("doc.addImage(logoDataUrl, 'PNG', logoX, currentY, logoSize, logoSize);", content)
         self.assertIn('didDrawPage: (dataArg) =>', content)
         self.assertIn('addWatermark();', content)
 
