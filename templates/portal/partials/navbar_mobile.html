@@ -247,6 +247,23 @@
     #mobile-menu-toggle.attention { animation:menuAttention 4.5s ease-in-out infinite; border-radius:12px; }
     #mobile-menu-toggle.attention .menu-bars i { animation:menuAttentionBars 4.5s ease-in-out infinite; }
 
+    .menu-toggle-wrap { position:relative; display:inline-flex; flex:0 0 auto; }
+    .menu-lock-tip {
+        position:absolute; top:calc(100% + 8px); left:0; z-index:230;
+        background:#0f172a; color:#fff;
+        font-size:10.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase;
+        padding:7px 11px; border-radius:10px; white-space:nowrap;
+        box-shadow:0 10px 24px rgba(15,23,42,.28), 0 2px 6px rgba(15,23,42,.18);
+        opacity:0; transform:translateY(-4px); transform-origin:top left;
+        pointer-events:none;
+        transition:opacity .16s cubic-bezier(.23,1,.32,1), transform .16s cubic-bezier(.23,1,.32,1);
+    }
+    .menu-lock-tip.show { opacity:1; transform:translateY(0); }
+    .menu-lock-tip::before {
+        content:""; position:absolute; left:14px; top:-4px; transform:rotate(45deg);
+        width:8px; height:8px; background:#0f172a; border-radius:2px;
+    }
+
     /* ── Staggered card entry ── */
     @keyframes navItemIn { from{opacity:0;transform:translateX(-12px)} to{opacity:1;transform:none} }
     #hs-overlay-sidebar.open .mn-nav > * { animation:navItemIn .3s cubic-bezier(.16,1,.3,1) backwards; }
@@ -531,7 +548,7 @@
     }
 
     @media (prefers-reduced-motion:reduce) {
-        #hs-overlay-sidebar,#hs-overlay-sidebar *,.mobile-nav-backdrop,#mobile-menu-toggle,#mobile-menu-toggle *,.mn-link,.mn-toggle {
+        #hs-overlay-sidebar,#hs-overlay-sidebar *,.mobile-nav-backdrop,#mobile-menu-toggle,#mobile-menu-toggle *,.menu-lock-tip,.mn-link,.mn-toggle {
             animation:none !important; transition:none !important;
         }
     }
@@ -591,15 +608,19 @@
 <header class="mobile-topbar sticky top-0 z-[100] w-full">
     <div class="mw-topbar-inner flex items-center px-3 sm:px-4 lg:px-6">
         <div class="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <button type="button"
-                    id="mobile-menu-toggle"
-                    class="mw-icon-btn"
-                    onclick="toggleMobileNav()"
-                    aria-controls="hs-overlay-sidebar"
-                    aria-expanded="false"
-                    aria-label="Toggle menu">
-                <span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span>
-            </button>
+            <span class="menu-toggle-wrap">
+                <button type="button"
+                        id="mobile-menu-toggle"
+                        class="mw-icon-btn"
+                        onclick="toggleMobileNav()"
+                        aria-controls="hs-overlay-sidebar"
+                        aria-expanded="false"
+                        aria-label="Toggle menu">
+                    <span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                </button>
+                <span id="menu-lock-tip" class="menu-lock-tip" role="status" aria-live="polite"
+                      data-message="Side menu is locked"></span>
+            </span>
 
             <a href="{% url 'portal:dashboard' %}" class="flex min-w-0 items-center gap-2.5 rounded-xl px-1 py-1">
                 {% if school.branding.logo %}
@@ -1235,7 +1256,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.body.classList.toggle('nav-icon-mode', localStorage.getItem('mw-sidebar-icons') !== 'expanded');
         }
         if (menuToggle) {
-            menuToggle.classList.add('menu-open');
+            menuToggle.classList.remove('menu-open');
             menuToggle.classList.remove('attention');
             menuToggle.setAttribute('aria-expanded', 'true');
         }
@@ -1257,12 +1278,28 @@ document.addEventListener('DOMContentLoaded', () => {
         mwApplyDesktopState();
     };
 
+    let menuLockTipTimer = null;
+    function mwShowMenuLockTip() {
+        const tip = document.getElementById('menu-lock-tip');
+        if (!tip) return;
+        tip.textContent = tip.dataset.message || 'Side menu is locked';
+        tip.classList.add('show');
+        if (menuLockTipTimer) clearTimeout(menuLockTipTimer);
+        menuLockTipTimer = setTimeout(() => {
+            tip.classList.remove('show');
+            setTimeout(() => {
+                if (!tip.classList.contains('show')) tip.textContent = '';
+            }, 180);
+        }, 2400);
+    }
+
     window.toggleMobileNav = function(force) {
         const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
         const isDesktop = mwDesktop();
         if (isDesktop) {
             if (mwSidebarLocked()) {
                 mwApplyDesktopState();
+                if (typeof force !== 'boolean') mwShowMenuLockTip();
                 return;
             }
             // Unlocked desktop: the rail remains present; the hamburger toggles

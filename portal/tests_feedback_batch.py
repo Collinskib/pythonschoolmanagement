@@ -67,6 +67,29 @@ class BlogHomeTests(TestCase):
             self.assertNotContains(resp, 'gazette')
 
 
+class LockedSidebarMenuTests(TestCase):
+    """FB-2026-00195 — desktop locked sidebar keeps a hamburger and explains clicks."""
+
+    def setUp(self):
+        self.school = _school('FB195')
+        self.admin = User.objects.create_user(
+            username='admin@fb195', password='x', role=User.Role.ADMIN,
+            school=self.school)
+        self.client.force_login(self.admin)
+
+    def test_news_nav_has_lock_tooltip_and_desktop_hamburger_logic(self):
+        resp = self.client.get(reverse('portal:blog_home'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="menu-lock-tip"')
+        self.assertContains(resp, 'data-message="Side menu is locked"')
+        self.assertContains(resp, 'role="status"')
+        content = resp.content.decode()
+        self.assertIn("menuToggle.classList.remove('menu-open');", content)
+        self.assertIn('function mwShowMenuLockTip()', content)
+        self.assertIn('mwShowMenuLockTip();', content)
+        self.assertNotIn("menuToggle.classList.add('menu-open');", content)
+
+
 class BlogDetailSectionsNavTests(TestCase):
     """FB-2026-00123: the nw-sections nav must appear on article pages too."""
 
