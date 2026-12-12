@@ -319,6 +319,7 @@ def kitchen_report(request):
         'active': 'meals', 'tab': 'reports', 'day': day, 'term': term,
         'expected': expected, 'served': served_counts,
         'meal_types': MealType.choices, 'allergies': allergies,
+        'all_terms': bool(request.GET.get('all_terms')),
     })
 
 
@@ -326,11 +327,9 @@ def kitchen_report(request):
 def pdf_export(request, kind):
     """Printable PDF of plans, assignments, the daily register, or the kitchen
     report — mirrors the on-screen filters of each page."""
-    from reportlab.lib.pagesizes import A4
-    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.platypus import Table, TableStyle, Paragraph, Spacer
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-    from reportlab.lib.units import mm
 
     school = request.user.school
     styles = getSampleStyleSheet()
@@ -339,16 +338,9 @@ def pdf_export(request, kind):
     hcell = ParagraphStyle('MealCellH', parent=cell, fontName='Helvetica-Bold', textColor=colors.white)
 
     def doc_response(title, filename):
-        resp = HttpResponse(content_type='application/pdf')
-        resp['Content-Disposition'] = f'inline; filename="{filename}"'
-        doc = SimpleDocTemplate(resp, pagesize=A4, topMargin=14*mm, bottomMargin=14*mm, title=title)
-        els = [
-            Paragraph(f"<b>{school.name}</b>", styles['Title']),
-            Paragraph(f"{school.address or ''} &nbsp;|&nbsp; {school.contact_email or ''} &nbsp;|&nbsp; {school.phone or ''}", styles['Small']),
-            Spacer(1, 4),
-            Paragraph(f"<b>{title}</b>", styles['Heading2']),
-            Spacer(1, 8),
-        ]
+        from portal.pdf_official import begin_official_pdf
+        resp, doc, els, _official_styles, _branding = begin_official_pdf(
+            filename, title, school, request.user)
         return resp, doc, els
 
     def grid(headers, rows):
@@ -467,9 +459,7 @@ def pdf_export(request, kind):
 
     els.append(Spacer(1, 10))
     els.append(Paragraph(f"Generated {timezone.now():%d/%m/%Y %H:%M} · {school.name}", styles['Small']))
-    from portal.pdf_brand import pdf_page_fn
-    _pdf_page = pdf_page_fn(school)
-    doc.build(els, onFirstPage=_pdf_page, onLaterPages=_pdf_page)
+    doc.build(els)
     log_activity(request, f'Exported meals {kind} PDF', category='OTHER')
     return resp
 
