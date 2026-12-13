@@ -6,7 +6,12 @@ DEPLOYPATH=/home/jxfkouen/mwalimu_ease/
 REPOPATH=/home/jxfkouen/repositories/mwalimu_ease/
 
 cd "$REPOPATH"
-git pull origin main
+# This checkout is only a deploy mirror — it must match origin/main exactly.
+# git pull refuses when history was rewritten upstream (divergent branches),
+# which wedges every deploy until someone SSHes in. fetch + reset always
+# converges the mirror to whatever was pushed.
+git fetch origin main
+git reset --hard origin/main
 
 # NOTE: leading '/' anchors excludes to the transfer root — bare patterns
 # like 'public/' would also exclude templates/portal/public/ etc.
