@@ -324,6 +324,14 @@ def _finance_admin(user):
     return can_finance(user)
 
 
+def _school_bursar(school):
+    """The school's active bursar support-staff profile, if any."""
+    return (SupportStaffProfile.objects
+            .filter(school=school, ops_role=OpsRole.BURSAR,
+                    revoked_at__isnull=True)
+            .order_by('created_at').first())
+
+
 def _library_admin(user):
     """True for ADMIN or a support-staff member assigned the Librarian role."""
     if user.role == User.Role.ADMIN:
@@ -1790,10 +1798,7 @@ def fee_structure_pdf(request):
         else:
             term_label = f'all recorded terms (no entries matched active term {active_label})'
 
-    bursar = (SupportStaffProfile.objects
-              .filter(school=school, ops_role=OpsRole.BURSAR,
-                      revoked_at__isnull=True)
-              .order_by('created_at').first())
+    bursar = _school_bursar(school)
     response, doc, elements, styles, _branding = begin_official_pdf(
         'fee_structure.pdf', 'OFFICIAL FEE STRUCTURE', school, request.user,
         officer_role='Bursar',
@@ -2073,8 +2078,12 @@ def download_stream_finance_pdf(request, stream_id):
     class_label = f"{stream.grade.name} - {stream.name}"
     filename = (
         f"Fee_Records_{stream.grade.name}_{stream.name}.pdf".replace(" ", "_"))
+    bursar = _school_bursar(school)
     response, doc, elements, styles, _branding = begin_official_pdf(
-        filename, 'OFFICIAL FEE RECORDS', school, request.user)
+        filename, 'OFFICIAL FEE RECORDS', school, request.user,
+        officer_role='Bursar',
+        officer_name=bursar.full_name if bursar else '',
+        officer_user_fallback=False)
     elements.append(Paragraph(
         f'<b>Class:</b> {escape(class_label)} &nbsp;&nbsp;|&nbsp;&nbsp; '
         f'<b>Generated:</b> {timezone.now():%d %b %Y}',
