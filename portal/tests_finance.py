@@ -500,6 +500,15 @@ class PaymentPickerTests(TestCase):
         self.assertIn("grade-filter", html)
         self.assertIn("stream-filter", html)
 
+    def test_payment_form_renders_before_student_results(self):
+        """FB-2026-00207: after picking a learner, the payment form is above
+        the learner list instead of being buried underneath it."""
+        resp = self.client.get(reverse("portal:record_payment"))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode()
+        self.assertLess(html.index('id="payment-form"'), html.index('id="student-q"'))
+        self.assertIn("form.scrollIntoView", html)
+
 
 class CreditTransferTests(TestCase):
     """The transfer tab is finance-admin-only and the endpoint rejects

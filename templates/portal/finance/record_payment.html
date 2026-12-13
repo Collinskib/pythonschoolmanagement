@@ -83,29 +83,7 @@
         {% endif %}
 
         <div id="panel-pay">
-        <div class="pay-card mb-4">
-            <label class="pay-label" for="student-q">Find student</label>
-            <input type="text" id="student-q" class="pay-input" placeholder="e.g. ADM1024, Wanjiku, 07…" autocomplete="off">
-            <div class="grid grid-cols-2 gap-2 mt-2">
-                <div>
-                    <label class="pay-label" for="grade-filter">Grade</label>
-                    <select id="grade-filter" class="pay-input">
-                        <option value="">All grades</option>
-                        {% for g in grades %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
-                    </select>
-                </div>
-                <div>
-                    <label class="pay-label" for="stream-filter">Stream</label>
-                    <select id="stream-filter" class="pay-input">
-                        <option value="">All streams</option>
-                        {% for s in streams %}<option value="{{ s.id }}" data-grade="{{ s.grade_id }}">{{ s.name }}</option>{% endfor %}
-                    </select>
-                </div>
-            </div>
-            <div id="search-results" class="mt-3"></div>
-        </div>
-
-        <form method="post" id="payment-form" class="pay-card" style="display:none">
+        <form method="post" id="payment-form" class="pay-card mb-4" style="display:none">
             {% csrf_token %}
             <input type="hidden" name="student_id" id="student-id">
             <div class="mb-4">
@@ -145,6 +123,29 @@
                 <button type="submit" class="pay-btn pay-btn-primary">Record &amp; receipt</button>
             </div>
         </form>
+
+        <div class="pay-card mb-4">
+            <label class="pay-label" for="student-q">Find student</label>
+            <input type="text" id="student-q" class="pay-input" placeholder="e.g. ADM1024, Wanjiku, 07…" autocomplete="off">
+            <div class="grid grid-cols-2 gap-2 mt-2">
+                <div>
+                    <label class="pay-label" for="grade-filter">Grade</label>
+                    <select id="grade-filter" class="pay-input">
+                        <option value="">All grades</option>
+                        {% for g in grades %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="pay-label" for="stream-filter">Stream</label>
+                    <select id="stream-filter" class="pay-input">
+                        <option value="">All streams</option>
+                        {% for s in streams %}<option value="{{ s.id }}" data-grade="{{ s.grade_id }}">{{ s.name }}</option>{% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div id="search-results" class="mt-3"></div>
+        </div>
+
         </div>
     </div>
 </div>
@@ -256,6 +257,7 @@
                 form.style.display = '';
                 loadStudents();
                 updateTotal();
+                form.scrollIntoView({ behavior: 'smooth', block: 'start' });
             });
     }
 
