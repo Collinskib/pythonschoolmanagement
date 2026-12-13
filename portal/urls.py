@@ -5,7 +5,7 @@ from django.conf import settings
 from django.views.static import serve
 from django.views.generic.base import RedirectView
 from django.contrib.auth import views as auth_views
-from . import api, mobile_api, pathway_selector, payment_views, views, views_loginupdate
+from . import api, duty_views, mobile_api, pathway_selector, payment_views, views, views_loginupdate
 from django.contrib.sitemaps.views import sitemap
 from .views import BlogSitemap, PortalSitemap, CategorySitemap, SwapSitemap
 
@@ -170,6 +170,16 @@ urlpatterns = [
     path('teachers/password-resets/<int:pk>/deny/', views.deny_password_reset, name='deny_password_reset'),
     path('teachers/bulk-upload/ai/', views.bulk_upload_teachers_ai, name='bulk_upload_teachers_ai'),
     path('teachers/signatures/', views.teacher_signatures, name='teacher_signatures'),
+    path('teachers/duty-roster/', duty_views.roster_list, name='duty_roster'),
+    path('teachers/duty-roster/new/', duty_views.roster_form, name='duty_roster_new'),
+    path('teachers/duty-roster/<int:pk>/edit/', duty_views.roster_form, name='duty_roster_edit'),
+    path('teachers/duty-roster/<int:pk>/delete/', duty_views.roster_delete, name='duty_roster_delete'),
+    path('teachers/duty-roster/pdf/', duty_views.roster_pdf, name='duty_roster_pdf'),
+    path('teachers/duty-roster/council/', duty_views.council_list, name='duty_council'),
+    path('teachers/duty-roster/council/add/', duty_views.council_add, name='duty_council_add'),
+    path('teachers/duty-roster/council/import/', duty_views.council_import, name='duty_council_import'),
+    path('teachers/duty-roster/council/<int:pk>/toggle/', duty_views.council_toggle, name='duty_council_toggle'),
+    path('teachers/duty-roster/council/pdf/', duty_views.council_pdf, name='duty_council_pdf'),
     path('teachers/message/', views.send_teacher_message, name='send_teacher_message'),
 
     # 5.5 Parent Management

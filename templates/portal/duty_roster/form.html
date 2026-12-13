@@ -1,0 +1,147 @@
+{% extends "portal/base.html" %}
+
+{% block title %}{% if roster %}Edit{% else %}New{% endif %} Duty Week | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .animated-bg, .grid-overlay, .orb { display:none !important; }
+    .df-page { background:#f3f4f8; font-family:"IBM Plex Sans",Inter,system-ui,sans-serif; color:#131416; }
+    .df-shell { max-width:1180px; margin:0 auto; }
+    .df-card { background:#fff; border:1px solid #eaeaea; border-radius:10px; }
+    .df-input, .df-textarea { width:100%; border:1px solid #cdced1; border-radius:7px; background:#fff; padding:0 11px; font-size:14px; color:#131416; transition:border-color .14s ease,box-shadow .14s ease; }
+    .df-input { height:40px; }
+    .df-textarea { padding-top:10px; min-height:86px; resize:vertical; }
+    .df-input:focus, .df-textarea:focus { border-color:#4f46e5; box-shadow:0 0 0 3px rgba(79,70,229,.12); outline:none; }
+    .df-label { display:block; font-size:11px; font-weight:700; color:#5d5f60; margin-bottom:5px; }
+    .df-section-title { font-size:15px; font-weight:650; letter-spacing:-.01em; }
+    .df-person { display:flex; align-items:flex-start; gap:9px; padding:9px 10px; border-bottom:1px solid #f0f1f2; cursor:pointer; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+    .df-person:last-child { border-bottom:0; }
+    @media (hover: hover) and (pointer: fine) {
+        .df-person:hover { background:#fafafa; }
+    }
+    .df-person input { width:16px; height:16px; margin-top:2px; accent-color:#131416; }
+    .df-person-name { font-size:13px; font-weight:600; color:#242628; }
+    .df-person-meta { font-size:11px; color:#77797c; margin-top:1px; }
+    .df-picker-head { padding:10px; border-bottom:1px solid #eaeaea; }
+    .df-picker-list { max-height:330px; overflow:auto; }
+    .df-btn, .df-btn-secondary { height:38px; display:inline-flex; align-items:center; justify-content:center; padding:0 16px; border-radius:7px; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; font-size:12px; font-weight:650; text-decoration:none; border:1px solid #131416; transition:background-color .14s ease,color .14s ease,border-color .14s ease,transform .12s ease; }
+    .df-btn { background:#131416; color:#fff; }
+    .df-btn-secondary { background:#fff; color:#131416; border-color:#cdced1; }
+    .df-btn:active, .df-btn-secondary:active { transform:scale(.98); }
+    @media (hover: hover) and (pointer: fine) {
+    .df-btn:hover { background:#2b2d31; }
+    .df-btn-secondary:hover { border-color:#4f46e5; color:#4f46e5; }
+    }
+    .df-enter { animation:dfEnter .22s cubic-bezier(.23,1,.32,1) both; }
+    @keyframes dfEnter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @media (pointer: coarse) {
+        .df-input, .df-textarea { font-size:16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .df-enter { animation:none; }
+        .df-input, .df-textarea, .df-btn, .df-btn-secondary { transition:none; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="df-page min-h-screen">
+    <main class="w-full p-4 md:p-8 lg:p-10">
+        <div class="df-shell df-enter">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+                <div>
+                    <h1 style="font-size:23px;font-weight:650;letter-spacing:-.015em">{% if roster %}Edit duty week{% else %}New duty week{% endif %}</h1>
+                    <p style="font-size:13px;color:#5d5f60;margin-top:3px">Choose the week dates and tick every teacher or prefect on duty.</p>
+                </div>
+                <a class="df-btn-secondary" href="{% url 'portal:duty_roster' %}">Back to roster</a>
+            </div>
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <div class="df-card p-4 md:p-5 mb-5">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="df-label" for="week_start">Week from</label>
+                            <input class="df-input" type="date" id="week_start" name="week_start" required value="{{ request.POST.week_start|default:initial_start|date:'Y-m-d' }}">
+                        </div>
+                        <div>
+                            <label class="df-label" for="week_end">Week to</label>
+                            <input class="df-input" type="date" id="week_end" name="week_end" required value="{{ request.POST.week_end|default:initial_end|date:'Y-m-d' }}">
+                        </div>
+                        <div>
+                            <label class="df-label" for="notes">Notes <span style="font-weight:400;color:#8a8c8f">optional</span></label>
+                            <input class="df-input" type="text" id="notes" name="notes" maxlength="160" value="{{ notes_value }}" placeholder="e.g. visiting week, exams supervision">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+                    <section class="df-card overflow-hidden">
+                        <div class="df-picker-head">
+                            <div class="flex items-center justify-between gap-3 mb-3">
+                                <h2 class="df-section-title">Teachers on duty</h2>
+                                <span style="font-size:11px;color:#77797c">{{ teachers|length }} available</span>
+                            </div>
+                            <input class="df-input" style="height:36px;font-size:13px" type="search" placeholder="Search teachers…" data-filter-input="teacher-list">
+                        </div>
+                        <div class="df-picker-list" id="teacher-list">
+                            {% for teacher in teachers %}
+                            <label class="df-person" data-filter-text="{{ teacher.first_name }} {{ teacher.last_name }} {{ teacher.user.username }} {{ teacher.role_title }}">
+                                <input type="checkbox" name="teacher_ids" value="{{ teacher.pk }}" {% if teacher.pk in selected_teachers %}checked{% endif %}>
+                                <span>
+                                    <span class="df-person-name">{{ teacher.first_name }} {{ teacher.last_name }}</span>
+                                    <span class="df-person-meta" style="display:block">{{ teacher.role_title }}{% if teacher.employee_number %} · {{ teacher.employee_number }}{% endif %}</span>
+                                </span>
+                            </label>
+                            {% empty %}
+                            <div style="padding:28px 16px;text-align:center;color:#77797c;font-size:13px">No teachers are registered yet.</div>
+                            {% endfor %}
+                        </div>
+                    </section>
+
+                    <section class="df-card overflow-hidden">
+                        <div class="df-picker-head">
+                            <div class="flex items-center justify-between gap-3 mb-3">
+                                <h2 class="df-section-title">Prefects on duty</h2>
+                                <a href="{% url 'portal:duty_council' %}" style="font-size:11px;font-weight:650;color:#4f46e5;text-decoration:none">Manage register</a>
+                            </div>
+                            <input class="df-input" style="height:36px;font-size:13px" type="search" placeholder="Search position, student or class…" data-filter-input="member-list">
+                        </div>
+                        <div class="df-picker-list" id="member-list">
+                            {% for member in members %}
+                            <label class="df-person" data-filter-text="{{ member.position }} {{ member.student.first_name }} {{ member.student.last_name }} {{ member.student.admission_number }} {{ member.class_label }}">
+                                <input type="checkbox" name="member_ids" value="{{ member.pk }}" {% if member.pk in selected_members %}checked{% endif %}>
+                                <span>
+                                    <span class="df-person-name">{{ member.position }} — {{ member.student.first_name }} {{ member.student.last_name }}</span>
+                                    <span class="df-person-meta" style="display:block">{{ member.class_label }} · Adm {{ member.student.admission_number }}</span>
+                                </span>
+                            </label>
+                            {% empty %}
+                            <div style="padding:28px 16px;text-align:center;color:#77797c;font-size:13px">
+                                No active prefects yet. Add them manually or import declared election winners in the prefect register.
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+                </div>
+
+                <div class="flex flex-wrap justify-end gap-2">
+                    <a class="df-btn-secondary" href="{% url 'portal:duty_roster' %}">Cancel</a>
+                    <button class="df-btn" type="submit">Save duty week</button>
+                </div>
+            </form>
+        </div>
+    </main>
+</div>
+<script>
+document.querySelectorAll('[data-filter-input]').forEach(input => {
+    input.addEventListener('input', () => {
+        const list = document.getElementById(input.dataset.filterInput);
+        const term = input.value.trim().toLowerCase();
+        list.querySelectorAll('[data-filter-text]').forEach(row => {
+            row.hidden = term && !row.dataset.filterText.toLowerCase().includes(term);
+        });
+    });
+});
+</script>
+{% endblock %}
