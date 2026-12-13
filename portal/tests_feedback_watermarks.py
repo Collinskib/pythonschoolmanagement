@@ -69,6 +69,21 @@ class LogoWatermarkFeedbackTests(ClearanceTestBase):
         self.assertIn('didDrawPage: (dataArg) =>', content)
         self.assertIn('addWatermark();', content)
 
+    def test_raw_marks_pdf_watermark_is_painted_before_table_content(self):
+        """FB-2026-00203 — jsPDF draws in insertion order, so the logo
+        watermark must use the pre-table hook rather than didDrawPage."""
+        self.login_admin()
+
+        resp = self.client.get(reverse('portal:raw_marks'))
+        self.assertEqual(resp.status_code, 200)
+        content = resp.content.decode()
+        self.assertIn('jspdf-autotable/3.5.31/', content)
+        self.assertEqual(
+            content.count('willDrawPage: (data) => drawWatermark(data.doc),'), 2)
+        header_start = content.index('function drawHeader')
+        header_end = content.index("if (mode === 'per_subject')", header_start)
+        self.assertNotIn('drawWatermark(doc);', content[header_start:header_end])
+
     # FB-2026-00184 — every clearance-page document carries the logo watermark.
     def test_printable_clearance_register_has_school_logo_watermark(self):
         branding = self._branding()
