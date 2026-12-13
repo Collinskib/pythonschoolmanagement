@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
@@ -62,6 +63,69 @@ class ReceiptPrintTests(TestCase):
         self.assertIn("Official Fee Payment Receipt", html)
         self.assertIn("QBT123XYZ", html)
         self.assertIn("KES 1500", html)
+
+    def test_receipt_has_logo_watermark_and_pdf_link(self):
+        """FB-2026-00205 — the printable receipt carries the school-logo
+        watermark and links to the branded PDF download."""
+        logo = SimpleUploadedFile(
+            'logo.gif',
+            (b'\x47\x49\x46\x38\x39\x61\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00'
+             b'\xff\xff\xff\x21\xf9\x04\x01\x00\x00\x00\x00\x2c\x00\x00\x00\x00'
+             b'\x01\x00\x01\x00\x00\x02\x02\x44\x01\x00\x3b'),
+            content_type='image/gif')
+        branding = SchoolBranding.objects.create(school=self.school, logo=logo)
+        self.addCleanup(lambda: branding.logo.delete(save=False))
+        self.client.login(username="admin@rct001", password="password")
+
+        resp = self.client.get(
+            reverse("portal:payment_receipt_group", args=["grp-test-0001"]),
+            HTTP_HOST="127.0.0.1",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'class="watermark-logo"')
+        self.assertContains(resp, branding.logo.url)
+        self.assertContains(resp, reverse(
+            "portal:payment_receipt_group_pdf", args=["grp-test-0001"]))
+        self.assertContains(resp, "Download PDF")
+
+    def test_receipt_pdf_downloads_with_shared_watermark_pipeline(self):
+        from unittest import mock
+        self.client.login(username="admin@rct001", password="password")
+        with mock.patch('portal.pdf_brand.add_pdf_watermark_and_footer') as watermark:
+            resp = self.client.get(reverse(
+                "portal:payment_receipt_group_pdf", args=["grp-test-0001"]),
+                HTTP_HOST="127.0.0.1")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+        self.assertIn('filename="fee_receipt_grp-test.pdf"', resp["Content-Disposition"])
+        self.assertTrue(watermark.called)
+
+        from io import BytesIO
+        from pypdf import PdfReader
+        text = ''.join(page.extract_text() or ''
+                       for page in PdfReader(BytesIO(resp.content)).pages)
+        self.assertIn('OFFICIAL FEE PAYMENT RECEIPT', text)
+        self.assertIn('Jane Wanjiku', text)
+        self.assertIn('Tuition', text)
+        self.assertIn('1,500.00', text)
+        self.assertIn('QBT123XYZ', text)
+
+    def test_receipt_pdf_other_school_not_found(self):
+        other = School.objects.create(
+            name="Other School PDF", code="OTH002",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        User.objects.create_user(
+            username="admin@oth002", password="password",
+            role=User.Role.ADMIN, school=other,
+        )
+        self.client.login(username="admin@oth002", password="password")
+        resp = self.client.get(
+            reverse("portal:payment_receipt_group_pdf", args=["grp-test-0001"]),
+            HTTP_HOST="127.0.0.1",
+        )
+        self.assertEqual(resp.status_code, 302)
 
     def test_receipt_not_found_for_unknown_group(self):
         self.client.login(username="admin@rct001", password="password")
