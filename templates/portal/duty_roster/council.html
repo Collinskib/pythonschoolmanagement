@@ -1,0 +1,184 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Prefect Register | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .animated-bg, .grid-overlay, .orb { display:none !important; }
+    .dc-page { background:#f3f4f8; font-family:"IBM Plex Sans",Inter,system-ui,sans-serif; color:#131416; }
+    .dc-shell { max-width:1400px; margin:0 auto; }
+    .dc-card { background:#fff; border:1px solid #eaeaea; border-radius:10px; }
+    .dc-input, .dc-select { width:100%; height:38px; border:1px solid #cdced1; border-radius:7px; background:#fff; padding:0 10px; font-size:13px; color:#131416; transition:border-color .14s ease,box-shadow .14s ease; }
+    .dc-input:focus, .dc-select:focus { border-color:#4f46e5; box-shadow:0 0 0 3px rgba(79,70,229,.12); outline:none; }
+    .dc-label { display:block; font-size:11px; font-weight:700; color:#5d5f60; margin-bottom:5px; }
+    .dc-manual-grid { display:grid; grid-template-columns:1fr 1.35fr auto; gap:12px; align-items:end; }
+    .dc-import-grid { display:grid; grid-template-columns:1fr auto; gap:12px; align-items:end; }
+    .dc-filter-grid { display:grid; grid-template-columns:minmax(240px,1fr) 180px auto; gap:12px; align-items:end; }
+    .dc-filter-actions { display:flex; gap:8px; }
+    .dc-btn, .dc-btn-secondary { height:36px; display:inline-flex; align-items:center; justify-content:center; padding:0 14px; border-radius:7px; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; font-size:12px; font-weight:650; text-decoration:none; border:1px solid #131416; transition:background-color .14s ease,color .14s ease,border-color .14s ease,transform .12s ease; }
+    .dc-btn { background:#131416; color:#fff; }
+    .dc-btn-secondary { background:#fff; color:#131416; border-color:#cdced1; }
+    .dc-btn:active, .dc-btn-secondary:active { transform:scale(.98); }
+    @media (hover: hover) and (pointer: fine) {
+    .dc-btn:hover { background:#2b2d31; }
+    .dc-btn-secondary:hover { border-color:#4f46e5; color:#4f46e5; }
+    }
+    .dc-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .dc-table th { padding:11px 14px; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#5d5f60; background:#fafafa; border-bottom:1px solid #eaeaea; }
+    .dc-table td { padding:12px 14px; vertical-align:middle; border-bottom:1px solid #f0f1f2; }
+    .dc-table tr:last-child td { border-bottom:0; }
+    .dc-pill { display:inline-flex; align-items:center; height:23px; padding:0 8px; border-radius:999px; font-size:11px; font-weight:650; border:1px solid transparent; }
+    .dc-pill-active { color:#1e7b4f; background:#ecfdf5; border-color:#d1fae5; }
+    .dc-pill-inactive { color:#77797c; background:#f3f4f6; border-color:#e5e7eb; }
+    .dc-pill-source { color:#4f46e5; background:#eef2ff; border-color:#e0e7ff; }
+    .dc-section-title { font-size:15px; font-weight:650; letter-spacing:-.01em; margin-bottom:12px; }
+    .dc-enter { animation:dcEnter .22s cubic-bezier(.23,1,.32,1) both; }
+    @keyframes dcEnter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @media (max-width: 800px) {
+        .dc-manual-grid, .dc-import-grid, .dc-filter-grid { grid-template-columns:1fr; }
+        .dc-table thead { display:none; }
+        .dc-table, .dc-table tbody, .dc-table tr, .dc-table td { display:block; width:100%; }
+        .dc-table tr { border-bottom:1px solid #e6e7e9; }
+        .dc-table tr:last-child { border-bottom:0; }
+        .dc-table td { border-bottom:0; padding:10px 14px; }
+        .dc-table td::before { content:attr(data-label); display:block; margin-bottom:5px; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#77797c; }
+        .dc-table td[data-label="Action"]::before { content:none; }
+    }
+    @media (pointer: coarse) {
+        .dc-input, .dc-select { font-size:16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .dc-enter { animation:none; }
+        .dc-input, .dc-select, .dc-btn, .dc-btn-secondary { transition:none; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dc-page min-h-screen">
+    <main class="w-full p-4 md:p-8 lg:p-10">
+        <div class="dc-shell dc-enter">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-6">
+                <div>
+                    <h1 style="font-size:23px;font-weight:650;letter-spacing:-.015em">Prefect register</h1>
+                    <p style="font-size:13px;color:#5d5f60;margin-top:3px">Maintain active student-council members manually or import winners after elections are declared.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a class="dc-btn-secondary" href="{% url 'portal:duty_roster' %}">Duty roster</a>
+                    <a class="dc-btn-secondary" target="_blank" href="{% url 'portal:duty_council_pdf' %}{% if q %}?q={{ q|urlencode }}{% endif %}">Download PDF</a>
+                </div>
+            </div>
+
+            {% if can_manage %}
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+                <section class="dc-card p-4 md:p-5">
+                    <h2 class="dc-section-title">Add manually</h2>
+                    <form method="post" action="{% url 'portal:duty_council_add' %}" class="dc-manual-grid">
+                        {% csrf_token %}
+                        <div>
+                            <label class="dc-label" for="adm">Admission number</label>
+                            <input class="dc-input" id="adm" name="admission_number" required placeholder="e.g. A102">
+                        </div>
+                        <div>
+                            <label class="dc-label" for="position">Position</label>
+                            <input class="dc-input" id="position" name="position" list="position-list" required maxlength="120" placeholder="e.g. School Captain">
+                            <datalist id="position-list">
+                                {% for position in positions %}<option value="{{ position }}">{% endfor %}
+                            </datalist>
+                        </div>
+                        <button class="dc-btn" type="submit">Add member</button>
+                    </form>
+                </section>
+
+                <section class="dc-card p-4 md:p-5">
+                    <h2 class="dc-section-title">Import election winners</h2>
+                    {% if elections %}
+                    <form method="post" action="{% url 'portal:duty_council_import' %}" class="dc-import-grid">
+                        {% csrf_token %}
+                        <div>
+                            <label class="dc-label" for="election_id">Declared election</label>
+                            <select class="dc-select" id="election_id" name="election_id" required>
+                                {% for election in elections %}
+                                <option value="{{ election.pk }}">{{ election.title }}{% if election.voting_closes %} — {{ election.voting_closes|date:'d M Y' }}{% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <button class="dc-btn" type="submit">Import</button>
+                    </form>
+                    <p style="font-size:11px;color:#77797c;margin-top:8px">Already-listed winners are not duplicated; inactive entries are reactivated.</p>
+                    {% else %}
+                    <div style="padding:12px;border:1px dashed #d7d8da;border-radius:8px;color:#6d6f72;font-size:13px">
+                        No declared elections yet. Declare results in Elections, then return here to import the council.
+                    </div>
+                    {% endif %}
+                </section>
+            </div>
+            {% endif %}
+
+            <form method="get" class="dc-card p-4 mb-5" aria-label="Filter prefect register">
+                <div class="dc-filter-grid">
+                    <div>
+                        <label class="dc-label" for="council-q">Search position, student or admission no.</label>
+                        <input class="dc-input" id="council-q" type="search" name="q" value="{{ q }}" placeholder="e.g. School Captain, Mary, A102">
+                    </div>
+                    <div>
+                        <label class="dc-label" for="council-status">Status</label>
+                        <select class="dc-select" id="council-status" name="status">
+                            <option value="active" {% if status == 'active' %}selected{% endif %}>Active</option>
+                            <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>Inactive</option>
+                            <option value="all" {% if status == 'all' %}selected{% endif %}>All</option>
+                        </select>
+                    </div>
+                    <div class="dc-filter-actions">
+                        <button class="dc-btn flex-1" type="submit">Filter</button>
+                        <a class="dc-btn-secondary" href="{% url 'portal:duty_council' %}">Clear</a>
+                    </div>
+                </div>
+            </form>
+
+            <section class="dc-card overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="dc-table">
+                        <thead>
+                            <tr>
+                                <th>Position</th>
+                                <th>Student</th>
+                                <th>Class</th>
+                                <th>Source</th>
+                                <th>Status</th>
+                                {% if can_manage %}<th style="width:100px">Action</th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for member in members %}
+                            <tr>
+                                <td data-label="Position" style="font-weight:650">{{ member.position }}</td>
+                                <td data-label="Student">
+                                    {{ member.student.first_name }} {{ member.student.last_name }}
+                                    <div style="font-size:11px;color:#77797c;margin-top:2px">Adm {{ member.student.admission_number }}</div>
+                                </td>
+                                <td data-label="Class">{{ member.class_label }}</td>
+                                <td data-label="Source"><span class="dc-pill dc-pill-source">{{ member.get_source_display }}</span></td>
+                                <td data-label="Status"><span class="dc-pill {% if member.is_active %}dc-pill-active{% else %}dc-pill-inactive{% endif %}">{% if member.is_active %}Active{% else %}Inactive{% endif %}</span></td>
+                                {% if can_manage %}
+                                <td data-label="Action">
+                                    <form method="post" action="{% url 'portal:duty_council_toggle' member.pk %}">
+                                        {% csrf_token %}
+                                        <button class="dc-btn-secondary" style="height:30px;padding:0 10px" type="submit">{% if member.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                                    </form>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="{% if can_manage %}6{% else %}5{% endif %}" style="text-align:center;padding:44px 16px;color:#77797c">
+                                No council members match. Add one manually or import winners from a declared election.
+                            </td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+{% endblock %}

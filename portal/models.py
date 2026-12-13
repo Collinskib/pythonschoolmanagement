@@ -2706,4 +2706,143 @@ class PlatformUpdateEntry(models.Model):
         return self.title
 
 
+# ----------------------------------------------------------------------
+# Weekly duty roster & student council
+# ----------------------------------------------------------------------
+class StudentCouncilMember(SchoolOwnedModel):
+    """A prefect/student-council office holder.
+
+    Members are either entered manually by the school or imported from a
+    declared election. Position is text (rather than a FK to one election)
+    because manual entries and successive elections reuse the same offices."""
+    class Source(models.TextChoices):
+        MANUAL = 'MANUAL', 'Manual entry'
+        ELECTION = 'ELECTION', 'Election import'
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='council_positions')
+    position = models.CharField(max_length=120)
+    source = models.CharField(max_length=10, choices=Source.choices, default=Source.MANUAL)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['position', 'student__first_name', 'student__last_name']
+        constraints = [
+            models.UniqueConstraint(fields=['school', 'student', 'position'], name='unique_council_position_per_student'),
+        ]
+        indexes = [models.Index(fields=['school', 'is_active'])]
+
+    def clean(self):
+        super().clean()
+        if self.student_id and self.student.school_id != self.school_id:
+            from django.core.exceptions import ValidationError
+            raise ValidationError({'student': 'Student belongs to a different school.'})
+
+    @property
+    def class_label(self):
+        parts = []
+        if self.student.grade:
+            parts.append(self.student.grade.name)
+        if self.student.stream:
+            parts.append(self.student.stream.name)
+        return ' '.join(parts) or '—'
+
+    def __str__(self):
+        return f'{self.student} — {self.position}'
+
+
+class DutyRosterWeek(SchoolOwnedModel):
+    """One weekly duty-roster row, holding any number of teachers and prefects."""
+    week_start = models.DateField()
+    week_end = models.DateField()
+    notes = models.TextField(blank=True)
+    teachers = models.ManyToManyField(
+        TeacherProfile, through='DutyRosterTeacher', blank=True,
+        related_name='duty_roster_weeks')
+    council_members = models.ManyToManyField(
+        StudentCouncilMember, through='DutyRosterPrefect', blank=True,
+        related_name='duty_roster_weeks')
+    created_by = models.ForeignKey('User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-week_start', '-id']
+        constraints = [
+            models.UniqueConstraint(fields=['school', 'week_start', 'week_end'], name='unique_duty_roster_week_per_school'),
+        ]
+        indexes = [
+            models.Index(fields=['school', 'week_start']),
+            models.Index(fields=['school', 'week_end']),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.week_start and self.week_end and self.week_end < self.week_start:
+            from django.core.exceptions import ValidationError
+            raise ValidationError({'week_end': 'The week end date cannot be before the start date.'})
+
+    @property
+    def date_label(self):
+        return f'{self.week_start:%d %b %Y} — {self.week_end:%d %b %Y}'
+
+    def __str__(self):
+        return f'{self.school.code} duty roster {self.date_label}'
+
+
+class DutyRosterTeacher(SchoolOwnedModel):
+    roster = models.ForeignKey(DutyRosterWeek, on_delete=models.CASCADE, related_name='teacher_assignments')
+    teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE, related_name='duty_assignments')
+    responsibility = models.CharField(max_length=160, blank=True)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'teacher__first_name', 'teacher__last_name']
+        constraints = [
+            models.UniqueConstraint(fields=['roster', 'teacher'], name='unique_duty_roster_teacher'),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.roster_id and self.teacher_id and self.roster.school_id != self.teacher.school_id:
+            from django.core.exceptions import ValidationError
+            raise ValidationError({'teacher': 'Teacher belongs to a different school.'})
+
+    def save(self, *args, **kwargs):
+        if self.roster_id and not self.school_id:
+            self.school_id = self.roster.school_id
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.teacher} on duty {self.roster.date_label}'
+
+
+class DutyRosterPrefect(SchoolOwnedModel):
+    roster = models.ForeignKey(DutyRosterWeek, on_delete=models.CASCADE, related_name='prefect_assignments')
+    member = models.ForeignKey(StudentCouncilMember, on_delete=models.CASCADE, related_name='duty_assignments')
+    responsibility = models.CharField(max_length=160, blank=True)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'member__position', 'member__student__first_name']
+        constraints = [
+            models.UniqueConstraint(fields=['roster', 'member'], name='unique_duty_roster_prefect'),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.roster_id and self.member_id and self.roster.school_id != self.member.school_id:
+            from django.core.exceptions import ValidationError
+            raise ValidationError({'member': 'Prefect belongs to a different school.'})
+
+    def save(self, *args, **kwargs):
+        if self.roster_id and not self.school_id:
+            self.school_id = self.roster.school_id
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.member} on duty {self.roster.date_label}'
+
+
 from .models_portals import *  # blueprint v1.0 portals

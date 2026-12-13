@@ -1,0 +1,170 @@
+{% extends "portal/base.html" %}
+
+{% block title %}Duty Roster | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+    .animated-bg, .grid-overlay, .orb { display:none !important; }
+    .dr-page { background:#f3f4f8; font-family:"IBM Plex Sans",Inter,system-ui,sans-serif; color:#131416; }
+    .dr-shell { max-width:1400px; margin:0 auto; }
+    .dr-card { background:#fff; border:1px solid #eaeaea; border-radius:10px; }
+    .dr-btn, .dr-btn-secondary { height:36px; display:inline-flex; align-items:center; justify-content:center; gap:7px; padding:0 14px; border-radius:7px; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; font-size:12px; font-weight:600; text-decoration:none; border:1px solid #131416; transition:background-color .14s ease,color .14s ease,border-color .14s ease,transform .12s ease; }
+    .dr-btn { background:#131416; color:#fff; }
+    .dr-btn-secondary { background:#fff; color:#131416; border-color:#cdced1; }
+    .dr-btn:active, .dr-btn-secondary:active { transform:scale(.98); }
+    @media (hover: hover) and (pointer: fine) {
+    .dr-btn:hover { background:#2b2d31; color:#fff; }
+    .dr-btn-secondary:hover { border-color:#4f46e5; color:#4f46e5; }
+    }
+    .dr-input, .dr-select { width:100%; height:38px; border:1px solid #cdced1; border-radius:7px; background:#fff; padding:0 10px; font-size:13px; color:#131416; transition:border-color .14s ease,box-shadow .14s ease; }
+    .dr-input:focus, .dr-select:focus { border-color:#4f46e5; box-shadow:0 0 0 3px rgba(79,70,229,.12); outline:none; }
+    .dr-label { display:block; font-size:11px; font-weight:700; color:#5d5f60; margin-bottom:5px; }
+    .dr-filter-grid { display:grid; grid-template-columns:minmax(230px,1.8fr) minmax(130px,.7fr) minmax(130px,.7fr) minmax(175px,.95fr) auto; gap:12px; align-items:end; }
+    .dr-filter-actions { display:flex; gap:8px; }
+    .dr-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .dr-table th { padding:11px 14px; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#5d5f60; background:#fafafa; border-bottom:1px solid #eaeaea; }
+    .dr-table td { padding:14px; vertical-align:top; border-bottom:1px solid #f0f1f2; }
+    .dr-table tr:last-child td { border-bottom:0; }
+    .dr-date { min-width:148px; font-weight:650; color:#131416; }
+    .dr-sub { display:block; margin-top:2px; color:#77797c; font-size:11px; font-weight:400; }
+    .dr-person { display:inline-flex; align-items:center; margin:0 5px 5px 0; padding:5px 8px; border-radius:7px; background:#f7f7f9; border:1px solid #eeeef1; font-size:12px; color:#333538; }
+    .dr-person strong { font-weight:650; }
+    .dr-person span { color:#6d6f72; margin-left:4px; }
+    .dr-empty { padding:56px 24px; text-align:center; }
+    .dr-empty-mark { width:56px; height:56px; margin:0 auto 14px; border-radius:16px; background:#f0f1f2; display:flex; align-items:center; justify-content:center; color:#77797c; }
+    .dr-enter { animation:drEnter .22s cubic-bezier(.23,1,.32,1) both; }
+    @keyframes drEnter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @media (max-width: 900px) {
+        .dr-filter-grid { grid-template-columns:1fr 1fr; }
+        .dr-filter-grid > :first-child, .dr-filter-actions { grid-column:1 / -1; }
+    }
+    @media (max-width: 700px) {
+        .dr-filter-grid { grid-template-columns:1fr; }
+        .dr-table thead { display:none; }
+        .dr-table, .dr-table tbody, .dr-table tr, .dr-table td { display:block; width:100%; }
+        .dr-table tr { border-bottom:1px solid #e6e7e9; }
+        .dr-table tr:last-child { border-bottom:0; }
+        .dr-table td { border-bottom:0; padding:10px 14px; }
+        .dr-table td::before { content:attr(data-label); display:block; margin-bottom:5px; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#77797c; }
+        .dr-table td[data-label="Actions"]::before { content:none; }
+        .dr-date { min-width:0; }
+    }
+    @media (pointer: coarse) {
+        .dr-input, .dr-select { font-size:16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .dr-enter { animation:none; }
+        .dr-btn, .dr-btn-secondary, .dr-input, .dr-select { transition:none; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dr-page min-h-screen">
+    <main class="w-full p-4 md:p-8 lg:p-10">
+        <div class="dr-shell dr-enter">
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-6">
+                <div>
+                    <h1 style="font-size:23px;font-weight:650;letter-spacing:-.015em">Weekly duty roster</h1>
+                    <p style="font-size:13px;color:#5d5f60;margin-top:3px">Assign multiple teachers and prefects to each week, then print a school-branded roster.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a class="dr-btn-secondary" href="{% url 'portal:duty_council' %}">Prefect register</a>
+                    <a class="dr-btn-secondary" target="_blank" href="{% url 'portal:duty_roster_pdf' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">Download PDF</a>
+                    {% if can_manage %}<a class="dr-btn" href="{% url 'portal:duty_roster_new' %}">New duty week</a>{% endif %}
+                </div>
+            </div>
+
+            <form method="get" class="dr-card p-4 mb-5" aria-label="Filter duty roster">
+                <div class="dr-filter-grid">
+                    <div>
+                        <label class="dr-label" for="dr-q">Search teacher, prefect, position or admission no.</label>
+                        <input class="dr-input" id="dr-q" type="search" name="q" value="{{ filters.q }}" placeholder="e.g. Jane, School Captain, A102">
+                    </div>
+                    <div>
+                        <label class="dr-label" for="dr-from">From</label>
+                        <input class="dr-input" id="dr-from" type="date" name="from" value="{% if filters.start %}{{ filters.start|date:'Y-m-d' }}{% endif %}">
+                    </div>
+                    <div>
+                        <label class="dr-label" for="dr-to">To</label>
+                        <input class="dr-input" id="dr-to" type="date" name="to" value="{% if filters.end %}{{ filters.end|date:'Y-m-d' }}{% endif %}">
+                    </div>
+                    <div>
+                        <label class="dr-label" for="dr-view">Show</label>
+                        <select class="dr-select" id="dr-view" name="view">
+                            <option value="all" {% if filters.view == 'all' %}selected{% endif %}>Teachers + prefects</option>
+                            <option value="teachers" {% if filters.view == 'teachers' %}selected{% endif %}>Teachers only</option>
+                            <option value="prefects" {% if filters.view == 'prefects' %}selected{% endif %}>Prefects only</option>
+                        </select>
+                    </div>
+                    <div class="dr-filter-actions">
+                        <button type="submit" class="dr-btn flex-1">Filter</button>
+                        <a href="{% url 'portal:duty_roster' %}" class="dr-btn-secondary" aria-label="Clear filters">Clear</a>
+                    </div>
+                </div>
+            </form>
+
+            <section class="dr-card overflow-hidden">
+                {% if rosters %}
+                <div class="overflow-x-auto">
+                    <table class="dr-table">
+                        <thead>
+                            <tr>
+                                <th>Week</th>
+                                {% if filters.view != 'prefects' %}<th>Teachers on duty</th>{% endif %}
+                                {% if filters.view != 'teachers' %}<th>Prefects on duty</th>{% endif %}
+                                {% if can_manage %}<th style="width:110px">Actions</th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for roster in rosters %}
+                            <tr>
+                                <td class="dr-date" data-label="Week">
+                                    {{ roster.week_start|date:'d M Y' }} — {{ roster.week_end|date:'d M Y' }}
+                                    {% if roster.notes %}<span class="dr-sub">{{ roster.notes|truncatewords:12 }}</span>{% endif %}
+                                </td>
+                                {% if filters.view != 'prefects' %}
+                                <td data-label="Teachers on duty">
+                                    {% for assignment in roster.teacher_rows %}
+                                    <span class="dr-person"><strong>{{ assignment.teacher.first_name }} {{ assignment.teacher.last_name }}</strong><span>{{ assignment.teacher.role_title }}</span></span>
+                                    {% empty %}<span style="color:#8a8c8f">No teachers assigned</span>{% endfor %}
+                                </td>
+                                {% endif %}
+                                {% if filters.view != 'teachers' %}
+                                <td data-label="Prefects on duty">
+                                    {% for assignment in roster.prefect_rows %}
+                                    <span class="dr-person"><strong>{{ assignment.member.position }}</strong><span>{{ assignment.member.student.first_name }} {{ assignment.member.student.last_name }} · {{ assignment.member.class_label }}</span></span>
+                                    {% empty %}<span style="color:#8a8c8f">No prefects assigned</span>{% endfor %}
+                                </td>
+                                {% endif %}
+                                {% if can_manage %}
+                                <td data-label="Actions">
+                                    <div class="flex gap-2">
+                                        <a href="{% url 'portal:duty_roster_edit' roster.pk %}" class="dr-btn-secondary" style="height:30px;padding:0 10px">Edit</a>
+                                        <form method="post" action="{% url 'portal:duty_roster_delete' roster.pk %}" onsubmit="return confirm('Delete the duty roster for {{ roster.date_label }}?');">
+                                            {% csrf_token %}
+                                            <button type="submit" class="dr-btn-secondary" style="height:30px;padding:0 10px;color:#b42323">Delete</button>
+                                        </form>
+                                    </div>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="dr-empty">
+                    <div class="dr-empty-mark" aria-hidden="true">
+                        <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    </div>
+                    <h2 style="font-size:17px;font-weight:650">No duty weeks match</h2>
+                    <p style="font-size:13px;color:#5d5f60;margin:4px auto 16px;max-width:420px">Adjust the filters, or create the first weekly roster for your school.</p>
+                    {% if can_manage %}<a class="dr-btn" href="{% url 'portal:duty_roster_new' %}">Create duty week</a>{% endif %}
+                </div>
+                {% endif %}
+            </section>
+        </div>
+    </main>
+</div>
+{% endblock %}
