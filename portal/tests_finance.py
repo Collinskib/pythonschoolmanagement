@@ -111,6 +111,39 @@ class ReceiptPrintTests(TestCase):
         self.assertIn('1,500.00', text)
         self.assertIn('QBT123XYZ', text)
 
+    def test_receipt_names_school_bursar_as_receiver(self):
+        """FB-2026-00206 — receipts name the accountable school bursar,
+        not whichever staff member happened to key in the payment."""
+        bursar_user = User.objects.create_user(
+            username="bursar@rct001", password="password",
+            role=User.Role.SUPPORT_STAFF, school=self.school,
+        )
+        SupportStaffProfile.objects.create(
+            school=self.school, user=bursar_user, full_name="Mary Bursar",
+            role="Bursar", ops_role=OpsRole.BURSAR,
+            phone_number="+254700000003",
+        )
+        self.client.login(username="admin@rct001", password="password")
+
+        resp = self.client.get(
+            reverse("portal:payment_receipt_group", args=["grp-test-0001"]),
+            HTTP_HOST="127.0.0.1",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Mary Bursar")
+
+        pdf = self.client.get(
+            reverse("portal:payment_receipt_group_pdf", args=["grp-test-0001"]),
+            HTTP_HOST="127.0.0.1",
+        )
+        self.assertEqual(pdf.status_code, 200)
+        from io import BytesIO
+        from pypdf import PdfReader
+        text = ''.join(page.extract_text() or ''
+                       for page in PdfReader(BytesIO(pdf.content)).pages)
+        self.assertIn('Mary Bursar', text)
+        self.assertIn('Mary Bursar — Received By', text)
+
     def test_receipt_pdf_other_school_not_found(self):
         other = School.objects.create(
             name="Other School PDF", code="OTH002",

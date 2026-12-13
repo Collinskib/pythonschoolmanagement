@@ -332,6 +332,16 @@ def _school_bursar(school):
             .order_by('created_at').first())
 
 
+def _receipt_received_by_name(school, recorded_by=None):
+    """Name shown as the accountable receiver on official fee receipts."""
+    bursar = _school_bursar(school)
+    if bursar:
+        return bursar.full_name
+    if recorded_by:
+        return recorded_by.get_full_name() or recorded_by.username
+    return ''
+
+
 def _library_admin(user):
     """True for ADMIN or a support-staff member assigned the Librarian role."""
     if user.role == User.Role.ADMIN:
@@ -2882,6 +2892,7 @@ def payment_receipt_group(request, group):
         'group': group,
         'branding': SchoolBranding.objects.filter(school=school).first(),
         'recorded_by': first.recorded_by,
+        'received_by_name': _receipt_received_by_name(school, first.recorded_by),
     })
 
 
@@ -2913,10 +2924,7 @@ def payment_receipt_group_pdf(request, group):
     student = first.student_fee.student
     total = sum(t.amount for t in txns)
     credit_total = sum(t.credited_amount for t in txns)
-    recorded_by = first.recorded_by
-    officer_name = ''
-    if recorded_by:
-        officer_name = recorded_by.get_full_name() or recorded_by.username
+    officer_name = _receipt_received_by_name(school, first.recorded_by)
 
     filename = f'fee_receipt_{group[:8]}.pdf'
     response, doc, elements, styles, _branding = begin_official_pdf(
