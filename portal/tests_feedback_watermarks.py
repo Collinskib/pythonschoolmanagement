@@ -109,3 +109,19 @@ class LogoWatermarkFeedbackTests(ClearanceTestBase):
         self.assertTrue(resp.content.startswith(b'%PDF'))
         self.assertTrue(wm.called)
         self.assertEqual(wm.call_args.kwargs.get('branding'), branding)
+
+    def test_timetable_pages_use_logo_only_as_watermark(self):
+        """FB-2026-00208 — timetable PDFs keep the school logo as the faint
+        page watermark instead of repeating it as a crisp header image."""
+        from unittest import mock
+        from portal import views as portal_views
+
+        branding = self._branding()
+        canvas = mock.Mock()
+        doc = mock.Mock()
+        with mock.patch.object(portal_views, '_draw_timetable_branding_header') as header:
+            with mock.patch.object(portal_views, '_draw_pdf_signature_footer'):
+                portal_views._timetable_page(
+                    canvas, doc, school=self.school, branding=branding)
+        self.assertTrue(header.called)
+        self.assertFalse(header.call_args.kwargs.get('include_logo', True))
