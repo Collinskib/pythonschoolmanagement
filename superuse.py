@@ -43,8 +43,8 @@ def absolute_reset():
     site, _ = Site.objects.get_or_create(pk=1, defaults={'domain': '127.0.0.1:8000', 'name': '127.0.0.1'})
     
     # Replace these with your actual keys
-    CID = 'REMOVED_GOOGLE_CLIENT_ID.apps.googleusercontent.com'
-    SEC = 'REMOVED_GOOGLE_OAUTH_SECRET'
+    CID = os.environ.get('GOOGLE_CLIENT_ID', '')
+    SEC = os.environ.get('GOOGLE_SECRET', '')
 
     app, created = SocialApp.objects.get_or_create(
         provider='google',
