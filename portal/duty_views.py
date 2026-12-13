@@ -236,12 +236,13 @@ def roster_form(request, pk=None):
         if len(valid_teacher_ids) != len(set(teacher_ids)) or len(valid_member_ids) != len(set(member_ids)):
             errors.append('One or more selected people are not available for this school.')
 
-        overlap = DutyRosterWeek.objects.filter(
-            school=school, week_start__lte=week_end, week_end__gte=week_start)
-        if roster:
-            overlap = overlap.exclude(pk=roster.pk)
-        if week_start and week_end and overlap.exists():
-            errors.append(f'Another roster already overlaps {overlap.first().date_label}.')
+        if week_start and week_end:
+            overlap = DutyRosterWeek.objects.filter(
+                school=school, week_start__lte=week_end, week_end__gte=week_start)
+            if roster:
+                overlap = overlap.exclude(pk=roster.pk)
+            if overlap.exists():
+                errors.append(f'Another roster already overlaps {overlap.first().date_label}.')
 
         if errors:
             for error in errors:

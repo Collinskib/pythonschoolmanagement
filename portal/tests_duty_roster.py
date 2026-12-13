@@ -236,3 +236,23 @@ class DutyRosterTestCase(TestCase):
         response = self.client.post(reverse('portal:duty_council_import'), {'election_id': election.pk})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(StudentCouncilMember.objects.filter(school=self.school).count(), 2)
+
+    def test_missing_or_invalid_dates_show_form_errors_not_500(self):
+        self.login_admin()
+        url = reverse('portal:duty_roster_new')
+        for payload in (
+            {'teacher_ids': [str(self.teacher.pk)]},
+            {'week_start': '2026-01-12', 'teacher_ids': [str(self.teacher.pk)]},
+            {'week_start': 'not-a-date', 'week_end': '2026-01-18',
+             'teacher_ids': [str(self.teacher.pk)]},
+        ):
+            response = self.client.post(url, payload)
+            self.assertEqual(response.status_code, 200)
+        self.assertFalse(DutyRosterWeek.objects.filter(school=self.school).exists())
+
+        roster = self.create_roster()
+        response = self.client.post(
+            reverse('portal:duty_roster_edit', args=[roster.pk]),
+            {'week_start': 'not-a-date', 'week_end': '',
+             'teacher_ids': [str(self.teacher.pk)]})
+        self.assertEqual(response.status_code, 200)
