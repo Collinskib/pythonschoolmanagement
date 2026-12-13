@@ -298,6 +298,7 @@ urlpatterns = [
     path('license-certificate/download.pdf', views.license_certificate_pdf, name='license_certificate_pdf'),
     path('finance/student-search/', views.finance_student_search, name='finance_student_search'),
     path('finance/student-fees/<int:student_id>/', views.finance_student_fees, name='finance_student_fees'),
+    path('finance/receipt/<str:group>/pdf/', views.payment_receipt_group_pdf, name='payment_receipt_group_pdf'),
     path('finance/receipt/<str:group>/', views.payment_receipt_group, name='payment_receipt_group'),
     path('finance/transactions/<int:pk>/verify/', views.verify_transaction, name='verify_transaction'),
     path('finance/transactions/<int:pk>/reject/', views.reject_transaction, name='reject_transaction'),

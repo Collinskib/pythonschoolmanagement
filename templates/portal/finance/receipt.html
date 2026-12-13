@@ -7,7 +7,9 @@
 <style>
     body { background: #f8fafc !important; }
     .animated-bg, .grid-overlay, .orb { display: none !important; }
-    .receipt { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; max-width: 640px; margin: 0 auto; padding: 2rem; }
+    .receipt { background: #fff; border: 1px solid #e2e8f0; border-radius: 1rem; max-width: 640px; margin: 0 auto; padding: 2rem; position: relative; overflow: hidden; }
+    .watermark-logo { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 68%; max-height: 62%; object-fit: contain; opacity: .065; pointer-events: none; z-index: 0; }
+    .receipt > *:not(.watermark-logo) { position: relative; z-index: 1; }
     .r-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
     .r-table th { text-align: left; font-size: .65rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b; padding: .5rem .25rem; border-bottom: 2px solid #e2e8f0; }
     .r-table td { padding: .5rem .25rem; border-bottom: 1px solid #f1f5f9; }
@@ -26,6 +28,7 @@
 {% block content %}
 <div class="min-h-screen py-8">
     <div class="receipt">
+        {% if branding and branding.logo %}<img class="watermark-logo" src="{{ branding.logo.url }}" alt="">{% endif %}
         <div class="text-center mb-6">
             {% if branding and branding.logo %}<img src="{{ branding.logo.url }}" alt="" style="height:56px;margin:0 auto .5rem">{% endif %}
             <h1 class="text-xl font-black text-slate-900">{{ branding.report_card_name|default:school.name }}</h1>
@@ -69,6 +72,7 @@
 
         <div class="no-print flex gap-2 justify-center mt-6">
             <button onclick="window.print()" class="px-5 py-2 bg-slate-900 text-white rounded-lg font-bold text-sm">Print</button>
+            <a href="{% url 'portal:payment_receipt_group_pdf' group %}" class="px-5 py-2 bg-emerald-600 text-white rounded-lg font-bold text-sm">Download PDF</a>
             <a href="{% url 'portal:record_payment' %}" class="px-5 py-2 bg-slate-100 text-slate-700 rounded-lg font-bold text-sm">New payment</a>
             <a href="{% url 'portal:student_finance_detail' student.id %}" class="px-5 py-2 bg-slate-100 text-slate-700 rounded-lg font-bold text-sm">Student ledger</a>
         </div>

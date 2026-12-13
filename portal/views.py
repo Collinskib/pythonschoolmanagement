@@ -2886,6 +2886,108 @@ def payment_receipt_group(request, group):
 
 
 @login_required
+def payment_receipt_group_pdf(request, group):
+    """Branded A5 PDF for the same multi-transaction payment receipt."""
+    school = request.user.school
+    txns = (Transaction.objects.filter(school=school, payment_group=group)
+            .select_related('student_fee__student', 'student_fee__fee_structure__category',
+                            'recorded_by'))
+    if not txns.exists():
+        messages.error(request, "Receipt not found.")
+        return redirect('portal:finance_dashboard')
+    first = txns.first()
+    if not _finance_admin(request.user):
+        teacher = getattr(request.user, 'teacher_profile', None)
+        if not _is_class_teacher_of_student(teacher, first.student_fee.student):
+            messages.error(request, "Access Denied.")
+            return redirect('portal:dashboard')
+
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A5
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
+
+    from certificates.receipts import amount_in_words
+    from .pdf_official import begin_official_pdf
+
+    student = first.student_fee.student
+    total = sum(t.amount for t in txns)
+    credit_total = sum(t.credited_amount for t in txns)
+    recorded_by = first.recorded_by
+    officer_name = ''
+    if recorded_by:
+        officer_name = recorded_by.get_full_name() or recorded_by.username
+
+    filename = f'fee_receipt_{group[:8]}.pdf'
+    response, doc, elements, styles, _branding = begin_official_pdf(
+        filename, 'OFFICIAL FEE PAYMENT RECEIPT', school, request.user,
+        pagesize=A5, officer_role='Received By', officer_name=officer_name,
+        officer_user_fallback=False)
+
+    def para(value, style=None):
+        return Paragraph(escape(str(value or '—')), style or styles['OfficialBody'])
+
+    elements.append(Paragraph(
+        f'<b>Receipt:</b> #{escape(group[:8])} &nbsp;&nbsp;|&nbsp;&nbsp; '
+        f'<b>Date:</b> {first.date:%d %b %Y, %H:%M}',
+        styles['Small']))
+    elements.append(Spacer(1, 2*mm))
+    meta = Table([
+        [para('Student', styles['Small']), para(f'{student.first_name} {student.last_name} ({student.admission_number})')],
+        [para('Received by', styles['Small']), para(officer_name)],
+    ], colWidths=[doc.width * 0.25, doc.width * 0.75])
+    meta.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 2),
+    ]))
+    elements.append(meta)
+    elements.append(Spacer(1, 3*mm))
+
+    header = [Paragraph('<b>Invoice / Fee</b>', styles['Small']),
+              Paragraph('<b>Method</b>', styles['Small']),
+              Paragraph('<b>Ref</b>', styles['Small']),
+              Paragraph('<b>Amount</b>', styles['Small'])]
+    data = [header]
+    for txn in txns:
+        fee = txn.student_fee.fee_structure
+        method = txn.get_method_display()
+        if not txn.verified:
+            method += ' (unverified)'
+        data.append([
+            para(f'{fee.category.name} ({fee.term})'),
+            para(method),
+            para(txn.reference or '—'),
+            para(f'KES {txn.amount:,.2f}'),
+        ])
+    table = Table(data, repeatRows=1, colWidths=[
+        doc.width * 0.39, doc.width * 0.20, doc.width * 0.21, doc.width * 0.20])
+    table.setStyle(TableStyle([
+        ('GRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#d7dce3')),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f0f4f8')),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('ALIGN', (3, 1), (3, -1), 'RIGHT'),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(table)
+    elements.append(Spacer(1, 3*mm))
+    elements.append(Paragraph(
+        f'<b>Total received:</b> KES {total:,.2f}', styles['OfficialSection']))
+    if credit_total:
+        elements.append(Paragraph(
+            f'<b>Carried forward as credit:</b> KES {credit_total:,.2f}',
+            styles['OfficialBody']))
+    elements.append(Paragraph(
+        f'<b>Amount in words:</b> {escape(amount_in_words(total).capitalize())}',
+        styles['Small']))
+    doc.build(elements)
+    return response
+
+
+@login_required
 @require_POST
 def verify_transaction(request, pk):
     """Match an unverified deposit — posts the payment to the student ledger."""
