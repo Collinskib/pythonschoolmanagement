@@ -1,5 +1,19 @@
 {% extends "portal/base.html" %}
 {% block title %}Boarding Section{% endblock %}
+{% block extra_css %}
+<style>
+  @media (pointer: coarse) {
+    .boarding-filter select { font-size:16px; min-height:44px; }
+    .boarding-filter button, .boarding-filter a { min-height:44px; touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  }
+  .boarding-filter button, .boarding-filter a { transition:background-color .14s cubic-bezier(.23,1,.32,1),border-color .14s cubic-bezier(.23,1,.32,1),color .14s cubic-bezier(.23,1,.32,1),transform .12s cubic-bezier(.23,1,.32,1); }
+  .boarding-filter button:active, .boarding-filter a:active { transform:scale(.98); }
+  @media (prefers-reduced-motion: reduce) {
+    .boarding-filter button, .boarding-filter a { transition:none; }
+    .boarding-filter button:active, .boarding-filter a:active { transform:none; }
+  }
+</style>
+{% endblock %}
 {% block content %}
 <div class="max-w-6xl mx-auto px-4 py-8">
   {% include "portal/students/_tabs.html" %}
@@ -45,12 +59,12 @@
     <div class="p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-xl font-black text-slate-900">Student house register</h2>
-        <p class="text-sm text-slate-500">Filter the full student list by grade, stream and boarding house.</p>
+        <p class="text-sm text-slate-500">Generate boarder or day-scholar lists by grade, stream, gender or the whole school.</p>
       </div>
       <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-black">{{ students.count }} student{{ students.count|pluralize }}</span>
     </div>
 
-    <form method="get" class="grid md:grid-cols-5 gap-3 p-4 bg-slate-50 border-b border-slate-100">
+    <form method="get" class="boarding-filter grid md:grid-cols-6 gap-3 p-4 bg-slate-50 border-b border-slate-100">
       <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Grade
         <select name="grade" class="mt-1 w-full rounded-xl border-slate-300 text-sm normal-case font-semibold">
           <option value="">All grades</option>
@@ -63,14 +77,22 @@
           {% for stream in streams %}<option value="{{ stream.pk }}" {% if selected_stream == stream.pk %}selected{% endif %}>{{ stream.grade.name }} {{ stream.name }}</option>{% endfor %}
         </select>
       </label>
-      <label class="text-xs font-bold uppercase tracking-wider text-slate-500">House
-        <select name="house" class="mt-1 w-full rounded-xl border-slate-300 text-sm normal-case font-semibold">
-          <option value="">All houses</option>
-          <option value="unassigned" {% if selected_house == 'unassigned' %}selected{% endif %}>Unassigned</option>
-          {% for house in houses %}<option value="{{ house.pk }}" {% if selected_house == house.pk %}selected{% endif %}>{{ house.name }}</option>{% endfor %}
+      <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Residence
+        <select name="residence" class="mt-1 w-full rounded-xl border-slate-300 text-sm normal-case font-semibold">
+          <option value="all" {% if selected_residence == 'all' %}selected{% endif %}>Everyone</option>
+          <option value="boarders" {% if selected_residence == 'boarders' %}selected{% endif %}>Boarders — all houses</option>
+          <option value="dayscholars" {% if selected_residence == 'dayscholars' %}selected{% endif %}>Day scholars</option>
+          {% for house in houses %}<option value="house:{{ house.pk }}" {% if selected_house == house.pk %}selected{% endif %}>{{ house.name }} only</option>{% endfor %}
         </select>
       </label>
-      <div class="flex items-end gap-2 md:col-span-2">
+      <label class="text-xs font-bold uppercase tracking-wider text-slate-500">Gender
+        <select name="gender" class="mt-1 w-full rounded-xl border-slate-300 text-sm normal-case font-semibold">
+          <option value="">All genders</option>
+          <option value="M" {% if selected_gender == 'M' %}selected{% endif %}>Male</option>
+          <option value="F" {% if selected_gender == 'F' %}selected{% endif %}>Female</option>
+        </select>
+      </label>
+      <div class="flex flex-wrap items-end gap-2 md:col-span-2">
         <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-black uppercase tracking-wider">Filter</button>
         <a href="{% url 'portal:boarding_section' %}" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-600 text-xs font-black uppercase tracking-wider">Reset</a>
         <button type="submit" formaction="{% url 'portal:boarding_students_pdf' %}" class="ml-auto px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black uppercase tracking-wider">Download PDF</button>
@@ -80,7 +102,7 @@
     <div class="overflow-x-auto">
       <table class="min-w-full text-sm">
         <thead class="bg-white text-xs uppercase tracking-wider text-slate-500 border-b border-slate-100">
-          <tr><th class="p-3 text-left">Adm No</th><th class="p-3 text-left">Student</th><th class="p-3 text-left">Gender</th><th class="p-3 text-left">Grade</th><th class="p-3 text-left">Stream</th><th class="p-3 text-left">House</th><th class="p-3 text-left">Supervisor</th></tr>
+          <tr><th class="p-3 text-left">Adm No</th><th class="p-3 text-left">Student</th><th class="p-3 text-left">Gender</th><th class="p-3 text-left">Grade</th><th class="p-3 text-left">Stream</th><th class="p-3 text-left">Residence</th><th class="p-3 text-left">Supervisor</th></tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
           {% for st in students %}
@@ -90,7 +112,7 @@
               <td class="p-3">{{ st.get_gender_display|default:"—" }}</td>
               <td class="p-3">{{ st.grade.name|default:"—" }}</td>
               <td class="p-3">{{ st.stream.name|default:"—" }}</td>
-              <td class="p-3 font-bold {% if st.boarding_house %}text-emerald-700{% else %}text-slate-400{% endif %}">{{ st.boarding_house.name|default:"Unassigned" }}</td>
+              <td class="p-3 font-bold {% if st.boarding_house %}text-emerald-700{% else %}text-slate-400{% endif %}">{{ st.boarding_house.name|default:"Day scholar" }}</td>
               <td class="p-3">{{ st.boarding_house.supervisor_name|default:"—" }}</td>
             </tr>
           {% empty %}

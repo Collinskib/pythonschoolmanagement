@@ -128,6 +128,50 @@ class StudentAdministrationTests(PlatformUpdateV12Base):
         )
         self.assertContains(resp, 'Download PDF')
 
+    def test_boarding_register_separates_day_scholars_and_boarders_by_gender(self):
+        house = BoardingHouse.objects.create(school=self.school, name='Kilimanjaro')
+        self.student.boarding_house = house
+        self.student.save(update_fields=['boarding_house'])
+        Student.objects.create(
+            school=self.school, first_name='Brian', last_name='Otieno',
+            admission_number='PL002', gender='M', grade=self.grade,
+            stream=self.stream, boarding_house=house,
+        )
+        Student.objects.create(
+            school=self.school, first_name='Cynthia', last_name='Wanjiku',
+            admission_number='PL003', gender='F', grade=self.grade2,
+            stream=self.stream2,
+        )
+        Student.objects.create(
+            school=self.school, first_name='Daniel', last_name='Mwangi',
+            admission_number='PL004', gender='M', grade=self.grade,
+            stream=self.stream,
+        )
+
+        resp = self.client.get(reverse('portal:boarding_section'), {'residence': 'boarders'})
+        self.assertEqual(
+            [st.admission_number for st in resp.context['students']],
+            ['PL001', 'PL002'],
+        )
+        resp = self.client.get(reverse('portal:boarding_section'), {'residence': 'dayscholars'})
+        self.assertEqual(
+            [st.admission_number for st in resp.context['students']],
+            ['PL004', 'PL003'],
+        )
+        self.assertContains(resp, 'Day scholar')
+        resp = self.client.get(reverse('portal:boarding_section'), {
+            'residence': 'dayscholars', 'gender': 'F',
+        })
+        self.assertEqual(
+            [st.admission_number for st in resp.context['students']],
+            ['PL003'],
+        )
+        resp = self.client.get(reverse('portal:boarding_section'), {'house': 'unassigned'})
+        self.assertEqual(
+            [st.admission_number for st in resp.context['students']],
+            ['PL004', 'PL003'],
+        )
+
     def test_boarding_pdf_uses_shared_branded_register_and_filtered_rows(self):
         house = BoardingHouse.objects.create(
             school=self.school, name='Kilimanjaro', supervisor_name='Mrs. Odhiambo',
@@ -140,6 +184,11 @@ class StudentAdministrationTests(PlatformUpdateV12Base):
             admission_number='PL002', gender='M', grade=self.grade,
             stream=self.stream, boarding_house=other_house,
         )
+        Student.objects.create(
+            school=self.school, first_name='Cynthia', last_name='Wanjiku',
+            admission_number='PL003', gender='F', grade=self.grade2,
+            stream=self.stream2,
+        )
 
         with mock.patch('portal.views._branded_register_pdf') as branded_pdf:
             branded_pdf.return_value = HttpResponse(content_type='application/pdf')
@@ -151,13 +200,26 @@ class StudentAdministrationTests(PlatformUpdateV12Base):
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(branded_pdf.called)
         args = branded_pdf.call_args.args
-        self.assertEqual(args[1], 'BOARDING HOUSE STUDENT LIST')
+        self.assertEqual(args[1], 'KILIMANJARO BOARDERS LIST')
         rows = args[3]
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0][1], 'PL001')
         self.assertEqual(rows[0][2], 'Amina Njoroge')
         self.assertEqual(rows[0][6], 'Kilimanjaro')
         self.assertEqual(rows[0][7], 'Mrs. Odhiambo')
+
+        with mock.patch('portal.views._branded_register_pdf') as branded_pdf:
+            branded_pdf.return_value = HttpResponse(content_type='application/pdf')
+            resp = self.client.get(reverse('portal:boarding_students_pdf'), {
+                'residence': 'dayscholars', 'gender': 'F',
+            })
+        self.assertEqual(resp.status_code, 200)
+        args = branded_pdf.call_args.args
+        self.assertEqual(args[1], 'DAY SCHOLARS LIST')
+        rows = args[3]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][1], 'PL003')
+        self.assertEqual(rows[0][6], 'Day scholar')
 
     def test_boarding_pdf_downloads_as_pdf(self):
         resp = self.client.get(reverse('portal:boarding_students_pdf'))

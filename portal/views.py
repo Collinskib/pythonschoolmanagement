@@ -24752,7 +24752,12 @@ def move_students(request):
 
 
 def _boarding_filter_state(school, params):
-    """Shared grade/stream/house filters for the boarding register page and PDF."""
+    """Shared grade/stream/residence/gender filters for the register page and PDF.
+
+    Learners without a boarding house are day scholars. `residence` is the
+    current single-select filter (`boarders`, `dayscholars`, `house:<id>`);
+    the older `house` query parameter is still accepted for existing links.
+    """
     def clean_id(value):
         try:
             return int(value)
@@ -24761,8 +24766,22 @@ def _boarding_filter_state(school, params):
 
     selected_grade = clean_id(params.get('grade'))
     selected_stream = clean_id(params.get('stream'))
+    selected_gender = (params.get('gender') or '').upper()
+    if selected_gender not in ('M', 'F'):
+        selected_gender = ''
+
+    selected_house = None
+    residency = 'all'
+    raw_residence = (params.get('residence') or '').strip()
     raw_house = params.get('house')
-    selected_house = 'unassigned' if raw_house == 'unassigned' else clean_id(raw_house)
+    if raw_residence in ('boarders', 'dayscholars'):
+        residency = raw_residence
+    elif raw_residence.startswith('house:'):
+        selected_house = clean_id(raw_residence.split(':', 1)[1])
+    elif raw_house == 'unassigned':
+        residency = 'dayscholars'
+    elif raw_house:
+        selected_house = clean_id(raw_house)
 
     students = (Student.objects
                 .filter(school=school, is_removed=False, is_alumni=False)
@@ -24771,17 +24790,31 @@ def _boarding_filter_state(school, params):
         students = students.filter(grade_id=selected_grade)
     if selected_stream:
         students = students.filter(stream_id=selected_stream)
-    if selected_house == 'unassigned':
-        students = students.filter(boarding_house__isnull=True)
-    elif selected_house:
+    if selected_gender:
+        students = students.filter(gender=selected_gender)
+    if selected_house:
         students = students.filter(boarding_house_id=selected_house)
+    elif residency == 'dayscholars':
+        students = students.filter(boarding_house__isnull=True)
+    elif residency == 'boarders':
+        students = students.filter(boarding_house__isnull=False)
     students = students.order_by(
         'boarding_house__name', 'grade__sequence', 'stream__name',
         'first_name', 'last_name')
+
+    if selected_house:
+        selected_residence = f'house:{selected_house}'
+    elif residency != 'all':
+        selected_residence = residency
+    else:
+        selected_residence = 'all'
     return students, {
         'selected_grade': selected_grade,
         'selected_stream': selected_stream,
+        'selected_gender': selected_gender,
         'selected_house': selected_house,
+        'selected_residency': residency,
+        'selected_residence': selected_residence,
     }
 
 
@@ -24817,11 +24850,11 @@ def boarding_section(request):
 
 @login_required
 def boarding_students_pdf(request):
-    """Branded PDF register of learners and their boarding-house allocation."""
+    """Branded PDF register of boarders and/or day scholars."""
     if not _student_tool_allowed(request):
         return _student_tool_denied(request)
     school = request.user.school
-    students, _filters = _boarding_filter_state(school, request.GET)
+    students, filters = _boarding_filter_state(school, request.GET)
     rows = []
     for i, st in enumerate(students, 1):
         rows.append([
@@ -24831,14 +24864,35 @@ def boarding_students_pdf(request):
             st.get_gender_display() if st.gender else '—',
             st.grade.name if st.grade else '—',
             st.stream.name if st.stream else '—',
-            st.boarding_house.name if st.boarding_house else 'Unassigned',
+            st.boarding_house.name if st.boarding_house else 'Day scholar',
             (st.boarding_house.supervisor_name or '—') if st.boarding_house else '—',
         ])
-    log_activity(request, 'Exported boarding student list PDF', category='OTHER')
+
+    selected_house = None
+    if filters['selected_house']:
+        selected_house = BoardingHouse.objects.filter(
+            school=school, pk=filters['selected_house']).first()
+    if filters['selected_residency'] == 'dayscholars':
+        title = 'DAY SCHOLARS LIST'
+        filename = f'Day_Scholars_{school.code}.pdf'
+    elif selected_house:
+        title = f'{selected_house.name.upper()} BOARDERS LIST'
+        safe_house = re.sub(r'[^A-Za-z0-9]+', '_', selected_house.name).strip('_') or 'House'
+        filename = f'{safe_house}_Boarders_{school.code}.pdf'
+    elif filters['selected_residency'] == 'boarders':
+        title = 'BOARDERS LIST'
+        filename = f'Boarders_{school.code}.pdf'
+    else:
+        title = 'BOARDING AND DAY SCHOLAR STUDENT LIST'
+        filename = f'Boarding_Day_Scholars_{school.code}.pdf'
+
+    log_activity(
+        request, 'Exported boarding student list PDF',
+        f'{title}; rows={len(rows)}', category='OTHER')
     return _branded_register_pdf(
-        request, 'BOARDING HOUSE STUDENT LIST',
-        ['#', 'Adm No', 'Student', 'Gender', 'Grade', 'Stream', 'House', 'Supervisor'],
-        rows, f'Boarding_Students_{school.code}.pdf',
+        request, title,
+        ['#', 'Adm No', 'Student', 'Gender', 'Grade', 'Stream', 'Residence', 'Supervisor'],
+        rows, filename,
         col_widths=[10*mm, 22*mm, 58*mm, 18*mm, 25*mm, 25*mm, 45*mm, None])
 
 
