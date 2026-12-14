@@ -6,7 +6,17 @@ DEPLOYPATH=/home/jxfkouen/mwalimu_ease/
 REPOPATH=/home/jxfkouen/repositories/mwalimu_ease/
 
 cd "$REPOPATH"
-git pull origin main
+# `git pull` aborts when the server clone has diverged from origin/main
+# (local commits made on the box), which silently stops every deploy.
+# Fetch + reset to origin/main is deterministic: the deployed tree is
+# always exactly the pushed commit. The timestamped backup branch keeps
+# any server-side commits recoverable, and the stash preserves dirty
+# tracked files. Untracked files (.env, media/, uploads/, venv/) are
+# untouched by reset.
+git fetch origin main
+git branch "backup/pre-deploy-$(date +%Y%m%d-%H%M%S)" HEAD 2>/dev/null || true
+git stash push -m "pre-deploy backup" 2>/dev/null || true
+git reset --hard origin/main
 
 # NOTE: leading '/' anchors excludes to the transfer root — bare patterns
 # like 'public/' would also exclude templates/portal/public/ etc.
