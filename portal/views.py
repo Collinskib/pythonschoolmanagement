@@ -9696,6 +9696,7 @@ def teacher_list(request):
             Q(user__email__icontains=teacher_query)
         )
     teachers = list(teacher_qs)
+    class_teacher_count = sum(1 for t in teachers if t.is_class_teacher)
     pending_resets = PasswordResetRequest.objects.filter(
         school=request.user.school, status=PasswordResetRequest.Status.PENDING
     ).count()
@@ -9711,6 +9712,7 @@ def teacher_list(request):
                 })
     return render(request, 'portal/teachers/teacher_list.html', {
         'teachers': teachers, 'school': request.user.school,
+        'class_teacher_count': class_teacher_count,
         'teacher_search_query': teacher_query,
         'pending_resets': pending_resets,
         'msg_targets': msg_targets,
@@ -19660,9 +19662,12 @@ def teachers_list_pdf(request):
         return redirect('portal:parent_dashboard')
 
     school = request.user.school
+    class_teachers_only = request.GET.get('class_teachers') == '1'
     teachers = (TeacherProfile.objects.filter(school=school)
                 .select_related('user', 'assigned_grade', 'assigned_stream')
                 .order_by('first_name', 'last_name'))
+    if class_teachers_only:
+        teachers = teachers.filter(is_class_teacher=True)
     subjects = defaultdict(set)
     for a in (SubjectAssignment.objects.filter(school=school)
               .select_related('subject')):
@@ -19684,10 +19689,15 @@ def teachers_list_pdf(request):
             ', '.join(sorted(subjects.get(t.pk, ()))) or '—',
             class_role or '—',
         ])
+    title = 'CLASS TEACHERS LIST' if class_teachers_only else 'TEACHING STAFF LIST'
+    filename = (
+        f'Class_Teachers_List_{school.code}.pdf'
+        if class_teachers_only else f'Teachers_List_{school.code}.pdf'
+    )
     return _branded_register_pdf(
-        request, 'TEACHING STAFF LIST',
+        request, title,
         ['#', 'Teacher', 'Username', 'Phone', 'Subjects', 'Class Teacher'],
-        rows, f'Teachers_List_{school.code}.pdf',
+        rows, filename,
         col_widths=[10*mm, 55*mm, 40*mm, 32*mm, None, 40*mm])
 
 

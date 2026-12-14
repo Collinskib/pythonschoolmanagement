@@ -73,3 +73,68 @@ class TeacherSignaturesTests(TestCase):
         self.client.login(username="t@sig001", password="password")
         resp = self.client.get(reverse('portal:teacher_signatures'))
         self.assertEqual(resp.status_code, 302)
+
+
+class ClassTeachersRegistryTests(TestCase):
+    def setUp(self):
+        self.school = School.objects.create(
+            name="Class Teacher School", code="CT001",
+            approval_status=School.ApprovalStatus.APPROVED,
+        )
+        self.admin = User.objects.create_user(
+            username="admin@ct001", password="password",
+            role=User.Role.ADMIN, school=self.school,
+        )
+        self.class_teacher = TeacherProfile.objects.create(
+            school=self.school, first_name="Alice", last_name="Class",
+            is_class_teacher=True,
+        )
+        self.other_teacher = TeacherProfile.objects.create(
+            school=self.school, first_name="Brian", last_name="Plain",
+        )
+        self.client.login(username="admin@ct001", password="password")
+
+    def test_registry_has_class_teacher_tab_and_download_link(self):
+        resp = self.client.get(reverse('portal:teacher_list'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'data-filter="class-teachers"')
+        self.assertContains(resp, 'Download class teachers only')
+        self.assertContains(resp, 'data-class-teacher="1"', count=1)
+        self.assertContains(resp, 'data-class-teacher="0"', count=1)
+
+    def test_class_teachers_pdf_includes_only_class_teachers(self):
+        from unittest.mock import patch
+        from django.http import HttpResponse
+
+        captured = {}
+
+        def fake_pdf(request, title, headers, rows, filename, col_widths=None):
+            captured.update(title=title, rows=rows, filename=filename)
+            return HttpResponse(b'pdf', content_type='application/pdf')
+
+        with patch('portal.views._branded_register_pdf', side_effect=fake_pdf):
+            resp = self.client.get(reverse('portal:teachers_list_pdf') + '?class_teachers=1')
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(captured['title'], 'CLASS TEACHERS LIST')
+        self.assertEqual(captured['filename'], 'Class_Teachers_List_CT001.pdf')
+        names = [row[1] for row in captured['rows']]
+        self.assertEqual(names, ['Alice Class'])
+
+    def test_full_staff_pdf_still_includes_all_teachers(self):
+        from unittest.mock import patch
+        from django.http import HttpResponse
+
+        captured = {}
+
+        def fake_pdf(request, title, headers, rows, filename, col_widths=None):
+            captured.update(title=title, rows=rows, filename=filename)
+            return HttpResponse(b'pdf', content_type='application/pdf')
+
+        with patch('portal.views._branded_register_pdf', side_effect=fake_pdf):
+            resp = self.client.get(reverse('portal:teachers_list_pdf'))
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(captured['title'], 'TEACHING STAFF LIST')
+        names = [row[1] for row in captured['rows']]
+        self.assertEqual(names, ['Alice Class', 'Brian Plain'])

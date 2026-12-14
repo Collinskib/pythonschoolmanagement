@@ -28,6 +28,12 @@ document.addEventListener('click', e => {
     .tl-search input { border:1px solid #cdced1 !important; border-radius:6px !important; font-size:14px !important; font-weight:400 !important; background:#fff !important; padding:8px 12px 8px 34px !important; }
     .tl-search input:focus { border-color:#4f46e5 !important; box-shadow:0 0 0 3px rgba(79,70,229,.13); }
     .tl-badge { display:inline-block; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#c4242a; color:#fff; font-size:11px; font-weight:600; text-align:center; line-height:18px; }
+    .tl-tabs { display:inline-flex; gap:4px; background:#fff; border:1px solid #eaeaea; border-radius:8px; padding:4px; margin-bottom:14px; }
+    .tl-tab { border:0; border-radius:6px; background:transparent; color:#5d5f60; cursor:pointer; font-size:12px; font-weight:600; padding:7px 12px; }
+    .tl-tab:hover { color:#4f46e5; }
+    .tl-tab.active { background:#131416; color:#fff; }
+    .tl-tab-count { display:inline-block; min-width:18px; margin-left:5px; padding:1px 5px; border-radius:8px; background:#f0f1f2; color:#5d5f60; font-size:10px; }
+    .tl-tab.active .tl-tab-count { background:rgba(255,255,255,.18); color:#fff; }
     .tl-menu { position:relative; }
     .tl-menu summary { list-style:none; cursor:pointer; height:34px; display:inline-flex; align-items:center; gap:6px; padding:0 14px; border:1px solid #cdced1; border-radius:6px; font-size:12px; font-weight:500; color:#131416; background:#fff; user-select:none; }
     .tl-menu summary::-webkit-details-marker { display:none; }
@@ -72,6 +78,7 @@ document.addEventListener('click', e => {
                             {% endif %}
                             <a href="{% url 'portal:staff_id_cards_pdf' %}?preview=1">Print staff IDs</a>
                             <a href="{% url 'portal:teachers_list_pdf' %}" target="_blank">Download list (PDF)</a>
+                            <a href="{% url 'portal:teachers_list_pdf' %}?class_teachers=1" target="_blank">Download class teachers only</a>
                             {% endif %}
                             <button type="button" onclick="openBulkUploadModal()">Bulk upload (Excel)</button>
                             <a href="{% url 'portal:bulk_upload_teachers_ai' %}">Bulk upload with AI</a>
@@ -82,6 +89,16 @@ document.addEventListener('click', e => {
                     </details>
                     <a href="{% url 'portal:add_teacher' %}" class="tl-primary">Add teacher</a>
                 </div>
+            </div>
+
+            <!-- Registry tabs -->
+            <div class="tl-tabs" role="tablist" aria-label="Staff registry filter">
+                <button type="button" class="tl-tab active" data-filter="all" role="tab" aria-selected="true">
+                    All staff <span class="tl-tab-count">{{ teachers|length }}</span>
+                </button>
+                <button type="button" class="tl-tab" data-filter="class-teachers" role="tab" aria-selected="false">
+                    Class teachers <span class="tl-tab-count">{{ class_teacher_count }}</span>
+                </button>
             </div>
 
             <!-- Search Bar -->
@@ -100,7 +117,7 @@ document.addEventListener('click', e => {
             <!-- Teachers Grid -->
             <div id="teacherGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {% for t in teachers %}
-                <div class="teacher-card p-6 flex flex-col h-full teacher-item" data-name="{{ t.first_name }} {{ t.last_name }}" data-username="{{ t.user.username }}">
+                <div class="teacher-card p-6 flex flex-col h-full teacher-item" data-name="{{ t.first_name }} {{ t.last_name }}" data-username="{{ t.user.username }}" data-class-teacher="{{ t.is_class_teacher|yesno:'1,0' }}">
                     {% with ribbon=t.ribbon %}
                     {% if ribbon %}
                     <span class="card-ribbon" style="background:{{ ribbon.colour }};" title="{{ ribbon.title }}">{{ ribbon.label }}</span>
@@ -643,32 +660,51 @@ document.addEventListener('click', e => {
         const teacherItems = document.querySelectorAll('.teacher-item');
         const noResults = document.getElementById('noResults');
         const teacherGrid = document.getElementById('teacherGrid');
+        const tabs = document.querySelectorAll('.tl-tab');
+        let activeFilter = 'all';
 
-        if (searchInput) {
-            searchInput.addEventListener('input', function() {
-                const query = this.value.toLowerCase().trim();
-                let visibleCount = 0;
+        function applyTeacherFilters() {
+            const query = (searchInput ? searchInput.value : '').toLowerCase().trim();
+            let visibleCount = 0;
 
-                teacherItems.forEach(item => {
-                    const name = item.getAttribute('data-name').toLowerCase();
-                    const username = item.getAttribute('data-username').toLowerCase();
-                    
-                    if (name.includes(query) || username.includes(query)) {
-                        item.style.display = '';
-                        visibleCount++;
-                    } else {
-                        item.style.display = 'none';
-                    }
-                });
+            teacherItems.forEach(item => {
+                const name = item.getAttribute('data-name').toLowerCase();
+                const username = item.getAttribute('data-username').toLowerCase();
+                const isClassTeacher = item.getAttribute('data-class-teacher') === '1';
+                const matchesTab = activeFilter === 'all' || isClassTeacher;
+                const matchesSearch = !query || name.includes(query) || username.includes(query);
 
-                if (visibleCount === 0 && query !== '') {
-                    noResults.classList.remove('hidden');
-                    teacherGrid.classList.add('hidden');
+                if (matchesTab && matchesSearch) {
+                    item.style.display = '';
+                    visibleCount++;
                 } else {
-                    noResults.classList.add('hidden');
-                    teacherGrid.classList.remove('hidden');
+                    item.style.display = 'none';
                 }
             });
+
+            if (visibleCount === 0 && (query !== '' || activeFilter !== 'all')) {
+                noResults.classList.remove('hidden');
+                teacherGrid.classList.add('hidden');
+            } else {
+                noResults.classList.add('hidden');
+                teacherGrid.classList.remove('hidden');
+            }
+        }
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', function() {
+                activeFilter = this.getAttribute('data-filter');
+                tabs.forEach(t => {
+                    const active = t === this;
+                    t.classList.toggle('active', active);
+                    t.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                applyTeacherFilters();
+            });
+        });
+
+        if (searchInput) {
+            searchInput.addEventListener('input', applyTeacherFilters);
         }
     });
 </script>
