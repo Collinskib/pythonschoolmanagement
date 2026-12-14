@@ -9279,7 +9279,7 @@ def parent_list_pdf(request):
     branding = SchoolBranding.objects.filter(school=school).first()
     page = partial(
         _draw_timetable_branding_header, school=school, branding=branding,
-        include_logo=False)
+        include_logo=True)
     doc.build(story, onFirstPage=page, onLaterPages=page)
     log_activity(request, f"Parents list PDF generated ({scope_label})", category='OTHER')
     return response

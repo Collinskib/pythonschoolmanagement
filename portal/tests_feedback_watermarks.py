@@ -110,6 +110,21 @@ class LogoWatermarkFeedbackTests(ClearanceTestBase):
         self.assertTrue(wm.called)
         self.assertEqual(wm.call_args.kwargs.get('branding'), branding)
 
+    def test_parents_list_pdf_includes_logo_in_header(self):
+        """FB-2026-00225 — the parents register uses the same branded header
+        as other official PDFs, including the crisp school logo."""
+        from unittest import mock
+
+        self._branding()
+        self.login_admin()
+        with mock.patch('portal.views._draw_timetable_branding_header') as header:
+            resp = self.client.get(reverse('portal:parent_list_pdf'))
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.content.startswith(b'%PDF'))
+        self.assertTrue(header.called)
+        self.assertTrue(header.call_args.kwargs.get('include_logo'))
+
     def test_timetable_pages_include_logo_in_header_and_watermark(self):
         """FB-2026-00220 — timetable PDFs keep the faint watermark and also
         show the crisp school logo in the official header."""
