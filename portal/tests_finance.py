@@ -1,3 +1,4 @@
+import base64
 from decimal import Decimal
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -9,6 +10,11 @@ from .models import (
     GradeDefinition, LedgerEntry, OpsRole, School, SchoolBranding,
     StreamDefinition, Student, StudentFee, SupportStaffProfile, TeacherProfile,
     Transaction, User,
+)
+
+# 1x1 transparent PNG
+_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 )
 
 
@@ -143,6 +149,91 @@ class ReceiptPrintTests(TestCase):
                        for page in PdfReader(BytesIO(pdf.content)).pages)
         self.assertIn('Mary Bursar', text)
         self.assertIn('Mary Bursar — Received By', text)
+
+    def test_bursar_signature_appears_on_html_and_pdf_receipt(self):
+        """FB-2026-00219 — the bursar's uploaded signature prints with their
+        name on the on-screen receipt and is embedded in the PDF receipt."""
+        bursar_user = User.objects.create_user(
+            username="signed.bursar@rct001", password="password",
+            role=User.Role.SUPPORT_STAFF, school=self.school,
+        )
+        bursar = SupportStaffProfile.objects.create(
+            school=self.school, user=bursar_user, full_name="Mary Bursar",
+            role="Bursar", ops_role=OpsRole.BURSAR,
+            phone_number="+254700000004",
+            signature=SimpleUploadedFile('sig.png', _PNG, content_type='image/png'),
+        )
+        self.addCleanup(lambda: bursar.signature.delete(save=False))
+        self.client.login(username="admin@rct001", password="password")
+
+        resp = self.client.get(
+            reverse("portal:payment_receipt_group", args=["grp-test-0001"]),
+            HTTP_HOST="127.0.0.1",
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, bursar.signature.url)
+        self.assertContains(resp, "Mary Bursar — Received By")
+
+        pdf = self.client.get(
+            reverse("portal:payment_receipt_group_pdf", args=["grp-test-0001"]),
+            HTTP_HOST="127.0.0.1",
+        )
+        self.assertEqual(pdf.status_code, 200)
+        from io import BytesIO
+        from pypdf import PdfReader
+        page = PdfReader(BytesIO(pdf.content)).pages[0]
+        resources = page.get('/Resources') or {}
+        xobjects = resources.get('/XObject')
+        if xobjects:
+            xobjects = xobjects.get_object()
+        self.assertTrue(xobjects, 'receipt PDF does not embed the bursar signature image')
+
+    def test_finance_dashboard_explains_where_to_assign_bursar(self):
+        self.client.login(username="admin@rct001", password="password")
+        resp = self.client.get(reverse('portal:finance_dashboard'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'No bursar assigned for fee receipts')
+        self.assertContains(resp, 'Support Staff → Add New Staff')
+        self.assertContains(resp, reverse('portal:add_support_staff'))
+
+    def test_edit_support_staff_uploads_and_clears_signature(self):
+        staff_user = User.objects.create_user(
+            username="edit.bursar@rct001", password="password",
+            role=User.Role.SUPPORT_STAFF, school=self.school,
+        )
+        staff = SupportStaffProfile.objects.create(
+            school=self.school, user=staff_user, full_name="Edit Bursar",
+            role="Bursar", ops_role=OpsRole.BURSAR,
+            phone_number="+254700000005",
+        )
+        self.client.login(username="admin@rct001", password="password")
+
+        resp = self.client.post(reverse('portal:edit_support_staff', args=[staff.pk]), {
+            'full_name': staff.full_name,
+            'role': staff.role,
+            'phone_number': staff.phone_number,
+            'ops_role': staff.ops_role,
+            'signature': SimpleUploadedFile('sig.png', _PNG, content_type='image/png'),
+        })
+        self.assertEqual(resp.status_code, 302)
+        staff.refresh_from_db()
+        self.assertTrue(staff.signature)
+        uploaded_name = staff.signature.name
+        self.addCleanup(
+            lambda: staff.signature.storage.delete(uploaded_name)
+            if staff.signature.storage.exists(uploaded_name) else None
+        )
+
+        resp = self.client.post(reverse('portal:edit_support_staff', args=[staff.pk]), {
+            'full_name': staff.full_name,
+            'role': staff.role,
+            'phone_number': staff.phone_number,
+            'ops_role': staff.ops_role,
+            'signature_clear': '1',
+        })
+        self.assertEqual(resp.status_code, 302)
+        staff.refresh_from_db()
+        self.assertFalse(staff.signature)
 
     def test_receipt_pdf_other_school_not_found(self):
         other = School.objects.create(

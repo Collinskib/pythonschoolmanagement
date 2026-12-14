@@ -1475,6 +1475,7 @@ def finance_dashboard(request):
         'recent_reminders': recent_reminders,
         'slip_grades': GradeDefinition.objects.filter(school=school).order_by('sequence', 'name'),
         'slip_streams': StreamDefinition.objects.filter(school=school).select_related('grade').order_by('grade__sequence', 'name'),
+        'school_bursar': _school_bursar(school),
     }
     return render(request, 'portal/finance/dashboard.html', context)
 
@@ -2884,6 +2885,7 @@ def payment_receipt_group(request, group):
             messages.error(request, "Access Denied.")
             return redirect('portal:dashboard')
     total = sum(t.amount for t in txns)
+    bursar = _school_bursar(school)
     return render(request, 'portal/finance/receipt.html', {
         'txns': txns,
         'student': first.student_fee.student,
@@ -2893,6 +2895,7 @@ def payment_receipt_group(request, group):
         'branding': SchoolBranding.objects.filter(school=school).first(),
         'recorded_by': first.recorded_by,
         'received_by_name': _receipt_received_by_name(school, first.recorded_by),
+        'received_by_signature': bursar.signature if bursar else None,
     })
 
 
@@ -2924,12 +2927,14 @@ def payment_receipt_group_pdf(request, group):
     student = first.student_fee.student
     total = sum(t.amount for t in txns)
     credit_total = sum(t.credited_amount for t in txns)
+    bursar = _school_bursar(school)
     officer_name = _receipt_received_by_name(school, first.recorded_by)
 
     filename = f'fee_receipt_{group[:8]}.pdf'
     response, doc, elements, styles, _branding = begin_official_pdf(
         filename, 'OFFICIAL FEE PAYMENT RECEIPT', school, request.user,
         pagesize=A5, officer_role='Received By', officer_name=officer_name,
+        officer_sig=bursar.signature if bursar else None,
         officer_user_fallback=False)
 
     def para(value, style=None):
@@ -19067,7 +19072,8 @@ def add_support_staff(request):
             full_name=full_name,
             role=role,
             ops_role=ops_role,
-            phone_number=phone_number
+            phone_number=phone_number,
+            signature=request.FILES.get('signature')
         )
 
         messages.success(request, f"Support staff '{full_name}' added successfully.")
@@ -19183,6 +19189,12 @@ def edit_support_staff(request, pk):
             if staff.ops_role != ops_role:
                 log_activity(request, f"Changed ops role for {staff.full_name}: {staff.ops_role or '—'} → {ops_role or '—'}", category='UPDATE')
             staff.ops_role = ops_role
+        if request.POST.get('signature_clear'):
+            if staff.signature:
+                staff.signature.delete(save=False)
+            staff.signature = None
+        elif request.FILES.get('signature'):
+            staff.signature = request.FILES['signature']
         staff.save()
 
         messages.success(request, f"Support staff '{full_name}' updated successfully.")

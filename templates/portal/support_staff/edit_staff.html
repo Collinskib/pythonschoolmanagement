@@ -18,6 +18,25 @@
         border-radius: 1.5rem !important;
         box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
     }
+    #signature {
+        font-size: 1rem;
+        min-height: 48px;
+    }
+    #signature::file-selector-button {
+        border: 0;
+        border-radius: .5rem;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-weight: 700;
+        margin-right: .75rem;
+        padding: .4rem .75rem;
+    }
+    #signature:hover::file-selector-button {
+        background: #dbeafe;
+    }
+    input[type="checkbox"] {
+        accent-color: #2563eb;
+    }
 </style>
 {% endblock %}
 
@@ -35,7 +54,7 @@
 
         <!-- Form -->
         <div class="app-card">
-            <form method="post" class="px-6 py-6">
+            <form method="post" enctype="multipart/form-data" class="px-6 py-6">
                 {% csrf_token %}
                 
                 <div class="space-y-6">
@@ -74,7 +93,27 @@
                             <option value="{{ value }}" {% if staff.ops_role == value %}selected{% endif %}>{{ label }}</option>
                             {% endfor %}
                         </select>
-                        <p class="mt-1 text-sm text-gray-500">Unlocks that role's dedicated dashboard &amp; permissions. Only one Secretary is allowed per school.</p>
+                        <p class="mt-1 text-sm text-gray-500">Unlocks that role's dedicated dashboard &amp; permissions. Choose <strong>Bursar</strong> for the person who manages fee payments. Only one Secretary is allowed per school.</p>
+                    </div>
+
+                    <!-- Signature -->
+                    <div>
+                        <label for="signature" class="block text-sm font-medium text-gray-700 mb-2">Signature Image <span class="text-gray-400 font-normal">(optional)</span></label>
+                        {% if staff.signature %}
+                        <div class="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                            <img src="{{ staff.signature.url }}" alt="Current signature for {{ staff.full_name }}" class="h-14 object-contain">
+                            <label class="mt-2 flex items-center gap-2 text-sm text-gray-600">
+                                <input type="checkbox" name="signature_clear" value="1" class="rounded border-gray-300 text-blue-600">
+                                Remove current signature
+                            </label>
+                        </div>
+                        {% endif %}
+                        <input type="file"
+                               id="signature"
+                               name="signature"
+                               accept="image/png,image/jpeg,image/webp"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-blue-700 hover:file:bg-blue-100">
+                        <p class="mt-1 text-sm text-gray-500">For a bursar, this signature is printed with their name on official fee payment receipts.</p>
                     </div>
 
                     <!-- Phone Number -->

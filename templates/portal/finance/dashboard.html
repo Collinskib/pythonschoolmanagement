@@ -22,6 +22,13 @@
     .fd-btn-purple:hover { background:#7e22ce; border-color:#7e22ce; }
     .fd-btn-green { background:#10b981; border-color:#10b981; color:#fff; }
     .fd-btn-green:hover { background:#059669; }
+    .fd-setup { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; border-radius:12px; padding:16px 18px; margin:-8px 0 22px; border:1px solid; }
+    .fd-setup.missing { background:#fffbeb; border-color:#fde68a; }
+    .fd-setup.ready { background:#f0fdf4; border-color:#bbf7d0; }
+    .fd-setup strong { display:block; font-size:13px; font-weight:900; color:#0f172a; margin-bottom:3px; }
+    .fd-setup p { font-size:12px; line-height:1.55; color:#475569; margin:0; }
+    .fd-setup a { font-weight:800; color:#1d4ed8; text-decoration:none; white-space:nowrap; }
+    .fd-setup a:hover { text-decoration:underline; }
     .fd-export-wrap { position:relative; }
     .fd-export-menu { position:absolute; right:0; top:calc(100% + 6px); background:#fff; border:1px solid #e2e8f0; border-radius:.75rem; box-shadow:0 10px 30px rgba(2,6,23,.12); min-width:180px; z-index:40; overflow:hidden; }
     .fd-export-menu a { display:block; padding:.7rem 1rem; font-size:13px; font-weight:600; color:#334155; text-decoration:none; }
@@ -177,6 +184,31 @@
             <button @click="showReminder = true" class="fd-btn fd-btn-purple">💬 Send Reminders</button>
         </div>
     </div>
+
+    {% if school_bursar %}
+    <div class="fd-setup ready">
+        <div>
+            <strong>Receipt signatory: {{ school_bursar.full_name }}</strong>
+            <p>
+                The active support-staff member assigned the <b>Bursar</b> operations role is named on official fee receipts.
+                {% if school_bursar.signature %}A signature image is uploaded and will print with the name.{% else %}No signature image is uploaded yet, so receipts print the name above a signature line.{% endif %}
+            </p>
+        </div>
+        {% if request.user.role == 'ADMIN' %}
+        <a href="{% url 'portal:edit_support_staff' school_bursar.pk %}">Edit bursar / signature</a>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="fd-setup missing">
+        <div>
+            <strong>No bursar assigned for fee receipts</strong>
+            <p>Add the bursar under <b>Support Staff → Add New Staff</b>, choose <b>Bursar</b> as the operations role, and upload their signature image. That person can then manage fee payments, and their name and signature will appear on official fee payment receipts.</p>
+        </div>
+        {% if request.user.role == 'ADMIN' %}
+        <a href="{% url 'portal:add_support_staff' %}">Add bursar</a>
+        {% endif %}
+    </div>
+    {% endif %}
 
     <!-- ===================== headline stats ===================== -->
     <div class="fd-stats">

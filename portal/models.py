@@ -2067,12 +2067,21 @@ class SupportStaffProfile(SchoolOwnedModel):
         null=True, blank=True,
         help_text="Set when access is revoked (staff member left employment).")
     phone_number = models.CharField(max_length=20, validators=[RegexValidator(r"^\+?[0-9 \-]{7,20}$", message="Enter a valid phone number.")])
+    signature = models.ImageField(
+        upload_to='support_staff_signatures/', null=True, blank=True,
+        help_text="Optional signature image used on official receipts for roles such as Bursar.")
     must_change_password = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     @property
     def is_revoked(self):
         return self.revoked_at is not None
+
+    def save(self, *args, **kwargs):
+        optimized = optimize_image_upload(self.signature)
+        if optimized:
+            self.signature = optimized
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.full_name} - {self.role}"
