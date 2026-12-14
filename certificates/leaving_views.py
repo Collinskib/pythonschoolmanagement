@@ -1,5 +1,6 @@
 """KPSEA / KJSEA leaving-certificate views (kjsea blueprint §3/§7)."""
-import io, json, zipfile
+import csv, io, json, re, zipfile
+from datetime import date, datetime
 from pathlib import Path
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -143,6 +144,145 @@ def leaving_generate(request, kind):
         messages.success(request, f'{created} {kind} record(s) created.')
     for s, why in blocked:
         messages.warning(request, f'{s.first_name} {s.last_name}: {why}')
+    return redirect('certificates:leaving', kind=kind)
+
+
+_DETAIL_COLUMNS = {
+    'admission_number': {'admission_number', 'admission_no', 'adm_no', 'adm', 'admission'},
+    'first_name': {'first_name', 'firstname', 'given_name'},
+    'last_name': {'last_name', 'lastname', 'surname', 'family_name'},
+    'date_of_birth': {'date_of_birth', 'dob', 'birth_date'},
+    'assessment_number': {'assessment_number', 'assessment_no', 'assessment', 'index_no', 'kpsea_index'},
+    'upi': {'upi', 'unique_personal_identifier'},
+}
+
+
+def _cell_text(value):
+    if value is None:
+        return ''
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def _norm_heading(value):
+    return re.sub(r'[^a-z0-9]+', '_', _cell_text(value).lower()).strip('_')
+
+
+def _read_leaving_detail_rows(upload):
+    """Read a CSV/XLSX details sheet keyed by admission number."""
+    if upload.name.lower().endswith('.xlsx'):
+        import openpyxl
+        ws = openpyxl.load_workbook(upload, data_only=True).active
+        data = [list(row) for row in ws.iter_rows(values_only=True)]
+    else:
+        data = list(csv.reader(io.TextIOWrapper(upload.file, encoding='utf-8-sig')))
+
+    header_i = next((i for i, row in enumerate(data)
+                     if any(_cell_text(c) for c in row)), None)
+    if header_i is None:
+        raise ValueError('The file is empty.')
+    headers = [_norm_heading(c) for c in data[header_i]]
+    columns = {}
+    for canonical, aliases in _DETAIL_COLUMNS.items():
+        for idx, heading in enumerate(headers):
+            if heading in aliases and canonical not in columns:
+                columns[canonical] = idx
+                break
+    if 'admission_number' not in columns:
+        raise ValueError('Missing required admission_number column.')
+
+    rows = []
+    for rownum, row in enumerate(data[header_i + 1:], start=header_i + 2):
+        if not any(_cell_text(c) for c in row):
+            continue
+        record = {'rownum': rownum}
+        for canonical, idx in columns.items():
+            record[canonical] = row[idx] if idx < len(row) else ''
+        rows.append(record)
+    return rows
+
+
+def _parse_detail_date(value):
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = _cell_text(value)
+    if not text:
+        return None
+    for fmt in ('%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%d.%m.%Y'):
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            pass
+    raise ValueError('use YYYY-MM-DD or DD/MM/YYYY')
+
+
+@login_required
+@require_POST
+def leaving_details_upload(request, kind):
+    """Bulk-patch missing learner details from the leaving dashboard."""
+    school = request.user.school
+    kind = 'KJSEA' if kind == 'KJSEA' else 'KPSEA'
+    if not _gen_role(request):
+        return _deny(request)
+    upload = request.FILES.get('details_file')
+    if not upload:
+        messages.error(request, 'Choose a CSV or XLSX file to upload.')
+        return redirect('certificates:leaving', kind=kind)
+    try:
+        rows = _read_leaving_detail_rows(upload)
+    except Exception as exc:
+        messages.error(request, f'Could not read the upload: {exc}')
+        return redirect('certificates:leaving', kind=kind)
+
+    students = {
+        (s.admission_number or '').strip().lower(): s
+        for s in Student.objects.filter(school=school).exclude(admission_number='')
+    }
+    updated = unchanged = 0
+    problems = []
+    for row in rows:
+        adm = _cell_text(row.get('admission_number'))
+        if not adm:
+            continue
+        student = students.get(adm.lower())
+        if not student:
+            problems.append(f'Row {row["rownum"]}: no learner with admission number {adm}.')
+            continue
+
+        values = {}
+        for field in ('first_name', 'last_name', 'assessment_number', 'upi'):
+            value = _cell_text(row.get(field))
+            if value and value != (getattr(student, field) or ''):
+                values[field] = value
+        dob_value = row.get('date_of_birth')
+        if _cell_text(dob_value):
+            try:
+                parsed_dob = _parse_detail_date(dob_value)
+            except ValueError as exc:
+                problems.append(f'Row {row["rownum"]} ({adm}): invalid date of birth — {exc}.')
+                continue
+            if parsed_dob and parsed_dob != student.date_of_birth:
+                values['date_of_birth'] = parsed_dob
+
+        if not values:
+            unchanged += 1
+            continue
+        for field, value in values.items():
+            setattr(student, field, value)
+        student.save(update_fields=list(values))
+        updated += 1
+
+    if updated:
+        messages.success(request, f'Bulk upload updated {updated} learner record(s).')
+    if unchanged:
+        messages.info(request, f'{unchanged} row(s) had no new details to save.')
+    for problem in problems[:5]:
+        messages.warning(request, problem)
+    if len(problems) > 5:
+        messages.warning(request, f'…and {len(problems) - 5} more row(s) need attention.')
     return redirect('certificates:leaving', kind=kind)
 
 

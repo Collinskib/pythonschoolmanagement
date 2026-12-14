@@ -1,6 +1,8 @@
 """Tests for the Certificate Management Portal (blueprint Certmanager.pdf v1.1)."""
+import io
 from datetime import date
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
@@ -13,6 +15,7 @@ from .models import (
     Discrepancy, OfficialTemplate, Signatory,
 )
 from .official import ensure_number, render_certificate_pdf, render_merged_pdf
+from .leaving import eligibility
 
 
 class CertBase(TestCase):
@@ -320,3 +323,82 @@ class LeavingCertTests(TestCase):
             payload={'learner_name': 'WAN MWANGI'})
         r = self.client.get(f'/certificates/leaving/certs/{cert.pk}/preview/')
         self.assertTrue(r.content.startswith(b'%PDF'))
+
+    def test_bulk_details_upload_updates_missing_fields_csv(self):
+        grade9 = GradeDefinition.objects.create(
+            school=self.school, name='Grade 9', sequence=9)
+        learner = Student.objects.create(
+            school=self.school, first_name='', last_name='',
+            admission_number='KJ1', grade=grade9)
+        other_school = School.objects.create(
+            name='Other LC', code='LC2', approval_status='APPROVED')
+        other_grade = GradeDefinition.objects.create(
+            school=other_school, name='Grade 9', sequence=9)
+        outsider = Student.objects.create(
+            school=other_school, first_name='', last_name='',
+            admission_number='KJ1', grade=other_grade)
+
+        dashboard = self.client.get(reverse('certificates:leaving', args=['KJSEA']))
+        self.assertContains(dashboard, 'Bulk upload missing details')
+
+        upload = SimpleUploadedFile(
+            'details.csv',
+            b'admission_number,first_name,last_name,date_of_birth,assessment_number,upi\n'
+            b'KJ1,John,Kinoo,31/01/2014,KJSEA001,UPI001\n',
+            content_type='text/csv')
+        response = self.client.post(
+            reverse('certificates:leaving_details_upload', args=['KJSEA']),
+            {'details_file': upload})
+        self.assertEqual(response.status_code, 302)
+
+        learner.refresh_from_db()
+        self.assertEqual(learner.first_name, 'John')
+        self.assertEqual(learner.last_name, 'Kinoo')
+        self.assertEqual(learner.date_of_birth, date(2014, 1, 31))
+        self.assertEqual(learner.assessment_number, 'KJSEA001')
+        self.assertEqual(learner.upi, 'UPI001')
+        self.assertEqual(eligibility(learner, 'KJSEA')[0], [])
+
+        self.client.post(reverse('certificates:leaving_generate', args=['KJSEA']),
+                         {'student_ids': [learner.id]})
+        cert = LeavingCertificate.objects.get(student=learner, kind='KJSEA')
+        self.assertEqual(cert.assessment_no, 'KJSEA001')
+        self.assertEqual(cert.upi, 'UPI001')
+
+        outsider.refresh_from_db()
+        self.assertEqual(outsider.first_name, '')
+        self.assertIsNone(outsider.date_of_birth)
+
+    def test_bulk_details_upload_reads_xlsx(self):
+        import openpyxl
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.append(['Admission No', 'Assessment No', 'UPI'])
+        ws.append(['L1', 'K002', 'UPI-L1'])
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        upload = SimpleUploadedFile(
+            'details.xlsx', buf.read(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        response = self.client.post(
+            reverse('certificates:leaving_details_upload', args=['KPSEA']),
+            {'details_file': upload})
+        self.assertEqual(response.status_code, 302)
+        self.stu.refresh_from_db()
+        self.assertEqual(self.stu.assessment_number, 'K002')
+        self.assertEqual(self.stu.upi, 'UPI-L1')
+
+    def test_bulk_details_upload_rejects_invalid_date_row(self):
+        original_name = self.stu.first_name
+        upload = SimpleUploadedFile(
+            'details.csv',
+            b'admission_number,first_name,date_of_birth\n'
+            b'L1,Changed,31-02-2014\n',
+            content_type='text/csv')
+        response = self.client.post(
+            reverse('certificates:leaving_details_upload', args=['KPSEA']),
+            {'details_file': upload})
+        self.assertEqual(response.status_code, 302)
+        self.stu.refresh_from_db()
+        self.assertEqual(self.stu.first_name, original_name)

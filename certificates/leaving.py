@@ -362,7 +362,7 @@ def suggest_payload(student, school, branding, settings=None):
     return {
         'learner_name': f'{student.first_name} {student.last_name}'.upper(),
         'assessment_no': student.assessment_number or '',
-        'upi': student.assessment_number or '',
+        'upi': student.upi or '',
         'dob': student.date_of_birth.strftime('%d/%m/%Y') if student.date_of_birth else '',
         'entered_school': clean_school.upper(),
         'school_blank': clean_school,

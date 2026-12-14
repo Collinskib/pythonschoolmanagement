@@ -90,6 +90,7 @@ urlpatterns = [
     # KPSEA / KJSEA leaving certificates (kjsea blueprint)
     path('leaving/<str:kind>/', leaving_views.leaving_dashboard, name='leaving'),
     path('leaving/<str:kind>/generate/', leaving_views.leaving_generate, name='leaving_generate'),
+    path('leaving/<str:kind>/details-upload/', leaving_views.leaving_details_upload, name='leaving_details_upload'),
     path('leaving/<str:kind>/quickfix/<int:student_id>/', leaving_views.leaving_quickfix, name='leaving_quickfix'),
     path('leaving/<str:kind>/bulk/', leaving_views.leaving_bulk, name='leaving_bulk'),
     path('leaving/register/', leaving_views.leaving_register, name='leaving_register'),
