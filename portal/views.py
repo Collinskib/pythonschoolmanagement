@@ -6585,11 +6585,11 @@ def _draw_pdf_signature_footer(canvas, doc, branding=None, user=None,
 def _timetable_page(canvas, doc, school=None, branding=None, timetabler=None):
     """Branding header + pinned signature footer on every timetable page.
 
-    The logo stays as the faint centre watermark only; repeating it as a
-    crisp header image made the page feel stamped over the timetable.
+    The school logo prints as a compact header mark while the faint centre
+    watermark is retained underneath the timetable content.
     """
     _draw_timetable_branding_header(
-        canvas, doc, school, branding, include_logo=False)
+        canvas, doc, school, branding, include_logo=True)
     _draw_pdf_signature_footer(
         canvas, doc, branding=branding, user=timetabler, officer_role='Timetabler'
     )

@@ -110,9 +110,9 @@ class LogoWatermarkFeedbackTests(ClearanceTestBase):
         self.assertTrue(wm.called)
         self.assertEqual(wm.call_args.kwargs.get('branding'), branding)
 
-    def test_timetable_pages_use_logo_only_as_watermark(self):
-        """FB-2026-00208 — timetable PDFs keep the school logo as the faint
-        page watermark instead of repeating it as a crisp header image."""
+    def test_timetable_pages_include_logo_in_header_and_watermark(self):
+        """FB-2026-00220 — timetable PDFs keep the faint watermark and also
+        show the crisp school logo in the official header."""
         from unittest import mock
         from portal import views as portal_views
 
@@ -124,4 +124,21 @@ class LogoWatermarkFeedbackTests(ClearanceTestBase):
                 portal_views._timetable_page(
                     canvas, doc, school=self.school, branding=branding)
         self.assertTrue(header.called)
-        self.assertFalse(header.call_args.kwargs.get('include_logo', True))
+        self.assertTrue(header.call_args.kwargs.get('include_logo'))
+
+    def test_timetable_branding_header_draws_crisp_logo_and_school_details(self):
+        from unittest import mock
+        from portal import views as portal_views
+
+        branding = self._branding()
+        canvas = mock.Mock()
+        doc = mock.Mock()
+        doc.pagesize = (842, 595)
+        with mock.patch.object(portal_views, 'draw_school_logo_watermark'):
+            portal_views._draw_timetable_branding_header(
+                canvas, doc, self.school, branding, include_logo=True)
+
+        self.assertTrue(canvas.drawImage.called)
+        self.assertLessEqual(canvas.drawImage.call_args.kwargs['width'], 1.8 * 72)
+        self.assertLessEqual(canvas.drawImage.call_args.kwargs['height'], 0.85 * 72)
+        self.assertEqual(canvas.drawCentredString.call_args_list[0].args[2], self.school.name.upper())
