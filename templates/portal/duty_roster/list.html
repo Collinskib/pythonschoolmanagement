@@ -110,7 +110,8 @@
                     <table class="dr-table">
                         <thead>
                             <tr>
-                                <th>Week</th>
+                                <th style="width:82px">Week</th>
+                                <th>Dates</th>
                                 {% if filters.view != 'prefects' %}<th>Teachers on duty</th>{% endif %}
                                 {% if filters.view != 'teachers' %}<th>Prefects on duty</th>{% endif %}
                                 {% if can_manage %}<th style="width:110px">Actions</th>{% endif %}
@@ -119,7 +120,8 @@
                         <tbody>
                             {% for roster in rosters %}
                             <tr>
-                                <td class="dr-date" data-label="Week">
+                                <td data-label="Week" style="font-weight:650;white-space:nowrap">Week {{ roster.week_number|default:'—' }}</td>
+                                <td class="dr-date" data-label="Dates">
                                     {{ roster.week_start|date:'d M Y' }} — {{ roster.week_end|date:'d M Y' }}
                                     {% if roster.notes %}<span class="dr-sub">{{ roster.notes|truncatewords:12 }}</span>{% endif %}
                                 </td>

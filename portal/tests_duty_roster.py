@@ -1,6 +1,8 @@
 from datetime import date
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.http import HttpResponse
 from django.test import TestCase
 from django.urls import reverse
 
@@ -124,6 +126,19 @@ class DutyRosterTestCase(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(DutyRosterWeek.objects.filter(school=self.school).count(), 1)
 
+    def test_roster_list_numbers_weeks_chronologically(self):
+        self.create_roster()
+        self.create_roster(date(2026, 1, 12), date(2026, 1, 18), prefects=False)
+        self.login_teacher()
+
+        response = self.client.get(reverse('portal:duty_roster'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([r.week_number for r in response.context['rosters']], [2, 1])
+        self.assertContains(response, 'Week 1')
+        self.assertContains(response, 'Week 2')
+        self.assertContains(response, '<th>Dates</th>', html=True)
+
     def test_filters_can_extract_teachers_and_prefects_independently(self):
         self.create_roster(teachers=True, prefects=False)
         self.login_teacher()
@@ -183,6 +198,24 @@ class DutyRosterTestCase(TestCase):
             self.assertEqual(response['Content-Type'], 'application/pdf')
             self.assertTrue(b'%PDF' in response.content[:20])
             self.assertIn('Duty_Roster_DUTY01', response['Content-Disposition'])
+
+    def test_roster_pdf_includes_week_number_column(self):
+        self.create_roster()
+        self.login_teacher()
+        captured = {}
+
+        def fake_pdf(request, title, headers, rows, filename, col_widths=None):
+            captured.update(headers=headers, rows=rows, col_widths=col_widths)
+            return HttpResponse(b'%PDF fake', content_type='application/pdf')
+
+        with patch('portal.duty_views._branded_duty_pdf', fake_pdf):
+            response = self.client.get(reverse('portal:duty_roster_pdf'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(captured['headers'][:3], ['Week', 'Week from', 'Week to'])
+        self.assertEqual(captured['rows'][0][0], 'Week 1')
+        self.assertEqual(len(captured['rows'][0]), len(captured['headers']))
+        self.assertEqual(len(captured['col_widths']), len(captured['headers']))
 
     def test_deputy_head_is_selected_as_roster_signatory(self):
         from portal.duty_views import _duty_officer

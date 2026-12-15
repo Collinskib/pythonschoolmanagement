@@ -74,6 +74,18 @@ def _filtered_rosters(school, params):
     return rosters, {'q': q, 'start': start, 'end': end, 'view': view}
 
 
+def _assign_week_numbers(school, rosters):
+    """Attach stable chronological week numbers to a roster slice."""
+    numbers = {
+        pk: index for index, pk in enumerate(
+            DutyRosterWeek.objects.filter(school=school)
+            .order_by('week_start', 'id').values_list('pk', flat=True), start=1)
+    }
+    for roster in rosters:
+        roster.week_number = numbers.get(roster.pk)
+    return rosters
+
+
 def _teacher_name(teacher):
     return f'{teacher.first_name} {teacher.last_name}'.strip() or teacher.user.username
 
@@ -181,7 +193,7 @@ def roster_list(request):
         return denied
     school = request.user.school
     rosters, filters = _filtered_rosters(school, request.GET)
-    rosters = list(rosters[:250])
+    rosters = _assign_week_numbers(school, list(rosters[:250]))
     for roster in rosters:
         roster.teacher_rows = list(roster.teacher_assignments.all())
         roster.prefect_rows = list(roster.prefect_assignments.all())
@@ -316,13 +328,21 @@ def roster_pdf(request):
         return denied
     school = request.user.school
     rosters, filters = _filtered_rosters(school, request.GET)
+    rosters = _assign_week_numbers(school, list(rosters[:120]))
+    headers = ['Week', 'Week from', 'Week to']
+    if filters['view'] in ('all', 'teachers'):
+        headers.append('Teachers on duty')
+    if filters['view'] in ('all', 'prefects'):
+        headers.append('Prefects on duty')
+
     rows = []
-    for roster in rosters[:120]:
+    for roster in rosters:
         teachers = '<br/>'.join(
             escape(_teacher_name(a.teacher)) for a in roster.teacher_assignments.all()) or '—'
         prefects = '<br/>'.join(
             escape(_prefect_label(a.member)) for a in roster.prefect_assignments.all()) or '—'
         row = [
+            f'Week {roster.week_number}' if roster.week_number else '—',
             escape(roster.week_start.strftime('%d %b %Y')),
             escape(roster.week_end.strftime('%d %b %Y')),
         ]
@@ -332,13 +352,12 @@ def roster_pdf(request):
             row.append(prefects)
         rows.append(row)
     if not rows:
-        rows = [['—', '—'] + (['No matching duty roster rows'] if filters['view'] != 'all' else ['—', '—'])]
-
-    headers = ['Week from', 'Week to']
-    if filters['view'] in ('all', 'teachers'):
-        headers.append('Teachers on duty')
-    if filters['view'] in ('all', 'prefects'):
-        headers.append('Prefects on duty')
+        empty = ['—', '—', '—']
+        if filters['view'] in ('all', 'teachers'):
+            empty.append('No matching duty roster rows')
+        if filters['view'] in ('all', 'prefects'):
+            empty.append('No matching duty roster rows')
+        rows = [empty]
     title = {
         'all': 'WEEKLY DUTY ROSTER',
         'teachers': 'TEACHERS DUTY ROSTER',
@@ -350,7 +369,8 @@ def roster_pdf(request):
     return _branded_duty_pdf(
         request, title, headers, rows,
         f'Duty_Roster_{school.code}_{timezone.localdate():%Y%m%d}.pdf',
-        col_widths=[32 * 2.834645669, 32 * 2.834645669, None] if filters['view'] != 'all' else [32 * 2.834645669, 32 * 2.834645669, None, None])
+        col_widths=[20 * 2.834645669, 32 * 2.834645669, 32 * 2.834645669]
+        + [None] * (len(headers) - 3))
 
 
 @login_required
