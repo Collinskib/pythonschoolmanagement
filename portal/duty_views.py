@@ -226,6 +226,8 @@ def roster_form(request, pk=None):
         week_start = parse_date(request.POST.get('week_start', ''))
         week_end = parse_date(request.POST.get('week_end', ''))
         notes = request.POST.get('notes', '').strip()
+        new_prefect_admission = request.POST.get('new_prefect_admission', '').strip()
+        new_prefect_position = request.POST.get('new_prefect_position', '').strip()
         teacher_ids = []
         member_ids = []
         for raw in request.POST.getlist('teacher_ids'):
@@ -236,11 +238,34 @@ def roster_form(request, pk=None):
                 member_ids.append(int(raw))
 
         errors = []
+        new_prefect_member = None
+        if new_prefect_admission or new_prefect_position:
+            if not new_prefect_admission or not new_prefect_position:
+                errors.append('Enter both the admission number and leadership position to add a prefect directly.')
+            else:
+                student = Student.objects.filter(
+                    school=school, admission_number__iexact=new_prefect_admission,
+                    is_alumni=False, is_removed=False).first()
+                if not student:
+                    errors.append(f'No active student found with admission number {new_prefect_admission}.')
+                else:
+                    new_prefect_member = StudentCouncilMember.objects.filter(
+                        school=school, student=student, position__iexact=new_prefect_position).first()
+                    if new_prefect_member is None:
+                        candidate = StudentCouncilMember(
+                            school=school, student=student, position=new_prefect_position,
+                            source=StudentCouncilMember.Source.MANUAL)
+                        try:
+                            candidate.full_clean()
+                            new_prefect_member = candidate
+                        except ValidationError as exc:
+                            errors.append(f'Could not add council member: {"; ".join(exc.messages)}')
+
         if not week_start or not week_end:
             errors.append('Choose both the week start and end dates.')
         elif week_end < week_start:
             errors.append('The week end date cannot be before the start date.')
-        if not teacher_ids and not member_ids:
+        if not teacher_ids and not member_ids and not new_prefect_member:
             errors.append('Choose at least one teacher or prefect on duty.')
 
         valid_teacher_ids = set(teachers.filter(pk__in=teacher_ids).values_list('pk', flat=True))
@@ -260,6 +285,15 @@ def roster_form(request, pk=None):
                 messages.error(request, error)
         else:
             with transaction.atomic():
+                if new_prefect_member is not None:
+                    if new_prefect_member.pk:
+                        new_prefect_member.position = new_prefect_position
+                        new_prefect_member.is_active = True
+                        new_prefect_member.source = StudentCouncilMember.Source.MANUAL
+                        new_prefect_member.save(update_fields=['position', 'is_active', 'source', 'updated_at'])
+                    else:
+                        new_prefect_member.save()
+                    member_ids.append(new_prefect_member.pk)
                 if roster is None:
                     roster = DutyRosterWeek.objects.create(
                         school=school, week_start=week_start, week_end=week_end,
@@ -303,6 +337,8 @@ def roster_form(request, pk=None):
         'initial_start': initial_start,
         'initial_end': initial_end,
         'notes_value': request.POST.get('notes', '') if request.method == 'POST' else (roster.notes if roster else ''),
+        'new_prefect_admission': request.POST.get('new_prefect_admission', '') if request.method == 'POST' else '',
+        'new_prefect_position': request.POST.get('new_prefect_position', '') if request.method == 'POST' else '',
         'active': 'duty_roster',
     })
 
@@ -329,7 +365,7 @@ def roster_pdf(request):
     school = request.user.school
     rosters, filters = _filtered_rosters(school, request.GET)
     rosters = _assign_week_numbers(school, list(rosters[:120]))
-    headers = ['Week', 'Week from', 'Week to']
+    headers = ['Week', 'Week from', 'Week to', 'Notes']
     if filters['view'] in ('all', 'teachers'):
         headers.append('Teachers on duty')
     if filters['view'] in ('all', 'prefects'):
@@ -345,6 +381,7 @@ def roster_pdf(request):
             f'Week {roster.week_number}' if roster.week_number else '—',
             escape(roster.week_start.strftime('%d %b %Y')),
             escape(roster.week_end.strftime('%d %b %Y')),
+            escape(roster.notes or '—'),
         ]
         if filters['view'] in ('all', 'teachers'):
             row.append(teachers)
@@ -352,7 +389,7 @@ def roster_pdf(request):
             row.append(prefects)
         rows.append(row)
     if not rows:
-        empty = ['—', '—', '—']
+        empty = ['—', '—', '—', '—']
         if filters['view'] in ('all', 'teachers'):
             empty.append('No matching duty roster rows')
         if filters['view'] in ('all', 'prefects'):
@@ -369,8 +406,8 @@ def roster_pdf(request):
     return _branded_duty_pdf(
         request, title, headers, rows,
         f'Duty_Roster_{school.code}_{timezone.localdate():%Y%m%d}.pdf',
-        col_widths=[20 * 2.834645669, 32 * 2.834645669, 32 * 2.834645669]
-        + [None] * (len(headers) - 3))
+        col_widths=[18 * 2.834645669, 27 * 2.834645669, 27 * 2.834645669, 35 * 2.834645669]
+        + [None] * (len(headers) - 4))
 
 
 @login_required

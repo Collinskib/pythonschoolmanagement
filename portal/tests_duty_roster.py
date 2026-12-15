@@ -199,8 +199,10 @@ class DutyRosterTestCase(TestCase):
             self.assertTrue(b'%PDF' in response.content[:20])
             self.assertIn('Duty_Roster_DUTY01', response['Content-Disposition'])
 
-    def test_roster_pdf_includes_week_number_column(self):
-        self.create_roster()
+    def test_roster_pdf_includes_week_number_column_and_notes(self):
+        roster = self.create_roster()
+        roster.notes = 'Exams supervision week'
+        roster.save(update_fields=['notes'])
         self.login_teacher()
         captured = {}
 
@@ -212,10 +214,43 @@ class DutyRosterTestCase(TestCase):
             response = self.client.get(reverse('portal:duty_roster_pdf'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(captured['headers'][:3], ['Week', 'Week from', 'Week to'])
+        self.assertEqual(captured['headers'][:4], ['Week', 'Week from', 'Week to', 'Notes'])
         self.assertEqual(captured['rows'][0][0], 'Week 1')
+        self.assertEqual(captured['rows'][0][3], 'Exams supervision week')
         self.assertEqual(len(captured['rows'][0]), len(captured['headers']))
         self.assertEqual(len(captured['col_widths']), len(captured['headers']))
+
+    def test_roster_form_can_add_new_prefect_directly(self):
+        self.login_admin()
+
+        response = self.client.post(reverse('portal:duty_roster_new'), {
+            'week_start': '2026-01-12',
+            'week_end': '2026-01-18',
+            'notes': 'Gate duty',
+            'new_prefect_admission': 'D002',
+            'new_prefect_position': 'Games Prefect',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        member = StudentCouncilMember.objects.get(student=self.student2)
+        self.assertEqual(member.position, 'Games Prefect')
+        self.assertTrue(member.is_active)
+        roster = DutyRosterWeek.objects.get(school=self.school, week_start=date(2026, 1, 12))
+        self.assertEqual(roster.prefect_assignments.get().member, member)
+
+    def test_direct_prefect_entry_requires_admission_and_position(self):
+        self.login_admin()
+
+        response = self.client.post(reverse('portal:duty_roster_new'), {
+            'week_start': '2026-01-12',
+            'week_end': '2026-01-18',
+            'new_prefect_admission': 'D002',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(DutyRosterWeek.objects.filter(school=self.school).exists())
+        self.assertFalse(StudentCouncilMember.objects.filter(student=self.student2).exists())
+        self.assertContains(response, 'Enter both the admission number and leadership position')
 
     def test_deputy_head_is_selected_as_roster_signatory(self):
         from portal.duty_views import _duty_officer
