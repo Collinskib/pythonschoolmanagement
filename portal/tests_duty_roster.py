@@ -220,6 +220,35 @@ class DutyRosterTestCase(TestCase):
         self.assertEqual(len(captured['rows'][0]), len(captured['headers']))
         self.assertEqual(len(captured['col_widths']), len(captured['headers']))
 
+    def test_roster_pdf_is_chronological_and_stops_after_current_week(self):
+        self.create_roster()
+        self.create_roster(date(2026, 1, 12), date(2026, 1, 18))
+        future_start = date(2099, 1, 5)
+        self.create_roster(future_start, date(2099, 1, 11))
+        self.login_teacher()
+        captured = {}
+
+        def fake_pdf(request, title, headers, rows, filename, col_widths=None):
+            captured.update(headers=headers, rows=rows)
+            return HttpResponse(b'%PDF fake', content_type='application/pdf')
+
+        with patch('portal.duty_views._branded_duty_pdf', fake_pdf):
+            response = self.client.get(reverse('portal:duty_roster_pdf'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row[0] for row in captured['rows']], ['Week 1', 'Week 2'])
+
+        with patch('portal.duty_views._branded_duty_pdf', fake_pdf):
+            response = self.client.get(reverse('portal:duty_roster_pdf'), {
+                'to': future_start.isoformat(),
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [row[0] for row in captured['rows']],
+            ['Week 1', 'Week 2', 'Week 3'],
+        )
+
     def test_roster_form_can_add_new_prefect_directly(self):
         self.login_admin()
 
