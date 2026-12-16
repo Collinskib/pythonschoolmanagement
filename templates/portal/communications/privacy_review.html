@@ -1,0 +1,79 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+{% block title %}Privacy and communication update | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8 px-4">
+  <div class="max-w-3xl mx-auto">
+    <div class="mb-7 text-center">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-teal-700 text-white shadow-lg shadow-teal-100 mb-4">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v2h8z"/></svg>
+      </div>
+      <p class="text-[11px] font-black uppercase tracking-[0.22em] text-teal-700 mb-2">Privacy update · {{ notice.version }}</p>
+      <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-950">Review how MwalimuEase may contact you</h1>
+      <p class="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">A one-time review for existing accounts. Essential access is not conditional on promotional consent.</p>
+    </div>
+
+    {% if messages %}
+    <div class="space-y-2 mb-5">{% for message in messages %}<div class="p-4 rounded-2xl text-sm font-bold {% if message.tags == 'error' %}bg-rose-50 text-rose-700 border border-rose-100{% else %}bg-emerald-50 text-emerald-700 border border-emerald-100{% endif %}">{{ message }}</div>{% endfor %}</div>
+    {% endif %}
+
+    <form method="post" class="bg-white rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/50 overflow-hidden">
+      {% csrf_token %}
+      <section class="p-6 sm:p-8 border-b border-slate-100">
+        <h2 class="text-lg font-black text-slate-950 mb-3">What this notice means</h2>
+        <div class="text-sm text-slate-600 leading-7 whitespace-pre-line">{{ notice.body }}</div>
+        <div class="mt-5 grid sm:grid-cols-2 gap-3">
+          <a href="{% url 'portal:privacy' %}" target="_blank" class="rounded-2xl border border-slate-200 p-4 hover:border-teal-300 hover:bg-teal-50/40 transition-colors">
+            <span class="block text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Read</span>
+            <span class="font-black text-teal-800">Privacy Policy</span>
+          </a>
+          <a href="{% url 'portal:communication_policy' %}" target="_blank" class="rounded-2xl border border-slate-200 p-4 hover:border-teal-300 hover:bg-teal-50/40 transition-colors">
+            <span class="block text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Read</span>
+            <span class="font-black text-teal-800">Communication Policy</span>
+          </a>
+        </div>
+        <p class="mt-4 text-xs leading-relaxed text-slate-500"><strong class="text-slate-700">Important:</strong> acknowledging this notice is not consent to every kind of processing. Optional marketing uses a separate choice below.</p>
+      </section>
+
+      <section class="p-6 sm:p-8 border-b border-slate-100 space-y-5">
+        <div>
+          <h2 class="text-lg font-black text-slate-950">1. Service communications</h2>
+          <p class="mt-2 text-sm text-slate-600 leading-relaxed">MwalimuEase may use an authorized administrator contact for requested quotations and invoices, payment confirmations, essential account notices and service support.</p>
+          <p class="mt-2 text-xs text-slate-500 leading-relaxed"><strong>Lawful basis:</strong> {{ lawful_basis.ADMINISTRATIVE }}</p>
+        </div>
+
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-5 space-y-4">
+          <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1.5">WhatsApp number</label>
+            <input type="tel" name="whatsapp_number" value="{{ profile.whatsapp_number|default:'' }}" placeholder="0712345678 or +254712345678" class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-900 font-semibold outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100">
+            <p class="mt-1.5 text-xs text-slate-500">Check the number carefully. Changing it resets its verification status.</p>
+          </div>
+          <div>
+            <label class="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1.5">Contact person</label>
+            <input type="text" name="contact_name" value="{{ profile.contact_name|default:'' }}" placeholder="Name of the person authorized for this number" class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-900 font-semibold outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100">
+          </div>
+          <label class="flex items-start gap-3 cursor-pointer">
+            <input type="checkbox" name="confirm_contact" class="mt-1 w-5 h-5 rounded border-slate-300 text-teal-700 focus:ring-teal-600">
+            <span class="text-sm text-slate-700 leading-relaxed"><strong>I own this number or am authorized to use it</strong> for school-related MwalimuEase communications. If it belongs to someone else, I confirm that person has authorized its use.</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="p-6 sm:p-8 border-b border-slate-100">
+        <h2 class="text-lg font-black text-slate-950">2. Optional promotional WhatsApp messages</h2>
+        <p class="mt-2 text-sm text-slate-600 leading-relaxed">These may include new features, product announcements, special offers and other MwalimuEase services. They are independent from service communications.</p>
+        <p class="mt-2 text-xs text-slate-500 leading-relaxed"><strong>Lawful basis:</strong> {{ lawful_basis.MARKETING }}</p>
+        <label class="mt-4 flex items-start gap-3 rounded-2xl border border-slate-200 p-4 cursor-pointer hover:border-teal-300 hover:bg-teal-50/30 transition-colors">
+          <input type="checkbox" name="marketing_consent" {% if profile.marketing_consent %}checked{% endif %} class="mt-1 w-5 h-5 rounded border-slate-300 text-teal-700 focus:ring-teal-600">
+          <span class="text-sm text-slate-700 leading-relaxed"><strong>Yes, I opt in</strong> to promotional WhatsApp messages at the number shown above. I can withdraw this consent at any time. Leaving this unchecked means no promotional subscription.</span>
+        </label>
+      </section>
+
+      <div class="p-6 sm:p-8 bg-slate-50 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+        <button type="submit" formaction="{% url 'portal:privacy_review_later' %}" class="order-2 sm:order-1 w-full sm:w-auto px-5 py-3 rounded-xl text-xs font-black uppercase tracking-widest text-slate-500 hover:text-slate-800 hover:bg-white transition-colors">Remind me later</button>
+        <button type="submit" class="order-1 sm:order-2 px-7 py-4 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-black uppercase tracking-widest text-xs shadow-lg shadow-teal-100 transition-all active:scale-[0.99]">Save preferences</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

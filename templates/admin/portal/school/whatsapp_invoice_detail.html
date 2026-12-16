@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+{% load i18n humanize %}
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+{% block extrastyle %}
+<style>
+:root{--ink:#0f172a;--muted:#64748b;--line:#dbe3ee;--teal:#0f766e;--green:#25d366;--paper:#f1f5f9;--rose:#be123c}.ivw{padding:28px;background:var(--paper);min-height:calc(100vh - 60px)}.shell{max-width:1420px;margin:0 auto}.head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}.head h1{margin:0;color:var(--ink);font-size:1.5rem;font-weight:900;letter-spacing:-.02em}.sub{margin-top:5px;color:var(--muted);font-size:13px}.btns{display:flex;gap:8px;flex-wrap:wrap}.btn{border:0;border-radius:10px;padding:10px 14px;font-size:11px;font-weight:850;text-transform:uppercase;letter-spacing:.045em;text-decoration:none;display:inline-flex;align-items:center;gap:7px;cursor:pointer;transition:.18s}.btn-secondary{background:#fff;color:var(--ink);border:1px solid #b6c2d1}.btn-secondary:hover{background:#f8fafc;border-color:#64748b}.btn-wa{background:var(--green);color:#fff}.btn-wa:hover:not(:disabled){background:#1da851;transform:translateY(-1px)}.btn-wa:disabled{opacity:.45;cursor:not-allowed}.grid{display:grid;grid-template-columns:minmax(360px,.95fr) minmax(0,1.35fr);gap:18px;align-items:start}.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 34px -22px rgba(15,23,42,.22);overflow:hidden}.pad{padding:18px}.card h2{font-size:12px;color:var(--ink);font-weight:900;margin:0 0 12px;text-transform:uppercase;letter-spacing:.06em}.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.metric{background:#f8fafc;border:1px solid #e8eef5;border-radius:12px;padding:12px}.metric span{display:block;color:var(--muted);font-size:9px;font-weight:850;text-transform:uppercase;letter-spacing:.07em}.metric strong{display:block;color:var(--ink);font-size:18px;margin-top:3px}.metric.total{grid-column:1/-1;background:#f0fdfa;border-color:#99f6e4}.metric.total strong{font-size:29px;color:var(--teal);letter-spacing:-.03em}.status{display:inline-flex;padding:4px 10px;border-radius:999px;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;background:#e0e7ff;color:#3730a3}.notice{border-radius:12px;padding:12px;font-size:12px;line-height:1.5;margin:12px 0}.notice-amber{background:#fffbeb;border:1px solid #fde68a;color:#92400e}.notice-green{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}.notice-rose{background:#fff1f2;border:1px solid #fecdd3;color:#9f1239}.notice-blue{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a}.message{white-space:pre-wrap;background:#f8fafc;border:1px solid #dbe3ee;border-radius:14px;padding:15px;color:#172033;font-size:12px;line-height:1.55;max-height:510px;overflow:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.students{width:100%;border-collapse:collapse;font-size:12px}.students th{position:sticky;top:0;background:var(--ink);color:#fff;text-align:left;padding:10px;font-size:9px;text-transform:uppercase;letter-spacing:.06em;z-index:2}.students td{padding:9px 10px;border-bottom:1px solid #edf2f7;color:var(--ink)}.students tr:nth-child(even) td{background:#fbfdff}.tablewrap{max-height:590px;overflow:auto}.muted{color:var(--muted);font-size:12px;line-height:1.5}.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}.meta div{font-size:11px;color:var(--muted)}.meta strong{display:block;color:var(--ink);font-size:12px;margin-top:2px}.audit{margin:0;padding:0;list-style:none}.audit li{border-left:2px solid #99f6e4;padding:0 0 10px 10px;font-size:11px;color:var(--muted)}.audit strong{display:block;color:var(--ink);font-size:11px}@media(max-width:980px){.grid{grid-template-columns:1fr}.ivw{padding:14px}.summary{grid-template-columns:1fr 1fr}}
+@media print{.btns,.btn-wa,.message,#auditCard{display:none!important}.ivw{background:#fff;padding:0}.grid{display:block}.card{box-shadow:none;border-color:#bbb;page-break-inside:avoid}.tablewrap{max-height:none;overflow:visible}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="ivw"><div class="shell">
+  <div class="head">
+    <div><h1>Invoice {{ invoice.reference }}</h1><p class="sub">{{ school.name }} · prepared {{ invoice.created_at|date:"d M Y, H:i" }} by {{ invoice.requested_by.get_full_name|default:invoice.requested_by.username }}</p></div>
+    <div class="btns"><a class="btn btn-secondary" href="{% url 'admin:school_whatsapp_invoice' school.id %}">New invoice</a><a class="btn btn-secondary" href="{% url 'admin:school_invoice_history' school.id %}">History</a><a class="btn btn-secondary" href="javascript:window.print()">Print / save PDF</a></div>
+  </div>
+
+
+  <div class="grid">
+    <section>
+      <div class="card pad" style="margin-bottom:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h2 style="margin:0">Invoice preview</h2><span class="status">{{ invoice.get_status_display }}</span></div>
+        <div class="summary">
+          <div class="metric"><span>Students</span><strong>{{ invoice.student_count }}</strong></div>
+          <div class="metric"><span>Unit price</span><strong>KSh {{ invoice.unit_price|floatformat:0 }}</strong></div>
+          <div class="metric total"><span>Total payable</span><strong>KSh {{ invoice.total_amount|floatformat:0|intcomma }}</strong></div>
+        </div>
+        <div class="meta">
+          <div>Recipient<strong>{{ invoice.recipient_name }}</strong></div>
+          <div>WhatsApp<strong>{{ invoice.recipient_phone }}</strong></div>
+          <div>Invoice date<strong>{{ invoice.created_at|date:"d M Y" }}</strong></div>
+          <div>Shared<strong>{{ invoice.share_count }} time{{ invoice.share_count|pluralize }}</strong></div>
+        </div>
+        <div class="notice notice-blue"><strong>Pricing distinction:</strong> this invoice covers one-time licences for the listed learners only. School-wide maintenance is separate under published pricing: Year 1 waived, then KSh 5,000/year from Year 2.</div>
+        {% if live_marketing %}<div class="notice notice-green">Current marketing consent exists, so the WhatsApp copy may include factual product-benefit wording.</div>{% else %}<div class="notice notice-amber">No current marketing permission. The WhatsApp copy is transactional and excludes promotional benefit wording.</div>{% endif %}
+        {% if not recipient_profile %}<div class="notice notice-rose">Warning: the recipient profile matching this number was not found or the number has changed. Sharing is blocked until the contact is verified again.</div>{% endif %}
+      </div>
+
+      <div class="card pad" style="margin-bottom:18px">
+        <h2>WhatsApp message preview</h2>
+        <p class="muted">Review the exact pre-filled message. Selecting the button opens WhatsApp; a person must still review and press send there. Opening WhatsApp is not proof of sending, consent or payment.</p>
+        {% if message_error %}<div class="notice notice-rose">{{ message_error }}</div>{% endif %}
+        <div class="message">{{ message }}</div>
+        <button type="button" id="shareBtn" class="btn btn-wa" style="width:100%;justify-content:center;margin-top:12px" {% if not shareable %}disabled{% endif %} data-url="{% url 'admin:school_whatsapp_invoice_share' school.id invoice.reference %}">
+          {% if invoice.share_count %}Resend via WhatsApp{% else %}Share via WhatsApp{% endif %}
+        </button>
+        <p class="muted" style="font-size:10px;text-align:center;margin-top:8px">Recipient: {{ invoice.recipient_name }} · {{ invoice.recipient_phone }}</p>
+      </div>
+
+      <div class="card pad" id="auditCard">
+        <h2>Invoice sharing audit</h2>
+        <ul class="audit">{% for event in events %}<li><strong>{{ event.get_action_display }} · {{ event.created_at|date:"d M Y, H:i" }}</strong>{{ event.evidence_text }}</li>{% empty %}<li>No sharing events yet.</li>{% endfor %}</ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="pad" style="border-bottom:1px solid var(--line)"><h2>Selected learners ({{ invoice.student_count }})</h2><p class="muted">Names and admission numbers are snapshotted on the payment request for audit integrity.</p></div>
+      <div class="tablewrap"><table class="students"><thead><tr><th>#</th><th>Learner</th><th>Admission No</th><th>Class</th></tr></thead><tbody>{% for item in items %}<tr><td>{{ forloop.counter }}</td><td><strong>{{ item.student_name }}</strong></td><td style="font-family:monospace;color:var(--muted)">{{ item.admission_number }}</td><td>{{ item.student.grade.name|default:'' }} {{ item.student.stream.name|default:'' }}</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+  </div>
+</div></div>
+<script>
+(function(){
+const btn=document.getElementById('shareBtn');if(!btn)return;
+btn.addEventListener('click',async()=>{btn.disabled=true;const original=btn.textContent;btn.textContent='Opening WhatsApp…';try{const resp=await fetch(btn.dataset.url,{method:'POST',headers:{'X-CSRFToken':'{{ csrf_token }}','X-Requested-With':'XMLHttpRequest'}});const data=await resp.json();if(!resp.ok)throw new Error(data.error||'Unable to share invoice');window.open(data.url,'_blank','noopener');setTimeout(()=>window.location.reload(),900)}catch(e){alert(e.message||'Unable to share invoice')}finally{btn.disabled=false;btn.textContent=original}});
+})();
+</script>
+{% endblock %}

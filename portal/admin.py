@@ -6,7 +6,8 @@ from django.contrib.auth.admin import UserAdmin
 from django.conf import settings
 from django.urls import path, reverse
 from django.shortcuts import render, get_object_or_404, redirect
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.db.models import Count, Q
 import openpyxl
@@ -30,6 +31,7 @@ from .models import (
     Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
     Notification,
     PaidFeature, StudentPaymentRequest, StudentPaymentRequestItem, StudentEntitlement,
+    CommunicationProfile, CommunicationEvent, MarketingSuppression, PrivacyNoticeVersion,
     PortalAccount, HubMember, HubResource, HubMemberDocument, PlatformUpdateEntry,
 )
 from .storage_alerts import get_storage_status
@@ -159,9 +161,31 @@ class SchoolEnabledPathwayAdmin(admin.ModelAdmin):
 
 
 # 1. User Admin
+class CommunicationProfileInline(admin.StackedInline):
+    """Read-only communication permission summary on administrator/user records.
+    Consent is intentionally not editable here — changes must come from the
+    user's own affirmative action or a recorded withdrawal channel."""
+    model = CommunicationProfile
+    fk_name = 'user'
+    extra = 0
+    max_num = 1
+    can_delete = False
+    fields = ('contact_name', 'whatsapp_number', 'phone_authorization_status',
+              'phone_authorized_at', 'phone_verified_at', 'phone_verified_by',
+              'notice_version', 'notice_acknowledged_at',
+              'marketing_consent', 'marketing_consent_at', 'marketing_withdrawn_at')
+    readonly_fields = fields
+    verbose_name = 'Communication permissions'
+    verbose_name_plural = 'Communication permissions'
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
     list_display = ('username', 'school', 'role', 'is_staff')
+    inlines = (CommunicationProfileInline,)
     fieldsets = UserAdmin.fieldsets + (
         ('School Context', {'fields': ('school', 'role')}),
     )
@@ -196,6 +220,11 @@ class SchoolAdmin(admin.ModelAdmin):
             path('broadcast/', self.admin_site.admin_view(self.broadcast_view), name='school_broadcast'),
             path('<int:school_id>/download-pdf/', self.admin_site.admin_view(self.download_school_pdf), name='school_pdf'),
             path('<int:school_id>/license-pdf/', self.admin_site.admin_view(self.school_license_pdf), name='school_license_pdf'),
+            path('<int:school_id>/whatsapp-invoice/', self.admin_site.admin_view(self.whatsapp_invoice_composer), name='school_whatsapp_invoice'),
+            path('<int:school_id>/whatsapp-invoice/students.json', self.admin_site.admin_view(self.whatsapp_invoice_students_json), name='school_whatsapp_invoice_students'),
+            path('<int:school_id>/invoices/', self.admin_site.admin_view(self.whatsapp_invoice_history), name='school_invoice_history'),
+            path('<int:school_id>/invoices/<str:reference>/', self.admin_site.admin_view(self.whatsapp_invoice_detail), name='school_whatsapp_invoice_detail'),
+            path('<int:school_id>/invoices/<str:reference>/share/', self.admin_site.admin_view(self.whatsapp_invoice_share), name='school_whatsapp_invoice_share'),
             path('download-pdf/', self.admin_site.admin_view(self.download_all_schools_pdf), name='all_schools_pdf'),
             path('download-excel/', self.admin_site.admin_view(self.download_all_schools_excel), name='all_schools_excel'),
         ]
@@ -273,6 +302,238 @@ class SchoolAdmin(admin.ModelAdmin):
             school.approval_status = School.ApprovalStatus.REJECTED
             school.save(update_fields=['approval_status'])
         return self._approval_redirect(request)
+
+    # ------------------------------------------------------------------
+    # Platform student-licence invoices (superuser-only sales workflow)
+    # ------------------------------------------------------------------
+    def _invoice_guard(self, request):
+        if not _pay_superuser(request):
+            return HttpResponseForbidden('Only platform superusers can prepare student licence invoices.')
+        return None
+
+    def _invoice_recipient_rows(self, school):
+        from portal import communications as comms
+        rows = []
+        for user in comms.recipient_profiles(school):
+            profile = comms.profile_for(user, create=False)
+            rows.append({
+                'user': user,
+                'profile': profile,
+                'name': (profile.contact_name if profile and profile.contact_name else
+                         user.get_full_name() or user.username),
+                'phone': profile.whatsapp_number if profile else '',
+                'status': profile.get_phone_authorization_status_display() if profile else 'No profile',
+                'ready': comms.administrative_contact_ready(profile),
+                'marketing': comms.marketing_allowed(profile),
+            })
+        return rows
+
+    def whatsapp_invoice_students_json(self, request, school_id):
+        deny = self._invoice_guard(request)
+        if deny:
+            return deny
+        from portal import communications as comms
+        from portal import payments as payment_svc
+        school = get_object_or_404(School, pk=school_id)
+        feature = comms.pro_feature()
+        if feature is None:
+            return JsonResponse({'error': 'Per-learner Pro feature is not configured.'}, status=400)
+
+        qs = (Student.objects.filter(school=school, is_alumni=False, is_removed=False)
+              .select_related('grade', 'stream'))
+        q = (request.GET.get('q') or '').strip()
+        if q:
+            qs = qs.filter(Q(first_name__icontains=q) | Q(last_name__icontains=q)
+                           | Q(admission_number__icontains=q))
+        if request.GET.get('grade_id'):
+            qs = qs.filter(grade_id=request.GET['grade_id'])
+        if request.GET.get('stream_id'):
+            qs = qs.filter(stream_id=request.GET['stream_id'])
+
+        covered = payment_svc.live_entitlement_ids(school, feature)
+        pending = payment_svc.open_request_student_ids(school, feature)
+        rows = []
+        for student in qs.order_by('first_name', 'last_name', 'admission_number')[:500]:
+            state = 'covered' if student.pk in covered else 'pending' if student.pk in pending else 'eligible'
+            rows.append({
+                'id': student.pk,
+                'name': f'{student.first_name} {student.last_name}'.strip(),
+                'adm': student.admission_number,
+                'cls': f'{student.grade.name if student.grade else ""} {student.stream.name if student.stream else ""}'.strip(),
+                'grade_id': student.grade_id,
+                'stream_id': student.stream_id,
+                'state': state,
+            })
+        return JsonResponse({'students': rows, 'unit_price': str(feature.unit_price)})
+
+    def whatsapp_invoice_composer(self, request, school_id):
+        deny = self._invoice_guard(request)
+        if deny:
+            return deny
+        from portal import communications as comms
+        from portal import payments as payment_svc
+
+        school = get_object_or_404(School, pk=school_id)
+        feature = comms.pro_feature()
+        recipients = self._invoice_recipient_rows(school)
+
+        if request.method == 'POST':
+            action = request.POST.get('action', 'create_invoice')
+            recipient_user = get_object_or_404(
+                User, pk=request.POST.get('recipient_id'), school=school,
+                role=User.Role.ADMIN, is_active=True)
+            profile = comms.profile_for(recipient_user, create=True)
+
+            if action == 'verify_contact':
+                try:
+                    comms.verify_contact(
+                        profile, request.user,
+                        phone_number=request.POST.get('whatsapp_number', ''),
+                        evidence_note=request.POST.get('verification_note', ''),
+                    )
+                except ValidationError as exc:
+                    for message in exc.messages:
+                        messages.error(request, message)
+                else:
+                    messages.success(request, 'Recipient contact verified for service communications. Marketing consent was not changed.')
+                return redirect(reverse('admin:school_whatsapp_invoice', args=[school.pk]) + f'?recipient={recipient_user.pk}')
+
+            quotation_requested = bool(request.POST.get('quotation_requested'))
+            quotation_note = request.POST.get('quotation_request_note', '').strip()
+            if not quotation_requested:
+                messages.error(request, 'Confirm that the school requested this quotation or invoice before preparing it.')
+            elif not quotation_note:
+                messages.error(request, 'Record how the school requested the quotation (for example: WhatsApp request, call or email).')
+            else:
+                problems = comms.invoice_readiness(profile, quotation_requested=True)
+                if problems:
+                    for problem in problems:
+                        messages.error(request, problem)
+                else:
+                    try:
+                        invoice = comms.create_platform_invoice(
+                            school, request.user, request.POST.getlist('students'),
+                            recipient_user=recipient_user,
+                            quotation_requested=quotation_requested,
+                            quotation_request_note=quotation_note,
+                            select_all_eligible=bool(request.POST.get('select_all_eligible')),
+                        )
+                    except ValidationError as exc:
+                        for message in exc.messages:
+                            messages.error(request, message)
+                    else:
+                        messages.success(request, f'Invoice {invoice.reference} prepared. Review it before opening WhatsApp.')
+                        return redirect('admin:school_whatsapp_invoice_detail', school_id=school.pk, reference=invoice.reference)
+
+        selected_id = int(request.GET.get('recipient') or request.POST.get('recipient_id') or 0)
+        if not selected_id and recipients:
+            best = comms.best_recipient(school)
+            selected_id = best.pk if best else recipients[0]['user'].pk
+        summary = payment_svc.coverage_summary(school, feature) if feature else {
+            'total': 0, 'covered': 0, 'pending': 0, 'eligible': 0}
+        context = {
+            **self.admin_site.each_context(request),
+            'title': f'WhatsApp invoice — {school.name}',
+            'opts': self.model._meta,
+            'school': school,
+            'feature': feature,
+            'recipients': recipients,
+            'selected_recipient_id': selected_id,
+            'summary': summary,
+            'grades': GradeDefinition.objects.filter(school=school).order_by('sequence'),
+            'streams': StreamDefinition.objects.filter(school=school).select_related('grade').order_by('grade__sequence', 'name'),
+            'maintenance_note': 'Student licences are one-time purchases. School-wide maintenance remains separate: Year 1 waived, then KSh 5,000/year from Year 2 under current pricing.',
+        }
+        return render(request, 'admin/portal/school/whatsapp_invoice_composer.html', context)
+
+    def whatsapp_invoice_history(self, request, school_id):
+        deny = self._invoice_guard(request)
+        if deny:
+            return deny
+        school = get_object_or_404(School, pk=school_id)
+        invoices = (StudentPaymentRequest.objects
+                    .filter(school=school, initiated_by=StudentPaymentRequest.Initiator.PLATFORM)
+                    .select_related('feature', 'requested_by').order_by('-created_at'))
+        context = {
+            **self.admin_site.each_context(request),
+            'title': f'Invoices — {school.name}',
+            'opts': self.model._meta,
+            'school': school,
+            'invoices': invoices,
+        }
+        return render(request, 'admin/portal/school/whatsapp_invoice_history.html', context)
+
+    def _platform_invoice_or_404(self, school, reference):
+        return get_object_or_404(
+            StudentPaymentRequest.objects.select_related('school', 'feature', 'requested_by'),
+            school=school, reference=reference,
+            initiated_by=StudentPaymentRequest.Initiator.PLATFORM)
+
+    def whatsapp_invoice_detail(self, request, school_id, reference):
+        deny = self._invoice_guard(request)
+        if deny:
+            return deny
+        from portal import communications as comms
+        school = get_object_or_404(School, pk=school_id)
+        invoice = self._platform_invoice_or_404(school, reference)
+        profile = comms.invoice_recipient_profile(invoice)
+        live_marketing = comms.current_invoice_marketing_permission(invoice)
+        try:
+            message = comms.build_invoice_message(invoice, include_marketing=live_marketing)
+            whatsapp_url = comms.build_invoice_whatsapp_url(invoice, include_marketing=live_marketing)
+            message_error = ''
+        except ValidationError as exc:
+            message = ''
+            whatsapp_url = ''
+            message_error = '; '.join(exc.messages)
+        items = invoice.items.select_related('student__grade', 'student__stream').order_by('student_name')
+        events = [event for event in CommunicationEvent.objects.filter(
+            school=school, purpose=CommunicationEvent.Purpose.INVOICE).order_by('-created_at')[:50]
+            if event.metadata.get('reference') == invoice.reference]
+        shareable = invoice.status in ('PENDING', 'AWAITING_VERIFICATION') and bool(whatsapp_url)
+        context = {
+            **self.admin_site.each_context(request),
+            'title': f'Invoice {invoice.reference}',
+            'opts': self.model._meta,
+            'school': school,
+            'invoice': invoice,
+            'items': items,
+            'message': message,
+            'message_error': message_error,
+            'whatsapp_url': whatsapp_url,
+            'shareable': shareable,
+            'recipient_profile': profile,
+            'live_marketing': live_marketing,
+            'events': events,
+        }
+        return render(request, 'admin/portal/school/whatsapp_invoice_detail.html', context)
+
+    def whatsapp_invoice_share(self, request, school_id, reference):
+        deny = self._invoice_guard(request)
+        if deny:
+            return deny
+        from portal import communications as comms
+        if request.method != 'POST':
+            return JsonResponse({'error': 'POST required.'}, status=405)
+        school = get_object_or_404(School, pk=school_id)
+        invoice = self._platform_invoice_or_404(school, reference)
+        if invoice.status not in ('PENDING', 'AWAITING_VERIFICATION'):
+            return JsonResponse({'error': 'Only open invoices can be shared or resent.'}, status=400)
+        profile = comms.invoice_recipient_profile(invoice)
+        problems = []
+        if not invoice.quotation_requested:
+            problems.append('The invoice has no recorded school quotation request.')
+        if not comms.administrative_contact_ready(profile):
+            problems.append('The recipient number is not currently authorized/verified for service communication.')
+        if problems:
+            return JsonResponse({'error': ' '.join(problems)}, status=400)
+        live_marketing = comms.current_invoice_marketing_permission(invoice)
+        try:
+            url = comms.build_invoice_whatsapp_url(invoice, include_marketing=live_marketing)
+        except ValidationError as exc:
+            return JsonResponse({'error': '; '.join(exc.messages)}, status=400)
+        comms.mark_invoice_shared(invoice, request.user, resend=bool(invoice.share_count))
+        return JsonResponse({'ok': True, 'url': url})
 
     def _whatsapp_number(self, phone):
         digits = re.sub(r'[^\d]', '', phone or '')
@@ -960,6 +1221,98 @@ class _PayAdminMixin:
         return _pay_superuser(request)
 
 
+@admin.register(PrivacyNoticeVersion)
+class PrivacyNoticeVersionAdmin(_PayAdminMixin, admin.ModelAdmin):
+    list_display = ('version', 'title', 'effective_at', 'is_active', 'created_at')
+    list_filter = ('is_active', 'effective_at')
+    search_fields = ('version', 'title')
+    readonly_fields = ('created_at',)
+
+
+@admin.register(CommunicationProfile)
+class CommunicationProfileAdmin(_PayAdminMixin, admin.ModelAdmin):
+    """Platform-level consent/contact administration. Preferences are read-only
+    because marketing consent must come from the data subject's affirmative
+    action; the invoice workflow can record independent contact verification."""
+    list_display = ('user', 'school', 'whatsapp_number', 'phone_authorization_status',
+                    'marketing_consent', 'notice_version', 'updated_at')
+    list_filter = ('phone_authorization_status', 'marketing_consent', 'school', 'notice_version')
+    search_fields = ('user__username', 'user__first_name', 'user__last_name',
+                     'contact_name', 'whatsapp_number', 'school__name', 'school__code')
+    readonly_fields = ('user', 'school', 'contact_name', 'whatsapp_number',
+                       'phone_authorization_status', 'phone_authorized_at',
+                       'phone_verified_at', 'phone_verified_by', 'notice_version',
+                       'notice_acknowledged_at', 'marketing_consent',
+                       'marketing_consent_at', 'marketing_withdrawn_at',
+                       'created_at', 'updated_at')
+    actions = ('record_whatsapp_withdrawal', 'record_email_withdrawal')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def _withdraw(self, request, queryset, source, label):
+        from portal import communications as comms
+        count = 0
+        for profile in queryset:
+            if not profile.whatsapp_number:
+                self.message_user(request, f'{profile.user}: no WhatsApp number recorded.', level=messages.ERROR)
+                continue
+            comms.withdraw_marketing(
+                profile, source=source, actor=request.user,
+                reason=f'Withdrawal received through {label} and recorded by platform staff.')
+            count += 1
+        if count:
+            self.message_user(request, f'{count} marketing withdrawal(s) recorded. Service communication permissions were not changed.')
+
+    @admin.action(description='Record marketing withdrawal received by WhatsApp')
+    def record_whatsapp_withdrawal(self, request, queryset):
+        self._withdraw(request, queryset, MarketingSuppression.Source.WHATSAPP, 'WhatsApp')
+
+    @admin.action(description='Record marketing withdrawal received by email')
+    def record_email_withdrawal(self, request, queryset):
+        self._withdraw(request, queryset, MarketingSuppression.Source.EMAIL, 'email')
+
+
+@admin.register(CommunicationEvent)
+class CommunicationEventAdmin(_PayAdminMixin, admin.ModelAdmin):
+    list_display = ('created_at', 'school', 'user', 'phone_number', 'purpose',
+                    'action', 'collection_method', 'actor')
+    list_filter = ('purpose', 'action', 'collection_method', 'school', 'created_at')
+    search_fields = ('user__username', 'phone_number', 'evidence_text',
+                     'school__name', 'school__code')
+    readonly_fields = ('user', 'school', 'phone_number', 'purpose', 'action',
+                       'notice_version', 'wording_version', 'collection_method',
+                       'actor', 'evidence_text', 'metadata', 'created_at')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MarketingSuppression)
+class MarketingSuppressionAdmin(_PayAdminMixin, admin.ModelAdmin):
+    list_display = ('phone_number', 'school', 'user', 'source', 'active',
+                    'created_at', 'lifted_at')
+    list_filter = ('active', 'source', 'school', 'created_at')
+    search_fields = ('phone_number', 'school__name', 'user__username', 'reason')
+    readonly_fields = ('phone_number', 'user', 'school', 'source', 'reason',
+                       'created_at', 'lifted_at', 'lifted_by')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(PaidFeature)
 class PaidFeatureAdmin(_PayAdminMixin, admin.ModelAdmin):
     """Platform pricing configuration — not tenant data."""
@@ -983,15 +1336,17 @@ class _RequestItemInline(admin.TabularInline):
 class StudentPaymentRequestAdmin(_PayAdminMixin, admin.ModelAdmin):
     """Verification desk for selective student payments. `mark_paid` runs
     the atomic entitlement activation in portal.payments.verify_payment."""
-    list_display = ('reference', 'school', 'feature', 'student_count',
-                    'total_amount', 'status', 'created_at', 'verified_by')
-    list_filter = ('status', 'feature', 'school', 'created_at')
+    list_display = ('reference', 'school', 'feature', 'initiated_by', 'student_count',
+                    'total_amount', 'status', 'share_count', 'created_at', 'verified_by')
+    list_filter = ('status', 'initiated_by', 'feature', 'school', 'created_at')
     search_fields = ('reference', 'school__name', 'school__code',
                      'items__student_name', 'items__admission_number')
     readonly_fields = ('reference', 'school', 'feature', 'requested_by',
                        'student_count', 'unit_price', 'total_amount',
                        'whatsapp_opened_at', 'verified_by', 'verified_at',
-                       'created_at')
+                       'initiated_by', 'recipient_name', 'recipient_phone',
+                       'quotation_requested', 'quotation_request_note',
+                       'marketing_allowed', 'shared_at', 'share_count', 'created_at')
     inlines = [_RequestItemInline]
     actions = ('mark_paid', 'mark_rejected')
 

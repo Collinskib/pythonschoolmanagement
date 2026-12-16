@@ -276,3 +276,53 @@ class CanonicalHostMiddleware:
             if host != canonical and (host == f'www.{canonical}' or host.endswith(f'.{canonical}')):
                 return redirect(f'https://{canonical}{request.get_full_path()}', permanent=True)
         return self.get_response(request)
+
+
+class PrivacyNoticeMiddleware:
+    """Prompt migrated users to review the active privacy notice.
+
+    Profiles are created by the existing-user migration. Accounts created after
+    registration capture already carry an acknowledgement, while test/legacy
+    accounts without a profile are not unexpectedly locked out. Dismissing the
+    prompt only defers it for the current browser session.
+    """
+    EXEMPT_URL_NAMES = {
+        'privacy_review', 'privacy_review_later', 'communication_settings',
+        'logout', 'login', 'parent_login_redirect', 'password_reset',
+        'password_reset_done', 'password_reset_confirm', 'password_reset_complete',
+        'marketing_stop', 'privacy', 'communication_policy', 'pending_approval',
+        'download_credentials', 'api_login', 'api_logout',
+    }
+    EXEMPT_NAMESPACES = {'admin', 'account'}
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        user = getattr(request, 'user', None)
+        if not (user and user.is_authenticated and getattr(user, 'school', None)):
+            return None
+        if user.is_superuser:
+            return None
+
+        match = getattr(request, 'resolver_match', None)
+        if match:
+            if match.namespace in self.EXEMPT_NAMESPACES or match.url_name in self.EXEMPT_URL_NAMES:
+                return None
+        if request.path.startswith((settings.STATIC_URL, settings.MEDIA_URL)) or '/api/' in request.path:
+            return None
+
+        from portal.communications import active_notice, profile_for
+        notice = active_notice()
+        if notice is None:
+            return None
+        profile = profile_for(user, create=False)
+        if profile is None:
+            return None
+        current = (profile.notice_version_id == notice.id and profile.notice_acknowledged_at)
+        if current or request.session.get('privacy_notice_later') == notice.version:
+            return None
+        return redirect('portal:privacy_review')

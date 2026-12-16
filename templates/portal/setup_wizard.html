@@ -115,14 +115,56 @@
                             </div>
 
                             <div class="space-y-1">
-                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest">School Phone Number</label>
+                                <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest">School WhatsApp Number</label>
                                 <input type="tel" name="school_phone" required placeholder="e.g., 0712 345 678"
                                     pattern="^(?:\+?254|0)[71]\d{8}$"
                                     class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all">
-                                <p class="text-[10px] text-slate-400 italic">Valid Kenyan number, e.g. 0712345678 or +254712345678.</p>
+                                <p class="text-[10px] text-slate-400 italic">Valid Kenyan mobile number, e.g. 0712345678 or +254712345678.</p>
+                            </div>
+
+                            <div class="p-5 bg-teal-50/60 rounded-2xl border border-teal-100 space-y-4">
+                                <div>
+                                    <h3 class="text-sm font-black text-slate-900">Contact authorization</h3>
+                                    <p class="mt-1 text-xs leading-relaxed text-slate-600">
+                                        MwalimuEase collects this number to operate the school account and, where requested, send quotations, invoices, payment confirmations and essential service notices by WhatsApp. MwalimuEase is the organization processing this information. Read the
+                                        <a href="{% url 'portal:privacy' %}" target="_blank" class="font-bold text-teal-700 hover:underline">Privacy Policy</a> and
+                                        <a href="{% url 'portal:communication_policy' %}" target="_blank" class="font-bold text-teal-700 hover:underline">Communication Policy</a>.
+                                    </p>
+                                </div>
+                                <div class="grid sm:grid-cols-2 gap-3">
+                                    <label class="flex items-start gap-3 rounded-xl bg-white border border-slate-200 p-3 cursor-pointer">
+                                        <input type="radio" name="phone_owner" value="mine" required class="mt-1 w-4 h-4 text-teal-700 focus:ring-teal-600">
+                                        <span class="text-xs font-bold text-slate-700">This is my number</span>
+                                    </label>
+                                    <label class="flex items-start gap-3 rounded-xl bg-white border border-slate-200 p-3 cursor-pointer">
+                                        <input type="radio" name="phone_owner" value="authorized" required class="mt-1 w-4 h-4 text-teal-700 focus:ring-teal-600">
+                                        <span class="text-xs font-bold text-slate-700">Another authorized person's number</span>
+                                    </label>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1.5">Contact person for this number</label>
+                                    <input type="text" name="contact_person_name" placeholder="e.g., Jane Mwangi, School Administrator"
+                                        class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-slate-900 font-semibold outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 transition-all">
+                                    <p class="mt-1 text-[10px] text-slate-400">Required when the number belongs to someone else.</p>
+                                </div>
+                                <label class="flex items-start gap-3 cursor-pointer">
+                                    <input type="checkbox" name="authorize_contact" required class="mt-1 w-5 h-5 rounded border-slate-300 text-teal-700 focus:ring-teal-600">
+                                    <span class="text-xs leading-relaxed text-slate-700"><strong>I own this number or have permission from the named contact</strong> to use it for school-related MwalimuEase communications.</span>
+                                </label>
+                                <label class="flex items-start gap-3 cursor-pointer rounded-xl bg-white border border-slate-200 p-3">
+                                    <input type="checkbox" name="marketing_consent" class="mt-1 w-5 h-5 rounded border-slate-300 text-teal-700 focus:ring-teal-600">
+                                    <span class="text-xs leading-relaxed text-slate-700"><strong>Optional:</strong> I also opt in to promotional WhatsApp messages about new features, products and offers. I can decline or withdraw later without losing access to MwalimuEase.</span>
+                                </label>
                             </div>
 
                             <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                                <label for="acknowledge-privacy" class="flex items-start gap-3 cursor-pointer pb-3 mb-3 border-b border-slate-200">
+                                    <input id="acknowledge-privacy" type="checkbox" name="acknowledge_privacy" required class="mt-1 w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                                    <div class="text-sm">
+                                        <span class="font-bold text-slate-700">I have read the privacy notice</span>
+                                        <p class="text-slate-500 text-xs mt-1">I understand what information MwalimuEase processes and how contact information may be used. This acknowledgement is not consent to optional marketing.</p>
+                                    </div>
+                                </label>
                                 <label for="accept-terms" class="flex items-start gap-3 cursor-pointer">
                                     <input id="accept-terms" type="checkbox" name="accept_terms" required class="mt-1 w-5 h-5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
                                     <div class="text-sm">

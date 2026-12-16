@@ -1,0 +1,184 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+{% block extrastyle %}
+<style>
+:root{--ink:#0f172a;--muted:#64748b;--line:#dbe3ee;--teal:#0f766e;--teal-dark:#115e59;--green:#25d366;--paper:#f1f5f9;--amber:#b45309;--rose:#be123c}
+.inv-wrap{padding:28px;background:var(--paper);min-height:calc(100vh - 60px)}
+.inv-shell{max-width:1480px;margin:0 auto}.inv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:20px;flex-wrap:wrap}
+.inv-head h1{margin:0;color:var(--ink);font-size:1.55rem;font-weight:850;letter-spacing:-.025em}.inv-sub{color:var(--muted);font-size:13px;margin-top:5px;max-width:760px;line-height:1.5}
+.inv-actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:0;border-radius:10px;padding:10px 14px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.045em;text-decoration:none;display:inline-flex;align-items:center;gap:7px;cursor:pointer;transition:.18s ease}.btn-secondary{background:#fff;color:var(--ink);border:1px solid #b6c2d1}.btn-secondary:hover{border-color:#64748b;background:#f8fafc}.btn-primary{background:var(--teal);color:#fff}.btn-primary:hover:not(:disabled){background:var(--teal-dark);transform:translateY(-1px)}.btn-primary:disabled{opacity:.45;cursor:not-allowed}.btn-wa{background:var(--green);color:#fff}.btn-danger{background:#fff1f2;color:var(--rose);border:1px solid #fecdd3}
+.inv-grid{display:grid;grid-template-columns:minmax(320px,410px) minmax(0,1fr);gap:18px;align-items:start}.card{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 34px -22px rgba(15,23,42,.22);overflow:hidden}.card-pad{padding:18px}.card h2{font-size:13px;color:var(--ink);font-weight:850;margin:0 0 12px;text-transform:uppercase;letter-spacing:.06em}.muted{color:var(--muted);font-size:12px;line-height:1.55}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px}.stat span{display:block;color:var(--muted);font-size:9px;font-weight:850;text-transform:uppercase;letter-spacing:.07em}.stat strong{display:block;color:var(--ink);font-size:22px;margin-top:3px}.stat.accent strong{color:var(--teal)}
+.field{margin-bottom:13px}.field label{display:block;color:var(--muted);font-size:10px;font-weight:850;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}.input,.select,textarea{width:100%;box-sizing:border-box;border:1px solid #b6c2d1;border-radius:10px;background:#fff;color:var(--ink);padding:10px 11px;font-size:13px;font-weight:600;outline:none}.input:focus,.select:focus,textarea:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,118,110,.11)}textarea{min-height:82px;resize:vertical}.check{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.45;color:var(--ink);font-weight:650}.check input{width:17px;height:17px;margin-top:1px;accent-color:var(--teal)}.notice{border-radius:12px;padding:12px;font-size:12px;line-height:1.5;margin:12px 0}.notice-amber{background:#fffbeb;border:1px solid #fde68a;color:#92400e}.notice-blue{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a}.notice-green{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}.notice-rose{background:#fff1f2;border:1px solid #fecdd3;color:#9f1239}.messages{list-style:none;padding:0;margin:0 0 16px}.messages li{border-radius:12px;padding:12px 14px;margin-bottom:8px;font-size:13px;font-weight:700}.messages li.error{background:#fff1f2;color:#9f1239;border:1px solid #fecdd3}.messages li.success{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}.messages li.warning{background:#fffbeb;color:#92400e;border:1px solid #fde68a}
+.filters{display:grid;grid-template-columns:1.4fr .8fr .8fr;gap:10px;padding:14px;border-bottom:1px solid var(--line);background:#f8fafc}.picker-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}.tool-btn{border:0;background:none;color:var(--teal);font-size:11px;font-weight:850;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;padding:6px}.tool-btn:hover{color:var(--teal-dark);text-decoration:underline}.table-wrap{max-height:520px;overflow:auto}.students{width:100%;border-collapse:collapse;font-size:12px}.students th{position:sticky;top:0;z-index:3;background:var(--ink);color:#fff;text-align:left;padding:10px;font-size:9px;text-transform:uppercase;letter-spacing:.06em}.students td{padding:9px 10px;border-bottom:1px solid #edf2f7;color:var(--ink);vertical-align:middle}.students tr:nth-child(even) td{background:#fbfdff}.students tr:hover td{background:#f0fdfa}.students tr.disabled{opacity:.55}.badge{display:inline-flex;border-radius:999px;padding:3px 8px;font-size:9px;font-weight:850;text-transform:uppercase;letter-spacing:.04em}.badge.eligible{background:#d1fae5;color:#065f46}.badge.covered{background:#e0e7ff;color:#3730a3}.badge.pending{background:#fef3c7;color:#92400e}.totalbar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:14px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.totalbar .amount{font-size:25px;font-weight:900;color:var(--teal);letter-spacing:-.03em}.totalbar small{display:block;color:var(--muted);font-size:11px;font-weight:700}.recipient-card{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px;background:#f8fafc}.status-line{display:flex;justify-content:space-between;gap:8px;font-size:11px;padding:4px 0}.status-line span{color:var(--muted)}.status-line strong{color:var(--ink);text-align:right}.fine{font-size:10px;color:var(--muted);line-height:1.45}.hr{height:1px;background:var(--line);margin:16px -18px}.verify-box{display:none}.verify-box.visible{display:block}
+@media(max-width:1050px){.inv-grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:1fr}.inv-wrap{padding:14px}.table-wrap{max-height:430px}}
+</style>
+{% endblock %}
+{% block content %}
+<div class="inv-wrap">
+<div class="inv-shell">
+  <div class="inv-head">
+    <div>
+      <h1>WhatsApp student licence invoice</h1>
+      <p class="inv-sub"><strong>{{ school.name }}</strong> · choose eligible learners, verify the recipient, record the school's request, then review the invoice before opening WhatsApp. Nothing is sent automatically.</p>
+    </div>
+    <div class="inv-actions">
+      <a class="btn btn-secondary" href="{% url 'admin:master_schools' %}">← Master schools</a>
+      <a class="btn btn-secondary" href="{% url 'admin:school_invoice_history' school.id %}">Invoice history</a>
+    </div>
+  </div>
+
+  {% if messages %}<ul class="messages">{% for message in messages %}<li class="{{ message.tags }}">{{ message }}</li>{% endfor %}</ul>{% endif %}
+
+  {% if not feature %}
+  <div class="notice notice-rose">The central per-learner Pro feature is not configured. Configure its price once under Paid Features before preparing invoices.</div>
+  {% else %}
+  <div class="stats">
+    <div class="stat"><span>Total learners</span><strong>{{ summary.total }}</strong></div>
+    <div class="stat"><span>Already licensed</span><strong>{{ summary.covered }}</strong></div>
+    <div class="stat"><span>Open payment requests</span><strong>{{ summary.pending }}</strong></div>
+    <div class="stat accent"><span>Eligible now</span><strong>{{ summary.eligible }}</strong></div>
+  </div>
+
+  <div class="inv-grid">
+    <aside class="space-y">
+      <div class="card card-pad">
+        <h2>1 · Recipient and permission</h2>
+        {% if recipients %}
+        <div class="field">
+          <label for="recipientSelect">School administrator</label>
+          <select id="recipientSelect" class="select">
+            {% for row in recipients %}
+            <option value="{{ row.user.id }}" {% if row.user.id == selected_recipient_id %}selected{% endif %}
+              data-phone="{{ row.phone }}" data-name="{{ row.name }}" data-status="{{ row.status }}" data-ready="{{ row.ready|yesno:'1,0' }}" data-marketing="{{ row.marketing|yesno:'1,0' }}">
+              {{ row.name }} — {{ row.phone|default:'no WhatsApp number' }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="recipient-card">
+          <div class="status-line"><span>Contact</span><strong id="recipientName">—</strong></div>
+          <div class="status-line"><span>WhatsApp</span><strong id="recipientPhone">—</strong></div>
+          <div class="status-line"><span>Authorization</span><strong id="recipientStatus">—</strong></div>
+          <div class="status-line"><span>Marketing consent</span><strong id="recipientMarketing">—</strong></div>
+        </div>
+        <div id="recipientWarning" class="notice notice-amber" style="display:none"></div>
+        <div class="notice notice-blue"><strong>Privacy safeguard:</strong> administrative invoice messages rely on a recorded service need and an authorized contact. Promotional copy is included only if the recipient has current opt-in marketing consent.</div>
+
+        <div class="hr"></div>
+        <form method="post" id="verifyForm">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="verify_contact">
+          <input type="hidden" name="recipient_id" id="verifyRecipientId">
+          <h2>Independent contact verification</h2>
+          <p class="muted">Use this only after verifying the recipient and number through a separate trusted interaction. Verification does not create marketing consent.</p>
+          <div class="field"><label>Verified WhatsApp number</label><input class="input" name="whatsapp_number" id="verifyPhone" placeholder="0712345678 or +254712345678"></div>
+          <div class="field"><label>Verification evidence</label><textarea name="verification_note" placeholder="Example: Called the school office on 16 Dec 2026 and confirmed Jane Mwangi uses this number for MwalimuEase invoices."></textarea></div>
+          <button type="submit" class="btn btn-secondary">Record verification</button>
+        </form>
+        {% else %}
+        <div class="notice notice-rose">No active administrator account exists for this school. Create or verify an administrator before preparing an invoice.</div>
+        {% endif %}
+      </div>
+
+      <div class="card card-pad" style="margin-top:18px">
+        <h2>Pricing transparency</h2>
+        <p class="muted"><strong>KSh {{ feature.unit_price|floatformat:0 }} per selected student, once.</strong> No recurring per-student licence fee. Schools can license learners gradually.</p>
+        <p class="muted" style="margin-top:8px">{{ maintenance_note }}</p>
+      </div>
+    </aside>
+
+    <main>
+      <form method="post" id="invoiceForm" class="card">
+        {% csrf_token %}
+        <input type="hidden" name="recipient_id" id="invoiceRecipientId">
+        <div class="card-pad" style="border-bottom:1px solid var(--line)">
+          <h2>2 · Confirm the school requested this invoice</h2>
+          <label class="check">
+            <input type="checkbox" name="quotation_requested" required>
+            <span><strong>The school requested this quotation or invoice.</strong> Do not use this workflow for unsolicited invoices.</span>
+          </label>
+          <div class="field" style="margin-top:10px;margin-bottom:0">
+            <label>Request evidence</label>
+            <textarea name="quotation_request_note" required placeholder="Example: Jane Mwangi requested a student licence quotation by WhatsApp on 16 Dec 2026."></textarea>
+            <p class="fine">This internal note is audited. It does not prove consent by itself; it records the staff member's attestation.</p>
+          </div>
+        </div>
+
+        <div class="card-pad" style="border-bottom:1px solid var(--line)">
+          <h2>3 · Select learners</h2>
+          <p class="muted">Already licensed learners and learners on open payment requests are excluded automatically.</p>
+        </div>
+        <div class="filters">
+          <input id="q" class="input" type="search" placeholder="Search learner or admission number">
+          <select id="grade" class="select"><option value="">All grades</option>{% for grade in grades %}<option value="{{ grade.id }}">{{ grade.name }}</option>{% endfor %}</select>
+          <select id="stream" class="select"><option value="">All streams</option>{% for stream in streams %}<option value="{{ stream.id }}" data-grade="{{ stream.grade_id }}">{{ stream.grade.name }} · {{ stream.name }}</option>{% endfor %}</select>
+        </div>
+        <div class="picker-tools">
+          <div>
+            <button type="button" class="tool-btn" id="selVisible">Select visible</button>
+            <button type="button" class="tool-btn" id="selAll">Select all eligible</button>
+            <button type="button" class="tool-btn" id="selClear">Clear</button>
+          </div>
+          <span class="fine">Server re-validates every learner and price.</span>
+        </div>
+        <div class="table-wrap">
+          <table class="students">
+            <thead><tr><th style="width:38px"><input type="checkbox" id="checkAll" aria-label="Select visible eligible learners"></th><th>Learner</th><th>Adm No</th><th>Class</th><th>Status</th></tr></thead>
+            <tbody id="studentRows"><tr><td colspan="5" style="text-align:center;padding:30px;color:var(--muted)">Loading learners…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="totalbar">
+          <div><small><span id="selCount">0</span> selected × KSh {{ feature.unit_price|floatformat:0 }}</small><div class="amount" id="selTotal">KSh 0</div></div>
+          <button type="submit" class="btn btn-primary" id="submitBtn" disabled>Review invoice →</button>
+        </div>
+      </form>
+    </main>
+  </div>
+  {% endif %}
+</div>
+</div>
+<script>
+(function(){
+const recipientSelect=document.getElementById('recipientSelect');
+if(!recipientSelect)return;
+const invoiceRecipient=document.getElementById('invoiceRecipientId');
+const verifyRecipient=document.getElementById('verifyRecipientId');
+const verifyPhone=document.getElementById('verifyPhone');
+const warning=document.getElementById('recipientWarning');
+function syncRecipient(){
+ const o=recipientSelect.selectedOptions[0]; if(!o)return;
+ invoiceRecipient.value=o.value;verifyRecipient.value=o.value;verifyPhone.value=o.dataset.phone||'';
+ document.getElementById('recipientName').textContent=o.dataset.name||'—';
+ document.getElementById('recipientPhone').textContent=o.dataset.phone||'No number';
+ document.getElementById('recipientStatus').textContent=o.dataset.status||'—';
+ document.getElementById('recipientMarketing').textContent=o.dataset.marketing==='1'?'Opted in':'Not subscribed';
+ const problems=[];
+ if(!o.dataset.phone)problems.push('No WhatsApp number is recorded.');
+ if(o.dataset.ready!=='1')problems.push('The number is not confirmed or independently verified.');
+ if(problems.length){warning.style.display='block';warning.innerHTML='<strong>Before invoicing:</strong> '+problems.join(' ')+' Use the verification form after confirming the recipient through a trusted interaction.';}else{warning.style.display='none';}
+}
+recipientSelect.addEventListener('change',syncRecipient);syncRecipient();
+
+const rows=document.getElementById('studentRows'),q=document.getElementById('q'),gradeSel=document.getElementById('grade'),streamSel=document.getElementById('stream'),checkAll=document.getElementById('checkAll'),selCount=document.getElementById('selCount'),selTotal=document.getElementById('selTotal'),submitBtn=document.getElementById('submitBtn');
+const selected=new Set();let selectAllMode=false,visible=[],debounce;const eligibleTotal={{ summary.eligible }};const unit=parseFloat('{{ feature.unit_price|default:"0" }}');
+const streamOptions=Array.from(streamSel.options).slice(1);
+function filterStreams(){const gid=gradeSel.value;streamOptions.forEach(o=>{o.hidden=!!(gid&&o.dataset.grade!==gid)});if(streamSel.selectedOptions.length&&streamSel.selectedOptions[0].hidden)streamSel.value=''}
+function fmt(n){return 'KSh '+Math.round(n).toLocaleString('en-KE')}
+function count(){return selectAllMode?eligibleTotal:selected.size}
+function refreshSummary(){selCount.textContent=count();selTotal.textContent=fmt(count()*unit);submitBtn.disabled=!count()}
+function refreshCheckAll(){const ev=visible.filter(s=>s.state==='eligible');checkAll.checked=ev.length>0&&ev.every(s=>selected.has(s.id));checkAll.disabled=!ev.length}
+function render(){rows.innerHTML='';if(!visible.length){rows.innerHTML='<tr><td colspan="5" style="text-align:center;padding:34px;color:var(--muted);font-weight:700">No learners match these filters.</td></tr>';return}const frag=document.createDocumentFragment();visible.forEach(s=>{const tr=document.createElement('tr');if(s.state!=='eligible')tr.className='disabled';const label={covered:'Licensed',pending:'Open request',eligible:'Eligible'}[s.state];tr.innerHTML=`<td><input type="checkbox" class="pick" value="${s.id}" ${s.state!=='eligible'?'disabled':''} ${(selectAllMode||selected.has(s.id))?'checked':''} aria-label="Select learner"></td><td class="name" style="font-weight:750"></td><td class="adm" style="font-family:monospace;color:var(--muted)"></td><td class="cls" style="color:var(--muted)"></td><td><span class="badge ${s.state}">${label}</span></td>`;tr.querySelector('.name').textContent=s.name;tr.querySelector('.adm').textContent=s.adm;tr.querySelector('.cls').textContent=s.cls;frag.appendChild(tr)});rows.appendChild(frag);refreshCheckAll()}
+async function load(){const params=new URLSearchParams();if(q.value.trim())params.set('q',q.value.trim());if(gradeSel.value)params.set('grade_id',gradeSel.value);if(streamSel.value)params.set('stream_id',streamSel.value);rows.innerHTML='<tr><td colspan="5" style="text-align:center;padding:34px;color:var(--muted);font-weight:700">Loading learners…</td></tr>';try{const resp=await fetch(`{% url 'admin:school_whatsapp_invoice_students' school.id %}?${params}`,{headers:{'X-Requested-With':'XMLHttpRequest'}});const data=await resp.json();visible=data.students||[];render()}catch(e){rows.innerHTML='<tr><td colspan="5" style="text-align:center;padding:34px;color:var(--rose);font-weight:700">Could not load learners.</td></tr>'}}
+function schedule(){clearTimeout(debounce);debounce=setTimeout(load,240)}
+rows.addEventListener('change',e=>{if(!e.target.classList.contains('pick'))return;if(selectAllMode){selectAllMode=false;visible.forEach(s=>{if(s.state==='eligible')selected.add(s.id)})}e.target.checked?selected.add(+e.target.value):selected.delete(+e.target.value);refreshSummary();refreshCheckAll()});
+checkAll.addEventListener('change',()=>{selectAllMode=false;visible.filter(s=>s.state==='eligible').forEach(s=>checkAll.checked?selected.add(s.id):selected.delete(s.id));render();refreshSummary()});
+document.getElementById('selVisible').addEventListener('click',()=>{selectAllMode=false;visible.filter(s=>s.state==='eligible').forEach(s=>selected.add(s.id));render();refreshSummary()});
+document.getElementById('selAll').addEventListener('click',()=>{selectAllMode=true;selected.clear();render();refreshSummary()});
+document.getElementById('selClear').addEventListener('click',()=>{selectAllMode=false;selected.clear();render();refreshSummary()});
+q.addEventListener('input',schedule);gradeSel.addEventListener('change',()=>{filterStreams();load()});streamSel.addEventListener('change',load);
+document.getElementById('invoiceForm').addEventListener('submit',e=>{if(!count()){e.preventDefault();return}if(selectAllMode){const h=document.createElement('input');h.type='hidden';h.name='select_all_eligible';h.value='1';e.target.appendChild(h)}else{selected.forEach(id=>{const h=document.createElement('input');h.type='hidden';h.name='students';h.value=id;e.target.appendChild(h)})}submitBtn.disabled=true;submitBtn.textContent='Preparing…'});
+filterStreams();refreshSummary();load();
+})();
+</script>
+{% endblock %}

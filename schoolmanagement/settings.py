@@ -80,6 +80,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.humanize',
     'django.contrib.sites',
     'django.contrib.sitemaps',
           # ← required by allauth
@@ -127,6 +128,7 @@ MIDDLEWARE = [
     'allauth.account.middleware.AccountMiddleware',
     'portal.middleware.SubscriptionMiddleware', # Subscription Expiry Check
     'portal.middleware.SchoolApprovalMiddleware', # Blocks unapproved schools
+    'portal.middleware.PrivacyNoticeMiddleware', # Existing-user privacy notice review
     'portal.middleware.ActivityLogMiddleware', # Audit trail for member actions
     'portal.middleware.RateLimitMiddleware',  # Rate Limiting
 ]

@@ -1,0 +1,93 @@
+{% extends 'portal/base.html' %}
+{% block title %}Communication preferences | Mwalimu Ease{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-slate-50 py-8 px-4">
+  <div class="max-w-4xl mx-auto">
+    <div class="mb-7 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+      <div>
+        <p class="text-[11px] font-black uppercase tracking-[0.22em] text-teal-700 mb-2">Account privacy</p>
+        <h1 class="text-3xl font-black tracking-tight text-slate-950">Communication preferences</h1>
+        <p class="mt-2 text-sm text-slate-600">Control your WhatsApp contact and optional marketing permission.</p>
+      </div>
+      <a href="{% url 'portal:privacy' %}" target="_blank" class="text-xs font-black uppercase tracking-widest text-teal-700 hover:text-teal-900">Privacy Policy →</a>
+    </div>
+
+    {% if messages %}
+    <div class="space-y-2 mb-5">{% for message in messages %}<div class="p-4 rounded-2xl text-sm font-bold {% if message.tags == 'error' %}bg-rose-50 text-rose-700 border border-rose-100{% else %}bg-emerald-50 text-emerald-700 border border-emerald-100{% endif %}">{{ message }}</div>{% endfor %}</div>
+    {% endif %}
+
+    <div class="grid lg:grid-cols-3 gap-6 items-start">
+      <form method="post" class="lg:col-span-2 bg-white rounded-3xl border border-slate-200 shadow-xl shadow-slate-200/50 p-6 sm:p-8 space-y-6">
+        {% csrf_token %}
+        <div class="grid sm:grid-cols-3 gap-3">
+          <div class="rounded-2xl bg-slate-50 p-4"><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Service contact</p><p class="mt-1 font-black {% if profile.phone_authorization_status == 'VERIFIED' or profile.phone_authorization_status == 'CONFIRMED' %}text-emerald-700{% else %}text-amber-700{% endif %}">{{ profile.get_phone_authorization_status_display }}</p></div>
+          <div class="rounded-2xl bg-slate-50 p-4"><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Marketing</p><p class="mt-1 font-black {% if marketing_allowed %}text-emerald-700{% else %}text-slate-700{% endif %}">{% if marketing_allowed %}Opted in{% else %}Not subscribed{% endif %}</p></div>
+          <div class="rounded-2xl bg-slate-50 p-4"><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Privacy notice</p><p class="mt-1 font-black text-slate-700">{% if profile.notice_version %}{{ profile.notice_version.version }}{% else %}Not reviewed{% endif %}</p></div>
+        </div>
+
+        {% if suppression %}
+        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 font-semibold">This number is currently suppressed from promotional WhatsApp messages. Re-subscription is possible only through a fresh affirmative opt-in below.</div>
+        {% endif %}
+
+        <section class="space-y-4">
+          <div>
+            <h2 class="text-lg font-black text-slate-950">WhatsApp contact</h2>
+            <p class="mt-1 text-sm text-slate-600">Used for requested quotations, invoices, payment confirmations and essential service communications.</p>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1.5">WhatsApp number</label>
+              <input type="tel" name="whatsapp_number" value="{{ profile.whatsapp_number|default:'' }}" placeholder="0712345678 or +254712345678" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100">
+            </div>
+            <div>
+              <label class="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1.5">Contact person</label>
+              <input type="text" name="contact_name" value="{{ profile.contact_name|default:'' }}" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100">
+            </div>
+          </div>
+          <label class="flex items-start gap-3 cursor-pointer rounded-2xl border border-slate-200 p-4">
+            <input type="checkbox" name="confirm_contact" {% if profile.phone_authorization_status == 'CONFIRMED' or profile.phone_authorization_status == 'VERIFIED' %}checked{% endif %} class="mt-1 w-5 h-5 rounded border-slate-300 text-teal-700 focus:ring-teal-600">
+            <span class="text-sm text-slate-700 leading-relaxed"><strong>I own this number or am authorized to use it.</strong> If it belongs to another person, I confirm that the named contact has authorized its use for MwalimuEase communications.</span>
+          </label>
+          <p class="text-xs text-slate-500 leading-relaxed"><strong>Administrative lawful basis:</strong> {{ lawful_basis.ADMINISTRATIVE }}</p>
+        </section>
+
+        <section class="pt-5 border-t border-slate-100">
+          <h2 class="text-lg font-black text-slate-950">Promotional WhatsApp messages</h2>
+          <p class="mt-1 text-sm text-slate-600">Optional messages about new features, product announcements, offers and other MwalimuEase services.</p>
+          <label class="mt-4 flex items-start gap-3 cursor-pointer rounded-2xl border border-slate-200 p-4 hover:border-teal-300 hover:bg-teal-50/30 transition-colors">
+            <input type="checkbox" name="marketing_consent" {% if marketing_allowed %}checked{% endif %} class="mt-1 w-5 h-5 rounded border-slate-300 text-teal-700 focus:ring-teal-600">
+            <span class="text-sm text-slate-700 leading-relaxed"><strong>I opt in</strong> to promotional WhatsApp messages at this number. I can withdraw at any time without losing access to MwalimuEase.</span>
+          </label>
+          <p class="mt-3 text-xs text-slate-500 leading-relaxed"><strong>Marketing lawful basis:</strong> {{ lawful_basis.MARKETING }}</p>
+        </section>
+
+        <div class="flex flex-col sm:flex-row gap-3 pt-5 border-t border-slate-100">
+          <button type="submit" name="action" value="save" class="px-6 py-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-black uppercase tracking-widest text-xs shadow-lg shadow-teal-100">Save preferences</button>
+          {% if marketing_allowed %}
+          <button type="submit" name="action" value="withdraw" formnovalidate onclick="return confirm('Withdraw promotional WhatsApp consent? Service messages will continue where necessary.')" class="px-6 py-3.5 rounded-2xl border border-rose-200 text-rose-700 hover:bg-rose-50 font-black uppercase tracking-widest text-xs">Withdraw marketing consent</button>
+          {% endif %}
+        </div>
+      </form>
+
+      <aside class="space-y-5">
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-sm font-black uppercase tracking-widest text-slate-500 mb-3">Need to stop marketing?</h2>
+          <p class="text-sm text-slate-600 leading-relaxed">You can withdraw here, use the public STOP page, or contact MwalimuEase through WhatsApp or email. You never need to log in just to opt out.</p>
+          <a href="{% url 'portal:marketing_stop' %}" target="_blank" class="mt-4 inline-flex px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-black uppercase tracking-widest">Open STOP page</a>
+        </div>
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-sm font-black uppercase tracking-widest text-slate-500 mb-3">Recent communication history</h2>
+          <div class="space-y-3">
+            {% for event in events %}
+            <div class="border-l-2 border-teal-200 pl-3">
+              <p class="text-xs font-black text-slate-800">{{ event.get_purpose_display }} · {{ event.get_action_display }}</p>
+              <p class="text-[11px] text-slate-500">{{ event.created_at|date:"d M Y, H:i" }} · {{ event.get_collection_method_display }}</p>
+            </div>
+            {% empty %}<p class="text-sm text-slate-500">No communication preference events yet.</p>{% endfor %}
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+{% endblock %}

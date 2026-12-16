@@ -8291,6 +8291,17 @@ def school_setup(request):
                     user.email = user_email
                 user.save()
 
+                # Record privacy notice acknowledgement, contact authorization and
+                # any optional marketing opt-in for the person submitting the form.
+                from .communications import registration_preferences
+                registration_preferences(
+                    user, new_school,
+                    phone_number=school_phone,
+                    contact_name=request.POST.get('contact_person_name', ''),
+                    owner_type=request.POST.get('phone_owner', 'mine'),
+                    marketing_opt_in=bool(request.POST.get('marketing_consent')),
+                )
+
                 # Securely store setup credentials in session for the PDF download
                 request.session['setup_u'] = generated_username
                 request.session['setup_p'] = temp_password
@@ -12013,6 +12024,8 @@ def setup_wizard(request):
             recovery_email = request.POST.get('recovery_email', '').strip()
             school_phone = request.POST.get('school_phone', '').strip()
             accept_terms = request.POST.get('accept_terms')
+            phone_owner = request.POST.get('phone_owner', '').strip()
+            contact_person_name = request.POST.get('contact_person_name', '').strip()
 
             if not all([school_name, school_code, recovery_email, school_phone]):
                 messages.error(request, "All fields are required.")
@@ -12027,6 +12040,14 @@ def setup_wizard(request):
                         messages.error(request, "Please enter a valid Kenyan phone number (e.g., 0712345678 or +254712345678).")
                     elif not accept_terms:
                         messages.error(request, "You must accept the terms and conditions.")
+                    elif not request.POST.get('acknowledge_privacy'):
+                        messages.error(request, "Please acknowledge that you have read the privacy notice.")
+                    elif phone_owner not in ('mine', 'authorized'):
+                        messages.error(request, "Tell us whether this WhatsApp number is yours or belongs to an authorized contact.")
+                    elif not request.POST.get('authorize_contact'):
+                        messages.error(request, "Confirm that you own the number or are authorized to use it for school communications.")
+                    elif phone_owner == 'authorized' and not contact_person_name:
+                        messages.error(request, "Enter the name of the contact person who authorized this number.")
                     else:
                         mutable_post = request.POST.copy()
                         mutable_post['school_phone'] = cleaned_phone

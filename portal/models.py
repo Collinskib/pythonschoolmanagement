@@ -1990,6 +1990,27 @@ class StudentPaymentRequest(SchoolOwnedModel):
         max_length=200, blank=True,
         help_text='Transaction reference recorded by the verifying admin.')
     admin_notes = models.TextField(blank=True)
+
+    # Platform-prepared licence invoices reuse this same audited payment
+    # request so verification and entitlement activation stay in one place.
+    class Initiator(models.TextChoices):
+        SCHOOL = 'SCHOOL', 'School initiated'
+        PLATFORM = 'PLATFORM', 'Platform invoice'
+
+    initiated_by = models.CharField(
+        max_length=10, choices=Initiator.choices, default=Initiator.SCHOOL,
+        help_text='SCHOOL = school asked to pay; PLATFORM = site team prepared a quotation invoice.')
+    recipient_name = models.CharField(max_length=160, blank=True)
+    recipient_phone = models.CharField(max_length=20, blank=True)
+    quotation_requested = models.BooleanField(
+        default=False,
+        help_text='The school requested this quotation/invoice through a logged contact.')
+    quotation_request_note = models.CharField(max_length=255, blank=True)
+    marketing_allowed = models.BooleanField(
+        default=False,
+        help_text='Snapshot of whether promotional copy was permitted when shared.')
+    shared_at = models.DateTimeField(null=True, blank=True)
+    share_count = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -2051,6 +2072,166 @@ class StudentEntitlement(SchoolOwnedModel):
 
     def __str__(self):
         return f'{self.student} → {self.feature.code}'
+
+
+# ----------------------------------------------------------------------
+# 15c. Privacy notices, communication permissions and suppression
+# ----------------------------------------------------------------------
+class PrivacyNoticeVersion(models.Model):
+    """Versioned privacy notice. Changing the active version can trigger a
+    fresh acknowledgement review without conflating notice acceptance with
+    consent to optional processing."""
+    version = models.SlugField(max_length=40, unique=True)
+    title = models.CharField(max_length=160)
+    body = models.TextField()
+    effective_at = models.DateField()
+    is_active = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-effective_at', '-id']
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.is_active:
+            type(self).objects.exclude(pk=self.pk).filter(is_active=True).update(is_active=False)
+
+    def __str__(self):
+        return f'{self.title} ({self.version})'
+
+
+class CommunicationProfile(models.Model):
+    """Per-user communication preferences and contact-authorization state.
+
+    Administrative messages are not treated as marketing consent: their lawful
+    basis is contract/legitimate interest for operating the school account.
+    Promotional WhatsApp messages require a separate affirmative opt-in.
+    """
+    class AuthorizationStatus(models.TextChoices):
+        UNCONFIRMED = 'UNCONFIRMED', 'Unconfirmed'
+        CONFIRMED = 'CONFIRMED', 'Self-authorized'
+        VERIFIED = 'VERIFIED', 'Independently verified'
+        REVOKED = 'REVOKED', 'Revoked'
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE,
+                                related_name='communication_profile')
+    school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='communication_profiles')
+    contact_name = models.CharField(max_length=160, blank=True)
+    whatsapp_number = models.CharField(max_length=20, blank=True, db_index=True)
+    phone_authorization_status = models.CharField(
+        max_length=12, choices=AuthorizationStatus.choices,
+        default=AuthorizationStatus.UNCONFIRMED, db_index=True)
+    phone_authorized_at = models.DateTimeField(null=True, blank=True)
+    phone_verified_at = models.DateTimeField(null=True, blank=True)
+    phone_verified_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='verified_communication_profiles')
+    notice_version = models.ForeignKey(PrivacyNoticeVersion, on_delete=models.SET_NULL,
+                                       null=True, blank=True)
+    notice_acknowledged_at = models.DateTimeField(null=True, blank=True)
+    marketing_consent = models.BooleanField(default=False)
+    marketing_consent_at = models.DateTimeField(null=True, blank=True)
+    marketing_withdrawn_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=['school', 'phone_authorization_status'])]
+
+    def __str__(self):
+        return f'Communication preferences for {self.user.username}'
+
+
+class CommunicationEvent(models.Model):
+    """Append-only communication/privacy audit record. Updates and deletes
+    are blocked at model level so history cannot be silently rewritten."""
+    class Purpose(models.TextChoices):
+        PRIVACY_NOTICE = 'PRIVACY_NOTICE', 'Privacy notice'
+        ADMINISTRATIVE = 'ADMINISTRATIVE', 'Administrative communications'
+        MARKETING = 'MARKETING', 'Promotional marketing'
+        CONTACT = 'CONTACT', 'Contact authorization/verification'
+        INVOICE = 'INVOICE', 'Invoice communication'
+
+    class Action(models.TextChoices):
+        ACKNOWLEDGED = 'ACKNOWLEDGED', 'Acknowledged'
+        GRANTED = 'GRANTED', 'Granted'
+        DECLINED = 'DECLINED', 'Declined'
+        WITHDRAWN = 'WITHDRAWN', 'Withdrawn'
+        UPDATED = 'UPDATED', 'Updated'
+        VERIFIED = 'VERIFIED', 'Verified'
+        SHARED = 'SHARED', 'Shared'
+        RESENT = 'RESENT', 'Resent'
+        STOPPED = 'STOPPED', 'STOP received'
+
+    class Method(models.TextChoices):
+        REGISTRATION = 'REGISTRATION', 'Registration form'
+        PRIVACY_PROMPT = 'PRIVACY_PROMPT', 'Privacy update prompt'
+        SETTINGS = 'SETTINGS', 'Account settings'
+        ADMIN_VERIFICATION = 'ADMIN_VERIFICATION', 'Independent admin verification'
+        STOP_FORM = 'STOP_FORM', 'Public STOP form'
+        WHATSAPP = 'WHATSAPP', 'WhatsApp message'
+        EMAIL = 'EMAIL', 'Email'
+        SYSTEM = 'SYSTEM', 'System'
+
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name='communication_events')
+    school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='communication_events')
+    phone_number = models.CharField(max_length=20, blank=True, db_index=True)
+    purpose = models.CharField(max_length=24, choices=Purpose.choices)
+    action = models.CharField(max_length=16, choices=Action.choices)
+    notice_version = models.ForeignKey(PrivacyNoticeVersion, on_delete=models.SET_NULL,
+                                       null=True, blank=True)
+    wording_version = models.CharField(max_length=40, blank=True)
+    collection_method = models.CharField(max_length=24, choices=Method.choices)
+    actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name='recorded_communication_events')
+    evidence_text = models.TextField(blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['user', 'purpose', 'created_at']),
+                   models.Index(fields=['phone_number', 'purpose'])]
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValueError('CommunicationEvent records are append-only.')
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError('CommunicationEvent records cannot be deleted.')
+
+    def __str__(self):
+        return f'{self.get_purpose_display()} {self.get_action_display()} — {self.phone_number or self.user_id}'
+
+
+class MarketingSuppression(models.Model):
+    """Phone-level opt-out marker. Kept even if a user later re-subscribes,
+    preventing accidental re-import of a withdrawn marketing contact."""
+    class Source(models.TextChoices):
+        SETTINGS = 'SETTINGS', 'Account settings'
+        STOP_FORM = 'STOP_FORM', 'Public STOP form'
+        WHATSAPP = 'WHATSAPP', 'WhatsApp'
+        EMAIL = 'EMAIL', 'Email'
+        ADMIN = 'ADMIN', 'Platform admin'
+
+    phone_number = models.CharField(max_length=20, unique=True)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True)
+    source = models.CharField(max_length=16, choices=Source.choices)
+    reason = models.CharField(max_length=255, blank=True)
+    active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    lifted_at = models.DateTimeField(null=True, blank=True)
+    lifted_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='lifted_marketing_suppressions')
+
+    def __str__(self):
+        state = 'active' if self.active else 'lifted'
+        return f'{self.phone_number} marketing suppression ({state})'
 
 
 # ----------------------------------------------------------------------

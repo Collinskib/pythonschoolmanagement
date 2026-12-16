@@ -260,6 +260,58 @@ redirected to the portal.
   `DJANGO_SETTINGS_MODULE=schoolmanagement.test_settings venv/bin/python
   manage.py test certificates.tests_portal`.
 
+## WhatsApp Invoicing + Communication Consent (`portal` app)
+
+Platform-prepared student licence invoices shared manually through WhatsApp,
+plus Kenya DPA 2019 communication-consent infrastructure.
+
+- **Services** (`portal/communications.py`): `normalize_kenyan_phone` (07/01/+254
+  → `2547…`/`2541…`, rejects non-mobile), `create_platform_invoice` (reuses
+  `payments.create_payment_request` with `initiated_by=PLATFORM` — server-side
+  pricing, tenant validation, licensed/open-request learners excluded),
+  `build_invoice_message` (transactional by default; marketing copy only when
+  the recipient has current opt-in consent; always preserves the KSh 5,000/yr
+  school-wide maintenance distinction), `mark_invoice_shared` (audit event +
+  `shared_at`/`share_count` — NEVER proof of payment), `acknowledge_notice`,
+  `update_preferences`, `withdraw_marketing`/`apply_stop` (creates
+  `MarketingSuppression`), `verify_contact` (independent admin verification).
+- **Models**: `PrivacyNoticeVersion` (versioned notices — new active version
+  re-prompts users), `CommunicationProfile` (per-user WhatsApp number,
+  authorization status UNCONFIRMED/CONFIRMED/VERIFIED/REVOKED, notice
+  acknowledgement, marketing consent timestamps), `CommunicationEvent`
+  (append-only audit — save/delete of existing rows raises ValueError),
+  `MarketingSuppression` (active suppression blocks resubscription without
+  fresh affirmative action). Invoice fields live on `StudentPaymentRequest`:
+  `initiated_by`, `recipient_*`, `quotation_requested(+_note)`,
+  `marketing_allowed` (snapshot), `shared_at`, `share_count`.
+- **Admin** (superuser-only, `portal/admin.py` SchoolAdmin): Master Schools row
+  action (sticky-right Actions column) → `/admin/portal/school/<id>/whatsapp-invoice/`
+  composer (recipient verification, quotation-request attestation, learner
+  picker with search/grade/stream filters, live total) → detail page with
+  preview + manual click-to-chat share/resend endpoint. History at
+  `…/invoices/`. `CommunicationProfile` is a READ-ONLY inline on User admin —
+  staff cannot fabricate consent.
+- **User flows** (`portal/communication_views.py`): `/account/privacy-update/`
+  (versioned notice review; "remind me later" defers per session only),
+  `/account/communications/` (permanent settings), `/communications/stop/`
+  (public no-login STOP), `/communication-policy/`.
+  `PrivacyNoticeMiddleware` redirects users whose migration-created profile
+  lacks the active notice acknowledgement; users with no profile (new/test
+  accounts) are not locked out.
+- **Migration `0133`**: seeds notice version `2026-12` and blank UNCONFIRMED
+  profiles for existing school users — marketing consent FALSE, nothing
+  backdated. Registration (`setup_wizard`/`school_setup`) records privacy
+  acknowledgement + contact authorization + optional unchecked marketing
+  opt-in via `registration_preferences`.
+- **Lawful bases** (documented in templates/communication_policy):
+  administrative = contract/legitimate interest; marketing = prior consent.
+- **Tests**: `portal/tests_communications.py` (25 tests). NOTE: new templates
+  use Tailwind classes — after editing templates rebuild
+  `static/css/tailwind.css` with
+  `npx -y tailwindcss@3.4.10 -c tailwind.config.js -i <input> -o static/css/tailwind.css --minify`
+  (see scripts/build_landing_css.sh for the input.css pattern) or new classes
+  silently render unstyled.
+
 ## Selective Student Payments (`portal` app)
 
 Per-learner premium purchases on top of the school-wide `School.is_paid`

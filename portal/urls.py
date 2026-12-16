@@ -5,7 +5,7 @@ from django.conf import settings
 from django.views.static import serve
 from django.views.generic.base import RedirectView
 from django.contrib.auth import views as auth_views
-from . import api, duty_views, mobile_api, pathway_selector, payment_views, views, views_loginupdate
+from . import api, communication_views, duty_views, mobile_api, pathway_selector, payment_views, views, views_loginupdate
 from django.contrib.sitemaps.views import sitemap
 from .views import BlogSitemap, PortalSitemap, CategorySitemap, SwapSitemap
 
@@ -27,6 +27,8 @@ urlpatterns = [
     path('support/', views.support_page, name='support'),
     path('contact/', views.contact_page, name='contact'),
     path('privacy/', views.privacy_page, name='privacy'),
+    path('communication-policy/', communication_views.communication_policy, name='communication_policy'),
+    path('communications/stop/', communication_views.marketing_stop, name='marketing_stop'),
     path('terms/', views.terms_page, name='terms'),
     path('affiliate-terms/', views.affiliate_terms_page, name='affiliate_terms'),
     path('pricing/', views.pricing_page, name='pricing'),
@@ -110,6 +112,9 @@ urlpatterns = [
     path('refer-and-earn/accept-terms/', views.accept_affiliate_terms, name='accept_affiliate_terms'),
     path('refer-and-earn/record-payment/', views.record_referral_payment, name='record_referral_payment'),
     path('profile/', views.admin_profile, name='admin_profile'),
+    path('account/privacy-update/', communication_views.privacy_review, name='privacy_review'),
+    path('account/privacy-update/later/', communication_views.privacy_review_later, name='privacy_review_later'),
+    path('account/communications/', communication_views.communication_settings, name='communication_settings'),
     path('profile/address/', views.school_address, name='school_address'),
     path('profile/motto/', views.school_motto, name='school_motto'),
     path('structure/', views.structure_view, name='structure'),
