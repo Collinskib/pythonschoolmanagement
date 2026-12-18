@@ -73,6 +73,63 @@
         background: #f1f5f9;
         border-color: #64748b;
     }
+    .activation-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        padding: 18px 28px 0;
+        background: #ffffff;
+    }
+    .activation-card {
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 14px 16px;
+        background: #f8fafc;
+    }
+    .activation-card .label {
+        color: #64748b;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+    .activation-card .value {
+        color: #0f172a;
+        display: block;
+        font-size: 1.45rem;
+        font-weight: 900;
+        line-height: 1.15;
+        margin-top: 4px;
+    }
+    .activation-card .hint {
+        color: #64748b;
+        display: block;
+        font-size: 10px;
+        font-weight: 600;
+        margin-top: 3px;
+    }
+    .activation-note {
+        color: #475569;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 10px 28px 0;
+    }
+    @media (max-width: 900px) {
+        .activation-strip {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            padding-left: 16px;
+            padding-right: 16px;
+        }
+        .activation-note {
+            padding-left: 16px;
+            padding-right: 16px;
+        }
+    }
+    @media (max-width: 520px) {
+        .activation-strip {
+            grid-template-columns: 1fr;
+        }
+    }
     .master-table-wrap {
         overflow-x: auto;
         background: #ffffff;
@@ -409,6 +466,35 @@
                 </a>
                 <a href="{% url 'admin:portal_school_changelist' %}" class="master-btn master-btn-secondary">Back to Schools</a>
             </div>
+        </div>
+
+        <div class="activation-strip" aria-label="School activation metrics">
+            <div class="activation-card">
+                <span class="label">Activation rate</span>
+                <span class="value">{{ activation_metrics.activation_rate }}%</span>
+                <span class="hint">{{ activation_metrics.schools_activated }} of {{ activation_metrics.schools_registered }} schools activated</span>
+            </div>
+            <div class="activation-card">
+                <span class="label">Within 7 days</span>
+                <span class="value">{{ activation_metrics.activated_within_7d_rate }}%</span>
+                <span class="hint">{{ activation_metrics.activated_within_7d }} activated schools</span>
+            </div>
+            <div class="activation-card">
+                <span class="label">First teacher</span>
+                <span class="value">{{ activation_metrics.teacher_conversion_from_approved }}%</span>
+                <span class="hint">{{ activation_metrics.schools_with_first_teacher }} of {{ activation_metrics.schools_approved }} approved schools</span>
+            </div>
+            <div class="activation-card">
+                <span class="label">Inactive after 7 days</span>
+                <span class="value">{{ activation_metrics.inactive_after_7d }}</span>
+                <span class="hint">Registered schools still not activated</span>
+            </div>
+        </div>
+        <div class="activation-note">
+            First-student conversion: {{ activation_metrics.student_conversion_from_approved }}%
+            {% if activation_metrics.median_hours_registration_to_activation %}
+                · median registration-to-activation time: {{ activation_metrics.median_hours_registration_to_activation }}h
+            {% endif %}
         </div>
 
         <div class="master-table-wrap" tabindex="0">

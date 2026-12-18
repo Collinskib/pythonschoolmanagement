@@ -783,6 +783,25 @@
             </div>
         </div>
 
+        <!-- ===== ACTIVATION NEXT STEP ===== -->
+        <div x-show="activationPrompt" x-cloak class="mt-10 animate-fade-up">
+            <div class="app-card p-6 md:p-7 bg-gradient-to-br from-emerald-50/90 to-white border-emerald-100/70">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                    <div>
+                        <p class="text-[0.6rem] uppercase tracking-[0.2em] font-black text-emerald-600 mb-2">Structure saved</p>
+                        <h3 class="text-xl md:text-2xl font-black text-slate-900 tracking-tight">Next: add people, not just configuration.</h3>
+                        <p class="text-sm text-slate-500 font-medium mt-2 max-w-2xl">Your school becomes operational when the first teacher and first learner are in place.</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-3 shrink-0">
+                        <a href="{% url 'portal:add_teacher' %}" class="inline-flex items-center justify-center px-5 py-3 bg-indigo-600 text-white rounded-2xl font-bold text-[0.65rem] uppercase tracking-widest hover:bg-indigo-700 transition-all">Add teacher</a>
+                        <a href="{% url 'portal:add_student' %}" class="inline-flex items-center justify-center px-5 py-3 bg-emerald-600 text-white rounded-2xl font-bold text-[0.65rem] uppercase tracking-widest hover:bg-emerald-700 transition-all">Add student</a>
+                        <a href="{% url 'portal:bulk_upload' %}" class="inline-flex items-center justify-center px-5 py-3 bg-white border border-slate-200 text-slate-700 rounded-2xl font-bold text-[0.65rem] uppercase tracking-widest hover:border-indigo-300 hover:text-indigo-600 transition-all">Upload register</a>
+                        <a href="{% url 'portal:scan_student_register' %}" class="inline-flex items-center justify-center px-5 py-3 bg-white border border-slate-200 text-slate-700 rounded-2xl font-bold text-[0.65rem] uppercase tracking-widest hover:border-indigo-300 hover:text-indigo-600 transition-all">Scan register</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- ===== FOOTER ===== -->
         <div class="mt-16 text-center">
             <a href="{% url 'portal:dashboard' %}" class="text-[0.6rem] font-bold text-slate-400 uppercase tracking-[0.2em] hover:text-indigo-600 transition-colors inline-flex items-center gap-2">
@@ -811,9 +830,9 @@
         </button>
         <a x-show="savedState"
            x-cloak
-           href="{% url 'portal:subject_setup' %}"
+           href="{% url 'portal:add_teacher' %}"
            class="floating-action proceed">
-            <span>Proceed to Setup Subjects</span>
+            <span>Next: Add Teacher</span>
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
         </a>
     </div>
@@ -875,6 +894,7 @@
             loading: false,
             saving: false,
             savedState: false,
+            activationPrompt: false,
             grades: [],
             initialGrades: [],
             standardGrades: {{ standard_grades|safe }},
@@ -1071,6 +1091,7 @@
                     const data = await response.json();
                     if (data.success) {
                         this.savedState = true;
+                        this.activationPrompt = !!data.needs_activation;
                         this.initialGrades = JSON.parse(JSON.stringify(this.grades));
                         setTimeout(() => { this.savedState = false; }, 3000);
                     } else {

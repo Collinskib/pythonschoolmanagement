@@ -47,6 +47,15 @@ venv/bin/python manage.py purge_old_notifications          # delete notification
 venv/bin/python manage.py purge_old_notifications --days 30
 ```
 
+Onboarding activation jobs/reporting — run reminders periodically (for example
+hourly or daily) and use the metrics command for funnel snapshots. Both are
+backed by first-milestone `ActivationEvent` rows:
+
+```bash
+venv/bin/python manage.py send_onboarding_reminders        # approved schools: no teacher after 24h / no learners after 48h
+venv/bin/python manage.py onboarding_metrics               # JSON activation funnel summary
+```
+
 Darasa (virtual classes) reminders + retention — run periodically via cron:
 
 ```bash

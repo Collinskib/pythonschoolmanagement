@@ -12,3 +12,6 @@ class PortalConfig(AppConfig):
             request.session['nav_intro'] = True
 
         user_logged_in.connect(_flag_nav_intro, dispatch_uid='portal_nav_intro')
+
+        # Importing this module registers onboarding milestone receivers.
+        from . import activation  # noqa: F401

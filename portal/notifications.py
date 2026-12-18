@@ -61,6 +61,59 @@ def notify(school, recipients, *, title, body='', kind=Notification.Kind.GENERIC
     return created
 
 
+def notify_school_approved(school, actor=None):
+    """Tell school admins their tenant is approved and what to do next.
+
+    The in-app notification is idempotent; email delivery is best-effort and
+    uses the school's recovery address when one exists.
+    """
+    # Bulk admin actions use queryset.update(), which bypasses model signals.
+    # Recording the milestone here keeps approval metrics accurate for both
+    # save()-based and bulk approval paths.
+    from .activation import record_activation_event
+    from .models import ActivationEvent
+    record_activation_event(
+        school, ActivationEvent.EventType.SCHOOL_APPROVED, actor=actor,
+    )
+
+    recipients = User.objects.filter(
+        school=school,
+        role=User.Role.ADMIN,
+        is_active=True,
+    )
+    created = notify(
+        school,
+        recipients,
+        title='School approved',
+        body='Your school has been approved. Finish activation by configuring classes, then adding the first teacher and learner.',
+        kind=Notification.Kind.GENERIC,
+        link='/dashboard/',
+        actor=actor,
+        dedupe_key=f'school-approved-{school.pk}',
+    )
+
+    if created and school.recovery_email:
+        try:
+            from django.conf import settings
+            from django.core.mail import EmailMessage
+            EmailMessage(
+                subject=f'{school.name} approved on Mwalimu Ease',
+                body=(
+                    f'{school.name} ({school.code}) has been approved.\n\n'
+                    'Next steps:\n'
+                    '1. Configure grades and streams.\n'
+                    '2. Add your first teacher.\n'
+                    '3. Add or import your first students.\n\n'
+                    'Sign in and open the dashboard activation checklist to continue.'
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                to=[school.recovery_email],
+            ).send(fail_silently=True)
+        except Exception:
+            pass
+    return created
+
+
 def _assessment_grade_ids(assessment):
     """GradeDefinition ids an assessment applies to."""
     if assessment.type == Assessment.Type.SPECIFIC_CLASSES:

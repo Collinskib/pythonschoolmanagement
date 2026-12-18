@@ -2690,6 +2690,46 @@ class ClearanceAuditLog(SchoolOwnedModel):
         return f"[{self.created_at:%Y-%m-%d %H:%M}] {self.actor_name or self.user}: {self.action}"
 
 
+class ActivationEvent(SchoolOwnedModel):
+    """First-time onboarding milestones used to measure school activation.
+
+    Events are unique per school and type. They intentionally record only the
+    first time a milestone is reached; repeated imports or additional teachers
+    do not create more rows.
+    """
+
+    class EventType(models.TextChoices):
+        SCHOOL_REGISTERED = 'SCHOOL_REGISTERED', 'School registered'
+        SCHOOL_APPROVED = 'SCHOOL_APPROVED', 'School approved'
+        STRUCTURE_CONFIGURED = 'STRUCTURE_CONFIGURED', 'First grade/stream configured'
+        FIRST_TEACHER = 'FIRST_TEACHER', 'First teacher added'
+        FIRST_STUDENT = 'FIRST_STUDENT', 'First student added'
+        ACTIVATED = 'ACTIVATED', 'School activated'
+
+    event_type = models.CharField(max_length=40, choices=EventType.choices, db_index=True)
+    actor = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='activation_events',
+    )
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['school', 'event_type'],
+                name='uniq_activation_event_per_school',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['event_type', 'created_at'], name='activation_type_time_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.school.code}: {self.get_event_type_display()}"
+
+
 class Notification(SchoolOwnedModel):
     """Lightweight event notification shown in the staff bell/topbar."""
 

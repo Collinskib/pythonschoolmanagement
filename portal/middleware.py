@@ -69,7 +69,7 @@ class SchoolApprovalMiddleware:
         'pending_approval', 'logout', 'login', 'parent_login_redirect',
         'api_login', 'api_logout', 'password_reset', 'password_reset_done',
         'password_reset_confirm', 'password_reset_complete',
-        'download_credentials',
+        'download_credentials', 'download_template',
     }
     EXEMPT_NAMESPACES = {'admin', 'account'}
 

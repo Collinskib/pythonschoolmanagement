@@ -8507,12 +8507,6 @@ def dashboard_view(request):
             user.has_completed_setup = True
             user.save(update_fields=['has_completed_setup'])
 
-    # If the school is an empty shell (no grades), send Admin to Step 1
-    if user.role == User.Role.ADMIN:
-        if not GradeDefinition.objects.filter(school=school).exists():
-            messages.info(request, "Welcome! Let's start by defining which grades are in your school.")
-            return redirect('portal:structure')
-
     from .dashboard_utils import build_dashboard_context
     context = build_dashboard_context(user, school)
     return render(request, 'portal/dashboards/dashboard_main.html', context)
@@ -12292,7 +12286,13 @@ def save_structure(request):
             # card actually deletes it and that no dead streams remain.
             StreamDefinition.objects.filter(school=school).exclude(id__in=active_stream_ids).delete()
 
-        return JsonResponse({'success': True, 'message': 'Structure saved successfully.'})
+        teacher_count = TeacherProfile.objects.filter(school=school).count()
+        student_count = Student.objects.filter(school=school, is_alumni=False, is_removed=False).count()
+        return JsonResponse({
+            'success': True,
+            'message': 'Structure saved successfully.',
+            'needs_activation': teacher_count == 0 or student_count == 0,
+        })
     except Exception as e:
         return JsonResponse({'success': False, 'error': str(e)}, status=400)
 

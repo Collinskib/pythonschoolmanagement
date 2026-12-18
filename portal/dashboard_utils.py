@@ -652,6 +652,64 @@ def _activities(school, limit=7):
 
 
 
+def _onboarding(user, school, student_count, teacher_count):
+    """Database-driven first-run activation checklist for school admins."""
+    grade_count = GradeDefinition.objects.filter(school=school).count()
+    stream_count = StreamDefinition.objects.filter(school=school).count()
+    structure_done = grade_count > 0 and stream_count > 0
+    teacher_done = teacher_count > 0
+    student_done = student_count > 0
+
+    steps = [
+        {
+            'label': 'Register school',
+            'detail': 'Your school account is created.',
+            'done': True,
+            'icon': 'check',
+            'url': '',
+        },
+        {
+            'label': 'Configure grades & streams',
+            'detail': 'Create the classes students will be placed in.',
+            'done': structure_done,
+            'icon': 'settings',
+            'url': reverse('portal:structure'),
+        },
+        {
+            'label': 'Add first teacher',
+            'detail': 'Create the first staff account for the school.',
+            'done': teacher_done,
+            'icon': 'users',
+            'url': reverse('portal:add_teacher'),
+        },
+        {
+            'label': 'Add first student',
+            'detail': 'Enroll one learner manually, by upload, or by scanning a register.',
+            'done': student_done,
+            'icon': 'user-plus',
+            'url': reverse('portal:add_student'),
+        },
+    ]
+    current_index = next((i for i, step in enumerate(steps) if not step['done']), len(steps) - 1)
+    for i, step in enumerate(steps):
+        step['current'] = i == current_index and not step['done']
+
+    completed = sum(1 for step in steps if step['done'])
+    activated = teacher_done and student_done
+    return {
+        'show': user.role == User.Role.ADMIN and completed < len(steps),
+        'activated': activated,
+        'steps': steps,
+        'completed': completed,
+        'total': len(steps),
+        'percent': round((completed / len(steps)) * 100),
+        'teacher_count': teacher_count,
+        'student_count': student_count,
+        'grade_count': grade_count,
+        'stream_count': stream_count,
+    }
+
+
 def _palette_actions(is_admin):
     """Command-palette quick actions — label, sub, keywords, group, url."""
     def act(label, sub, keywords, group, url_name, icon):
@@ -815,6 +873,7 @@ def build_dashboard_context(user, school):
         'activities': activities,
         'recent_students': student_qs.select_related('grade', 'stream').order_by('-id')[:6],
         'palette_actions': _palette_actions(is_admin),
+        'onboarding': _onboarding(user, school, student_count, teacher_count),
         'pending_reset_count': PasswordResetRequest.objects.filter(
             school=school, status=PasswordResetRequest.Status.PENDING
         ).count() if is_admin else 0,

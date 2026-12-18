@@ -1,0 +1,67 @@
+{% if onboarding.show %}
+<section class="dsh-onboarding" aria-labelledby="dsh-onboarding-title">
+  <div class="dsh-onboarding-main">
+    <div class="dsh-onboarding-copy">
+      <span class="dsh-onboarding-eyebrow">First-run setup</span>
+      <h2 id="dsh-onboarding-title">Finish setting up your school</h2>
+      <p>Your school becomes useful once its first teacher and learner are in place. Configuration alone is not activation.</p>
+    </div>
+
+    <div class="dsh-onboarding-progress" aria-label="{{ onboarding.completed }} of {{ onboarding.total }} setup steps complete">
+      <div class="dsh-onboarding-progress-top">
+        <span>{{ onboarding.completed }}/{{ onboarding.total }} complete</span>
+        <strong>{{ onboarding.percent }}%</strong>
+      </div>
+      <div class="dsh-onboarding-bar">
+        <span style="width: {{ onboarding.percent }}%"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="dsh-onboarding-steps">
+    {% for step in onboarding.steps %}
+      {% if step.url %}
+      <a href="{{ step.url }}" class="dsh-onboard-step{% if step.done %} is-done{% endif %}{% if step.current %} is-current{% endif %}">
+      {% else %}
+      <div class="dsh-onboard-step is-done">
+      {% endif %}
+        <span class="dsh-onboard-step-icon">
+          {% if step.done %}
+            {% include "portal/dashboards/partials/_icon.html" with name="check" size=14 %}
+          {% else %}
+            {% include "portal/dashboards/partials/_icon.html" with name=step.icon size=14 %}
+          {% endif %}
+        </span>
+        <span class="dsh-onboard-step-body">
+          <span class="dsh-onboard-step-label">{{ step.label }}</span>
+          <span class="dsh-onboard-step-detail">{{ step.detail }}</span>
+        </span>
+        <span class="dsh-onboard-step-state">{% if step.done %}Done{% elif step.current %}Next{% endif %}</span>
+      {% if step.url %}
+      </a>
+      {% else %}
+      </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="dsh-onboarding-actions" aria-label="Student and teacher onboarding actions">
+    <a href="{% url 'portal:add_teacher' %}" class="dsh-onboard-action dsh-onboard-action--primary">
+      {% include "portal/dashboards/partials/_icon.html" with name="users" size=15 %}
+      <span>Add teacher</span>
+    </a>
+    <a href="{% url 'portal:add_student' %}" class="dsh-onboard-action{% if onboarding.teacher_count %} dsh-onboard-action--primary{% endif %}">
+      {% include "portal/dashboards/partials/_icon.html" with name="user-plus" size=15 %}
+      <span>Add student</span>
+    </a>
+    <a href="{% url 'portal:bulk_upload' %}" class="dsh-onboard-action">
+      {% include "portal/dashboards/partials/_icon.html" with name="inbox" size=15 %}
+      <span>Upload register</span>
+    </a>
+    <a href="{% url 'portal:scan_student_register' %}" class="dsh-onboard-action">
+      {% include "portal/dashboards/partials/_icon.html" with name="search" size=15 %}
+      <span>Scan paper register</span>
+    </a>
+  </div>
+</section>
+{% endif %}

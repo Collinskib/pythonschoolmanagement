@@ -27,7 +27,7 @@ from .models import (
     Pathway, Track, SchoolEnabledPathway,
     Room, Period, TimetableBatch, TimetableEntry, TeacherAvailability,
     TimetableWeights, ElectiveGroup, ElectiveGroupSubject,
-    ParentAccessCode, ParentStudentLink, Referral, ActivityLog, SchoolEvent,
+    ParentAccessCode, ParentStudentLink, Referral, ActivityLog, ActivationEvent, SchoolEvent,
     Department, ClearanceSession, DepartmentalClearance, RoleClearance, ClearanceAuditLog,
     Notification,
     PaidFeature, StudentPaymentRequest, StudentPaymentRequestItem, StudentEntitlement,
@@ -61,6 +61,24 @@ class StorageNoticeAdminMixin:
         return super().change_view(
             request, object_id, form_url,
             self._storage_context(request, extra_context))
+
+@admin.register(ActivationEvent)
+class ActivationEventAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'school', 'event_type', 'actor')
+    list_filter = ('event_type', 'created_at', 'school')
+    search_fields = ('school__name', 'school__code', 'actor__username')
+    readonly_fields = ('school', 'event_type', 'actor', 'metadata', 'created_at')
+    ordering = ('-created_at',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(ActivityLog)
 class ActivityLogAdmin(admin.ModelAdmin):
@@ -201,7 +219,11 @@ class SchoolAdmin(admin.ModelAdmin):
 
     @admin.action(description='Approve selected schools')
     def approve_schools(self, request, queryset):
+        from .notifications import notify_school_approved
+        newly_approved = list(queryset.filter(approval_status=School.ApprovalStatus.PENDING))
         updated = queryset.update(approval_status=School.ApprovalStatus.APPROVED)
+        for school in newly_approved:
+            notify_school_approved(school, actor=request.user)
         self.message_user(request, f"{updated} school(s) approved.")
 
     @admin.action(description='Reject selected schools')
@@ -290,10 +312,14 @@ class SchoolAdmin(admin.ModelAdmin):
         return redirect(request.META.get('HTTP_REFERER') or 'admin:master_schools')
 
     def approve_school_view(self, request, school_id):
+        from .notifications import notify_school_approved
         school = get_object_or_404(School, id=school_id)
         if request.method == 'POST':
+            was_pending = school.approval_status != School.ApprovalStatus.APPROVED
             school.approval_status = School.ApprovalStatus.APPROVED
             school.save(update_fields=['approval_status'])
+            if was_pending:
+                notify_school_approved(school, actor=request.user)
         return self._approval_redirect(request)
 
     def reject_school_view(self, request, school_id):
@@ -595,6 +621,7 @@ class SchoolAdmin(admin.ModelAdmin):
         }
 
     def master_schools_view(self, request):
+        from .activation import activation_metrics
         schools = School.objects.all().order_by('-created_at')
         approval_filter = request.GET.get('approval')
         if approval_filter in ('PENDING', 'APPROVED', 'REJECTED'):
@@ -627,6 +654,7 @@ class SchoolAdmin(admin.ModelAdmin):
             'dir': direction,
             'approval_filter': approval_filter,
             'pending_count': School.objects.filter(approval_status=School.ApprovalStatus.PENDING).count(),
+            'activation_metrics': activation_metrics(),
         }
         return render(request, 'admin/portal/school/master_schools.html', context)
 
