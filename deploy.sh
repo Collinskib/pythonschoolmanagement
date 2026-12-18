@@ -6,6 +6,18 @@ DEPLOYPATH=/home/jxfkouen/mwalimu_ease/
 REPOPATH=/home/jxfkouen/repositories/mwalimu_ease/
 
 cd "$REPOPATH"
+
+# GitHub Actions (SSH) and cPanel's deployment tasks both invoke this script
+# for the same push. Serialize runs: overlapping rsync --delete passes race
+# and corrupt the target tree (seen in production as rsync error 23 on a
+# vanished temp file under staticfiles/, which killed the run before the
+# Passenger restart).
+LOCKFILE="$HOME/.mwalimu_ease.deploy.lock"
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"$LOCKFILE"
+    flock -w 600 9 || { echo "deploy: timed out waiting for the deploy lock" >&2; exit 1; }
+fi
+
 if [ "${1:-}" != "--no-pull" ]; then
     git pull origin main
 fi
