@@ -6,7 +6,9 @@ DEPLOYPATH=/home/jxfkouen/mwalimu_ease/
 REPOPATH=/home/jxfkouen/repositories/mwalimu_ease/
 
 cd "$REPOPATH"
-git pull origin main
+if [ "${1:-}" != "--no-pull" ]; then
+    git pull origin main
+fi
 
 # NOTE: leading '/' anchors excludes to the transfer root — bare patterns
 # like 'public/' would also exclude templates/portal/public/ etc.
@@ -19,6 +21,7 @@ rsync -av --delete \
     --exclude='/media/' \
     --exclude='/uploads/' \
     --exclude='/data/' \
+    --exclude='/logs/' \
     --exclude='/staticfiles/' \
     --exclude='/public/' \
     --exclude='/tmp/' \

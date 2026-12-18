@@ -1,21 +1,4 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/jxfkouen/mwalimu_ease/
-    - /usr/bin/rsync -av --delete
-        --exclude='/.git/'
-        --exclude='/.cpanel.yml'
-        --exclude='/.env'
-        --exclude='/db.sqlite3'
-        --exclude='/media/'
-        --exclude='/staticfiles/'
-        --exclude='/tmp/'
-        --exclude='/venv/'
-        --exclude='/env/'
-        --exclude='__pycache__/'
-        --exclude='*.pyc'
-        /home/jxfkouen/repositories/mwalimu_ease/ $DEPLOYPATH
-    - /bin/bash -c "source /home/jxfkouen/virtualenv/mwalimu_ease/3.13/bin/activate && pip install -r $DEPLOYPATH/requirements.txt"
-    - /bin/bash -c "source /home/jxfkouen/virtualenv/mwalimu_ease/3.13/bin/activate && cd $DEPLOYPATH && python manage.py migrate --noinput"
-    - /bin/bash -c "source /home/jxfkouen/virtualenv/mwalimu_ease/3.13/bin/activate && cd $DEPLOYPATH && python manage.py collectstatic --noinput"
-    - /bin/bash -c "mkdir -p $DEPLOYPATH/tmp && touch $DEPLOYPATH/tmp/restart.txt"
+    - /bin/bash -c "cd /home/jxfkouen/repositories/mwalimu_ease && bash deploy.sh --no-pull"
