@@ -1,0 +1,17 @@
+<script>
+    window.mwalimuTrack = window.mwalimuTrack || function(eventName, params) {
+        if (typeof gtag === 'function') {
+            gtag('event', eventName, Object.assign({ transport_type: 'beacon' }, params || {}));
+        }
+    };
+    document.addEventListener('click', function(event) {
+        const link = event.target.closest('[data-acq-event]');
+        if (!link) return;
+        window.mwalimuTrack(link.dataset.acqEvent, {
+            source_page: link.dataset.acqSource || window.location.pathname,
+            destination: link.dataset.acqDestination || link.getAttribute('href') || '',
+            resource_type: link.dataset.acqResource || '',
+            cta_position: link.dataset.acqPosition || ''
+        });
+    });
+</script>

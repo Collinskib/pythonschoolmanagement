@@ -395,7 +395,7 @@
                 <button @click="mode = 'support'" class="tab-btn" :class="mode === 'support' ? 'active' : ''">Support</button>
                 <button @click="mode = 'student'" class="tab-btn" :class="mode === 'student' ? 'active' : ''">Student</button>
                 <button @click="mode = 'parent'" class="tab-btn" :class="mode === 'parent' ? 'active' : ''">Parent</button>
-                <button @click="mode = 'register'" class="tab-btn" :class="mode === 'register' ? 'active' : ''">Join</button>
+                <button @click="mode = 'register'" onclick="window.mwalimuTrackRegistrationStart && window.mwalimuTrackRegistrationStart('tab')" class="tab-btn" :class="mode === 'register' ? 'active' : ''">Join</button>
                 <button @click="mode = 'menu'" class="tab-btn" :class="mode === 'menu' ? 'active' : ''" aria-label="Portals menu" title="Portals menu">
                     <svg style="width:1rem;height:1rem;display:inline-block;vertical-align:-2px" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
                 </button>
@@ -794,6 +794,29 @@
     </div>
 </div>
 
+<script>
+    window.mwalimuTrackRegistrationStart = function(method) {
+        if (sessionStorage.getItem('me_registration_started')) return;
+        sessionStorage.setItem('me_registration_started', '1');
+        if (typeof gtag === 'function') {
+            gtag('event', 'school_registration_start', {
+                method: method || 'unknown',
+                source_page: window.location.pathname,
+                transport_type: 'beacon'
+            });
+        }
+    };
+    document.addEventListener('DOMContentLoaded', function() {
+        if ('{{ request.GET.mode|default:"" }}' === 'register') {
+            window.mwalimuTrackRegistrationStart('direct_register_link');
+        }
+        document.querySelectorAll('a[href*="intent=register"]').forEach(function(link) {
+            link.addEventListener('click', function() {
+                window.mwalimuTrackRegistrationStart('google_register');
+            });
+        });
+    });
+</script>
 <script>
     const phrases = [
         "Automated Grading.",

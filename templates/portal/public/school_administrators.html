@@ -1,0 +1,124 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Resources for School Administrators in Kenya | Mwalimu Ease{% endblock %}
+{% block meta_description %}Practical admissions, learner-records, fees and assessment resources for Kenyan headteachers, bursars, registrars and school administrators.{% endblock %}
+{% block og_title %}Resources for School Administrators in Kenya{% endblock %}
+{% block og_description %}Printable checklists, free tools and practical guides for the people who keep a school office running.{% endblock %}
+{% block twitter_title %}Resources for School Administrators in Kenya{% endblock %}
+{% block twitter_description %}Printable checklists, free tools and practical guides for Kenyan school administrators.{% endblock %}
+
+{% block extra_css %}
+{% include 'portal/public/partials/acquisition_styles.html' %}
+{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+{% include 'portal/public/partials/acquisition_analytics.html' %}
+
+<main class="acq-page" id="main">
+    <div class="acq-main">
+        <div class="acq-shell">
+            <header class="acq-hero acq-enter">
+                <h1 class="acq-title">Practical resources for school administrators.</h1>
+                <p class="acq-dek">For headteachers, deputies, bursars, registrars and teachers handling administration in Kenyan schools. Start with the admissions checklist, then use the guides and tools that match the work in front of you.</p>
+                <div class="acq-meta" aria-label="Audience">
+                    <span>Headteachers</span>
+                    <span>Bursars</span>
+                    <span>Registrars</span>
+                    <span>Admin teachers</span>
+                </div>
+                <div class="acq-actions">
+                    <a href="{% url 'portal:admissions_records_checklist' %}" class="acq-btn" data-acq-event="cta_click" data-acq-source="/school-administrators/" data-acq-destination="/school-administrators/admissions-learner-records-checklist/" data-acq-resource="admissions_checklist" data-acq-position="hero">Get the admissions checklist</a>
+                    <a href="{% url 'portal:school_management_system' %}" class="acq-btn secondary" data-acq-event="cta_click" data-acq-source="/school-administrators/" data-acq-destination="/school-management-system-kenya/" data-acq-position="hero">See Mwalimu Ease</a>
+                </div>
+            </header>
+
+            <section class="acq-section acq-enter-d1" aria-labelledby="start-here">
+                <div class="acq-section-head">
+                    <h2 id="start-here" class="acq-section-title">Start with the work that arrives together</h2>
+                    <p class="acq-section-note">These are the jobs that usually arrive together: new learners, incomplete records, fee balances and report preparation.</p>
+                </div>
+
+                <div class="acq-grid two">
+                    <article class="acq-cell">
+                        <h3>Admissions and learner records</h3>
+                        <p>Use a consistent intake checklist so each learner’s identity, guardian contacts, previous-school details and class allocation are captured once and filed properly.</p>
+                        <a href="{% url 'portal:admissions_records_checklist' %}" class="acq-link" data-acq-event="cta_click" data-acq-source="/school-administrators/" data-acq-destination="/school-administrators/admissions-learner-records-checklist/" data-acq-resource="admissions_checklist" data-acq-position="pressure_points">Open checklist</a>
+                    </article>
+                    <article class="acq-cell">
+                        <h3>Class lists and assessment analysis</h3>
+                        <p>Paste marks from a markbook or Excel sheet, calculate CBE levels and see the class distribution without creating an account or uploading learner data.</p>
+                        <a href="{% url 'portal:cbe_analyzer' %}" class="acq-link" data-acq-event="cta_click" data-acq-source="/school-administrators/" data-acq-destination="/cbe-analyzer/" data-acq-resource="cbe_analyzer" data-acq-position="pressure_points">Use analyzer</a>
+                    </article>
+                    <article class="acq-cell">
+                        <h3>Records that survive staff changes</h3>
+                        <p>Keep one authoritative learner register instead of separate class lists, receipt books and spreadsheet copies that disagree when a teacher leaves.</p>
+                        <a href="{% url 'portal:school_management_system' %}#learner-records" class="acq-link" data-acq-event="cta_click" data-acq-source="/school-administrators/" data-acq-destination="/school-management-system-kenya/#learner-records" data-acq-position="pressure_points">How Mwalimu Ease handles it</a>
+                    </article>
+                    <article class="acq-cell">
+                        <h3>Small jobs that should not need a spreadsheet expert</h3>
+                        <p>Calculators, analyzers and printable formats for the routine work schools repeat every term. They run in the browser and are free to use.</p>
+                        <a href="{% url 'portal:tools_index' %}" class="acq-link" data-acq-event="cta_click" data-acq-source="/school-administrators/" data-acq-destination="/tools/" data-acq-resource="free_tools" data-acq-position="pressure_points">Browse free tools</a>
+                    </article>
+                </div>
+            </section>
+
+            {% if guides %}
+            <section class="acq-section acq-enter-d2" aria-labelledby="guides">
+                <div class="acq-section-head">
+                    <h2 id="guides" class="acq-section-title">Current guides from Mwalimu Insights</h2>
+                    <p class="acq-section-note">Published practical reading for school operations, assessment, fees and software decisions.</p>
+                </div>
+                <div class="acq-ruled-list">
+                    {% for post in guides %}
+                    <article class="acq-ruled-item">
+                        <div>
+                            <a href="{{ post.get_absolute_url }}" data-acq-event="cta_click" data-acq-source="/school-administrators/" data-acq-destination="{{ post.get_absolute_url }}" data-acq-resource="guide" data-acq-position="guide_list">{{ post.title }}</a>
+                            <p>{{ post.summary }}</p>
+                        </div>
+                        <div class="acq-item-meta">{{ post.category.name }} · {{ post.created_at|date:'M j, Y' }}</div>
+                    </article>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
+
+            <section class="acq-section" aria-labelledby="office-system">
+                <div class="acq-panel acq-split">
+                    <div>
+                        <h2 id="office-system">When paper registers and spreadsheets start costing hours</h2>
+                        <p>Mwalimu Ease keeps learners, teachers, marks, report cards, fees, timetables and school documents in one system. It is built for Kenyan school workflows, including CBE/CBC reporting.</p>
+                        <p>Use the checklist first if that is all you need. If the same records are being typed in three places, then look at the product.</p>
+                        <div class="acq-actions">
+                            <a href="{% url 'portal:school_management_system' %}" class="acq-btn" data-acq-event="cta_click" data-acq-source="/school-administrators/" data-acq-destination="/school-management-system-kenya/" data-acq-position="bottom_panel">Review the system</a>
+                            <a href="{% url 'portal:pricing' %}" class="acq-btn secondary" data-acq-event="cta_click" data-acq-source="/school-administrators/" data-acq-destination="/pricing/" data-acq-position="bottom_panel">Check pricing</a>
+                        </div>
+                    </div>
+                    <figure class="acq-shot">
+                        <img src="{% static 'screenshot/students-960.webp' %}" alt="Mwalimu Ease learner register showing student records" width="960" height="497" loading="lazy">
+                        <figcaption>Actual learner-records screen</figcaption>
+                    </figure>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<script>
+    window.mwalimuTrack && window.mwalimuTrack('admin_resource_view', {
+        source_page: window.location.pathname,
+        resource_type: 'administrator_hub'
+    });
+</script>
+<script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "name": "Resources for School Administrators in Kenya",
+    "url": "https://mwalimuease.com/school-administrators/",
+    "description": "Practical admissions, learner-records, fees and assessment resources for Kenyan school administrators.",
+    "isPartOf": {"@type": "WebSite", "name": "Mwalimu Ease", "url": "https://mwalimuease.com/"}
+}
+</script>
+{% endblock %}

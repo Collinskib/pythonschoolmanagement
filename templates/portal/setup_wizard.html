@@ -77,6 +77,14 @@
                             </a>
                         </div>
                         <script>
+                            if (!sessionStorage.getItem('me_registration_complete') && typeof gtag === 'function') {
+                                sessionStorage.setItem('me_registration_complete', '1');
+                                gtag('event', 'school_registration_complete', {
+                                    method: 'school_setup_wizard',
+                                    source_page: window.location.pathname,
+                                    transport_type: 'beacon'
+                                });
+                            }
                             setTimeout(function() {
                                 window.location.href = "{% url 'portal:download_credentials' %}";
                             }, 1500);

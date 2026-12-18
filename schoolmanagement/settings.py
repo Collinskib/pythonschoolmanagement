@@ -131,6 +131,7 @@ MIDDLEWARE = [
     'portal.middleware.PrivacyNoticeMiddleware', # Existing-user privacy notice review
     'portal.middleware.ActivityLogMiddleware', # Audit trail for member actions
     'portal.middleware.RateLimitMiddleware',  # Rate Limiting
+    'portal.acquisition.AcquisitionAttributionMiddleware',
 ]
 
 # Rate Limiting Configuration

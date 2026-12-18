@@ -17,6 +17,7 @@
 {% endblock %}
 
 {% block content %}
+{% include "portal/public/partials/acquisition_analytics.html" %}
 <div class="nw-page">
     {% if not request.user.is_authenticated %}
         <div class="nw-wrap" style="padding-top:1.25rem">
@@ -26,7 +27,7 @@
 
     <div class="nw-progress" aria-hidden="true"><div id="scroll-progress"></div></div>
 
-    <div class="nw-wrap" style="padding-top:2.5rem; padding-bottom:4rem">
+    <div class="nw-wrap" style="padding-top:{% if not request.user.is_authenticated %}6.5rem{% else %}2.5rem{% endif %}; padding-bottom:4rem">
         <nav class="nw-sections" style="margin-bottom:2.5rem" aria-label="News sections">
             <a href="{% url 'portal:blog_home' %}">All News</a>
             {% for cat in categories %}
@@ -116,7 +117,7 @@
         <section class="nw-cta nw-enter-d2" style="margin-top:3rem">
             <h3>Run your school on one desk</h3>
             <p>Students, fees, timetables, CBE report cards and more — Mwalimu Ease puts the whole school office in one system.</p>
-            <a href="{% url 'portal:login' %}" class="nw-btn">Start free</a>
+            <a href="{% url 'portal:login' %}?mode=register" class="nw-btn" data-acq-event="cta_click" data-acq-source="/news/{{ post.slug }}/" data-acq-destination="/login/?mode=register" data-acq-position="article_footer">Start free</a>
         </section>
     </div>
 </div>

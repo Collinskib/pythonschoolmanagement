@@ -71,6 +71,7 @@ def _subject_name_groups(school):
 from django.contrib.auth.views import LoginView, LogoutView, redirect_to_login
 from django.contrib.auth.decorators import login_required
 from .middleware import log_activity, _client_ip
+from .acquisition import capture_acquisition, get_acquisition, COOKIE_NAME as ACQUISITION_COOKIE_NAME
 from .richtext import sanitize_html
 from .subject_presets import subject_code_for
 from django.views.decorators.http import require_POST, require_http_methods
@@ -431,6 +432,7 @@ from .models import (
     ADMIN_ROLE_RIBBON_DEFAULTS, ADMIN_ROLE_ORDER, OpsRole, OPS_SINGLE_ROLES,
     ContentOpportunity, ContentPerformanceSnapshot,
     BoardingHouse, StudentRemovalLog, FeeStatementUpload, FeeBalanceRow, PlatformUpdateEntry,
+    ActivationEvent,
 )
 from .forms import PasswordResetRequestForm
 from .notifications import (
@@ -3536,6 +3538,7 @@ def alumni_list_view(request):
 # ----------------------------------------------------------------------
 
 def landing_page(request):
+    capture_acquisition(request)
     ref = request.GET.get('ref')
     if ref:
         request.session['referral_code'] = ref.upper().strip()
@@ -3544,6 +3547,7 @@ def landing_page(request):
     return render(request, 'portal/public/landing.html')
 
 def brochure_page(request):
+    capture_acquisition(request)
     # Public marketing brochure — deliberately visible to logged-in users too
     # (unlike the landing page, it doubles as a feature tour for existing schools).
     ref = request.GET.get('ref')
@@ -3552,20 +3556,51 @@ def brochure_page(request):
     return render(request, 'portal/public/brochure.html')
 
 def about_page(request):
+    capture_acquisition(request)
     return render(request, 'portal/public/about.html')
 def contact_page(request):
+    capture_acquisition(request)
     return render(request, 'portal/public/contact.html')
 
 def pricing_page(request):
+    capture_acquisition(request)
     return render(request, 'portal/public/pricing.html')
 
 def cbe_calculator_page(request):
+    capture_acquisition(request)
     return render(request, 'portal/public/cbe_calculator.html')
 
 def tools_index_page(request):
+    capture_acquisition(request)
     return render(request, 'portal/public/tools_index.html')
 
+
+def school_administrators_page(request):
+    capture_acquisition(request)
+    guides = BlogPost.objects.filter(
+        status=BlogPost.Status.PUBLISHED,
+        category__slug__in=[
+            'school-management', 'school-fees', 'school-software',
+            'cbe-assessment', 'teacher-resources',
+        ],
+    ).select_related('category').order_by('-created_at')[:6]
+    return render(request, 'portal/public/school_administrators.html', {
+        'guides': guides,
+    })
+
+
+def admissions_records_checklist_page(request):
+    capture_acquisition(request)
+    return render(request, 'portal/public/admissions_records_checklist.html')
+
+
+def school_management_system_page(request):
+    capture_acquisition(request)
+    return render(request, 'portal/public/school_management_system.html')
+
+
 def cbe_analyzer_page(request):
+    capture_acquisition(request)
     return render(request, 'portal/public/cbe_analyzer.html')
 
 @login_required
@@ -7222,6 +7257,10 @@ class CustomLoginView(LoginView):
     # app chrome — bounce them straight to their dashboard instead.
     redirect_authenticated_user = True
 
+    def get(self, request, *args, **kwargs):
+        capture_acquisition(request)
+        return super().get(request, *args, **kwargs)
+
     def get_success_url(self):
         # Redirect support staff to a custom dashboard
         if self.request.user.role == User.Role.SUPPORT_STAFF:
@@ -8259,6 +8298,18 @@ def school_setup(request):
                 new_school.temp_admin_username = generated_username
                 new_school.temp_admin_password = temp_password
                 new_school.save()
+
+                acquisition = get_acquisition(request)
+                if acquisition:
+                    registration_event = ActivationEvent.objects.filter(
+                        school=new_school,
+                        event_type=ActivationEvent.EventType.SCHOOL_REGISTERED,
+                    ).first()
+                    if registration_event:
+                        metadata = registration_event.metadata or {}
+                        metadata['acquisition'] = acquisition
+                        registration_event.metadata = metadata
+                        registration_event.save(update_fields=['metadata'])
 
                 # Track affiliate referral if a code was passed in
                 ref_code = request.session.pop('referral_code', None)
@@ -12001,6 +12052,7 @@ def setup_wizard(request):
         step = 'school'
 
     if step == 'school':
+        school_just_created = False
         # Gate school creation behind an explicit "register" intent so a
         # teacher/staff member who signs in with Google can't accidentally
         # create a duplicate school just by landing here.
@@ -12049,7 +12101,8 @@ def setup_wizard(request):
                         school_setup(request)
                         if user.school_id:
                             request.session.pop('school_setup_intent', None)
-        return render(request, 'portal/setup_wizard.html', {
+                            school_just_created = True
+        response = render(request, 'portal/setup_wizard.html', {
             'step': step,
             'school_created': bool(user.school),
             'setup_creds': {
@@ -12059,6 +12112,9 @@ def setup_wizard(request):
                 'school_code': request.session.get('setup_c'),
             } if user.school else None,
         })
+        if school_just_created:
+            response.delete_cookie(ACQUISITION_COOKIE_NAME, path='/')
+        return response
 
     # Future steps require a school to exist
     if not user.school:
@@ -18460,6 +18516,10 @@ class BlogHomeView(ListView):
     context_object_name = 'posts'
     paginate_by = 10
 
+    def get(self, request, *args, **kwargs):
+        capture_acquisition(request)
+        return super().get(request, *args, **kwargs)
+
     def get_queryset(self):
         return BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED)\
             .select_related('category')\
@@ -18497,6 +18557,10 @@ class BlogCategoryListView(ListView):
     context_object_name = 'posts'
     paginate_by = 12
 
+    def get(self, request, *args, **kwargs):
+        capture_acquisition(request)
+        return super().get(request, *args, **kwargs)
+
     def get_queryset(self):
         self.category = get_object_or_404(BlogCategory, slug=self.kwargs['slug'])
         return BlogPost.objects.filter(
@@ -18519,6 +18583,10 @@ class BlogPostDetailView(DetailView):
     model = BlogPost
     template_name = 'portal/blog/post_detail.html'
     context_object_name = 'post'
+
+    def get(self, request, *args, **kwargs):
+        capture_acquisition(request)
+        return super().get(request, *args, **kwargs)
 
     def get_queryset(self):
         # Strict enforcement: only show published posts to public
@@ -18828,6 +18896,8 @@ class PortalSitemap(Sitemap):
             'portal:support', 'portal:contact', 'portal:terms', 'portal:privacy',
             'portal:pricing', 'portal:upgrade', 'portal:brochure',
             'portal:tools_index', 'portal:cbe_calculator', 'portal:cbe_analyzer',
+            'portal:school_administrators', 'portal:admissions_records_checklist',
+            'portal:school_management_system',
             'swap:swap_index'
         ]
 

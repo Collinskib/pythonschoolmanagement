@@ -210,6 +210,7 @@ def activation_metrics():
         (row.school_id, row.event_type): {
             'created_at': row.created_at,
             'backfilled': bool((row.metadata or {}).get('backfilled')),
+            'metadata': row.metadata or {},
         }
         for row in ActivationEvent.objects.all()
     }
@@ -247,6 +248,34 @@ def activation_metrics():
     def pct(part, whole):
         return round((part / whole) * 100, 1) if whole else 0.0
 
+    acquisition_sources = {}
+    acquisition_landings = {}
+    for school in schools:
+        registered_row = events.get((school.id, ActivationEvent.EventType.SCHOOL_REGISTERED))
+        acquisition = ((registered_row or {}).get('metadata') or {}).get('acquisition') or {}
+        source = acquisition.get('source') or 'unattributed'
+        landing = acquisition.get('landing_path') or 'unattributed'
+        for bucket, key in ((acquisition_sources, source), (acquisition_landings, landing)):
+            row = bucket.setdefault(key, {
+                'registrations': 0,
+                'approved': 0,
+                'first_teacher': 0,
+                'first_student': 0,
+                'activated': 0,
+            })
+            row['registrations'] += 1
+            row['approved'] += int((school.id, ActivationEvent.EventType.SCHOOL_APPROVED) in events)
+            row['first_teacher'] += int((school.id, ActivationEvent.EventType.FIRST_TEACHER) in events)
+            row['first_student'] += int((school.id, ActivationEvent.EventType.FIRST_STUDENT) in events)
+            row['activated'] += int((school.id, ActivationEvent.EventType.ACTIVATED) in events)
+
+    for bucket in (acquisition_sources, acquisition_landings):
+        for row in bucket.values():
+            row['activation_rate'] = pct(row['activated'], row['registrations'])
+
+    def top_rows(bucket):
+        return dict(sorted(bucket.items(), key=lambda item: item[1]['registrations'], reverse=True)[:20])
+
     return {
         'schools_registered': total,
         'schools_approved': approved,
@@ -265,4 +294,6 @@ def activation_metrics():
         'backfilled_activations_excluded_from_timing': backfilled_activations,
         'median_hours_registration_to_activation': round(median(delays) / 3600, 1) if delays else None,
         'inactive_after_7d': empty_after_7d,
+        'acquisition_sources': top_rows(acquisition_sources),
+        'acquisition_landing_paths': top_rows(acquisition_landings),
     }
