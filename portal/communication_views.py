@@ -22,6 +22,7 @@ def privacy_review(request):
     """
     notice = _active_notice_or_none()
     profile = comms.profile_for(request.user, create=True)
+    prefilled_number = '' if profile.whatsapp_number else comms.suggested_whatsapp_number(request.user, profile)
     if notice is None:
         messages.error(request, 'Privacy notice configuration is missing. Please contact support.')
         return redirect('portal:dashboard')
@@ -41,14 +42,19 @@ def privacy_review(request):
             for message in exc.messages:
                 messages.error(request, message)
         else:
+            if prefilled_number and not comms.normalize_kenyan_phone(request.POST.get('whatsapp_number', '')):
+                comms.record_number_clearance(
+                    request.user, method=comms.CommunicationEvent.Method.PRIVACY_PROMPT,
+                    actor=request.user)
             request.session.pop('privacy_notice_later', None)
             messages.success(request, 'Privacy notice acknowledged and communication preferences saved.')
-            return redirect('portal:communication_settings')
+            return redirect('portal:dashboard')
 
     return render(request, 'portal/communications/privacy_review.html', {
         'notice': notice,
         'profile': profile,
         'lawful_basis': comms.LAWFUL_BASIS,
+        'whatsapp_number_display': comms.suggested_whatsapp_number(request.user, profile),
     })
 
 
@@ -66,6 +72,7 @@ def privacy_review_later(request):
 def communication_settings(request):
     """Permanent user settings page for WhatsApp and marketing preferences."""
     profile = comms.profile_for(request.user, create=True)
+    prefilled_number = '' if profile.whatsapp_number else comms.suggested_whatsapp_number(request.user, profile)
     if request.method == 'POST':
         action = request.POST.get('action', 'save')
         try:
@@ -76,7 +83,7 @@ def communication_settings(request):
                     actor=request.user,
                     reason='Promotional consent withdrawn from account settings.',
                 )
-                messages.success(request, 'Promotional WhatsApp consent withdrawn. Service messages are unaffected.')
+                success_message = 'Promotional WhatsApp consent withdrawn. Service messages are unaffected.'
             else:
                 comms.update_preferences(
                     request.user,
@@ -85,11 +92,17 @@ def communication_settings(request):
                     authorization_confirmed=bool(request.POST.get('confirm_contact')),
                     marketing_opt_in=bool(request.POST.get('marketing_consent')),
                 )
-                messages.success(request, 'Communication preferences saved.')
+                if prefilled_number and not comms.normalize_kenyan_phone(request.POST.get('whatsapp_number', '')):
+                    comms.record_number_clearance(
+                        request.user, method=comms.CommunicationEvent.Method.SETTINGS,
+                        actor=request.user)
+                success_message = 'Communication preferences saved.'
         except ValidationError as exc:
             for message in exc.messages:
                 messages.error(request, message)
-        return redirect('portal:communication_settings')
+            return redirect('portal:communication_settings')
+        messages.success(request, success_message)
+        return redirect('portal:dashboard')
 
     events = []
     if profile:
@@ -102,6 +115,7 @@ def communication_settings(request):
         'marketing_allowed': comms.marketing_allowed(profile),
         'lawful_basis': comms.LAWFUL_BASIS,
         'notice': _active_notice_or_none(),
+        'whatsapp_number_display': comms.suggested_whatsapp_number(request.user, profile),
     })
 
 

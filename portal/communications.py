@@ -85,6 +85,43 @@ def active_notice():
     return PrivacyNoticeVersion.objects.filter(is_active=True).first()
 
 
+def _number_clearance_recorded(user):
+    return CommunicationEvent.objects.filter(
+        user=user,
+        purpose=CommunicationEvent.Purpose.CONTACT,
+        action=CommunicationEvent.Action.UPDATED,
+        phone_number='',
+    ).exists()
+
+
+def suggested_whatsapp_number(user, profile=None):
+    """Return the stored number, or a school-phone suggestion for admins.
+
+    The school phone is only a starting point for the admin to confirm, edit
+    or clear. It is never treated as authorized merely because it was filled
+    in, and a recorded clearance stops it from reappearing.
+    """
+    if profile and profile.whatsapp_number:
+        return profile.whatsapp_number
+    school = getattr(user, 'school', None)
+    if not user.is_authenticated or user.role != User.Role.ADMIN or not school:
+        return ''
+    if _number_clearance_recorded(user):
+        return ''
+    return normalize_kenyan_phone(school.phone)
+
+
+def record_number_clearance(user, *, method, actor=None):
+    return record_event(
+        user=user, phone_number='',
+        purpose=CommunicationEvent.Purpose.CONTACT,
+        action=CommunicationEvent.Action.UPDATED,
+        method=method, actor=actor or user,
+        evidence_text='WhatsApp number removed by the account holder.',
+        metadata={'cleared_prefilled_number': True},
+    )
+
+
 def profile_for(user, create=False):
     profile = getattr(user, 'communication_profile', None)
     if profile is None and create and user.is_authenticated:
@@ -139,51 +176,52 @@ def administrative_contact_ready(profile):
 
 
 @transaction.atomic
-def acknowledge_notice(user, *, method, marketing_opt_in=False, phone_number='',
+def acknowledge_notice(user, *, method, marketing_opt_in=False, phone_number=None,
                        contact_name='', authorization_confirmed=False, actor=None):
     """Record notice acknowledgement and independent marketing choice."""
     notice = active_notice()
     if notice is None:
         raise CommunicationValidationError('No active privacy notice is configured.')
     profile = profile_for(user, create=True)
-    normalized = normalize_kenyan_phone(phone_number or profile.whatsapp_number)
+    # None means keep the stored number; an empty form field is an explicit removal.
+    raw_number = profile.whatsapp_number if phone_number is None else phone_number
+    normalized = normalize_kenyan_phone(raw_number)
+    if raw_number and not normalized:
+        raise CommunicationValidationError('Enter a valid Kenyan WhatsApp number.')
     now = timezone.now()
 
     profile.notice_version = notice
     profile.notice_acknowledged_at = now
     if contact_name:
         profile.contact_name = contact_name.strip()
-    if normalized:
-        old_number = profile.whatsapp_number
-        number_changed = normalized != old_number
+    old_number = profile.whatsapp_number
+    if normalized != old_number:
+        # A changed or removed number cannot inherit authorization or verification.
         profile.whatsapp_number = normalized
-        if number_changed:
-            # A changed number cannot inherit authorization or verification.
-            profile.phone_authorization_status = CommunicationProfile.AuthorizationStatus.UNCONFIRMED
-            profile.phone_authorized_at = None
-            profile.phone_verified_at = None
-            profile.phone_verified_by = None
-            record_event(
-                user=user, phone_number=normalized,
-                purpose=CommunicationEvent.Purpose.CONTACT,
-                action=CommunicationEvent.Action.UPDATED,
-                method=method, actor=actor or user,
-                evidence_text='WhatsApp number updated by the account holder.',
-                metadata={'previous_number_present': bool(old_number)},
-            )
-        if authorization_confirmed:
-            profile.phone_authorization_status = CommunicationProfile.AuthorizationStatus.CONFIRMED
-            profile.phone_authorized_at = now
-            record_event(
-                user=user, phone_number=normalized,
-                purpose=CommunicationEvent.Purpose.CONTACT,
-                action=CommunicationEvent.Action.GRANTED,
-                method=method, actor=actor or user,
-                wording_version=REGISTRATION_WORDING_VERSION,
-                evidence_text='The user affirmed ownership or authorization to use this number for MwalimuEase communications.',
-            )
-    elif phone_number:
-        raise CommunicationValidationError('Enter a valid Kenyan WhatsApp number.')
+        profile.phone_authorization_status = CommunicationProfile.AuthorizationStatus.UNCONFIRMED
+        profile.phone_authorized_at = None
+        profile.phone_verified_at = None
+        profile.phone_verified_by = None
+        record_event(
+            user=user, phone_number=normalized,
+            purpose=CommunicationEvent.Purpose.CONTACT,
+            action=CommunicationEvent.Action.UPDATED,
+            method=method, actor=actor or user,
+            evidence_text=('WhatsApp number removed by the account holder.' if not normalized
+                           else 'WhatsApp number updated by the account holder.'),
+            metadata={'previous_number_present': bool(old_number)},
+        )
+    if normalized and authorization_confirmed:
+        profile.phone_authorization_status = CommunicationProfile.AuthorizationStatus.CONFIRMED
+        profile.phone_authorized_at = now
+        record_event(
+            user=user, phone_number=normalized,
+            purpose=CommunicationEvent.Purpose.CONTACT,
+            action=CommunicationEvent.Action.GRANTED,
+            method=method, actor=actor or user,
+            wording_version=REGISTRATION_WORDING_VERSION,
+            evidence_text='The user affirmed ownership or authorization to use this number for MwalimuEase communications.',
+        )
 
     profile.save()
     record_event(

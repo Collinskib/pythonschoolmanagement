@@ -79,6 +79,16 @@ class PhoneAndPreferenceTests(CommsBase):
             user=self.admin_user, purpose=CommunicationEvent.Purpose.PRIVACY_NOTICE,
             action=CommunicationEvent.Action.ACKNOWLEDGED).exists())
 
+    def test_acknowledgement_without_phone_argument_keeps_existing_number(self):
+        profile = self.make_profile()
+        comms.acknowledge_notice(
+            self.admin_user, method=CommunicationEvent.Method.PRIVACY_PROMPT,
+            contact_name='Jane Mwangi')
+        profile.refresh_from_db()
+        self.assertEqual(profile.whatsapp_number, '254712345678')
+        self.assertEqual(profile.phone_authorization_status,
+                         CommunicationProfile.AuthorizationStatus.VERIFIED)
+
     def test_marketing_opt_in_then_withdrawal_and_suppression(self):
         profile = self.make_profile()
         comms.grant_marketing(profile, method=CommunicationEvent.Method.SETTINGS)
@@ -141,6 +151,137 @@ class LoginMigrationPromptTests(CommsBase):
         self.assertEqual(self.client.session['privacy_notice_later'], notice.version)
         response = self.client.get(reverse('portal:dashboard'))
         self.assertNotEqual(response.status_code, 302) if response.status_code == 200 else None
+
+    def test_privacy_review_save_returns_to_dashboard(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.post(reverse('portal:privacy_review'), {
+            'whatsapp_number': '0712345678',
+            'contact_name': 'Jane Mwangi',
+            'confirm_contact': 'on',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], reverse('portal:dashboard'))
+
+    def test_communication_settings_save_returns_to_dashboard(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.post(reverse('portal:communication_settings'), {
+            'action': 'save',
+            'whatsapp_number': '0712345678',
+            'contact_name': 'Jane Mwangi',
+            'confirm_contact': 'on',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], reverse('portal:dashboard'))
+
+    def test_communication_settings_error_returns_to_settings(self):
+        self.client.force_login(self.admin_user)
+        response = self.client.post(reverse('portal:communication_settings'), {
+            'action': 'save',
+            'whatsapp_number': '123',
+            'contact_name': 'Jane Mwangi',
+            'confirm_contact': 'on',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], reverse('portal:communication_settings'))
+
+    def test_communication_settings_withdraw_returns_to_dashboard(self):
+        profile = self.make_profile()
+        comms.grant_marketing(profile, method=CommunicationEvent.Method.SETTINGS)
+        self.client.force_login(self.admin_user)
+        response = self.client.post(reverse('portal:communication_settings'), {
+            'action': 'withdraw',
+            'whatsapp_number': profile.whatsapp_number,
+            'contact_name': profile.contact_name,
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], reverse('portal:dashboard'))
+
+    def test_blank_admin_profile_prefills_school_phone_without_saving_it(self):
+        profile = CommunicationProfile.objects.create(
+            user=self.admin_user, school=self.school, whatsapp_number='')
+        self.client.force_login(self.admin_user)
+        response = self.client.get(reverse('portal:communication_settings'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'value="254712345678"')
+        profile.refresh_from_db()
+        self.assertEqual(profile.whatsapp_number, '')
+        self.assertEqual(profile.phone_authorization_status,
+                         CommunicationProfile.AuthorizationStatus.UNCONFIRMED)
+
+    def test_prefilled_number_can_be_saved_or_modified(self):
+        profile = CommunicationProfile.objects.create(
+            user=self.admin_user, school=self.school, whatsapp_number='')
+        self.client.force_login(self.admin_user)
+        response = self.client.post(reverse('portal:privacy_review'), {
+            'whatsapp_number': '0712345678',
+            'contact_name': 'Jane Mwangi',
+            'confirm_contact': 'on',
+        })
+        self.assertEqual(response['Location'], reverse('portal:dashboard'))
+        profile.refresh_from_db()
+        self.assertEqual(profile.whatsapp_number, '254712345678')
+        self.assertEqual(profile.phone_authorization_status,
+                         CommunicationProfile.AuthorizationStatus.CONFIRMED)
+
+        response = self.client.post(reverse('portal:communication_settings'), {
+            'action': 'save',
+            'whatsapp_number': '0722000000',
+            'contact_name': 'Jane Mwangi',
+            'confirm_contact': 'on',
+        })
+        self.assertEqual(response['Location'], reverse('portal:dashboard'))
+        profile.refresh_from_db()
+        self.assertEqual(profile.whatsapp_number, '254722000000')
+
+    def test_prefilled_number_can_be_removed_and_stays_removed(self):
+        profile = CommunicationProfile.objects.create(
+            user=self.admin_user, school=self.school, whatsapp_number='')
+        self.client.force_login(self.admin_user)
+        response = self.client.post(reverse('portal:privacy_review'), {
+            'whatsapp_number': '',
+            'contact_name': 'Jane Mwangi',
+        })
+        self.assertEqual(response['Location'], reverse('portal:dashboard'))
+        profile.refresh_from_db()
+        self.assertEqual(profile.whatsapp_number, '')
+        self.assertTrue(CommunicationEvent.objects.filter(
+            user=self.admin_user, purpose=CommunicationEvent.Purpose.CONTACT,
+            action=CommunicationEvent.Action.UPDATED, phone_number='').exists())
+
+        response = self.client.get(reverse('portal:communication_settings'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'value="254712345678"')
+
+    def test_stored_number_can_be_removed_from_settings(self):
+        profile = self.make_profile()
+        self.client.force_login(self.admin_user)
+        response = self.client.post(reverse('portal:communication_settings'), {
+            'action': 'save',
+            'whatsapp_number': '',
+            'contact_name': 'Jane Mwangi',
+        })
+        self.assertEqual(response['Location'], reverse('portal:dashboard'))
+        profile.refresh_from_db()
+        self.assertEqual(profile.whatsapp_number, '')
+        self.assertEqual(profile.phone_authorization_status,
+                         CommunicationProfile.AuthorizationStatus.UNCONFIRMED)
+
+    def test_new_admin_profile_stays_blank_but_school_phone_is_suggested(self):
+        self.assertFalse(hasattr(self.admin_user, 'communication_profile'))
+        profile = comms.profile_for(self.admin_user, create=True)
+        self.assertEqual(profile.whatsapp_number, '')
+        self.assertEqual(comms.suggested_whatsapp_number(self.admin_user, profile),
+                         '254712345678')
+        self.assertEqual(profile.phone_authorization_status,
+                         CommunicationProfile.AuthorizationStatus.UNCONFIRMED)
+
+    def test_teacher_does_not_get_school_phone_prefill(self):
+        teacher = User.objects.create_user(
+            username='teacher@consent.test', password='x',
+            role=User.Role.TEACHER, school=self.school)
+        profile = CommunicationProfile.objects.create(
+            user=teacher, school=self.school, whatsapp_number='')
+        self.assertEqual(comms.suggested_whatsapp_number(teacher, profile), '')
 
     def test_completed_review_is_not_repeated(self):
         comms.acknowledge_notice(
