@@ -97,6 +97,7 @@ urlpatterns = [
     path('setup/', views.setup_wizard, name='school_setup'),
     path('setup/complete/', views.complete_setup, name='complete_setup'),
     path('pending-approval/', views.pending_approval, name='pending_approval'),
+    path('onboarding/continue/', views.onboarding_continue, name='onboarding_continue'),
     path('activity-logs/', views.activity_logs, name='activity_logs'),
     path('setup/download-credentials/', views.download_credentials, name='download_credentials'),
     
@@ -153,6 +154,7 @@ urlpatterns = [
     path('students/bulk-upload/lookup-data/', views.bulk_upload_students_lookup, name='bulk_upload_students_lookup'),
     path('students/bulk-delete/', views.bulk_delete_students, name='bulk_delete'),
     path('students/template/download/', views.download_student_template, name='download_template'),
+    path('teachers/template/download/', views.download_teacher_template, name='download_teacher_template'),
     path('students/registry/print/', views.print_student_registry, name='print_registry'),
     path('students/registry/download-excel/', views.download_student_registry_excel, name='download_student_registry_excel'),
     

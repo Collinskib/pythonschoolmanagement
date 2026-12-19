@@ -2701,8 +2701,14 @@ class ActivationEvent(SchoolOwnedModel):
     class EventType(models.TextChoices):
         SCHOOL_REGISTERED = 'SCHOOL_REGISTERED', 'School registered'
         SCHOOL_APPROVED = 'SCHOOL_APPROVED', 'School approved'
+        FIRST_POST_APPROVAL_LOGIN = 'FIRST_POST_APPROVAL_LOGIN', 'First post-approval login'
+        SETUP_WIZARD_STARTED = 'SETUP_WIZARD_STARTED', 'Setup wizard started'
         STRUCTURE_CONFIGURED = 'STRUCTURE_CONFIGURED', 'First grade/stream configured'
+        TEACHER_CREATION_STARTED = 'TEACHER_CREATION_STARTED', 'Teacher creation started'
         FIRST_TEACHER = 'FIRST_TEACHER', 'First teacher added'
+        STUDENT_CREATION_STARTED = 'STUDENT_CREATION_STARTED', 'Student creation started'
+        STUDENT_IMPORT_STARTED = 'STUDENT_IMPORT_STARTED', 'Student import started'
+        STUDENT_IMPORT_COMPLETED = 'STUDENT_IMPORT_COMPLETED', 'Student import completed'
         FIRST_STUDENT = 'FIRST_STUDENT', 'First student added'
         ACTIVATED = 'ACTIVATED', 'School activated'
 

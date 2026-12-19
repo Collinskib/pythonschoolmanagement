@@ -13,7 +13,7 @@ from .models import (
     ActivationEvent, GradeDefinition, Notification, School, StreamDefinition,
     Student, TeacherProfile, User,
 )
-from .notifications import notify
+from .notifications import notify, notify_school_activated
 
 
 def record_activation_event(school, event_type, *, actor=None, metadata=None):
@@ -44,17 +44,131 @@ def activation_status(school):
     }
 
 
+def onboarding_progress(school):
+    """Current database-backed configuration and activation progress."""
+    has_structure = GradeDefinition.objects.filter(school=school).exists() and StreamDefinition.objects.filter(school=school).exists()
+    teacher_count = TeacherProfile.objects.filter(school=school).count()
+    student_count = Student.objects.filter(
+        school=school, is_alumni=False, is_removed=False,
+    ).count()
+    has_teacher = teacher_count > 0
+    has_student = student_count > 0
+    activated = has_teacher and has_student
+
+    if school.approval_status == School.ApprovalStatus.PENDING:
+        state = 'PENDING_APPROVAL'
+    elif school.approval_status == School.ApprovalStatus.REJECTED:
+        state = 'REJECTED'
+    elif not has_structure:
+        state = 'APPROVED_SETUP_REQUIRED'
+    elif not activated:
+        state = 'ACTIVATION_PENDING'
+    else:
+        state = 'ACTIVE'
+
+    return {
+        'state': state,
+        'has_structure': has_structure,
+        'configuration_complete': has_structure,
+        'has_teacher': has_teacher,
+        'has_student': has_student,
+        'teacher_count': teacher_count,
+        'student_count': student_count,
+        'activated': activated,
+    }
+
+
+def record_first_post_approval_login(user):
+    """Record an approved school admin's first return after approval."""
+    school = getattr(user, 'school', None)
+    if not school or getattr(user, 'role', None) != User.Role.ADMIN:
+        return None, False
+    if school.approval_status != School.ApprovalStatus.APPROVED:
+        return None, False
+    return record_activation_event(
+        school,
+        ActivationEvent.EventType.FIRST_POST_APPROVAL_LOGIN,
+        actor=user,
+    )
+
+
+def has_returned_after_approval(school):
+    """Whether an admin is known to have returned after approval.
+
+    New events are exact. For legacy schools, fall back to an admin last_login
+    at/after the recorded approval milestone so the health view remains useful
+    for tenants that existed before first-return instrumentation.
+    """
+    if ActivationEvent.objects.filter(
+        school=school,
+        event_type=ActivationEvent.EventType.FIRST_POST_APPROVAL_LOGIN,
+    ).exists():
+        return True
+    approved = ActivationEvent.objects.filter(
+        school=school, event_type=ActivationEvent.EventType.SCHOOL_APPROVED,
+    ).first()
+    if not approved:
+        return False
+    last_login = User.objects.filter(
+        school=school,
+        role=User.Role.ADMIN,
+        last_login__isnull=False,
+    ).order_by('-last_login').values_list('last_login', flat=True).first()
+    return bool(last_login and last_login >= approved.created_at)
+
+
+def school_onboarding_health(school, *, now=None):
+    """Operational onboarding health used by the platform master-school view."""
+    now = now or timezone.now()
+    progress = onboarding_progress(school)
+    approved = ActivationEvent.objects.filter(
+        school=school, event_type=ActivationEvent.EventType.SCHOOL_APPROVED,
+    ).first()
+    approved_at = approved.created_at if approved else None
+    returned = has_returned_after_approval(school) if school.approval_status == School.ApprovalStatus.APPROVED else False
+    inactive_after_7d = bool(
+        school.approval_status == School.ApprovalStatus.APPROVED
+        and not progress['activated']
+        and approved_at
+        and now - approved_at >= timedelta(days=7)
+    )
+
+    if school.approval_status == School.ApprovalStatus.PENDING:
+        key, label = 'pending_approval', 'Awaiting approval'
+    elif school.approval_status == School.ApprovalStatus.REJECTED:
+        key, label = 'rejected', 'Rejected'
+    elif progress['activated']:
+        key, label = 'activated', 'Activated'
+    elif not returned:
+        key, label = 'never_returned', 'Approved — never returned'
+    elif not progress['has_structure']:
+        key, label = 'setup_incomplete', 'Configuration incomplete'
+    elif not progress['has_teacher']:
+        key, label = 'needs_teacher', 'Needs first teacher'
+    elif not progress['has_student']:
+        key, label = 'needs_student', 'Needs first learner'
+    else:
+        key, label = 'activation_pending', 'Activation pending'
+
+    return {
+        **progress,
+        'key': key,
+        'label': label,
+        'returned_after_approval': returned,
+        'approved_at': approved_at,
+        'inactive_after_7d': inactive_after_7d,
+    }
+
+
 def check_activation(school, *, actor=None):
-    """Record ACTIVATED once the first teacher and first learner both exist."""
+    """Record and celebrate ACTIVATED once teacher and learner both exist."""
     if not activation_status(school)['activated']:
         return None, False
     event, created = record_activation_event(
         school, ActivationEvent.EventType.ACTIVATED, actor=actor,
     )
-    # Activation is intentionally recorded without creating a notification.
-    # Teacher/student creation is often part of a larger setup/import flow, and
-    # an immediate bell notification would be noise; the dashboard checklist
-    # already reflects completion and the metrics event remains available.
+    if created:
+        notify_school_activated(school)
     return event, created
 
 
@@ -134,7 +248,7 @@ def _send_service_email(school, subject, body):
 
 
 def send_onboarding_reminders(*, now=None):
-    """Send idempotent 24h/48h activation reminders to approved schools.
+    """Send idempotent state-aware onboarding lifecycle reminders.
 
     Returns (notifications_created, schools_checked). Email delivery is
     best-effort and only attempted when the corresponding in-app reminder is
@@ -144,12 +258,29 @@ def send_onboarding_reminders(*, now=None):
     sent = 0
     checked = 0
     schools = School.objects.filter(
-        approval_status=School.ApprovalStatus.APPROVED,
+        approval_status__in=[
+            School.ApprovalStatus.PENDING,
+            School.ApprovalStatus.APPROVED,
+        ],
     ).order_by('id')
 
+    def remind(school, admins, key, title, body, link, email_subject, email_body):
+        created = notify(
+            school,
+            admins,
+            title=title,
+            body=body,
+            kind=Notification.Kind.GENERIC,
+            link=link,
+            dedupe_key=f'{key}-{school.pk}',
+        )
+        if created:
+            _send_service_email(school, email_subject, email_body)
+        return created
+
     for school in schools.iterator():
-        status = activation_status(school)
-        if status['activated']:
+        progress = onboarding_progress(school)
+        if progress['activated']:
             continue
         checked += 1
         started = _activation_start(school)
@@ -158,47 +289,81 @@ def send_onboarding_reminders(*, now=None):
             school=school, role=User.Role.ADMIN, is_active=True,
         )
 
-        if not status['has_teacher'] and age >= timedelta(hours=24):
-            created = notify(
-                school,
-                admins,
-                title='Add your first teacher',
-                body='Your school is approved but does not have a teacher yet. Add the first teacher to continue activation.',
-                kind=Notification.Kind.GENERIC,
-                link='/teachers/add/',
-                dedupe_key=f'onboarding-no-teacher-24h-{school.pk}',
-            )
-            sent += created
-            if created:
-                _send_service_email(
-                    school,
-                    f'Next step for {school.name}: add your first teacher',
+        if school.approval_status == School.ApprovalStatus.PENDING:
+            if age >= timedelta(hours=24):
+                sent += remind(
+                    school, admins,
+                    'onboarding-pending-24h',
+                    'Your school is still under review',
+                    'Your registration is awaiting platform approval. While you wait, download the register templates and prepare your school records.',
+                    '/pending-approval/',
+                    f'{school.name} is still being reviewed on Mwalimu Ease',
                     (
-                        f'{school.name} is approved on Mwalimu Ease, but no teacher has been added yet.\n\n'
-                        'Sign in and use the dashboard activation checklist to add your first teacher, then add or import learners.'
+                        f'{school.name} is still awaiting approval on Mwalimu Ease.\n\n'
+                        'Portal access remains restricted until approval is completed. While waiting, you can sign in to the pending-approval page, download the student and teacher register templates, and prepare your records.\n\n'
+                        'You will receive another email once the school is approved.'
                     ),
                 )
+            continue
 
-        if not status['has_student'] and age >= timedelta(hours=48):
-            created = notify(
-                school,
-                admins,
-                title='Add or import your first learners',
-                body='Your school does not have learners yet. Add one learner, upload the Excel register, or scan a paper register.',
-                kind=Notification.Kind.GENERIC,
-                link='/students/bulk-upload/',
-                dedupe_key=f'onboarding-no-students-48h-{school.pk}',
+        if age < timedelta(days=7) and not progress['has_structure'] and age >= timedelta(hours=24):
+            sent += remind(
+                school, admins,
+                'onboarding-setup-incomplete-24h',
+                'Resume your school setup',
+                'Your school has been approved, but academic setup is not complete. Continue exactly where you left off — you do not need to start again.',
+                '/onboarding/continue/',
+                f'Your Mwalimu Ease school setup is waiting for you',
+                (
+                    f'{school.name} has been approved, but its Mwalimu Ease setup is not yet complete.\n\n'
+                    'You can continue exactly where you left off. You do not need to start again.\n\n'
+                    'Complete your academic structure, including grades and streams, so that you can proceed to adding teachers and learners.\n\n'
+                    'Continue setup: https://mwalimuease.com/onboarding/continue/\n\nIf you need assistance completing setup, contact Mwalimu Ease support.'
+                ),
             )
-            sent += created
-            if created:
-                _send_service_email(
-                    school,
-                    f'Next step for {school.name}: add learners',
-                    (
-                        f'{school.name} is approved on Mwalimu Ease, but no learners have been added yet.\n\n'
-                        'You can add one learner, upload the Excel student register, or scan a paper register from the dashboard activation checklist.'
-                    ),
-                )
+        elif age >= timedelta(days=7):
+            sent += remind(
+                school, admins,
+                'onboarding-inactive-7d',
+                'Need help getting your school started?',
+                'Your school is approved, but setup is not yet complete. Mwalimu Ease support can guide you through adding teachers and importing learners.',
+                '/support/',
+                f'Need help getting {school.name} started?',
+                (
+                    f'{school.name} is approved on Mwalimu Ease, but the school has not reached its initial activation milestone yet.\n\n'
+                    'Our support team can guide you through configuring classes, adding teachers and importing your student register.\n\n'
+                    'Continue setup: https://mwalimuease.com/onboarding/continue/\n'
+                    'Get help: https://mwalimuease.com/support/\n\n'
+                    'You can also reply to this email if you would like help completing setup.'
+                ),
+            )
+        elif not progress['has_teacher'] and age >= timedelta(hours=24):
+            sent += remind(
+                school, admins,
+                'onboarding-no-teacher-24h',
+                'Add your first teacher',
+                'Your school is approved but does not have a teacher yet. Start with one teacher — you can add the rest later.',
+                '/teachers/add/',
+                f'One important step remaining for {school.name}',
+                (
+                    f'{school.name} is progressing on Mwalimu Ease, but no teacher has been added yet.\n\n'
+                    'Adding a teacher is an important step towards getting your school operational. You can start with just one teacher and add the rest later.\n\n'
+                    'Once the teacher is registered, continue by adding or importing learners.'
+                ),
+            )
+        elif not progress['has_student'] and age >= timedelta(hours=48):
+            sent += remind(
+                school, admins,
+                'onboarding-no-students-48h',
+                'Add or import your first learners',
+                'Your school does not have learners yet. Add one learner, upload the Excel register, or scan a paper register.',
+                '/students/bulk-upload/',
+                f'Ready to add learners to {school.name}?',
+                (
+                    f'{school.name} is almost ready on Mwalimu Ease, but no learners have been added yet.\n\n'
+                    'You can add learners individually or save time by uploading the student register using the Excel template. If you have an existing paper register, you can also use the scanning feature where supported.'
+                ),
+            )
     return sent, checked
 
 
@@ -219,19 +384,32 @@ def activation_metrics():
         return sum(1 for school in schools if (school.id, event_type) in events)
 
     approved = count(ActivationEvent.EventType.SCHOOL_APPROVED)
+    returned = count(ActivationEvent.EventType.FIRST_POST_APPROVAL_LOGIN)
+    structure = count(ActivationEvent.EventType.STRUCTURE_CONFIGURED)
     teachers = count(ActivationEvent.EventType.FIRST_TEACHER)
     students = count(ActivationEvent.EventType.FIRST_STUDENT)
     activated = count(ActivationEvent.EventType.ACTIVATED)
+    teacher_started = count(ActivationEvent.EventType.TEACHER_CREATION_STARTED)
+    student_started = count(ActivationEvent.EventType.STUDENT_CREATION_STARTED)
+    student_import_started = count(ActivationEvent.EventType.STUDENT_IMPORT_STARTED)
+    student_import_completed = count(ActivationEvent.EventType.STUDENT_IMPORT_COMPLETED)
 
     delays = []
+    teacher_delays = []
+    student_delays = []
     within_24h = within_7d = 0
     empty_after_7d = 0
     backfilled_activations = 0
+    approved_cohort_7d = 0
+    activated_within_7d_of_approval = 0
     now = timezone.now()
+
     for school in schools:
         registered_row = events.get((school.id, ActivationEvent.EventType.SCHOOL_REGISTERED))
-        registered = registered_row['created_at'] if registered_row else school.created_at
+        approved_row = events.get((school.id, ActivationEvent.EventType.SCHOOL_APPROVED))
         activated_row = events.get((school.id, ActivationEvent.EventType.ACTIVATED))
+        registered = registered_row['created_at'] if registered_row else school.created_at
+
         if activated_row:
             if activated_row['backfilled']:
                 # Legacy first-teacher/student timestamps do not exist, so the
@@ -244,6 +422,24 @@ def activation_metrics():
                 within_7d += int(delay <= timedelta(days=7))
         elif now - registered >= timedelta(days=7):
             empty_after_7d += 1
+
+        if approved_row:
+            for event_type, target in (
+                (ActivationEvent.EventType.FIRST_TEACHER, teacher_delays),
+                (ActivationEvent.EventType.FIRST_STUDENT, student_delays),
+            ):
+                end_row = events.get((school.id, event_type))
+                if end_row and not end_row['backfilled']:
+                    delta = end_row['created_at'] - approved_row['created_at']
+                    if delta.total_seconds() >= 0:
+                        target.append(delta.total_seconds())
+
+            if now - approved_row['created_at'] >= timedelta(days=7):
+                approved_cohort_7d += 1
+                if activated_row and not activated_row['backfilled']:
+                    activation_delay = activated_row['created_at'] - approved_row['created_at']
+                    if timedelta(0) <= activation_delay <= timedelta(days=7):
+                        activated_within_7d_of_approval += 1
 
     def pct(part, whole):
         return round((part / whole) * 100, 1) if whole else 0.0
@@ -280,6 +476,16 @@ def activation_metrics():
         'schools_registered': total,
         'schools_approved': approved,
         'approval_rate': pct(approved, total),
+        'schools_returned_after_approval': returned,
+        'approval_to_return_rate': pct(returned, approved),
+        'schools_with_structure': structure,
+        'configuration_completion_rate': pct(structure, approved),
+        'configuration_to_activation_rate': pct(activated, structure),
+        'teacher_creation_started': teacher_started,
+        'student_creation_started': student_started,
+        'student_imports_started': student_import_started,
+        'student_imports_completed': student_import_completed,
+        'student_import_completion_rate': pct(student_import_completed, student_import_started),
         'schools_with_first_teacher': teachers,
         'teacher_conversion_from_approved': pct(teachers, approved),
         'schools_with_first_student': students,
@@ -290,9 +496,14 @@ def activation_metrics():
         'activated_within_24h_rate': pct(within_24h, len(delays)),
         'activated_within_7d': within_7d,
         'activated_within_7d_rate': pct(within_7d, len(delays)),
+        'approved_cohort_7d': approved_cohort_7d,
+        'activated_within_7d_of_approval': activated_within_7d_of_approval,
+        'seven_day_activation_rate_from_approval': pct(activated_within_7d_of_approval, approved_cohort_7d),
         'timed_activations': len(delays),
         'backfilled_activations_excluded_from_timing': backfilled_activations,
         'median_hours_registration_to_activation': round(median(delays) / 3600, 1) if delays else None,
+        'median_hours_approval_to_first_teacher': round(median(teacher_delays) / 3600, 1) if teacher_delays else None,
+        'median_hours_approval_to_first_student': round(median(student_delays) / 3600, 1) if student_delays else None,
         'inactive_after_7d': empty_after_7d,
         'acquisition_sources': top_rows(acquisition_sources),
         'acquisition_landing_paths': top_rows(acquisition_landings),

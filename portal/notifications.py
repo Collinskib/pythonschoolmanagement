@@ -61,6 +61,91 @@ def notify(school, recipients, *, title, body='', kind=Notification.Kind.GENERIC
     return created
 
 
+def _send_school_service_email(school, subject, body):
+    """Best-effort transactional email to the school's recovery contact."""
+    if not school.recovery_email:
+        return
+    try:
+        from django.conf import settings
+        from django.core.mail import EmailMessage
+        EmailMessage(
+            subject=subject,
+            body=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[school.recovery_email],
+        ).send(fail_silently=True)
+    except Exception:
+        pass
+
+
+def notify_school_registered(school):
+    """Confirm registration and set approval expectations for school admins."""
+    recipients = User.objects.filter(
+        school=school,
+        role=User.Role.ADMIN,
+        is_active=True,
+    )
+    created = notify(
+        school,
+        recipients,
+        title='School registration submitted',
+        body='Your school registration is awaiting platform approval. While you wait, download the student and teacher register templates and prepare your records.',
+        kind=Notification.Kind.GENERIC,
+        link='/pending-approval/',
+        dedupe_key=f'school-registered-{school.pk}',
+    )
+
+    if created:
+        _send_school_service_email(
+            school,
+            f'We received your Mwalimu Ease school registration',
+            (
+                f'{school.name} ({school.code}) has been successfully submitted for review.\n\n'
+                'What happens next:\n'
+                '1. The Mwalimu Ease team reviews your school registration.\n'
+                '2. You receive an email once your school is approved.\n'
+                '3. You can then sign in, configure classes, add teachers and import learners.\n\n'
+                'Portal access remains restricted until approval is completed. While waiting, you can download the student and teacher register templates from the pending-approval page and prepare your records.'
+            ),
+        )
+    return created
+
+
+def notify_school_activated(school):
+    """Celebrate the first teacher + learner activation milestone once."""
+    recipients = User.objects.filter(
+        school=school,
+        role=User.Role.ADMIN,
+        is_active=True,
+    )
+    created = notify(
+        school,
+        recipients,
+        title='School activated',
+        body='Congratulations — your school now has its first teacher and learner on Mwalimu Ease. Continue by completing the staff list and learner register.',
+        kind=Notification.Kind.GENERIC,
+        link='/dashboard/',
+        dedupe_key=f'school-activated-{school.pk}',
+    )
+
+    if created:
+        _send_school_service_email(
+            school,
+            f'Congratulations — {school.name} is activated on Mwalimu Ease',
+            (
+                f'Congratulations! {school.name} has reached its initial activation milestone on Mwalimu Ease.\n\n'
+                'You have successfully added your first teacher and learner.\n\n'
+                'Recommended next steps:\n'
+                '1. Add your remaining teachers.\n'
+                '2. Complete your learner register.\n'
+                '3. Configure class and subject assignments.\n'
+                '4. Explore marks, report cards, fees and school administration.\n\n'
+                'Thank you for choosing Mwalimu Ease.'
+            ),
+        )
+    return created
+
+
 def notify_school_approved(school, actor=None):
     """Tell school admins their tenant is approved and what to do next.
 
@@ -85,32 +170,27 @@ def notify_school_approved(school, actor=None):
         school,
         recipients,
         title='School approved',
-        body='Your school has been approved. Finish activation by configuring classes, then adding the first teacher and learner.',
+        body='Your school has been approved. Continue exactly where you left off: configure classes, then add the first teacher and learner.',
         kind=Notification.Kind.GENERIC,
-        link='/dashboard/',
+        link='/onboarding/continue/',
         actor=actor,
         dedupe_key=f'school-approved-{school.pk}',
     )
 
-    if created and school.recovery_email:
-        try:
-            from django.conf import settings
-            from django.core.mail import EmailMessage
-            EmailMessage(
-                subject=f'{school.name} approved on Mwalimu Ease',
-                body=(
-                    f'{school.name} ({school.code}) has been approved.\n\n'
-                    'Next steps:\n'
-                    '1. Configure grades and streams.\n'
-                    '2. Add your first teacher.\n'
-                    '3. Add or import your first students.\n\n'
-                    'Sign in and open the dashboard activation checklist to continue.'
-                ),
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                to=[school.recovery_email],
-            ).send(fail_silently=True)
-        except Exception:
-            pass
+    if created:
+        _send_school_service_email(
+            school,
+            f'{school.name} approved on Mwalimu Ease',
+            (
+                f'Good news — {school.name} ({school.code}) has been approved.\n\n'
+                'Your previous setup progress has been saved. Sign in and continue exactly where you left off.\n\n'
+                'Next steps:\n'
+                '1. Complete grades and streams if you have not already.\n'
+                '2. Add your first teacher.\n'
+                '3. Add your first learner or upload the student register.\n\n'
+                'Continue setup: https://mwalimuease.com/onboarding/continue/ after signing in.'
+            ),
+        )
     return created
 
 

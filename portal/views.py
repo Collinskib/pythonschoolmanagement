@@ -8353,6 +8353,9 @@ def school_setup(request):
                     marketing_opt_in=bool(request.POST.get('marketing_consent')),
                 )
 
+                from .notifications import notify_school_registered
+                notify_school_registered(new_school)
+
                 # Securely store setup credentials in session for the PDF download
                 request.session['setup_u'] = generated_username
                 request.session['setup_p'] = temp_password
@@ -8466,6 +8469,81 @@ def pending_approval(request):
 
 
 @login_required
+def onboarding_continue(request):
+    """Focused resume page for approved schools that have not activated yet."""
+    user = request.user
+    school = user.school
+    if not school:
+        return redirect('portal:school_setup')
+    if school.approval_status != School.ApprovalStatus.APPROVED:
+        return redirect('portal:pending_approval')
+    if user.role != User.Role.ADMIN:
+        return redirect('portal:dashboard')
+
+    from .activation import onboarding_progress, record_first_post_approval_login
+    record_first_post_approval_login(user)
+    progress = onboarding_progress(school)
+    if progress['activated']:
+        return redirect('portal:dashboard')
+
+    steps = [
+        {
+            'label': 'School approved',
+            'detail': 'Your school can now use Mwalimu Ease.',
+            'done': True,
+        },
+        {
+            'label': 'Configure classes',
+            'detail': 'Grades and streams learners belong to.',
+            'done': progress['has_structure'],
+        },
+        {
+            'label': 'Add first teacher',
+            'detail': 'Start with one staff account.',
+            'done': progress['has_teacher'],
+        },
+        {
+            'label': 'Add first learner',
+            'detail': 'Manual entry, Excel upload, or scan.',
+            'done': progress['has_student'],
+        },
+    ]
+    completed = sum(1 for step in steps if step['done'])
+    current_index = next((i for i, step in enumerate(steps) if not step['done']), len(steps) - 1)
+    for index, step in enumerate(steps):
+        step['current'] = index == current_index and not step['done']
+
+    if not progress['has_structure']:
+        primary = {
+            'label': 'Configure grades & streams',
+            'url': f"{reverse('portal:setup_wizard')}?step=structure",
+            'detail': 'Create the classes learners will be placed in. This usually takes a few minutes.',
+        }
+    elif not progress['has_teacher']:
+        primary = {
+            'label': 'Add your first teacher',
+            'url': reverse('portal:add_teacher'),
+            'detail': 'Start with one teacher. You can import or add the rest later.',
+        }
+    else:
+        primary = {
+            'label': 'Upload student register',
+            'url': reverse('portal:bulk_upload'),
+            'detail': 'The fastest route for most schools. You can also add one learner manually.',
+        }
+
+    return render(request, 'portal/onboarding_continue.html', {
+        'school': school,
+        'progress': progress,
+        'steps': steps,
+        'completed': completed,
+        'total': len(steps),
+        'percent': round((completed / len(steps)) * 100),
+        'primary': primary,
+    })
+
+
+@login_required
 def complete_setup(request):
     """Finalizes setup, clears temp credentials, and moves to dashboard."""
     if request.user.school:
@@ -8558,6 +8636,11 @@ def dashboard_view(request):
             user.has_completed_setup = True
             user.save(update_fields=['has_completed_setup'])
 
+    from .activation import onboarding_progress, record_first_post_approval_login
+    _, first_return_created = record_first_post_approval_login(user)
+    if first_return_created and not onboarding_progress(school)['activated']:
+        return redirect('portal:onboarding_continue')
+
     from .dashboard_utils import build_dashboard_context
     context = build_dashboard_context(user, school)
     return render(request, 'portal/dashboards/dashboard_main.html', context)
@@ -8619,6 +8702,31 @@ def download_student_template(request):
     return response
 
 @login_required
+def download_teacher_template(request):
+    """Approval-safe teacher-register preparation template."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Teachers Template"
+    ws.append(["First Name", "Second Name"])
+    ws.append(["John", "Doe"])
+    ws.append(["Jane", "Smith"])
+    ws.append(["Michael", "Johnson"])
+    ws.column_dimensions['A'].width = 18
+    ws.column_dimensions['B'].width = 18
+    ws.freeze_panes = "A2"
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    response['Content-Disposition'] = 'attachment; filename="teachers_upload_template.xlsx"'
+    return response
+
+
+@login_required
 def bulk_upload_students_lookup(request):
     """
     Lightweight lookup endpoint for the client-side student bulk uploader.
@@ -8677,6 +8785,12 @@ def bulk_upload_students(request):
         return redirect('portal:dashboard')
 
     school = request.user.school
+    from .activation import record_activation_event
+    record_activation_event(
+        school,
+        ActivationEvent.EventType.STUDENT_IMPORT_STARTED,
+        actor=request.user,
+    )
     grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
 
 
@@ -8800,6 +8914,13 @@ def _save_bulk_upload_students(request, school):
             failed_rows.append(f"Row {i+1} ({adm}): {exc}")
 
     if created_count > 0:
+        from .activation import record_activation_event
+        record_activation_event(
+            school,
+            ActivationEvent.EventType.STUDENT_IMPORT_COMPLETED,
+            actor=request.user,
+            metadata={'created_count': created_count, 'method': 'excel'},
+        )
         messages.success(request, f"Successfully uploaded {created_count} students.")
         request.session['show_confetti'] = True
 
@@ -8928,6 +9049,12 @@ def add_teacher(request):
         return redirect('portal:dashboard')
 
     school = request.user.school
+    from .activation import record_activation_event
+    record_activation_event(
+        school,
+        ActivationEvent.EventType.TEACHER_CREATION_STARTED,
+        actor=request.user,
+    )
     current_year = timezone.now().year
     default_password = f"{school.code.replace(' ', '')}{current_year}"
 
@@ -9412,6 +9539,12 @@ def add_student(request):
     from .models import Pathway
 
     school = request.user.school
+    from .activation import record_activation_event
+    record_activation_event(
+        school,
+        ActivationEvent.EventType.STUDENT_CREATION_STARTED,
+        actor=request.user,
+    )
 
     grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
     from .models import SchoolEnabledPathway
@@ -9580,6 +9713,12 @@ def scan_student_register(request):
         return redirect('portal:support_staff_home')
 
     school = request.user.school
+    from .activation import record_activation_event
+    record_activation_event(
+        school,
+        ActivationEvent.EventType.STUDENT_IMPORT_STARTED,
+        actor=request.user,
+    )
 
     # Permission & Data Scope Check
     if request.user.role == User.Role.ADMIN:
@@ -9672,6 +9811,13 @@ def scan_student_register(request):
                 students, errors = _save_ocr_candidates(candidates, school, target_grade, selected_stream, pathway)
 
                 if students:
+                    from .activation import record_activation_event
+                    record_activation_event(
+                        school,
+                        ActivationEvent.EventType.STUDENT_IMPORT_COMPLETED,
+                        actor=request.user,
+                        metadata={'created_count': len(students), 'method': 'scan'},
+                    )
                     messages.success(request, f"Successfully added {len(students)} students from the scanned register.")
                 for err in errors[:10]:
                     messages.warning(request, err)
@@ -9931,6 +10077,12 @@ def bulk_upload_teachers_ai(request):
         return redirect('portal:dashboard')
 
     school = request.user.school
+    from .activation import record_activation_event
+    record_activation_event(
+        school,
+        ActivationEvent.EventType.TEACHER_CREATION_STARTED,
+        actor=request.user,
+    )
     summary = None
     preview_rows = []
     created_accounts = []
@@ -12045,7 +12197,9 @@ def setup_wizard(request):
     user = request.user
 
     if user.school and user.has_completed_setup:
-        return redirect('portal:dashboard')
+        from .activation import onboarding_progress
+        if onboarding_progress(user.school)['activated']:
+            return redirect('portal:dashboard')
 
     step = request.GET.get('step', 'school')
     if step not in ('school', 'structure', 'subjects', 'pathways', 'finish'):
@@ -12121,6 +12275,13 @@ def setup_wizard(request):
         return redirect('portal:setup_wizard')
 
     school = user.school
+    if user.role == User.Role.ADMIN:
+        from .activation import record_activation_event
+        record_activation_event(
+            school,
+            ActivationEvent.EventType.SETUP_WIZARD_STARTED,
+            actor=user,
+        )
     has_senior = GradeCategory.objects.filter(
         code='SS_CBC',
         gradedefinition__school=school
@@ -12258,7 +12419,35 @@ def setup_wizard(request):
             'pathway_combinations': SENIOR_SCHOOL_COMBINATIONS,
         })
 
-    return render(request, 'portal/setup_wizard.html', {'step': step, 'has_senior': has_senior})
+    from .activation import onboarding_progress
+    progress = onboarding_progress(school)
+    if not progress['has_teacher']:
+        finish_primary = {
+            'label': 'Add your first teacher',
+            'button': 'Add first teacher',
+            'url': reverse('portal:add_teacher'),
+            'detail': 'Start with one staff account. You can import or add the rest later.',
+        }
+    elif not progress['has_student']:
+        finish_primary = {
+            'label': 'Upload your student register',
+            'button': 'Upload register',
+            'url': reverse('portal:bulk_upload'),
+            'detail': 'The fastest route for most schools. You can also add one learner manually.',
+        }
+    else:
+        finish_primary = {
+            'label': 'Open your activated school',
+            'button': 'Open dashboard',
+            'url': reverse('portal:dashboard'),
+            'detail': 'Your first teacher and learner are already in place.',
+        }
+    return render(request, 'portal/setup_wizard.html', {
+        'step': step,
+        'has_senior': has_senior,
+        'activation': progress,
+        'finish_primary': finish_primary,
+    })
 
 
 @login_required

@@ -577,6 +577,7 @@ class SchoolAdmin(admin.ModelAdmin):
         return digits
 
     def _master_data(self, school):
+        from .activation import school_onboarding_health
         admin_user = User.objects.filter(school=school, role=User.Role.ADMIN).first()
         phone_clean = re.sub(r'[^\d+]', '', school.phone or '')
         phone_wa = self._whatsapp_number(school.phone)
@@ -590,7 +591,7 @@ class SchoolAdmin(admin.ModelAdmin):
         welcome_msg = (
             f"Hello {admin_display}! 🎉 A very warm welcome to Mwalimu Ease.\n\n"
             f"Great news — {school.name} has been approved! You can now continue "
-            f"setting up your school at https://mwalimuease.com/login/ using the "
+            f"setting up your school at https://mwalimuease.com/onboarding/continue/ using the "
             f"admin credentials you received during signup.\n\n"
             f"Forgot your password? Just reply to this message or email "
             f"support@mwalimuease.com and we'll help you reset it.\n\n"
@@ -601,6 +602,7 @@ class SchoolAdmin(admin.ModelAdmin):
         return {
             'school': school,
             'approval_status': school.approval_status,
+            'onboarding': school_onboarding_health(school),
             'welcome_wa': f"https://wa.me/{phone_wa}?text={quote(welcome_msg)}" if phone_wa else '',
             'phone_clean': phone_clean,
             'phone_wa': phone_wa,
@@ -627,6 +629,19 @@ class SchoolAdmin(admin.ModelAdmin):
         if approval_filter in ('PENDING', 'APPROVED', 'REJECTED'):
             schools = schools.filter(approval_status=approval_filter)
         rows = [self._master_data(school) for school in schools]
+        health_filter = request.GET.get('health')
+        health_filter_labels = {
+            'never_returned': 'Approved — never returned',
+            'setup_incomplete': 'Configuration incomplete',
+            'needs_teacher': 'Needs first teacher',
+            'needs_student': 'Needs first learner',
+            'inactive_after_7d': 'Inactive after 7 days',
+            'activated': 'Activated',
+        }
+        if health_filter == 'inactive_after_7d':
+            rows = [row for row in rows if row['onboarding']['inactive_after_7d']]
+        elif health_filter in health_filter_labels:
+            rows = [row for row in rows if row['onboarding']['key'] == health_filter]
 
         sort = request.GET.get('sort', 'created_at')
         direction = request.GET.get('dir', 'desc')
@@ -653,6 +668,8 @@ class SchoolAdmin(admin.ModelAdmin):
             'sort': sort,
             'dir': direction,
             'approval_filter': approval_filter,
+            'health_filter': health_filter,
+            'health_filter_labels': health_filter_labels,
             'pending_count': School.objects.filter(approval_status=School.ApprovalStatus.PENDING).count(),
             'activation_metrics': activation_metrics(),
         }

@@ -52,8 +52,8 @@ hourly or daily) and use the metrics command for funnel snapshots. Both are
 backed by first-milestone `ActivationEvent` rows:
 
 ```bash
-venv/bin/python manage.py send_onboarding_reminders        # approved schools: no teacher after 24h / no learners after 48h
-venv/bin/python manage.py onboarding_metrics               # JSON activation funnel summary
+venv/bin/python manage.py send_onboarding_reminders        # state-aware pending/setup/teacher/learner/inactive lifecycle reminders
+venv/bin/python manage.py onboarding_metrics               # JSON funnel: approval-return, setup, activation, import conversion
 ```
 
 Darasa (virtual classes) reminders + retention — run periodically via cron:

@@ -1,0 +1,360 @@
+{% extends "portal/base.html" %}
+{% load static %}
+
+{% block title %}Continue School Setup | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<style>
+  .obc-page {
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: clamp(28px, 6vw, 68px) 16px;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(99, 102, 241, .14), transparent 30%),
+      radial-gradient(circle at 88% 0%, rgba(16, 185, 129, .12), transparent 32%),
+      #f8fafc;
+  }
+  .obc-shell {
+    width: min(920px, 100%);
+    margin: 0 auto;
+    animation: obc-enter .32s cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+  .obc-card {
+    overflow: hidden;
+    border: 1px solid rgba(199, 210, 254, .9);
+    border-radius: 28px;
+    background: rgba(255, 255, 255, .94);
+    box-shadow: 0 24px 70px rgba(79, 70, 229, .12), 0 2px 8px rgba(15, 23, 42, .04);
+  }
+  .obc-hero {
+    position: relative;
+    padding: clamp(28px, 5vw, 46px);
+    background:
+      radial-gradient(circle at 100% 0%, rgba(132, 204, 22, .18), transparent 34%),
+      linear-gradient(135deg, #ffffff 0%, #eef2ff 64%, #f7fee7 100%);
+  }
+  .obc-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 5px;
+    background: linear-gradient(180deg, #4f46e5, #84cc16);
+  }
+  .obc-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(79, 70, 229, .1);
+    color: #4f46e5;
+    font-size: 11px;
+    font-weight: 850;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+  }
+  .obc-title {
+    max-width: 720px;
+    margin: 14px 0 10px;
+    color: #0f172a;
+    font-size: clamp(30px, 5vw, 48px);
+    font-weight: 900;
+    letter-spacing: -.045em;
+    line-height: .98;
+  }
+  .obc-copy {
+    max-width: 650px;
+    margin: 0;
+    color: #475569;
+    font-size: clamp(14px, 1.8vw, 16px);
+    line-height: 1.55;
+  }
+  .obc-progress-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 28px;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .obc-progress-top strong {
+    color: #0f172a;
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+  .obc-progress {
+    height: 10px;
+    overflow: hidden;
+    margin-top: 8px;
+    border-radius: 999px;
+    background: rgba(79, 70, 229, .12);
+  }
+  .obc-progress span {
+    display: block;
+    width: {{ percent }}%;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #4f46e5, #84cc16);
+  }
+  .obc-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(290px, .95fr);
+    gap: 22px;
+    padding: clamp(22px, 4vw, 36px);
+  }
+  .obc-steps {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .obc-step {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 68px;
+    padding: 13px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    background: #fff;
+  }
+  .obc-step.is-current {
+    border-color: rgba(79, 70, 229, .48);
+    box-shadow: 0 10px 24px rgba(79, 70, 229, .1);
+  }
+  .obc-step-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    background: #eef2ff;
+    color: #4f46e5;
+    font-weight: 900;
+  }
+  .obc-step.is-done .obc-step-icon {
+    background: #ecfdf5;
+    color: #059669;
+  }
+  .obc-step strong {
+    display: block;
+    color: #0f172a;
+    font-size: 14px;
+  }
+  .obc-step small {
+    display: block;
+    margin-top: 2px;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .obc-step-state {
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .obc-step.is-current .obc-step-state { color: #4f46e5; }
+  .obc-step.is-done .obc-step-state { color: #059669; }
+  .obc-next {
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    padding: clamp(20px, 3vw, 28px);
+    border: 1px solid rgba(79, 70, 229, .24);
+    border-radius: 22px;
+    background: linear-gradient(180deg, #ffffff, #f8faff);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 12px 30px rgba(15, 23, 42, .06);
+  }
+  .obc-next-label {
+    color: #4f46e5;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+  .obc-next h2 {
+    margin: 9px 0 8px;
+    color: #0f172a;
+    font-size: clamp(22px, 3vw, 29px);
+    font-weight: 900;
+    letter-spacing: -.025em;
+    line-height: 1.05;
+  }
+  .obc-next p {
+    margin: 0 0 20px;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .obc-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 50px;
+    padding: 0 18px;
+    border-radius: 15px;
+    background: #4f46e5;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 850;
+    text-decoration: none;
+    touch-action: manipulation;
+    user-select: none;
+    box-shadow: 0 10px 24px rgba(79, 70, 229, .24);
+    transition: transform .14s ease, background-color .14s ease, box-shadow .14s ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .obc-primary:hover {
+      transform: translateY(-1px);
+      background: #4338ca;
+      box-shadow: 0 14px 30px rgba(79, 70, 229, .28);
+    }
+  }
+  .obc-primary:active { transform: translateY(0); }
+  .obc-alternatives {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .obc-alt {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 800;
+    text-decoration: none;
+    touch-action: manipulation;
+    user-select: none;
+    transition: border-color .14s ease, color .14s ease, transform .14s ease;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .obc-alt:hover {
+      transform: translateY(-1px);
+      border-color: #a5b4fc;
+      color: #4f46e5;
+    }
+  }
+  .obc-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 0 clamp(22px, 4vw, 36px) clamp(22px, 4vw, 32px);
+  }
+  .obc-dashboard {
+    color: #4f46e5;
+    font-size: 13px;
+    font-weight: 800;
+    text-decoration: none;
+  }
+  .obc-dashboard:hover { text-decoration: underline; }
+  .obc-note {
+    margin: 0;
+    color: #94a3b8;
+    font-size: 12px;
+  }
+  @keyframes obc-enter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @media (max-width: 780px) {
+    .obc-body { grid-template-columns: 1fr; }
+    .obc-next { order: -1; }
+    .obc-footer {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  }
+  @media (max-width: 480px) {
+    .obc-page { padding: 14px 10px 28px; }
+    .obc-card { border-radius: 22px; }
+    .obc-hero { padding: 25px 20px; }
+    .obc-body { padding: 18px 14px; }
+    .obc-step { grid-template-columns: 32px minmax(0, 1fr); }
+    .obc-step-state { grid-column: 2; }
+    .obc-primary { width: 100%; }
+    .obc-alternatives { display: grid; grid-template-columns: 1fr; }
+    .obc-alt { justify-content: center; }
+    .obc-footer { padding: 0 14px 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .obc-shell { animation: none; }
+    .obc-primary, .obc-alt { transition: none; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="obc-page">
+  <div class="obc-shell">
+    <section class="obc-card" aria-labelledby="obc-title">
+      <div class="obc-hero">
+        <span class="obc-eyebrow">School approved</span>
+        <h1 class="obc-title" id="obc-title">Welcome back. Let’s get {{ school.name }} ready to use.</h1>
+        <p class="obc-copy">Your previous setup progress has been saved. Configuration prepares your school; adding your first teacher and learner makes it operational.</p>
+        <div class="obc-progress-top" aria-label="{{ completed }} of {{ total }} setup steps complete">
+          <span>{{ completed }}/{{ total }} activation steps complete</span>
+          <strong>{{ percent }}%</strong>
+        </div>
+        <div class="obc-progress" aria-hidden="true"><span></span></div>
+      </div>
+
+      <div class="obc-body">
+        <ol class="obc-steps">
+          {% for step in steps %}
+          <li class="obc-step{% if step.done %} is-done{% endif %}{% if step.current %} is-current{% endif %}">
+            <span class="obc-step-icon">
+              {% if step.done %}✓{% else %}{{ forloop.counter }}{% endif %}
+            </span>
+            <span>
+              <strong>{{ step.label }}</strong>
+              <small>{{ step.detail }}</small>
+            </span>
+            <span class="obc-step-state">{% if step.done %}Done{% elif step.current %}Next{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ol>
+
+        <div class="obc-next">
+          <span class="obc-next-label">Recommended next step</span>
+          <h2>{{ primary.label }}</h2>
+          <p>{{ primary.detail }}</p>
+          <a href="{{ primary.url }}" class="obc-primary">
+            {{ primary.label }}
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </a>
+
+          {% if progress.has_structure %}
+          <div class="obc-alternatives" aria-label="Other onboarding actions">
+            {% if not progress.has_student %}
+            <a class="obc-alt" href="{% url 'portal:add_student' %}">Add learner manually</a>
+            <a class="obc-alt" href="{% url 'portal:bulk_upload' %}">Upload Excel register</a>
+            <a class="obc-alt" href="{% url 'portal:scan_student_register' %}">Scan paper register</a>
+            {% endif %}
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="obc-footer">
+        <a href="{% url 'portal:dashboard' %}" class="obc-dashboard">Open the full dashboard instead</a>
+        <p class="obc-note">You can return to this page anytime from the activation checklist.</p>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
