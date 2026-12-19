@@ -1,5 +1,6 @@
 import json
 from datetime import timedelta
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from django.core import mail
@@ -334,6 +335,56 @@ class OnboardingActivationTests(TestCase):
         self.assertEqual(metrics['activated_within_24h'], 1)
         self.assertEqual(metrics['activated_within_7d'], 1)
         self.assertEqual(metrics['median_hours_registration_to_activation'], 12.0)
+
+    def test_password_login_returns_admin_to_onboarding_next_url(self):
+        target = reverse('portal:onboarding_continue')
+        response = self.client.get(target)
+
+        self.assertEqual(response.status_code, 302)
+        login_url = response['Location']
+        self.assertIn('next=', login_url)
+
+        response = self.client.post(login_url, {
+            'school_code': self.school.code,
+            'username': self.admin.username,
+            'password': 'password',
+        })
+
+        self.assertRedirects(response, target, fetch_redirect_response=False)
+
+    def test_login_page_google_button_preserves_onboarding_next_url(self):
+        target = reverse('portal:onboarding_continue')
+        response = self.client.get(reverse('portal:login') + '?next=' + target)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'next=%2Fonboarding%2Fcontinue%2F')
+
+    @patch('portal.views.authenticate')
+    def test_passkey_login_returns_admin_to_safe_next_url(self, mock_authenticate):
+        self.admin.backend = 'django.contrib.auth.backends.ModelBackend'
+        mock_authenticate.return_value = self.admin
+
+        response = self.client.post(reverse('portal:passkey_login'), {
+            'passkeys': '{}',
+            'next': reverse('portal:onboarding_continue'),
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'OK')
+        self.assertEqual(response.json()['redirect'], reverse('portal:onboarding_continue'))
+
+    @patch('portal.views.authenticate')
+    def test_passkey_login_rejects_external_next_url(self, mock_authenticate):
+        self.admin.backend = 'django.contrib.auth.backends.ModelBackend'
+        mock_authenticate.return_value = self.admin
+
+        response = self.client.post(reverse('portal:passkey_login'), {
+            'passkeys': '{}',
+            'next': 'https://evil.example/phish',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['redirect'], reverse('portal:dashboard'))
 
     def test_onboarding_continue_guides_to_first_teacher(self):
         self.client.force_login(self.admin)

@@ -873,6 +873,7 @@
     async function passkeySignIn() {
         const errEl = document.getElementById('passkeyError');
         errEl.classList.add('hidden');
+        const nextUrl = "{{ next|escapejs }}";
         if (!window.PublicKeyCredential) {
             errEl.innerText = 'This browser does not support biometric sign-in.';
             errEl.classList.remove('hidden');
@@ -885,10 +886,12 @@
             options.publicKey.challenge = base64url.decode(options.publicKey.challenge);
             for (let c of options.publicKey.allowCredentials) c.id = base64url.decode(c.id);
             const assertion = await navigator.credentials.get(options);
+            let body = 'passkeys=' + encodeURIComponent(JSON.stringify(publicKeyCredentialToJSON(assertion)));
+            if (nextUrl) body += '&next=' + encodeURIComponent(nextUrl);
             const res = await fetch("{% url 'portal:passkey_login' %}", {
                 method: 'POST',
                 headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/x-www-form-urlencoded'},
-                body: 'passkeys=' + encodeURIComponent(JSON.stringify(publicKeyCredentialToJSON(assertion)))
+                body: body
             });
             const data = await res.json();
             if (data.status === 'OK') {

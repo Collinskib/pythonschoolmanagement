@@ -83,7 +83,7 @@ from django.core.mail import EmailMessage, send_mail
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
-from django.utils.http import urlsafe_base64_encode
+from django.utils.http import urlsafe_base64_encode, url_has_allowed_host_and_scheme
 from django.utils.encoding import force_bytes
 from django.template.loader import render_to_string
 from django.core.cache import cache
@@ -7981,7 +7981,12 @@ def passkey_login(request):
     login(request, user)
     request.session.set_expiry(1209600)
 
-    if user.role == User.Role.SUPPORT_STAFF:
+    next_url = (request.POST.get('next') or '').strip()
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure(),
+    ):
+        url = next_url
+    elif user.role == User.Role.SUPPORT_STAFF:
         url = reverse('portal:support_staff_home')
     elif user.role == User.Role.PARENT:
         url = reverse('portal:parent_dashboard')
