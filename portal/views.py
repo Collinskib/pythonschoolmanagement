@@ -5925,6 +5925,12 @@ def timetable_api_proxy(request, path=''):
     try:
         return JsonResponse(resp.json(), status=resp.status_code, safe=True)
     except ValueError:
+        if resp.status_code in (502, 503, 504):
+            return JsonResponse({
+                'error': 'service_unavailable',
+                'message': 'Timetable service is waking up or temporarily unavailable.',
+                'upstream_status': resp.status_code,
+            }, status=503)
         return JsonResponse({
             'error': 'bad_gateway',
             'message': f'Timetable service returned HTTP {resp.status_code}.',

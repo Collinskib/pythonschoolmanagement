@@ -527,7 +527,8 @@
     }
 
     const apiProxyBase = '{% url "portal:timetable_api_proxy" "generate" %}'.replace(/generate\/$/, '');
-    const SUBMIT_MAX_TRIES = 6;       // cold-start retries while Render wakes up
+    const RETRYABLE_SERVICE_STATUSES = [502, 503, 504];
+    const SUBMIT_MAX_TRIES = 12;      // cold-start retries while Render wakes up
     const SUBMIT_RETRY_MS = 5000;
     const POLL_INTERVAL_MS = 3000;
     const POLL_MAX_FAILURES = 10;     // consecutive network failures before giving up
@@ -565,7 +566,7 @@
                     ? 'Re-attached to a generation already in progress.'
                     : 'Generation job queued on the server.', `Job ${body.job_id.slice(0, 8)}`);
                 pollJob(body.job_id);
-            } else if (status === 503 && attempt < SUBMIT_MAX_TRIES) {
+            } else if (RETRYABLE_SERVICE_STATUSES.includes(status) && attempt < SUBMIT_MAX_TRIES) {
                 // Render free tier waking up — keep retrying, never treat as failure.
                 setProgress(5, 'Timetable service is waking up...',
                     `Retrying in a few seconds (try ${attempt + 1} of ${SUBMIT_MAX_TRIES})`);
