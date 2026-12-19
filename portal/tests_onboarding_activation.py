@@ -1,5 +1,6 @@
 import json
 from datetime import timedelta
+from urllib.parse import parse_qs, urlparse
 
 from django.core import mail
 from django.test import TestCase
@@ -186,6 +187,8 @@ class OnboardingActivationTests(TestCase):
         ).exists())
 
     def test_master_schools_page_shows_activation_metrics(self):
+        self.school.phone = '0712345678'
+        self.school.save(update_fields=['phone'])
         root = User.objects.create_superuser(
             username='activation-root', password='password', email='root@example.com',
         )
@@ -197,6 +200,12 @@ class OnboardingActivationTests(TestCase):
         self.assertContains(response, 'Overall activation rate')
         self.assertContains(response, 'Inactive after 7 days')
         self.assertContains(response, 'First learner')
+        self.assertContains(response, 'WhatsApp welcome with direct setup link')
+
+        row = next(row for row in response.context['rows'] if row['school'] == self.school)
+        whatsapp_text = parse_qs(urlparse(row['welcome_wa']).query)['text'][0]
+        self.assertIn('Continue setup directly here:', whatsapp_text)
+        self.assertIn('https://mwalimuease.com/onboarding/continue/', whatsapp_text)
 
     def test_activation_events_are_recorded_from_first_records(self):
         empty = School.objects.create(name='Events School', code='EVENT1', approval_status='APPROVED')

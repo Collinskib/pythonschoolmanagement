@@ -589,14 +589,15 @@ class SchoolAdmin(admin.ModelAdmin):
 
         admin_display = admin_user.get_full_name() or admin_user.username if admin_user else 'there'
         welcome_msg = (
-            f"Hello {admin_display}! 🎉 A very warm welcome to Mwalimu Ease.\n\n"
-            f"Great news — {school.name} has been approved! You can now continue "
-            f"setting up your school at https://mwalimuease.com/onboarding/continue/ using the "
-            f"admin credentials you received during signup.\n\n"
-            f"Forgot your password? Just reply to this message or email "
-            f"support@mwalimuease.com and we'll help you reset it.\n\n"
-            f"If you need any help getting started, we're always here — "
-            f"happy to walk you through it."
+            f"Hello {admin_display} 🎉 Welcome to Mwalimu Ease.\n\n"
+            f"Great news: {school.name} has been approved.\n\n"
+            f"Continue setup directly here:\n"
+            f"https://mwalimuease.com/onboarding/continue/\n\n"
+            f"Use the admin credentials you received during signup. If you forgot "
+            f"your password, reply to this message or email support@mwalimuease.com "
+            f"and we'll help you reset it.\n\n"
+            f"If you'd like help adding teachers or importing learners, we can walk "
+            f"you through it."
         )
 
         return {

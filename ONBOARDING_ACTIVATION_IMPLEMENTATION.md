@@ -171,6 +171,7 @@ Implemented in the working tree:
 - activation metrics for approval-to-return, configuration completion, configuration-to-activation, import completion and seven-day activation from approval;
 - activation congratulation notification and transactional email when the first teacher + learner milestone is reached;
 - master-school onboarding health badges, activation metric cards and filters for never-returned, setup-incomplete, teacher/learner gaps, seven-day inactivity and activated schools;
+- master-school WhatsApp welcome messages with a standalone direct link to `/onboarding/continue/`;
 - approval-safe pending-page preparation with student and teacher register template downloads;
 - persistent dashboard checklist link back into the guided setup page;
 - regression tests covering the lifecycle notifications, approval gate, resume routing, funnel instrumentation, metrics, health filters and template downloads.
