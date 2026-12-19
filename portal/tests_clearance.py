@@ -77,6 +77,14 @@ class ClearanceTestBase(TestCase):
             admission_number="ADM101", grade=self.grade, stream=self.stream,
         )
 
+        # Creating the first teacher + learner fires check_activation, which
+        # now sends admins a "School activated" notification. Remove it so
+        # the tests below only count the notifications they trigger.
+        Notification.objects.filter(
+            school=self.school,
+            dedupe_key=f'school-activated-{self.school.pk}',
+        ).delete()
+
     def login_admin(self):
         self.client.login(username="admin@clr001", password="password")
 

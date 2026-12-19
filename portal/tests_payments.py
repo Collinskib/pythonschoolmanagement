@@ -396,6 +396,10 @@ class CompatibilityTests(PayBase):
 
     def _nav_html(self, user):
         self.client.force_login(user)
+        # An unactivated school's first post-approval dashboard visit is
+        # redirected to the guided setup page once; consume that redirect,
+        # then fetch the real dashboard.
+        self.client.get(reverse('portal:dashboard'))
         resp = self.client.get(reverse('portal:dashboard'))
         return resp.content.decode()
 

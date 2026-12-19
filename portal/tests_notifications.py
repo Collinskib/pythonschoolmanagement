@@ -78,6 +78,14 @@ class NotificationTestBase(TestCase):
             admission_number="N2", grade=self.grade2, stream=self.stream2,
         )
 
+        # Creating the first teacher + learner fires check_activation, which
+        # now sends admins a "School activated" notification. Remove it so
+        # the tests below only count the notifications they trigger.
+        Notification.objects.filter(
+            school=self.school,
+            dedupe_key=f'school-activated-{self.school.pk}',
+        ).delete()
+
         self.term = AcademicTerm.objects.create(
             school=self.school, name="Term 1", year=2026, is_active=True,
             start_date=date(2026, 1, 6), end_date=date(2026, 4, 4),
