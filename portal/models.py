@@ -3,6 +3,7 @@ import re
 import string
 import os
 from decimal import Decimal
+from django.conf import settings
 from django.db import models
 from django.urls import reverse
 from django.db.models.functions import Lower
@@ -1897,6 +1898,8 @@ def ping_indexnow(url_list):
 @receiver(post_save, sender=BlogPost)
 def blog_post_saved(sender, instance, created, **kwargs):
     """Notify IndexNow when a blog post is published or updated."""
+    if not getattr(settings, 'INDEXNOW_ENABLED', True):
+        return
     if instance.status == BlogPost.Status.PUBLISHED:
         # Build absolute URL
         site_url = f"https://mwalimuease.com{instance.get_absolute_url()}"

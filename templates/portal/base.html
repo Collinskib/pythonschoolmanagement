@@ -319,7 +319,10 @@ class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors rou
 
     // ── CSRF for HTMX ──
     document.body.addEventListener('htmx:configRequest', (event) => {
-        event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';
+        const csrfCookie = document.cookie.split('; ').find(row => row.startsWith('csrftoken='));
+        if (csrfCookie) {
+            event.detail.headers['X-CSRFToken'] = decodeURIComponent(csrfCookie.split('=').slice(1).join('='));
+        }
     });
 
     // ── Single Name Policy ──

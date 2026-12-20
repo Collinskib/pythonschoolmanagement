@@ -18,6 +18,8 @@ from .notifications import notify, notify_school_activated
 
 def record_activation_event(school, event_type, *, actor=None, metadata=None):
     """Record a first-time activation milestone. Returns (event, created)."""
+    if school is None:
+        return None, False
     try:
         return ActivationEvent.objects.get_or_create(
             school=school,

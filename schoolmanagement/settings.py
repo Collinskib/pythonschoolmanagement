@@ -148,6 +148,9 @@ CACHES = {
     }
 }
 
+PUBLIC_PAGE_CACHE_ENABLED = os.environ.get('PUBLIC_PAGE_CACHE_ENABLED', 'True') == 'True'
+INDEXNOW_ENABLED = os.environ.get('INDEXNOW_ENABLED', 'True') == 'True'
+
 # Serve session reads from the cache; writes still go to the DB.
 SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
 

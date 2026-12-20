@@ -87,6 +87,7 @@ from django.utils.http import urlsafe_base64_encode, url_has_allowed_host_and_sc
 from django.utils.encoding import force_bytes
 from django.template.loader import render_to_string
 from django.core.cache import cache
+from .public_cache import cached_public_page
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
@@ -370,6 +371,13 @@ def admin_required(view_func):
             return redirect('portal:dashboard')
         return view_func(request, *args, **kwargs)
     return _wrapped_view
+
+def _schoolless_account_response(request):
+    messages.error(request, "Your account is not linked to a school yet. Complete school setup before using school workflows.")
+    if request.user.role == User.Role.ADMIN:
+        return redirect('portal:school_setup')
+    return redirect('portal:dashboard')
+
 
 def teacher_required(view_func):
     """Decorator to ensure user is authenticated and has TEACHER role."""
@@ -8794,6 +8802,8 @@ def bulk_upload_students(request):
     if request.user.role != User.Role.ADMIN:
         messages.error(request, "Access Denied: Only administrators can perform bulk uploads.")
         return redirect('portal:dashboard')
+    if request.user.school is None:
+        return _schoolless_account_response(request)
 
     school = request.user.school
     from .activation import record_activation_event
@@ -9546,6 +9556,8 @@ def add_student(request):
     if request.user.role != User.Role.ADMIN:
         messages.error(request, "Access Denied: Only administrators can add students.")
         return redirect('portal:dashboard')
+    if request.user.school is None:
+        return _schoolless_account_response(request)
     
     from .models import Pathway
 
@@ -18718,7 +18730,10 @@ class BlogHomeView(ListView):
 
     def get(self, request, *args, **kwargs):
         capture_acquisition(request)
-        return super().get(request, *args, **kwargs)
+        return cached_public_page(
+            request, 'home',
+            lambda: super(BlogHomeView, self).get(request, *args, **kwargs),
+        )
 
     def get_queryset(self):
         return BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED)\
@@ -18759,7 +18774,10 @@ class BlogCategoryListView(ListView):
 
     def get(self, request, *args, **kwargs):
         capture_acquisition(request)
-        return super().get(request, *args, **kwargs)
+        return cached_public_page(
+            request, 'category',
+            lambda: super(BlogCategoryListView, self).get(request, *args, **kwargs),
+        )
 
     def get_queryset(self):
         self.category = get_object_or_404(BlogCategory, slug=self.kwargs['slug'])
@@ -18786,7 +18804,10 @@ class BlogPostDetailView(DetailView):
 
     def get(self, request, *args, **kwargs):
         capture_acquisition(request)
-        return super().get(request, *args, **kwargs)
+        return cached_public_page(
+            request, 'post',
+            lambda: super(BlogPostDetailView, self).get(request, *args, **kwargs),
+        )
 
     def get_queryset(self):
         # Strict enforcement: only show published posts to public
@@ -23747,6 +23768,8 @@ def borrowing_policies(request):
     denied = _library_admin_only(request)
     if denied:
         return denied
+    if request.user.school is None:
+        return _schoolless_account_response(request)
     school = request.user.school
 
     # L2: seed a default rule per borrower type on first use.

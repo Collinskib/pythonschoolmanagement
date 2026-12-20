@@ -66,13 +66,65 @@ cat > staticfiles/.htaccess <<'EOF'
 EOF
 cp -f staticfiles/.htaccess public/static/.htaccess
 
-# Let Apache serve /static/* and /favicon.ico directly (public/ = Passenger
-# DocumentRoot on cPanel) instead of consuming Passenger entry processes.
-mkdir -p public && cp -f static/icons/favicon.ico public/favicon.ico
+# Let Apache serve /favicon.ico and /manifest.json directly instead of
+# consuming Passenger entry processes. This cPanel app's document root is
+# ~/public_html (with ~/mwalimu_ease as the Passenger app root), so copy the
+# small root files there as well as the legacy public/ layout.
+mkdir -p public
+cp -f static/icons/favicon.ico public/favicon.ico
+cp -f static/manifest.json public/manifest.json
+cp -f static/manifest-mobile.json public/manifest-mobile.json
+
+WWWROOT=/home/jxfkouen/public_html
+if [ -d "$WWWROOT" ]; then
+    cp -f static/icons/favicon.ico "$WWWROOT/favicon.ico"
+    cp -f static/manifest.json "$WWWROOT/manifest.json"
+    cp -f static/manifest-mobile.json "$WWWROOT/manifest-mobile.json"
+    [ -f /home/jxfkouen/mwalimu_ease/public_html.htaccess.pre-static-assets ] || \
+        cp -f "$WWWROOT/.htaccess" /home/jxfkouen/mwalimu_ease/public_html.htaccess.pre-static-assets 2>/dev/null || true
+    python - <<'PYHTACCESS'
+from pathlib import Path
+
+path = Path('/home/jxfkouen/public_html/.htaccess')
+if not path.exists():
+    raise SystemExit('public_html/.htaccess is missing; refusing to replace cPanel Passenger configuration')
+text = path.read_text()
+start = '# MWALIMU STATIC ASSETS BEGIN'
+end = '# MWALIMU STATIC ASSETS END'
+block = '''# MWALIMU STATIC ASSETS BEGIN
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_USER_AGENT} Mobi|Android|iPhone|iPad|iPod [NC]
+  RewriteRule ^manifest\.json$ manifest-mobile.json [L]
+</IfModule>
+
+<FilesMatch "^manifest(-mobile)?\.json$">
+  ForceType application/manifest+json
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  <FilesMatch "^manifest(-mobile)?\.json$">
+    Header set Cache-Control "public, max-age=86400, must-revalidate"
+    Header merge Vary "User-Agent"
+  </FilesMatch>
+  <Files "favicon.ico">
+    Header set Cache-Control "public, max-age=86400, must-revalidate"
+  </Files>
+</IfModule>
+# MWALIMU STATIC ASSETS END'''
+if start in text and end in text:
+    before = text.split(start, 1)[0].rstrip()
+    after = text.split(end, 1)[1].lstrip()
+    text = before + '\n\n' + block + '\n' + after
+else:
+    text = text.rstrip() + '\n\n' + block + '\n'
+path.write_text(text)
+PYHTACCESS
+fi
 
 # Cap the Passenger worker pool well below the account's 20-process EPROC
 # limit so a burst of page loads/uploads can never trip the cap and take the
-# whole site down. Write to both possible docroots (cPanel layouts differ).
+# whole site down. Write to both possible app docroots (cPanel layouts differ).
 cat > public/.htaccess <<'EOF'
 PassengerMaxPoolSize 6
 PassengerPoolIdleTime 120
