@@ -1,12 +1,15 @@
 name: Cron probe (temporary diagnostic)
 
 on:
-  schedule:
-    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "cron fired at $(date -u)"
+      - run: echo "branch-probe-marker $(date -u)"
+      - name: Probe site connectivity
+        run: |
+          set -x
+          curl -sS -m 25 -o /tmp/probe.out -w 'code=%{http_code} type=%{content_type} size=%{size_download}\n' https://mwalimuease.com/ || true
+          head -c 200 /tmp/probe.out || true
