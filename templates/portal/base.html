@@ -69,7 +69,6 @@
     <script defer src="{% static 'vendor/htmx.min.js' %}"></script>
     <script defer src="{% static 'vendor/alpine-collapse.min.js' %}"></script>
     <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
-    <script defer src="{% static 'vendor/preline.js' %}"></script>
     {% endblock %}
 
     <!-- Google tag (gtag.js) -->
@@ -304,6 +303,37 @@ class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors rou
     document.addEventListener('submit', (e) => {
         if (!e.defaultPrevented) { showLoader(); setTimeout(hideLoader, 12000); }
     });
+
+    if (!window.HSStaticMethods) {
+        const closeHsDropdowns = () => {
+            document.querySelectorAll('.hs-dropdown-toggle[aria-expanded="true"]').forEach(toggle => {
+                toggle.setAttribute('aria-expanded', 'false');
+                const root = toggle.closest('[data-hs-dropdown], .hs-dropdown');
+                const menu = root && root.querySelector('.hs-dropdown-menu');
+                if (menu) menu.classList.add('hidden');
+            });
+        };
+        document.addEventListener('click', (event) => {
+            const toggle = event.target.closest('.hs-dropdown-toggle');
+            if (toggle) {
+                const root = toggle.closest('[data-hs-dropdown], .hs-dropdown');
+                const menu = root && root.querySelector('.hs-dropdown-menu');
+                if (!menu) return;
+                const willOpen = toggle.getAttribute('aria-expanded') !== 'true';
+                closeHsDropdowns();
+                if (willOpen) {
+                    menu.classList.remove('hidden');
+                    toggle.setAttribute('aria-expanded', 'true');
+                }
+                event.preventDefault();
+                return;
+            }
+            if (!event.target.closest('[data-hs-dropdown], .hs-dropdown')) closeHsDropdowns();
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeHsDropdowns();
+        });
+    }
 
     // ── HTMX + Alpine rehydration ──
     document.body.addEventListener('htmx:afterSwap', function(evt) {

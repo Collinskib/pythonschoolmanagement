@@ -55,6 +55,10 @@ echo "sw.js served version: $(grep -m1 CACHE_VERSION staticfiles/sw.js || echo '
 # plain compatibility filenames get one day plus revalidation so deploys do
 # not strand users on week-old application code.
 cat > staticfiles/.htaccess <<'EOF'
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/css text/javascript application/javascript application/x-javascript application/json application/manifest+json image/svg+xml
+</IfModule>
+
 <IfModule mod_headers.c>
   <FilesMatch "\.(css|js|png|jpe?g|webp|avif|svg|woff2?|ttf|ico)$">
     Header set Cache-Control "public, max-age=86400, must-revalidate"

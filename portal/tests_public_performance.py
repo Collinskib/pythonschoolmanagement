@@ -125,6 +125,29 @@ class ManifestRegressionTests(TestCase):
         self.assertNotRegex(html, r"X-CSRFToken'\]\s*=\s*'[A-Za-z0-9]")
 
 
+class StaticAssetPerformanceTests(TestCase):
+    def test_preline_is_scoped_to_the_timetable_page(self):
+        base = Path(settings.BASE_DIR) / 'templates' / 'portal' / 'base.html'
+        timetable = Path(settings.BASE_DIR) / 'templates' / 'portal' / 'timetable_generate.html'
+        self.assertNotIn("vendor/preline.js", base.read_text())
+        self.assertIn("vendor/preline.js", timetable.read_text())
+
+    def test_anonymous_news_pages_do_not_load_preline(self):
+        response = self.client.get(reverse('portal:blog_home'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'vendor/preline')
+        self.assertContains(response, 'vendor/htmx.min')
+        self.assertContains(response, 'closeHsDropdowns')
+
+    def test_deploy_enables_apache_compression_for_text_static_assets(self):
+        deploy = Path(settings.BASE_DIR) / 'deploy.sh'
+        source = deploy.read_text()
+        self.assertIn('mod_deflate.c', source)
+        self.assertIn('AddOutputFilterByType DEFLATE', source)
+        self.assertIn('text/css', source)
+        self.assertIn('text/javascript', source)
+
+
 class SchoollessAdminRegressionTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
