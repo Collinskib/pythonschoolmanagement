@@ -1,4 +1,5 @@
 from datetime import date
+from io import BytesIO
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -199,6 +200,28 @@ class DutyRosterTestCase(TestCase):
             self.assertTrue(b'%PDF' in response.content[:20])
             self.assertIn('Duty_Roster_DUTY01', response['Content-Disposition'])
 
+    def test_roster_pdf_renders_readable_roster_content(self):
+        roster = self.create_roster()
+        roster.notes = 'Exams supervision week'
+        roster.save(update_fields=['notes'])
+        self.login_teacher()
+
+        response = self.client.get(reverse('portal:duty_roster_pdf'))
+
+        self.assertEqual(response.status_code, 200)
+        from pypdf import PdfReader
+        text = '\n'.join(
+            page.extract_text() or ''
+            for page in PdfReader(BytesIO(response.content)).pages
+        )
+        text = ' '.join(text.split())
+        for expected in (
+            'WEEKLY DUTY ROSTER', 'Week 1', '05 Jan 2026',
+            'Exams supervision week', 'Amina Otieno', 'School Captain',
+            'Jane Wanjiku',
+        ):
+            self.assertIn(expected, text)
+
     def test_roster_pdf_includes_week_number_column_and_notes(self):
         roster = self.create_roster()
         roster.notes = 'Exams supervision week'
@@ -220,7 +243,7 @@ class DutyRosterTestCase(TestCase):
         self.assertEqual(len(captured['rows'][0]), len(captured['headers']))
         self.assertEqual(len(captured['col_widths']), len(captured['headers']))
 
-    def test_roster_pdf_is_chronological_and_stops_after_current_week(self):
+    def test_roster_pdf_is_chronological_and_includes_future_weeks(self):
         self.create_roster()
         self.create_roster(date(2026, 1, 12), date(2026, 1, 18))
         future_start = date(2099, 1, 5)
@@ -234,14 +257,6 @@ class DutyRosterTestCase(TestCase):
 
         with patch('portal.duty_views._branded_duty_pdf', fake_pdf):
             response = self.client.get(reverse('portal:duty_roster_pdf'))
-
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual([row[0] for row in captured['rows']], ['Week 1', 'Week 2'])
-
-        with patch('portal.duty_views._branded_duty_pdf', fake_pdf):
-            response = self.client.get(reverse('portal:duty_roster_pdf'), {
-                'to': future_start.isoformat(),
-            })
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
