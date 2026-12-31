@@ -270,7 +270,7 @@
     #hs-overlay-sidebar.open .mn-nav > *:nth-child(1){animation-delay:.05s} #hs-overlay-sidebar.open .mn-nav > *:nth-child(2){animation-delay:.085s}
     #hs-overlay-sidebar.open .mn-nav > *:nth-child(3){animation-delay:.12s} #hs-overlay-sidebar.open .mn-nav > *:nth-child(4){animation-delay:.155s}
     #hs-overlay-sidebar.open .mn-nav > *:nth-child(5){animation-delay:.19s} #hs-overlay-sidebar.open .mn-nav > *:nth-child(6){animation-delay:.225s}
-    #hs-overlay-sidebar.open .mn-nav > *:nth-child(n+7){animation-delay:.26s}
+    #hs-overlay-sidebar.open .mn-nav > *:nth-child(n+7){animation:none}
     @keyframes navSubIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:none} }
     .hs-accordion.active > .hs-accordion-content .mn-sub > * { animation:navSubIn .22s cubic-bezier(.16,1,.3,1) backwards; }
     .hs-accordion.active > .hs-accordion-content .mn-sub > *:nth-child(2){animation-delay:.035s}
@@ -527,6 +527,299 @@
         body.nav-icon-mode #hs-overlay-sidebar .mn-user-card .mn-logout { display:none; }
     }
 
+    #hs-overlay-sidebar {
+        background:#f8fafc;
+        visibility:hidden;
+        transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s;
+    }
+    #hs-overlay-sidebar.open {
+        visibility:visible;
+        transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s;
+    }
+    #hs-overlay-sidebar .mn-head {
+        position:relative; z-index:1;
+        display:flex; flex-direction:column; flex-shrink:0;
+        min-height:190px; height:auto;
+        padding:calc(10px + env(safe-area-inset-top,0px)) 16px 28px;
+        overflow:hidden; border-bottom:0;
+        border-bottom-left-radius:52% 30px;
+        border-bottom-right-radius:52% 30px;
+        background:
+            radial-gradient(circle at 82% 8%,rgba(129,140,248,.38),transparent 34%),
+            radial-gradient(circle at 10% 88%,rgba(56,189,248,.16),transparent 36%),
+            linear-gradient(145deg,#312e81 0%,#4338ca 54%,#4f46e5 100%);
+        color:#fff;
+    }
+    #hs-overlay-sidebar .mn-head-top {
+        position:relative; z-index:2;
+        display:flex; align-items:center; gap:10px; min-height:42px;
+    }
+    #hs-overlay-sidebar .mn-head .mn-logo {
+        width:34px; height:34px; border-radius:999px; padding:2px; flex:0 0 auto;
+        background:rgba(255,255,255,.92); box-shadow:0 6px 16px rgba(15,23,42,.18);
+    }
+    #hs-overlay-sidebar .mn-head .mn-school-copy { min-width:0; }
+    #hs-overlay-sidebar .mn-head .mn-name {
+        color:#fff; font-size:12.5px; font-weight:800; letter-spacing:-.01em;
+    }
+    #hs-overlay-sidebar .mn-head .mn-motto {
+        margin-top:1px; color:rgba(255,255,255,.62); font-size:8.5px; font-weight:800;
+        letter-spacing:.13em; text-transform:uppercase;
+    }
+    #hs-overlay-sidebar .mn-head-actions { margin-left:auto; display:flex; align-items:center; gap:4px; flex:0 0 auto; }
+    #hs-overlay-sidebar .mn-head .mn-close,
+    #hs-overlay-sidebar .mn-head .mn-lock,
+    #hs-overlay-sidebar .mn-head .mn-head-btn {
+        width:32px; height:32px; align-items:center; justify-content:center;
+        border-radius:999px; color:rgba(255,255,255,.84); margin-left:0; flex:0 0 auto;
+        transition:background-color .14s ease,color .14s ease,transform .12s cubic-bezier(.23,1,.32,1);
+        -webkit-tap-highlight-color:transparent; touch-action:manipulation; user-select:none; -webkit-user-select:none;
+    }
+    #hs-overlay-sidebar .mn-head .mn-close,
+    #hs-overlay-sidebar .mn-head .mn-head-btn { display:inline-flex; }
+    #hs-overlay-sidebar .mn-head .mn-close:active,
+    #hs-overlay-sidebar .mn-head .mn-lock:active,
+    #hs-overlay-sidebar .mn-head .mn-head-btn:active { transform:scale(.94); }
+    #hs-overlay-sidebar .mn-user-hero {
+        position:relative; z-index:1;
+        margin-top:8px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+        min-width:0; text-align:center;
+    }
+    #hs-overlay-sidebar .mn-user-hero .ra-wrap,
+    #hs-overlay-sidebar .mn-user-hero > .mn-avatar {
+        width:52px !important; height:52px !important;
+        box-shadow:0 0 0 3px rgba(255,255,255,.24),0 10px 24px rgba(15,23,42,.24);
+    }
+    #hs-overlay-sidebar .mn-user-hero > .mn-avatar {
+        display:flex; align-items:center; justify-content:center; border-radius:999px;
+        background:rgba(255,255,255,.16); color:#fff; font-size:18px; font-weight:900;
+        box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 0 0 3px rgba(255,255,255,.16),0 10px 24px rgba(15,23,42,.2);
+    }
+    #hs-overlay-sidebar .mn-user-copy { margin-top:9px; min-width:0; max-width:100%; }
+    #hs-overlay-sidebar .mn-user-hero .mn-uname {
+        color:#fff; font-size:17px; line-height:1.15; font-weight:800; letter-spacing:-.018em;
+        overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+    #hs-overlay-sidebar .mn-user-hero .mn-urole {
+        margin-top:4px; color:rgba(255,255,255,.68); font-size:10px; line-height:1.2; font-weight:750;
+        letter-spacing:.1em; text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    }
+
+    #hs-overlay-sidebar .mn-search {
+        position:relative; z-index:4; flex-shrink:0;
+        margin:-21px 14px 8px; padding:0;
+    }
+    #hs-overlay-sidebar .mn-search svg {
+        left:16px; top:50%; width:17px !important; height:17px !important;
+        transform:translateY(-50%); color:#64748b;
+    }
+    #hs-overlay-sidebar .mn-search input {
+        width:100%; height:42px; padding:0 15px 0 42px;
+        border-radius:999px; border:1px solid rgba(226,232,240,.96); background:#fff;
+        color:#0f172a; font-size:13px; font-weight:650; outline:none;
+        box-shadow:0 10px 24px rgba(15,23,42,.12),inset 0 1px 0 rgba(255,255,255,.9);
+        transition:border-color .14s ease,box-shadow .14s ease,background-color .14s ease;
+    }
+    #hs-overlay-sidebar .mn-search input:focus {
+        border-color:rgba(79,70,229,.48); background:#fff;
+        box-shadow:0 10px 24px rgba(15,23,42,.12),0 0 0 3px rgba(79,70,229,.12);
+    }
+    @media (pointer:coarse) {
+        #hs-overlay-sidebar .mn-search input { font-size:16px; }
+    }
+
+    #hs-overlay-sidebar .mn-nav { padding:4px 12px 18px; overscroll-behavior:contain; }
+    #hs-overlay-sidebar .mn-sec {
+        margin:16px 0 7px; padding:0 8px;
+        color:#94a3b8; font-size:9px; font-weight:850; letter-spacing:.17em;
+    }
+    #hs-overlay-sidebar .mn-link,
+    #hs-overlay-sidebar .mn-toggle {
+        min-height:44px; margin-bottom:2px; padding:9px 11px;
+        border-radius:14px; border:1px solid transparent;
+        background:transparent; color:#475569; box-shadow:none;
+        -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+    }
+    #hs-overlay-sidebar .mn-link .lbl,
+    #hs-overlay-sidebar .mn-toggle .lbl,
+    #hs-overlay-sidebar .mn-label-title { font-size:13px; font-weight:650; letter-spacing:-.002em; }
+    #hs-overlay-sidebar .mn-icon { width:18px; height:18px; flex-basis:18px; color:#64748b; }
+    #hs-overlay-sidebar .mn-link:active,
+    #hs-overlay-sidebar .mn-toggle:active { transform:scale(.985); }
+    #hs-overlay-sidebar .mn-link:focus-visible,
+    #hs-overlay-sidebar .mn-toggle:focus-visible,
+    #hs-overlay-sidebar .mn-action:focus-visible {
+        outline:2px solid #4f46e5; outline-offset:2px;
+    }
+    #hs-overlay-sidebar a[aria-current="page"] {
+        border-color:rgba(79,70,229,.14) !important;
+        background:rgba(79,70,229,.10) !important;
+        color:#312e81 !important;
+        box-shadow:none !important;
+    }
+    #hs-overlay-sidebar a[aria-current="page"]::before { transform:scaleY(0); }
+    #hs-overlay-sidebar .hs-accordion.active > .hs-accordion-toggle {
+        background:rgba(15,23,42,.035); color:#0f172a;
+    }
+    #hs-overlay-sidebar .hs-accordion:has(a[aria-current="page"]) > .hs-accordion-toggle {
+        background:rgba(79,70,229,.065); color:#4338ca;
+    }
+    #hs-overlay-sidebar .mn-sub {
+        margin:3px 0 9px 21px; padding-left:10px; border-left:1px solid #e2e8f0;
+    }
+    #hs-overlay-sidebar .mn-sub .mn-link {
+        min-height:34px; border-radius:10px; color:#64748b;
+    }
+    #hs-overlay-sidebar .mn-signout,
+    #hs-overlay-sidebar .mn-signout .mn-icon { color:#e11d48; }
+    #hs-overlay-sidebar .mn-utility-duplicate { display:none !important; }
+
+    @media (hover:hover) and (pointer:fine) {
+        #hs-overlay-sidebar .mn-head .mn-close:hover,
+        #hs-overlay-sidebar .mn-head .mn-lock:hover,
+        #hs-overlay-sidebar .mn-head .mn-head-btn:hover { background:rgba(255,255,255,.14); color:#fff; }
+        #hs-overlay-sidebar .mn-link:hover,
+        #hs-overlay-sidebar .mn-toggle:hover { background:#f1f5f9; color:#0f172a; box-shadow:none; transform:none; }
+        #hs-overlay-sidebar .mn-link:hover .mn-icon,
+        #hs-overlay-sidebar .mn-toggle:hover .mn-icon { color:#4f46e5; }
+        #hs-overlay-sidebar .mn-signout:hover { background:#fff1f2; color:#be123c; }
+        #hs-overlay-sidebar .mn-signout:hover .mn-icon { color:#be123c; }
+    }
+    @media (hover:none), (pointer:coarse) {
+        #hs-overlay-sidebar .mn-link:hover,
+        #hs-overlay-sidebar .mn-toggle:hover { background:transparent; color:inherit; transform:none; }
+    }
+
+    #hs-overlay-sidebar .mn-foot {
+        flex-shrink:0; border-top:1px solid #eef2f6;
+        padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));
+        background:rgba(248,250,252,.94);
+    }
+    #hs-overlay-sidebar .mn-actions { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    #hs-overlay-sidebar .mn-action {
+        min-width:0; height:42px; display:inline-flex; align-items:center; justify-content:center; gap:7px;
+        border-radius:999px; padding:0 13px; text-decoration:none;
+        font-size:12px; font-weight:850; letter-spacing:-.005em; white-space:nowrap;
+        -webkit-tap-highlight-color:transparent; touch-action:manipulation; user-select:none; -webkit-user-select:none;
+        transition:transform .12s cubic-bezier(.23,1,.32,1),background-color .14s ease,border-color .14s ease,color .14s ease,box-shadow .14s ease;
+    }
+    #hs-overlay-sidebar .mn-action svg { width:16px; height:16px; flex:0 0 auto; }
+    #hs-overlay-sidebar .mn-action:active { transform:scale(.965); }
+    #hs-overlay-sidebar .mn-action-primary {
+        background:#a3e635; color:#172554; border:1px solid rgba(101,163,13,.18);
+        box-shadow:0 8px 18px rgba(101,163,13,.18),inset 0 1px 0 rgba(255,255,255,.35);
+    }
+    #hs-overlay-sidebar .mn-action-secondary {
+        background:transparent; color:#334155; border:1px solid #cbd5e1;
+    }
+    @media (hover:hover) and (pointer:fine) {
+        #hs-overlay-sidebar .mn-action-primary:hover { background:#bef264; box-shadow:0 10px 22px rgba(101,163,13,.22); }
+        #hs-overlay-sidebar .mn-action-secondary:hover { border-color:#94a3b8; background:#fff; color:#0f172a; }
+    }
+
+    @media (min-width:1024px) {
+        #hs-overlay-sidebar .mn-head {
+            min-height:128px; padding:12px 14px 23px;
+            border-bottom-left-radius:52% 24px;
+            border-bottom-right-radius:52% 24px;
+        }
+        #hs-overlay-sidebar .mn-head-top { min-height:34px; }
+        #hs-overlay-sidebar .mn-head .mn-logo { width:30px; height:30px; border-radius:10px; }
+        #hs-overlay-sidebar .mn-head .mn-name { font-size:11.5px; }
+        #hs-overlay-sidebar .mn-head .mn-motto { font-size:8px; }
+        #hs-overlay-sidebar .mn-head .mn-close,
+        #hs-overlay-sidebar .mn-head .mn-lock,
+        #hs-overlay-sidebar .mn-head .mn-head-btn { width:29px; height:29px; }
+        #hs-overlay-sidebar .mn-user-hero {
+            margin-top:9px; padding:0 1px;
+            flex-direction:row; align-items:center; justify-content:flex-start; gap:10px; text-align:left;
+        }
+        #hs-overlay-sidebar .mn-user-hero .ra-wrap,
+        #hs-overlay-sidebar .mn-user-hero > .mn-avatar { width:42px !important; height:42px !important; }
+        #hs-overlay-sidebar .mn-user-hero > .mn-avatar { font-size:15px; }
+        #hs-overlay-sidebar .mn-user-copy { margin-top:0; flex:1; }
+        #hs-overlay-sidebar .mn-user-hero .mn-uname { font-size:13.5px; }
+        #hs-overlay-sidebar .mn-user-hero .mn-urole { margin-top:2px; font-size:8.5px; }
+        #hs-overlay-sidebar .mn-search { margin:-20px 12px 7px; }
+        #hs-overlay-sidebar .mn-search input { height:40px; }
+        #hs-overlay-sidebar .mn-nav { padding-top:3px; }
+        #hs-overlay-sidebar .mn-link,
+        #hs-overlay-sidebar .mn-toggle { min-height:42px; border-radius:13px; padding:9px 10px; }
+        #hs-overlay-sidebar .mn-foot { padding:11px 12px 12px; }
+        #hs-overlay-sidebar .mn-action { height:39px; padding-inline:10px; font-size:11px; gap:6px; }
+    }
+
+    @media (min-width:1024px) {
+        body.nav-icon-mode #hs-overlay-sidebar .mn-head {
+            min-height:98px; padding:10px 8px 23px; align-items:center;
+        }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-head-top { justify-content:center; width:100%; min-height:32px; }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-head .mn-logo { width:30px; height:30px; border-radius:999px; }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-head-actions {
+            position:absolute; right:0; top:0; margin-left:0;
+        }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-head-actions .mn-close,
+        body.nav-icon-mode #hs-overlay-sidebar .mn-head-actions .theme-toggle { display:none !important; }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-head-actions .mn-lock { width:25px; height:25px; }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-user-hero { margin-top:6px; padding:0; }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-user-hero .ra-wrap,
+        body.nav-icon-mode #hs-overlay-sidebar .mn-user-hero > .mn-avatar { width:32px !important; height:32px !important; }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-user-hero > .mn-avatar { font-size:12px; }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-user-copy,
+        body.nav-icon-mode #hs-overlay-sidebar .mn-school-copy,
+        body.nav-icon-mode #hs-overlay-sidebar .mn-search,
+        body.nav-icon-mode #hs-overlay-sidebar .mn-action span { display:none !important; }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-actions { grid-template-columns:1fr; gap:8px; }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-action { width:42px; height:42px; margin-inline:auto; padding:0; }
+        body.nav-icon-mode #hs-overlay-sidebar .mn-foot { padding:9px 10px 10px; }
+    }
+
+    .dark #hs-overlay-sidebar { background:#0b1724; border-color:#16283a; }
+    .dark #hs-overlay-sidebar .mn-head {
+        background:
+            radial-gradient(circle at 82% 8%,rgba(129,140,248,.24),transparent 34%),
+            radial-gradient(circle at 10% 88%,rgba(56,189,248,.10),transparent 36%),
+            linear-gradient(145deg,#1e1b4b 0%,#312e81 58%,#3730a3 100%);
+    }
+    .dark #hs-overlay-sidebar .mn-search input {
+        border-color:#20394f; background:#102335; color:#e2e8f0;
+        box-shadow:0 10px 24px rgba(0,0,0,.22);
+    }
+    .dark #hs-overlay-sidebar .mn-search input:focus {
+        border-color:rgba(163,230,53,.42); background:#102033;
+        box-shadow:0 10px 24px rgba(0,0,0,.22),0 0 0 3px rgba(163,230,53,.10);
+    }
+    .dark #hs-overlay-sidebar .mn-search svg,
+    .dark #hs-overlay-sidebar .mn-search input::placeholder { color:#647f95; }
+    .dark #hs-overlay-sidebar .mn-link,
+    .dark #hs-overlay-sidebar .mn-toggle { background:transparent; color:#c8d5e1; box-shadow:none; }
+    .dark #hs-overlay-sidebar .mn-icon { color:#8ba2b8; }
+    .dark #hs-overlay-sidebar .mn-sec { color:#60798f; }
+    .dark #hs-overlay-sidebar .hs-accordion.active > .hs-accordion-toggle { background:rgba(255,255,255,.045); color:#fff; }
+    .dark #hs-overlay-sidebar .hs-accordion:has(a[aria-current="page"]) > .hs-accordion-toggle { background:rgba(99,102,241,.14); color:#dbeafe; }
+    .dark #hs-overlay-sidebar a[aria-current="page"] {
+        border-color:rgba(129,140,248,.24) !important;
+        background:rgba(99,102,241,.22) !important;
+        color:#fff !important;
+        box-shadow:none !important;
+    }
+    .dark #hs-overlay-sidebar a[aria-current="page"] .mn-icon { color:#a3e635; }
+    .dark #hs-overlay-sidebar .mn-sub { border-left-color:#22374c; }
+    .dark #hs-overlay-sidebar .mn-sub .mn-link { color:#8fa6ba; }
+    .dark #hs-overlay-sidebar .mn-signout,
+    .dark #hs-overlay-sidebar .mn-signout .mn-icon { color:#fb7185; }
+    .dark #hs-overlay-sidebar .mn-foot { border-top-color:#172337; background:#0b1724; }
+    .dark #hs-overlay-sidebar .mn-action-secondary { color:#cbd5e1; border-color:#334155; background:transparent; }
+    @media (hover:hover) and (pointer:fine) {
+        .dark #hs-overlay-sidebar .mn-link:hover,
+        .dark #hs-overlay-sidebar .mn-toggle:hover { background:rgba(255,255,255,.055); color:#fff; }
+        .dark #hs-overlay-sidebar .mn-link:hover .mn-icon,
+        .dark #hs-overlay-sidebar .mn-toggle:hover .mn-icon { color:#a3e635; }
+        .dark #hs-overlay-sidebar .mn-signout:hover { background:rgba(244,63,94,.12); color:#fda4af; }
+        .dark #hs-overlay-sidebar .mn-signout:hover .mn-icon { color:#fda4af; }
+        .dark #hs-overlay-sidebar .mn-action-secondary:hover { background:rgba(255,255,255,.06); border-color:#475569; color:#fff; }
+    }
+
     /* ── Icon-rail tooltips (minimized sidebar) ── */
     .mn-rail-tip {
         position:fixed; z-index:220; pointer-events:none;
@@ -549,7 +842,8 @@
 
     @media (prefers-reduced-motion:reduce) {
         #hs-overlay-sidebar,#hs-overlay-sidebar *,.mobile-nav-backdrop,#mobile-menu-toggle,#mobile-menu-toggle *,.menu-lock-tip,.mn-link,.mn-toggle {
-            animation:none !important; transition:none !important;
+            animation:none !important;
+            transition-property:background-color,border-color,color,box-shadow,opacity !important;
         }
     }
 </style>
@@ -668,31 +962,53 @@
 <div id="mobile-nav-backdrop" class="mobile-nav-backdrop" onclick="toggleMobileNav(false)"></div>
 
 <!-- ===== Left slide-in drawer ===== -->
-<div id="hs-overlay-sidebar" role="dialog" tabindex="-1" aria-label="Mobile navigation">
+<div id="hs-overlay-sidebar" tabindex="-1" aria-label="Primary navigation">
 
-    <!-- Header: school identity + close -->
     <div class="mn-head">
-        {% if school.branding.logo %}
-        <img src="{{ school.branding.logo.url }}" alt="{{ school.name }}" class="mn-logo">
-        {% else %}
-        <span class="mn-logo brand-solid text-white" style="display:flex;align-items:center;justify-content:center">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
-                <path d="M6 12v5c3 3 9 3 12 0v-5" />
-            </svg>
-        </span>
-        {% endif %}
-        <div class="min-w-0">
-            <p class="mn-name">{{ school.name|default:"Mwalimu Ease" }}</p>
-            <p class="mn-motto">{{ school.motto|default:"School Management Portal" }}</p>
+        <div class="mn-head-top">
+            {% if school.branding.logo %}
+            <img src="{{ school.branding.logo.url }}" alt="{{ school.name }}" class="mn-logo">
+            {% else %}
+            <span class="mn-logo brand-solid text-white" style="display:flex;align-items:center;justify-content:center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                    <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                </svg>
+            </span>
+            {% endif %}
+            <div class="min-w-0 mn-school-copy">
+                <p class="mn-name">{{ school.name|default:"Mwalimu Ease" }}</p>
+                <p class="mn-motto">{{ school.motto|default:"School Management Portal" }}</p>
+            </div>
+            <div class="mn-head-actions">
+                <button type="button" id="mn-sidebar-lock" class="mn-lock" onclick="toggleSidebarLock()" aria-label="Unlock menu" title="Unlock menu">
+                    <svg class="icon-closed-lock h-4.5 w-4.5" style="height:18px;width:18px" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+                    <svg class="icon-open-lock" style="height:18px;width:18px" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>
+                </button>
+                <button type="button"
+                        class="mn-head-btn theme-toggle"
+                        onclick="const d=document.documentElement.classList.toggle('dark');localStorage.setItem('theme',d?'dark':'light');localStorage.setItem('theme_v','2')"
+                        aria-label="Toggle dark mode">
+                    <svg class="icon-moon h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                    <svg class="icon-sun h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                </button>
+                <button type="button" class="mn-close" onclick="toggleMobileNav(false)" aria-label="Close menu">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
         </div>
-        <button type="button" id="mn-sidebar-lock" class="mn-lock" onclick="toggleSidebarLock()" aria-label="Unlock menu" title="Unlock menu">
-            <svg class="icon-closed-lock h-4.5 w-4.5" style="height:18px;width:18px" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
-            <svg class="icon-open-lock" style="height:18px;width:18px" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>
-        </button>
-        <button type="button" class="mn-close" onclick="toggleMobileNav(false)" aria-label="Close menu">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
+
+        <div class="mn-user-hero">
+            {% if request.user.teacher_profile %}
+            {% include "portal/partials/role_avatar.html" with person=request.user.teacher_profile size=52 %}
+            {% else %}
+            <span class="mn-avatar">{{ request.user.first_name|slice:":1"|default:request.user.username|slice:":1" }}</span>
+            {% endif %}
+            <div class="min-w-0 mn-user-copy">
+                <p class="mn-uname">{% if request.user.teacher_profile %}{{ request.user.teacher_profile.first_name }} {{ request.user.teacher_profile.last_name }}{% else %}{{ request.user.get_full_name|default:request.user.username }}{% endif %}</p>
+                <p class="mn-urole">{% if request.user.teacher_profile.role_title and request.user.teacher_profile.role_title != 'Teacher' %}{{ request.user.teacher_profile.role_title }}{% else %}{{ request.user.get_role_display }}{% endif %}</p>
+            </div>
+        </div>
     </div>
 
     <!-- ===== Menu search ===== -->
@@ -702,7 +1018,7 @@
     </div>
 
     <!-- ===== Nav ===== -->
-    <nav class="mn-nav" aria-label="Mobile navigation">
+    <nav class="mn-nav" aria-label="Primary navigation">
 
     {% if request.user.role == 'PARENT' %}
         <p class="mn-sec">Menu</p>
@@ -718,7 +1034,7 @@
         <a href="{% url 'portal:brochure' %}" class="mn-link"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-doc"></use></svg></span><span class="lbl">Brochure</span></a>
         <a href="{{ KEMI_GUIDANCE_URL }}" target="_blank" rel="noopener" class="mn-link" aria-label="Career Guidance, opens in a new tab" title="Opens KEMI Career Guidance in a new tab"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-link"></use></svg></span><span class="lbl">Career Guidance</span></a>
         <a href="{% url 'portal:platform_updates' %}" class="mn-link" {% if request.resolver_match.url_name == 'platform_updates' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-refresh"></use></svg></span><span class="lbl">Mwalimu Ease Updates</span></a>
-        <a href="{% url 'portal:support' %}" class="mn-link"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-help"></use></svg></span><span class="lbl">Support</span></a>
+        <a href="{% url 'portal:support' %}" class="mn-link mn-utility-duplicate"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-help"></use></svg></span><span class="lbl">Support</span></a>
 
     {% elif request.user.role == 'SUPPORT_STAFF' %}
         <p class="mn-sec">Menu</p>
@@ -784,7 +1100,7 @@
         <a href="{% url 'portal:newsletter_list' %}" class="mn-link" {% if request.resolver_match.url_name == 'newsletter_list' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-doc"></use></svg></span><span class="lbl">Newsletters</span></a>
         <a href="{{ KEMI_GUIDANCE_URL }}" target="_blank" rel="noopener" class="mn-link" aria-label="Career Guidance, opens in a new tab" title="Opens KEMI Career Guidance in a new tab"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-link"></use></svg></span><span class="lbl">Career Guidance</span></a>
         <a href="{% url 'portal:platform_updates' %}" class="mn-link" {% if request.resolver_match.url_name == 'platform_updates' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-refresh"></use></svg></span><span class="lbl">Mwalimu Ease Updates</span></a>
-        <a href="{% url 'portal:support' %}" class="mn-link"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-help"></use></svg></span><span class="lbl">Support</span></a>
+        <a href="{% url 'portal:support' %}" class="mn-link mn-utility-duplicate"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-help"></use></svg></span><span class="lbl">Support</span></a>
 
     {% else %}
         {# ===== Admin / Teacher — blueprint §3 grouped nav ===== #}
@@ -794,7 +1110,7 @@
         <a href="{% url 'portal:notifications' %}" class="mn-link" {% if request.resolver_match.url_name == 'notifications' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-bell"></use></svg></span><span class="lbl">Notifications{% if unread_notifications %} ({{ unread_notifications }}){% endif %}</span></a>
         <a href="{% url 'portal:docs_index' %}" class="mn-link" {% if request.resolver_match.url_name == 'docs_index' or request.resolver_match.url_name == 'docs_article' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-help"></use></svg></span><span class="lbl">Docs</span></a>
         {% if request.user.role == 'ADMIN' and request.user.school and not request.user.school.is_paid %}
-        <a href="{% url 'portal:upgrade' %}" class="mn-link" {% if request.resolver_match.url_name == 'upgrade' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-sparkle"></use></svg></span><span class="lbl">Upgrade to Pro</span></a>
+        <a href="{% url 'portal:upgrade' %}" class="mn-link mn-utility-duplicate" {% if request.resolver_match.url_name == 'upgrade' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-sparkle"></use></svg></span><span class="lbl">Upgrade to Pro</span></a>
         {% endif %}
 
         {% if request.user.role == 'ADMIN' %}
@@ -1130,38 +1446,35 @@
         {% if FEEDBACK_IS_DEVELOPER %}
         <a href="{% url 'feedback:dev_dashboard' %}" class="mn-link"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-flag"></use></svg></span><span class="lbl">Feedback Triage</span></a>
         {% endif %}
-        <a href="{% url 'portal:support' %}" class="mn-link"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-help"></use></svg></span><span class="lbl">Help &amp; Support</span></a>
+        <a href="{% url 'portal:support' %}" class="mn-link mn-utility-duplicate"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-help"></use></svg></span><span class="lbl">Help &amp; Support</span></a>
         <a href="{% url 'portal:contact' %}" class="mn-link" {% if request.resolver_match.url_name == 'contact' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-mail"></use></svg></span><span class="lbl">Contact Us</span></a>
-        <a href="#" onclick="event.preventDefault(); if(window.deferredPrompt){window.deferredPrompt.prompt();}else{alert('To install Mwalimu Ease on this device, open your browser menu and choose "Add to Home Screen" (iPhone) or "Install app" (Android/Chrome).');}" class="mn-link"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-download"></use></svg></span><span class="lbl">Install App</span></a>
+        <a href="#" onclick="event.preventDefault(); if(window.deferredPrompt){window.deferredPrompt.prompt();}else{alert('To install Mwalimu Ease on this device, open your browser menu and choose &quot;Add to Home Screen&quot; (iPhone) or &quot;Install app&quot; (Android/Chrome).');}" class="mn-link mn-utility-duplicate"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-download"></use></svg></span><span class="lbl">Install App</span></a>
         <a href="{% url 'portal:biometric_settings' %}" class="mn-link" {% if request.resolver_match.url_name == 'biometric_settings' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-hand"></use></svg></span><span class="lbl">Biometric Sign-In</span></a>
         <a href="{% url 'portal:admin_profile' %}" class="mn-link" {% if request.resolver_match.url_name == 'admin_profile' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-user"></use></svg></span><span class="lbl">Profile Settings</span></a>
         <a href="{% url 'portal:communication_settings' %}" class="mn-link" {% if request.resolver_match.url_name == 'communication_settings' %}aria-current="page"{% endif %}><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><use href="#mi-mail"></use></svg></span><span class="lbl">Communication Preferences</span></a>
     {% endif %}
+
+        <p class="mn-sec">Account</p>
+        <a href="{% url 'portal:logout' %}" class="mn-link mn-signout"><span class="mn-icon" aria-hidden="true"><svg fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span><span class="lbl">Sign out</span></a>
     </nav>
 
-    <!-- ===== Footer: user + logout (prod sidebar style) ===== -->
     <div class="mn-foot">
-        <div class="mn-user-card">
-        {% if request.user.teacher_profile %}
-        {% include "portal/partials/role_avatar.html" with person=request.user.teacher_profile size=38 %}
-        {% else %}
-        <span class="mn-avatar">{{ request.user.first_name|slice:":1"|default:request.user.username|slice:":1" }}</span>
-        {% endif %}
-        <div class="min-w-0 flex-1">
-            <p class="mn-uname">{{ request.user.get_full_name|default:request.user.username }}</p>
-            <p class="mn-urole">{% if request.user.teacher_profile.role_title and request.user.teacher_profile.role_title != 'Teacher' %}{{ request.user.teacher_profile.role_title }}{% else %}{{ request.user.get_role_display }}{% endif %}</p>
-        </div>
-        <button type="button"
-                class="mn-close theme-toggle"
-                style="margin-left:0"
-                onclick="const d=document.documentElement.classList.toggle('dark');localStorage.setItem('theme',d?'dark':'light');localStorage.setItem('theme_v','2')"
-                aria-label="Toggle dark mode">
-            <svg class="icon-moon h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
-            <svg class="icon-sun h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
-        </button>
-        <a href="{% url 'portal:logout' %}" class="mn-logout" aria-label="Log out">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-        </a>
+        <div class="mn-actions">
+            {% if request.user.role == 'ADMIN' and school and not school.is_paid %}
+            <a href="{% url 'portal:upgrade' %}" class="mn-action mn-action-primary" aria-label="Upgrade to Mwalimu Ease Pro" title="Upgrade to Pro">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+                <span>Upgrade to Pro</span>
+            </a>
+            {% else %}
+            <a href="#" onclick="event.preventDefault(); if(window.deferredPrompt){window.deferredPrompt.prompt();}else{alert('To install Mwalimu Ease on this device, open your browser menu and choose &quot;Add to Home Screen&quot; (iPhone) or &quot;Install app&quot; (Android/Chrome).');}" class="mn-action mn-action-primary" aria-label="Install Mwalimu Ease app" title="Install app">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M4 16v4h16v-4"/></svg>
+                <span>Install App</span>
+            </a>
+            {% endif %}
+            <a href="{% url 'portal:support' %}" class="mn-action mn-action-secondary" aria-label="Open support" title="Support">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 3.8 2.3c-1 .6-1.3 1.2-1.3 2.2"/><path d="M12 17h.01"/></svg>
+                <span>Support</span>
+            </a>
         </div>
     </div>
 </div>
@@ -1235,7 +1548,26 @@ document.addEventListener('DOMContentLoaded', () => {
     const menuToggle = document.getElementById('mobile-menu-toggle');
 
     function mwDesktop() { return window.innerWidth >= 1024; }
+    function mwSyncA11yState() {
+        if (!panel) return;
+        if (mwDesktop()) {
+            panel.removeAttribute('role');
+            panel.removeAttribute('aria-modal');
+        } else {
+            panel.setAttribute('role', 'dialog');
+            if (panel.classList.contains('open')) panel.setAttribute('aria-modal', 'true');
+            else panel.removeAttribute('aria-modal');
+        }
+    }
     function mwSidebarLocked() { return localStorage.getItem('mw-sidebar-lock') !== 'unlocked'; }
+    function mwSetPageInert(inert) {
+        if (inert && mwDesktop()) return;
+        Array.from(document.body.children).forEach(el => {
+            if (el === panel || el === backdrop) return;
+            if (['SCRIPT', 'STYLE', 'LINK', 'TEMPLATE'].includes(el.tagName)) return;
+            el.inert = inert;
+        });
+    }
     function mwSyncLockButton() {
         const lockBtn = document.getElementById('mn-sidebar-lock');
         if (!lockBtn) return;
@@ -1267,7 +1599,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (backdrop) backdrop.classList.remove('open');
         document.body.style.overflow = '';
+        mwSetPageInert(false);
         mwSyncLockButton();
+        mwSyncA11yState();
     }
 
     window.toggleSidebarLock = function() {
@@ -1298,8 +1632,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 2400);
     }
 
+    let mwDrawerReturnFocus = null;
     window.toggleMobileNav = function(force) {
-        const open = typeof force === 'boolean' ? force : !panel.classList.contains('open');
+        const wasOpen = panel.classList.contains('open');
+        const open = typeof force === 'boolean' ? force : !wasOpen;
         const isDesktop = mwDesktop();
         if (isDesktop) {
             if (mwSidebarLocked()) {
@@ -1325,12 +1661,27 @@ document.addEventListener('DOMContentLoaded', () => {
             menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         }
         document.body.style.overflow = open ? 'hidden' : '';
+        if (open && !wasOpen) {
+            mwDrawerReturnFocus = document.activeElement;
+        }
+        mwSetPageInert(open);
+        mwSyncA11yState();
+        if (!open) {
+            const returnTarget = mwDrawerReturnFocus instanceof HTMLElement ? mwDrawerReturnFocus : menuToggle;
+            mwDrawerReturnFocus = null;
+            if (returnTarget && returnTarget !== document.body && document.contains(returnTarget)) {
+                returnTarget.focus({ preventScroll: true });
+            }
+        }
     };
 
     // Desktop default is locked open. Unlocking is remembered across visits;
     // phones keep the existing drawer behaviour exactly.
     if (mwDesktop()) mwApplyDesktopState();
-    else if (menuToggle) menuToggle.classList.remove('attention');
+    else {
+        mwSyncA11yState();
+        if (menuToggle) menuToggle.classList.remove('attention');
+    }
 
     {% if nav_intro %}
     // Just-logged-in intro: open the drawer once so the user discovers the
@@ -1351,6 +1702,8 @@ document.addEventListener('DOMContentLoaded', () => {
             document.body.classList.remove('nav-open', 'nav-icon-mode', 'sidebar-unlocked');
             if (!panel.classList.contains('open') && backdrop) backdrop.classList.remove('open');
             if (menuToggle) menuToggle.classList.remove('attention');
+            mwSetPageInert(panel.classList.contains('open'));
+            mwSyncA11yState();
         }
     });
 
@@ -1473,7 +1826,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function show(el) {
         if (!iconMode()) return;
-        const lbl = el.querySelector('.lbl');
+        const lbl = el.querySelector('.lbl') || el.querySelector('span');
         if (!lbl) return;
         const title = (lbl.childNodes[0] ? lbl.childNodes[0].textContent : lbl.textContent).trim();
         if (!title) return;
@@ -1501,11 +1854,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const panel = document.getElementById('hs-overlay-sidebar');
     if (!panel) return;
     panel.addEventListener('mouseover', function(e) {
-        const el = e.target.closest('.mn-link, .mn-toggle');
+        const el = e.target.closest('.mn-link, .mn-toggle, .mn-action');
         if (el && panel.contains(el)) show(el);
     });
     panel.addEventListener('mouseout', function(e) {
-        const el = e.target.closest('.mn-link, .mn-toggle');
+        const el = e.target.closest('.mn-link, .mn-toggle, .mn-action');
         if (el && !el.contains(e.relatedTarget)) hide();
     });
     panel.addEventListener('scroll', hide, { passive: true });
