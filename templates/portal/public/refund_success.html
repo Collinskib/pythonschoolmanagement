@@ -1,0 +1,31 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Refund Application Received | Mwalimu Ease{% endblock %}
+{% block meta_description %}Your Mwalimu Ease refund application has been received.{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/refunds.css' %}">
+<meta name="robots" content="noindex">
+{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+<main class="rf-page rf-page-success">
+  <div class="rf-shell-narrow">
+    <section class="rf-card rf-success">
+      <div class="rf-success-icon" aria-hidden="true">✓</div>
+      <h1>Application received.</h1>
+      {% if reference %}
+      <p>Your refund application reference is:</p>
+      <div class="rf-reference">{{ reference }}</div>
+      {% endif %}
+      <p>Keep this reference for follow-up. We will review the payment details and contact you using the email address or phone number supplied if anything is missing.</p>
+      <div class="rf-actions" style="justify-content:center">
+        <a class="rf-btn rf-btn-primary" href="{% url 'portal:refund_policy' %}">Read the refund policy</a>
+        <a class="rf-btn rf-btn-secondary" href="{% url 'portal:landing' %}">Back to home</a>
+      </div>
+    </section>
+  </div>
+</main>
+{% endblock %}

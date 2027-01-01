@@ -75,6 +75,7 @@ from .acquisition import capture_acquisition, get_acquisition, COOKIE_NAME as AC
 from .richtext import sanitize_html
 from .subject_presets import subject_code_for
 from django.views.decorators.http import require_POST, require_http_methods
+from django.views.decorators.cache import never_cache
 from functools import wraps, partial
 from django.urls import reverse_lazy, reverse
 from django.core.paginator import Paginator
@@ -432,9 +433,9 @@ from .models import (
     ADMIN_ROLE_RIBBON_DEFAULTS, ADMIN_ROLE_ORDER, OpsRole, OPS_SINGLE_ROLES,
     ContentOpportunity, ContentPerformanceSnapshot,
     BoardingHouse, StudentRemovalLog, FeeStatementUpload, FeeBalanceRow, PlatformUpdateEntry,
-    ActivationEvent,
+    ActivationEvent, RefundRequest, RefundRequestSequence,
 )
-from .forms import PasswordResetRequestForm
+from .forms import PasswordResetRequestForm, RefundApplicationForm
 from .notifications import (
     notify as notify_users, notify_assessment_event, notify_timetable_published,
     notify_calendar_event, purge_old_notifications,
@@ -3569,6 +3570,139 @@ def contact_page(request):
 def pricing_page(request):
     capture_acquisition(request)
     return render(request, 'portal/public/pricing.html')
+
+
+def refund_policy_page(request):
+    capture_acquisition(request)
+    return render(request, 'portal/public/refund_policy.html')
+
+
+def _next_refund_reference():
+    year = timezone.now().year
+    sequence, _ = RefundRequestSequence.objects.select_for_update().get_or_create(year=year)
+    sequence.last_number += 1
+    sequence.save(update_fields=['last_number'])
+    return f'RFD-{year}-{sequence.last_number:05d}'
+
+
+def _refund_rate_limit_allowed(request):
+    key = f'refund_apply_rate_{_client_ip(request) or "unknown"}'
+    if cache.add(key, 0, 3600):
+        count = 1
+        cache.set(key, count, 3600)
+        return True
+    try:
+        count = cache.incr(key)
+    except ValueError:
+        cache.set(key, 1, 3600)
+        count = 1
+    return count <= 5
+
+
+def _mask_sensitive_value(value):
+    value = str(value or '').strip()
+    if not value:
+        return ''
+    return '****' + value[-4:] if len(value) > 4 else '****'
+
+
+def _send_refund_notification(refund):
+    body = (
+        'New Mwalimu Ease refund application\n'
+        '====================================\n\n'
+        f'Reference: {refund.reference}\n'
+        f'Name: {refund.full_name}\n'
+        f'Email: {refund.email}\n'
+        f'Phone: {refund.phone}\n'
+        f'School: {refund.school_name}\n'
+        f'Payment reference: {refund.payment_reference}\n'
+        f'Payment date: {refund.payment_date}\n'
+        f'Amount: KES {refund.amount}\n'
+        f'Payment method: {refund.get_payment_method_display()}\n'
+        f'Refund destination: {_mask_sensitive_value(refund.refund_destination)} (full detail stored in admin)\n'
+        f'Reason: {refund.get_reason_display()}\n\n'
+        f'Details:\n{refund.details}\n'
+    )
+    try:
+        EmailMessage(
+            subject=f'[Mwalimu Ease Refund] {refund.reference}',
+            body=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=['support@mwalimuease.com', 'wecarecenter790@gmail.com'],
+            reply_to=[refund.email],
+        ).send(fail_silently=True)
+    except Exception:
+        pass
+
+
+@never_cache
+def refund_apply_page(request):
+    capture_acquisition(request)
+    initial = {'idempotency_key': uuid.uuid4().hex}
+    if request.user.is_authenticated:
+        initial.update({
+            'full_name': request.user.get_full_name() or request.user.username,
+            'email': request.user.email,
+            'school_name': request.user.school.name if request.user.school else '',
+        })
+
+    if request.method == 'POST':
+        form = RefundApplicationForm(request.POST)
+        if not _refund_rate_limit_allowed(request):
+            form.add_error(None, 'Too many refund applications were submitted from this connection. Please try again in about an hour or contact support.')
+        elif form.is_valid():
+            if form.cleaned_data.get('website'):
+                return render(request, 'portal/public/refund_success.html', {'reference': ''})
+            key = form.cleaned_data['idempotency_key']
+            refund = None
+            created = False
+            try:
+                with transaction.atomic():
+                    refund = RefundRequest.objects.filter(idempotency_key=key).first()
+                    if refund is None:
+                        school = request.user.school if request.user.is_authenticated else None
+                        refund = RefundRequest.objects.create(
+                            reference=_next_refund_reference(),
+                            idempotency_key=key,
+                            user=request.user if request.user.is_authenticated else None,
+                            school=school,
+                            full_name=form.cleaned_data['full_name'],
+                            email=form.cleaned_data['email'],
+                            phone=form.cleaned_data['phone'],
+                            school_name=form.cleaned_data['school_name'],
+                            payment_reference=form.cleaned_data['payment_reference'],
+                            payment_date=form.cleaned_data['payment_date'],
+                            amount=form.cleaned_data['amount'],
+                            payment_method=form.cleaned_data['payment_method'],
+                            refund_destination=form.cleaned_data['refund_destination'],
+                            reason=form.cleaned_data['reason'],
+                            details=form.cleaned_data['details'],
+                            privacy_acknowledged=True,
+                        )
+                        created = True
+            except IntegrityError:
+                refund = RefundRequest.objects.filter(idempotency_key=key).first()
+            if refund is not None:
+                request.session['refund_reference'] = refund.reference
+                if created:
+                    _send_refund_notification(refund)
+                return redirect('portal:refund_success')
+            form.add_error(None, 'We could not save the application. Please try once more.')
+    else:
+        form = RefundApplicationForm(initial=initial)
+
+    for field_name in form.errors:
+        if field_name in form.fields:
+            form.fields[field_name].widget.attrs['aria-invalid'] = 'true'
+    return render(request, 'portal/public/refund_apply.html', {'form': form})
+
+
+@never_cache
+def refund_success_page(request):
+    reference = request.session.get('refund_reference', '')
+    if not reference:
+        return redirect('portal:refund_apply')
+    return render(request, 'portal/public/refund_success.html', {'reference': reference})
 
 def cbe_calculator_page(request):
     capture_acquisition(request)
@@ -19189,7 +19323,8 @@ class PortalSitemap(Sitemap):
         return [
             'portal:landing', 'portal:blog_home', 'portal:about',
             'portal:support', 'portal:contact', 'portal:terms', 'portal:privacy',
-            'portal:pricing', 'portal:upgrade', 'portal:brochure',
+            'portal:pricing', 'portal:refund_policy', 'portal:refund_apply',
+            'portal:upgrade', 'portal:brochure',
             'portal:tools_index', 'portal:cbe_calculator', 'portal:cbe_analyzer',
             'portal:school_administrators', 'portal:admissions_records_checklist',
             'portal:school_management_system',

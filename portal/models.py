@@ -2113,6 +2113,78 @@ class StudentEntitlement(SchoolOwnedModel):
 
 
 # ----------------------------------------------------------------------
+# 15b-ii. Platform refund applications
+# ----------------------------------------------------------------------
+class RefundRequestSequence(models.Model):
+    year = models.PositiveIntegerField()
+    last_number = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        unique_together = ('year',)
+
+
+class RefundRequest(models.Model):
+    class Status(models.TextChoices):
+        SUBMITTED = 'SUBMITTED', 'Submitted'
+        UNDER_REVIEW = 'UNDER_REVIEW', 'Under review'
+        APPROVED = 'APPROVED', 'Approved'
+        REJECTED = 'REJECTED', 'Rejected'
+        PAID = 'PAID', 'Paid'
+        CANCELLED = 'CANCELLED', 'Cancelled'
+
+    class PaymentMethod(models.TextChoices):
+        MPESA = 'MPESA', 'M-Pesa'
+        BANK = 'BANK', 'Bank transfer'
+        CARD = 'CARD', 'Card'
+        CASH = 'CASH', 'Cash'
+        OTHER = 'OTHER', 'Other'
+
+    class Reason(models.TextChoices):
+        SERVICE_ISSUE = 'SERVICE_ISSUE', 'Service did not work as expected'
+        ACCIDENTAL = 'ACCIDENTAL', 'Accidental or incorrect payment'
+        DUPLICATE = 'DUPLICATE', 'Duplicate payment'
+        CHANGED_MIND = 'CHANGED_MIND', 'Changed our mind'
+        OTHER = 'OTHER', 'Other'
+
+    reference = models.CharField(max_length=20, unique=True)
+    idempotency_key = models.CharField(max_length=64, unique=True)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                             related_name='refund_requests')
+    school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='refund_requests')
+    full_name = models.CharField(max_length=160)
+    email = models.EmailField()
+    phone = models.CharField(max_length=30)
+    school_name = models.CharField(max_length=255)
+    payment_reference = models.CharField(max_length=120)
+    payment_date = models.DateField()
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    payment_method = models.CharField(max_length=10, choices=PaymentMethod.choices)
+    refund_destination = models.CharField(max_length=160)
+    reason = models.CharField(max_length=20, choices=Reason.choices)
+    details = models.TextField(max_length=1500)
+    privacy_acknowledged = models.BooleanField(default=False)
+    status = models.CharField(max_length=20, choices=Status.choices,
+                              default=Status.SUBMITTED, db_index=True)
+    admin_notes = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='reviewed_refund_requests')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['status', 'created_at']),
+            models.Index(fields=['email', 'payment_reference']),
+        ]
+
+    def __str__(self):
+        return f'{self.reference} — {self.school_name}'
+
+
+# ----------------------------------------------------------------------
 # 15c. Privacy notices, communication permissions and suppression
 # ----------------------------------------------------------------------
 class PrivacyNoticeVersion(models.Model):

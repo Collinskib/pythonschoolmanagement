@@ -32,6 +32,7 @@ from .models import (
     Notification,
     PaidFeature, StudentPaymentRequest, StudentPaymentRequestItem, StudentEntitlement,
     CommunicationProfile, CommunicationEvent, MarketingSuppression, PrivacyNoticeVersion,
+    RefundRequest,
     PortalAccount, HubMember, HubResource, HubMemberDocument, PlatformUpdateEntry,
 )
 from .storage_alerts import get_storage_status
@@ -112,6 +113,59 @@ class UpgradeRequestAdmin(admin.ModelAdmin):
     list_display = ('full_name', 'personal_email', 'school', 'created_at')
     list_filter = ('school', 'created_at')
     search_fields = ('full_name', 'personal_email', 'school__name', 'school__code')
+
+
+@admin.register(RefundRequest)
+class RefundRequestAdmin(admin.ModelAdmin):
+    list_display = ('reference', 'school_name', 'amount', 'payment_date',
+                    'payment_method', 'status', 'created_at', 'reviewed_by')
+    list_filter = ('status', 'payment_method', 'payment_date', 'created_at')
+    search_fields = ('reference', 'full_name', 'email', 'phone', 'school_name',
+                     'payment_reference', 'refund_destination')
+    readonly_fields = ('reference', 'idempotency_key', 'user', 'school', 'full_name',
+                       'email', 'phone', 'school_name', 'payment_reference',
+                       'payment_date', 'amount', 'payment_method',
+                       'refund_destination', 'reason', 'details',
+                       'privacy_acknowledged', 'created_at', 'updated_at',
+                       'reviewed_by', 'reviewed_at')
+    fields = ('reference', 'status', 'admin_notes', 'reviewed_by', 'reviewed_at',
+              'full_name', 'email', 'phone', 'school_name', 'user', 'school',
+              'payment_reference', 'payment_date', 'amount', 'payment_method',
+              'refund_destination', 'reason', 'details', 'privacy_acknowledged',
+              'idempotency_key', 'created_at', 'updated_at')
+    actions = ('mark_under_review', 'mark_approved', 'mark_rejected', 'mark_paid')
+
+    def save_model(self, request, obj, form, change):
+        if change and obj.status != RefundRequest.Status.SUBMITTED and not obj.reviewed_by_id:
+            obj.reviewed_by = request.user
+            obj.reviewed_at = timezone.now()
+        super().save_model(request, obj, form, change)
+
+    def _mark(self, request, queryset, status):
+        count = 0
+        for refund in queryset:
+            refund.status = status
+            refund.reviewed_by = request.user
+            refund.reviewed_at = timezone.now()
+            refund.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'updated_at'])
+            count += 1
+        self.message_user(request, f'{count} refund application(s) updated.')
+
+    @admin.action(description='Mark selected applications under review')
+    def mark_under_review(self, request, queryset):
+        self._mark(request, queryset, RefundRequest.Status.UNDER_REVIEW)
+
+    @admin.action(description='Approve selected applications')
+    def mark_approved(self, request, queryset):
+        self._mark(request, queryset, RefundRequest.Status.APPROVED)
+
+    @admin.action(description='Reject selected applications')
+    def mark_rejected(self, request, queryset):
+        self._mark(request, queryset, RefundRequest.Status.REJECTED)
+
+    @admin.action(description='Mark selected refunds as paid')
+    def mark_paid(self, request, queryset):
+        self._mark(request, queryset, RefundRequest.Status.PAID)
 
 @admin.register(BlogCategory)
 class BlogCategoryAdmin(admin.ModelAdmin):

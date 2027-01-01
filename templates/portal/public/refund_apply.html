@@ -1,0 +1,204 @@
+{% extends 'portal/base.html' %}
+{% load static %}
+
+{% block title %}Apply for a Refund | Mwalimu Ease{% endblock %}
+{% block meta_description %}Apply for a Mwalimu Ease platform refund within 7 calendar days of payment. Secure form with clear payment-reference requirements.{% endblock %}
+{% block og_title %}Apply for a Refund | Mwalimu Ease{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/refunds.css' %}">
+{% endblock %}
+
+{% block content %}
+{% include 'portal/partials/navbar_public.html' %}
+<main class="rf-page">
+  <div class="rf-shell">
+    <header class="rf-hero">
+      <span class="rf-kicker">Refund application</span>
+      <h1 class="rf-title">Tell us what <span>needs refunding</span>.</h1>
+      <p class="rf-lede">Use this form within 7 calendar days of paying Mwalimu Ease for a platform licence or subscription. We use the details only to review and process the request.</p>
+    </header>
+
+    <div class="rf-layout">
+      <aside class="rf-card rf-aside" aria-labelledby="before-you-start">
+        <h2 id="before-you-start">Before you start</h2>
+        <p>Have the payment evidence ready. The strongest reference is the Mwalimu Ease invoice/request reference or the M-Pesa transaction code.</p>
+        <ul>
+          <li><span class="rf-check" aria-hidden="true">✓</span><span>Applications are accepted within <strong>7 calendar days</strong> of payment.</span></li>
+          <li><span class="rf-check" aria-hidden="true">✓</span><span>Use the payer's own contact details so we can verify the payment quickly.</span></li>
+          <li><span class="rf-check" aria-hidden="true">✓</span><span>Do not enter an M-Pesa PIN, password, or full card number anywhere on this form.</span></li>
+          <li><span class="rf-check" aria-hidden="true">✓</span><span>Outside the window? Use the <a href="{% url 'portal:contact' %}">contact page</a> for an exceptional-case review.</span></li>
+        </ul>
+      </aside>
+
+      <section class="rf-card rf-form-card" aria-labelledby="refund-form-heading">
+        <div class="rf-form-header">
+          <h2 id="refund-form-heading">Refund request details</h2>
+          <p>Fields marked required are necessary for payment tracing. Submitting the form creates one application. Refreshing afterwards will not charge or duplicate anything.</p>
+        </div>
+
+        <form class="rf-form" action="{% url 'portal:refund_apply' %}" method="post" aria-labelledby="refund-form-heading">
+          {% csrf_token %}
+          {{ form.idempotency_key }}
+          <div class="rf-visually-hidden" aria-hidden="true">
+            <label for="id_website">Website</label>
+            {{ form.website }}
+          </div>
+
+          {% if form.errors %}
+          <div class="rf-alert" id="refund-form-errors" role="alert" tabindex="-1">
+            <strong>Please review the highlighted fields.</strong>
+            {% if form.non_field_errors %}
+            <ul>
+              {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+            {% endif %}
+          </div>
+          {% endif %}
+
+          <fieldset class="rf-fieldset">
+            <legend class="rf-legend">Your contact details</legend>
+            <div class="rf-fields">
+              <div class="rf-field{% if form.full_name.errors %} rf-field-error{% endif %}">
+                <label for="id_full_name">Full name <span class="rf-required">Required</span></label>
+                {{ form.full_name }}
+                <p class="rf-help" id="full-name-help">Use the name of the person or school representative who made the payment.</p>
+                {% if form.full_name.errors %}<ul class="rf-error-list" id="full-name-error">{% for error in form.full_name.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+
+              <div class="rf-field{% if form.email.errors %} rf-field-error{% endif %}">
+                <label for="id_email">Email address <span class="rf-required">Required</span></label>
+                {{ form.email }}
+                <p class="rf-help" id="email-help">We use this only for refund follow-up and confirmation.</p>
+                {% if form.email.errors %}<ul class="rf-error-list" id="email-error">{% for error in form.email.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+
+              <div class="rf-field{% if form.phone.errors %} rf-field-error{% endif %}">
+                <label for="id_phone">Phone number <span class="rf-required">Required</span></label>
+                {{ form.phone }}
+                <p class="rf-help" id="phone-help">A reachable mobile number, preferably the payer's WhatsApp or M-Pesa number.</p>
+                {% if form.phone.errors %}<ul class="rf-error-list" id="phone-error">{% for error in form.phone.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+
+              <div class="rf-field{% if form.school_name.errors %} rf-field-error{% endif %}">
+                <label for="id_school_name">School name <span class="rf-required">Required</span></label>
+                {{ form.school_name }}
+                <p class="rf-help" id="school-name-help">Enter the school connected to the Mwalimu Ease payment.</p>
+                {% if form.school_name.errors %}<ul class="rf-error-list" id="school-name-error">{% for error in form.school_name.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="rf-fieldset">
+            <legend class="rf-legend">Payment being refunded</legend>
+            <div class="rf-fields">
+              <div class="rf-field rf-field-wide{% if form.payment_reference.errors %} rf-field-error{% endif %}">
+                <label for="id_payment_reference">Invoice or transaction reference <span class="rf-required">Required</span></label>
+                {{ form.payment_reference }}
+                <p class="rf-help" id="payment-reference-help">Examples: a Mwalimu Ease payment reference such as SPR-2027-00001, or the M-Pesa transaction code.</p>
+                {% if form.payment_reference.errors %}<ul class="rf-error-list" id="payment-reference-error">{% for error in form.payment_reference.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+
+              <div class="rf-field{% if form.payment_date.errors %} rf-field-error{% endif %}">
+                <label for="id_payment_date">Payment date <span class="rf-required">Required</span></label>
+                {{ form.payment_date }}
+                <p class="rf-help" id="payment-date-help">The application window closes 7 calendar days after this date.</p>
+                {% if form.payment_date.errors %}<ul class="rf-error-list" id="payment-date-error">{% for error in form.payment_date.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+
+              <div class="rf-field{% if form.amount.errors %} rf-field-error{% endif %}">
+                <label for="id_amount">Amount paid (KES) <span class="rf-required">Required</span></label>
+                {{ form.amount }}
+                <p class="rf-help" id="amount-help">Enter the exact amount sent to Mwalimu Ease.</p>
+                {% if form.amount.errors %}<ul class="rf-error-list" id="amount-error">{% for error in form.amount.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+
+              <div class="rf-field{% if form.payment_method.errors %} rf-field-error{% endif %}">
+                <label for="id_payment_method">Payment method <span class="rf-required">Required</span></label>
+                {{ form.payment_method }}
+                <p class="rf-help" id="payment-method-help">Choose how the original payment was made.</p>
+                {% if form.payment_method.errors %}<ul class="rf-error-list" id="payment-method-error">{% for error in form.payment_method.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+
+              <div class="rf-field{% if form.refund_destination.errors %} rf-field-error{% endif %}">
+                <label for="id_refund_destination">Refund destination <span class="rf-required">Required</span></label>
+                {{ form.refund_destination }}
+                <p class="rf-help" id="refund-destination-help">The M-Pesa number or bank/account detail that should receive an approved refund.</p>
+                {% if form.refund_destination.errors %}<ul class="rf-error-list" id="refund-destination-error">{% for error in form.refund_destination.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="rf-fieldset">
+            <legend class="rf-legend">Why you are applying</legend>
+            <div class="rf-fields">
+              <div class="rf-field rf-field-wide{% if form.reason.errors %} rf-field-error{% endif %}">
+                <label for="id_reason">Reason <span class="rf-required">Required</span></label>
+                {{ form.reason }}
+                <p class="rf-help" id="reason-help">Choose the closest reason. You can explain the details below.</p>
+                {% if form.reason.errors %}<ul class="rf-error-list" id="reason-error">{% for error in form.reason.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+
+              <div class="rf-field rf-field-wide{% if form.details.errors %} rf-field-error{% endif %}">
+                <label for="id_details">What happened? <span class="rf-required">Required</span></label>
+                {{ form.details }}
+                <p class="rf-help" id="details-help">Include anything that helps us trace the payment or understand the issue. Do not include passwords, PINs, or full card numbers.</p>
+                {% if form.details.errors %}<ul class="rf-error-list" id="details-error">{% for error in form.details.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="rf-consent{% if form.privacy_acknowledged.errors %} rf-field-error{% endif %}">
+            {{ form.privacy_acknowledged }}
+            <label for="id_privacy_acknowledged" id="privacy-note">
+              I confirm that these details are accurate and that Mwalimu Ease may use them to verify, review, and process this refund application as described in the <a href="{% url 'portal:privacy' %}">Privacy Policy</a>.
+            </label>
+          </div>
+          {% if form.privacy_acknowledged.errors %}<ul class="rf-error-list" id="privacy-error">{% for error in form.privacy_acknowledged.errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+
+          <div class="rf-submit-row">
+            <button class="rf-submit" type="submit" id="refund-submit">Submit refund application</button>
+            <p class="rf-submit-note">One submission creates one application. Your entries stay on this page if validation fails.</p>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var form = document.querySelector('.rf-form');
+  if (!form) return;
+  var submit = document.getElementById('refund-submit');
+  var isSubmitting = false;
+  form.addEventListener('submit', function (event) {
+    if (isSubmitting) {
+      event.preventDefault();
+      return;
+    }
+    if (!form.checkValidity()) return;
+    isSubmitting = true;
+    if (submit) {
+      submit.disabled = true;
+      submit.textContent = 'Submitting…';
+    }
+  });
+
+  var firstError = document.querySelector('.rf-field-error input, .rf-field-error select, .rf-field-error textarea');
+  var summary = document.getElementById('refund-form-errors');
+  if (summary && {% if form.errors %}true{% else %}false{% endif %}) {
+    (firstError || summary).focus({ preventScroll: false });
+  }
+
+  var amount = document.getElementById('id_amount');
+  if (amount) {
+    amount.addEventListener('wheel', function (event) {
+      if (document.activeElement === amount) event.preventDefault();
+    }, { passive: false });
+  }
+});
+</script>
+{% endblock %}
