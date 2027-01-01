@@ -202,6 +202,10 @@ class OnboardingActivationTests(TestCase):
         self.assertContains(response, 'Inactive after 7 days')
         self.assertContains(response, 'First learner')
         self.assertContains(response, 'WhatsApp welcome with direct setup link')
+        self.assertContains(response, '@media (max-width: 900px)')
+        self.assertContains(response, 'data-label="School"')
+        self.assertContains(response, 'mobile-details-toggle')
+        self.assertContains(response, 'data-label="Actions"')
 
         row = next(row for row in response.context['rows'] if row['school'] == self.school)
         whatsapp_text = parse_qs(urlparse(row['welcome_wa']).query)['text'][0]

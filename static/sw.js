@@ -1,16 +1,10 @@
 // Bump this on every deploy that changes static assets or pages.
-const CACHE_VERSION = 'v13';
+const CACHE_VERSION = 'v14';
 const STATIC_CACHE = `mwalimu-ease-static-${CACHE_VERSION}`;
 const PAGE_CACHE = `mwalimu-ease-pages-${CACHE_VERSION}`;
 const IMAGE_CACHE = `mwalimu-ease-images-${CACHE_VERSION}`;
 
-const PRECACHE_ASSETS = [
-  '/',
-  '/manifest.json',
-  '/static/icons/icon-192.png',
-  '/static/icons/icon-512.png',
-  '/static/icons/icon-512-maskable.png',
-];
+const PRECACHE_ASSETS = [];
 
 const STATIC_PATTERNS = [
   /\/static\/(js|css|vendor|fonts)\/.*/,

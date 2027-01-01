@@ -1,6 +1,7 @@
 # portal/tests_timetable_frontend.py
 import json
 from datetime import time
+from unittest.mock import Mock, patch
 
 from django.test import TestCase
 from django.contrib.auth import get_user_model
@@ -21,7 +22,7 @@ class TimetableFrontendTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.school = School.objects.create(name='Frontend School', code='FRNSCH')
+        cls.school = School.objects.create(name='Frontend School', code='FRNSCH', approval_status='APPROVED')
         cls.term = AcademicTerm.objects.create(
             school=cls.school, name='Term 1', year=2026, is_active=True
         )
@@ -48,7 +49,7 @@ class TimetableFrontendTests(TestCase):
             )
 
         cls.stream_room = Room.objects.create(
-            school=cls.school, name='East', capacity=40
+            school=cls.school, name='EAST', capacity=40
         )
         cls.other_room = Room.objects.create(
             school=cls.school, name='Lab', capacity=40, is_lab=True
@@ -195,3 +196,51 @@ class TimetableFrontendTests(TestCase):
         self.assertEqual(len(availability), 1)
         self.assertEqual(availability[0]['day'], 'MON')
         self.assertEqual(availability[0]['period_id'], self.periods[0].id)
+
+    @patch('portal.views.requests.post')
+    def test_api_proxy_maps_html_bad_gateway_to_retryable_service_unavailable(self, mock_post):
+        upstream = Mock()
+        upstream.status_code = 502
+        upstream.json.side_effect = ValueError('HTML error page')
+        mock_post.return_value = upstream
+
+        with patch('portal.views.TIMETABLE_API_URL', 'https://timetable.example'), \
+                patch('portal.views.TIMETABLE_API_KEY', 'secret'):
+            response = self.client.post(
+                reverse('portal:timetable_api_proxy', args=['generate']),
+                data='{}',
+                content_type='application/json',
+            )
+
+        self.assertEqual(response.status_code, 503)
+        data = response.json()
+        self.assertEqual(data['error'], 'service_unavailable')
+        self.assertEqual(data['upstream_status'], 502)
+        self.assertIn('waking up or temporarily unavailable', data['message'])
+
+    @patch('portal.views.requests.post')
+    def test_api_proxy_keeps_non_transient_html_upstream_error_as_bad_gateway(self, mock_post):
+        upstream = Mock()
+        upstream.status_code = 500
+        upstream.json.side_effect = ValueError('HTML error page')
+        mock_post.return_value = upstream
+
+        with patch('portal.views.TIMETABLE_API_URL', 'https://timetable.example'), \
+                patch('portal.views.TIMETABLE_API_KEY', 'secret'):
+            response = self.client.post(
+                reverse('portal:timetable_api_proxy', args=['generate']),
+                data='{}',
+                content_type='application/json',
+            )
+
+        self.assertEqual(response.status_code, 502)
+        data = response.json()
+        self.assertEqual(data['error'], 'bad_gateway')
+        self.assertEqual(data['message'], 'Timetable service returned HTTP 500.')
+
+    def test_generate_page_retries_transient_service_statuses(self):
+        response = self.client.get(reverse('portal:timetable_generate'))
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('const RETRYABLE_SERVICE_STATUSES = [502, 503, 504];', html)
+        self.assertIn('RETRYABLE_SERVICE_STATUSES.includes(status)', html)

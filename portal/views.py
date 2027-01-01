@@ -88,6 +88,7 @@ from django.utils.http import urlsafe_base64_encode, url_has_allowed_host_and_sc
 from django.utils.encoding import force_bytes
 from django.template.loader import render_to_string
 from django.core.cache import cache
+from .public_cache import cached_public_page
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
@@ -371,6 +372,13 @@ def admin_required(view_func):
             return redirect('portal:dashboard')
         return view_func(request, *args, **kwargs)
     return _wrapped_view
+
+def _schoolless_account_response(request):
+    messages.error(request, "Your account is not linked to a school yet. Complete school setup before using school workflows.")
+    if request.user.role == User.Role.ADMIN:
+        return redirect('portal:school_setup')
+    return redirect('portal:dashboard')
+
 
 def teacher_required(view_func):
     """Decorator to ensure user is authenticated and has TEACHER role."""
@@ -6063,6 +6071,12 @@ def timetable_api_proxy(request, path=''):
     try:
         return JsonResponse(resp.json(), status=resp.status_code, safe=True)
     except ValueError:
+        if resp.status_code in (502, 503, 504):
+            return JsonResponse({
+                'error': 'service_unavailable',
+                'message': 'Timetable service is waking up or temporarily unavailable.',
+                'upstream_status': resp.status_code,
+            }, status=503)
         return JsonResponse({
             'error': 'bad_gateway',
             'message': f'Timetable service returned HTTP {resp.status_code}.',
@@ -8926,6 +8940,8 @@ def bulk_upload_students(request):
     if request.user.role != User.Role.ADMIN:
         messages.error(request, "Access Denied: Only administrators can perform bulk uploads.")
         return redirect('portal:dashboard')
+    if request.user.school is None:
+        return _schoolless_account_response(request)
 
     school = request.user.school
     from .activation import record_activation_event
@@ -9670,6 +9686,29 @@ def delete_parent(request, pk):
     messages.success(request, f"Parent {name} has been removed from the system.")
     return redirect('portal:parent_list')
 
+
+def _student_name_parts(post_data):
+    """Read structured student-name inputs while accepting the legacy last_name field."""
+    first_name = (post_data.get('first_name') or '').strip()
+    second_name = (post_data.get('second_name') or '').strip()
+    if not second_name:
+        second_name = (post_data.get('last_name') or '').strip()
+    surname = ' '.join((post_data.get('surname') or '').split())
+    return first_name, second_name, surname
+
+
+def _compose_student_last_name(second_name, surname):
+    """Store the required second name plus optional surname in the legacy name tail."""
+    return ' '.join(part for part in (second_name, surname) if part)
+
+
+def _split_student_last_name(last_name):
+    parts = (last_name or '').strip().split()
+    if not parts:
+        return '', ''
+    return parts[0], ' '.join(parts[1:])
+
+
 @login_required
 def add_student(request):
     """
@@ -9678,6 +9717,8 @@ def add_student(request):
     if request.user.role != User.Role.ADMIN:
         messages.error(request, "Access Denied: Only administrators can add students.")
         return redirect('portal:dashboard')
+    if request.user.school is None:
+        return _schoolless_account_response(request)
     
     from .models import Pathway
 
@@ -9713,11 +9754,19 @@ def add_student(request):
 
 
     if request.method == 'POST':
-        f_name = request.POST.get('first_name', '').strip()
-        l_name = request.POST.get('last_name', '').strip()
+        f_name, second_name, surname = _student_name_parts(request.POST)
 
-        if len(f_name.split()) > 1 or len(l_name.split()) > 1:
-            messages.error(request, "Only a single name is allowed in each box (no spaces).")
+        if not f_name or not second_name:
+            messages.error(request, "Student first name and second name are required.")
+            return redirect(request.get_full_path())
+
+        if len(f_name.split()) > 1 or len(second_name.split()) > 1:
+            messages.error(request, "Only a single name is allowed in the first and second name boxes (no spaces).")
+            return redirect(request.get_full_path())
+
+        l_name = _compose_student_last_name(second_name, surname)
+        if len(f_name) > 100 or len(l_name) > 100:
+            messages.error(request, "Student names are too long; the combined second name and surname must be at most 100 characters.")
             return redirect(request.get_full_path())
 
         stream_id = request.POST.get('stream')
@@ -11764,8 +11813,19 @@ def edit_student(request, pk):
             return redirect('portal:student_list')
     
     if request.method == 'POST':
-        student.first_name = request.POST.get('first_name')
-        student.last_name = request.POST.get('last_name')
+        f_name, second_name, surname = _student_name_parts(request.POST)
+        if not f_name or not second_name:
+            messages.error(request, "Student first name and second name are required.")
+            return redirect('portal:edit_student', pk=pk)
+        if len(f_name.split()) > 1 or len(second_name.split()) > 1:
+            messages.error(request, "Only a single name is allowed in the first and second name boxes (no spaces).")
+            return redirect('portal:edit_student', pk=pk)
+
+        student.first_name = f_name
+        student.last_name = _compose_student_last_name(second_name, surname)
+        if len(student.first_name) > 100 or len(student.last_name) > 100:
+            messages.error(request, "Student names are too long; the combined second name and surname must be at most 100 characters.")
+            return redirect('portal:edit_student', pk=pk)
         student.gender = request.POST.get('gender')
         student.admission_number = request.POST.get('admission_number')
         student.assessment_number = request.POST.get('assessment_number')
@@ -11805,9 +11865,12 @@ def edit_student(request, pk):
         messages.success(request, f"Student {student.first_name} updated successfully.")
         return redirect('portal:student_list')
         
+    student_second_name, student_surname = _split_student_last_name(student.last_name)
     return render(request, 'portal/students/edit_student.html', {
         'student': student,
-        'grades': grades
+        'grades': grades,
+        'student_second_name': student_second_name,
+        'student_surname': student_surname,
     })
 
 @login_required
@@ -18947,7 +19010,10 @@ class BlogHomeView(ListView):
 
     def get(self, request, *args, **kwargs):
         capture_acquisition(request)
-        return super().get(request, *args, **kwargs)
+        return cached_public_page(
+            request, 'home',
+            lambda: super(BlogHomeView, self).get(request, *args, **kwargs),
+        )
 
     def get_queryset(self):
         return BlogPost.objects.filter(status=BlogPost.Status.PUBLISHED)\
@@ -18988,7 +19054,10 @@ class BlogCategoryListView(ListView):
 
     def get(self, request, *args, **kwargs):
         capture_acquisition(request)
-        return super().get(request, *args, **kwargs)
+        return cached_public_page(
+            request, 'category',
+            lambda: super(BlogCategoryListView, self).get(request, *args, **kwargs),
+        )
 
     def get_queryset(self):
         self.category = get_object_or_404(BlogCategory, slug=self.kwargs['slug'])
@@ -19015,7 +19084,10 @@ class BlogPostDetailView(DetailView):
 
     def get(self, request, *args, **kwargs):
         capture_acquisition(request)
-        return super().get(request, *args, **kwargs)
+        return cached_public_page(
+            request, 'post',
+            lambda: super(BlogPostDetailView, self).get(request, *args, **kwargs),
+        )
 
     def get_queryset(self):
         # Strict enforcement: only show published posts to public
@@ -23977,6 +24049,8 @@ def borrowing_policies(request):
     denied = _library_admin_only(request)
     if denied:
         return denied
+    if request.user.school is None:
+        return _schoolless_account_response(request)
     school = request.user.school
 
     # L2: seed a default rule per borrower type on first use.

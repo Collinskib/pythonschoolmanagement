@@ -19,3 +19,7 @@ STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
 }
+
+# Keep test cases isolated from one another; performance tests opt back in explicitly.
+PUBLIC_PAGE_CACHE_ENABLED = False
+INDEXNOW_ENABLED = False

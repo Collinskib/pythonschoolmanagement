@@ -364,10 +364,6 @@ def roster_pdf(request):
         return denied
     school = request.user.school
     rosters, filters = _filtered_rosters(school, request.GET)
-    if not (request.GET.get('to') or '').strip():
-        today = timezone.localdate()
-        current_week_end = today + timedelta(days=6 - today.weekday())
-        rosters = rosters.filter(week_start__lte=current_week_end)
     rosters = _assign_week_numbers(
         school, list(rosters.order_by('week_start', 'id')[:120]))
     headers = ['Week', 'Week from', 'Week to', 'Notes']
