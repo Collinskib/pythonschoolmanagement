@@ -197,9 +197,24 @@
 
                     {{ structure_data|json_script:"structure-data" }}
 
+                    <div class="mb-6">
+                        <h3 class="text-sm font-black text-slate-900 uppercase tracking-widest mb-2">What type of school are you setting up?</h3>
+                        <p class="text-xs text-slate-500 mb-3">Pick a preset to select the right grades instantly — you can still adjust individual grades afterwards.</p>
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                            <template x-for="preset in presets" :key="preset.key">
+                                <button type="button" @click="applyPreset(preset)"
+                                        class="p-3 rounded-2xl border-2 text-left transition-all hover:border-indigo-400 hover:bg-indigo-50"
+                                        :class="activePreset === preset.key ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-white'">
+                                    <p class="font-black text-slate-900 text-xs" x-text="preset.label"></p>
+                                    <p class="text-[10px] text-slate-500 mt-0.5" x-text="preset.description"></p>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
+
                     <div class="mb-6 p-6 bg-indigo-50 rounded-2xl border border-indigo-100">
-                        <h3 class="text-sm font-black text-slate-900 uppercase tracking-widest mb-2">Bulk Streams</h3>
-                        <p class="text-xs text-slate-500 mb-3">Add the same streams to every selected grade (e.g., Main, East, West).</p>
+                        <h3 class="text-sm font-black text-slate-900 uppercase tracking-widest mb-2">Your Stream Names</h3>
+                        <p class="text-xs text-slate-500 mb-3">Enter your school's stream names once (e.g., East, West, North) and apply them to every selected grade — then customize exceptions on individual grades below.</p>
                         <div class="flex items-center gap-2 flex-nowrap min-w-0">
                             <input type="text" x-model="bulkInput" placeholder="e.g., Main, East, West" @keydown.enter.prevent="applyBulkStreams()"
                                    class="flex-1 min-w-0 px-3 h-9 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all">
@@ -639,6 +654,28 @@
             message: '',
             messageType: 'error',
             bulkInput: '',
+            activePreset: null,
+            presets: [
+                { key: 'primary', label: 'Primary School', description: 'PP1 – Grade 6',
+                  grades: ['PP1','PP2','Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6'] },
+                { key: 'jss', label: 'Junior Secondary', description: 'Grade 7 – 9',
+                  grades: ['Grade 7','Grade 8','Grade 9'] },
+                { key: 'senior', label: 'Senior School', description: 'Grade 10 – 12',
+                  grades: ['Grade 10','Grade 11','Grade 12'] },
+                { key: 'combined', label: 'Combined', description: 'PP1 – Grade 9',
+                  grades: ['PP1','PP2','Grade 1','Grade 2','Grade 3','Grade 4','Grade 5','Grade 6','Grade 7','Grade 8','Grade 9'] },
+                { key: 'custom', label: 'Custom', description: 'Pick grades yourself', grades: [] },
+            ],
+            applyPreset(preset) {
+                this.activePreset = preset.key;
+                if (preset.key === 'custom') return;
+                const wanted = new Set(preset.grades);
+                // Selecting a preset only ticks its grades — it never unticks
+                // grades the school already has (those may hold students).
+                this.grades.forEach(g => {
+                    if (wanted.has(g.name)) g.selected = true;
+                });
+            },
             formatCategory(code) {
                 const map = {
                     KINDERGARTEN: 'Kindergarten',
@@ -668,7 +705,7 @@
                 this.grades.forEach(g => {
                     if (g.selected) {
                         names.forEach(name => {
-                            if (!g.streams.some(s => s.name === name)) {
+                            if (!g.streams.some(s => s.name.toUpperCase() === name.toUpperCase())) {
                                 g.streams.push({ name: name });
                             }
                         });
@@ -691,7 +728,7 @@
                 const name = (value || '').trim();
                 if (!name) return;
                 const grade = this.grades.find(g => g.name === gradeName);
-                if (grade && !grade.streams.some(s => s.name === name)) {
+                if (grade && !grade.streams.some(s => s.name.toUpperCase() === name.toUpperCase())) {
                     grade.streams.push({ name: name });
                 }
             },

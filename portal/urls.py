@@ -127,6 +127,8 @@ urlpatterns = [
     path('setup-wizard/', views.setup_wizard, name='setup_wizard'),  # alias of /setup/
     path('structure/bulk-streams/', views.bulk_manage_streams, name='bulk_streams'),
     path('structure/grade/delete/<int:grade_id>/', views.delete_grade, name='delete_grade'),
+    path('structure/grade/restore/<int:grade_id>/', views.restore_grade, name='restore_grade'),
+    path('structure/stream/restore/<int:stream_id>/', views.restore_stream, name='restore_stream'),
     path('structure/stream/add/', views.add_stream, name='add_stream'),
     path('structure/stream/delete/<int:stream_id>/', views.delete_stream, name='delete_stream'),
     

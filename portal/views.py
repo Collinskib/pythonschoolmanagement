@@ -3223,6 +3223,8 @@ def promote_students_view(request):
         .select_related('grade')
         .order_by('grade__sequence', 'name')
     )
+    # Archived streams are never valid promotion destinations.
+    dest_streams = [s for s in all_streams if s.is_active]
     streams_by_id = {s.id: s for s in all_streams}
     grades_by_id = {g.id: g for g in grades}
     grade_rank = {g.id: i for i, g in enumerate(grades)}
@@ -3250,12 +3252,12 @@ def promote_students_view(request):
             target = None
             if stream:
                 target = next(
-                    (s for s in all_streams
+                    (s for s in dest_streams
                      if s.grade_id == next_grade.id and s.name.lower() == stream.name.lower()),
                     None,
                 )
             if not target:
-                target = next((s for s in all_streams if s.grade_id == next_grade.id), None)
+                target = next((s for s in dest_streams if s.grade_id == next_grade.id), None)
             if target:
                 return ('stream', target)
         return ('alumni', None)
@@ -3284,6 +3286,8 @@ def promote_students_view(request):
                 target = streams_by_id[int(value[7:])]
             except (KeyError, ValueError):
                 return None
+            if not target.is_active:
+                return None
             # Mapping a group onto the stream it already occupies means "stay".
             if target.id == group_key[1]:
                 return ('stay', None)
@@ -3292,7 +3296,7 @@ def promote_students_view(request):
 
     def render_wizard(extra=None):
         grade_options = [
-            {'grade': g, 'streams': [s for s in all_streams if s.grade_id == g.id]}
+            {'grade': g, 'streams': [s for s in dest_streams if s.grade_id == g.id]}
             for g in grades
         ]
         group_rows = []
@@ -9551,7 +9555,9 @@ def add_student(request):
         actor=request.user,
     )
 
-    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+    grades = GradeDefinition.objects.filter(school=school, is_active=True).prefetch_related(
+        models.Prefetch('streams', queryset=StreamDefinition.objects.filter(is_active=True))
+    )
     from .models import SchoolEnabledPathway
     pathways = Pathway.objects.filter(
         schoolenabledpathway__school=school,
@@ -11608,7 +11614,12 @@ def edit_student(request, pk):
 
     # Fetch grades for the dropdown
     if request.user.role == User.Role.ADMIN:
-        grades = GradeDefinition.objects.filter(school=request.user.school).prefetch_related('streams')
+        grade_q = Q(is_active=True)
+        if student.grade_id:
+            grade_q |= Q(id=student.grade_id)
+        grades = GradeDefinition.objects.filter(grade_q, school=request.user.school).prefetch_related(
+            models.Prefetch('streams', queryset=StreamDefinition.objects.filter(Q(is_active=True) | Q(id=student.stream_id or 0)))
+        )
     else:
         # Teachers can only see their own grade to prevent moving students out of their class
         teacher = getattr(request.user, 'teacher_profile', None)
@@ -12151,8 +12162,9 @@ def structure_view(request):
         return redirect('portal:dashboard')
 
     school = request.user.school
-    grades = GradeDefinition.objects.filter(school=school).prefetch_related('streams')
-    
+    grades = GradeDefinition.objects.filter(school=school, is_active=True).prefetch_related('streams')
+    archived_grades = GradeDefinition.objects.filter(school=school, is_active=False).prefetch_related('streams').order_by('sequence', 'name')
+
     standard_grades = [
         {"name": "PP1", "cat": "KINDERGARTEN"}, {"name": "PP2", "cat": "KINDERGARTEN"},
         {"name": "Grade 1", "cat": "LOWER_PRIMARY"}, {"name": "Grade 2", "cat": "LOWER_PRIMARY"}, {"name": "Grade 3", "cat": "LOWER_PRIMARY"},
@@ -12175,7 +12187,7 @@ def structure_view(request):
                 'id': g.id,
                 'name': g.name,
                 'category_code': g.category.code if g.category else None,
-                'streams': [{'id': s.id, 'name': s.name} for s in g.streams.all()],
+                'streams': [{'id': s.id, 'name': s.name} for s in g.streams.all() if s.is_active],
                 'student_count': g.student_count,
                 'mark_count': g.mark_count
             })
@@ -12190,6 +12202,7 @@ def structure_view(request):
 
     return render(request, 'portal/structure.html', {
         'grades': grades,
+        'archived_grades': archived_grades,
         'standard_grades': standard_grades,
         'is_admin': request.user.role == User.Role.ADMIN,
         'has_senior_grades': has_senior_grades,
@@ -12289,7 +12302,8 @@ def setup_wizard(request):
         )
     has_senior = GradeCategory.objects.filter(
         code='SS_CBC',
-        gradedefinition__school=school
+        gradedefinition__school=school,
+        gradedefinition__is_active=True,
     ).exists()
 
     if step == 'structure':
@@ -12303,17 +12317,35 @@ def setup_wizard(request):
         ]
 
         existing_map = {
-            g.name: [s.name for s in g.streams.all()]
-            for g in GradeDefinition.objects.filter(school=school).prefetch_related('streams')
+            g.name: [s.name for s in g.streams.all() if s.is_active]
+            for g in GradeDefinition.objects.filter(school=school, is_active=True).prefetch_related('streams')
         }
 
         structure_data = []
+        standard_names = {name for name, _cat in standard_grades_data}
         for name, cat in standard_grades_data:
             structure_data.append({
                 'name': name,
                 'category_code': cat,
                 'selected': name in existing_map,
                 'streams': [{'name': s} for s in existing_map.get(name, [])]
+            })
+
+        # Active grades with custom (non-standard) names must appear too —
+        # otherwise saving the wizard would silently archive them.
+        custom_grades = (
+            GradeDefinition.objects.filter(school=school, is_active=True)
+            .exclude(name__in=standard_names)
+            .prefetch_related('streams')
+            .order_by('sequence', 'name')
+        )
+        for g in custom_grades:
+            structure_data.append({
+                'name': g.name,
+                'category_code': g.category.code if g.category else '',
+                'selected': True,
+                'streams': [{'name': s.name} for s in g.streams.all() if s.is_active],
+                'custom': True,
             })
 
         return render(request, 'portal/setup_wizard.html', {
@@ -12324,10 +12356,10 @@ def setup_wizard(request):
 
     if step == 'subjects':
         from .subject_presets import PREDEFINED_SUBJECTS
-        if not GradeDefinition.objects.filter(school=school).exists():
+        if not GradeDefinition.objects.filter(school=school, is_active=True).exists():
             return redirect(f'{reverse("portal:setup_wizard")}?step=structure')
 
-        categories = GradeCategory.objects.filter(gradedefinition__school=school).distinct()
+        categories = GradeCategory.objects.filter(gradedefinition__school=school, gradedefinition__is_active=True).distinct()
         existing = {
             (cat.code, sub.name.lower())
             for sub in Subject.objects.filter(school=school).prefetch_related('grade_categories')
@@ -12501,40 +12533,52 @@ def save_structure(request):
         with transaction.atomic():
             active_grade_ids = []
             active_stream_ids = set()
-            
+
             for index, g_data in enumerate(grades_data):
                 grade_name = g_data.get('name')
                 cat_code = g_data.get('category_code')
-                
+
                 cat = None
                 if cat_code:
                     cat, _ = GradeCategory.objects.get_or_create(code=cat_code, defaults={'name': cat_code.replace('_', ' ').title()})
-                
+
                 grade, _ = GradeDefinition.objects.update_or_create(
                     school=school,
                     name=grade_name,
                     defaults={'sequence': index, 'category': cat}
                 )
+                # Re-submitting a grade restores it if it was archived.
+                if not grade.is_active:
+                    grade.restore()
                 active_grade_ids.append(grade.id)
-                
+
                 # Sync streams for this grade
                 stream_names = [s.get('name').strip().upper() for s in g_data.get('streams', []) if s.get('name', '').strip()]
-                
+
                 for s_name in stream_names:
                     stream, _ = StreamDefinition.objects.get_or_create(
                         school=school,
                         grade=grade,
                         name=s_name
                     )
+                    if not stream.is_active:
+                        stream.restore()
                     active_stream_ids.add(stream.id)
 
-            # Remove grades no longer in the list (cascades their streams)
-            GradeDefinition.objects.filter(school=school).exclude(id__in=active_grade_ids).delete()
+            # Archive — never delete — grades omitted from the submission, so
+            # students, marks and report history keep their foreign keys intact.
+            now = timezone.now()
+            for grade in GradeDefinition.objects.filter(school=school, is_active=True).exclude(id__in=active_grade_ids):
+                grade.is_active = False
+                grade.archived_at = now
+                grade.save(update_fields=['is_active', 'archived_at'])
+                # Archive its streams with it; they restore individually if re-submitted.
+                grade.streams.filter(is_active=True).update(is_active=False, archived_at=now)
 
-            # Hard cleanup: any stream for this school that is not in the saved
-            # active structure is deleted. This ensures removing a stream from a
-            # card actually deletes it and that no dead streams remain.
-            StreamDefinition.objects.filter(school=school).exclude(id__in=active_stream_ids).delete()
+            # Same for streams dropped from a grade that itself remains active.
+            StreamDefinition.objects.filter(
+                school=school, is_active=True, grade_id__in=active_grade_ids
+            ).exclude(id__in=active_stream_ids).update(is_active=False, archived_at=now)
 
         teacher_count = TeacherProfile.objects.filter(school=school).count()
         student_count = Student.objects.filter(school=school, is_alumni=False, is_removed=False).count()
@@ -12594,7 +12638,8 @@ def initialize_standard_structure(request):
             streams = request.POST.get('streams', '').split(',')
             streams = [s.strip().upper() for s in streams if s.strip()]
 
-        # 1. Create/Ensure selected ones exist
+        # 1. Create/Ensure selected ones exist (re-selecting restores archived ones)
+        now = timezone.now()
         for index, (name, cat_code) in enumerate(standard_grades_data):
             if name in selected_names:
                 cat = GradeCategory.objects.get(code=cat_code)
@@ -12603,18 +12648,29 @@ def initialize_standard_structure(request):
                     school=school,
                     defaults={'sequence': index, 'category': cat}
                 )
-                
+                if not grade.is_active:
+                    grade.restore()
+
                 # Sync streams for this grade
                 for s_name in streams:
-                    StreamDefinition.objects.get_or_create(grade=grade, school=school, name=s_name)
-                StreamDefinition.objects.filter(grade=grade, school=school).exclude(name__in=streams).delete()
+                    stream, _ = StreamDefinition.objects.get_or_create(grade=grade, school=school, name=s_name)
+                    if not stream.is_active:
+                        stream.restore()
+                StreamDefinition.objects.filter(
+                    grade=grade, school=school, is_active=True
+                ).exclude(name__in=streams).update(is_active=False, archived_at=now)
 
-        # 2. Remove ones that were deselected (Sync)
+        # 2. Archive — never delete — deselected grades so academic history survives
         standard_names = [d[0] for d in standard_grades_data]
-        GradeDefinition.objects.filter(
+        for grade in GradeDefinition.objects.filter(
             school=school,
-            name__in=standard_names
-        ).exclude(name__in=selected_names).delete()
+            name__in=standard_names,
+            is_active=True,
+        ).exclude(name__in=selected_names):
+            grade.is_active = False
+            grade.archived_at = now
+            grade.save(update_fields=['is_active', 'archived_at'])
+            grade.streams.filter(is_active=True).update(is_active=False, archived_at=now)
 
         if request.content_type == 'application/json':
             return JsonResponse({'success': True, 'message': 'School structure updated successfully.'})
@@ -13374,9 +13430,9 @@ def delete_stream(request, stream_id):
 
     stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
     grade_name = stream.grade.name
-    log_activity(request, f"Deleted stream {stream.name} ({grade_name})", category='DELETE')
-    stream.delete()
-    messages.success(request, f"Stream removed from {grade_name}.")
+    log_activity(request, f"Archived stream {stream.name} ({grade_name})", category='DELETE')
+    stream.archive()
+    messages.success(request, f"Stream '{stream.name}' was archived in {grade_name}. Existing students and records are preserved.")
     return redirect('portal:structure')
 
 @login_required
@@ -13391,9 +13447,54 @@ def delete_grade(request, grade_id):
 
     grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
     name = grade.name
-    log_activity(request, f"Deleted grade {name} and its streams", category='DELETE')
-    grade.delete()
-    messages.success(request, f"Grade '{name}' and all its streams have been removed.")
+    log_activity(request, f"Archived grade {name} and its streams", category='DELETE')
+    now = timezone.now()
+    grade.is_active = False
+    grade.archived_at = now
+    grade.save(update_fields=['is_active', 'archived_at'])
+    grade.streams.filter(is_active=True).update(is_active=False, archived_at=now)
+    messages.success(request, f"Grade '{name}' and its streams were archived. Existing students, marks and records are preserved.")
+    return redirect('portal:structure')
+
+@login_required
+@require_POST
+def restore_grade(request, grade_id):
+    """
+    RESTRICTED: Only administrators can restore archived grades.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can restore grades.")
+        return redirect('portal:dashboard')
+
+    grade = get_object_or_404(GradeDefinition, id=grade_id, school=request.user.school)
+    archived_at = grade.archived_at
+    grade.restore()
+    # Restore only the streams that were archived together with the grade —
+    # streams individually archived earlier stay archived.
+    if archived_at:
+        grade.streams.filter(is_active=False, archived_at=archived_at).update(is_active=True, archived_at=None)
+    else:
+        grade.streams.filter(is_active=False).update(is_active=True, archived_at=None)
+    log_activity(request, f"Restored grade {grade.name} and its streams", category='UPDATE')
+    messages.success(request, f"Grade '{grade.name}' and its streams are active again.")
+    return redirect('portal:structure')
+
+@login_required
+@require_POST
+def restore_stream(request, stream_id):
+    """
+    RESTRICTED: Only administrators can restore archived streams.
+    """
+    if request.user.role != User.Role.ADMIN:
+        messages.error(request, "Access Denied: Only administrators can restore streams.")
+        return redirect('portal:dashboard')
+
+    stream = get_object_or_404(StreamDefinition, id=stream_id, school=request.user.school)
+    stream.restore()
+    if not stream.grade.is_active:
+        stream.grade.restore()
+    log_activity(request, f"Restored stream {stream.name} ({stream.grade.name})", category='UPDATE')
+    messages.success(request, f"Stream '{stream.name}' is active again.")
     return redirect('portal:structure')
 
 @login_required

@@ -261,6 +261,21 @@ class GradeDefinition(SchoolOwnedModel):
     max_subjects = models.PositiveSmallIntegerField(default=0)
     available_subjects = models.ManyToManyField('Subject', blank=True, related_name='grade_definitions')
     requires_pathway = models.BooleanField(default=False) # Set to True for Grade 10, 11, 12
+    is_active = models.BooleanField(default=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+
+
+    def archive(self):
+        if self.is_active:
+            self.is_active = False
+            self.archived_at = timezone.now()
+            self.save(update_fields=['is_active', 'archived_at'])
+
+    def restore(self):
+        if not self.is_active:
+            self.is_active = True
+            self.archived_at = None
+            self.save(update_fields=['is_active', 'archived_at'])
 
     def clean(self):
         super().clean()
@@ -332,6 +347,21 @@ class StreamDefinition(SchoolOwnedModel):
     name = models.CharField(max_length=50) # e.g., "East" or "Blue"
     grade = models.ForeignKey(GradeDefinition, on_delete=models.CASCADE, related_name='streams')
     school = models.ForeignKey(School, on_delete=models.CASCADE)
+    is_active = models.BooleanField(default=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+
+
+    def archive(self):
+        if self.is_active:
+            self.is_active = False
+            self.archived_at = timezone.now()
+            self.save(update_fields=['is_active', 'archived_at'])
+
+    def restore(self):
+        if not self.is_active:
+            self.is_active = True
+            self.archived_at = None
+            self.save(update_fields=['is_active', 'archived_at'])
 
     def save(self, *args, **kwargs):
         if self.name:
@@ -426,6 +456,14 @@ class Student(SchoolOwnedModel):
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.admission_number})"
+
+    def clean(self):
+        super().clean()
+        if self.stream_id and self.grade_id:
+            if self.stream and self.stream.grade_id != self.grade_id:
+                raise models.ValidationError({
+                    'stream': 'Selected stream belongs to a different grade.'
+                })
 
     def get_performance_level(self):
         from django.db.models import Avg

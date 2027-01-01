@@ -29,6 +29,21 @@ POST with no `dest_*` fields still runs the old auto-promote defaults.
 `revert_promotions` is unchanged and undoes everything via
 `previous_grade`/`previous_stream`.
 
+## Grade/Stream structure lifecycle (archival)
+
+Grades and streams are NEVER hard-deleted anymore — `GradeDefinition` and
+`StreamDefinition` carry `is_active`/`archived_at` (migration 0136, additive).
+`save_structure`, `initialize_standard_structure` and the `delete_grade`/
+`delete_stream` endpoints all archive instead of deleting; re-submitting or the
+`restore_grade`/`restore_stream` endpoints restore. Students, marks and report
+history keep their FKs intact regardless. Queries that need only-active rows
+must filter explicitly (`is_active=True`) — most historical queries should NOT.
+New-enrolment pickers (add/edit student, promotion destinations) filter active;
+the mobile API deliberately stays unfiltered since it also resolves existing
+students' grade/stream ids. The setup wizard structure step has school-type
+presets + a global stream-template input; presets only ADD ticked grades, never
+untick (unticking = archiving). Tests: `portal.tests_structure_archival`.
+
 ## Scheduled jobs
 
 Assessment marks-entry deadline reminders are sent by an idempotent management

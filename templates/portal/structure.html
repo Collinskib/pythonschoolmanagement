@@ -802,6 +802,44 @@
             </div>
         </div>
 
+        <!-- ===== ARCHIVED GRADES ===== -->
+        {% if archived_grades %}
+        <div class="mt-10 animate-fade-up">
+            <div class="app-card p-6 md:p-7 border-slate-200/70 bg-slate-50/60">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="w-9 h-9 bg-slate-200 rounded-xl flex items-center justify-center text-slate-500">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" /></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-black text-slate-700 uppercase tracking-widest text-[0.6rem]">Archived</h3>
+                        <p class="text-slate-500 text-xs mt-0.5">Hidden from new enrolments. All students, marks and records are preserved — restore any time.</p>
+                    </div>
+                </div>
+                <div class="space-y-3">
+                    {% for g in archived_grades %}
+                    <div class="flex flex-wrap items-center justify-between gap-3 p-4 bg-white rounded-2xl border border-slate-200">
+                        <div class="min-w-0">
+                            <p class="font-black text-slate-700 text-sm">{{ g.name }}</p>
+                            <p class="text-[0.6rem] text-slate-400 mt-0.5">
+                                Archived {{ g.archived_at|date:"M j, Y" }}
+                                {% with active_streams=g.streams.all %}
+                                · {{ active_streams|length }} stream{{ active_streams|length|pluralize }}
+                                {% endwith %}
+                            </p>
+                        </div>
+                        {% if is_admin %}
+                        <form method="post" action="{% url 'portal:restore_grade' g.id %}">
+                            {% csrf_token %}
+                            <button type="submit" class="px-4 py-2 bg-white border border-indigo-200 text-indigo-600 rounded-xl font-bold text-[0.55rem] uppercase tracking-widest hover:bg-indigo-50 transition-all">Restore</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
         <!-- ===== FOOTER ===== -->
         <div class="mt-16 text-center">
             <a href="{% url 'portal:dashboard' %}" class="text-[0.6rem] font-bold text-slate-400 uppercase tracking-[0.2em] hover:text-indigo-600 transition-colors inline-flex items-center gap-2">
