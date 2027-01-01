@@ -1,47 +1,28 @@
 {% load static %}
-<header class="dsh-header">
-  <div class="dsh-header-inner">
-    <div class="dsh-greet">
-      <div class="dsh-greet-title">{{ greeting }}, {{ request.user.first_name|default:request.user.username }}</div>
-      <div class="dsh-greet-chips">
-        {% if active_term %}<span class="dsh-chip">{{ active_term.name }} · {{ active_term.year }}</span>{% endif %}
-        <span class="dsh-chip">{{ today|date:"D d M Y" }}</span>
+<header class="dsh-hero" aria-label="Dashboard greeting">
+  <div class="dsh-hero-inner">
+    <div class="dsh-hero-copy">
+      <h1 class="dsh-hero-title"><span class="dsh-greet-title">{{ greeting }}, {{ request.user.first_name|default:request.user.username }}!</span> <span class="dsh-hero-wave" aria-hidden="true">👋</span></h1>
+      <p class="dsh-hero-sub">Here's what's happening at {{ school.name }} today.</p>
+      <div class="dsh-hero-chips">
+        <span class="dsh-hero-datepill">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+          {{ today|date:"D, d M Y" }}
+          {% if active_term %}<i aria-hidden="true"></i>{{ active_term.name }} &bull; {{ active_term.year }}{% endif %}
+        </span>
         {% if school.is_paid %}
-          <span class="dsh-chip dsh-chip--pro">
-            {% include "portal/dashboards/partials/_icon.html" with name="sparkle" size=10 %}
-            Pro{% if pro_days_left is not None %} · {{ pro_days_left }}d left{% endif %}
-          </span>
+        <span class="dsh-chip dsh-chip--pro">
+          {% include "portal/dashboards/partials/_icon.html" with name="sparkle" size=10 %}
+          Pro{% if pro_days_left is not None %} · {{ pro_days_left }}d left{% endif %}
+        </span>
         {% else %}
-          <span class="dsh-chip dsh-chip--trial">Free plan</span>
+        <span class="dsh-chip dsh-chip--trial">Free plan</span>
         {% endif %}
       </div>
     </div>
-
-    <div class="dsh-search">
-      <button type="button" class="dsh-search-btn" aria-label="Open command palette">
-        {% include "portal/dashboards/partials/_icon.html" with name="search" size=15 %}
-        <span class="dsh-search-label">Search actions, pages…</span>
-        <span class="dsh-search-kbd">⌘K</span>
-      </button>
+    <div class="dsh-hero-art" aria-hidden="true">
+      <img src="{% static 'bg/dash-hero.svg' %}" alt="" loading="eager" fetchpriority="high">
     </div>
-
-    <div class="dsh-header-actions">
-      <a href="{% url 'portal:notifications' %}" class="dsh-iconbtn" aria-label="Notifications">
-        {% include "portal/dashboards/partials/_icon.html" with name="bell" size=18 %}
-        {% if unread_notifications %}
-        <span class="dsh-bell-dot">{{ unread_notifications }}</span>
-        {% endif %}
-      </a>
-      {% if is_admin and teacher_count == 0 %}
-      <a href="{% url 'portal:add_teacher' %}" class="dsh-secondary-btn">
-        {% include "portal/dashboards/partials/_icon.html" with name="users" size=15 %}
-        <span>Add Teacher</span>
-      </a>
-      {% endif %}
-      <a href="{% url 'portal:add_student' %}" class="dsh-primary-btn">
-        {% include "portal/dashboards/partials/_icon.html" with name="plus" size=15 %}
-        <span>Add Student</span>
-      </a>
-    </div>
+    <p class="dsh-hero-motto" aria-hidden="true"><em>Educating</em><span>a brighter Kenya</span></p>
   </div>
 </header>

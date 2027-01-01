@@ -274,7 +274,7 @@
     el.textContent = '';
     el.setAttribute('aria-label', text);
     var frag = document.createDocumentFragment();
-    Array.prototype.forEach.call(text, function (ch, i) {
+    Array.from(text).forEach(function (ch, i) {
       var sp = document.createElement('span');
       sp.className = 'dsh-letter';
       sp.textContent = ch === ' ' ? '\u00a0' : ch;
