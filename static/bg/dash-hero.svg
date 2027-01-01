@@ -4,44 +4,103 @@
       <stop offset="0" stop-color="#c9ecff"/>
       <stop offset="1" stop-color="#e8f9e8"/>
     </linearGradient>
-    <linearGradient id="roofG" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#4d7c0f"/>
-      <stop offset="1" stop-color="#3f6212"/>
-    </linearGradient>
-    <linearGradient id="wallG" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fdf6e3"/>
-      <stop offset="1" stop-color="#f5e8c8"/>
-    </linearGradient>
     <linearGradient id="groundG" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#a3e635"/>
-      <stop offset="1" stop-color="#84cc16"/>
+      <stop offset="0" stop-color="#c5f29c"/>
+      <stop offset="1" stop-color="#a7dc70"/>
     </linearGradient>
+    <filter id="bg-soften" x="-8%" y="-8%" width="116%" height="116%">
+      <feGaussianBlur stdDeviation="1.15"/>
+    </filter>
+    <style><![CDATA[
+      .cloud-a { animation: cloud-drift-a 34s ease-in-out infinite alternate; }
+      .cloud-b { animation: cloud-drift-b 42s ease-in-out infinite alternate; }
+      .cloud-c { animation: cloud-drift-c 38s ease-in-out infinite alternate; }
+
+      .bird-flight-one { animation: bird-flight-one 26s linear infinite; }
+      .bird-flight-two { animation: bird-flight-two 32s linear infinite; animation-delay: -14s; }
+      .bird-flap {
+        animation: bird-flap .9s ease-in-out infinite;
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+
+      @keyframes cloud-drift-a {
+        from { transform: translateX(-16px); }
+        to { transform: translateX(34px); }
+      }
+      @keyframes cloud-drift-b {
+        from { transform: translateX(26px); }
+        to { transform: translateX(-30px); }
+      }
+      @keyframes cloud-drift-c {
+        from { transform: translateX(-20px); }
+        to { transform: translateX(22px); }
+      }
+      @keyframes bird-flight-one {
+        0% { transform: translate(-42px, 64px); opacity: 0; }
+        7% { opacity: .72; }
+        50% { transform: translate(318px, 48px); opacity: .72; }
+        93% { opacity: .72; }
+        100% { transform: translate(682px, 58px); opacity: 0; }
+      }
+      @keyframes bird-flight-two {
+        0% { transform: translate(-58px, 92px); opacity: 0; }
+        8% { opacity: .58; }
+        50% { transform: translate(300px, 76px); opacity: .58; }
+        92% { opacity: .58; }
+        100% { transform: translate(690px, 86px); opacity: 0; }
+      }
+      @keyframes bird-flap {
+        0%, 100% { transform: scaleY(1); }
+        50% { transform: scaleY(.58); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .cloud-a,
+        .cloud-b,
+        .cloud-c,
+        .bird-flight-one,
+        .bird-flight-two,
+        .bird-flap { animation: none; }
+        .bird-flight-one { transform: translate(220px, 60px); opacity: .72; }
+        .bird-flight-two { transform: translate(286px, 84px); opacity: .58; }
+      }
+    ]]></style>
   </defs>
 
   <!-- sky -->
   <rect width="640" height="320" fill="url(#sky)"/>
 
+  <g filter="url(#bg-soften)">
   <!-- sun -->
   <circle cx="66" cy="50" r="24" fill="#fde047"/>
   <circle cx="66" cy="50" r="34" fill="#fde047" opacity=".28"/>
 
-  <!-- clouds -->
-  <g fill="#ffffff" opacity=".92">
+  <!-- drifting clouds -->
+  <g class="cloud-a" fill="#ffffff" opacity=".92">
     <ellipse cx="120" cy="56" rx="34" ry="14"/>
     <ellipse cx="150" cy="48" rx="26" ry="13"/>
     <ellipse cx="96" cy="48" rx="20" ry="10"/>
+  </g>
+  <g class="cloud-b" fill="#ffffff" opacity=".86">
     <ellipse cx="420" cy="40" rx="28" ry="11"/>
     <ellipse cx="446" cy="33" rx="20" ry="9"/>
+    <ellipse cx="398" cy="35" rx="17" ry="8"/>
+  </g>
+  <g class="cloud-c" fill="#ffffff" opacity=".68">
+    <ellipse cx="530" cy="82" rx="24" ry="9"/>
+    <ellipse cx="552" cy="76" rx="16" ry="7"/>
+    <ellipse cx="510" cy="76" rx="14" ry="6"/>
   </g>
 
   <!-- distant hills -->
-  <path d="M0 232 Q 120 178 260 224 T 640 214 V320 H0 Z" fill="#bef264" opacity=".55"/>
-  <path d="M0 252 Q 160 206 340 244 T 640 236 V320 H0 Z" fill="#a3e635" opacity=".65"/>
+  <path d="M0 232 Q 120 178 260 224 T 640 214 V320 H0 Z" fill="#bef264" opacity=".42"/>
+  <path d="M0 252 Q 160 206 340 244 T 640 236 V320 H0 Z" fill="#a3e635" opacity=".48"/>
 
   <!-- ground -->
   <path d="M0 272 Q 200 244 420 264 T 640 260 V320 H0 Z" fill="url(#groundG)"/>
 
-  <!-- trees back -->
+  <!-- trees -->
   <g>
     <rect x="82" y="198" width="10" height="52" rx="4" fill="#8a5a33"/>
     <circle cx="87" cy="182" r="34" fill="#65a30d"/>
@@ -53,42 +112,6 @@
     <circle cx="553" cy="174" r="36" fill="#65a30d"/>
     <circle cx="530" cy="192" r="22" fill="#84cc16"/>
     <circle cx="576" cy="190" r="22" fill="#4d7c0f"/>
-  </g>
-
-  <!-- school building -->
-  <g>
-    <!-- main block -->
-    <rect x="200" y="150" width="240" height="120" rx="4" fill="url(#wallG)"/>
-    <!-- roof -->
-    <path d="M188 152 L320 96 L452 152 Z" fill="url(#roofG)"/>
-    <rect x="188" y="148" width="264" height="10" rx="4" fill="#365314"/>
-    <!-- gable -->
-    <path d="M296 150 L320 138 L344 150 V162 H296 Z" fill="#f5e8c8"/>
-    <!-- door -->
-    <rect x="300" y="216" width="40" height="54" rx="4" fill="#7c4a21"/>
-    <rect x="316" y="216" width="3" height="54" fill="#5f3817"/>
-    <circle cx="310" cy="244" r="2.4" fill="#fde047"/>
-    <!-- windows row 1 -->
-    <g fill="#bae6fd" stroke="#8a5a33" stroke-width="2.5">
-      <rect x="216" y="166" width="26" height="26" rx="3"/>
-      <rect x="256" y="166" width="26" height="26" rx="3"/>
-      <rect x="358" y="166" width="26" height="26" rx="3"/>
-      <rect x="398" y="166" width="26" height="26" rx="3"/>
-    </g>
-    <!-- windows row 2 -->
-    <g fill="#bae6fd" stroke="#8a5a33" stroke-width="2.5">
-      <rect x="216" y="212" width="26" height="26" rx="3"/>
-      <rect x="256" y="212" width="26" height="26" rx="3"/>
-      <rect x="358" y="212" width="26" height="26" rx="3"/>
-      <rect x="398" y="212" width="26" height="26" rx="3"/>
-    </g>
-    <!-- window cross bars -->
-    <g stroke="#8a5a33" stroke-width="1.4">
-      <path d="M229 166v26M216 179h26M269 166v26M256 179h26M371 166v26M358 179h26M411 166v26M398 179h26"/>
-      <path d="M229 212v26M216 225h26M269 212v26M256 225h26M371 212v26M358 225h26M411 212v26M398 225h26"/>
-    </g>
-    <!-- steps -->
-    <rect x="292" y="270" width="56" height="8" rx="3" fill="#d9c9a3"/>
   </g>
 
   <!-- flag pole + Kenyan flag -->
@@ -107,60 +130,42 @@
     <circle cx="478" cy="119" r="4" fill="#fde047"/>
   </g>
 
-  <!-- bushes front -->
+  <!-- meadow bushes -->
   <g fill="#65a30d">
     <ellipse cx="170" cy="272" rx="30" ry="14"/>
     <ellipse cx="470" cy="276" rx="34" ry="14"/>
+    <ellipse cx="318" cy="281" rx="38" ry="13" opacity=".78"/>
   </g>
   <g fill="#84cc16">
     <ellipse cx="150" cy="278" rx="20" ry="9"/>
     <ellipse cx="492" cy="281" rx="20" ry="9"/>
+    <ellipse cx="292" cy="286" rx="18" ry="7"/>
+    <ellipse cx="344" cy="287" rx="20" ry="7"/>
   </g>
 
-  <!-- path -->
-  <path d="M300 278 L340 278 L360 320 L280 320 Z" fill="#e7d8b5" opacity=".9"/>
-
-  <!-- students in uniform, foreground right -->
-  <g>
-    <!-- boy -->
-    <g>
-      <rect x="423" y="243" width="7" height="32" rx="3" fill="#334155"/>
-      <rect x="432" y="243" width="7" height="32" rx="3" fill="#334155"/>
-      <ellipse cx="426" cy="278" rx="6" ry="3" fill="#1e293b"/>
-      <ellipse cx="436" cy="278" rx="6" ry="3" fill="#1e293b"/>
-      <rect x="418" y="214" width="25" height="34" rx="7" fill="#7c2d12"/>
-      <path d="M425 214 L431 222 L437 214 Z" fill="#fff"/>
-      <rect x="414" y="217" width="7" height="24" rx="3.5" fill="#7c2d12"/>
-      <rect x="441" y="217" width="7" height="24" rx="3.5" fill="#7c2d12"/>
-      <circle cx="417" cy="243" r="3.6" fill="#6b4226"/>
-      <circle cx="445" cy="243" r="3.6" fill="#6b4226"/>
-      <circle cx="430" cy="204" r="11" fill="#6b4226"/>
-      <path d="M419 202 a11 11 0 0 1 22 0 v-3 a11 8 0 0 0 -22 0 Z" fill="#1a1a1a"/>
-      <circle cx="430" cy="193" r="4" fill="#1a1a1a"/>
-    </g>
-    <!-- girl -->
-    <g>
-      <rect x="456" y="252" width="6" height="24" rx="3" fill="#6b4226"/>
-      <rect x="464" y="252" width="6" height="24" rx="3" fill="#6b4226"/>
-      <ellipse cx="459" cy="279" rx="5.5" ry="3" fill="#1e293b"/>
-      <ellipse cx="467" cy="279" rx="5.5" ry="3" fill="#1e293b"/>
-      <path d="M452 228 L474 228 L479 256 L447 256 Z" fill="#166534"/>
-      <rect x="453" y="216" width="20" height="15" rx="6" fill="#f8fafc"/>
-      <rect x="448" y="219" width="6" height="20" rx="3" fill="#f8fafc"/>
-      <rect x="472" y="219" width="6" height="20" rx="3" fill="#f8fafc"/>
-      <circle cx="451" cy="241" r="3.2" fill="#6b4226"/>
-      <circle cx="475" cy="241" r="3.2" fill="#6b4226"/>
-      <circle cx="463" cy="207" r="10" fill="#6b4226"/>
-      <path d="M453 205 a10 10 0 0 1 20 0 v-2 a10 7 0 0 0 -20 0 Z" fill="#1a1a1a"/>
-      <circle cx="454" cy="197" r="3.4" fill="#1a1a1a"/>
-      <circle cx="472" cy="197" r="3.4" fill="#1a1a1a"/>
-    </g>
+  <!-- small meadow flowers -->
+  <g fill="#fef08a" opacity=".9">
+    <circle cx="232" cy="282" r="2"/>
+    <circle cx="254" cy="290" r="1.8"/>
+    <circle cx="392" cy="284" r="2"/>
+    <circle cx="418" cy="292" r="1.7"/>
+  </g>
+  <g fill="#f0abfc" opacity=".82">
+    <circle cx="212" cy="291" r="1.7"/>
+    <circle cx="372" cy="292" r="1.8"/>
   </g>
 
+  </g>
 
-  <!-- birds -->
-  <g stroke="#475569" stroke-width="2" stroke-linecap="round" fill="none">
-    <path d="M220 60 q6 -6 12 0 q6 -6 12 0"/>
-    <path d="M270 84 q5 -5 10 0 q5 -5 10 0"/>
+  <!-- animated birds -->
+  <g class="bird-flight-one" stroke="#475569" stroke-width="2" stroke-linecap="round" fill="none" opacity="0">
+    <g class="bird-flap">
+      <path d="M0 8 q6 -7 12 0 q6 -7 12 0"/>
+    </g>
+  </g>
+  <g class="bird-flight-two" stroke="#475569" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0">
+    <g class="bird-flap">
+      <path d="M0 7 q5 -6 10 0 q5 -6 10 0"/>
+    </g>
   </g>
 </svg>

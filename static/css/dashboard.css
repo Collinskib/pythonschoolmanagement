@@ -2275,3 +2275,150 @@ a.dsh-onboard-step:focus-visible,
   font-weight: 500;
 }
 @media (max-width: 760px) { .dsh-hero-motto { display: none; } }
+
+:root {
+  --dsh-shadow: 0 14px 34px rgba(20, 83, 45, .075), inset 0 1px 0 rgba(255, 255, 255, .72);
+  --dsh-shadow-hover: 0 20px 44px rgba(20, 83, 45, .11), inset 0 1px 0 rgba(255, 255, 255, .82);
+}
+
+.dsh {
+  background-image:
+    linear-gradient(90deg, rgba(246,250,241,.88) 0%, rgba(246,250,241,.58) 34%, rgba(246,250,241,0) 62%),
+    linear-gradient(180deg, rgba(246,250,241,0) 0%, rgba(246,250,241,.24) 48%, rgba(246,250,241,.88) 78%, #f6f9f1 100%),
+    radial-gradient(circle at 16% 10%, rgba(163, 230, 53, .22), transparent 34%),
+    radial-gradient(circle at 86% 8%, rgba(56, 189, 248, .20), transparent 36%),
+    url('../bg/dash-hero.svg');
+  background-size: 100% 440px, 100% 600px, 980px 520px, 980px 520px, 100% auto;
+}
+
+.dsh-hero-inner {
+  border: 1px solid rgba(255, 255, 255, .68);
+  border-radius: 28px;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, .28) 0%, rgba(255, 255, 255, .10) 58%, rgba(255, 255, 255, .03) 100%),
+    linear-gradient(135deg, rgba(236, 252, 203, .16), rgba(186, 230, 253, .12));
+  box-shadow: 0 18px 46px rgba(20, 83, 45, .10), inset 0 1px 0 rgba(255, 255, 255, .64);
+}
+
+.dsh-hero-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(68%, 780px);
+  border-radius: 28px 0 0 28px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .30));
+  border-right: 1px solid rgba(255, 255, 255, .28);
+  backdrop-filter: blur(13px) saturate(1.28);
+  -webkit-backdrop-filter: blur(13px) saturate(1.28);
+  pointer-events: none;
+}
+
+.dsh-panel,
+.dsh-kpi {
+  background: linear-gradient(145deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .52));
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 22px;
+  box-shadow: var(--dsh-shadow);
+  backdrop-filter: blur(18px) saturate(1.32);
+  -webkit-backdrop-filter: blur(18px) saturate(1.32);
+}
+
+.dsh-kpi:hover {
+  border-color: rgba(255, 255, 255, .86);
+  box-shadow: var(--dsh-shadow-hover);
+}
+
+.dsh-onboarding {
+  border: 1px solid rgba(255, 255, 255, .72);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(190, 242, 100, .20), transparent 34%),
+    linear-gradient(135deg, rgba(255, 255, 255, .76) 0%, rgba(240, 253, 244, .58) 58%, rgba(239, 246, 255, .48) 100%);
+  box-shadow: var(--dsh-shadow);
+  backdrop-filter: blur(18px) saturate(1.32);
+  -webkit-backdrop-filter: blur(18px) saturate(1.32);
+}
+
+.dsh-onboard-step,
+.dsh-onboard-action {
+  background: rgba(255, 255, 255, .86);
+}
+
+.dsh-header {
+  background: rgba(255, 255, 255, .66);
+  border-bottom-color: rgba(255, 255, 255, .72);
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+}
+
+.dsh-queue-item:hover,
+.dsh-table tbody tr:hover {
+  background: rgba(255, 255, 255, .68);
+}
+
+@media (max-width: 760px) {
+  .dsh-hero-inner::before {
+    width: 100%;
+    border-radius: 28px;
+    background: rgba(255, 255, 255, .42);
+    border-right: 0;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dsh-panel,
+  .dsh-kpi,
+  .dsh-onboarding {
+    background: rgba(255, 255, 255, .94);
+  }
+
+  .dsh-hero-inner::before {
+    background: rgba(255, 255, 255, .82);
+  }
+}
+
+.dsh {
+  background-position: left top, left top, center top, center top, center top;
+  background-attachment: fixed;
+}
+
+.dsh-onboard-action--primary {
+  border-color: var(--dsh-indigo);
+  background: var(--dsh-indigo);
+  color: #fff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dsh-onboard-action--primary:hover {
+    border-color: #15803d;
+    background: #15803d;
+    color: #fff;
+  }
+}
+
+@media (min-width: 1024px) {
+  body.nav-open:not(.nav-icon-mode) .dsh {
+    background-position: left top, left top, center top, center top, 288px top;
+    background-size: 100% 440px, 100% 600px, 980px 520px, 980px 520px, calc(100% - 288px) auto;
+  }
+
+  body.nav-open.nav-icon-mode .dsh {
+    background-position: left top, left top, center top, center top, 84px top;
+    background-size: 100% 440px, 100% 600px, 980px 520px, 980px 520px, calc(100% - 84px) auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .dsh {
+    background-position: left top, left top, center top, center top, center 24px;
+    background-size: 100% 440px, 100% 600px, 980px 520px, 980px 520px, 120% auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .dsh-hero-inner::before {
+    background: linear-gradient(90deg, rgba(255, 255, 255, .46), rgba(255, 255, 255, .24));
+    backdrop-filter: blur(7px) saturate(1.18);
+    -webkit-backdrop-filter: blur(7px) saturate(1.18);
+  }
+}
